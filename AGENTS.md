@@ -397,6 +397,9 @@ a build.** These are the rules you must not violate without having read it:
   `./scripts/dev.sh test`; each invocation provisions its own disposable Postgres, Redis and MinIO.
   **Never run two `pytest` procs against one DB**, and never run two full suites at once (a background
   review that runs its own tests counts).
+- **Never wrap `testlock.sh` in `timeout` or kill its client** (it releases the slot lock while pytest keeps running on
+  that slot's DB), and never pass a bare `tests` directory; the two local lanes and memory limits are in
+  `docs/DEV-WORKFLOW.md` (decisions 594, 609, 618).
 - **`tests/backup` and `tests/tenant_migration` need a pg client whose MAJOR equals the server's (16),
   and the host may not have one.** `postgres_client.client_binary` resolves
   `/usr/lib/postgresql/{major}/bin` (Debian/PGDG) or `/usr/pgsql-{major}/bin` (RHEL) and otherwise
@@ -515,16 +518,20 @@ place request state transitions happen, `apps/inventory/availability.py` is the 
 counts change, `apps/makerspaces/module_registry.py` is the single source of truth for module keys, and
 `apps/accounts/rbac.py` is the Auth & RBAC module every scoped query must go through.
 
-Four more facts from the 0.12.0 programme: the registry holds **36 module keys**, and the retired key `printing`
+Four more facts from the 1.0.0 programme: the registry holds **36 module keys**, and the retired key `printing`
 is an alias of `machine_service` (printing folded into machines, decision 340b). Every outbound HTTP call goes
 through the one shared transport `apps/outbound_http.py` under the allow/deny rules in
 `apps/outbound_policy.py` - never call `requests`/`urllib` directly. Frontend motion comes from the motion
 tokens and `frontend/src/lib/motion` (route transitions, scroll restoration), not ad hoc CSS durations.
 
-**Adding or changing a module key means editing `docs/MODULES.md` in the same commit** — it is the
-user-facing page the README links every module name into (what the module is, what it adds, what
-happens without it, what a purge deletes), and it is hand-written prose over the registry's facts, so
-nothing regenerates it for you.
+**Adding or changing a module key means editing `docs/MODULES.md` in the same commit** — it remains
+the developer reference for each module, its gates, retained data and purge behavior. The README lists
+every module with its gates, money behaviour and off-behaviour, and draws the module connection map
+(decisions 630-631, which refine 601); the landing page, `/features` and the same-domain `/docs` carry
+the full user-facing catalogue. A new or changed module also means a row in the README's "Every module
+at a glance" table and an edge, or its removal, in `docs/FEATURES-INTERCONNECTIONS.md` and the Mermaid
+map in the README and `docs/FEATURES.md`. All of these are hand-written prose over the registry facts,
+so nothing regenerates them for you.
 
 ## Public availability rule (resolves PRD §5's two overlapping fields)
 
@@ -594,6 +601,7 @@ because none are quoted here — this index is a router, not a summary.
 | **Member cards, ID programmes and event cards** (and its **Google Sheets import source** subsection) | `apps/card_designs/`, `apps/id_programmes/`, `events/id_cards*.py`, member cards, card designs and approval, the public card check, door scans, wallet passes, card fonts and photos; member and ID-programme imports from a public Google Sheet |
 | **Internationalisation** | the locale registry, `config/locale_*.py`, the locale middleware order, `preferred_locale`/`default_locale`, who renders in which language, email-template defaults vs edited rows, the two literal guards and catalogues, the Lingui runtime, `src/lib/format.ts` |
 | **Container / deployment invariants** | `Dockerfile`, the compose files, Celery beat, MinIO/CORS, browser-facing storage URLs, production compose defaults, the opt-in `/control/` proxy route and SSH-tunnel listener (`CONTROL_PLANE_*`, `scripts/apply-settings.sh`) |
+| **Refusals, admission fences, notifications and control-plane coverage** | the events runtime admission fence (`events_admission_required`), refusal status codes (403/404/409 `invalid_transition`/503 `storage_unavailable`), the Retry rule, any notification producer or default (mandatory security mail, quiet hours, failure alerts), `/control/` ModelAdmin coverage, README/landing/`/docs` split (decisions 571-623) |
 | **Card engine: one document, one renderer, certificates included** | `apps/card_designs/` layout, rendering, templates and fonts, the certificate layers and the v2 compat renderer (`certificate_compile.py`, `rendering_certificate.py`, `events/certificates/shared_render.py`), `CERTIFICATE_SHARED_RENDERER`, the golden fixtures and the TS twin |
 
 Two rules are repeated here because they bite outside their own area: **a new model must be classified in

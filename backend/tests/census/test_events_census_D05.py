@@ -1,0 +1,137 @@
+"""Orders, ticket changes and promo prices exercise the real event money functions."""
+from datetime import timedelta
+from decimal import Decimal
+
+import pytest
+
+from apps.audit.models import AuditLog
+from apps.events.invites import code_digest
+from apps.events.models import EventOrder, EventOrderLine, EventPromoCode, EventTicketType
+from apps.events.orders_quote import build_quote
+from apps.events.orders_refunds import policy_share
+from apps.events.orders_type_change import change_type
+from apps.events.promos import redeem_promo
+from apps.payments.models import MakerspacePaymentSettings, Payment, Refund, RefundCase, RefundPolicy
+from apps.payments.reconciliation import mark_offline
+from apps.payments.services import create_payment
+from tests.census.test_ledger_census_D05 import money_world as money_world
+from tests.events.orders_helpers import L6_FEATURES, settings_for
+
+pytestmark = [pytest.mark.django_db, pytest.mark.area_payments_ledger]
+
+
+@pytest.fixture
+def events_world(money_world):
+    from apps.makerspaces.module_install import install_module
+    space = money_world.space
+    install_module(space, "events")
+    space.refresh_from_db()
+    space.enabled_features = sorted(set(space.enabled_features) | set(L6_FEATURES) | {
+        "events.ticket_types", "events.promo_codes"})
+    space.save(update_fields=["enabled_features"])
+    event = money_world.subjects["events"][1].event
+    event.registration_audience = "accounts"
+    event.save(update_fields=["registration_audience"])
+    settings_for(event, type_changes_allowed=True)
+    money_world.event = event
+    return money_world
+
+
+def use_currency(world, currency):
+    settings = MakerspacePaymentSettings.for_makerspace(world.space)
+    settings.default_currency = currency
+    settings.save()
+
+
+@pytest.mark.parametrize("currency,raw,expected", [
+    ("usd", "1.235", "1.24"), ("kwd", "1.235", "1.24"), ("jpy", "9.500", "10"),
+    ("usd", "0", "0"), ("kwd", "0", "0"), ("jpy", "0", "0"),
+])
+@pytest.mark.parametrize("pricing_mode", ["fixed", "pwyw"])
+def test_real_order_quote_zero_and_minor_unit_rounding(events_world, currency, raw, expected, pricing_mode):
+    w = events_world
+    use_currency(w, currency)
+    ticket = EventTicketType.objects.create(makerspace=w.space, event=w.event, name="Census ticket",
+                                            amount=Decimal(raw), pricing_mode=pricing_mode)
+    before = AuditLog.objects.count()
+    priced = build_quote(w.event, None, {"tickets": [{"ticket_type_id": ticket.pk, "quantity": 1, "amount": raw}]})
+    assert (priced.quote.currency, priced.quote.total, priced.seats) == (currency, Decimal(expected), 1)
+    assert [(row.gross, row.discount, row.net) for row in priced.quote.lines] == [
+        (Decimal(expected), Decimal(0), Decimal(expected))]
+    assert Payment.objects.filter(makerspace=w.space).count() == 0
+    assert AuditLog.objects.count() == before
+
+
+@pytest.mark.parametrize("currency,expected", [("usd", "2.50"), ("kwd", "2.50"), ("jpy", "3")])
+def test_real_promo_redemption_rounds_and_spends_exactly_one_use(events_world, currency, expected):
+    w = events_world
+    use_currency(w, currency)
+    promo = EventPromoCode.objects.create(makerspace=w.space, event=w.event, kind="discount", percent_off=25,
+                                         code_digest=code_digest("D05-promo", "promo"), max_uses=5)
+    result, saving = redeem_promo(w.event, "D05-promo", Decimal(10))
+    promo.refresh_from_db()
+    assert (result.pk, saving, promo.uses) == (promo.pk, Decimal(expected), 1)
+
+
+def paid_registration(world, currency):
+    use_currency(world, currency)
+    registration = world.subjects["events"][1]
+    registration.quoted_amount = Decimal(10)
+    registration.save(update_fields=["quoted_amount"])
+    payment = create_payment(makerspace=world.space, subject_type="event_registration", subject_id=registration.pk,
+        member=registration.member, amount=Decimal(10), currency=currency, created_by=world.actor)
+    mark_offline(payment, world.actor, {"method": "cash", "reference": "D05 ticket", "received_at": world.event.starts_at - timedelta(hours=1)})
+    return registration
+
+
+@pytest.mark.parametrize("currency", ("usd", "kwd", "jpy"))
+@pytest.mark.parametrize("new_amount,result_status,debt,due", [("0", "changed", "0", "10"),
+    ("4", "changed", "0", "6"), ("10", "changed", "0", "0"), ("14", "payment_required", "4", "0")])
+def test_real_ticket_change_zero_partial_full_and_additional_debt(events_world, currency, new_amount,
+                                                                result_status, debt, due):
+    w = events_world
+    registration = paid_registration(w, currency)
+    ticket = EventTicketType.objects.create(makerspace=w.space, event=w.event, name="Changed ticket",
+                                            amount=Decimal(new_amount))
+    before = AuditLog.objects.count()
+    result = change_type(registration, actor=registration.member, ticket_type_id=ticket.pk)
+    assert result["status"] == result_status
+    new_charges = Payment.objects.filter(makerspace=w.space, subject_type="event_order")
+    assert list(new_charges.values_list("amount", "currency")) == (
+        [(Decimal(debt), currency)] if Decimal(debt) else [])
+    assert list(RefundCase.objects.values_list("due_amount", "status")) == (
+        [(Decimal(due), "open")] if Decimal(due) else [])
+    assert Refund.objects.count() == 0
+    # _payment calls create_payment, which issues and audits the bill.
+    expected = (["event.order_created", "payment.created", "payment.document_issued"] if Decimal(debt) else
+                ["event.ticket_type_changed", "payment.refund_case_opened"] if Decimal(due) else
+                ["event.ticket_type_changed"])
+    assert list(AuditLog.objects.order_by("pk").values_list("action", flat=True)[before:]) == expected
+    from apps.events.orders_pricing import paid_ticket_price
+    assert paid_ticket_price(registration)[0] == Decimal(10) - Decimal(due)
+
+
+@pytest.mark.parametrize("currency,expected", [("usd", "4.24"), ("kwd", "4.24"), ("jpy", "4")])
+def test_ticket_change_order_line_equals_its_quote_and_payment(events_world, currency, expected):
+    w = events_world
+    registration = paid_registration(w, currency)
+    ticket = EventTicketType.objects.create(makerspace=w.space, event=w.event, name="Fractional change", amount="14.235")
+    result = change_type(registration, actor=registration.member, ticket_type_id=ticket.pk)
+    assert result["status"] == "payment_required"
+    assert (result["order"].total, result["payment"].amount, result["payment"].currency) == (
+        Decimal(expected), Decimal(expected), currency)
+    line = EventOrderLine.objects.get(order=result["order"])
+    assert (line.unit_amount, line.line_total) == (Decimal(expected), Decimal(expected))
+
+
+def test_order_refund_policy_never_subtracts_a_differently_denominated_fee(events_world):
+    w = events_world
+    use_currency(w, "usd")
+    order = EventOrder.objects.create(makerspace=w.space, event=w.event, buyer=w.subjects["events"][2],
+        currency="jpy", total=10, subtotal=10, pricing_snapshot={})
+    create_payment(makerspace=w.space, subject_type="event_order", subject_id=order.pk, member=order.buyer,
+        amount=Decimal(10), currency="jpy", created_by=w.actor)
+    RefundPolicy.objects.create(makerspace=w.space, area="events", cancellation_fee=Decimal(3), full_before_minutes=60)
+    due, facts = policy_share(order, Decimal(10), cancelled_at=w.event.starts_at - timedelta(hours=2))
+    assert due == Decimal(10)
+    assert facts["band"] == "full"

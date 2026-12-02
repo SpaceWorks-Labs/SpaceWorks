@@ -6,7 +6,7 @@ import { DATA_FIELDS, SAMPLE_LONG, SAMPLE_SHORT, fieldsFor } from "./dataFields"
 const BACKEND_TAGS = ["name", "number", "plan", "valid_until", "member_since", "role", "title", "team", "track", "event",
   "space", "organisation", "programme", "issued_on", "verify_url", "certifications", "email", "crew_kind",
   "date", "time", "venue", "price", "order", "unit", "unit_code", "units", "level1", "level2", "level3", "level4",
-  "roles", "machine_scope", "first_name", "last_name", "blood_group", "emergency_contact"];
+  "roles", "machine_scope", "first_name", "last_name", "ticket_type", "seat", "zone", "blood_group", "emergency_contact"];
 
 describe("card data fields", () => {
   it("cover every backend tag, each with a sample value", () => {
@@ -24,6 +24,10 @@ describe("card data fields", () => {
     expect(on("member_cards")).not.toContain("roles");
     expect(on("staff_cards")).toEqual(expect.arrayContaining(["roles", "machine_scope", "unit"]));
     expect(on("event_card")).not.toContain("unit");
+    // EVENT-DESIGNS: the live event fields fit badges and tickets, not member cards.
+    expect(on("event_card")).toEqual(expect.arrayContaining(["date", "time", "venue", "ticket_type", "seat", "zone"]));
+    expect(on("event_ticket")).toEqual(expect.arrayContaining(["ticket_type", "seat", "zone"]));
+    expect(on("member_cards")).not.toContain("seat");
     expect(fieldsFor([]).length).toBe(DATA_FIELDS.length);
   });
 });

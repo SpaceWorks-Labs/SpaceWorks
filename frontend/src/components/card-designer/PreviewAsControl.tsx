@@ -50,12 +50,12 @@ export function PreviewAsControl({ design, document, person, onPerson }: {
             onChange={(long) => onPerson({ ...person, long })} /> : null}
         </div>
         <div role="group" aria-labelledby="preview-as-people" className="grid gap-2">
-          <h3 id="preview-as-people" className="mb-1 text-xs font-semibold text-muted">{t`People with a card from this design`}</h3>
+          <h3 id="preview-as-people" className="mb-1 text-xs font-semibold text-muted">{design.domain === "event_ticket" ? t`Attendees with a ticket for this event` : t`People with a card from this design`}</h3>
           <SearchField className="desk-input min-h-11" value={search} aria-label={t`Search by name or number`}
             placeholder={t`Search by name or number`} onChange={(event) => setSearch(event.target.value)} />
           {holders.isLoading ? <LogoLoader size={48} className="min-h-24 py-3" /> : null}
           {holders.isError ? <ErrorBlock error={holders.error} resource={t`card holders`} onRetry={isRetryable(holders.error) ? () => void holders.refetch() : undefined} /> : null}
-          {holders.data && !holders.data.length ? <p className="text-sm text-muted">{t`No live cards use this design yet.`}</p> : null}
+          {holders.data && !holders.data.length ? <p className="text-sm text-muted">{design.domain === "event_ticket" ? t`No one has registered for this event yet.` : t`No live cards use this design yet.`}</p> : null}
           {holders.data?.length && !rows.length ? <p className="text-sm text-muted">{t`No one matches “${search}”.`}</p> : null}
           <div className="grid max-h-72 gap-1 overflow-y-auto overscroll-contain">
             {rows.map((holder) => <button key={`${holder.kind}-${holder.id}`} type="button" aria-pressed={selectedHolder === holder.id}

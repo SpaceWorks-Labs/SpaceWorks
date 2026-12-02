@@ -20,7 +20,7 @@ import { installLocaleFetch } from "./lib/localeFetch";
 import { TenantProvider } from "./lib/tenant";
 import { SessionBoundary } from "./lib/SessionBoundary";
 import { initializeTheme } from "./lib/theme";
-import { RouteTransitionGate, ScrollManager } from "./lib/motion";
+import { RouteAnnouncer, RouteTransitionGate, ScrollManager } from "./lib/motion";
 import { runSplash } from "./lib/splash";
 import { pruneExpiredOfflineStates } from "./features/staff/eventCheckInOfflineStore";
 import { listQueues } from "./features/kiosk/offlineQueueStore";
@@ -45,6 +45,7 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
         <BrowserRouter>
           <RouteTransitionGate />
           <ScrollManager />
+          <RouteAnnouncer />
           <SessionBoundary>
           <WebTelemetry />
           <PwaRegistration />

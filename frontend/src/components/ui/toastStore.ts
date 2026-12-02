@@ -34,15 +34,38 @@ export function dismissToast(id: number, context = currentSessionContext()) {
   if (value.rows.find(row => row.id === id)?.busy) return;
   clearTimeout(value.timers.get(id)); value.timers.delete(id);
   value.rows = value.rows.filter(row => row.id !== id); publish();
+  durations.delete(id); held.delete(id);
+}
+
+const durations = new Map<number, number>();
+const held = new Set<number>();
+function schedule(id: number, ms: number) {
+  const context = currentSessionContext();
+  state(context).timers.set(id, setTimeout(() => { durations.delete(id); held.delete(id); dismissToast(id, context); }, ms));
 }
 
 /** Undo is an awaited compensating server call, supplied only by reversible actions. */
 export function toast(message: string, options: { tone?: Toast["tone"]; undo?: Toast["undo"]; undoKey?: string; duration?: number; action?: Toast["action"] } = {}) {
   const id = ++nextId;
   state().rows = [...state().rows, { id, message, tone: options.tone ?? "success", undo: options.undo, undoKey: options.undoKey, action: options.action }]; publish();
-  const context = currentSessionContext();
-  if (options.tone !== "error") state().timers.set(id, setTimeout(() => dismissToast(id, context), options.duration ?? 8000));
+  if (options.tone !== "error") { durations.set(id, options.duration ?? 8000); schedule(id, options.duration ?? 8000); }
   return id;
+}
+
+/** WCAG 2.2.1: a toast the pointer rests on, or that holds keyboard focus, does not time out
+ *  (its Undo or action stays reachable). Releasing it restarts its full duration. */
+export function holdToast(id: number) {
+  const timer = state().timers.get(id);
+  if (timer === undefined) return;
+  clearTimeout(timer); state().timers.delete(id); held.add(id);
+}
+
+export function releaseToast(id: number) {
+  if (!held.delete(id)) return;
+  const row = state().rows.find(value => value.id === id);
+  const ms = durations.get(id);
+  if (!row || row.busy || row.tone === "error" || ms === undefined) return;
+  schedule(id, ms);
 }
 
 export async function undoToast(id: number) {

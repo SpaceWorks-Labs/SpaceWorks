@@ -2,19 +2,20 @@ import { isProgrammePath } from "./features/events/programme/routeNames";
 import { isEventAddonPath } from "./features/events/eventAddons/routeNames";
 import { isCardPath } from "./features/cards/routeNames";
 import { isDonationPath } from "./features/donations/routeNames";
+import { StaffPanelErrorBoundary } from "./features/staff/StaffPanelErrorBoundary";
 import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, Route, Routes, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { AboutLandingGate } from "./features/hub/LandingGate";
 import { SingleTenantHome } from "./features/public/SingleTenantHome";
 import { FamilyHome, RouteFallback } from "./features/public/FamilyHome";
-import { PublicDeskKioskPage } from "./features/kiosk/PublicDeskKioskPage";
+import { kioskRoutes } from "./kioskRoutes";
 import { ScannerPage } from "./features/kiosk/ScannerPage";
 import { useTenant } from "./lib/tenant";
 import { NotFoundPage } from "./features/NotFoundPage";
 import { PausedTenantGate, publicTenantSlug } from "./features/platformNotices/PausedTenantGate";
 import {
   PublicOrganizationPage, OrganizationInvitationRedeemPage, ResetPasswordPage, ConsolePasswordResetPage,
-  AccountRestorePage, EventCheckInStationPage, KioskStationPage, PublicStatsPage, PublicStatsTvPage,
+  AccountRestorePage, HostedIdpCallbackPage, EventCheckInStationPage, PublicStatsPage, PublicStatsTvPage,
   PublicHandlePage, PublicEventCodePage, PayLinkPage, PresenceNowPage, SpaceDisplayPage, PublicWebsiteDetailPage, HostingRequestPage,
   HostingInvitePage, HostingRequestStatusPage, PublicShopPage, PublicShopProductPage, ShopOrderStatusPage,
   MemberShopOrdersPage, MfaAccountPage, NotMePage, StaffInvitationAcceptPage, BookingStaffInvitePage, EventStaffInvitePage,
@@ -85,8 +86,8 @@ export function AppRoutes({ mode, landing }: { mode: "single" | "central"; landi
       <Route path="/admin/reset-password" element={<ConsolePasswordResetPage />} />
       <Route path="/m/:slug/admin/reset-password" element={<ConsolePasswordResetPage />} />
     </Routes>;
-  } else if (location.pathname === "/account/restore") {
-    routes = <Routes><Route path="/account/restore" element={<AccountRestorePage />} /></Routes>;
+  } else if (location.pathname === "/account/restore" || location.pathname === "/auth/supabase/callback") {
+    routes = <Routes><Route path="/account/restore" element={<AccountRestorePage />} /><Route path="/auth/supabase/callback" element={<HostedIdpCallbackPage />} /></Routes>;
   } else if (location.pathname === "/oauth/authorize") {
     routes = <Routes><Route path="/oauth/authorize" element={<OAuthConsentPage />} /></Routes>;
   } else if (location.pathname === "/account/api-access") {
@@ -188,7 +189,7 @@ export function AppRoutes({ mode, landing }: { mode: "single" | "central"; landi
       <Route path="/admin/*" element={<StaffApp />} />
       <Route path="/guest-admin/*" element={<StaffApp guestOnly />} />
       <Route path="/scanner" element={<ScannerPage />} />
-      <Route path="/kiosk/:stationToken" element={<KioskStationPage />} />
+      {kioskRoutes()}
       <Route path="/help" element={<HelpPage />} />
       <Route path="/help/:sectionId" element={<HelpPage />} />
       <Route path="/help/:sectionId/:articleSlug" element={<HelpPage />} />
@@ -268,9 +269,8 @@ export function AppRoutes({ mode, landing }: { mode: "single" | "central"; landi
       <Route path="/m/:slug/stats" element={<PublicStatsPage />} />
       <Route path="/m/:slug/stats/tv" element={<PublicStatsTvPage />} />
       <Route path="/m/:slug/now" element={<PresenceNowPage />} />
-      <Route path="/m/:slug/kiosk/:stationToken" element={<KioskStationPage />} />
       <Route path="/m/:slug/scanner" element={<ScannerPage />} />
-      <Route path="/kiosk/:slug" element={<PublicDeskKioskPage />} />
+      {kioskRoutes()}
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/admin/*" element={<StaffApp />} />
       <Route path="/guest-admin/*" element={<StaffApp guestOnly />} />
@@ -295,5 +295,6 @@ export function AppRoutes({ mode, landing }: { mode: "single" | "central"; landi
     </Routes>;
   }
   const publicSlug = mode === "central" ? publicTenantSlug(location.pathname) : "";
-  return <Suspense fallback={<RouteFallback />}>{publicSlug ? <PausedTenantGate slug={publicSlug}>{routes}</PausedTenantGate> : routes}</Suspense>;
+  // UI audit P1-3: a render exception (or a stale lazy chunk after a deploy) must not white-screen member, public or kiosk pages.
+  return <StaffPanelErrorBoundary resetKey={location.pathname} escapeHref="/"><Suspense fallback={<RouteFallback />}>{publicSlug ? <PausedTenantGate slug={publicSlug}>{routes}</PausedTenantGate> : routes}</Suspense></StaffPanelErrorBoundary>;
 }

@@ -8,6 +8,8 @@ import { fieldsFor } from "./dataFields";
 import { MAX_LAYERS, newLayer } from "./designDocument";
 import { UploadButton } from "./BackgroundPicker";
 import { IconPicker } from "./IconPicker";
+import { addMenuGroups } from "./studioRegistry/addMenu";
+import type { AddMenuProps } from "./studioRegistry/types";
 
 const ITEMS: { kind: LayerKind; label: string; icon: typeof Type }[] = [
   { kind: "text", label: t`Text`, icon: Type }, { kind: "data_field", label: t`Data field`, icon: Variable },
@@ -25,7 +27,8 @@ const CERTIFICATE_ITEMS: typeof ITEMS = [
   { kind: "band", label: t`Band`, icon: Square }, { kind: "logo", label: t`Logo`, icon: Award },
 ];
 
-export function AddLayerMenu({ side, stock, domain, designId, onAdd, onAssetColour, readOnly, answerFields, fieldOptions }: {
+export function AddLayerMenu({ side, stock, domain, designId, onAdd, onAssetColour, readOnly, answerFields, fieldOptions, update }: {
+  update?: AddMenuProps["update"];
   side: Side; stock: string; domain: StudioSubject["domain"]; designId: number; fieldOptions?: { key: string; label: string }[]; onAdd: (layer: Layer) => void;
   answerFields?: { key: string; label: string }[];
   onAssetColour: (assetId: string, colour: string) => void; readOnly: boolean;
@@ -35,7 +38,9 @@ export function AddLayerMenu({ side, stock, domain, designId, onAdd, onAssetColo
   if (readOnly) return null;
   // A ticket has exactly one QR, its check-in code (the desk-QR slot); it has no public check page.
   const items = (domain === "certificate" ? CERTIFICATE_ITEMS : ITEMS).filter((item) => !(domain === "event_ticket" && item.kind === "verify_qr"))
-    .map((item) => (domain === "event_ticket" && item.kind === "desk_qr" ? { ...item, label: t`Check-in QR` } : item));
+    .map((item) => (domain === "event_ticket" && item.kind === "desk_qr" ? { ...item, label: t`Check-in QR` } : item))
+    // An event badge's own check-in code (the registration's live code, never a printed number): event ID cards only.
+    .concat(domain === "event_card" ? [{ kind: "checkin_qr" as const, label: t`Check-in QR`, icon: ScanLine }] : []);
   return <div className="grid gap-3">
     {full ? <p className="text-sm text-muted">{t`A side holds at most ${MAX_LAYERS} layers.`}</p> : null}
     <div className="grid grid-cols-3 gap-2">
@@ -57,5 +62,10 @@ export function AddLayerMenu({ side, stock, domain, designId, onAdd, onAssetColo
       <UploadButton designId={designId} kind="image" label={t`Upload an image`} disabled={full}
         onUploaded={(asset_id, mean) => { onAssetColour(asset_id, mean); onAdd(newLayer("image", side, stock, { asset_id })); }} />
     </div>
+    {addMenuGroups().map(({ id, title, Component }) => <section key={id} className="grid gap-2" aria-label={title()}>
+      <h3 className="text-xs font-bold uppercase tracking-wide text-muted">{title()}</h3>
+      <Component side={side} stock={stock} domain={domain} designId={designId} readOnly={readOnly} full={full}
+        onAdd={onAdd} onAssetColour={onAssetColour} update={update} />
+    </section>)}
   </div>;
 }

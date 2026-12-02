@@ -6,6 +6,7 @@ export const OrganizationInvitationRedeemPage = lazy(() => import("./features/or
 export const ResetPasswordPage = lazy(() => import("./features/staff/ResetPasswordPage").then((m) => ({ default: m.ResetPasswordPage })));
 export const ConsolePasswordResetPage = lazy(() => import("./features/auth/ConsolePasswordResetPage").then((m) => ({ default: m.ConsolePasswordResetPage })));
 export const AccountRestorePage = lazy(() => import("./features/auth/AccountRestorePage").then((m) => ({ default: m.AccountRestorePage })));
+export const HostedIdpCallbackPage = lazy(() => import("./features/auth/HostedIdpCallbackPage").then((m) => ({ default: m.HostedIdpCallbackPage })));
 export const EventCheckInStationPage = lazy(() => import("./features/events/EventCheckInStationPage").then((m) => ({ default: m.EventCheckInStationPage })));
 export const KioskStationPage = lazy(() => import("./features/kiosk/KioskStationPage").then((m) => ({ default: m.KioskStationPage })));
 export const SpaceDisplayPage = lazy(() => import("./features/spaceDisplay/SpaceDisplayPage").then((m) => ({ default: m.SpaceDisplayPage })));

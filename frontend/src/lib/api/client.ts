@@ -1,4 +1,5 @@
 import { freezeBeforeAuthMutation } from "./authFreeze";
+import { guardNetwork } from "./errors";
 import { browserSessionIdentity, requestReauthentication } from "./reauthentication";
 import { configuredApiUrl } from "../runtimeConfig";
 import { currentSessionContext, type SessionContext } from "./sessionContext";
@@ -80,7 +81,7 @@ export async function staffFetch(
   const routeContext = currentSessionContext();
   const isFormData = typeof FormData !== "undefined" && options.body instanceof FormData;
   const makeRequest = async () =>
-    fetch(`${API_V1_URL}${path}`, {
+    guardNetwork(fetch(`${API_V1_URL}${path}`, {
       ...options,
       headers: {
         ...(isFormData ? {} : { "Content-Type": "application/json" }),
@@ -88,7 +89,7 @@ export async function staffFetch(
         ...authHeaders(context),
         ...(options.headers ?? {}),
       },
-    });
+    }));
 
   let response = await makeRequest();
 

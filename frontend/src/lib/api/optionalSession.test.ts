@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cacheTenantPublishableKey, clearAccessToken, getAccessToken, setAccessToken } from "./client";
 import { publicV1Request } from "./requests";
+import { NetworkError } from "./errors";
 import { bootstrapTenant, tenantPublicRequest, tenantPublicRequestBlob } from "./tenant";
 
 const response = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -96,7 +97,10 @@ it.each([404, 429, 500])("does not hide non-session errors (%s) with another req
 it("does not retry network failures anonymously", async () => {
   const fetcher = vi.fn(async () => { throw new TypeError("Offline"); });
   vi.stubGlobal("fetch", fetcher);
-  await expect(publicV1Request("/config")).rejects.toThrow("Offline");
+  // UX-D: the browser's raw TypeError text becomes the app's own copy, but it is still a network failure (a TypeError).
+  const error = await publicV1Request("/config").catch(caught => caught);
+  expect(error).toBeInstanceOf(NetworkError);
+  expect(error).toBeInstanceOf(TypeError);
   expect(fetcher).toHaveBeenCalledTimes(1);
 });
 

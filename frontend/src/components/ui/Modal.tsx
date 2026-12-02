@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import type React from "react";
-import { useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import {
   consumePendingRestore,
   focusFirstDialogElement,
@@ -13,6 +13,7 @@ import {
 import { usePresence } from "../../lib/motion";
 import { revealFieldAboveKeyboard } from "./keyboardSafe";
 import { OverlayPortal } from "./OverlayPortal";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { X } from "lucide-react";
 
 export type ModalProps = {
@@ -23,6 +24,12 @@ export type ModalProps = {
   footer?: React.ReactNode;
   size?: "md" | "xl";
   backdrop?: "plain" | "blur";
+  /** While true, Escape, the backdrop and the close button are ignored (the action is in flight). */
+  busy?: boolean;
+  /** When set, a close request first asks "Discard changes?" with this message (a dirty form). */
+  confirmDiscard?: string;
+  /** Id of the element that states the dialog's consequence, read after its title. */
+  describedBy?: string;
 };
 
 export function Modal({
@@ -33,6 +40,9 @@ export function Modal({
   footer,
   size = "md",
   backdrop = "plain",
+  busy = false,
+  confirmDiscard,
+  describedBy,
 }: ModalProps) {
   const titleId = useId();
   const presence = usePresence(open);
@@ -53,6 +63,16 @@ export function Modal({
   const downOnBackdrop = useRef(false);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const [discarding, setDiscarding] = useState(false);
+  useEffect(() => { if (!open) setDiscarding(false); }, [open]);
+  // Escape, a backdrop click and the X all come through here; an explicit footer button calls onClose itself.
+  const requestClose = () => {
+    if (busy) return;
+    if (confirmDiscard) setDiscarding(true);
+    else onCloseRef.current();
+  };
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
 
   useEffect(() => {
     if (!open) return;
@@ -67,7 +87,7 @@ export function Modal({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!amTopRef.current) return;
-      if (event.key === "Escape" && !event.defaultPrevented) onCloseRef.current();
+      if (event.key === "Escape" && !event.defaultPrevented) requestCloseRef.current();
       if (panel) trapDialogFocus(event, panel);
     };
 
@@ -105,7 +125,7 @@ export function Modal({
       onMouseDown={(event) => { downOnBackdrop.current = event.target === event.currentTarget; }}
       onClick={(event) => {
         // A text-selection drag that starts in a field and ends on the backdrop must not close the dialog.
-        if (downOnBackdrop.current && event.target === event.currentTarget) onClose();
+        if (downOnBackdrop.current && event.target === event.currentTarget) requestClose();
         downOnBackdrop.current = false;
       }}
     >
@@ -114,6 +134,7 @@ export function Modal({
         role="dialog"
         aria-modal={amTop ? "true" : undefined}
         aria-labelledby={titleId}
+        aria-describedby={describedBy}
         tabIndex={-1}
         data-state={presence.state}
         className={`sw-fx-pop desk-panel shadow-overlay relative flex max-h-full w-full ${maxWidthClass} flex-col overflow-hidden rounded-b-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus sm:max-h-[calc(100dvh-2rem)] sm:rounded-b-xl`}
@@ -127,10 +148,13 @@ export function Modal({
           onFocus={revealFieldAboveKeyboard}>{children}</div>
         {footer ? <div className="shrink-0 border-t border-line px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-3">{footer}</div> : null}
         {/* Phones get a visible close in the sheet's corner. Last in the DOM so the first field still takes initial focus. */}
-        <button type="button" aria-label={t`Close dialog`} onClick={onClose}
+        <button type="button" aria-label={t`Close dialog`} onClick={requestClose} disabled={busy}
           className="desk-button-ghost absolute top-2.5 right-2.5 min-h-11 min-w-11 px-2"><X aria-hidden="true" size={20} /></button>
       </div>
     </div>
+    {confirmDiscard ? <ConfirmDialog open={discarding} tone="danger" title={t`Discard changes?`} message={confirmDiscard}
+      confirmLabel={t`Discard`} cancelLabel={t`Keep editing`} onCancel={() => setDiscarding(false)}
+      onConfirm={() => { setDiscarding(false); onCloseRef.current(); }} /> : null}
     </OverlayPortal>
   );
 }

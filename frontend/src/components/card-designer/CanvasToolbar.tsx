@@ -4,9 +4,11 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical,
   AlignHorizontalDistributeCenter, AlignStartHorizontal, AlignStartVertical, AlignVerticalDistributeCenter, ArrowDownToLine,
-  ArrowUpToLine, ChevronDown, ChevronUp, EyeOff, Group, Lock, Ungroup, type LucideIcon } from "lucide-react";
+  ArrowUpToLine, ChevronDown, ChevronUp, EyeOff, FlipHorizontal2, FlipVertical2, Group, Hand, Lock, PaintbrushVertical,
+  Paintbrush, Columns2, Ungroup, type LucideIcon } from "lucide-react";
 
-import type { Side } from "./cardTypes";
+import type { CardDocument, Side, SideName } from "./cardTypes";
+import { toolbarGroups } from "./studioRegistry/toolbar";
 import { alignLabel, type AlignEdge } from "./alignment";
 import { moveUnits, selectedLayers } from "./selection";
 import type { StackOp } from "./stacking";
@@ -29,8 +31,12 @@ function stackButtons(): { op: StackOp; icon: LucideIcon; label: string }[] {
   ];
 }
 
-export function CanvasToolbar({ side, selection, editing }: {
-  side: Side; selection: string[]; editing: DesignerEditing;
+export function CanvasToolbar({ side, selection, editing, document, sideName = "front", handTool = false, onHandTool, both = false, onBoth, onSide, frontOnly = false }: {
+  /** A ticket or pass has no back: no "Add a back" choices. */ frontOnly?: boolean;
+  side: Side; selection: string[]; editing: DesignerEditing; document?: CardDocument; sideName?: SideName;
+  /** The Hand tool (drag pans the zoomed card). */ handTool?: boolean; onHandTool?: (on: boolean) => void;
+  /** Show front and back side by side. */ both?: boolean; onBoth?: (on: boolean) => void;
+  /** Switch the side being edited (after "Add a back"). */ onSide?: (side: SideName) => void;
 }) {
   const [toSafe, setToSafe] = useState(false);
   const layers = selectedLayers(side, selection).filter((layer) => !layer.hidden);
@@ -38,8 +44,9 @@ export function CanvasToolbar({ side, selection, editing }: {
   const canMove = editing.canEdit && units.some((unit) => unit.every((layer) => !layer.locked));
   const target = toSafe ? "safe" : units.length > 1 ? "selection" : "card";
   const any = editing.canEdit && selection.length > 0;
+  const painter = editing.painter;
   const allLocked = selection.length > 0 && selectedLayers(side, selection).every((layer) => layer.locked);
-  return <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+  return <div className="grid gap-x-3 gap-y-1">
     <div role="toolbar" aria-label={t`Arrange`} className="flex flex-wrap items-center gap-1">
       {ALIGN.map(({ edge, icon: Icon }) => <button key={edge} type="button" className={tool} disabled={!canMove}
         aria-label={alignLabel(edge, target)} title={alignLabel(edge, target)}
@@ -70,6 +77,39 @@ export function CanvasToolbar({ side, selection, editing }: {
         <input type="checkbox" className="h-5 w-5 accent-[rgb(var(--color-accent-ink))]" checked={toSafe}
           onChange={(event) => setToSafe(event.target.checked)} />
         {t`To safe area`}</label>
+    </div>
+    <div role="toolbar" aria-label={t`Mirror and copy style`} className="flex flex-wrap items-center gap-1">
+      <button type="button" className={tool} disabled={!any} title={t`Mirror left to right (Shift + Alt + H). Text, QR codes and barcodes only move.`}
+        aria-label={t`Mirror the selection left to right`} onClick={() => editing.flip("horizontal")}><FlipHorizontal2 size={18} aria-hidden="true" /></button>
+      <button type="button" className={tool} disabled={!any} title={t`Mirror top to bottom (Shift + Alt + V)`}
+        aria-label={t`Mirror the selection top to bottom`} onClick={() => editing.flip("vertical")}><FlipVertical2 size={18} aria-hidden="true" /></button>
+      <Divider />
+      <button type="button" className={tool} disabled={selection.length === 0} aria-pressed={Boolean(painter)}
+        title={t`Copy style (Ctrl or Cmd + Alt + C). Double-click to keep painting.`} aria-label={t`Copy the style of the selected layer`}
+        onClick={() => editing.copyStyle()} onDoubleClick={() => editing.copyStyle(true)}><Paintbrush size={18} aria-hidden="true" /></button>
+      <button type="button" className={tool} disabled={!any || !painter} title={t`Paste style (Ctrl or Cmd + Alt + V)`}
+        aria-label={t`Paste the copied style onto the selection`} onClick={() => editing.pasteStyle()}><PaintbrushVertical size={18} aria-hidden="true" /></button>
+      {painter ? <label className="flex min-h-11 items-center gap-2 px-1 text-sm text-ink">
+        <input type="checkbox" className="h-5 w-5 accent-[rgb(var(--color-accent-ink))]" checked={painter.sticky}
+          onChange={(event) => editing.setPainterSticky(event.target.checked)} />{t`Keep painting`}</label> : null}
+      <Divider />
+      <button type="button" className={tool} aria-pressed={handTool} title={t`Hand: drag the zoomed card to pan (Space + drag works too)`}
+        aria-label={t`Hand tool, pan the card`} onClick={() => onHandTool?.(!handTool)}><Hand size={18} aria-hidden="true" /></button>
+      {document?.back_enabled && onBoth ? <button type="button" className={tool} aria-pressed={both} title={t`Show the front and the back side by side`}
+        aria-label={t`Show both sides`} onClick={() => onBoth(!both)}><Columns2 size={18} aria-hidden="true" /></button> : null}
+      {document && document.kind !== "certificate" && !frontOnly && !document.back_enabled && editing.canEdit ? <>
+        <span className="px-1 text-sm text-muted">{t`Add a back:`}</span>
+        {([["blank", t`Blank`], ["copy", t`Copy of the front layout`], ["mirror", t`Front decoration, mirrored`]] as const).map(([mode, label]) =>
+          <button key={mode} type="button" className="desk-button-ghost min-h-11 px-2 text-sm"
+            onClick={() => { editing.enableBack(mode); onSide?.("back"); }}>{label}</button>)}
+      </> : null}
+      {document?.back_enabled && editing.canEdit ? <>
+        <button type="button" className="desk-button-ghost min-h-11 px-2 text-sm" onClick={editing.copyLayoutToOtherSide}>
+          {sideName === "front" ? t`Copy layout to back` : t`Copy layout to front`}</button>
+        <button type="button" className="desk-button-ghost min-h-11 px-2 text-sm" onClick={editing.mirrorDecorationToOtherSide}>
+          {sideName === "front" ? t`Mirror decoration on back` : t`Mirror decoration on front`}</button>
+      </> : null}
+      {toolbarGroups().map(({ id, Component }) => <Component key={id} side={side} selection={selection} editing={editing} document={document} sideName={sideName} />)}
     </div>
   </div>;
 }

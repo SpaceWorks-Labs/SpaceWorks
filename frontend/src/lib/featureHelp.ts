@@ -127,7 +127,10 @@ export function featureHelp(key: string): string | undefined {
     case "membership.monthly_summary": return t`Monthly staff summary email as a scheduled-report preset, opt-out per person.`;
     case "membership.units": return t`Group members into areas, districts, chapters or branches, with up to four named levels.`;
     case "membership.unit_scoped_staff": return t`Limit a staff member to one unit and the units beneath it.`;
-    case "membership.ask_changes": return t`Send a join application back with a note; the applicant edits and resubmits once.`;
+    case "membership.ask_changes": return t`Send a join application back with a note; the applicant edits and resubmits (up to three times).`;
+    case "membership.join_order": return t`Ask the form after acceptance (request first) or approve automatically once the form and payment are done (direct).`;
+    case "membership.auto_approval": return t`Approve applications automatically when conditions you choose all hold; the rest wait for staff.`;
+    case "membership.hold_requests": return t`Park a pending application with a note and an optional expiry, then resume it.`;
     case "membership.join_photo": return t`Plans can ask applicants for a member-card photo (off, optional or required).`;
     case "membership.join_contact_fields": return t`Plans can ask for a phone number and a state (the GST place of supply) on the join form.`;
     case "membership.register_bulk": return t`Give a title, move to a unit, remind, or issue and email cards for up to 200 members at once.`;
@@ -247,8 +250,14 @@ export function featureHelp(key: string): string | undefined {
     case "platform.help_centre": return t`Guides inside the app and a Help link beside each staff screen.`;
     case "membership.guest_passes": return t`Dated passes for visitors who are not members, issued by a member, by staff or for an event.`;
     case "membership.day_passes": return t`A one-day pass a guest buys or staff sell at the desk.`;
+    case "safety.tagout": return t`Tag a machine out for safety. It is locked out for members until a machine manager signs it off.`;
     case "events.guest_passes": return t`Non-member registrants receive an event pass when they check in.`;
     case "membership.minors": return t`Record members under 18 and require a guardian's consent before they take part.`;
+    case "notifications.notice_board": return t`Post dated notices for members or everyone; members dismiss them for themselves and pinned ones are announced.`;
+    case "membership.freeze": return t`Pause a member until a resume date: nothing is charged, borrowing is suspended, and the term moves later by the time paused.`;
+    case "membership.freeze_self_service": return t`Let members pause their own membership.`;
+    case "membership.lost_found": return t`Log items left at the space, let members ask for theirs, then hand over or dispose.`;
+    case "membership.quizzes": return t`Build graded tests with the form builder: points, a pass mark, feedback and an attempts limit. Members take them and see the result you allow.`;
     case "membership.volunteer_credit": return t`Approved volunteer hours become a discount or free days on the next membership term.`;
     case "membership.join_funnel": return t`The 'Join' call to action pre-filled from an event ticket or a guest pass, an opt-in follow-up notice after an event to attendees who are not members.`;
     case "bookings.organization_bookings": return t`Staff book a space for an organization's partner event: made for the organization's contact member, recorded against the organization.`;
@@ -272,6 +281,13 @@ export function featureHelp(key: string): string | undefined {
     case "events.event_saved_views": return t`Save and share filters on one event's guest list, with ready-made presets that show counts.`;
     case "events.discovery_filters": return t`Visitors narrow public event discovery by tag or organiser, and search also finds tags and organiser names.`;
     case "events.space_insights": return t`Top events over six months and the share of returning attendees; small groups are hidden.`;
+    case "membership.groupings": return t`Slice members by dimensions you define, such as region or programme. Members pick a value when they join and smart groups use them.`;
+    case "membership.grouping_scoped_staff": return t`Limit a staff member to the members holding chosen grouping values, on top of any unit scope.`;
+    case "membership.member_answers": return t`Keep each member's join answers, ask for newly required questions with a banner and reminders, and let staff filter incomplete members.`;
+    case "membership.details_gate_access": return t`Members with incomplete details must finish them before using member features. Off: a new question never blocks access.`;
+    case "membership.showcase": return t`Members find each other by declared skills and browse member projects. Staff can hide an abusive entry from this space's lists.`;
+    case "cards.profile_photo": return t`Members copy their account profile photo onto their member card. The card keeps its own copy and this space's consent.`;
+    case "cards.photo_approval": return t`A card photo a member supplies waits for staff approval in the Requests hub before it is printed. Staff-added photos need no review.`;
     default: return undefined;
   }
 }

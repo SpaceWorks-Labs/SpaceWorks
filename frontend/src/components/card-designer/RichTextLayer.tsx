@@ -11,6 +11,16 @@ import { rgbaCss } from "./studioMath";
 import { planLayer, textStroke, type MeasureText } from "./studioText";
 
 const mm = (points: number) => points * PT_TO_MM;
+export const HOLLOW_PT = 0.8;
+
+/** Fill and outline of one run: filled (with an optional outer outline), or hollow (no fill, the outline alone in `stroke` or the run colour). */
+function glyphPaint(layer: Layer, fill: string, stroke: ReturnType<typeof textStroke>, ink: (colour: string) => string) {
+  if (layer.hollow) {
+    return { fill: "none", stroke: stroke ? ink(stroke.colour) : fill, strokeWidth: mm(stroke?.width_pt ?? HOLLOW_PT), strokeLinejoin: "round" as const };
+  }
+  return { fill, stroke: stroke ? ink(stroke.colour) : undefined, strokeWidth: stroke ? mm(stroke.width_pt * 2) : undefined,
+    strokeLinejoin: "round" as const, paintOrder: stroke ? "stroke" : undefined };
+}
 
 export function RichTextLayer({ layer, px, values, mono, locale, measure = canvasMeasure }: {
   layer: Layer; px: number; values: Record<string, string>; mono: boolean; locale?: string; measure?: MeasureText;
@@ -34,11 +44,10 @@ export function RichTextLayer({ layer, px, values, mono, locale, measure = canva
       {plan.lines.map((line, index) => <text key={index} y={mm(line.baseline)} style={{ whiteSpace: "pre" }}>
         {line.parts.map((part, at) => {
           const span = spans[part.span];
-          return <tspan key={at} x={mm(part.x)} fill={ink(span.colour)}
+          return <tspan key={at} x={mm(part.x)}
             fontFamily={`"SW Card ${canonicalFamily(span.family)}", ${canonicalFamily(span.family)}, sans-serif`}
             fontWeight={span.weight} fontSize={mm(span.size * plan.scale)} letterSpacing={mm(span.tracking)}
-            stroke={stroke ? ink(stroke.colour) : undefined} strokeWidth={stroke ? mm(stroke.width_pt * 2) : undefined}
-            strokeLinejoin="round" paintOrder={stroke ? "stroke" : undefined}>{part.text}</tspan>;
+            {...glyphPaint(layer, ink(span.colour), stroke, ink)}>{part.text}</tspan>;
         })}
       </text>)}
     </g>

@@ -1,5 +1,6 @@
 // Preflight: what to fix before printing, checked as you edit. Errors are what the server
 // refuses on publish (contrast, QR and barcode sizes); warnings are what tends to print badly.
+import { isQrKind } from "./qrKinds";
 import { plural, t } from "@lingui/core/macro";
 import type { CardDocument, CardDomain, Layer, Side, SideName } from "./cardTypes";
 import { qrMinimum, SAFE_AREA_MM } from "./cardGeometry";
@@ -11,7 +12,7 @@ export type Severity = "error" | "warn" | "info";
 export type Issue = { id: string; severity: Severity; side: SideName; layerId: string | null; message: string };
 
 const TEXT = new Set(["text", "data_field"]);
-const isQr = (layer: Layer) => layer.kind === "desk_qr" || layer.kind === "verify_qr";
+const isQr = (layer: Layer) => isQrKind(layer.kind);
 const visible = (side: Side) => side.layers.filter((layer) => !layer.hidden);
 const quote = (layer: Layer) => `“${layerName(layer)}”`;
 

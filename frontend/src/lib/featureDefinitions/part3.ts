@@ -8,6 +8,10 @@ export const FEATURE_DEFINITIONS_3: readonly FeatureDefinition[] = [
   { key: "membership.join_photo", parent_module: "membership", label: t`Photo on the join form` },
   { key: "membership.join_contact_fields", parent_module: "membership", label: t`Phone and state on the join form` },
   { key: "membership.register_bulk", parent_module: "membership", label: t`Bulk actions on the member register` },
+  // Decision 975: join order, automatic approval and Hold.
+  { key: "membership.join_order", parent_module: "membership", label: t`Join order` },
+  { key: "membership.auto_approval", parent_module: "membership", label: t`Automatic approval` },
+  { key: "membership.hold_requests", parent_module: "membership", label: t`Put applications on hold` },
   { key: "billing.tax", parent_module: null, label: t`Tax on charges` },
   { key: "billing.maker_checker", parent_module: null, label: t`Two-person check for offline income` },
   { key: "billing.offline_claims", parent_module: null, label: t`UPI QR and “I’ve paid” claims` },

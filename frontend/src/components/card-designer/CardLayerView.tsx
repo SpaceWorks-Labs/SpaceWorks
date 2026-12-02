@@ -1,3 +1,4 @@
+import { isQrKind } from "./qrKinds";
 import { t } from "@lingui/core/macro";
 import { useEffect, useState, type CSSProperties } from "react";
 
@@ -15,6 +16,9 @@ import { IconLayerView } from "./IconLayerView";
 import { BarcodeView, useFittedText } from "./layerExtras";
 import { RichTextLayer } from "./RichTextLayer";
 import { isRichText } from "./studioText";
+import { isCurvable } from "./curvePlan";
+import { applyCase, effectiveCase } from "./textCase";
+import { curvedText, TextCurve } from "./TextCurve";
 
 const assetCache = new Map<string, Promise<string>>();
 
@@ -59,14 +63,15 @@ function QrPlaceholder() {
 /** Real images for a holder's own card (the printed-card view); the designer passes none and shows placeholders. */
 /** `photo_cutout` is the holder's cut-out as a data URI; `use_cutout` says whether they chose it (otherwise the original shows). */
 export type LiveImages = { photo: string | null; photo_cutout?: string | null; use_cutout?: boolean; logos: Record<string, string | null>; assets: Record<string, string | null>;
-  desk_qr: string | null; verify_qr: string | null; barcodes?: Record<string, string | null> };
+  desk_qr: string | null; verify_qr: string | null; checkin_qr?: string | null; barcodes?: Record<string, string | null> };
 
 function TextLayerView({ layer, px, values, mono }: { layer: Layer; px: number; values: Record<string, string>; mono: boolean }) {
-  const text = merge(layer.text ?? "", values);
-  const fitted = useFittedText(layer, text, px);
+  // Case is applied to the merged text here (twin of the server), so the fit measures the cased text; `uppercase` is not passed on.
+  const text = applyCase(merge(layer.text ?? "", values), effectiveCase(layer));
+  const fitted = useFittedText({ ...layer, uppercase: false }, text, px);
   return <div className="h-full w-full overflow-hidden" style={{ ...fitted,
     lineHeight: layer.line_height ?? 1.2, color: mono ? "#000000" : layer.colour, textAlign: layer.align,
-    textTransform: layer.uppercase ? "uppercase" : undefined, letterSpacing: (layer.tracking_pt ?? 0) * PT_TO_MM * px,
+    letterSpacing: (layer.tracking_pt ?? 0) * PT_TO_MM * px,
     display: "flex", flexDirection: "column", overflowWrap: "anywhere",
     justifyContent: { top: "flex-start", middle: "center", bottom: "flex-end" }[layer.valign ?? "top"] }}>{text}</div>;
 }
@@ -79,6 +84,10 @@ export function CardLayerView({ layer, px, values, designId, mono, live, photoSt
   const imageUrl = live ? (layer.asset_id ? live.assets[layer.asset_id] ?? null : null) : fetched;
   const grey = mono ? "grayscale(1)" : undefined;
   if (layer.kind === "text" || layer.kind === "data_field") {
+    // Curved text is one line on an arc; text outside the Latin range (a merged name, say) stays straight, as on the server.
+    if (layer.curve_deg && isCurvable(curvedText(layer, values, values.locale))) {
+      return <TextCurve layer={layer} px={px} values={values} mono={mono} locale={values.locale} />;
+    }
     return isRichText(layer) ? <RichTextLayer layer={layer} px={px} values={values} mono={mono} locale={values.locale} />
       : <TextLayerView layer={layer} px={px} values={values} mono={mono} />;
   }
@@ -95,7 +104,7 @@ export function CardLayerView({ layer, px, values, designId, mono, live, photoSt
     return <PhotoLayerView layer={layer} px={px} values={values} mono={mono} photo={live?.photo ?? null} state={state} />;
   }
   if (layer.kind === "shape" || layer.kind === "band") {
-    if (layer.kind === "shape" && usesSvgShape(layer)) return <ShapeSvg layer={layer} px={px} mono={mono} />;
+    if (usesSvgShape(layer)) return <ShapeSvg layer={layer} px={px} mono={mono} />;
     const stroke = typeof layer.stroke === "string" ? rgbCss(layer.stroke) : null;
     if (layer.shape === "line") return <div className="h-full w-full" style={{ borderTop: `${Math.max(1, (layer.stroke_mm ?? 0.3) * px)}px solid ${stroke ?? rgbCss(layer.fill)}`, marginTop: "50%" }} />;
     return <div className="h-full w-full" style={{ background: layer.fill ? rgbCss(layer.fill) : "transparent",
@@ -108,8 +117,8 @@ export function CardLayerView({ layer, px, values, designId, mono, live, photoSt
     return <div className="h-full w-full" style={{ [vertical ? "borderLeft" : "borderTop"]: `1px dashed ${layer.colour}`,
       marginLeft: vertical ? "50%" : undefined, marginTop: vertical ? undefined : "50%" }} />;
   }
-  if (layer.kind === "desk_qr" || layer.kind === "verify_qr") {
-    const qr = live?.[layer.kind];
+  if (isQrKind(layer.kind)) {
+    const qr = live?.[layer.kind as "desk_qr" | "verify_qr" | "checkin_qr"];
     return qr ? <div className="h-full w-full bg-white"><img src={qr} alt="" className="h-full w-full" /></div> : <QrPlaceholder />;
   }
   if (layer.kind === "logo" && live) {

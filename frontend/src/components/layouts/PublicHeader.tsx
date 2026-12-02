@@ -89,6 +89,9 @@ function PublicHeaderBar({ makerspace, nav, account, liveStatus, chrome = "bar" 
       <div ref={slot} className="flex min-w-0 flex-1 justify-end overflow-hidden">{inlineNav ? links(false) : null}</div>
       <div ref={menuRoot} className="relative flex shrink-0 items-center gap-2" onKeyDown={event => {
         if (event.key === "Escape" && open) { event.stopPropagation(); setOpen(false); trigger.current?.focus(); }
+      }} onBlur={event => {
+        // Tabbing out of the open menu closes it, so the panel never covers the content being tabbed through.
+        if (open && event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
       }}>
         {liveStatus && !compact ? <div className="flex min-w-0 items-center gap-2">{liveStatus}</div> : null}
         {hasMenu ? <button ref={trigger} type="button" className="desk-button min-w-11 gap-2 px-3" aria-expanded={open}

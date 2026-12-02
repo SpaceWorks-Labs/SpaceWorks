@@ -20,7 +20,7 @@ const wrap = ({ children }: { children: ReactNode }) =>
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>;
 const holder = (cutout: CardHolder["cutout"]): CardHolder => ({ id: 5, kind: "member_card", name: "Ada", number: "1", label: "", cutout });
 
-beforeEach(() => api.staffRequest.mockReset());
+beforeEach(() => { api.staffRequest.mockReset(); });
 
 describe("the real cut-out on a photo layer", () => {
   it("draws the designer's previewed holder cut-out instead of the silhouette", () => {

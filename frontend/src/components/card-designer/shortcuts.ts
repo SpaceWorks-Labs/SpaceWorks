@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 
+import type { FlipAxis } from "./flip";
 import type { StackOp } from "./stacking";
 // The designer's keyboard shortcuts, as a pure mapping from a key event to a command so the
 // window listener stays small and the rules are testable. Nothing fires while typing in a field.
@@ -7,9 +8,10 @@ export type DesignerCommand =
   | { type: "undo" } | { type: "redo" } | { type: "selectAll" } | { type: "group" } | { type: "ungroup" }
   | { type: "duplicate" } | { type: "copy" } | { type: "paste" } | { type: "delete" } | { type: "clear" }
   | { type: "help" } | { type: "nudge"; dx: number; dy: number } | { type: "resize"; dw: number; dh: number }
-  | { type: "stack"; op: StackOp } | { type: "toggle"; flag: "locked" | "hidden" } | { type: "zoom"; to: "in" | "out" | "fit" };
+  | { type: "stack"; op: StackOp } | { type: "toggle"; flag: "locked" | "hidden" } | { type: "zoom"; to: "in" | "out" | "fit" }
+  | { type: "flip"; axis: FlipAxis } | { type: "copyStyle" } | { type: "pasteStyle" } | { type: "side" };
 
-type KeyLike = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey"> & { target: EventTarget | null };
+type KeyLike = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey"> & { target: EventTarget | null; code?: string };
 
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
@@ -42,7 +44,15 @@ export function designerCommand(event: KeyLike): DesignerCommand | null {
   const mod = event.ctrlKey || event.metaKey;
   const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
   if (mod && !event.altKey) return modified(key, event.shiftKey);
-  if (mod) return null;
+  // Alt changes the character on some layouts (Alt+H types a symbol on a Mac), so Alt chords read the physical key.
+  const letter = event.code?.startsWith("Key") ? event.code.slice(3).toLowerCase() : key;
+  if (mod) {
+    if (event.shiftKey) return null;
+    if (letter === "c") return { type: "copyStyle" };
+    if (letter === "v") return { type: "pasteStyle" };
+    return letter === "b" ? { type: "side" } : null;
+  }
+  if (event.altKey && event.shiftKey && (letter === "h" || letter === "v")) return { type: "flip", axis: letter === "h" ? "horizontal" : "vertical" };
   const arrow = ARROWS[event.key];
   if (arrow) {
     const step = event.shiftKey ? 5 : 1;
@@ -74,7 +84,12 @@ export function shortcutGroups(): ShortcutGroup[] {
       { keys: [mod, "+"], action: t`Zoom in` },
       { keys: [mod, "-"], action: t`Zoom out` },
       { keys: [mod, "0"], action: t`Fit the card to the window` },
-      { keys: [mod, t`Wheel`], action: t`Zoom the card in and out (pinch works on touch screens)` },
+      { keys: [mod, t`Wheel`], action: t`Zoom the card in and out toward the pointer (pinch works on touch screens)` },
+      { keys: ["Space", t`Drag`], action: t`Pan a zoomed card (the middle mouse button and the Hand button work too)` },
+      { keys: ["Alt", t`Hover`], action: t`With one layer selected, show the distances to the layer under the pointer` },
+      { keys: [mod, "Alt", "B"], action: t`Switch between the front and the back` },
+      { keys: [t`Drag from a ruler`], action: t`Pull out a guide line; drag a guide to move it, drop it outside the card to delete it` },
+      { keys: [t`Arrows, Delete`], action: t`On a focused guide line: move it 0.5 mm (Shift, 5 mm) or remove it` },
     ] },
     { title: t`Arrange`, rows: [
       { keys: [mod, "]"], action: t`Bring forward` },
@@ -96,6 +111,10 @@ export function shortcutGroups(): ShortcutGroup[] {
       { keys: [mod, "C"], action: t`Copy the selection` },
       { keys: [mod, "V"], action: t`Paste, also onto the other side` },
       { keys: [mod, "D"], action: t`Duplicate the selection` },
+      { keys: [mod, "Alt", "C"], action: t`Copy the style of the selected layer (also the Copy style button; double-click it to keep painting)` },
+      { keys: [mod, "Alt", "V"], action: t`Paste the copied style onto the selection, on either side` },
+      { keys: ["Shift", "Alt", "H"], action: t`Mirror the selection left to right (text, QR codes and barcodes only move)` },
+      { keys: ["Shift", "Alt", "V"], action: t`Mirror the selection top to bottom` },
       { keys: [mod, "G"], action: t`Group the selection` },
       { keys: ["Shift", mod, "G"], action: t`Ungroup` },
       { keys: ["Delete"], action: t`Delete the selection (locked layers stay)` },

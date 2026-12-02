@@ -29,7 +29,8 @@ export function applyTenantBranding(bootstrap: TenantBootstrap) {
     "Space Works";
   // A routed page may have a more specific title (for example a public item).
   // Bootstrap also applies after child effects, so preserve that page's ownership.
-  if (!document.head.querySelector("[data-spaceworks-page-metadata]")) document.title = name;
+  // The app shell likewise owns the title of staff and member screens ("Requests · Fab Lab").
+  if (!document.head.querySelector("[data-spaceworks-page-metadata],[data-spaceworks-shell-title]")) document.title = name;
   if (typeof bootstrap.theme.logo_url === "string" && bootstrap.theme.logo_url) {
     setFavicon(bootstrap.theme.logo_url);
   } else {

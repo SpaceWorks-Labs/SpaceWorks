@@ -14,6 +14,8 @@ export type CardRevisionDetail = CardRevision & { document: CardDocument };
 export type RevisionPage = { count: number; next: string | null; previous: string | null; results: CardRevision[] };
 export type CardHolder = { id: number; kind: string; name: string; number: string; label: string; pii_masked?: boolean;
   /** Does this holder have a ready cut-out of their current photo, and did they choose it? */ cutout?: { available: boolean; use_cutout: boolean } };
+/** One holder with every printable tag value (never the opt-in blood group or emergency contact), for the live canvas. */
+export type CardHolderValues = CardHolder & { values: Record<string, string> };
 export type CalibrationPaper = "a4" | "letter" | "card";
 
 export const REVISIONS_PAGE_SIZE = 24;
@@ -39,6 +41,13 @@ export function restoreRevision(id: number, revision: number, current: number) {
 export function useHolders(id: number, enabled = true) {
   return useQuery({ queryKey: ["card-design-holders", id], enabled, staleTime: 60_000,
     queryFn: () => staffRequest<CardHolder[]>(`${base(id)}/holders`) });
+}
+
+/** The previewed holder's printable values, so the live canvas fills every field (not only name and number). Scoped by the server to
+ *  people with a live card this design prints; the sensitive opt-in tags are never in the answer. The key carries the design id. */
+export function useHolderValues(id: number, holderId: number | null) {
+  return useQuery({ queryKey: ["card-design-holder-values", id, holderId], enabled: holderId !== null, staleTime: 60_000, retry: false,
+    queryFn: () => staffRequest<CardHolderValues>(`${base(id)}/holders/${holderId}`) });
 }
 
 const CUTOUT_ROUTE: Record<string, string> = { member_card: "member-cards", staff_card: "staff-cards", event_card: "event-id-cards" };

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { baseFrame, clampView, cropRect, initialView, MAX_ZOOM, outputSize, pan, zoomTo } from "./cropMath";
+import { baseFrame, clampView, cropBox, cropRect, initialView, MAX_ZOOM, outputSize, pan, zoomTo } from "./cropMath";
 import { PhotoPicker } from "./PhotoPicker";
 
 describe("crop maths", () => {
@@ -27,6 +27,13 @@ describe("crop maths", () => {
   it("dragging right moves the frame left (the picture follows the finger)", () => {
     const view = zoomTo(initialView(1000, 1000), 2, 1000, 1000, 1);
     expect(pan(view, 28, 0, 280, 1000, 1000, 1).cx).toBeLessThan(view.cx);
+  });
+
+  it("reports the crop as fractions of the original picture, always inside it", () => {
+    expect(cropBox({ sx: 100, sy: 0, sw: 600, sh: 600 }, 800, 600)).toEqual({ x: 0.125, y: 0, width: 0.75, height: 1 });
+    // Float noise past the edge is clamped so the server's 0..1 check never refuses a real crop.
+    expect(cropBox({ sx: -0.0000001, sy: 0, sw: 800.0000001, sh: 600 }, 800, 600)).toEqual({ x: 0, y: 0, width: 1, height: 1 });
+    expect(cropBox({ sx: 0, sy: 0, sw: 0, sh: 0 }, 800, 600).width).toBeGreaterThan(0);
   });
 
   it("never outputs more than 1200 px on the long side", () => {

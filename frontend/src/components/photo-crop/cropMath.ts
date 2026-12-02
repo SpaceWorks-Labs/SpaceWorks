@@ -54,3 +54,14 @@ export function outputSize(rect: CropRect) {
   const scale = Math.min(1, OUTPUT_LONG_EDGE / Math.max(rect.sw, rect.sh));
   return { width: Math.max(1, Math.round(rect.sw * scale)), height: Math.max(1, Math.round(rect.sh * scale)) };
 }
+
+/** The crop as fractions (0..1) of the ORIGINAL picture, clamped and rounded: what a caller stores to reopen the crop. */
+export type CropBox = { x: number; y: number; width: number; height: number };
+
+export function cropBox(rect: CropRect, width: number, height: number): CropBox {
+  const unit = (value: number) => clamp(Math.round(value * 1e6) / 1e6, 0, 1);
+  return {
+    x: unit(rect.sx / width), y: unit(rect.sy / height),
+    width: Math.max(0.0001, unit(rect.sw / width)), height: Math.max(0.0001, unit(rect.sh / height)),
+  };
+}

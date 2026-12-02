@@ -16,7 +16,9 @@ export const SAMPLE_PEOPLE: { id: SamplePersonId; label: string; short: string; 
   { id: "sam", label: t`Sam Rivera`, short: "Sam Rivera", long: "Samuel Rivera-Hernandez de la Cruz", role: "Volunteer" }, // i18n-ignore: placeholder name
 ];
 
-export function previewValues(person: PreviewPerson): Record<string, string> {
+/** The tag values the canvas draws. `holderValues` (from the holder values endpoint) fills every field the real member has;
+ *  anything the card system has no value for (and the sensitive opt-in tags, never sent) stays a sample. */
+export function previewValues(person: PreviewPerson, holderValues?: Record<string, string> | null): Record<string, string> {
   if (person.kind === "long") return SAMPLE_LONG;
   if (person.kind === "sample") {
     const found = SAMPLE_PEOPLE.find((item) => item.id === person.id) ?? SAMPLE_PEOPLE[0];
@@ -24,8 +26,12 @@ export function previewValues(person: PreviewPerson): Record<string, string> {
     return { ...(person.long ? SAMPLE_LONG : SAMPLE_SHORT), name, ...nameParts(name), role: found.role };
   }
   if (person.kind === "holder") {
-    const name = person.holder.name || SAMPLE_SHORT.name;
-    return { ...SAMPLE_SHORT, name, ...nameParts(name), number: person.holder.number || SAMPLE_SHORT.number };
+    const real = { ...(holderValues ?? {}) };
+    // The server never sends the opt-in tags; dropping them here too keeps a real person's blood group off the canvas whatever arrives.
+    delete real.blood_group;
+    delete real.emergency_contact;
+    const name = person.holder.name || real.name || SAMPLE_SHORT.name;
+    return { ...SAMPLE_SHORT, ...real, name, ...nameParts(name), number: person.holder.number || real.number || SAMPLE_SHORT.number };
   }
   return SAMPLE_SHORT;
 }

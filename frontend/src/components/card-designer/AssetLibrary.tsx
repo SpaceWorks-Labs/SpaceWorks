@@ -8,6 +8,7 @@ import { useState } from "react";
 import { staffRequest } from "../../lib/api";
 import { BoxSpinner } from "../BoxSpinner";
 import { ErrorText } from "../ui/ErrorText";
+import { ConfirmDialog } from "../ui/ConfirmDialog";
 import type { Background, Layer, Side } from "./cardTypes";
 import { useAssetUrl } from "./CardLayerView";
 import { MAX_LAYERS, newLayer } from "./designDocument";
@@ -38,6 +39,7 @@ export function AssetLibrary({ designId, side, stock, readOnly, onBackground, on
   const client = useQueryClient();
   const library = useAssetLibrary(designId);
   const [message, setMessage] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<string | null>(null);
   const remove = useMutation({
     mutationFn: (assetId: string) => staffRequest<void>(`/admin/card-designs/${designId}/asset-library/${assetId}`, { method: "DELETE" }),
     onSuccess: () => { setMessage(t`Picture deleted; its storage is free again.`); void client.invalidateQueries({ queryKey: libraryKey(designId) }); },
@@ -63,12 +65,17 @@ export function AssetLibrary({ designId, side, stock, readOnly, onBackground, on
           <button type="button" className="desk-button-ghost min-h-11 text-xs" onClick={() => use(asset, "background")}>{t`Background`}</button>
           <button type="button" className="desk-button-ghost min-h-11 text-xs" disabled={full} onClick={() => use(asset, "layer")}>{t`Add to card`}</button>
           <button type="button" className="desk-button-ghost min-h-11 text-xs text-danger" disabled={remove.isPending}
-            onClick={() => { if (window.confirm(t`Delete this picture from the space's library?`)) { setMessage(null); remove.mutate(asset.asset_id); } }}>
-            {t`Delete`}</button>
+            onClick={() => setDeleting(asset.asset_id)}>
+            {t`Delete…`}</button>
         </div>}
       </li>)}
     </ul>
     {remove.error ? <ErrorText message={remove.error.message} /> : null}
     {message ? <p role="status" className="text-sm text-muted">{message}</p> : null}
+    {/* UX-PRO N6: an in-app confirm instead of window.confirm. */}
+    <ConfirmDialog open={deleting !== null} tone="danger" title={t`Delete this picture?`}
+      message={t`It is removed from the space's library for every design. A picture still in use cannot be deleted.`}
+      confirmLabel={t`Delete picture`} pending={remove.isPending} onCancel={() => setDeleting(null)}
+      onConfirm={() => { if (deleting) { setMessage(null); remove.mutate(deleting, { onSettled: () => setDeleting(null) }); } }} />
   </div>;
 }

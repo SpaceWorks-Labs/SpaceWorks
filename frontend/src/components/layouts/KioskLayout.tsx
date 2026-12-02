@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import type { ReactNode } from "react";
 import { AnimatedLogoMark } from "../brand/AnimatedLogoMark";
 import { ActionControl, Callout, Card, ConfirmDialog, PageHeader, StatusPill } from "../ui";
@@ -35,7 +35,9 @@ export function KioskLayout({ context, connection, progress, headerActions, mode
         </div>} /></div>
       </div>
       <div className="mb-8 flex flex-wrap justify-end gap-3">{headerActions.map(action => <ActionControl key={action.label} action={action} />)}</div>
-      {idleCountdown ? <div className="mb-6"><Callout size="panel" tone="warn" lead={`Station locks in ${idleCountdown.seconds} seconds.`}
+      {/* The ticking number is not live (it would be read every second); one alert says so when the countdown starts. */}
+      {idleCountdown ? <div className="mb-6"><p role="alert" className="sr-only">{t`This station is about to lock because nobody is using it. Choose Keep working to stay.`}</p>
+        <Callout size="panel" tone="warn" lead={plural(idleCountdown.seconds, { one: "Station locks in # second.", other: "Station locks in # seconds." })}
         action={{ label: t`Keep working`, onClick: idleCountdown.onKeep }} /></div> : null}
       <QueryContent {...query}>
         {mode === "lock" && lock ? <><KioskPin {...lock} />

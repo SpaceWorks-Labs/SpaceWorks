@@ -8,21 +8,29 @@ import type { CardDocument, SideName } from "./cardTypes";
 import type { Panel } from "./DesignerSidePanel";
 import type { ViewOptions } from "./DesignToolbar";
 import { rove } from "../ui/useRovingFocus";
+import { panels as registeredPanels } from "./studioRegistry/panels";
+import { BUILTIN_PANEL_ORDER } from "./studioRegistry/types";
 
 export type RailKey = Panel | "templates";
-const items = (): { key: RailKey; label: string; icon: LucideIcon }[] => [
+type RailItem = { key: RailKey; label: string; icon: LucideIcon; order?: number; visible?: (context: { noHistory: boolean; certificate?: boolean }) => boolean };
+const builtin = (): RailItem[] => [
   { key: "add", label: t`Add`, icon: Plus }, { key: "layers", label: t`Layers`, icon: Layers },
   { key: "background", label: t`Background`, icon: PaintBucket }, { key: "library", label: t`Library`, icon: Images },
   { key: "templates", label: t`Templates`, icon: LayoutTemplate },
   { key: "guides", label: t`Page`, icon: Ruler }, { key: "checks", label: t`Checks`, icon: ListChecks }, { key: "history", label: t`History`, icon: History },
 ];
+/** The built-in panels with the lanes' registered ones slotted in by `order` (see studioRegistry/types). */
+const items = (): RailItem[] => [...builtin().map((item) => ({ ...item, order: BUILTIN_PANEL_ORDER[item.key as keyof typeof BUILTIN_PANEL_ORDER] ?? 0 })),
+  ...registeredPanels().map((item) => ({ key: item.id, label: item.label(), icon: item.icon, order: item.order, visible: item.visible }))]
+  .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
-export function StudioRail({ panel, onPanel, onTemplates, flagged, noHistory }: {
+export function StudioRail({ panel, onPanel, onTemplates, flagged, noHistory, certificate }: {
   panel: Panel; onPanel: (panel: Panel) => void; onTemplates: () => void; flagged: number;
+  /** Certificate mode: the panels that make sense for a one-page certificate (Brand, Fields) stay in the rail. */ certificate?: boolean;
   /** A certificate draft: no revision history and no space artwork library here (its artwork is the event's). */ noHistory?: boolean;
 }) {
   return <nav aria-label={t`Tools`} className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible" onKeyDown={(event) => rove(event, "button", false)}>
-    {items().filter((item) => !(noHistory && (item.key === "history" || item.key === "library"))).map(({ key, label, icon: Icon }) => {
+    {items().filter((item) => !(noHistory && (item.key === "library" || (item.key === "history" && !certificate))) && (item.visible?.({ noHistory: Boolean(noHistory), certificate: Boolean(certificate) }) ?? true)).map(({ key, label, icon: Icon }) => {
       const active = key === panel;
       return <button key={key} type="button" aria-pressed={key === "templates" ? undefined : active}
         aria-label={key === "checks" && flagged ? t`${label}, ${flagged} to look at` : label} title={label}
@@ -39,11 +47,12 @@ export function StudioRail({ panel, onPanel, onTemplates, flagged, noHistory }: 
 const chip = (on: boolean) => `min-h-11 rounded-control px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus ${on ? "bg-panel text-ink shadow-sm" : "text-muted hover:text-ink"} disabled:opacity-40`;
 const check = "flex min-h-11 items-center gap-2 text-sm text-ink";
 
-export function CanvasBar({ document, view, onView, onDocument, canEdit }: {
+export function CanvasBar({ document, view, onView, onDocument, canEdit, frontOnly = false }: {
   document: CardDocument; view: ViewOptions; onView: (view: ViewOptions) => void; canEdit: boolean;
+  /** A ticket or pass has no back: no side switch and no two-sided option. */ frontOnly?: boolean;
   onDocument: (change: (current: CardDocument) => CardDocument) => void;
 }) {
-  const certificate = document.kind === "certificate";
+  const certificate = document.kind === "certificate" || frontOnly;
   return <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
     {certificate ? null : <div role="radiogroup" aria-label={t`Side`} className="inline-flex gap-1 rounded-control border border-line bg-surface p-1">
       {(["front", "back"] as const).map((side) => <button key={side} type="button" role="radio" aria-checked={view.side === side}

@@ -14,8 +14,10 @@ import { CsvMergeDialog } from "./CsvMergeDialog";
 import { calibrationSheet, exactPreview, saveBlob, type CalibrationPaper } from "./designerHistoryApi";
 import { PreviewAsControl } from "./PreviewAsControl";
 import { isLongPerson, type PreviewPerson } from "./previewPerson";
+import { combineFaces } from "./printSheet";
 
-export type ViewOptions = { side: SideName; showGrid: boolean; gridMm: number; showRulers?: boolean };
+export type ViewOptions = { side: SideName; showGrid: boolean; gridMm: number; showRulers?: boolean;
+  /** Show the front and the back side by side (the side you are editing is the one with the settings). */ both?: boolean };
 const papers = (): { value: CalibrationPaper; label: string }[] => [
   { value: "a4", label: t`A4 paper` }, { value: "letter", label: t`Letter paper` }, { value: "card", label: t`Single card (PVC printer)` },
 ];
@@ -48,12 +50,22 @@ export function DesignToolbar({ design, document, view, onAdopt, history, canEdi
       `card-design-${design.id}-test.pdf`);
     return t`Print the PDF at 100 % (actual size) and check it against a real card.`;
   }, t`The test print couldn't be made.`);
-  const printReady = (format: "pdf" | "png") => run("ready", async () => {
+  // A two-sided card exports BOTH faces: the PDF has the front page then the back page (same size, bleed and crop marks on each,
+  // so a duplex print lines up), the PNG is one face at a time, or the two faces together on one sheet.
+  const faces: SideName[] = document.back_enabled ? ["front", "back"] : ["front"];
+  const printReady = (format: "pdf" | "png", which: SideName | "both" = view.side) => run("ready", async () => {
     const bleedMm = exportBleed(document);
-    saveBlob(await exactPreview(design.id, document, view.side, { format, longNames: isLongPerson(person), holderId, bleedMm,
-      cropMarks: format === "pdf", dpi: 300 }), `card-design-${design.id}-print.${format}`);
-    return format === "pdf" ? t`Print-ready PDF with ${bleedMm} mm bleed and crop marks. Proofs carry the PREVIEW mark; real cards come from each card's download.`
-      : t`300 dpi PNG with ${bleedMm} mm bleed, for online print services.`;
+    const render = (side: SideName) => exactPreview(design.id, document, side, { format, longNames: isLongPerson(person), holderId, bleedMm,
+      cropMarks: format === "pdf", dpi: 300 });
+    if (format === "png" && which === "both") {
+      saveBlob(await combineFaces(await Promise.all(faces.map(render))), `card-design-${design.id}-front-back.png`);
+      return t`300 dpi PNG sheet: the front on the left, the back on the right, each with ${bleedMm} mm bleed.`;
+    }
+    const side = which === "both" ? view.side : which;
+    saveBlob(await render(side), `card-design-${design.id}-print${format === "png" && document.back_enabled ? `-${side}` : ""}.${format}`);
+    if (format === "png") return t`300 dpi PNG with ${bleedMm} mm bleed, for online print services.`;
+    return document.back_enabled ? t`Print-ready PDF: the front page, then the back page, each with ${bleedMm} mm bleed and crop marks, ready for a duplex print. Proofs carry the PREVIEW mark; real cards come from each card's download.`
+      : t`Print-ready PDF with ${bleedMm} mm bleed and crop marks. Proofs carry the PREVIEW mark; real cards come from each card's download.`;
   }, t`The print-ready file couldn't be made.`);
   const calibrate = (paper: CalibrationPaper) => run("calibrate", async () => {
     saveBlob(await calibrationSheet(design.id, paper), `card-calibration-${paper}.pdf`);
@@ -74,8 +86,12 @@ export function DesignToolbar({ design, document, view, onAdopt, history, canEdi
   }, t`That file isn't a card design.`);
 
   const menu = [
-    { label: t`Print-ready PDF (bleed and crop marks)`, onClick: () => void printReady("pdf") },
-    { label: t`Print-ready PNG (300 dpi, bleed)`, onClick: () => void printReady("png") },
+    { label: document.back_enabled ? t`Print-ready PDF, front and back (bleed and crop marks)` : t`Print-ready PDF (bleed and crop marks)`, onClick: () => void printReady("pdf") },
+    ...(document.back_enabled ? [
+      { label: t`Print-ready PNG, front (300 dpi, bleed)`, onClick: () => void printReady("png", "front") },
+      { label: t`Print-ready PNG, back (300 dpi, bleed)`, onClick: () => void printReady("png", "back") },
+      { label: t`Print-ready PNG sheet, front and back together`, onClick: () => void printReady("png", "both") }]
+      : [{ label: t`Print-ready PNG (300 dpi, bleed)`, onClick: () => void printReady("png") }]),
     ...(canEdit ? [{ label: t`Cards from a CSV file…`, onClick: () => setCsvOpen(true) },
       { label: t`Download the design file`, onClick: () => void exportFile() },
       { label: t`Import a design file`, onClick: () => fileInput.current?.click() }] : []),

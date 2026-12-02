@@ -173,3 +173,47 @@ export function gradientLine(angleDeg: number, w: number, h: number) {
 export function radialCircle(cx: number, cy: number, radiusPct: number, w: number, h: number) {
   return { cx: w * cx / 100, cy: h * cy / 100, r: Math.hypot(w, h) / 2 * radiusPct / 100 };
 }
+
+// --- lines, arrowheads, dashes and corner accents (twins of studio_geometry.py; golden: canva_shape_cases.json) ---------
+
+export const ACCENT_SHAPES = ["bracket", "ring"] as const;
+export type Point = [number, number];
+const round3 = (value: number) => Math.round(value * 1000) / 1000 + 0;
+
+/** An arrowhead is 4 strokes long (at least 2 mm) and 0.4 of its length wide on each side. */
+export const headLength = (strokeMm: number) => Math.max(2, 4 * strokeMm);
+
+/** A horizontal line through the middle of its box with optional triangular heads; the shaft stops inside each head. */
+export function lineGeometry(w: number, h: number, strokeMm: number, arrow?: "start" | "end" | "both" | null) {
+  const y = h / 2, length = headLength(strokeMm);
+  let start: Point = [0, y], end: Point = [w, y];
+  const heads: Point[][] = [];
+  if (arrow === "start" || arrow === "both") {
+    heads.push([[0, y], [length, y - length * 0.4], [length, y + length * 0.4]]);
+    start = [length * 0.8, y];
+  }
+  if (arrow === "end" || arrow === "both") {
+    heads.push([[w, y], [w - length, y - length * 0.4], [w - length, y + length * 0.4]]);
+    end = [w - length * 0.8, y];
+  }
+  const rounded = (point: Point): Point => [round3(point[0]), round3(point[1])];
+  return { line: [...rounded(start), ...rounded(end)] as [number, number, number, number], heads: heads.map((head) => head.map(rounded)) };
+}
+
+/** Dash array in mm and the line cap: dashed = 3 on / 2 off (butt), dotted = round dots one stroke wide, 2 apart. */
+export function dashPattern(dash: "dashed" | "dotted" | null | undefined, strokeMm: number): { array: number[]; cap: "butt" | "round" } {
+  if (dash === "dashed") return { array: [round3(3 * strokeMm), round3(2 * strokeMm)], cap: "butt" };
+  if (dash === "dotted") return { array: [0.001, round3(2 * strokeMm)], cap: "round" };
+  return { array: [], cap: "butt" };
+}
+
+/** A corner bracket (top-left; flip_x / flip_y turn it) as an open polyline kept inside its box. */
+export function bracketPoints(w: number, h: number, strokeMm: number): Point[] {
+  const half = round3(strokeMm / 2);
+  return [[half, round3(h)], [half, half], [round3(w), half]];
+}
+
+/** A ring: an outlined circle whose OUTER edge fills the shorter side; the stroke centre line's (cx, cy, r). */
+export function ringGeometry(w: number, h: number, strokeMm: number) {
+  return { cx: round3(w / 2), cy: round3(h / 2), r: round3(Math.max(0.01, Math.min(w, h) / 2 - strokeMm / 2)) };
+}

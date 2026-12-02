@@ -5,7 +5,7 @@ import { t } from "@lingui/core/macro";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 
 import { Modal } from "../ui/Modal";
-import { clampView, cropRect, initialView, MAX_ZOOM, MIN_ZOOM, outputSize, pan, zoomTo, type CropView } from "./cropMath";
+import { clampView, cropBox, cropRect, type CropBox, initialView, MAX_ZOOM, MIN_ZOOM, outputSize, pan, zoomTo, type CropView } from "./cropMath";
 import { BoxArt } from "../BoxSpinner";
 
 const PREVIEW_WIDTH = 280;
@@ -29,8 +29,10 @@ function useLoadedImage(file: Blob | null) {
   return { image, error };
 }
 
+export type { CropBox };
+
 export function PhotoCropDialog({ file, aspect, onCancel, onDone, title = t`Crop the photo` }: {
-  file: Blob | null; aspect: number; onCancel: () => void; onDone: (cropped: Blob) => void; title?: string;
+  file: Blob | null; aspect: number; onCancel: () => void; onDone: (cropped: Blob, box?: CropBox) => void; title?: string;
 }) {
   const { image, error } = useLoadedImage(file);
   const [view, setView] = useState<CropView>({ zoom: 1, cx: 0, cy: 0 });
@@ -71,7 +73,8 @@ export function PhotoCropDialog({ file, aspect, onCancel, onDone, title = t`Crop
     context.fillStyle = "#FFFFFF";
     context.fillRect(0, 0, size.width, size.height);
     context.drawImage(image.source, rect.sx, rect.sy, rect.sw, rect.sh, 0, 0, size.width, size.height);
-    output.toBlob((blob) => { setBusy(false); if (blob) onDone(blob); }, "image/jpeg", 0.9);
+    const box = cropBox(rect, image.width, image.height);
+    output.toBlob((blob) => { setBusy(false); if (blob) onDone(blob, box); }, "image/jpeg", 0.9);
   }
 
   return <Modal open={Boolean(file)} onClose={onCancel} title={title}

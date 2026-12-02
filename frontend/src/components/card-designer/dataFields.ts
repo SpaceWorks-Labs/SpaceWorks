@@ -24,11 +24,15 @@ export const DATA_FIELDS: { key: string; label: string }[] = [
   { key: "roles", label: t`Roles` }, { key: "machine_scope", label: t`Machine scope` },
   // Card Studio: the name split, for two-weight names (a light first name over a bold last name).
   { key: "first_name", label: t`First name` }, { key: "last_name", label: t`Last name` },
+  // Event badges and tickets: the live event fields.
+  { key: "ticket_type", label: t`Ticket type` }, { key: "seat", label: t`Seat` }, { key: "zone", label: t`Zone` },
 ];
 
 // Where a tag makes sense; tags not listed fit every card. The server accepts any tag on any design.
 const ONLY_ON: Record<string, string[]> = {
-  date: ["event_ticket"], time: ["event_ticket"], venue: ["event_ticket"], price: ["event_ticket"], order: ["event_ticket"],
+  date: ["event_ticket", "event_card"], time: ["event_ticket", "event_card"], venue: ["event_ticket", "event_card"],
+  ticket_type: ["event_ticket", "event_card"], seat: ["event_ticket", "event_card"], zone: ["event_ticket", "event_card"],
+  price: ["event_ticket"], order: ["event_ticket"],
   unit: ["member_cards", "staff_cards"], unit_code: ["member_cards", "staff_cards"], units: ["member_cards", "staff_cards"],
   level1: ["member_cards", "staff_cards"], level2: ["member_cards", "staff_cards"], level3: ["member_cards", "staff_cards"],
   level4: ["member_cards", "staff_cards"], roles: ["staff_cards"], machine_scope: ["staff_cards"],
@@ -51,6 +55,7 @@ export const SAMPLE_SHORT: Record<string, string> = {
   unit_code: "KOC", level1: "North", level2: "Kochi", level3: "", level4: "",
   unit: t`Kochi`, units: t`North / Kochi`, crew_kind: t`Volunteer`, venue: t`Tinkerspace, Main Hall`,
   roles: t`Technician`, machine_scope: t`Laser cutters`,
+  ticket_type: t`General admission`, seat: "1 of 2", zone: t`Main hall`, // i18n-ignore: seat placeholder
   first_name: "Priya", last_name: "Raman", // i18n-ignore: placeholder name
   plan: t`Monthly`, role: t`Member`, title: t`Treasurer`, team: t`Night Owls`, track: t`Hardware`, event: t`Spring Build Night`,
   space: t`Tinkerspace`, organisation: t`Makers Guild`, programme: t`Student ID`, certifications: t`Laser induction`,

@@ -15,7 +15,8 @@ export function useCardDesignQuery(id: number) {
 
 /** Keys that only exist in document v3; a document that uses any of them is sent as version 3 (the server upgrades v1/v2 itself). */
 const V3_KEYS = ["guides", "kind", "overlay", "groups", "spans", "shadow", "highlight", "underline", "translations", "mask", "outline",
-  "variant", "fill_gradient", "zoom", "focal_x_pct", "signatory_slot", "slots", "ring_text", "cx_pct", "blur_mm"];
+  "variant", "fill_gradient", "zoom", "focal_x_pct", "signatory_slot", "slots", "ring_text", "cx_pct", "blur_mm",
+  "alt", "adjust", "text_case", "curve_deg", "hollow", "pattern", "arrow", "dash", "flip_x", "flip_y", "duotone_dark", "duotone_light"];
 export function needsV3(document: CardDocument) {
   const text = JSON.stringify(document);
   return document.version === 3 || V3_KEYS.some((key) => text.includes(`"${key}"`)) || /"fit":"stretch"|"shape":"(arch|circle|rounded)"/.test(text);

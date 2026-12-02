@@ -1,5 +1,6 @@
 // Canvas maths kept out of the component so it can be tested: zoom sizing, pointer deltas in
 // millimetres, snapping a moved box (grid, guides, equal spacing) and proportional resizing.
+import { isQrKind } from "./qrKinds";
 import { t } from "@lingui/core/macro";
 import type { Guides, Layer, Side } from "./cardTypes";
 import { clamp, qrMinimum, round1, SAFE_AREA_MM, snap } from "./cardGeometry";
@@ -7,7 +8,7 @@ import { barcodeMinimum, symbologyOf } from "./barcodes";
 import { boundsOf, type Box, type Patches } from "./selection";
 
 export type Zoom = "fit" | number;
-export const ZOOM_RANGE = [0.5, 4] as const;
+export const ZOOM_RANGE = [0.5, 8] as const;
 /** The zoom presets (a function so the "Fit" label follows the language switch). */
 export const zoomPresets = (): { value: Zoom; label: string }[] => [
   { value: "fit", label: t`Fit` }, { value: 1, label: "100 %" }, { value: 1.5, label: "150 %" }, { value: 2, label: "200 %" },
@@ -129,7 +130,7 @@ export function moveSelection(side: Side, start: Layer[], dx: number, dy: number
 const PROPORTIONAL = new Set(["photo", "image", "logo"]);
 
 export function minimumSize(layer: Layer, stock: string, side: Side) {
-  if (layer.kind === "desk_qr" || layer.kind === "verify_qr") return { w: qrMinimum(stock), h: qrMinimum(stock) };
+  if (isQrKind(layer.kind)) return { w: qrMinimum(stock), h: qrMinimum(stock) };
   if (layer.kind === "barcode") {
     const min = barcodeMinimum(symbologyOf(layer), layer.source);
     return { w: Math.min(min.w, side.page_width_mm - layer.x_mm), h: min.h };
@@ -144,7 +145,7 @@ export function resizeLayer(side: Side, layer: Layer, dx: number, dy: number,
   const min = minimumSize(layer, options.stock, side);
   const maxW = side.page_width_mm - layer.x_mm, maxH = side.page_height_mm - layer.y_mm;
   const step = (value: number) => (options.free ? round1(value) : snap(value, options.gridMm / 2));
-  const qr = layer.kind === "desk_qr" || layer.kind === "verify_qr";
+  const qr = isQrKind(layer.kind);
   const keepRatio = qr || (PROPORTIONAL.has(layer.kind) ? !options.shift : Boolean(options.shift));
   if (!keepRatio) {
     return { w_mm: clamp(step(layer.w_mm + dx), min.w, Math.max(min.w, maxW)),
@@ -160,7 +161,7 @@ export function resizeLayer(side: Side, layer: Layer, dx: number, dy: number,
 /** The angle for the rotate handle: QR and barcodes snap to right angles, Shift snaps to 15°. */
 export function rotationAt(layer: Layer, centre: { x: number; y: number }, pointer: { x: number; y: number }, shift: boolean) {
   let angle = Math.atan2(pointer.y - centre.y, pointer.x - centre.x) * 180 / Math.PI + 90;
-  const square = layer.kind === "desk_qr" || layer.kind === "verify_qr" || layer.kind === "barcode";
+  const square = isQrKind(layer.kind) || layer.kind === "barcode";
   angle = square || shift ? Math.round(angle / (square ? 90 : 15)) * (square ? 90 : 15) : round1(angle);
   return ((angle % 360) + 360) % 360;
 }

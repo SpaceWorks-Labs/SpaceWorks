@@ -2,14 +2,14 @@ import { freezeBeforeAuthMutation } from "./authFreeze";
 import { t } from "@lingui/core/macro";
 import { currentSessionContext, type SessionContext } from "./sessionContext";
 import { API_URL, API_V1_URL, authHeaders, publicHeaders, staffFetch } from "./client";
-import { apiError } from "./errors";
+import { apiError, guardNetwork } from "./errors";
 import { withOptionalSession } from "./optionalSession";
 import type { StaffAuthUser } from "./types";
 
 export async function fetchJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, {
+  const response = await guardNetwork(fetch(url, {
     headers: await publicHeaders(),
-  });
+  }));
 
   if (!response.ok) {
     throw apiError(response.status, await response.json().catch(() => ({})), response.headers);
@@ -46,7 +46,7 @@ export async function publicAnonymousRequest<T>(path: string, publishableKey?: s
 
 async function publicV1Json<T>(path: string, options: RequestInit, publishableKey?: string): Promise<T> {
   await freezeBeforeAuthMutation(path, options.method ?? "GET");
-  const response = await fetch(`${API_V1_URL}${path}`, {
+  const response = await guardNetwork(fetch(`${API_V1_URL}${path}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
@@ -54,7 +54,7 @@ async function publicV1Json<T>(path: string, options: RequestInit, publishableKe
       ...authHeaders("person"),
       ...(options.headers ?? {}),
     },
-  });
+  }));
 
   if (!response.ok) {
     throw apiError(response.status, await response.json().catch(() => ({})), response.headers);

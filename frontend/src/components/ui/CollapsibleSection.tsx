@@ -51,7 +51,7 @@ export function CollapsibleSection({
             ▶
           </span>
           {icon ? <span aria-hidden="true">{icon}</span> : null}
-          <span className="min-w-0 flex-1 truncate font-semibold text-ink">{title}</span>
+          <span className="min-w-0 flex-1 break-words font-semibold text-ink">{title}</span>
           {count !== undefined ? (
             <span className="shrink-0 text-sm text-muted">
               <span aria-hidden="true">{count}</span>

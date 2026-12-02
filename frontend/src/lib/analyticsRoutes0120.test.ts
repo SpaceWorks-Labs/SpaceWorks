@@ -4,7 +4,7 @@ import { analyticsExcludedScreens, analyticsPublicRoutes0120 } from "./analytics
 
 const at = (path: string) => new URL(path, window.location.origin);
 
-describe("0.12.0 public pages in the analytics allow-list (decision 326)", () => {
+describe("1.0.0 public pages in the analytics allow-list (decision 326)", () => {
   it.each([
     ["/features", "/features"], ["/features/guest-handover", "/features/:module"], ["/spaces", "/spaces"], ["/docs", "/docs"], ["/docs/api-guide", "/docs/*"],
     ["/help/loans/how-to-borrow", "/help/:sectionId/:articleSlug"], ["/m/tinkerspace/now", "/m/:slug/now"],

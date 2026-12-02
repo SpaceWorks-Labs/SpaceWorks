@@ -4,13 +4,13 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { CameraCapture } from "../ui/CameraCapture";
-import { PhotoCropDialog } from "./PhotoCropDialog";
+import { PhotoCropDialog, type CropBox } from "./PhotoCropDialog";
 import { BoxArt } from "../BoxSpinner";
 
 export const PHOTO_TYPES = "image/png,image/jpeg,image/webp";
 
 export function PhotoPicker({ aspect, disabled = false, busy = false, onPhoto, chooseLabel = "Choose a photo" }: {
-  aspect: number; disabled?: boolean; busy?: boolean; onPhoto: (cropped: Blob) => void; chooseLabel?: string;
+  aspect: number; disabled?: boolean; busy?: boolean; onPhoto: (cropped: Blob, box?: CropBox) => void; chooseLabel?: string;
 }) {
   const [camera, setCamera] = useState(false);
   const [picked, setPicked] = useState<Blob | null>(null);
@@ -25,6 +25,6 @@ export function PhotoPicker({ aspect, disabled = false, busy = false, onPhoto, c
     <CameraCapture open={camera} label={t`Card photo`} onClose={() => setCamera(false)}
       onCapture={(file) => { setCamera(false); setPicked(file); }} />
     <PhotoCropDialog file={picked} aspect={aspect} onCancel={() => setPicked(null)}
-      onDone={(cropped) => { setPicked(null); onPhoto(cropped); }} />
+      onDone={(cropped, box) => { setPicked(null); onPhoto(cropped, box); }} />
   </div>;
 }

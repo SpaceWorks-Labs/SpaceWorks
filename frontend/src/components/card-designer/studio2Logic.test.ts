@@ -58,10 +58,11 @@ describe("keyboard commands", () => {
 });
 
 describe("zoom steps", () => {
-  it("steps 25 % within 50-400 % and counts fit as 100 %", () => {
+  it("steps 25 % within 50-800 % and counts fit as 100 %", () => {
     expect(stepZoom("fit", "in")).toBe(1.25);
     expect(stepZoom(1, "out")).toBe(0.8);
-    expect(stepZoom(4, "in")).toBe(4);
+    expect(stepZoom(4, "in")).toBe(5);
+    expect(stepZoom(8, "in")).toBe(8);
     expect(stepZoom(0.5, "out")).toBe(0.5);
     expect(stepZoom(2, "fit")).toBe("fit");
   });

@@ -28,7 +28,7 @@ describe("decimal entry in minor units", () => {
     expect(currencyExponent("not-a-code")).toBe(2);
   });
 
-  // Final audit 0.12.0: CLDR says 0 digits for these; the server ledger keeps 2 (payments/money.py).
+  // Final audit 1.0.0: CLDR says 0 digits for these; the server ledger keeps 2 (payments/money.py).
   it("follows the server's exponent where Intl disagrees, so typed amounts are not 100x off", () => {
     for (const code of ["IDR", "HUF", "COP", "AFN", "LAK"]) expect(currencyExponent(code), code).toBe(2);
     expect(decimalToMinor("150000", "IDR")).toBe(15000000);

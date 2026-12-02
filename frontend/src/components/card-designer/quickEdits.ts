@@ -4,6 +4,7 @@ import { t } from "@lingui/core/macro";
 import type { CardDocument, Layer, SideName } from "./cardTypes";
 import { stockSize } from "./cardGeometry";
 import { applyStock, withSide } from "./designDocument";
+import { relayoutTurned } from "./relayout";
 
 /** The brand palette (SpaceWorks-Events) offered as swatches; any custom colour is allowed too. */
 export const brandSwatches = (): { key: string; label: string; hex: string }[] => [
@@ -42,7 +43,13 @@ export function turnedStock(stock: string): string {
   return badge ? `badge-${badge[2]}x${badge[1]}` : stock;
 }
 
+/** Turn the card sideways and RE-LAY IT OUT (both sides): photos and QR codes keep their shape, text boxes follow the page. */
 export function turnPaper(document: CardDocument): CardDocument {
+  return relayoutTurned(document, turnedStock(document.stock));
+}
+
+/** The older behaviour, kept as "Stretch instead": every layer is scaled by the width and height ratios. */
+export function turnPaperStretch(document: CardDocument): CardDocument {
   if (document.stock === "custom") {
     const { width, height } = stockSize("custom", document.page_width_mm ?? document.front.page_width_mm, document.page_height_mm ?? document.front.page_height_mm);
     return applyStock(document, "custom", height, width);

@@ -5,6 +5,7 @@ import { ReauthenticationDialog } from "./features/auth/ReauthenticationDialog";
 import { ChooseUsernameGate } from "./features/profile/username/ChooseUsernameGate";
 import { ReauthenticationReturn } from "./features/auth/ReauthenticationReturn";
 import { GITHUB_APP_CALLBACK_PATH, GithubAppCallbackPage } from "./features/auth/GithubAppCallbackPage";
+import { StaffPanelErrorBoundary } from "./features/staff/StaffPanelErrorBoundary";
 import { AppRoutes } from "./AppRoutes";
 import { lazy, Suspense } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
@@ -36,10 +37,10 @@ export default function App() {
   // config.js / tenant bootstrap cannot load. Central /kiosk/:slug stays distinct.
   if (/^\/m\/[^/]+\/kiosk\/[^/]+\/?$/.test(pathname)
       || /^\/kiosk\/[0-9a-f-]{36}\/?$/i.test(pathname)) {
-    return <Suspense fallback={<LogoLoader label={t`Loading kiosk…`} className="min-h-dvh content-center" />}><Routes>
+    return <StaffPanelErrorBoundary resetKey={pathname}><Suspense fallback={<LogoLoader label={t`Loading kiosk…`} className="min-h-dvh content-center" />}><Routes>
       <Route path="/kiosk/:stationToken" element={<KioskStationPage />} />
       <Route path="/m/:slug/kiosk/:stationToken" element={<KioskStationPage />} />
-    </Routes></Suspense>;
+    </Routes></Suspense></StaffPanelErrorBoundary>;
   }
   // Do not gate this payment-only recovery route on archived tenant bootstrap: the tenant
   // screens below ("Loading site", "Site unavailable") are exactly what an archived member

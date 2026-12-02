@@ -66,6 +66,8 @@ export function DataTable<T>({
   const chosen = listState?.values.columns?.split(",") ?? [];
   const filtered = columns.filter(column => chosen.includes(column.key));
   const visibleColumns = filtered.length ? filtered : columns;
+  // A sortable column without a text header falls back to its key as words ("created_at" -> "Created at").
+  const humanKey = (key: string) => key.replace(/[_-]+/g, " ").trim().replace(/^\w/, letter => letter.toUpperCase());
   const columnLabels = new Map(visibleColumns.map(column => [column.key, headerText(column.header)]));
   const cellPadding = listState?.values.density === "compact" ? "px-3 py-1" : "px-3 py-2";
   // Phones read rows as stacked cards: only interactive headers (sort, select all) stay visible.
@@ -127,7 +129,7 @@ export function DataTable<T>({
                 scope="col"
               >
                 {column.sortable ? (
-                  <button type="button" aria-label={columnLabels.get(column.key) ? undefined : column.key} className="inline-flex min-h-11 min-w-11 items-center gap-1 rounded-control font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" onClick={() => toggleSort(column)}>
+                  <button type="button" aria-label={columnLabels.get(column.key) ? undefined : humanKey(column.key)} className="inline-flex min-h-11 min-w-11 items-center gap-1 rounded-control font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" onClick={() => toggleSort(column)}>
                     {column.header}
                     <Icon name={sort?.key === column.key ? sort.direction === "asc" ? "ArrowUp" : "ArrowDown" : "ArrowUpDown"} className="h-4 w-4" />
                   </button>

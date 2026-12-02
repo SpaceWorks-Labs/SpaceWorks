@@ -4,6 +4,7 @@
 import type { Highlight, Layer, Span, TextStroke, Underline } from "./cardTypes";
 import { PT_TO_MM } from "./cardGeometry";
 import { merge } from "./dataFields";
+import { applyCase, spanCase } from "./textCase";
 
 export const MIN_PT = 6;
 export const ONE_LINE_FLOOR = 0.6;
@@ -11,7 +12,7 @@ export const ASCENT = 0.9;
 export const DESCENT = 0.25;
 export const PT_PER_MM = 1 / PT_TO_MM;
 
-/** A span after translation, merge tags and uppercase. */
+/** A span after translation, merge tags and case. */
 export type RichSpan = { text: string; family: string; weight: number; colour: string; size: number; tracking: number };
 /** Width in points of `text` set in `span` at `sizePt`, WITHOUT letter-spacing (the plan adds that per character). */
 export type MeasureText = (text: string, span: RichSpan, sizePt: number) => number;
@@ -29,8 +30,7 @@ export function resolveSpans(layer: Layer, values: Record<string, string>, local
   const spans: Span[] = translated !== undefined ? [{ text: translated }] : layer.spans?.length ? layer.spans : [{ text: layer.text ?? "" }];
   return spans.map((span) => {
     const value = merge(span.text, values);
-    const upper = span.uppercase ?? layer.uppercase ?? false;
-    return { text: upper ? value.toUpperCase() : value, family: span.font_family || layer.font_family || "Outfit",
+    return { text: applyCase(value, spanCase(span, layer)), family: span.font_family || layer.font_family || "Outfit",
       weight: span.font_weight || layer.font_weight || 400, colour: span.colour || layer.colour || "#142C2A",
       size: span.size_pt || (layer.font_size_pt ?? 10) * (span.size_scale ?? 1),
       tracking: span.tracking_pt ?? layer.tracking_pt ?? 0 };
@@ -162,7 +162,7 @@ export const shapeStroke = (layer: Layer): string | null => (typeof layer.stroke
 
 /** Does this text layer use anything the plain one-style drawing cannot show? */
 export const isRichText = (layer: Layer) =>
-  Boolean(layer.spans?.length || textStroke(layer) || layer.shadow || layer.highlight || layer.underline);
+  Boolean(layer.spans?.length || textStroke(layer) || layer.shadow || layer.highlight || layer.underline || layer.hollow);
 
 /** Span editing: apply `patch` to the characters [start, end) of the concatenated text, splitting spans as needed. */
 export function applyToRange(spans: Span[], start: number, end: number, patch: Partial<Span>): Span[] {

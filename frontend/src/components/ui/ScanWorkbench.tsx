@@ -22,14 +22,16 @@ export type ScanWorkbenchProps = {
   findPending?: boolean;
   cameraLabel?: string;
   result?: ResultPanelProps;
+  /** A screen that renders its own result card in `controls` sets this so the "scan to start" empty state steps aside. */
+  hasResult?: boolean;
   controls?: ReactNode;
   recent?: { key: string; label: string; meta?: string; tone?: "success" | "warn" | "danger"; undo?: Action }[];
   recentTitle?: string;
   state?: QueryState;
 };
 /** Camera access stays user-initiated and all decoding/stream cleanup stays in QrScanner. */
-export function ScanWorkbench({ onFind, onScan = onFind, searchLabel = "Find a QR code or item", helper = t`You can also paste a QR link.`,
-  findPending, cameraLabel = "Hold the QR code inside the frame", result, controls, recent = [], recentTitle = "Recent scans",
+export function ScanWorkbench({ onFind, onScan = onFind, searchLabel = t`Find a QR code or item`, helper = t`You can also paste a QR link.`,
+  findPending, cameraLabel = t`Hold the QR code inside the frame`, result, hasResult = false, controls, recent = [], recentTitle = t`Recent scans`,
   state = { status: "ready" } }: ScanWorkbenchProps) {
   const [cameraOpen, setCameraOpen] = useState(false);
   const [value, setValue] = useState("");
@@ -48,7 +50,7 @@ export function ScanWorkbench({ onFind, onScan = onFind, searchLabel = "Find a Q
             <p>{t`Camera is off`}</p><p className="text-sm text-muted">{cameraLabel}</p></div>
         </div>
         <ActionControl primary action={{ label: t`Start scanning`, onClick: () => setCameraOpen(true), disabled: blocked,
-          disabledReason: blocked ? "Wait until the scanner is ready." : undefined }} className="w-full" />
+          disabledReason: blocked ? t`Wait until the scanner is ready.` : undefined }} className="w-full" />
       </div>
       {/* Phones: a result (and its Confirm) comes before the camera card instead of below the fold. */}
       <div className={`grid min-w-0 content-start gap-4 ${result ? "max-md:order-first" : ""}`}>
@@ -60,7 +62,7 @@ export function ScanWorkbench({ onFind, onScan = onFind, searchLabel = "Find a Q
         </form>
         {state.status === "loading" ? <LogoLoader label={t`Loading scanner`} size={48} className="min-h-32 py-3" />
           : state.status === "error" ? <ErrorBlock error={new Error(state.error || t`Couldn't load the scanner.`)} onRetry={state.onRetry} />
-          : result ? <ResultPanel {...result} /> : <EmptyState message={t`Scan a QR code or find an item to get started.`} />}
+          : result ? <ResultPanel {...result} /> : hasResult ? null : <EmptyState message={t`Scan a QR code or find an item to get started.`} />}
         {controls}
       </div>
     </div>

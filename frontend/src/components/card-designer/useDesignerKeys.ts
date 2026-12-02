@@ -7,10 +7,11 @@ import { designerCommand, type DesignerCommand } from "./shortcuts";
 import type { DesignerEditing } from "./useDesignerEditing";
 
 type Handlers = { editing: DesignerEditing; selection: string[]; undo: () => void; redo: () => void; help: () => void;
-  /** Zoom the canvas (Ctrl/Cmd + plus, minus, 0); absent where the view has no zoom. */ zoom?: (to: "in" | "out" | "fit") => void };
+  /** Zoom the canvas (Ctrl/Cmd + plus, minus, 0); absent where the view has no zoom. */ zoom?: (to: "in" | "out" | "fit") => void;
+  /** Switch between front and back (Ctrl/Cmd + Alt + B); absent on a one-sided design. */ toggleSide?: () => void };
 
 /** Run one command; returns whether the designer used the key (so the browser default is cancelled). */
-export function runCommand(command: DesignerCommand, { editing, selection, undo, redo, help, zoom }: Handlers, onCanvas: boolean) {
+export function runCommand(command: DesignerCommand, { editing, selection, undo, redo, help, zoom, toggleSide }: Handlers, onCanvas: boolean) {
   const any = selection.length > 0;
   const edit = editing.canEdit;
   switch (command.type) {
@@ -33,6 +34,10 @@ export function runCommand(command: DesignerCommand, { editing, selection, undo,
     case "stack": if (edit && any) editing.restack(command.op); return edit && any;
     case "toggle": if (edit && any) editing.toggleFlag(command.flag); return edit && any;
     case "zoom": if (!zoom) return false; zoom(command.to); return true;
+    case "flip": if (edit && any) editing.flip(command.axis); return edit && any;
+    case "copyStyle": if (!any) return false; editing.copyStyle(); return true;
+    case "pasteStyle": if (!edit || !editing.canPasteStyle() || !any) return false; editing.pasteStyle(); return true;
+    case "side": if (!toggleSide) return false; toggleSide(); return true;
   }
 }
 

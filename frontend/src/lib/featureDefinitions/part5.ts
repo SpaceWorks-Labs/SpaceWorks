@@ -28,6 +28,7 @@ export const FEATURE_DEFINITIONS_5: readonly FeatureDefinition[] = [
   { key: "bookings.organization_bookings", parent_module: "bookings", label: t`Organization bookings` },
   // Decision 223 (k), lane L3a: supervised sessions, the incident register (induction events were retired by decision 319).
   { key: "machines.supervised_sessions", parent_module: "machines", label: t`Supervised workshop sessions` },
+  { key: "safety.tagout", parent_module: "machines", label: t`Lockout / tag-out` },
   { key: "machines.certifications", parent_module: "machines", label: t`Certification gating` },
   { key: "machines.certification_reminders", parent_module: "machines", label: t`Certification reminders` },
   { key: "machines.induction_events", parent_module: "machines", label: t`Induction events` },
@@ -40,6 +41,8 @@ export const FEATURE_DEFINITIONS_5: readonly FeatureDefinition[] = [
   { key: "membership.staff_cards_auto_issue", parent_module: "membership", label: t`Issue staff cards automatically` },
   // Decision 314(c): the background-eraser adapter for card photos.
   { key: "cards.photo_cutout", parent_module: "membership", label: t`Card photo background eraser` },
+  { key: "cards.profile_photo", parent_module: "membership", label: t`Use my profile photo for my card` },
+  { key: "cards.photo_approval", parent_module: "membership", label: t`Staff approve member card photos` },
   // Parity E-B1/E-B2: the badge designer, desk badge printing and role badges.
   { key: "events.badge_designer", parent_module: "events", label: t`Badge designer` },
   { key: "events.badge_desk_print", parent_module: "events", label: t`Desk badge printing` },

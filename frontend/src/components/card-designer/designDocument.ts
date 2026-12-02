@@ -1,4 +1,5 @@
 // Pure edits of a CardDocument: every change returns a new document so undo can keep the old one.
+import { isQrKind } from "./qrKinds";
 import { t } from "@lingui/core/macro";
 import type { CardDocument, Layer, LayerKind, Side, SideName } from "./cardTypes";
 import { newLayerId, qrMinimum, round1, stockSize } from "./cardGeometry";
@@ -93,7 +94,7 @@ export function applyStock(document: CardDocument, stock: string, width?: number
     const qr = qrMinimum(stock);
     return { ...side, page_width_mm: size.width, page_height_mm: size.height,
       layers: side.layers.map((layer) => {
-        const isQr = layer.kind === "desk_qr" || layer.kind === "verify_qr";
+        const isQr = isQrKind(layer.kind);
         const w = isQr ? Math.max(qr, round1(Math.min(layer.w_mm * sx, layer.h_mm * sy))) : round1(layer.w_mm * sx);
         const h = isQr ? w : round1(layer.h_mm * sy);
         return { ...layer, w_mm: Math.min(w, size.width), h_mm: Math.min(h, size.height),
@@ -111,6 +112,7 @@ const NAMES: Record<LayerKind, string> = {
   text: t`Text`, data_field: t`Data field`, image: t`Image`, logo: t`Logo`, photo: t`Photo`, desk_qr: t`Desk QR`,
   verify_qr: t`Check QR`, barcode: t`Barcode`, shape: t`Shape`, band: t`Band`, perforation: t`Perforation`, icon: t`Icon`,
   signature: t`Signature`, signature_row: t`Signature row`, seal: t`Seal`, certificate_id: t`Certificate number`,
+  checkin_qr: t`Check-in QR`,
 };
 
 export function layerName(layer: Layer) {
@@ -135,7 +137,7 @@ export function newLayer(kind: LayerKind, side: Side, stock: string, extra: Part
     case "logo": return { ...base, ...at(14, 14), source: "space", tile: false, ...extra };
     case "photo": return { ...base, ...at(Math.min(22, width * 0.3), Math.min(28, height * 0.5)), shape: "rounded",
       filter: "none", duotone_dark: "#142C2A", duotone_light: "#DFFF8F", ...extra };
-    case "desk_qr": case "verify_qr": { const size = qrMinimum(stock); return { ...base, ...at(size, size), ...extra }; }
+    case "desk_qr": case "verify_qr": case "checkin_qr": { const size = qrMinimum(stock); return { ...base, ...at(size, size), ...extra }; }
     case "barcode": {
       const desk = extra.source === "desk";
       const w = Math.min(width - 6, desk ? BARCODE_MIN_WIDTH_MM.desk : Math.max(BARCODE_MIN_WIDTH_MM.number, width * 0.45));

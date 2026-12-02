@@ -10,7 +10,17 @@ export type Background =
   | { kind: "colour"; colour: string }
   | ({ kind: "gradient" } & GradientSpec)
   | { kind: "image"; asset_id: string; fit: "cover" | "contain" | "stretch"; dim_pct: number; fallback?: string;
-    zoom?: number; focal_x_pct?: number; focal_y_pct?: number; blur_mm?: number };
+    zoom?: number; focal_x_pct?: number; focal_y_pct?: number; blur_mm?: number; adjust?: ImageAdjust };
+
+// Canva-class additions (plan CARD-STUDIO-CANVA 2.0, backend layout_canva.py): every key is optional and sparse, absent = today's look.
+/** upper | lower | title; absent = as typed. `uppercase: true` is the legacy spelling of "upper"; text_case wins when both are set. */
+export type TextCase = "upper" | "lower" | "title";
+/** Image adjustments: 0-200 (100 = none) for the three percentages, blur 0-4 mm; each key is omitted at its default. */
+export type ImageAdjust = { brightness_pct?: number; contrast_pct?: number; saturation_pct?: number; blur_mm?: number };
+export type PatternKind = "dots" | "lines" | "grid" | "crosshatch" | "chevron" | "waves" | "hex";
+/** A vector pattern: scale 1.5-20 mm, thickness 5-50 (20), angle 0-180 (0; lines and crosshatch only), opacity 5-100 (100). */
+export type Pattern = { kind: PatternKind; colour: string; scale_mm: number; thickness_pct?: number; angle_deg?: number;
+  opacity_pct?: number };
 
 /** A gradient laid over the background, below the layers; stops carry their own alpha. */
 export type Overlay = GradientSpec;
@@ -23,13 +33,15 @@ export type Underline = { colour: string; thickness_pt: number; offset_pt: numbe
 
 /** One run of rich text; unset keys inherit from the layer. */
 export type Span = { text: string; font_family?: string; font_weight?: number; colour?: string;
-  size_pt?: number | null; size_scale?: number; tracking_pt?: number | null; uppercase?: boolean | null };
+  size_pt?: number | null; size_scale?: number; tracking_pt?: number | null; uppercase?: boolean | null; text_case?: TextCase };
 
-export type LayerKind = "text" | "data_field" | "image" | "logo" | "photo" | "desk_qr" | "verify_qr" | "barcode"
+export type LayerKind = "text" | "data_field" | "image" | "logo" | "photo" | "desk_qr" | "verify_qr" | "checkin_qr" | "barcode"
   | "shape" | "band" | "perforation" | "icon" | "signature" | "signature_row" | "seal" | "certificate_id";
 
 export type PhotoFilter = "none" | "grey" | "duotone";
 export type PolygonShape = "triangle" | "diamond" | "hexagon" | "star";
+/** Corner accent (an L-shaped bracket, oriented with flip_x / flip_y) and a ring (an outlined circle). */
+export type AccentShape = "bracket" | "ring";
 export type MaskShape = "none" | "rounded" | "circle" | "arch";
 
 export type Layer = {
@@ -41,6 +53,12 @@ export type Layer = {
   text?: string; field?: string; font_family?: string; font_weight?: number; font_size_pt?: number;
   align?: "left" | "center" | "right"; valign?: "top" | "middle" | "bottom"; colour?: string;
   uppercase?: boolean; tracking_pt?: number; line_height?: number; shrink_to_fit?: boolean;
+  /** Canva text: case, one line on an arc (-270..270, + arches up), hollow (outlined) letters. */
+  text_case?: TextCase; curve_deg?: number; hollow?: boolean;
+  /** Image and photo adjustments; alt text (image, logo, photo, icon; at most 120; never printed). */
+  adjust?: ImageAdjust | null; alt?: string;
+  /** Lines: arrowheads and dashes. Shapes and bands: a vector pattern. */
+  arrow?: "start" | "end" | "both"; dash?: "dashed" | "dotted"; pattern?: Pattern | null;
   /** v3 rich text. `text` stays the concatenation of the spans. */
   spans?: Span[] | null; shadow?: Shadow | null; highlight?: Highlight | null; underline?: Underline | null;
   translations?: Record<string, string> | null;
@@ -52,7 +70,7 @@ export type Layer = {
   /** Logos: space | organisation | event | symbol. Barcodes: number | desk. */
   source?: "space" | "organisation" | "event" | "symbol" | "number" | "desk"; tile?: boolean; show_text?: boolean;
   filter?: PhotoFilter; duotone_dark?: string; duotone_light?: string;
-  shape?: "rect" | "ellipse" | "line" | "circle" | "rounded" | "square" | "arch" | PolygonShape;
+  shape?: "rect" | "ellipse" | "line" | "circle" | "rounded" | "square" | "arch" | PolygonShape | AccentShape;
   /** Barcodes: the symbology (decision 345(c)); absent = Code 128. */
   symbology?: "code128" | "code39" | "ean13" | "upca" | "pdf417" | "datamatrix" | "aztec";
   /** Icon layers: a key of the vendored icon library (studioIcons.json); never path data or a URL. */
@@ -71,7 +89,8 @@ export type Layer = {
 export type LayerGroup = { id: string; name: string; locked: boolean; hidden: boolean };
 
 export type Side = { page_width_mm: number; page_height_mm: number; background: Background; layers: Layer[];
-  overlay?: Overlay | null; groups?: LayerGroup[] };
+  overlay?: Overlay | null; groups?: LayerGroup[];
+  /** A vector pattern drawn above the background and overlay, below the layers. */ pattern?: Pattern | null };
 
 export type Watermark = { kind: "none" | "text" | "image"; text: string; asset_id: string | null; opacity_pct: number;
   angle_deg: number; colour: string };
@@ -92,7 +111,9 @@ export type SideName = "front" | "back";
 
 export type CardDomain = "member_cards" | "id_programme" | "event_card" | "event_ticket" | "staff_cards";
 /** What the side panels need from a design: a real card design, or a certificate draft that has no design row. */
-export type StudioSubject = Pick<CardDesign, "id" | "answer_fields"> & { domain: CardDomain | "certificate" };
+export type StudioSubject = Pick<CardDesign, "id" | "answer_fields"> & { domain: CardDomain | "certificate";
+  /** Certificate mode (id 0): the space whose brand kit the panels read. */ makerspace_id?: number;
+  /** Certificate mode: the merge fields this document may print (the Fields panel lists exactly these). */ fields?: { key: string; label: string }[] };
 
 export type CardDesign = {
   id: number; makerspace_id?: number; domain: CardDomain; name: string; plan_id: number | null; title_id: number | null;

@@ -1,4 +1,5 @@
 // Properties of the selected layer. Geometry for every kind, then the kind's own settings.
+import { isQrKind } from "./qrKinds";
 import { t } from "@lingui/core/macro";
 import type { Layer, Side } from "./cardTypes";
 import { qrMinimum } from "./cardGeometry";
@@ -6,21 +7,26 @@ import { layerContrast, MINIMUM_RATIO } from "./contrast";
 import { barcodeMinimum, symbologyOf } from "./barcodes";
 import { BarcodeInspector } from "./BarcodeInspector";
 import { layerName } from "./designDocument";
-import { CertificatePieceInspector, ImageInspector, PhotoInspector, ShapeInspector } from "./MediaInspectors";
+import { CertificatePieceInspector } from "./CertificateInspectors";
+import { ImageInspector, PhotoInspector } from "./ImageInspectors";
+import { ShapeInspector } from "./ShapeInspector";
 import { IconInspector } from "./IconPicker";
 import { InspectorSection } from "./InspectorSection";
 import { RichTextInspector } from "./RichTextInspector";
 import { ColourInput, NumberInput, SelectInput, Toggle } from "./inspectorFields";
+import { inspectorSections } from "./studioRegistry/inspector";
+import { BUILTIN_SECTION_ORDER } from "./studioRegistry/types";
 
 const TEXT_KINDS = new Set(["text", "data_field"]);
 const CERTIFICATE_KINDS = new Set(["signature", "signature_row", "seal", "certificate_id"]);
 
-export function LayerInspector({ side, layer, stock, assetColours, onChange, readOnly, answerFields, fieldOptions }: {
+export function LayerInspector({ side, layer, designId, stock, assetColours, onChange, onAssetColour, readOnly, answerFields, fieldOptions }: {
+  onAssetColour?: (assetId: string, colour: string) => void;
   side: Side; layer: Layer; designId: number; stock: string; assetColours: Record<string, string>;
   answerFields?: { key: string; label: string }[]; fieldOptions?: { key: string; label: string }[];
   onChange: (patch: Partial<Layer>) => void; readOnly: boolean;
 }) {
-  const qr = layer.kind === "desk_qr" || layer.kind === "verify_qr";
+  const qr = isQrKind(layer.kind);
   const barcode = layer.kind === "barcode";
   const barcodeMin = barcodeMinimum(symbologyOf(layer), layer.source);
   const index = side.layers.findIndex((item) => item.id === layer.id);
@@ -29,11 +35,18 @@ export function LayerInspector({ side, layer, stock, assetColours, onChange, rea
   const minSize = qr ? qrMinimum(stock) : barcode ? barcodeMin.w : 0.5;
   const kindTitle = TEXT_KINDS.has(layer.kind) ? t`Text` : layer.kind === "photo" ? t`Photo` : layer.kind === "image" ? t`Image`
     : layer.kind === "shape" || layer.kind === "band" ? t`Shape` : layer.kind === "icon" ? t`Icon` : t`Settings`;
+  const extra = inspectorSections().filter((section) => section.applies(layer));
+  const sections = (below: number, upTo: number) => extra.filter((section) => section.order > below && section.order <= upTo)
+    .map(({ id, title, defaultOpen, Component }) => <InspectorSection key={id} title={title()} defaultOpen={defaultOpen}>
+      <Component layer={layer} side={side} designId={designId} stock={stock} assetColours={assetColours} disabled={disabled}
+        readOnly={readOnly} onChange={onChange} onAssetColour={onAssetColour} answerFields={answerFields} fieldOptions={fieldOptions} />
+    </InspectorSection>);
   return <div className="grid gap-1" aria-label={`${layerName(layer)} settings`} role="group">
+    {sections(0, BUILTIN_SECTION_ORDER.position - 1)}
     <InspectorSection title={t`Position and size`}>
     <label className="grid gap-1 text-xs font-semibold text-muted">
       <span>{t`Layer name`}</span>
-      <input className="desk-input min-h-11" maxLength={40} value={layer.name} placeholder={layerName(layer)}
+      <input className="desk-input min-h-11" maxLength={40} aria-label={t`Layer name`} value={layer.name} placeholder={layerName(layer)}
         disabled={readOnly} onChange={(event) => onChange({ name: event.target.value })} />
     </label>
     <div className="grid grid-cols-2 gap-2">
@@ -53,8 +66,10 @@ export function LayerInspector({ side, layer, stock, assetColours, onChange, rea
         onChange={(opacity) => onChange({ opacity })} /> : null}
     </div>
     </InspectorSection>
+    {sections(BUILTIN_SECTION_ORDER.position - 1, BUILTIN_SECTION_ORDER.kind - 1)}
     <InspectorSection title={kindTitle}>
-    {qr ? <p className="text-xs text-muted">{t`QR codes stay at least ${qrMinimum(stock)} mm, fully opaque and square-on so every phone can read them. `}{layer.kind === "desk_qr" ? t`The desk QR is scanned at the front desk; it is never shown on the public check page.`
+    {qr ? <p className="text-xs text-muted">{t`QR codes stay at least ${qrMinimum(stock)} mm, fully opaque and square-on so every phone can read them. `}{layer.kind === "checkin_qr" ? t`The check-in QR is this person's own check-in code; the badge prints it, and the desk scans it.`
+        : layer.kind === "desk_qr" ? t`The desk QR is scanned at the front desk; it is never shown on the public check page.`
         : t`The check QR opens the public page that says whether this card is valid.`}</p> : null}
     {barcode ? <BarcodeInspector layer={layer} side={side} disabled={disabled} onChange={onChange} /> : null}
     {layer.kind === "photo" ? <PhotoInspector layer={layer} disabled={disabled} onChange={onChange} /> : null}
@@ -84,11 +99,13 @@ export function LayerInspector({ side, layer, stock, assetColours, onChange, rea
       <ColourInput label={t`Colour`} value={layer.colour} disabled={disabled} onChange={(colour) => colour && onChange({ colour })} />
     </div> : null}
     </InspectorSection>
+    {sections(BUILTIN_SECTION_ORDER.kind - 1, BUILTIN_SECTION_ORDER.arrange - 1)}
     <InspectorSection title={t`Arrange`} defaultOpen={false}>
     <div className="flex flex-wrap gap-x-4">
       <Toggle label={t`Locked`} checked={layer.locked} disabled={readOnly} onChange={(locked) => onChange({ locked })} />
       <Toggle label={t`Hidden`} checked={layer.hidden} disabled={readOnly} onChange={(hidden) => onChange({ hidden })} />
     </div>
     </InspectorSection>
+    {sections(BUILTIN_SECTION_ORDER.arrange - 1, Infinity)}
   </div>;
 }

@@ -23,10 +23,13 @@
     display: none;
   }
 }
+/* A field focused or scrolled into view keeps clear of a page's sticky action bar (WCAG 2.4.11). */
+html:has(.sw-sticky-footer) { scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
 /* In-page anchors land below the sticky phone/tablet top bar instead of under it. */
 @media (max-width: 1023px) {
   html:has([data-app-shell]) { scroll-padding-top: calc(4.5rem + env(safe-area-inset-top)); }
   html:has([data-app-shell][data-bottom-tabs]) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  html:has([data-app-shell][data-bottom-tabs]):has(.sw-sticky-footer) { scroll-padding-bottom: calc(10.5rem + env(safe-area-inset-bottom)); }
 }
 /* Overlays sit above the shell navigation, so their own bars only pad for the device inset. */
 .sw-overlay-layer { --shell-bottom-tabs: 0px; --shell-bottom-offset: 0px; --shell-safe-bottom: env(safe-area-inset-bottom); }

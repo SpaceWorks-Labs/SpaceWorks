@@ -7,7 +7,9 @@ import type { ReactNode } from "react";
 export const RULER_PX = 20;
 const TICK = "#7A8582";
 
-function Ruler({ axis, lengthMm, px, onPick }: { axis: "x" | "y"; lengthMm: number; px: number; onPick?: (atMm: number) => void }) {
+type Drag = { onStart: (axis: "x" | "y", event: React.PointerEvent) => void; wasDrag: () => boolean };
+
+function Ruler({ axis, lengthMm, px, onPick, drag }: { axis: "x" | "y"; lengthMm: number; px: number; onPick?: (atMm: number) => void; drag?: Drag }) {
   const length = lengthMm * px;
   const step = px >= 6 ? 1 : px >= 3 ? 2 : 5;
   const ticks = [];
@@ -25,20 +27,21 @@ function Ruler({ axis, lengthMm, px, onPick }: { axis: "x" | "y"; lengthMm: numb
     }
   }
   const pick = (event: React.MouseEvent<SVGSVGElement>) => {
-    if (!onPick) return;
+    if (!onPick || drag?.wasDrag()) return;
     const rect = event.currentTarget.getBoundingClientRect();
     const offset = axis === "x" ? event.clientX - rect.left : event.clientY - rect.top;
     onPick(Math.round(offset / px * 2) / 2);
   };
   return <svg aria-hidden="true" width={axis === "x" ? length : RULER_PX} height={axis === "x" ? RULER_PX : length}
     className={`absolute overflow-visible ${onPick ? "cursor-copy" : ""}`} onClick={pick}
+    onPointerDown={drag ? (event) => drag.onStart(axis, event) : undefined}
     style={axis === "x" ? { left: RULER_PX, top: 0 } : { left: 0, top: RULER_PX }}>{ticks}</svg>;
 }
 
 /** Wraps the card surface. `bleedMm` > 0 draws the bleed band outside the trim; `rulers` adds the edge rulers. */
-export function CanvasFrame({ widthMm, heightMm, px, bleedMm, rulers, onAddGuide, children }: {
+export function CanvasFrame({ widthMm, heightMm, px, bleedMm, rulers, onAddGuide, drag, children }: {
   widthMm: number; heightMm: number; px: number; bleedMm: number; rulers: boolean;
-  onAddGuide?: (axis: "x" | "y", atMm: number) => void; children: ReactNode;
+  onAddGuide?: (axis: "x" | "y", atMm: number) => void; /** Press-and-drag on a ruler pulls out a new guide. */ drag?: Drag; children: ReactNode;
 }) {
   const bleed = Math.max(0, bleedMm) * px;
   const offset = rulers ? RULER_PX : 0;
@@ -47,9 +50,9 @@ export function CanvasFrame({ widthMm, heightMm, px, bleedMm, rulers, onAddGuide
     {rulers ? <>
       <span aria-hidden="true" className="absolute left-0 top-0 rounded-sm bg-surface" style={{ width: RULER_PX, height: RULER_PX }} />
       <div className="absolute" style={{ left: pad, top: 0 }}>
-        <Ruler axis="x" lengthMm={widthMm} px={px} onPick={onAddGuide ? (at) => onAddGuide("x", at) : undefined} /></div>
+        <Ruler axis="x" lengthMm={widthMm} px={px} onPick={onAddGuide ? (at) => onAddGuide("x", at) : undefined} drag={drag} /></div>
       <div className="absolute" style={{ left: 0, top: pad }}>
-        <Ruler axis="y" lengthMm={heightMm} px={px} onPick={onAddGuide ? (at) => onAddGuide("y", at) : undefined} /></div>
+        <Ruler axis="y" lengthMm={heightMm} px={px} onPick={onAddGuide ? (at) => onAddGuide("y", at) : undefined} drag={drag} /></div>
     </> : null}
     <div className="absolute" style={{ left: offset + pad, top: offset + pad }}>
       {bleed > 0 ? <div aria-hidden="true" title={t`Bleed: the card's edges run on to here in a print-ready export`}

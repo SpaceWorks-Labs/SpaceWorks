@@ -77,7 +77,7 @@ export type StaffAuthUser = {
   is_platform?: boolean;
   has_staff_role?: boolean;
   has_elevated_authority?: boolean;
-  /** 0.12.0: an active membership of an active organization; gates the Organizations group. */
+  /** 1.0.0: an active membership of an active organization; gates the Organizations group. */
   has_organizations?: boolean;
   staff_roles?: StaffRoleEntry[];
   session_authority?: "member" | "native_staff" | "platform" | "verification_only";

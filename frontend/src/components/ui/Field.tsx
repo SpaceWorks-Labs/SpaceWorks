@@ -1,6 +1,8 @@
+import { t } from "@lingui/core/macro";
 import { cloneElement, Fragment, isValidElement, useId, type ReactNode } from "react";
-export type FieldProps = { label: string; hint?: string; error?: string; className?: string; children: ReactNode };
-export function Field({ label, hint, error, className = "", children }: FieldProps) {
+/** `optional` marks the field "(optional)" inside its label (UX-8.2: required fields carry no marker). */
+export type FieldProps = { label: string; hint?: string; error?: string; optional?: boolean; className?: string; children: ReactNode };
+export function Field({ label, hint, error, optional = false, className = "", children }: FieldProps) {
   const id = useId();
   const hintId = id + "-hint";
   const errorId = id + "-error";
@@ -11,7 +13,7 @@ export function Field({ label, hint, error, className = "", children }: FieldPro
       "aria-describedby": [children.props["aria-describedby"], hint ? hintId : null, error ? errorId : null].filter(Boolean).join(" ") || undefined,
     }) : children;
   return <label className={`grid gap-2 ${className}`}>
-    <span id={id + "-label"} className="text-sm font-semibold text-ink">{label}</span>{control}
+    <span id={id + "-label"} className="text-sm font-semibold text-ink">{optional ? t`${label} (optional)` : label}</span>{control}
     {hint ? <span id={hintId} className="text-xs text-muted">{hint}</span> : null}
     {error ? <span id={errorId} className="text-xs text-danger">{error}</span> : null}
   </label>;

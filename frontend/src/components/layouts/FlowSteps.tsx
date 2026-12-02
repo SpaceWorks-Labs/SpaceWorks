@@ -11,7 +11,10 @@ export function FlowSteps({ steps, current, onStepSelect }: { steps: FlowStep[];
   const tablet = useLayoutMedia("(min-width: 1280px)");
   const navRef = useRef<HTMLElement>(null);
   const index = Math.max(0, steps.findIndex(step => step.key === current));
-  const summary = `Step ${index + 1} of ${steps.length} · ${steps[index]?.label ?? ""}`;
+  const stepNumber = index + 1;
+  const stepCount = steps.length;
+  const stepLabel = steps[index]?.label ?? "";
+  const summary = t`Step ${stepNumber} of ${stepCount} · ${stepLabel}`;
   const moveFocus = (event: KeyboardEvent) => {
     if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     const buttons = Array.from(navRef.current?.querySelectorAll("button") ?? []);

@@ -28,10 +28,10 @@ export function KioskPin({ title, helper, length, pinLength, onSubmit, pending, 
       {error ? <ErrorBlock error={new Error(error)} /> : null}
       {disabledReason ? <p role="status">{disabledReason}</p> : null}
     </div>
-    <div className="grid gap-4"><div className="sw-kiosk-pin" aria-label={t`PIN keypad`}>
+    <div className="grid gap-4"><div className="sw-kiosk-pin" role="group" aria-label={t`PIN keypad`}>
       {["1", "2", "3", "4", "5", "6", "7", "8", "9", "Clear", "0", "Delete"].map(key => <button key={key}
-        type="button" className="desk-button text-2xl" disabled={blocked} aria-label={key === "Delete" ? t`Delete last digit` : key}
-        onClick={() => key === "Clear" ? setPin("") : key === "Delete" ? setPin(pin.slice(0, -1)) : enter(pin + key)}>{key}</button>)}
+        type="button" className="desk-button text-2xl" disabled={blocked} aria-label={key === "Delete" ? t`Delete last digit` : undefined}
+        onClick={() => key === "Clear" ? setPin("") : key === "Delete" ? setPin(pin.slice(0, -1)) : enter(pin + key)}>{key === "Clear" ? t`Clear` : key === "Delete" ? t`Delete` : key}</button>)}
     </div><button type="submit" className="desk-button-primary" disabled={blocked || pin.length !== digits} aria-busy={pending || undefined}>
       {pending ? pendingLabel : submitLabel}</button></div>
   </form>;

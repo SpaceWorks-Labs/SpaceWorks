@@ -3,7 +3,9 @@
 import { t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 
-import type { Layer, Span } from "./cardTypes";
+import { SegmentedControl } from "../ui/SegmentedControl";
+import type { Layer, Span, TextCase } from "./cardTypes";
+import { isCurvable } from "./curvePlan";
 import { fieldsFor } from "./dataFields";
 import { MAX_SPANS } from "./designDocument";
 import { InspectorSection } from "./InspectorSection";
@@ -12,6 +14,7 @@ import { ShadowControls } from "./StudioEffectControls";
 import { StudioFontPicker } from "./StudioFontPicker";
 import { nearestWeight, studioFont } from "./studioFonts";
 import { applyToRange, retypeSpans, spansText, textStroke } from "./studioText";
+import { effectiveCase } from "./textCase";
 
 type Change = (patch: Partial<Layer>) => void;
 
@@ -43,7 +46,7 @@ function SpanStyler({ layer, disabled, onChange }: { layer: Layer; disabled: boo
       <div className="flex flex-wrap gap-2">
         <button type="button" className="desk-button min-h-11 font-bold" onClick={() => apply({ font_weight: nearestWeight(at.font_family ?? family, 800) })}>{t`Bold`}</button>
         <button type="button" className="desk-button min-h-11 font-light" onClick={() => apply({ font_weight: nearestWeight(at.font_family ?? family, 300) })}>{t`Light`}</button>
-        <button type="button" className="desk-button min-h-11 uppercase" onClick={() => apply({ uppercase: true })}>{t`Capitals`}</button>
+        <button type="button" className="desk-button min-h-11 uppercase" onClick={() => apply({ text_case: "upper" })}>{t`Capitals`}</button>
         <button type="button" className="desk-button-ghost min-h-11" onClick={() => onChange({ spans: null, text })}>{t`Clear styling`}</button>
       </div>
       <ColourInput label={t`Colour of the selection`} value={at.colour ?? layer.colour} onChange={(colour) => colour && apply({ colour })} />
@@ -56,6 +59,29 @@ function SpanStyler({ layer, disabled, onChange }: { layer: Layer; disabled: boo
       </details>
       {layer.spans && layer.spans.length > 1 ? <p className="text-xs text-muted">{t`${layer.spans.length} styled runs.`}</p> : null}
     </fieldset>
+  </div>;
+}
+
+const CASE_OPTIONS = () => [{ value: "none", label: t`As typed` }, { value: "upper", label: t`UPPER` },
+  { value: "lower", label: t`lower` }, { value: "title", label: t`Title` }];
+
+/** Case, curve and hollow: the Canva text engine settings. Case replaces the old Capitals toggle (legacy `uppercase` reads as UPPER). */
+function CaseAndCurve({ layer, disabled, onChange }: { layer: Layer; disabled: boolean; onChange: Change }) {
+  const mode = effectiveCase(layer) ?? "none";
+  const curved = Boolean(layer.curve_deg);
+  const latin = isCurvable(layer.text ?? "");
+  return <div className="grid gap-2">
+    <fieldset disabled={disabled} className="grid min-w-0 gap-1 border-0 p-0">
+      <legend className="mb-1 text-xs font-semibold text-muted">{t`Letter case`}</legend>
+      <SegmentedControl label={t`Letter case`} value={mode} options={CASE_OPTIONS()} fullWidth
+        onChange={(value) => onChange({ text_case: value === "none" ? undefined : (value as TextCase), uppercase: false })} />
+    </fieldset>
+    <NumberInput label={t`Curve`} unit="°" value={layer.curve_deg ?? 0} min={-270} max={270} step={5} disabled={disabled}
+      onChange={(curve_deg) => onChange({ curve_deg: curve_deg || undefined })} />
+    {curved ? <p className="text-xs text-muted">{t`Curved text is one line on an arc; styled words are flattened to the layer style, and positive degrees arch up.`}</p> : null}
+    {curved && !latin ? <p role="alert" className="text-xs font-semibold text-danger">{t`Curved text is Latin letters only. Remove the curve or change the text.`}</p> : null}
+    <Toggle label={t`Hollow letters (outline only)`} checked={Boolean(layer.hollow)} disabled={disabled}
+      onChange={(hollow) => onChange({ hollow: hollow || undefined })} />
   </div>;
 }
 
@@ -88,8 +114,8 @@ export function RichTextInspector({ layer, disabled, onChange, answerFields, fie
         options={[{ value: "top", label: t`Top` }, { value: "middle", label: t`Middle` }, { value: "bottom", label: t`Bottom` }]} />
     </div>
     <ColourInput label={t`Text colour`} value={layer.colour} disabled={disabled} onChange={(colour) => colour && onChange({ colour })} />
+    <CaseAndCurve layer={layer} disabled={disabled} onChange={onChange} />
     <div className="flex flex-wrap gap-x-4">
-      <Toggle label={t`Capitals`} checked={Boolean(layer.uppercase)} disabled={disabled} onChange={(uppercase) => onChange({ uppercase })} />
       <Toggle label={t`Shrink long text to fit`} checked={layer.shrink_to_fit !== false} disabled={disabled}
         onChange={(shrink_to_fit) => onChange({ shrink_to_fit })} />
     </div>

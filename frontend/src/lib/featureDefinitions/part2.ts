@@ -62,4 +62,18 @@ export const FEATURE_DEFINITIONS_2: readonly FeatureDefinition[] = [
   // Parity O-B1: member units (districts, chapters, branches) and unit-scoped staff.
   { key: "membership.units", parent_module: "membership", label: t`Member units` },
   { key: "membership.unit_scoped_staff", parent_module: "membership", label: t`Unit-scoped staff` },
+  // Decision 960: member groupings (dimensions, join-form values, smart groups) and grouping-scoped staff.
+  { key: "membership.groupings", parent_module: "membership", label: t`Member groupings` },
+  { key: "membership.grouping_scoped_staff", parent_module: "membership", label: t`Grouping-scoped staff` },
+  // Decision 980 (COMP-4): the notice board, membership pause and lost and found.
+  { key: "notifications.notice_board", parent_module: "notifications", label: t`Space notice board` },
+  { key: "membership.freeze", parent_module: "membership", label: t`Membership pause` },
+  { key: "membership.freeze_self_service", parent_module: "membership", label: t`Members can pause themselves` },
+  { key: "membership.lost_found", parent_module: "membership", label: t`Lost and found` },
+  // Decision 975 (JOIN-B): graded tests built with the form builder.
+  { key: "membership.quizzes", parent_module: "membership", label: t`Tests and quizzes` },
+  // Join package: durable member answers and the "complete your details" backfill.
+  { key: "membership.member_answers", parent_module: "membership", label: t`Complete your details` },
+  { key: "membership.showcase", parent_module: "membership", label: t`Skills directory and projects gallery` },
+  { key: "membership.details_gate_access", parent_module: "membership", label: t`Hold incomplete members` },
 ];

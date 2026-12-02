@@ -7,10 +7,11 @@ import { useState, type ReactNode } from "react";
 import type { CardDocument, CardDomain, Layer, SideName } from "./cardTypes";
 import { UploadButton } from "./BackgroundPicker";
 import { fieldsFor } from "./dataFields";
-import { applyStock, layerName, newLayer, withSide } from "./designDocument";
+import { layerName, newLayer, withSide } from "./designDocument";
+import { relayoutStock } from "./relayout";
 import { stocksFor } from "./cardGeometry";
 import { ColourInput, SelectInput, Toggle } from "./inspectorFields";
-import { brandSwatches, quickItems, setAccentColour, setBackgroundColour, setTextColour, turnPaper } from "./quickEdits";
+import { brandSwatches, quickItems, setAccentColour, setBackgroundColour, setTextColour, turnPaper, turnPaperStretch } from "./quickEdits";
 import type { DesignerEditing } from "./useDesignerEditing";
 
 type Update = (change: (current: CardDocument) => CardDocument) => void;
@@ -35,6 +36,8 @@ export function QuickPanel({ document, sideName, domain, designId, editing, upda
   const side = document[sideName];
   const readOnly = !editing.canEdit;
   const [field, setField] = useState("name");
+  const [note, setNote] = useState("");
+  const change = (apply: (current: CardDocument) => CardDocument) => { update(apply); setNote(t`The layout was adjusted for the new shape on both sides. Look at the Checks panel for anything to fix.`); };
   const background = side.background.kind === "colour" ? side.background.colour : null;
   const textColour = side.layers.find((layer) => layer.kind === "text" || layer.kind === "data_field")?.colour;
   const accent = side.layers.find((layer) => layer.kind === "band" || layer.kind === "shape")?.fill;
@@ -54,9 +57,14 @@ export function QuickPanel({ document, sideName, domain, designId, editing, upda
     <section className="grid gap-2"><h3 className="text-sm font-semibold text-ink">{t`Paper and orientation`}</h3>
       <SelectInput label={t`Size`} value={document.stock} disabled={readOnly}
         options={stocksFor(document.kind).map((stock) => ({ value: stock.key, label: stock.label }))}
-        onChange={(stock) => update((current) => applyStock(current, stock))} />
-      <button type="button" className="desk-button min-h-11 justify-self-start" disabled={readOnly}
-        onClick={() => update((current) => turnPaper(current))}><RotateCw size={16} aria-hidden="true" /> {t` Turn the card sideways`}</button>
+        onChange={(stock) => change((current) => relayoutStock(current, stock))} />
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="desk-button min-h-11" disabled={readOnly}
+          onClick={() => change((current) => turnPaper(current))}><RotateCw size={16} aria-hidden="true" /> {t` Turn the card sideways`}</button>
+        <button type="button" className="desk-button-ghost min-h-11" disabled={readOnly} title={t`Scale every layer by the width and height instead of re-laying out`}
+          onClick={() => { update((current) => turnPaperStretch(current)); setNote(""); }}>{t`Stretch instead`}</button>
+      </div>
+      {note ? <p role="status" className="text-xs text-muted">{note}</p> : null}
     </section>
     <section className="grid gap-1"><h3 className="text-sm font-semibold text-ink">{t`What is shown`}</h3>
       {items.length ? items.map((layer) => <Toggle key={layer.id} label={layerName(layer)} checked={!layer.hidden} disabled={readOnly}

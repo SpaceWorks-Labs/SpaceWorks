@@ -1,5 +1,5 @@
-import { render, screen, fireEvent } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { render, screen, fireEvent, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { expectNoA11yViolations } from "../../test/axe";
 
@@ -11,4 +11,15 @@ it("ConfirmDialog renders its contract and remains accessible", async () => {
   fireEvent.keyDown(document,{key:"Escape"});
   expect(click).toHaveBeenCalledTimes(2);
   await expectNoA11yViolations(container);
+});
+
+describe("ConfirmDialog refusal slot (UX-B 1.0.0)", () => {
+  it("shows a failed confirm's refusal inside the dialog, where the person is looking", async () => {
+    const { apiError } = await import("../../lib/api/errors");
+    render(<ConfirmDialog open title="Revoke QR?" message="The label stops working." onCancel={() => {}} onConfirm={() => {}}
+      error={apiError(409, { detail: "This QR is attached to an issued loan." })} />);
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("This QR is attached to an issued loan.");
+    expect(within(dialog).queryByRole("button", { name: "Retry" })).toBeNull();
+  });
 });

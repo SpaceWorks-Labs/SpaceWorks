@@ -95,9 +95,10 @@ describe("the artwork library", () => {
   });
   it("deletes an unused picture after a confirm", async () => {
     api.staffRequest.mockResolvedValueOnce([asset]).mockResolvedValueOnce(undefined).mockResolvedValue([]);
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     wrap(<AssetLibrary designId={3} side={side([])} stock="cr80-landscape" readOnly={false} onBackground={vi.fn()} onAdd={vi.fn()} onAssetColour={vi.fn()} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete…" }));
+    expect(api.staffRequest).not.toHaveBeenCalledWith("/admin/card-designs/3/asset-library/a1", { method: "DELETE" });
+    fireEvent.click(await screen.findByRole("button", { name: "Delete picture" }));
     await waitFor(() => expect(api.staffRequest).toHaveBeenCalledWith("/admin/card-designs/3/asset-library/a1", { method: "DELETE" }));
     expect(await screen.findByText(/storage is free again/)).toBeInTheDocument();
   });

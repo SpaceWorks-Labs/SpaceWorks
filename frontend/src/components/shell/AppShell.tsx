@@ -8,10 +8,13 @@ import { MobileTopBar } from "./MobileTopBar";
 import { SidebarDrawer } from "./SidebarDrawer";
 import { BottomTabs } from "./BottomTabs";
 import { focusRing, type AppShellProps } from "./types";
+import { useShellDocumentTitle } from "./useShellDocumentTitle";
+import { OfflineNotice } from "./OfflineNotice";
 
 export function AppShell(props: AppShellProps) {
   const { nav, activeKey, compactNav, children } = props;
   const [drawer, setDrawer] = useState(false);
+  useShellDocumentTitle(nav, activeKey, props.workspace?.name);
   const location = useLocation();
   const route = `${location.pathname}${location.search}${location.hash}`;
   const previousRoute = useRef(route);
@@ -57,7 +60,7 @@ export function AppShell(props: AppShellProps) {
     <div className="min-w-0 lg:ml-[264px]">
       <MobileTopBar {...shellProps} unread={unread} onMenu={openNavigation} />
       <main id="main-content" tabIndex={-1} className={`min-w-0 pt-5 pr-[max(1.25rem,env(safe-area-inset-right))] pb-[calc(2rem+var(--shell-bottom-offset,0px))] pl-[max(1.25rem,env(safe-area-inset-left))] md:pt-7 lg:p-9 ${focusRing}`}>
-        <div data-sw-main className="mx-auto w-full min-w-0 max-w-[1600px]"><ContentTarget.Provider value={true}>{children}</ContentTarget.Provider></div>
+        <div data-sw-main className="mx-auto w-full min-w-0 max-w-[1600px]"><OfflineNotice /><ContentTarget.Provider value={true}>{children}</ContentTarget.Provider></div>
       </main>
     </div>
     <SidebarDrawer open={drawer} onClose={() => setDrawer(false)}><Sidebar {...shellProps} onNavigate={() => setDrawer(false)} /></SidebarDrawer>

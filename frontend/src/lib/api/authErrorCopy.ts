@@ -9,7 +9,8 @@ import { formatLocale } from "../format";
 import { t } from "@lingui/core/macro";
 import { StructuredApiError } from "./errors";
 
-const COPY: Record<string, string> = {
+// A function, not a constant: `t` must run after the locale is active, or the copy stays in the import-time language.
+const COPY = (): Record<string, string> => ({
   captcha_required: t`Confirm you're a person to continue.`,
   captcha_failed: t`That check didn't go through. Try it again.`,
   password_breached: t`This password has appeared in a known data breach elsewhere, so it's easy to guess. Choose a different one.`,
@@ -26,14 +27,15 @@ const COPY: Record<string, string> = {
   staff_session_expired: t`Your staff session has ended. Sign in again to keep using staff screens.`,
   mfa_enrollment_required: t`Set up two-step sign-in to keep using staff screens. Your member area still works.`,
   recent_reauth_required: t`Confirm it's you, then try again.`,
-};
+});
 
-function formatWait(seconds: number) {
-  if (seconds < 90) return "in about a minute";
+/** UX-D: whole translated sentences; the wait used to be spliced in as untranslated English fragments. */
+function ipBlockedMessage(seconds: number) {
+  if (seconds < 90) return t`Too many failed sign-ins from your network. Try again in about a minute.`;
   const minutes = Math.round(seconds / 60);
-  if (minutes < 90) return `in about ${minutes} minutes`;
-  const at = new Date(Date.now() + seconds * 1000);
-  return `after ${at.toLocaleTimeString(formatLocale(), { hour: "numeric", minute: "2-digit" })}`;
+  if (minutes < 90) return t`Too many failed sign-ins from your network. Try again in about ${minutes} minutes.`;
+  const time = new Date(Date.now() + seconds * 1000).toLocaleTimeString(formatLocale(), { hour: "numeric", minute: "2-digit" });
+  return t`Too many failed sign-ins from your network. Try again after ${time}.`;
 }
 
 /** The code of a structured API error, if it carries one. */
@@ -42,15 +44,16 @@ export function authErrorCode(error: unknown) {
 }
 
 /** What to show for an auth error; `fallback` (or the server's text) for anything else. */
-export function authErrorMessage(error: unknown, fallback = "Something went wrong. Try again.") {
+export function authErrorMessage(error: unknown, fallback?: string) {
   const code = authErrorCode(error);
   if (code === "ip_blocked") {
     const wait = error instanceof StructuredApiError ? error.retryAfterSeconds : undefined;
-    return wait ? t`Too many failed sign-ins from your network. Try again ${formatWait(wait)}.` : t`Too many failed sign-ins from your network. Try again later.`;
+    return wait ? ipBlockedMessage(wait) : t`Too many failed sign-ins from your network. Try again later.`;
   }
-  if (code && COPY[code]) return COPY[code];
+  const copy = COPY();
+  if (code && copy[code]) return copy[code];
   if (error instanceof Error && error.message && !/^Request failed \(\d+\)$/.test(error.message)) return error.message;
-  return fallback;
+  return fallback ?? t`Something went wrong. Try again.`;
 }
 
 /** The Turnstile challenge a 400 `captcha_required`/`captcha_failed` asks for, if any. */

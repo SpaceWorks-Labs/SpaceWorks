@@ -1,4 +1,4 @@
-/** Public pages added in 0.12.0 that may count page views (route templates only, never real paths). */
+/** Public pages added in 1.0.0 that may count page views (route templates only, never real paths). */
 export const analyticsPublicRoutes0120 = [
   "/features", "/features/:module", "/spaces", "/discover", "/organizations",
   "/docs", "/docs/*",

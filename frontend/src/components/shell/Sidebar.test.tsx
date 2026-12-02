@@ -78,7 +78,7 @@ it("full-permission tenant staff at 1280x600 keeps every nav destination keyboar
   const region = screen.getByRole("navigation", { name: "Staff sections" });
   const links = within(region).getAllByRole("link");
   expect(region).toHaveClass("overflow-y-auto", "min-h-0", "flex-1");
-  // "My channels" is a personal setting reached from the account menu, not the sidebar (0.12.0 row 10).
+  // "My channels" is a personal setting reached from the account menu, not the sidebar (1.0.0 row 10).
   const destinations = permitted.filter(key => key !== "channels").map(key => staffTabPath(key, false));
   expect(links.map(link => link.getAttribute("href"))).toEqual(expect.arrayContaining(destinations));
   expect(links.map(link => link.getAttribute("href"))).not.toContain(staffTabPath("channels", false));

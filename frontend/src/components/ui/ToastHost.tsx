@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useExitingItems } from "../../lib/motion";
-import { dismissToast, toastStore, undoToast } from "./toastStore";
+import { dismissToast, holdToast, releaseToast, toastStore, undoToast } from "./toastStore";
 import { BoxArt } from "../BoxSpinner";
 
 export function ToastHost() {
@@ -13,6 +13,14 @@ export function ToastHost() {
   const previous = useRef(new Map<number, string>());
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
+  // A toast stays while the pointer rests on it OR focus is inside it; it times out again only once both have left.
+  const holds = useRef(new Map<number, { hover: boolean; focus: boolean }>());
+  const hold = (id: number, reason: "hover" | "focus", on: boolean) => {
+    const current = { ...(holds.current.get(id) ?? { hover: false, focus: false }), [reason]: on };
+    holds.current.set(id, current);
+    if (on) holdToast(id);
+    else if (!current.hover && !current.focus) { holds.current.delete(id); releaseToast(id); }
+  };
   useEffect(() => {
     const changed = [...rows].reverse().find(row => previous.current.get(row.id) !== row.message);
     previous.current = new Map(rows.map(row => [row.id, row.message]));
@@ -29,7 +37,10 @@ export function ToastHost() {
     <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{announcement.error ? "" : announcement.text}</div>
     <div className="sr-only" role="alert" aria-atomic="true">{announcement.error ? announcement.text : ""}</div>
     <aside aria-label={t`Notifications`} className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(6rem+env(safe-area-inset-bottom))] z-50 grid max-h-[60dvh] w-[min(24rem,calc(100vw-2rem))] gap-2 overflow-y-auto overflow-x-clip overscroll-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-      {shown.map(({ item: row, leaving }) => <div key={row.id} data-state={leaving ? "closed" : "open"} inert={leaving} className="sw-fx-toast desk-panel border-outline shadow-overlay p-4">
+      {shown.map(({ item: row, leaving }) => <div key={row.id} data-state={leaving ? "closed" : "open"} inert={leaving} className="sw-fx-toast desk-panel border-outline shadow-overlay p-4"
+        onMouseEnter={() => hold(row.id, "hover", true)} onMouseLeave={() => hold(row.id, "hover", false)}
+        onFocus={() => hold(row.id, "focus", true)}
+        onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) hold(row.id, "focus", false); }}>
         <p className={`break-words text-sm ${row.tone === "error" ? "text-danger" : "text-ink"}`}>{row.message}</p>
         <div className="mt-2 flex flex-wrap gap-2">
           {row.action ? <button className="desk-button-ghost underline" type="button" disabled={row.busy} onClick={row.action.onClick}>{row.action.label}</button> : null}

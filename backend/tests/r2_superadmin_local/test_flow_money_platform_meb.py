@@ -87,3 +87,24 @@ def test_the_hosting_invoice_checkout_opens_for_the_spaces_manager_and_refuses_e
     opened = api(manager(lab)).post(url)  # home control: the space's own manager
     assert opened.status_code == 200 and opened.json() == {"url": "https://pay.invalid/meb"}
     assert create.call_count == 1
+
+
+def test_the_hosting_invoice_checkout_hides_a_foreign_space_and_invoice_exactly_like_a_missing_one(invoice_world):
+    """Tenancy with a home control (1215, 1232): another space's manager addressing this space's real invoice gets the
+    bytes a missing space gets, and the home manager addressing a missing invoice gets 404 as well; only the home
+    manager on the real invoice passes. Refusals open no session."""
+    lab, other, invoice, create = invoice_world
+    foreign_manager, home_manager = manager(other), manager(lab)
+    real = api(foreign_manager).post(reverse("admin-makerspace-hosting-invoice-checkout", args=[lab.pk, invoice.pk]))
+    no_space = api(foreign_manager).post(reverse("admin-makerspace-hosting-invoice-checkout", args=[2147483647, invoice.pk]))
+    assert _code(real) == _code(no_space) == (404, "not_found") and real.content == no_space.content
+    # An invoice of another space addressed under the home space is a missing invoice, equal to a nonexistent id.
+    foreign_invoice = HostingInvoice.objects.create(
+        number="MEB-2", makerspace=other, makerspace_id_snapshot=other.pk, makerspace_name=other.name, description="Hosting",
+        amount_minor=100, currency="INR", due_on=timezone.localdate() + timedelta(days=3))
+    theirs = api(home_manager).post(reverse("admin-makerspace-hosting-invoice-checkout", args=[lab.pk, foreign_invoice.pk]))
+    nobody = api(home_manager).post(reverse("admin-makerspace-hosting-invoice-checkout", args=[lab.pk, 2147483647]))
+    assert _code(theirs) == _code(nobody) == (404, "not_found") and theirs.content == nobody.content
+    assert create.call_count == 0
+    home = api(home_manager).post(reverse("admin-makerspace-hosting-invoice-checkout", args=[lab.pk, invoice.pk]))
+    assert home.status_code == 200 and create.call_count == 1

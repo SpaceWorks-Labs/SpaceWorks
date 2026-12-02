@@ -293,3 +293,8 @@ from .evtr_evidence import apply as _apply_evtr  # noqa: E402
 _apply_evtb2(EDIT_FLOW_MATRIX)  # EVT-GAP-B2 states cells (decision 1196)
 
 _apply_evtr(EDIT_FLOW_MATRIX)
+
+# EVT-FINISH promotion (decisions 1224, 1228).
+from .evtfin_evidence import apply as _apply_evtfin  # noqa: E402
+
+_apply_evtfin(EDIT_FLOW_MATRIX)

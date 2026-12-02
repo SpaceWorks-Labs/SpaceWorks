@@ -51,7 +51,7 @@ def test_kit_mutation_accepts_matching_origin_and_refuses_other_origin(operation
     if operation != "create":
         other_path = path.replace(f"/makerspace/{own.pk}/", f"/makerspace/{other.pk}/")
         denied = client.post(other_path, body, format="json", HTTP_ORIGIN=f"https://{other.frontend_domain}")
-        assert denied.status_code in (403, 404), denied.content
+        assert denied.status_code == 404, denied.content  # decision 1145: no standing in the other space
         assert changed == (EquipmentKitTemplate.objects.count(), EquipmentKitVersion.objects.count(), AuditLog.objects.count())
 
 
@@ -75,7 +75,7 @@ def test_matching_public_kit_list_and_detail_are_scoped_to_published_tenant():
     detail = client.get(f"/api/v1/public/{own.slug}/equipment-kits/{kit.pk}/")
     assert detail.status_code == 200 and detail.data["id"] == kit.pk
     foreign = client.get(f"/api/v1/public/{other.slug}/equipment-kits/{kit.pk}/")
-    assert foreign.status_code in (403, 404), foreign.content
+    assert foreign.status_code == 403 and foreign.data["code"] == "membership_required", foreign.content  # decision 1145
 
 
 @pytest.mark.parametrize("detail", [False, True])
@@ -133,7 +133,7 @@ def test_linked_use_rejects_foreign_origin_without_adjustment_or_receipt():
         assert before == (InventoryAdjustment.objects.count(), EquipmentConsumableUseReceipt.objects.count(), AuditLog.objects.count())
         cross = client.post(path.replace(f"/makerspace/{own.pk}/", f"/makerspace/{other.pk}/"), body,
                             format="json", HTTP_ORIGIN=f"https://{other.frontend_domain}")
-        assert cross.status_code in (403, 404), cross.content
+        assert cross.status_code == 404, cross.content  # decision 1145: no standing in the other space
         assert before == (InventoryAdjustment.objects.count(), EquipmentConsumableUseReceipt.objects.count(), AuditLog.objects.count())
         allowed = client.post(path, body, format="json", HTTP_ORIGIN=f"https://{own.frontend_domain}")
     assert allowed.status_code == 200, allowed.content
@@ -194,7 +194,7 @@ def test_contextual_staff_requires_matching_origin_and_same_tenant_registration(
         assert before == (EquipmentProposalReceipt.objects.count(), AuditLog.objects.count())
         cross = client.post(path.replace(f"/makerspace/{own.pk}/", f"/makerspace/{other.pk}/"), body,
                             format="json", HTTP_ORIGIN=f"https://{other.frontend_domain}")
-        assert cross.status_code in (403, 404), cross.content
+        assert cross.status_code == 404, cross.content  # decision 1145: no standing in the other space
         assert before == (EquipmentProposalReceipt.objects.count(), AuditLog.objects.count())
         allowed = client.post(path, body, format="json", HTTP_ORIGIN=f"https://{own.frontend_domain}")
     assert allowed.status_code == 201, allowed.content

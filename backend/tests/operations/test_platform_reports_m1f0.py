@@ -99,11 +99,8 @@ def test_schedule_creation_refuses_platform_key(platform_report):
     response = authenticated_client(actor).post(f"/api/v1/admin/makerspaces/{space.pk}/report-schedules", {
         "report_key": platform_report[0].key, "recipient_emails": ["external@example.test"],
     }, format="json")
-    # Platform keys are never offered as schedule choices, so the serializer refuses them with
-    # the standard 400 validation error; either refusal keeps the key unschedulable.
-    assert response.status_code in (400, 404), response.data
-    if response.status_code == 400:
-        assert "report_key" in response.data
+    # Decision 1145: a platform key does not exist for a tenant, so the route answers 404 report_not_found.
+    assert response.status_code == 404 and response.data["code"] == "report_not_found", response.data
 
 
 def test_schedule_eligibility_refuses_platform_key(platform_report):

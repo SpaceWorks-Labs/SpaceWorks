@@ -1,6 +1,6 @@
 """MONEY-EVT-B (decision 1226): space limits on a closed space, and who may open a hosting invoice checkout.
 
-Space limits are a platform act on the space ROW, not a tenant write, so a paused space still takes them (superadmin only,
+Space limits are a platform act on the space ROW, not a tenant write, so a suspended space still takes them (superadmin only,
 audited, one revision per call). The hosting invoice checkout is the PAYER's act: the Space Manager of the invoice's own
 space opens it; the same call from a lower role is refused with exactly 403, from another space with exactly 404, signed out
 with exactly 401, and the provider is never called for any refusal. Stripe is the replaced boundary, in test mode.
@@ -27,12 +27,12 @@ def _code(response):
     return response.status_code, body.get("code") if isinstance(body, dict) else None
 
 
-def test_a_paused_spaces_limits_are_still_set_by_the_superadmin_and_refused_to_everyone_else(plans_on):
+def test_a_suspended_spaces_limits_are_still_set_by_the_superadmin_and_refused_to_everyone_else(plans_on):
     lab = space("meb-limits")
     root = superadmin("meb-limits-root")
     url = reverse("admin-space-limits", args=[lab.pk])
     body = {"overrides": {"members": 7}}
-    assert control(root, lab, "pause", {"reason": REASON}).status_code == 200
+    assert control(root, lab, "suspend", {"reason": REASON}).status_code == 200
     audits = AuditLog.objects.filter(action="space_control.limits_changed").count()
     seen = {who: _code(api(person).put(url, body, format="json"))
             for who, person in (("manager", manager(lab)), ("member", member(lab)), ("signed out", None))}
@@ -41,7 +41,7 @@ def test_a_paused_spaces_limits_are_still_set_by_the_superadmin_and_refused_to_e
     lab.refresh_from_db()
     assert lab.resource_limit_overrides == {} and AuditLog.objects.filter(action="space_control.limits_changed").count() == audits
 
-    done = api(root).put(url, body, format="json")  # home control: the same call, as the superadmin, on the paused space
+    done = api(root).put(url, body, format="json")  # home control: the same call, as the superadmin, on the suspended space
     assert done.status_code == 200
     lab.refresh_from_db()
     assert lab.resource_limit_overrides == {"members": 7}

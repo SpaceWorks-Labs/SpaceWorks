@@ -56,9 +56,9 @@ def _acknowledge(b):
     eligibility_workflow.acknowledge(request=request_for(b.actor, data), obligation_id=row.pk, data=data)
 
 
-def _record(b, payee, amount):
+def _record(b, payee, amount, reference="CASH-MEB-1"):
     row = _row(b)
-    return _cmd(b, amount_minor=amount, currency=row.currency, method="cash", reference="CASH-MEB-1",
+    return _cmd(b, amount_minor=amount, currency=row.currency, method="cash", reference=reference,
                 paid_at=timezone.now().isoformat(), payee_revision=str(payee.pk), expected_payee_version=payee.version,
                 eligibility_revision=row.eligibility_revision)
 
@@ -115,17 +115,17 @@ def test_a_payout_walks_from_correction_to_settled_and_each_command_then_refuses
     # closed: settled, so each command refuses with its own code and nothing changes.
     fresh.refresh_from_db()  # closing the payee bumped its version
     before = (_row(b).version, EventPayoutEntry.objects.count(), AuditLog.objects.filter(makerspace=b.space).count())
-    for name, body, code in (
+    for name, body, status, code in (
         ("finance-event-payee-verify", _cmd(b, payee_revision_id=str(fresh.pk), expected_payee_version=fresh.version),
-         "payee_not_requested"),
+         409, "payee_not_requested"),
         ("finance-event-payee-request-correction", _cmd(b, payee_revision_id=str(fresh.pk),
-            expected_payee_version=fresh.version, reason_code="fix_details", note="Confirm"), "payee_not_requested"),
+            expected_payee_version=fresh.version, reason_code="fix_details", note="Confirm"), 409, "payee_not_requested"),
         ("finance-event-payout-acknowledge-eligibility", _cmd(b, eligibility_revision=_row(b).eligibility_revision,
-            reason_code="verified_attendance"), "eligibility_changed"),
-        ("finance-event-payout-record", _record(b, fresh, 1), "payout_exceeds_approval"),
+            reason_code="verified_attendance"), 409, "eligibility_changed"),
+        ("finance-event-payout-record", _record(b, fresh, 1, "CASH-MEB-OVER"), 400, "payout_exceeds_approval"),
     ):
         closed = _post(client, name, b, body)
-        assert (closed.status_code, closed.data["code"]) == (409, code), name
+        assert (closed.status_code, closed.data["code"]) == (status, code), name
     again = _export(client, b)
     assert (again.status_code, again.data["code"]) == (409, "export_selection_held")
     assert (_row(b).version, EventPayoutEntry.objects.count(), AuditLog.objects.filter(makerspace=b.space).count()) == before

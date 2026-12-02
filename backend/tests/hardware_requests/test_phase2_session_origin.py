@@ -48,6 +48,6 @@ def test_scoped_reads_require_matching_origin_and_reject_foreign_resource(kind):
     if kind != "kits":
         other_url = f"/api/v1/admin/makerspace/{other.pk}/{paths[kind]}"
         response = client.get(other_url, HTTP_ORIGIN=f"https://{other.frontend_domain}")
-        assert response.status_code in (403, 404), response.content
+        assert response.status_code == 404, response.content  # decision 1145: no standing in the other space
     assert before == (EquipmentKitTemplate.objects.count(), EquipmentKitVersion.objects.count(),
                       EquipmentProposalReceipt.objects.count(), EquipmentConsumableUseReceipt.objects.count())

@@ -152,7 +152,7 @@ def _assert_surfaces(space, actor, product, event, booking, registration, expect
         if expected[key]:
             assert reply.status_code == 201, reply.content
         else:
-            assert reply.status_code in (403, 404), (key, reply.status_code)
+            assert reply.status_code == 404 and reply.data["code"] == "module_disabled", (key, reply.status_code)  # decision 1145
 
 
 @pytest.mark.parametrize("scenario, modules, features", SCENARIOS, ids=[row[0] for row in SCENARIOS])

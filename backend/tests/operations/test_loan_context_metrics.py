@@ -162,7 +162,7 @@ def test_timeline_requires_inventory_audit_and_subject_authority():
     api = authenticated_client(inventory)
     response = api.get(reverse("analytics-generic", args=[space.pk, "event-loan-timeline"]),
                        {"subject_kind": "event", "subject_id": event.pk})
-    assert response.status_code in (403, 404)
+    assert response.status_code == 403  # decisions 733/1145: staff standing without the event authority
     owner = authenticated_client(actor)
     response = owner.get(reverse("analytics-generic", args=[space.pk, "event-loan-timeline"]),
                          {"subject_kind": "event", "subject_id": event.pk})

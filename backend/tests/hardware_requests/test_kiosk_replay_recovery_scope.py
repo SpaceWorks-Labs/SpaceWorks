@@ -30,7 +30,8 @@ def test_cross_tenant_detail_resolve_and_origin_are_refused(replay_env):
     row = failed_issue(env)
     foreign = kiosk_space("recovery-foreign")
     client = staff_client(make_staff(foreign))
-    assert client.get(recovery_url("list", makerspace_id=env.space.pk)).data["count"] == 0
+    # decision 733: a foreign actor has no standing here, so the whole space is 404 (was a stale `count == 0` read)
+    assert client.get(recovery_url("list", makerspace_id=env.space.pk)).status_code == 404
     assert client.get(recovery_url("detail", pk=row.pk)).status_code == 404
     assert resolve(client, row).status_code == 404
     # Same user has authority, but a foreign tenant frontend must not route it.
@@ -59,7 +60,8 @@ def test_revoked_current_authority_cannot_review(replay_env, change):
             env.user.is_active = False
         env.user.save()
     response = resolve(staff_client(env.user), row)
-    assert response.status_code in (403, 404)
+    # decisions 733/1145: a revoked membership leaves no standing (404); every other change keeps it but strips authority (403)
+    assert response.status_code == (404 if change == "membership" else 403)
     row.refresh_from_db()
     assert row.resolution_code is None
 

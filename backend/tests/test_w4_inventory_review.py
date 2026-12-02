@@ -97,9 +97,10 @@ def test_container_edit_rejects_cycles_and_foreign_parents_without_an_audit(surf
     path = f"/api/v1/admin/containers/{data.box.pk}" + ("/move" if surface == "move" else "")
     submit = client.post if surface == "move" else client.patch
     field = "parent_id" if surface == "move" else "parent"
-    for parent in (data.box, foreign.box):
+    # decision 1145: a cycle is a 400; a parent in another space does not exist for this actor, so 404.
+    for parent, expected in ((data.box, 400), (foreign.box, 404)):
         response = submit(path, {field: parent.pk}, format="json")
-        assert response.status_code in (400, 404)
+        assert response.status_code == expected
     data.box.refresh_from_db()
     assert data.box.parent_id is None
     assert not AuditLog.objects.filter(makerspace=data.space, action="container.moved").exists()

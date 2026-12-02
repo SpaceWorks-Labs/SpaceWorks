@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
@@ -23,8 +24,16 @@ from tests.l18_local.helpers import client, setup
 pytestmark = pytest.mark.django_db
 
 
-def _url(space, tail):
-    return f"/api/v1/admin/makerspaces/{space.pk}/sponsors{tail}"
+def _logo(space, sponsor):
+    return reverse("admin-sponsor-logo", kwargs={"makerspace_id": space.pk, "pk": sponsor.pk})
+
+
+def _links(space, sponsor):
+    return reverse("admin-sponsor-event-links", kwargs={"makerspace_id": space.pk, "pk": sponsor.pk})
+
+
+def _link(space, link_id):
+    return reverse("admin-sponsor-event-link", kwargs={"makerspace_id": space.pk, "pk": link_id})
 
 
 def _archived(space, manager, name="Retired Co"):
@@ -45,7 +54,7 @@ def test_an_archived_sponsors_logo_is_presigned_attached_and_cleared_and_stays_a
     monkeypatch.setattr(images, "sniff_is_valid_image", lambda key: True)
     monkeypatch.setattr("apps.payments.donations.views_sponsor_logo.images.release_public_image_on_commit", release)
     api = client(manager)
-    url = _url(space, f"/{sponsor.pk}/logo")
+    url = _logo(space, sponsor)
 
     created = api.post(url, {"filename": "logo.png", "content_type": "image/png"}, format="json")
     assert created.status_code == 201
@@ -81,12 +90,12 @@ def test_an_event_link_unlinks_once_even_on_an_archived_sponsor_and_a_second_unl
     event = make_event(space, "Robot arena")
     row = EventSponsor.objects.create(event=event, makerspace=space, label="Retired (arena)")
     api = client(manager)
-    linked = api.post(_url(space, f"/{sponsor.pk}/event-links"), {"event_sponsor": row.pk}, format="json")
+    linked = api.post(_links(space, sponsor), {"event_sponsor": row.pk}, format="json")
     assert linked.status_code == 201
-    url = _url(space, f"/event-links/{linked.json()['id']}")
+    url = _link(space, linked.json()["id"])
     other_space, other_manager, _ = setup("meb-link-b", "finance.sponsors")
-    foreign = client(other_manager).delete(_url(other_space, f"/event-links/{linked.json()['id']}"))
-    missing = client(other_manager).delete(_url(other_space, "/event-links/987654"))
+    foreign = client(other_manager).delete(_link(other_space, linked.json()["id"]))
+    missing = client(other_manager).delete(_link(other_space, 987654))
     assert (foreign.status_code, foreign.json()) == (missing.status_code, missing.json()) and foreign.status_code == 404
     assert SponsorEventLink.objects.filter(sponsor=sponsor).count() == 1
 

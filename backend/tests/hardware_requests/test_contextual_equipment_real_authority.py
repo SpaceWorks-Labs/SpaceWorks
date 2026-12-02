@@ -37,7 +37,7 @@ def test_event_registration_delegate_can_propose_but_cannot_accept_or_issue():
     assert response.status_code == 201, response.content
     row = HardwareRequest.objects.get(pk=response.data["request_id"])
     assert row.requester_id == borrower.pk and row.status == HardwareRequest.Status.PENDING_APPROVAL
-    assert client_for(delegate).post(reverse("hardware_requests:request-accept", args=[row.pk]), {}, format="json").status_code in (403, 404)
+    assert client_for(delegate).post(reverse("hardware_requests:request-accept", args=[row.pk]), {}, format="json").status_code == 403  # decisions 733/1145: delegate has standing, lacks accept_request
     row.refresh_from_db()
     assert row.status == HardwareRequest.Status.PENDING_APPROVAL
 
@@ -66,7 +66,7 @@ def test_booking_reservation_delegate_can_propose_but_cannot_accept():
     assert response.status_code == 201, response.content
     row = HardwareRequest.objects.get(pk=response.data["request_id"])
     assert row.requester_id == borrower.pk and row.status == HardwareRequest.Status.PENDING_APPROVAL
-    assert booking_client(delegate).post(reverse("hardware_requests:request-accept", args=[row.pk]), {}, format="json").status_code in (403, 404)
+    assert booking_client(delegate).post(reverse("hardware_requests:request-accept", args=[row.pk]), {}, format="json").status_code == 403  # decisions 733/1145: delegate has standing, lacks accept_request
 
 
 @pytest.mark.django_db(transaction=True)

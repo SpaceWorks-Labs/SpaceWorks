@@ -134,7 +134,7 @@ def test_reorder_refuses_foreign_makerspace_and_module_off():
     other, _other_actor, _foreign = setup_stock("foreign-stock", available=2)
     client = authenticated_client(actor)
     foreign_url = f"/api/v1/admin/makerspace/{other.pk}/inventory/reorder-suggestions"
-    assert client.get(foreign_url).status_code in (403, 404)
+    assert client.get(foreign_url).status_code == 404  # decisions 733/1145
     space.enabled_features = [key for key in space.enabled_features if key != "inventory.tobuy"]
     space.save(update_fields=["enabled_features"])
     response = client.post(f"/api/v1/admin/makerspace/{space.pk}/inventory/reorder-draft",

@@ -176,7 +176,7 @@ def test_move_to_inventory_rejects_double_move_without_second_adjustment():
     second = client.post(move_inventory_url(item), create_payload(quantity=2), format="json")
 
     assert first.status_code == 200
-    assert second.status_code in (400, 409)
+    assert second.status_code == 400  # decision 1145
     assert InventoryAdjustment.objects.count() == 1
     item.refresh_from_db()
     assert item.resulting_product_id == first.data["resulting_product"]
@@ -301,7 +301,7 @@ def test_move_to_printing_spool_happy_path_and_idempotency():
     )
 
     assert first.status_code == 200
-    assert second.status_code in (400, 409)
+    assert second.status_code == 400  # decision 1145
     item.refresh_from_db()
     spool = MachineConsumablePool.objects.get(pk=first.data["resulting_pool"])
     assert item.moved_to_inventory_at is not None

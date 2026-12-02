@@ -44,6 +44,12 @@ def routes(lab):
     ]
 
 
+def _changes():
+    # `rls.capability_used` is the tenant-RLS boundary's sampled infrastructure row (first use per capability
+    # and path per process): which test sees it depends on process order, so it is not a change (as in 246 backup).
+    return AuditLog.objects.exclude(action="rls.capability_used").count()
+
+
 def call(client, verb, url, body):
     return getattr(client, verb)(url, body, format="json") if body is not None else getattr(client, verb)(url)
 
@@ -52,11 +58,15 @@ def call(client, verb, url, body):
 def test_no_built_in_role_reaches_a_tenant_migration_route(slug):
     lab = space(f"tm-{slug}".replace("_", "-"))
     client = api(staff_account(lab, f"tm-actor-{slug}", slug))
-    before = AuditLog.objects.count()
+    before = _changes()
     for verb, url, body in routes(lab):
         refused = call(client, verb, url, body)  # every role has standing in its own space: 403, never 404 (733/1204)
         assert (refused.status_code, refused.json()["code"]) == (403, "permission_denied"), (slug, verb, url)
-    assert AuditLog.objects.count() == before
+    assert _changes() == before  # a refusal writes no row; only the sampled RLS bookkeeping row may appear
+    # That row is bound at route resolution (tenant_rls.capabilities, INVARIANTS 'Capabilities are a closed
+    # registry'), before authentication: no actor, capability and path only, never a refusal record.
+    for row in AuditLog.objects.filter(action="rls.capability_used"):
+        assert row.actor_id is None and row.meta["capability"] == "tenant_migration", row.meta
 
 
 def test_anonymous_is_refused_on_every_tenant_migration_route():

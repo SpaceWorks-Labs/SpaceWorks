@@ -167,8 +167,8 @@ def test_the_owner_routes_answer_only_the_owner_and_everyone_else_exactly_not_fo
     assert _snapshot(b) == before
 
 
-def _send_valid(client, verb, target):
-    body = {"operation_id": str(uuid4()), "expected_version": 1, "expected_asset_version": 1, "generation": 1}
+def _send_valid(client, verb, target, version):
+    body = {"operation_id": str(uuid4()), "expected_version": version, "expected_asset_version": 1, "generation": 1}
     return getattr(client, verb)(target, body, format="json", HTTP_IDEMPOTENCY_KEY=body["operation_id"], **ORIGIN)
 
 
@@ -207,7 +207,7 @@ def test_the_owner_file_routes_answer_only_the_owner_and_a_foreign_asset_equals_
         if verb == "get":
             absent = call(clients["owner"], url(999999))
         else:  # a valid body, so the lookup (not the validator) answers for the missing document
-            absent = _send_valid(clients["owner"], verb, url(999999))
+            absent = _send_valid(clients["owner"], verb, url(999999), _snapshot(b)[0])
         assert (absent.status_code, absent.data["code"]) == (404, "not_found"), verb
     assert _snapshot(b) == before
 

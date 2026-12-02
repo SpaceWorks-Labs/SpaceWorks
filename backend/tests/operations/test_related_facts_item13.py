@@ -207,5 +207,5 @@ def test_routes_refuse_cross_tenant_access():
     foreign_id = reverse("admin-related-facts-booking", kwargs={"makerspace_id": other.space.pk, "booking_id": w.booking.pk})
     assert client.get(foreign_id).status_code == 404
     foreign_space = reverse("admin-related-facts-event", kwargs={"makerspace_id": w.space.pk, "event_id": w.event.pk})
-    assert client.get(foreign_space).status_code in (403, 404)
+    assert client.get(foreign_space).status_code == 404  # decision 1145
     assert Booking.objects.filter(pk=w.booking.pk, arrived_at__isnull=True).exists()

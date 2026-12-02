@@ -177,3 +177,8 @@ EDIT_FLOW_MATRIX = {
 from .evtr_evidence import apply as _apply_evtr  # noqa: E402
 
 _apply_evtr(EDIT_FLOW_MATRIX)
+
+# EVT-FINISH promotion (decisions 1224, 1228).
+from .evtfin_evidence import apply as _apply_evtfin  # noqa: E402
+
+_apply_evtfin(EDIT_FLOW_MATRIX)

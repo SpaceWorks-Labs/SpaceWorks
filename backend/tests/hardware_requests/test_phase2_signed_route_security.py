@@ -46,4 +46,4 @@ def test_signed_client_is_denied_for_each_session_route(settings, method, path, 
     response = APIClient().generic(method, path, body, content_type="application/json",
         HTTP_X_CLIENT_ID=client.client_id, HTTP_X_TIMESTAMP=stamp,
         HTTP_X_SIGNATURE=signature, HTTP_ORIGIN="https://integration.example")
-    assert response.status_code in (401, 403), response.content
+    assert response.status_code == 401, response.content  # decision 1145: invalid client signature

@@ -68,7 +68,7 @@ def test_mobile_tombstone_hides_unattributed_phone_activity_and_keeps_web(monkey
 def test_channel_report_refuses_other_areas_managers_and_members(role):
     space = space_with("prod-delta-channel-role")
     user = make_member("prod-delta-channel-role-user", space, membership_role=role, role="requester")
-    assert authenticated_client(user).get(f"/api/v1/admin/makerspace/{space.pk}/analytics/channel-usage").status_code in (403, 404)
+    assert authenticated_client(user).get(f"/api/v1/admin/makerspace/{space.pk}/analytics/channel-usage").status_code == (404 if role == "member" else 403)  # decisions 733/1145
 
 
 def test_reports_switch_refuses_channel_report_without_removing_stored_counts():

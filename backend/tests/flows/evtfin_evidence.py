@@ -18,6 +18,9 @@ _BULK = _S + "test_card_job_preview_and_bulk_job_apply_in_every_event_state"
 _COST = _S + "test_a_machine_use_cost_is_approved_in_every_event_state"
 _USE = _S + "test_a_machine_use_session_is_linked_only_to_an_open_event_and_unlinked_in_every_state"
 _CTX_ROLES = _R + "test_event_context_writes_refuse_a_visitor_a_plain_member_and_a_machine_manager"
+_R2 = "tests/events/test_roles_finish2_evtfin.py::"
+_WS_ROLES = _R2 + "test_workshop_machine_unlink_and_replace_refuse_a_visitor_a_member_and_a_machine_manager"
+_MU_ROLES = _R2 + "test_machine_use_cost_and_event_refuse_a_visitor_a_member_and_a_machine_manager"
 _LIBRARY = ("a space-library template, not an event: its edit rules read no event status, so neither a live nor a closed "
             "event variant of it exists (library behaviour: tests/events/programme/certificates/test_library_artwork_copy.py)")
 
@@ -58,6 +61,10 @@ ROLES = {
     ("admin-direct-loan-event-context", "DELETE"): [_CTX_ROLES],
     ("admin-request-event-context", "PUT"): [_CTX_ROLES],
     ("admin-request-event-context", "DELETE"): [_CTX_ROLES],
+    ("admin-event-workshop-machine-link", "DELETE"): [_WS_ROLES],
+    ("admin-event-workshop-machine-replacement", "POST"): [_WS_ROLES],
+    ("admin-event-machine-use-cost", "POST"): [_MU_ROLES],
+    ("admin-machine-use-event", "PUT"): [_MU_ROLES],
 }
 
 TENANCY = {}

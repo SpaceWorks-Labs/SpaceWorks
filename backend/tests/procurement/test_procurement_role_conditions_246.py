@@ -51,8 +51,8 @@ def test_hardware_rows_are_visible_and_writable_only_with_a_hardware_action(slug
         assert patched.status_code == 200, patched.content
         assert created.status_code == 201 and created.json()["kind"] == "hardware"
     else:
-        assert not listed.status_code >= 500
-        assert item.pk not in [row["id"] for row in listed.json()] if listed.status_code == 200 else True
+        assert listed.status_code == 200  # decision 1145: the list answers, scoped to the actor's streams
+        assert item.pk not in [row["id"] for row in listed.json()]
         assert patched.status_code == 404  # decision 1145: a row outside the actor's stream is concealed
         item.refresh_from_db()
         assert item.name == "Glue"

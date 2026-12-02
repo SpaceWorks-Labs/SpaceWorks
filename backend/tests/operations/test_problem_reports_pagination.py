@@ -35,4 +35,4 @@ def test_queue_is_a_drf_page_oldest_first_resolved_excluded_and_other_spaces_abs
     assert second.data["next"] is None and second.data["previous"]
 
     foreign = make_space("problem-pagination-foreign")
-    assert client.get(f"/api/v1/admin/makerspace/{foreign.pk}/problem-reports").status_code in (403, 404)
+    assert client.get(f"/api/v1/admin/makerspace/{foreign.pk}/problem-reports").status_code == 404  # decisions 733/1145

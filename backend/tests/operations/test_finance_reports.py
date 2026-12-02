@@ -137,7 +137,7 @@ def test_registry_header_scoping_view_finance_and_module_off(key):
     # both), so the refused actor is the widest staff built-in without view_finance.
     non_finance = make_user(f"{space.slug}-inventory", access_status="active", account_kind="staff", staff_makerspace=space)
     assign_builtin_roles(non_finance, space, "inventory_manager")
-    assert authenticated_client(non_finance).get(route).status_code in (403, 404)
+    assert authenticated_client(non_finance).get(route).status_code == 403  # decisions 733/1145: staff standing without view_finance
     exporter = f"/api/v1/admin/makerspace/{space.pk}/reports/{key}/export?format=csv"
     response = authenticated_client(viewer).get(exporter)
     assert response.status_code == 200

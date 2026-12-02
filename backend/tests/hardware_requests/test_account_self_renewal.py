@@ -51,7 +51,8 @@ def test_switch_on_still_refuses_restricted_or_suspended_accounts(status):
     policy.save()
     member.access_status = status
     member.save(update_fields=["access_status"])
-    assert renew(client, space, loan).status_code in (400, 403)
+    refused = renew(client, space, loan)
+    assert refused.status_code == 403 and refused.json()["code"] == "permission_denied"  # decision 1145
     loan.refresh_from_db()
     assert loan.renewal_count == 0
 

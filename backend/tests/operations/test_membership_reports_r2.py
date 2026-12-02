@@ -61,7 +61,7 @@ def test_reports_need_their_switch_and_the_register_is_identity_bearing():
     client = authenticated_client(manager)
     url = reverse("analytics-generic", args=[space.pk, "membership-bridge"])
     features_off(space)
-    assert client.get(url).status_code in (400, 404)
+    assert client.get(url).status_code == 404  # decision 1145: feature_disabled
     features_on(space, "insights")
     assert client.get(url).status_code == 200
     from apps.operations.report_registry import REPORT_REGISTRY

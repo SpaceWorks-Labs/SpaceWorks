@@ -113,7 +113,7 @@ def test_space_report_is_scoped_to_its_own_space_and_hides_phone_channels_when_m
     rows = client.get(f"/api/v1/admin/makerspace/{plain.pk}/analytics/channel-usage").json()["typed_rows"]
     assert rows and {r["channel"] for r in rows} == {"web", "api_client"}  # no ios rows: mobile module off
     assert "makerspace_id" not in rows[0]
-    assert client.get(f"/api/v1/admin/makerspace/{mobile.pk}/analytics/channel-usage").status_code in (403, 404)
+    assert client.get(f"/api/v1/admin/makerspace/{mobile.pk}/analytics/channel-usage").status_code == 404  # decision 1145: not_found
     owner = make_member("chan-rep-mob-m", mobile)
     mine = authenticated_client(owner).get(f"/api/v1/admin/makerspace/{mobile.pk}/analytics/channel-usage").json()["typed_rows"]
     assert {r["channel"] for r in mine} == {"web", "ios", "api_client"}

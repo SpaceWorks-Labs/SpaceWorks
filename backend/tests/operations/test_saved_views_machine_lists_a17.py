@@ -57,4 +57,4 @@ def test_an_area_manager_without_machine_authority_is_refused_machine_lists():
     events = make_member(f"a17-ev-{uuid4().hex[:6]}", w.space, membership_role=MakerspaceMembership.Role.EVENT_MANAGER)
     client = authenticated_client(events)
     for entity in ("machines", "machine_jobs", "work_orders"):
-        assert client.get(f"{_base(w.space)}?entity={entity}").status_code in (403, 404), entity
+        assert client.get(f"{_base(w.space)}?entity={entity}").status_code == 403, entity  # decisions 733/1145: staff standing, no machine authority

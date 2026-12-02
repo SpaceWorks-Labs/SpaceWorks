@@ -55,14 +55,15 @@ def test_module_and_feature_off():
     assert {row["subject_kind"] for row in _get(actor, space).data} == {"booking"}
     space.enabled_features = [key for key in space.enabled_features if key != "inventory.consumables"]
     space.save(update_fields=["enabled_features"])
-    assert _get(actor, space).status_code in (403, 404)
+    refused = _get(actor, space)
+    assert refused.status_code == 404 and refused.data["code"] == "capability_disabled"  # decision 1145
 
 
 def test_role_without_inventory_and_foreign_space_are_refused():
     space, actor, product, event, booking = setup_activity("c25-roles")
     machines = make_member("c25-machines", space,
         membership_role=MakerspaceMembership.Role.MACHINE_MANAGER, role=User.Role.REQUESTER)
-    assert _get(machines, space).status_code in (403, 404)
+    assert _get(machines, space).status_code == 403  # decisions 733/1145: staff standing, no inventory authority
     foreign = make_space("c25-foreign")
     outsider = make_member("c25-outsider", foreign)
     assert _get(outsider, space).status_code == 404

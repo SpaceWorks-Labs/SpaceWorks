@@ -19,7 +19,7 @@ ACCOUNTABILITY_OUTCOMES = {
 }
 ASSET_STATUS_OUTCOMES = {
     PublicProblemReport.Outcome.DAMAGED: InventoryAsset.Status.DAMAGED,
-    PublicProblemReport.Outcome.MISSING: InventoryAsset.Status.DAMAGED,
+    PublicProblemReport.Outcome.MISSING: InventoryAsset.Status.LOST,  # same bucket as the quantity path (lost)
     PublicProblemReport.Outcome.NEEDS_FIX: InventoryAsset.Status.MAINTENANCE,
 }
 
@@ -65,7 +65,7 @@ def triage_problem_report(report, actor, *, outcome, resolutions, note, evidence
         locked.resolved_at = timezone.now()
         locked.resolved_by = actor
         locked.save(update_fields=["outcome", "triage_note", "resolved_at", "resolved_by"])
-        audit.record(
+        receipt = audit.record(
             actor,
             "problem_report.triaged",
             makerspace=locked.makerspace,
@@ -78,6 +78,8 @@ def triage_problem_report(report, actor, *, outcome, resolutions, note, evidence
                 "evidence_id": evidence.id if evidence else None,
             },
         )
+        from .notification_outcomes import triaged
+        triaged(locked, receipt)
         return locked
 
 

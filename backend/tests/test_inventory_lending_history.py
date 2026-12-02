@@ -104,7 +104,7 @@ def test_inventory_lending_history_is_hidden_from_guest_admin():
         f"/api/v1/admin/inventory/{product.id}/lending-history"
     )
 
-    assert response.status_code == 404
+    assert response.status_code == 403  # 593: local staff without VIEW_AUDIT
 
 
 def create_lend(makerspace, product, username, issued_at, quantity):

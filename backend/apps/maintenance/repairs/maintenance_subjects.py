@@ -90,6 +90,18 @@ def _may_run(actor, space_id, subject_type, subject):
     return authority.may_act_on_subject(actor, space_id, rbac.Action.RUN_MAINTENANCE, subject_type, subject)
 
 
+def require_run_authority(actor, schedule):
+    """The run's switch and authority gates, callable BEFORE the body is validated (593/733: authorize first)."""
+    _require_switch(schedule.makerspace, schedule.subject_type)
+    if not _may_run(actor, schedule.makerspace_id, schedule.subject_type, _subject(schedule)):
+        from django.http import Http404
+        from apps.admin_api.permissions import deny_local
+        try:
+            deny_local(actor, schedule.makerspace_id)  # 403 for staff standing, the uniform 404 otherwise (593/733)
+        except Http404:  # the exact wording a missing id gets
+            raise Http404("No SubjectMaintenanceSchedule matches the given query.") from None
+
+
 @transaction.atomic
 def run(actor, schedule, *, summary, parts_note="", performed_at=None, cost=None, cost_method=None,
         cost_currency=None):

@@ -61,6 +61,9 @@ def issue_code(makerspace, email):
     principal = get_or_create_anonymous_requester(makerspace)
     key = email_key(makerspace, email)
     with transaction.atomic():
+        # Serialise concurrent senders on the requester principal's row so the cooldown check below and the insert
+        # are one step (two simultaneous requests would otherwise both pass it and both mail a live code).
+        type(principal).objects.select_for_update().filter(pk=principal.pk).first()
         if EmailVerificationChallenge.objects.filter(
             user=principal, email=key, last_sent_at__gte=now - RESEND_COOLDOWN,
         ).exists():

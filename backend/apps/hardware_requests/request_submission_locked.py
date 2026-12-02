@@ -20,6 +20,9 @@ def submit_locked(makerspace, items, requested_for, *, requester_principal, cont
         raise RuntimeError("Pending request requires the caller's atomic transaction")
     require_member_account(requester_principal)
     require_feature(makerspace, "loans.enabled")
+    # Contextual proposals enter here directly, under the same maker lock.
+    from apps.managed_hosting.extra_quotas import check_extra_quota
+    check_extra_quota(makerspace, "hardware_requests_monthly")
     if any(getattr(item["product"], "is_consumable", False) for item in items):
         raise RequestValidationError("Consumables are logged as used, not lent.")
     availability.enforce_submission_borrow_limits(makerspace, requester_principal, items,

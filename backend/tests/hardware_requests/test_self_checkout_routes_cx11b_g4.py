@@ -58,4 +58,6 @@ def test_self_checkout_route_performs_the_physical_evidence_workflow(native, key
     cycle(space, key, lambda: send(client, "POST", url, body), check,
           on=(200 if loan else 201, None), off=(404, "feature_disabled"), refusal_key="inventory.self_checkout",
           foreign=lambda: send(APIClient(), "POST", url, body),
-          foreign_pair=lambda disabled: (404, "feature_disabled") if disabled else (401, "not_authenticated"), audit=(action,))
+          foreign_pair=lambda disabled: (404, "feature_disabled") if disabled else (401, "not_authenticated"),
+              # notify() confirms the issue/return with a lifecycle receipt (provenance for its notification).
+              audit=(action,) if name.endswith("evidence-url") else (action, "loan.lifecycle_confirmed"))

@@ -1,5 +1,5 @@
 """P4a: imports, procurement and restores compete with ordinary inventory writers."""
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Barrier
 
 import pytest

@@ -13,7 +13,7 @@ from apps.makerspaces.models import GuestPass
 
 def guest_pass_rows(makerspace, *, exclude_user_ids=()):
     holders = (GuestPass.objects.filter(makerspace=makerspace, status__in=GuestPass.LIVE_STATUSES)
-               .exclude(holder_id__in=list(exclude_user_ids)).select_related("holder")
+               .exclude(holder_id__in=exclude_user_ids).select_related("holder")
                .order_by("holder__display_name", "holder_id"))
     seen, rows = set(), []
     for row in holders:

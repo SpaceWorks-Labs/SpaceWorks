@@ -242,11 +242,19 @@ def _complete(claim, *, size, policy_days, cutoff, outcomes, run_id):
         state.expired_size_bytes = size
         state.last_error = ""
         state.save()
+        from apps.integrations.operation_failure_hooks import evidence as observe_cleanup
+        observe_cleanup(state, photo.makerspace, recovered=True)
         quota_was_charged = (
             not storage.uses_put_uploads()
             or finalization is None
             or finalization.quota_charged
         )
+        from apps.makerspaces.models_storage_reservations import StorageQuotaReservation
+        reservation = StorageQuotaReservation.objects.filter(object_key=photo.object_key).first()
+        if reservation is not None:
+            quota_was_charged = bool(finalization and finalization.quota_charged)
+        from apps.makerspaces.storage_reservations import release
+        release(photo.makerspace, photo.object_key)
         if quota_was_charged:
             limits.free_storage(photo.makerspace, size)
         audit.record(
@@ -283,3 +291,5 @@ def _release(claim, exc):
         state.claimed_at = None
         state.last_error = error_text(exc)
         state.save(update_fields=("claim_token", "claimed_at", "last_error", "updated_at"))
+        from apps.integrations.operation_failure_hooks import evidence as observe_cleanup
+        observe_cleanup(state, state.evidence.makerspace)

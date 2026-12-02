@@ -45,7 +45,8 @@ def test_work_order_effect_standing_and_hidden_stream(op, area, kind, target, fi
 
     def check(response):
         if op == "list":
-            assert [(r["id"], r["title"], r["subject_id"]) for r in response.data] == [(row.pk, "Retained order", subject.pk)]
+            assert [(r["id"], r["title"], r["subject_id"]) for r in response.data["results"]] == [(row.pk, "Retained order", subject.pk)]
+            assert response.data["count"] == 1  # DRF page envelope: the standing list convention
         elif op == "create":
             saved = WorkOrder.objects.get(pk=response.data["id"])
             assert (saved.title, saved.subject_type, getattr(saved, field + "_id"), saved.status) == (
@@ -59,7 +60,7 @@ def test_work_order_effect_standing_and_hidden_stream(op, area, kind, target, fi
                 assert row.assignee_id == w.tech.pk and row.status == "open"
 
     def hidden(response):
-        assert response.data == []
+        assert (response.data["count"], response.data["results"]) == (0, [])
 
     off = (200, None) if op == "list" else (404, "capability_disabled" if op == "create" else "not_found")
     prove(w.space, {"order": row, "subject": subject}, key,

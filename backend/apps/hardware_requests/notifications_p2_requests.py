@@ -35,6 +35,9 @@ def eligible(envelope):
         valid = valid and row.requester_id == envelope.recipient_id and not row.anonymous_idempotency_key_fingerprint
         from .notifications_p2_email import source_ready
         valid = valid and source_ready(envelope)
+    if envelope.context.get("loan_id"):
+        from .notification_loan_lifecycle import provenance_valid
+        return bool(valid and provenance_valid(envelope, row))
     actor_id = envelope.context.get("actor_id")
     if actor_id:
         from apps.accounts.models import User
@@ -49,7 +52,7 @@ def eligible(envelope):
 
 
 @safe_adapter
-def notify_request(row, event, room_text=None):
+def notify_request(row, event, room_text=None, provenance=None):
     type(row).objects.select_for_update().get(pk=row.pk)
     own = render(row.makerspace, "hardware", "requester", KEYS[event], hardware_context(row, staff=False))
     # Bearer URLs are never channel content. All account delivery navigates to the
@@ -72,6 +75,7 @@ def notify_request(row, event, room_text=None):
         context["actor_id"] = actor_id
     if row.return_due_at:
         context["due_at"] = row.return_due_at.isoformat()
+    context.update(provenance or {})
     from .notifications_p2_contact import notify
     contact = notify(row, event, own)
     result = fanout(space=row.makerspace, feature="hardware_requests", stream="hardware",
@@ -160,3 +164,5 @@ def register():
     register_contact()
     from .notifications_loans import register as register_loans
     register_loans()
+    from .notification_outcomes import register as register_outcomes
+    register_outcomes()

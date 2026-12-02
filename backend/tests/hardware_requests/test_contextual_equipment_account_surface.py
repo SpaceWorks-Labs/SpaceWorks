@@ -42,8 +42,8 @@ def test_verified_session_delegate_can_propose_without_inventory_authority():
         request = HardwareRequest.objects.get(pk=created.data["request_id"])
         assert request.requester_id == borrower.pk and request.status == HardwareRequest.Status.PENDING_APPROVAL
         assert client.post(reverse("hardware_requests:request-accept", args=[request.pk]), {},
-                           format="json").status_code in (403, 404)
+                           format="json").status_code == 403  # decisions 733/1145: delegate has standing, lacks accept_request
         revoke_grant(grant, actor=manager)
         refused = client.post(url, {**body, "operation_id": str(uuid4())}, format="json")
-        assert refused.status_code in (403, 404), refused.content
+        assert refused.status_code == 404, refused.content  # decisions 733/1145: grant revoked, no standing left
         assert HardwareRequest.objects.filter(makerspace=space, requester=borrower).count() == 1

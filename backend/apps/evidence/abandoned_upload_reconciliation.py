@@ -100,6 +100,8 @@ def _reconcile_receipt(pk, object_key, *, now):
             next_reconcile_at=now + FAILURE_BACKOFF,
             last_error=error_text(exc),
         )
+        from apps.integrations.operation_failure_hooks import evidence_receipt
+        evidence_receipt(receipts.get())
         logger.warning(
             "evidence_abandoned_receipt_reconcile_failed",
             extra={"receipt_id": pk, "error_type": type(exc).__name__},
@@ -111,6 +113,8 @@ def _reconcile_receipt(pk, object_key, *, now):
         last_reconciled_at=now,
         last_error="",
     )
+    from apps.integrations.operation_failure_hooks import evidence_receipt
+    evidence_receipt(receipts.get(), recovered=True)
     return True
 
 

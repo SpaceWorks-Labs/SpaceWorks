@@ -13,6 +13,8 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.hardware_requests.exceptions import ErrorSerializer
+
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
 from apps.hardware_requests.throttles import AnonymousRequestIpBurstThrottle, AnonymousRequestIpHourThrottle
@@ -56,14 +58,17 @@ class PublicIssuePhotoUploadView(APIView):
 
     @extend_schema(tags=TAGS, summary="Presign a private photo for an account-less report", auth=[{"jwtAuth": []}, {}],
                    parameters=PUBLIC_API_AUTH_PARAMETERS, request=PublicIssuePhotoSerializer,
-                   responses={201: IssuePhotoUploadResponseSerializer, **ERRORS})
+                   responses={201: IssuePhotoUploadResponseSerializer, **ERRORS,
+                   400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+                   409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
+                   503: OpenApiResponse(ErrorSerializer, description="Storage unavailable.")})
     def post(self, request, makerspace_slug):
         space = _space(makerspace_slug)
         body = PublicIssuePhotoSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         owner = photos.owner_for_email(_email_key(space, body.validated_data["contact_email"]))
         try:
-            data = photos.issue_upload(space, body.validated_data["content_type"], owner)
+            data = photos.issue_upload(space, body.validated_data["content_type"], owner, **({"size": body.validated_data.get("size")} if body.validated_data.get("size") is not None else {}))
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response(data, status=status.HTTP_201_CREATED)

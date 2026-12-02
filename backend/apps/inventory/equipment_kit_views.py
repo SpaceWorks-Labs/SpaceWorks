@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.authentication import SpaceWorksJWTAuthentication
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff, require_action
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action, require_action
 from apps.core.db import sqlstate
 from apps.inventory.equipment_kit_serializers import (
     KitArchiveInput, KitCreateInput, KitDetail, KitPublicationInput, KitSummary, KitSummaryPage, KitVersionInput,
@@ -34,10 +34,11 @@ class KitPage(PageNumberPagination):
 
 
 def _maker(request, makerspace_id, action):
-    rows = rbac.scope_by_action(request.user, action, Makerspace.objects.all(), field="id")
-    maker = get_object_or_404(rows, pk=makerspace_id)
+    # 593/733: staff standing in the space without the action is 403 (the module's 404 answers first); a caller with
+    # no standing keeps the uniform 404. A plain scope_by_action lookup would hide the space from that staff member.
+    maker = gate_local_action(request.user, action, Makerspace.objects.all(), field="id", pk=makerspace_id,
+                              before=lambda space_id: require_module(space_id, "staff_admin"))
     require_module(maker, "staff_admin")
-    require_action(request.user, action, maker.pk)
     return maker
 
 

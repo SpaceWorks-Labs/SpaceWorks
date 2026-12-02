@@ -9,16 +9,16 @@ from apps.inventory.kit_serializers import KitCountsField
 
 
 class DirectLoanItemSerializer(serializers.Serializer):
-    product_id = serializers.IntegerField()
+    product_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     quantity = serializers.IntegerField(min_value=1, max_value=2147483647)
 
 
 class DirectLoanIssueSerializer(serializers.Serializer):
     kit_checklist = KitCountsField(required=False, default=list)
-    borrower_id = serializers.IntegerField()
-    evidence_id = serializers.IntegerField()
-    remark = serializers.CharField(required=False, allow_blank=True)
-    container_id = serializers.IntegerField(required=False, allow_null=True)
+    borrower_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
+    evidence_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
+    remark = serializers.CharField(required=False, allow_blank=True, max_length=2000)
+    container_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     qr_payloads = serializers.ListField(
         child=serializers.CharField(max_length=64),
         required=False,
@@ -41,13 +41,13 @@ class DirectLoanIssueSerializer(serializers.Serializer):
 
 class DirectLoanReturnSerializer(serializers.Serializer):
     kit_checklist = KitCountsField(required=False, default=list)
-    evidence_id = serializers.IntegerField()
-    notes = serializers.CharField()
+    evidence_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
+    notes = serializers.CharField(max_length=2000)
     qr_payload = serializers.CharField(max_length=64, required=False, allow_blank=True)
     # Optional + may be empty: a container-only direct loan carries no request
     # items, so a return resolves nothing. Loans WITH outstanding units still
     # require full resolution, enforced in return_direct_loan.
-    resolutions = ReturnItemResolutionSerializer(many=True, required=False, default=list)
+    resolutions = ReturnItemResolutionSerializer(many=True, required=False, default=list, max_length=500)
 
     def validate(self, attrs):
         # Duplicate item_ids would each be applied by availability.return_items
@@ -72,7 +72,7 @@ class DirectLoanReturnAssetSerializer(serializers.Serializer):
 
 
 class DirectLoanReturnItemSerializer(serializers.Serializer):
-    item_id = serializers.IntegerField()
+    item_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     product_name = serializers.CharField()
     remaining_quantity = serializers.IntegerField()
     tracking_mode = serializers.CharField()

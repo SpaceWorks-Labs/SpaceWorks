@@ -60,7 +60,7 @@ def test_assigned_technician_can_work_the_order_and_switches_restore_without_wid
     api = authenticated_client(w.tech)
     url = reverse("admin-work-order-status", args=[order.pk])
     refused(api.post(reverse("admin-work-order-status", args=[unrelated.pk]),
-                     {"status": "in_progress"}, format="json"), 404, "not_found")
+                     {"status": "in_progress"}, format="json"), 404, "not_found")  # holds work_repairs, not assigned: 404 (1069)
     switch(w.space, off=("machines.maintenance",))
     # Assignment gives this actor standing; the disabled capability is then disclosed.
     refused(api.post(url, {"status": "in_progress"}, format="json"), 404, "capability_disabled")

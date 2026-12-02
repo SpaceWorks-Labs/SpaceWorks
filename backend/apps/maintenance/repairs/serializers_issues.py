@@ -75,7 +75,7 @@ class RepairPartSerializer(serializers.ModelSerializer):
 
 class IssueAssignmentSerializer(serializers.Serializer):
     id = serializers.IntegerField()
-    contact_id = serializers.IntegerField(allow_null=True)
+    contact_id = serializers.IntegerField(allow_null=True, min_value=1, max_value=9223372036854775807)
     person_id = serializers.IntegerField(allow_null=True)
     name = serializers.CharField()
 
@@ -153,3 +153,12 @@ class MemberIssueReportSerializer(serializers.ModelSerializer):
 class IssueReportCreatedSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     state = serializers.CharField()
+
+
+class IssueQueuePageSerializer(serializers.Serializer):
+    """The staff queue page; `state_counts` counts every state under the other filters."""
+    count = serializers.IntegerField()
+    next = serializers.CharField(allow_null=True)
+    previous = serializers.CharField(allow_null=True)
+    results = IssueReportListSerializer(many=True)
+    state_counts = serializers.DictField(child=serializers.IntegerField())

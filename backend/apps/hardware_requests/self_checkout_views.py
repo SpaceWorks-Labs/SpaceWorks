@@ -1,4 +1,4 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 
 from apps.apiclients.throttling import MemberPrincipalRateThrottle
 from apps.evidence.models import EvidencePhoto
+from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests import guest_lending
 from apps.hardware_requests import self_checkout_contact as contact_flow
 from apps.hardware_requests import self_checkout_workflow
@@ -57,7 +58,9 @@ class PublicToolEvidenceUploadUrlView(_PublicToolView):
         auth=[{"jwtAuth": []}, {}],
         parameters=PUBLIC_API_AUTH_PARAMETERS,
         request=PublicToolEvidenceUrlRequestSerializer,
-        responses={201: PublicToolEvidenceUrlResponseSerializer, **PUBLIC_ERROR_RESPONSES},
+        responses={201: PublicToolEvidenceUrlResponseSerializer, **PUBLIC_ERROR_RESPONSES,
+                   400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+                   409: OpenApiResponse(ErrorSerializer, description="storage_evidence_bytes_quota_reached.")},
     )
     def post(self, request, makerspace_slug, *args, **kwargs):
         makerspace = _public_tool_makerspace(makerspace_slug)
@@ -86,7 +89,7 @@ class PublicToolCheckoutView(_PublicToolView):
     @extend_schema(
         tags=["Public requests"],
         summary="Check out a public tool by QR",
-        description=CONTACT_NOTE,
+        description=CONTACT_NOTE + " Successful checkout records an issued confirmation for the authenticated borrower or confirmed same-loan email contact, and scoped staff.",
         auth=[{"jwtAuth": []}, {}],
         parameters=PUBLIC_API_AUTH_PARAMETERS,
         request=PublicToolCheckoutSerializer,
@@ -123,7 +126,7 @@ class PublicToolReturnView(_PublicToolView):
     @extend_schema(
         tags=["Public requests"],
         summary="Return a public tool by QR",
-        description=CONTACT_NOTE,
+        description=CONTACT_NOTE + " Successful evidence-backed return records one final return-outcome confirmation. Existing hardware channel preferences and mandatory policy apply.",
         auth=[{"jwtAuth": []}, {}],
         parameters=PUBLIC_API_AUTH_PARAMETERS,
         request=PublicToolScanSerializer,

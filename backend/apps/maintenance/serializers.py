@@ -32,7 +32,7 @@ class StrictFieldsSerializer(serializers.Serializer):
 
 
 class MaintenanceScheduleWriteSerializer(StrictFieldsSerializer):
-    description = serializers.CharField()
+    description = serializers.CharField(max_length=20000)
     interval_days = serializers.IntegerField(min_value=1)
     next_due = serializers.DateField()
     trigger = serializers.ChoiceField(choices=["days", "usage", "both"], required=False)
@@ -90,18 +90,20 @@ class MaintenanceLogSerializer(serializers.ModelSerializer):
 
 
 class MaintenanceLogWriteSerializer(MaintenanceCostFields, StrictFieldsSerializer):
-    summary = serializers.CharField()
+    summary = serializers.CharField(max_length=10000)
     performed_at = serializers.DateTimeField(required=False)
     cost = MoneyField(
         max_digits=13, decimal_places=3, min_value=0,
         allow_null=True, required=False,
     )
-    parts_note = serializers.CharField(allow_blank=True, default="", required=False)
+    parts_note = serializers.CharField(allow_blank=True, default="", required=False, max_length=2000)
     set_idle = serializers.BooleanField(default=False, required=False)
     schedule_id = serializers.IntegerField(min_value=1, required=False, write_only=True)
 
 
 class MaintenanceDocumentPresignSerializer(StrictFieldsSerializer):
+    """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
+    size = serializers.IntegerField(required=False, min_value=1)
     filename = serializers.CharField(max_length=255)
     content_type = serializers.CharField(max_length=100)
 

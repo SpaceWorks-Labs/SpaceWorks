@@ -68,11 +68,11 @@ class MemberIncidentPageSerializer(serializers.Serializer):
 
 
 class _LinkFields(serializers.Serializer):
-    machine_id = serializers.IntegerField(required=False, allow_null=True)
-    room_id = serializers.IntegerField(required=False, allow_null=True)
-    event_id = serializers.IntegerField(required=False, allow_null=True)
-    loan_id = serializers.IntegerField(required=False, allow_null=True)
-    booking_id = serializers.IntegerField(required=False, allow_null=True)
+    machine_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+    room_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+    event_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+    loan_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+    booking_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
 
 
 class MemberIncidentReportSerializer(_LinkFields):
@@ -86,10 +86,10 @@ class MemberIncidentReportSerializer(_LinkFields):
 
 class StaffIncidentCreateSerializer(MemberIncidentReportSerializer):
     area = serializers.ChoiceField(choices=Incident.Area.choices, required=False)
-    involved_user_id = serializers.IntegerField(required=False, allow_null=True)
+    involved_user_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     involved_note = serializers.CharField(required=False, allow_blank=True, max_length=200)
-    sponsor_user_id = serializers.IntegerField(required=False, allow_null=True)
-    repair_issue_id = serializers.IntegerField(required=False, allow_null=True)
+    sponsor_user_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+    repair_issue_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     guest_pass_id = serializers.IntegerField(required=False, allow_null=True, min_value=1)
 
 
@@ -101,7 +101,7 @@ class StaffIncidentUpdateSerializer(StaffIncidentCreateSerializer):
 
 class IncidentActionCreateSerializer(serializers.Serializer):
     description = serializers.CharField(max_length=300)
-    assignee_id = serializers.IntegerField(required=False, allow_null=True)
+    assignee_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     due_date = serializers.DateField(required=False, allow_null=True)
 
 

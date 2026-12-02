@@ -6,7 +6,7 @@ the loan: a change applies only to loans issued after it.
 * `at_checkout` -- raised post-commit at issue, for the planned days (issue to due date).
 * `at_return` -- the issue records `loan.rental_deferred` on the loan's audit trail (the
   append-only record of which timing the loan was issued under), and the close raises
-  the rental for the actual days (the ceiling of the time issued).
+  the rental for the actual days (the ceiling of the time issued, counted in local wall-clock days, decision 1042).
 
 The cap applies per unit of each item line in both modes. The late fee is separate and
 still applies on top. Renewals are not charged in v1, and an early return refunds
@@ -54,11 +54,11 @@ def raise_rental(request, actor, *, at, now=None):
             audit.record(actor, "loan.rental_deferred", makerspace=request.makerspace, target=request,
                          meta={"request_id": request.pk, "rental_timing": card.rental_timing})
             return None
-        days = days_between(request.issued_at, request.return_due_at)
+        days = days_between(request.makerspace, request.issued_at, request.return_due_at)
     else:
         if not _was_deferred(request):
             return None
-        days = days_between(request.issued_at, now or request.closed_at or timezone.now())
+        days = days_between(request.makerspace, request.issued_at, now or request.closed_at or timezone.now())
     priced = quote(request.makerspace, "loans", request, member=request.requester,
                    params={"components": ("rental",), "days": days}, card=card)
     if priced.total <= 0:

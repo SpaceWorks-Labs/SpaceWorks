@@ -32,7 +32,7 @@ TAGS = ["Member repairs"]
 
 class MemberIssuePhotoSerializer(IssuePhotoUploadSerializer):
     makerspace_id = serializers.IntegerField(min_value=1, required=False)
-    makerspace_slug = serializers.SlugField(required=False)
+    makerspace_slug = serializers.SlugField(required=False, max_length=50)
 
     def validate(self, attrs):
         if not (attrs.get("makerspace_id") or attrs.get("makerspace_slug")):

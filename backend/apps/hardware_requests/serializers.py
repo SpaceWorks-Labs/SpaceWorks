@@ -13,7 +13,7 @@ class ReturnDueNoticeSerializer(serializers.Serializer):
 
 
 class RequestItemInputSerializer(serializers.Serializer):
-    product_id = serializers.IntegerField()
+    product_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     quantity = serializers.IntegerField(min_value=1, max_value=99)
 
 
@@ -21,7 +21,7 @@ class RequestSubmitSerializer(serializers.Serializer):
     """A signed-in borrow request. Identity is always account-derived, so any stray
     contact fields an old client still sends are ignored as unknown keys."""
 
-    website = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    website = serializers.CharField(required=False, allow_blank=True, write_only=True, max_length=200)
     requested_for = serializers.CharField(
         required=False,
         allow_blank=True,
@@ -77,7 +77,7 @@ class PublicRequestSubmitSchemaSerializer(RequestSubmitSerializer):
 
 class ContactCodeRequestSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=254)
-    website = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    website = serializers.CharField(required=False, allow_blank=True, write_only=True, max_length=200)
 
 
 class RequestSubmitResponseSerializer(serializers.Serializer):

@@ -94,7 +94,7 @@ def test_the_policy_is_refused_across_tenants_roles_and_when_signed_out():
     assert authenticated_client(outsider).get(policy_url(space)).status_code == 404
     assert authenticated_client(outsider).put(policy_url(space), {"pickup_window_hours": 5}, format="json").status_code == 404
     events = manager_of(space, "mod1b-pol-events", role="event_manager")
-    assert authenticated_client(events).get(policy_url(space)).status_code == 404
+    assert authenticated_client(events).get(policy_url(space)).status_code == 403  # 593(1)/733
     from rest_framework.test import APIClient
     assert APIClient().get(policy_url(space)).status_code == 401
     assert not LoanReservationPolicy.objects.exists()

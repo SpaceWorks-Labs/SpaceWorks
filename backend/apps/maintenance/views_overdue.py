@@ -33,8 +33,11 @@ class OverdueMaintenanceListView(generics.ListAPIView):
     def get_queryset(self):
         actor = self.request.user
         action = rbac.Action.MANAGE_MACHINES
-        space = get_object_or_404(rbac.scope_by_action(actor, action, servable_queryset(), field="id"),
-                                 pk=self.kwargs["makerspace_id"])
+        from apps.admin_api.permissions import gate_local_action
+        # 593: standing without MANAGE_MACHINES is 403 (the maintenance switch answers its 404 first), not 404.
+        space = gate_local_action(
+            actor, action, servable_queryset(), field="id", pk=self.kwargs["makerspace_id"],
+            before=lambda sid: require_capability(get_object_or_404(servable_queryset(), pk=sid), MACHINES_MAINTENANCE))
         require_capability(space, MACHINES_MAINTENANCE)
         query = rbac.scope_by_action(actor, action, MaintenanceSchedule.objects.all(),
                                      field="machine__makerspace_id")

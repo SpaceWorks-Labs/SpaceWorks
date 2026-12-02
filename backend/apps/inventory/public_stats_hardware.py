@@ -1,4 +1,5 @@
 import re
+from datetime import timedelta
 
 from django.db.models import Count, F, Sum
 from django.utils import timezone
@@ -7,6 +8,7 @@ from apps.hardware_requests.display import is_internal_checkin_username
 from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
 from apps.hardware_requests.self_checkout_models import PublicToolLoan
 from apps.inventory.models import InventoryProduct, PublicAvailabilityMode
+from apps.makerspaces.local_time import local_day_bounds, to_local
 
 
 ACTIVE_LOAN_STATUSES = (
@@ -48,7 +50,7 @@ def hardware_stats(makerspace, *, include_loan_history=True):
             )
         ],
         'library': _library_counts(products, exact_count_products),
-        'recently_added': _recently_added(products),
+        'recently_added': _recently_added(makerspace, products),
     }
 
 
@@ -89,8 +91,8 @@ def _library_counts(products, exact_count_products):
     }
 
 
-def _recently_added(products):
-    start, end = _current_month_window()
+def _recently_added(makerspace, products):
+    start, end = _current_month_window(makerspace)
     return [
         {'name': product.name, 'created_at': product.created_at}
         for product in products.filter(created_at__gte=start, created_at__lt=end).order_by(
@@ -173,14 +175,10 @@ def _public_tool_loan(request):
     return loan if loan.status == PublicToolLoan.Status.CHECKED_OUT else None
 
 
-def _current_month_window():
-    now = timezone.localtime(timezone.now())
-    start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    if start.month == 12:
-        end = start.replace(year=start.year + 1, month=1)
-    else:
-        end = start.replace(month=start.month + 1)
-    return start, end
+def _current_month_window(makerspace):
+    first = to_local(makerspace, timezone.now()).date().replace(day=1)
+    following = (first + timedelta(days=32)).replace(day=1)
+    return local_day_bounds(makerspace, first)[0], local_day_bounds(makerspace, following)[0]
 
 
 def _clean_label(value):

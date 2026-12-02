@@ -10,7 +10,7 @@ from .models_contacts import CHANNELS, TechnicianContact, TechnicianDefault
 
 class TechnicianCoverageRowSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=["machine_type", "inventory", "room"])
-    id = serializers.IntegerField(required=False, allow_null=True)
+    id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     label = serializers.CharField(read_only=True)
 
 
@@ -60,8 +60,8 @@ class TechnicianContactWriteSerializer(serializers.Serializer):
     phone = serializers.RegexField(r"^\+?[0-9 ()-]{0,31}$", required=False, allow_blank=True)
     telegram_handle = serializers.CharField(required=False, allow_blank=True, max_length=64)
     notes = serializers.CharField(required=False, allow_blank=True, max_length=4000)
-    channels = serializers.ListField(child=serializers.ChoiceField(choices=list(CHANNELS)), required=False)
-    coverage = TechnicianCoverageRowSerializer(many=True, required=False)
+    channels = serializers.ListField(child=serializers.ChoiceField(choices=list(CHANNELS)), required=False, max_length=10)
+    coverage = TechnicianCoverageRowSerializer(many=True, required=False, max_length=200)
 
 
 class TechnicianOptInLinkSerializer(serializers.Serializer):
@@ -76,9 +76,9 @@ class TechnicianConsentWithdrawSerializer(serializers.Serializer):
 
 
 class TechnicianDefaultSerializer(serializers.ModelSerializer):
-    contact_id = serializers.IntegerField()
-    machine_type_id = serializers.IntegerField(allow_null=True, required=False)
-    room_id = serializers.IntegerField(allow_null=True, required=False)
+    contact_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
+    machine_type_id = serializers.IntegerField(allow_null=True, required=False, min_value=1, max_value=9223372036854775807)
+    room_id = serializers.IntegerField(allow_null=True, required=False, min_value=1, max_value=9223372036854775807)
 
     class Meta:
         model = TechnicianDefault

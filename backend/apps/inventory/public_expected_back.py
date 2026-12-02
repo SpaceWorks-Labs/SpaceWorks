@@ -23,7 +23,7 @@ def expected_back_on(product, cache):
     if not cache[key]:
         return None
     from django.db.models import Min
-    from django.utils import timezone
+    from apps.makerspaces.local_time import to_local
 
     from apps.hardware_requests.models import HardwareRequest
     due = HardwareRequest.objects.filter(
@@ -32,5 +32,4 @@ def expected_back_on(product, cache):
     ).aggregate(first=Min("return_due_at"))["first"]
     if due is None:
         return None
-    from zoneinfo import ZoneInfo
-    return timezone.localtime(due, ZoneInfo(product.makerspace.timezone)).date()
+    return to_local(product.makerspace, due).date()

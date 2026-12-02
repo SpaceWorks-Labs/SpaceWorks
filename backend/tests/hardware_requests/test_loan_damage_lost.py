@@ -91,6 +91,6 @@ def test_only_return_authority_may_charge(setup, django_capture_on_commit_callba
     request = damaged_return(space, staff, make_product(space), callbacks=django_capture_on_commit_callbacks)
     row = RequesterAccountability.objects.get(request=request)
     events = staff_account(space, "dmg-em", "event_manager")
-    assert client(events).post(url(space, request, row), {"amount": "5.00"}, format="json").status_code == 404
+    assert client(events).post(url(space, request, row), {"amount": "5.00"}, format="json").status_code == 403  # 593(1): staff standing, no action
     handover = staff_account(space, "dmg-im", "inventory_manager")
     assert client(handover).post(url(space, request, row), {"amount": "5.00"}, format="json").status_code == 200

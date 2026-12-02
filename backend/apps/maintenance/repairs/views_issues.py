@@ -23,7 +23,9 @@ from .serializers_actions import (
     RepairPartWriteSerializer, RepairPayoutSerializer, RepairQuoteDecisionSerializer, RepairQuoteSerializer,
     RepairWorkLogSerializer,
 )
-from .serializers_issues import IssueReportDetailSerializer, IssueReportListSerializer
+from apps.maintenance.serializers import EmptyActionSerializer
+from .serializers_issues import IssueQueuePageSerializer, IssueReportDetailSerializer, IssueReportListSerializer
+from .queue_counts import state_counts
 from .views_common import ERRORS, TAGS, IssuePagination, detail, issue_for, issue_rows, require_issues, space_for
 
 
@@ -38,13 +40,13 @@ class IssueListView(APIView):
                                OpenApiParameter("machine", int, required=False),
                                OpenApiParameter("product", int, required=False),
                                OpenApiParameter("asset", int, required=False)],
-                   responses={200: IssueReportListSerializer(many=True), **ERRORS})
+                   description="Paged. `state_counts` counts every state under the other filters (area, subject, "
+                               "assigned), so each queue tab can show its size.",
+                   responses={200: IssueQueuePageSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         space = space_for(request.user, makerspace_id)
         require_issues(space)
         rows = authority.visible_issues(request.user, space)
-        if value := request.query_params.get("state"):
-            rows = rows.filter(state__in=value.split(","))
         if (value := request.query_params.get("area")) in areas.AREAS:
             rows = rows.filter(area=value)
         for name in ("machine", "product", "asset"):
@@ -52,11 +54,17 @@ class IssueListView(APIView):
                 rows = rows.filter(**{f"{name}_id": int(request.query_params[name])})
         if request.query_params.get("assigned") == "me":
             rows = rows.filter(authority.assigned_q(request.user))
+        # DEEP-UX-4: every state's size under the other filters, for the queue tabs' counts.
+        counts = state_counts(rows)
+        if value := request.query_params.get("state"):
+            rows = rows.filter(state__in=value.split(","))
         rows = issue_rows().filter(pk__in=rows.values("pk")).order_by("-created_at", "-id")
         paginator = IssuePagination()
         page = paginator.paginate_queryset(rows, request, view=self)
-        return paginator.get_paginated_response(
+        response = paginator.get_paginated_response(
             IssueReportListSerializer(page, many=True, context={"request": request, "actor": request.user}).data)
+        response.data["state_counts"] = counts
+        return response
 
     @extend_schema(tags=TAGS, summary="Open a repair job (staff, no reporter)", request=IssueOpenSerializer,
                    responses={201: IssueReportDetailSerializer, **ERRORS})
@@ -111,7 +119,7 @@ IssueRejectView = step_view("IssueRejectView", IssueReportRejectSerializer, "Rej
                             lambda r, i, d: svc.reject(r.user, i, reason=d["reason"]))
 IssueCloseView = step_view("IssueCloseView", IssueNoteSerializer, "Close a fixed issue",
                            lambda r, i, d: svc.close(r.user, i, note=d["note"]))
-IssueStartView = step_view("IssueStartView", None, "Start the repair work",
+IssueStartView = step_view("IssueStartView", EmptyActionSerializer, "Start the repair work",
                            lambda r, i, d: svc.start(r.user, i))
 IssueUnassignView = step_view("IssueUnassignView", IssueUnassignSerializer, "Remove an assignee",
                               lambda r, i, d: svc.unassign(r.user, i, d["assignment_id"]))

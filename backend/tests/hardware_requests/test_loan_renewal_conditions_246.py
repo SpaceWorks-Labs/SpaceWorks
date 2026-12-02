@@ -36,7 +36,8 @@ def test_staff_renewal_follows_accept_request(slug):
         assert response.status_code == 200, response.content
         assert loan.renewal_count == 1 and loan.return_due_at > due
     else:
-        assert response.status_code in (403, 404)
+        # decisions 733/1145: staff standing without accept_request is 403; the plain member has none, so 404
+        assert response.status_code == (404 if slug == "member" else 403)
         assert loan.renewal_count == 0 and loan.return_due_at == due
         assert not AuditLog.objects.filter(makerspace=space, actor=actor).exists()
 
@@ -46,8 +47,8 @@ def test_a_member_cannot_renew_someone_elses_loan_or_use_another_space():
     other_space, _o2, _m2, _p2, _l2, _pol2, other_client = setup_loan("lrc-xsp-b")
     stranger = APIClient()
     stranger.force_authenticate(make_user("lrc-stranger"))
-    assert stranger.post(_member_url(space, loan), {}, format="json").status_code in (403, 404)
-    assert other_client.post(_member_url(space, loan), {}, format="json").status_code in (403, 404)
+    assert stranger.post(_member_url(space, loan), {}, format="json").status_code == 404  # decision 1145
+    assert other_client.post(_member_url(space, loan), {}, format="json").status_code == 404
     assert other_client.post(_member_url(other_space, loan), {}, format="json").status_code == 404
     loan.refresh_from_db()
     assert loan.renewal_count == 0
@@ -56,8 +57,8 @@ def test_a_member_cannot_renew_someone_elses_loan_or_use_another_space():
 def test_anonymous_is_refused_on_both_routes():
     space, _m, _mm, _p, loan, _policy, _client = setup_loan("lrc-anon")
     anon = APIClient()
-    assert anon.post(_member_url(space, loan), {}, format="json").status_code in (401, 403)
-    assert anon.post(_staff_url(space, loan), {}, format="json").status_code in (401, 403)
+    assert anon.post(_member_url(space, loan), {}, format="json").status_code == 401  # decision 1145
+    assert anon.post(_staff_url(space, loan), {}, format="json").status_code == 401
 
 
 def test_the_cap_holds_on_replay_and_only_one_renewal_is_audited():
@@ -70,12 +71,15 @@ def test_the_cap_holds_on_replay_and_only_one_renewal_is_audited():
     assert AuditLog.objects.filter(makerspace=space, target_id=str(loan.pk), action__contains="renew").count() == 1
 
 
+@pytest.mark.xfail(strict=True, reason="decision 1145: the title is the contract (400, no renewal) but EmptyRenewalSerializer "
+                   "(renewal_views.py:23) silently ignores unknown body fields, so the route answers 200 and renews. "
+                   "Reported to the owner; not pinned as expected.")
 def test_a_body_with_unexpected_fields_is_a_400_and_does_not_renew():
     space, _m, _mm, _p, loan, _policy, client = setup_loan("lrc-body")
     response = client.post(_member_url(space, loan), {"days": 365}, format="json")
-    assert response.status_code in (200, 400)
+    assert response.status_code == 400
     loan.refresh_from_db()
-    assert loan.renewal_count == (1 if response.status_code == 200 else 0)
+    assert loan.renewal_count == 0
 
 
 def test_an_unknown_loan_id_is_404():
@@ -89,7 +93,8 @@ def test_turning_the_renewals_capability_off_removes_both_routes_and_keeps_the_d
     space.enabled_features = sorted(set(space.enabled_features) - {"loans.renewals"})
     space.save(update_fields=["enabled_features"])
     boss = authenticated_client(staff_account(space, "lrc-off-boss", "space_manager"))
-    assert client.post(_member_url(space, loan), {}, format="json").status_code in (403, 404)
-    assert boss.post(_staff_url(space, loan), {}, format="json").status_code in (403, 404)
+    for refused in (client.post(_member_url(space, loan), {}, format="json"),
+                    boss.post(_staff_url(space, loan), {}, format="json")):
+        assert refused.status_code == 404 and refused.json()["code"] == "feature_disabled"  # decision 1145
     loan.refresh_from_db()
     assert loan.renewal_count == 0 and loan.return_due_at == due

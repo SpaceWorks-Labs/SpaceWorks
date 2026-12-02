@@ -79,7 +79,11 @@ def test_public_directory_publication_hides_then_restores_the_exact_space(native
         with no_domain_writes():
             response = client.get(url)
         assert response_pair(response) == (200, None)
-        assert [row["slug"] for row in response.data] == ([space.slug] if visible else [])
+        # CENSUS-D10-2: the directory is paginated; exact envelope, same single-row (or empty) content.
+        assert set(response.data) == {"count", "next", "previous", "results"}
+        assert (response.data["count"], response.data["next"], response.data["previous"]) == (
+            1 if visible else 0, None, None)
+        assert [row["slug"] for row in response.data["results"]] == ([space.slug] if visible else [])
         current = snapshot()
         assert current == before
         stored = Makerspace.objects.filter(pk=space.pk).values().get()

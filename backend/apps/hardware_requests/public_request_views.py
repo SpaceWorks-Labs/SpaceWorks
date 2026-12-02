@@ -99,6 +99,8 @@ class RequestSubmitView(APIView):
                 # Waiver acceptance lives on MakerspaceMembership and cannot be recorded
                 # with membership off; staff acceptance is the proposal-time control.
                 require_active_account(request.user, makerspace)
+        from apps.hardware_requests.loan_eligibility import require_loan_eligible  # decision 977: Who can use loans
+        require_loan_eligible(request.user, makerspace)  # area default now; per-product keys right after validation
         if _honeypot_filled(request.data):
             return _honeypot_response()
 
@@ -114,6 +116,7 @@ class RequestSubmitView(APIView):
             raise ValidationError(
                 {"items": gettext("One or more products are unavailable for request.")}
             )
+        require_loan_eligible(request.user, makerspace, product_ids)  # per-product `loan` overrides
 
         if contact:
             identity = confirm_contact(makerspace, data)

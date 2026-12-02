@@ -63,7 +63,7 @@ def test_open_to_buy_is_linked_and_other_tenants_are_hidden():
 def test_members_cannot_list_and_use_logs_through_availability():
     space, staff, item, _grams, _pool = seed("cons-use")
     member = make_user("cons-use-member", access_status="active")
-    assert authenticated_client(member).get(url(space)).status_code in (401, 403, 404)
+    assert authenticated_client(member).get(url(space)).status_code == 404  # decisions 733/1145: a member has no staff standing
     response = authenticated_client(staff).post(f"{url(space)}/{item.pk}/use", {"quantity": 3, "note": "class"},
                                                 format="json")
     assert response.status_code == 200, response.content
@@ -94,6 +94,7 @@ def test_switch_off_hides_the_screen_and_refuses_the_flag():
     other = make_product(space, name="Tape")
     response = authenticated_client(staff).patch(f"/api/v1/admin/inventory/{other.pk}", {"is_consumable": True},
                                                  format="json")
-    assert response.status_code in (400, 404)
+    assert response.status_code == 404  # decision 1145: feature_disabled
+    assert response.json()["code"] == "feature_disabled"
     other.refresh_from_db()
     assert other.is_consumable is False

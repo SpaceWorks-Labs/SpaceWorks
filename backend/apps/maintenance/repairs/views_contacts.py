@@ -1,6 +1,7 @@
 """The technician directory, opt-in links and per-area defaults (#98, C-4)."""
 
 from django.db.models import Prefetch
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
@@ -9,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 
 from . import areas, optin, services_contacts as svc
 from .serializers_contacts import (
@@ -31,7 +32,10 @@ def _contact(actor, pk):
     row = get_object_or_404(rbac.scope_by_makerspace(actor, _rows()), pk=pk)
     require_any(row.makerspace, areas.REPAIRS)
     if not svc.may_manage_directory(actor, row.makerspace_id):
-        raise PermissionDenied()
+        try:
+            deny_local(actor, row.makerspace_id)  # 403 for staff standing, the uniform 404 for a member (593/733)
+        except Http404:  # the exact wording a missing id gets
+            raise Http404("No TechnicianContact matches the given query.") from None
     return row
 
 
@@ -82,7 +86,7 @@ class TechnicianDetailView(APIView):
         values.pop("person_id", None)  # who an in-house entry names never changes
         return Response(_render(request, svc.update_contact(request.user, row, values)))
 
-    @extend_schema(tags=TAGS, summary="Archive a technician (history is kept)",
+    @extend_schema(request=None, tags=TAGS, summary="Archive a technician (history is kept)",
                    responses={200: TechnicianContactSerializer, **ERRORS})
     def delete(self, request, pk):
         return Response(_render(request, svc.archive_contact(request.user, _contact(request.user, pk))))
@@ -104,9 +108,10 @@ class TechnicianConsentView(APIView):
     @extend_schema(tags=TAGS, summary="Withdraw a technician's chat consent (they asked to stop)",
                    request=TechnicianConsentWithdrawSerializer, responses={200: TechnicianContactSerializer, **ERRORS})
     def post(self, request, pk):
+        contact = _contact(request.user, pk)  # authorize before validating (593/733)
         body = TechnicianConsentWithdrawSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        row = svc.withdraw_consent(request.user, _contact(request.user, pk), body.validated_data["channel"])
+        row = svc.withdraw_consent(request.user, contact, body.validated_data["channel"])
         return Response(_render(request, row))
 
 

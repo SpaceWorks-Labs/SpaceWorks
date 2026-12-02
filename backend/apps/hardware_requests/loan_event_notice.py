@@ -43,8 +43,11 @@ def _request_model():
     return HardwareRequest
 
 
-def annotate(rendered, event):
-    """Return `rendered` with the event title in its subject and a closing line in its text."""
+def annotate(rendered, event, makerspace=None):
+    """Return `rendered` with the event title in its subject and a closing line in its text.
+
+    The window prints in the space's own zone when `makerspace` is given (the loan's space);
+    callers without one keep the active-zone fallback."""
     if not rendered or not event:
         return rendered
     out = dict(rendered)
@@ -53,7 +56,9 @@ def annotate(rendered, event):
     window = ""
     if event.get("starts_at") and event.get("ends_at"):
         from django.utils import timezone
-        start, end = (timezone.localtime(event[key]).strftime("%Y-%m-%d %H:%M") for key in ("starts_at", "ends_at"))
+        from apps.makerspaces.local_time import to_local
+        local = (lambda value: to_local(makerspace, value)) if makerspace is not None else timezone.localtime
+        start, end = (local(event[key]).strftime("%Y-%m-%d %H:%M") for key in ("starts_at", "ends_at"))
         window = gettext("Event window: %(start)s to %(end)s") % {"start": start, "end": end}
     lines = [out.get("text", "").rstrip(), "", gettext("For event: %(title)s") % {"title": title}] + ([window] if window else [])
     out["text"] = "\n".join(lines)

@@ -5,6 +5,8 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.hardware_requests import workflow
+from apps.hardware_requests.models import HardwareRequest
+from apps.hardware_requests.workflow_errors import InvalidTransition
 from apps.hardware_requests.permissions import (
     CanAssignBox,
     CanIssueRequest,
@@ -96,6 +98,7 @@ class ReturnRequestView(APIView):
             pk,
             rbac.Action.RETURN_REQUEST,
         )
+        _require_status(hardware_request, _ON_LOAN, "return")
         serializer = ReturnRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         updated = workflow.return_items(
@@ -116,6 +119,7 @@ class SetReturnDueView(APIView):
     @extend_schema(
         tags=["Admin requests"],
         summary="Set request return due time",
+        description="A changed effective deadline updates the linked direct loan, resets reminder eligibility and sends one optional borrower notice with old/new local times. An unchanged effective deadline is a no-op.",
         request=ReturnDueSerializer,
         responses={200: AdminRequestSerializer, **ACTION_ERROR_RESPONSES},
     )
@@ -133,6 +137,16 @@ class SetReturnDueView(APIView):
             serializer.validated_data["return_due_at"],
         )
         return Response(AdminRequestSerializer(updated).data)
+
+
+_ON_LOAN = {HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED}
+
+
+def _require_status(hardware_request, allowed, verb):
+    """State first (decision 1139): a request that cannot take this command is a 409 invalid_transition before its
+    payload is validated, so staff never see a misleading field error (e.g. about quantities) for the wrong state."""
+    if hardware_request.status not in allowed:
+        raise InvalidTransition(f"Cannot {verb} hardware request with status {hardware_request.status}.")
 
 
 def _scoped_action_request(request, pk, action):

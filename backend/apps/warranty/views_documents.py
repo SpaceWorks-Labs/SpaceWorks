@@ -18,7 +18,10 @@ from apps.evidence.storage import StorageUnavailable
 from apps.warranty import services, storage
 
 
-ERRORS = {401: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer}
+ERRORS = {401: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer,
+    400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+    409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
+}
 
 
 class WarrantyDocumentPresignView(APIView):
@@ -112,7 +115,7 @@ class WarrantyDocumentUrlView(APIView):
 class WarrantyDocumentDeleteView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(
+    @extend_schema(request=None,
         tags=["Admin warranty"],
         summary="Delete a warranty document",
         responses={204: None, **ERRORS},

@@ -199,7 +199,7 @@ def test_feature_off_answers_400_and_evidence_prepare_presigns_staging(monkeypat
     client, token, headers, station = leased(space, staff)
     seen = {}
 
-    def fake_presign(object_key, content_type):
+    def fake_presign(object_key, content_type, max_bytes=None, *, exact_bytes=None):
         seen["key"] = object_key
         return {"url": "http://storage.test/upload", "fields": {"key": f"staging/{object_key}"}}
 

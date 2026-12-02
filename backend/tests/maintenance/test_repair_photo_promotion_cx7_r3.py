@@ -1,6 +1,6 @@
 """A delayed legacy repair promotion cannot replace an attached photo's bytes."""
 import hashlib
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from io import BytesIO
 from threading import Event, Lock, get_ident
 from types import SimpleNamespace

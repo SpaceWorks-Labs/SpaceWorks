@@ -46,12 +46,15 @@ def test_fee_waiver_tools_restore_existing_entitlement_with_optional_rail(native
     from tests.accounts.account_factories import make_staff
     peer = make_staff(space, username="p1-waiver-no-loan-authority", role_slug="technician", access_status="active")
     peer_client = client_for(peer, space, native)
+    # 593(1)/733: staff with standing in the space but without the loan action get exactly 403 (not 404); while the
+    # waiver switch is off the surface's own 404 answers first (448, 673), so this is pinned in the on state only.
+    refused = peer_client.get(url)
+    assert (refused.status_code, refused.data["code"]) == (403, "permission_denied"), refused.data
     prove_route(space, client_for(actor, space, native),
                 {"loan": loan, "product": product, "waiver": waiver, "payment": payment},
                 key, lambda c: c.get(url), off=(404, "pricing_disabled"),
                 check=lambda r: _same_waiver(r, waiver.pk),
-                outsiders=[(foreign, (403, "permission_denied") if native else (404, "not_found")),
-                           (peer_client, (404, "not_found"))])
+                outsiders=[(foreign, (403, "permission_denied") if native else (404, "not_found"))])
     original = switch(space, "loans.fee_waivers")
     assert set(waived_components(loan)) == {"late"}
     payment.refresh_from_db()

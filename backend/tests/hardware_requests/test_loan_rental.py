@@ -31,7 +31,7 @@ def test_at_checkout_charges_the_planned_days_once(django_capture_on_commit_call
     request = accepted_loan(space, staff, product=make_product(space), quantity=2)
     issue(staff, request, django_capture_on_commit_callbacks)
     request.refresh_from_db()
-    days = days_between(request.issued_at, request.return_due_at)
+    days = days_between(space, request.issued_at, request.return_due_at)
     rental = loan_payment(request, Payment.SubjectType.LOAN_RENTAL)
     assert rental.amount == D("2.00") + min(D("2.00") * days, D("9.00")) * 2
     assert rental.pricing_snapshot["domain"] == "loans" and rental.pricing_snapshot["digest"]

@@ -1,10 +1,9 @@
 from drf_spectacular.utils import OpenApiResponse, extend_schema
-from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff, require_action
+from apps.admin_api.permissions import IsActiveStaff, deny_local, require_action
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.warranty.serializers import WarrantySerializer, WarrantyUpsertSerializer
 from apps.warranty.views_report import MakerspaceWarrantyReportView
@@ -71,13 +70,16 @@ class MachineWarrantyView(APIView):
     def _machine(self, request, pk):
         machine = resolve_machine_host(request.user, pk)
         if not machine_access.can_manage_machine(request.user, machine):
-            raise PermissionDenied()
+            # 593/733: staff standing without machine authority is 403 (after the capability switch); no standing is 404.
+            deny_local(request.user, machine.makerspace_id,
+                       before=lambda space_id: require_capability(space_id, MACHINES_WARRANTY))
         require_capability(machine.makerspace_id, MACHINES_WARRANTY)
         return machine
 
     @extend_schema(
         tags=["Admin warranty"],
         summary="Retrieve warranty details for a machine",
+        description="A missing or foreign machine returns 404 not_found; staff of the space who cannot manage this machine (outside their scope) get 403 permission_denied.",
         responses={200: WarrantySerializer, **ERRORS},
     )
     def get(self, request, pk, *args, **kwargs):
@@ -90,6 +92,7 @@ class MachineWarrantyView(APIView):
     @extend_schema(
         tags=["Admin warranty"],
         summary="Create or update warranty details for a machine",
+        description="A missing or foreign machine returns 404 not_found; staff of the space who cannot manage this machine (outside their scope) get 403 permission_denied.",
         request=WarrantyUpsertSerializer,
         responses={
             200: WarrantySerializer,

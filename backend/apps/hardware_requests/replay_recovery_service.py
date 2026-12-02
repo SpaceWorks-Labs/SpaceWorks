@@ -3,7 +3,6 @@
 from django.utils.translation import gettext
 from django.db import transaction
 from django.http import Http404
-from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
@@ -12,7 +11,7 @@ from apps.audit import services as audit
 from apps.hardware_requests.models_replay import ReplayCommand
 from apps.hardware_requests.replay_records import audit_meta, lease_snapshot
 from apps.hardware_requests.replay_recovery_policy import OPERATION_ACTIONS, subject_context, visible_replays
-from apps.admin_api.permissions import require_action
+from apps.admin_api.permissions import deny_local, require_action
 from apps.tenant_migration.gate_runtime import assert_write_allowed, boundary_tenant_write
 
 
@@ -23,9 +22,15 @@ class ResolutionConflict(APIException):
 
 
 def failed_replay(user, pk):
-    return get_object_or_404(visible_replays(user).select_related(
-        "station", "actor", "resolved_by", "predecessor",
-    ), pk=pk, state=ReplayCommand.State.FAILED)
+    rows = visible_replays(user).select_related("station", "actor", "resolved_by", "predecessor")
+    row = rows.filter(pk=pk, state=ReplayCommand.State.FAILED).first()
+    if row is not None:
+        return row
+    hidden = ReplayCommand.objects.filter(pk=pk, state=ReplayCommand.State.FAILED).first()
+    if hidden is not None:
+        # 593: staff standing in the space without that operation's action is 403, no standing is 404.
+        deny_local(user, hidden.makerspace_id)
+    raise Http404
 
 
 def validate_replacement(user, source, replacement):

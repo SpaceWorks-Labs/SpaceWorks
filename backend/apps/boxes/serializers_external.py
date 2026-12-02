@@ -2,27 +2,28 @@ from django.utils.translation import gettext
 from rest_framework import serializers
 
 from apps.boxes.serializers import QrCodeSerializer
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class ExternalQrNewAssetSerializer(serializers.Serializer):
-    product_id = serializers.IntegerField()
+    product_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     asset_tag = serializers.CharField(max_length=100)
     serial_number = serializers.CharField(max_length=100, required=False, allow_blank=True)
 
 
 class ExternalQrAssignSerializer(serializers.Serializer):
-    makerspace_id = serializers.IntegerField()
+    makerspace_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     # Capped generously here; the service applies the real 64-character rule with a
     # message staff can act on.
     value = serializers.CharField(max_length=512, trim_whitespace=False, allow_blank=True)
-    product_id = serializers.IntegerField(required=False)
-    asset_id = serializers.IntegerField(required=False)
+    product_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
+    asset_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
     create_product = serializers.DictField(
         required=False,
         help_text=(
             "Create a quantity-tracked product (same fields as the admin inventory create "
             "route) and link the code to it in one transaction."
-        ),
+        ), child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)],
     )
     create_asset = ExternalQrNewAssetSerializer(
         required=False,

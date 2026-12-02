@@ -8,13 +8,13 @@ from apps.inventory.kit_serializers import KitCountsField
 class PublicToolScanSerializer(serializers.Serializer):
     kit_checklist = KitCountsField(required=False, default=list)
     payload = serializers.CharField(max_length=64)
-    evidence_id = serializers.IntegerField()
-    remark = serializers.CharField()
+    evidence_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
+    remark = serializers.CharField(max_length=2000)
     report_problem = serializers.BooleanField(required=False, default=False)
     problem_note = serializers.CharField(
         required=False,
         allow_blank=True,
-        default="",
+        default="", max_length=2000,
     )
 
     def validate(self, attrs):
@@ -28,13 +28,15 @@ class PublicToolScanSerializer(serializers.Serializer):
 class PublicToolCheckoutSerializer(serializers.Serializer):
     kit_checklist = KitCountsField(required=False, default=list)
     payload = serializers.CharField(max_length=64)
-    evidence_id = serializers.IntegerField()
-    remark = serializers.CharField(required=False, allow_blank=True)
+    evidence_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
+    remark = serializers.CharField(required=False, allow_blank=True, max_length=2000)
 
 
 class PublicToolEvidenceUrlRequestSerializer(serializers.Serializer):
+    """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
+    size = serializers.IntegerField(required=False, min_value=1)
     evidence_type = serializers.ChoiceField(choices=["issue", "return"])
-    content_type = serializers.CharField()
+    content_type = serializers.CharField(max_length=127)
     size_bytes = serializers.IntegerField(required=False, allow_null=True, min_value=0)
 
 

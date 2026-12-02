@@ -1,5 +1,5 @@
 """Resolution races use independent real PostgreSQL connections."""
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 
 import pytest
 from django.db import connections, connection

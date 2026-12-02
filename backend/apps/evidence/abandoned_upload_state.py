@@ -94,6 +94,8 @@ def release(current, exc):
         state.claimed_at = None
         state.last_error = error_text(exc)
         state.save(update_fields=("claim_token", "claimed_at", "last_error", "updated_at"))
+        from apps.integrations.operation_failure_hooks import evidence as observe_cleanup
+        observe_cleanup(state, _photo.makerspace)
 
 
 def _reserve(photo, now):
@@ -149,11 +151,18 @@ def complete(current, *, cutoff, policy_days, sizes, outcomes, run_id):
                 or finalization is None
                 or finalization.quota_charged
             )
+            from apps.makerspaces.models_storage_reservations import StorageQuotaReservation
+            if StorageQuotaReservation.objects.filter(object_key=photo.object_key).exists():
+                charged = bool(finalization and finalization.quota_charged)
             if charged and size:
                 limits.free_storage(photo.makerspace, size)
                 released = size
+        from apps.makerspaces.storage_reservations import release
+        release(photo.makerspace, photo.object_key)
         now = timezone.now()
         _reserve(photo, now)
+        from apps.integrations.operation_failure_hooks import evidence as observe_cleanup
+        observe_cleanup(state, photo.makerspace, recovered=True)
         if finalization is not None:
             EvidenceUploadFinalization.objects.filter(evidence_id=photo.pk).delete()
         EvidenceObjectRetentionState.objects.filter(pk=state.pk).delete()

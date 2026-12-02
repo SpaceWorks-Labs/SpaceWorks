@@ -21,6 +21,7 @@ from apps.hardware_requests.workflow_errors import (
     DepositRequired,
     EvidenceNotUploaded,
     InvalidTransition,
+    KitCountError,
     RequestValidationError,
     RequesterBlocked,
     ReturnValidationError,

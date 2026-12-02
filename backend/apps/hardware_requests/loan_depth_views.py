@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.hardware_requests import waitlist, workflow
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.models import HardwareRequest
@@ -87,8 +87,12 @@ def _own(request, queryset, space, owner_field="requester"):
 
 
 def _staff_space(request, makerspace_id, action=rbac.Action.ACCEPT_REQUEST):
-    space = get_object_or_404(rbac.scope_by_action(request.user, action, Makerspace.objects.all(), field="pk"),
-                              pk=makerspace_id)
+    # 593: anyone with standing in the space (staff or member) but without the action resolves it and gets
+    # exactly 403 permission_denied from the explicit check, like every other staff command; no-standing
+    # actors keep the 404 (481/494).
+    space = get_object_or_404(rbac.scope_by_visibility_or_action(request.user, action, Makerspace.objects.all(),
+                                                                 field="pk"), pk=makerspace_id)
+    require_action(request.user, action, space.pk)
     require_module(space, "request_workflow")
     return space
 

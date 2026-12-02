@@ -1,5 +1,6 @@
 """Private staging for capability-configured images, with legacy locator reads."""
 from botocore.exceptions import ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 
 from apps.storage_capabilities.contracts import CapabilityError
@@ -9,12 +10,15 @@ from apps.storage_capabilities.presigning import (
 from apps.storage_capabilities.promotion import promote
 
 
-def presign(storage, key, content_type):
+def presign(storage, key, content_type, *, exact_bytes=None):
     locator = public_image_staging(key, private_bucket=settings.AWS_STORAGE_BUCKET_NAME)
+    if not getattr(settings, "STORAGE_CAPABILITIES_FILE", ""):
+        from apps.storage_capabilities.presigning import ObjectLocator
+        locator = ObjectLocator(settings.PUBLIC_IMAGE_BUCKET, storage.staging_key(key))
     return presign_upload(storage._public_client(), backend_client=storage._client(),
         bucket=locator.bucket, key=locator.key, content_type=content_type,
         max_bytes=settings.PUBLIC_IMAGE_MAX_BYTES, ttl=settings.PUBLIC_IMAGE_URL_TTL_SECONDS,
-        requested=settings.STORAGE_PRESIGN_METHOD)
+        requested=settings.STORAGE_PRESIGN_METHOD, exact_bytes=exact_bytes)
 
 
 def finalize(storage, key):
@@ -22,7 +26,7 @@ def finalize(storage, key):
     from apps.evidence.storage import StorageUnavailable
     try:
         return _finalize(storage, key)
-    except (BotoCoreError, ClientError, OSError) as exc:
+    except (BotoCoreError, ClientError, OSError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
 
 

@@ -1,6 +1,6 @@
 """Loan waitlist holds (inventory D3/D14): FIFO offers, claims and lapses never oversell."""
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from datetime import timedelta
 from threading import Barrier
 

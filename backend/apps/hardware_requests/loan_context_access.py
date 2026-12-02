@@ -28,7 +28,7 @@ def request_for_path(makerspace_id, request_id=None, loan_id=None):
         pk=safe_id(request_id), makerspace_id=makerspace_id)
 
 
-def require_request_actor(actor, request):
+def require_request_actor(actor, request, *, before=None):
     # Refresh model state but preserve request-bound session attributes.
     if not actor or not getattr(actor, "is_authenticated", False) or not getattr(actor, "pk", None):
         raise NotFound()
@@ -50,7 +50,9 @@ def require_request_actor(actor, request):
         require_feature(request.makerspace, "loans.enabled")
         action = rbac.Action.ACCEPT_REQUEST
     if action is None or not rbac.can(actor, action, request.makerspace_id):
-        raise NotFound()
+        from apps.admin_api.permissions import deny_local
+        deny_local(actor, request.makerspace_id, before=before)  # 593(1)/673/733: STAFF standing without the action is 403 after the caller's domain-module gate; a non-staff actor keeps the 404
+        raise NotFound()  # unreachable: deny_local always raises
     return actor
 
 

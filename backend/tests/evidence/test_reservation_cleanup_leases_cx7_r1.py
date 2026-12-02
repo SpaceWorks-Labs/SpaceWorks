@@ -103,7 +103,7 @@ def test_sweep_uses_retention_admission_and_keeps_suspension_and_source_fences(m
 
 
 def test_late_completer_waits_for_expiry_and_cannot_reopen_attachment(settings, monkeypatch):
-    from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+    from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
     from threading import Event
     from django.db import close_old_connections, connection
     if connection.vendor != "postgresql":

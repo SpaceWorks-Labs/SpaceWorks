@@ -27,8 +27,23 @@ def inventory_qr_codes(queryset=None):
     return queryset.exclude(target_type=QrCode.TargetType.MEMBER_CARD)
 
 
+def _qr_module_first(space_id):
+    from apps.makerspaces.guards import require_module
+    require_module(space_id, "qr_management")  # 448/622: the module-off 404 answers ahead of the 403
+
+
+def _refuse_staff_without_action(user, action, queryset, filters):
+    """Scoped miss on a QR that exists: staff without ``action`` get 403 after the module gate (593(1), 744)."""
+    from apps.admin_api.permissions import deny_local
+    hidden = queryset.filter(**filters).first()
+    if hidden is not None and not rbac.can(user, action, hidden.makerspace_id):
+        deny_local(user, hidden.makerspace_id, before=_qr_module_first)
+
+
 def qr_for_action(user, action, **filters):
     queryset = rbac.scope_by_action(user, action, inventory_qr_codes())
+    if not queryset.filter(**filters).exists():
+        _refuse_staff_without_action(user, action, inventory_qr_codes(), filters)
     return get_object_or_404(queryset, **filters)
 
 
@@ -41,10 +56,18 @@ def scanned_qr_for_action(user, action, value, *, makerspace_id=None):
     target the pinned space) and the view in agreement.
     """
     queryset = rbac.scope_by_action(user, action, inventory_qr_codes()).filter(status=QrCode.Status.ACTIVE)
+    everywhere = inventory_qr_codes().filter(status=QrCode.Status.ACTIVE)  # 593(1), 744: staff without the action get 403
     if makerspace_id is None:
-        return get_object_or_404(queryset, payload=normalize_scanned(value))
+        filters = {"payload": normalize_scanned(value)}
+        if not queryset.filter(**filters).exists():
+            _refuse_staff_without_action(user, action, everywhere, filters)
+        return get_object_or_404(queryset, **filters)
     qr = pick_scanned(queryset.filter(makerspace_id=makerspace_id), value)
     if qr is None:
+        hidden = pick_scanned(everywhere.filter(makerspace_id=makerspace_id), value)
+        if hidden is not None and not rbac.can(user, action, hidden.makerspace_id):
+            from apps.admin_api.permissions import deny_local
+            deny_local(user, hidden.makerspace_id, before=_qr_module_first)
         raise Http404
     return qr
 
@@ -53,6 +76,8 @@ def locked_qr_for_action(user, action, **filters):
     queryset = rbac.scope_by_action(
         user, action, inventory_qr_codes(QrCode.objects.select_for_update())
     )
+    if not rbac.scope_by_action(user, action, inventory_qr_codes()).filter(**filters).exists():
+        _refuse_staff_without_action(user, action, inventory_qr_codes(), filters)
     return get_object_or_404(queryset, **filters)
 
 

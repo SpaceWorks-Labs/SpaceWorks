@@ -1,6 +1,7 @@
 """Promote one validated snapshot, without ever replacing a final public image."""
 
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 
 from apps.evidence.image_validation import image_mime_from_bytes
@@ -74,5 +75,5 @@ def finalize(storage, object_key):
         if final.status == "ok":
             storage.delete_object(staged)
         return final
-    except (BotoCoreError, ClientError, OSError) as exc:
+    except (BotoCoreError, ClientError, OSError, ResponseParserError) as exc:
         raise StorageUnavailable from exc

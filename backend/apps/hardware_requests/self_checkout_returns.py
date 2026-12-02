@@ -17,7 +17,7 @@ from apps.hardware_requests.return_helpers import finalize_return_status
 from apps.hardware_requests.self_checkout_evidence import _lock_unused_evidence, _public_evidence
 from apps.hardware_requests.self_checkout_helpers import _locked_qr, _return_request_items
 from apps.hardware_requests.workflow_errors import InvalidTransition, RequestValidationError, RequesterBlocked
-from apps.inventory.models import InventoryAsset
+from apps.inventory import availability
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import is_servable
 from apps.notifications.emit import emit_notification
@@ -81,10 +81,7 @@ def return_tool(
         ReturnEvent.objects.create(request=loan.request, makerspace=makerspace, box=loan.container,
                                    evidence=evidence, remark=remark, actor=requester, kit_checklist=checklist)
         if loan.asset_ids:
-            InventoryAsset.objects.select_for_update().filter(
-                pk__in=loan.asset_ids,
-                makerspace=makerspace,
-            ).update(status=InventoryAsset.Status.AVAILABLE)
+            availability.return_loaned_assets(loan.asset_ids, makerspace.pk)
 
         loan.status = PublicToolLoan.Status.RETURNED
         loan.returned_at = timezone.now()
@@ -130,4 +127,6 @@ def return_tool(
                 title=gettext("Tool problem reported"),
                 body=gettext('Problem report #{pk} filed for loan #{pk2}.').format(pk=report.pk, pk2=loan.pk),
             )
+        from .notification_loan_lifecycle import notify
+        notify(loan, loan.request.status, actor=None if contact else requester)
         return loan

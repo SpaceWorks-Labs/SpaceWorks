@@ -74,6 +74,11 @@ def public_image_key_in_use(
         account_projects = account_projects.exclude(pk=account_project_id)
     if account_projects.exists():
         return True
+    # Decisions 978-982: a project's gallery images are account-level holders of the same keys.
+    from apps.makerspaces.models_showcase import ProjectImage
+
+    if ProjectImage.objects.filter(image_key=object_key).exists():
+        return True
     makerspace_query = Makerspace.objects.filter(pk=makerspace_id)
     if makerspace_field == "logo_key":
         return makerspace_query.filter(cover_image_key=object_key).exists()

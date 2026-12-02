@@ -7,7 +7,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff, require_action
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.boxes.models import Box, QrCode
 from apps.boxes.access import inventory_qr_codes
 from apps.boxes.qr_lookup import scanned_or_404
@@ -36,7 +36,7 @@ class KitPreviewInputSerializer(serializers.Serializer):
     phase = serializers.ChoiceField(choices=["issue", "return"], default="issue")
     request_id = serializers.IntegerField(min_value=1, required=False)
     loan_id = serializers.IntegerField(min_value=1, required=False)
-    box_code = serializers.CharField(required=False, allow_blank=True)
+    box_code = serializers.CharField(required=False, allow_blank=True, max_length=32)
     container_id = serializers.IntegerField(min_value=1, required=False, allow_null=True)
     qr_payloads = serializers.ListField(child=serializers.CharField(max_length=64), max_length=50, required=False)
     items = DirectLoanItemSerializer(many=True, required=False, max_length=20)
@@ -73,8 +73,12 @@ class StaffKitPreviewView(APIView):
         data = serializer.validated_data
         action = rbac.Action.RETURN_REQUEST if data["phase"] == "return" else (
             rbac.Action.ISSUE_REQUEST if data.get("request_id") else rbac.Action.ISSUE_DIRECT_LOAN)
-        space = get_object_or_404(rbac.scope_by_action(request.user, action, Makerspace.objects.all(), field="id"), pk=makerspace_id)
-        require_action(request.user, action, space.pk)
+        # 593: staff standing without the lending action is 403; no standing stays 404. The module gate answers
+        # first for an actor with standing (448).
+        space = gate_local_action(
+            request.user, action, Makerspace.objects.all(), field="id",
+            before=lambda space_id: require_module(Makerspace.objects.get(pk=space_id), "request_workflow"),
+            pk=makerspace_id)
         require_module(space, "request_workflow")
         if data.get("loan_id") or not data.get("request_id"):
             require_feature(space, "inventory.self_checkout")

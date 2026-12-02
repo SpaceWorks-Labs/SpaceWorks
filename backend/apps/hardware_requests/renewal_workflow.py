@@ -1,7 +1,6 @@
 """Policy-bound extensions, exposed through the request workflow barrel."""
 
 from django.utils.translation import gettext
-from datetime import timedelta
 
 from django.db import transaction
 from django.db.models import Q
@@ -16,6 +15,7 @@ from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem, 
 from apps.inventory import availability
 from apps.makerspaces.guards import module_off, require_feature_locked, require_module
 from apps.makerspaces.loan_policy import renewal_cap
+from apps.makerspaces.local_time import add_local_days
 from apps.makerspaces.models import MakerspaceMembership, MembershipTerm
 from apps.makerspaces.models_loan_policy import MakerspaceLoanPolicy
 
@@ -117,7 +117,7 @@ def renew_loan(actor, request, *, staff=False):
         old_due = loan.return_due_at
         # Extend from the contractual due instant; late-fee grace uses the new due date.
         try:
-            loan.return_due_at = effective_due(makerspace, old_due + timedelta(days=policy.loan_renewal_days))
+            loan.return_due_at = effective_due(makerspace, add_local_days(makerspace, old_due, policy.loan_renewal_days))
             # An on-site guest pass never lets a renewal outlive the pass (decision 223).
             from apps.hardware_requests.guest_lending import cap_due
             loan.return_due_at = cap_due(makerspace, loan.requester, loan.return_due_at)

@@ -29,7 +29,7 @@ class MemberLoanRenewView(APIView):
     staff = False
 
     @extend_schema(tags=["Loans"], summary="Extend an issued loan within its policy",
-                   request=None, responses={
+                   request=EmptyRenewalSerializer, responses={
                        200: LoanRenewalSerializer, 400: ErrorSerializer,
                        401: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer,
                    })
@@ -37,6 +37,10 @@ class MemberLoanRenewView(APIView):
         payload = EmptyRenewalSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         if self.staff:
+            from apps.admin_api.permissions import gate_local_action
+            # 593(1)/733: staff standing without ACCEPT_REQUEST is 403 (the module's 404 answers first, 673); no standing is 404.
+            gate_local_action(request.user, rbac.Action.ACCEPT_REQUEST, Makerspace.objects.all(), field="pk",
+                              before=lambda space_id: require_module(space_id, "request_workflow"), pk=makerspace_id)
             spaces = rbac.scope_by_action(request.user, rbac.Action.ACCEPT_REQUEST, Makerspace.objects.all(), field="pk")
             rows = rbac.scope_by_action(request.user, rbac.Action.ACCEPT_REQUEST, HardwareRequest.objects.all())
         else:

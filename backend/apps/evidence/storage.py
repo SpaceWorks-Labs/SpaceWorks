@@ -1,11 +1,13 @@
 from dataclasses import dataclass
 from contextlib import nullcontext
+from collections.abc import Mapping
 import logging
 import uuid
 
 import boto3
 from botocore.client import Config
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 from django.db import transaction
 
@@ -92,7 +94,7 @@ def delete_object_strict(object_key, *, operation_key=None):
             require_version_listing=True,
             **({"operation_key": operation_key} if operation_key is not None else {}),
         )
-    except (BotoCoreError, ClientError, CapabilityError) as exc:
+    except (BotoCoreError, ClientError, CapabilityError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
     return "deleted" if existed else "absent_or_version_only"
 
@@ -181,13 +183,15 @@ def validate_evidence_object(object_key):
     checkpoint()
     try:
         head = s3.head_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=object_key)
+        if not isinstance(head, Mapping) or type(head.get("ContentLength")) is not int or head["ContentLength"] < 0:
+            raise StorageUnavailable
     except ClientError as exc:
         if exc.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
             raise EvidenceObjectValidationError("missing", "Evidence object was not found.") from None
         raise StorageUnavailable from exc
-    except BotoCoreError as exc:
+    except (BotoCoreError, ResponseParserError, KeyError, TypeError, ValueError) as exc:
         raise StorageUnavailable from exc
-    size = int(head["ContentLength"])
+    size = head["ContentLength"]
     if size == 0:
         raise EvidenceObjectValidationError("empty", "Evidence object is empty.")
     if size > settings.EVIDENCE_MAX_BYTES:
@@ -205,13 +209,23 @@ def validate_evidence_object(object_key):
         else:
             raise StorageUnavailable("Evidence snapshot could not be pinned.")
         checkpoint()
-        body = s3.get_object(**params)["Body"]
+        response = s3.get_object(**params)
+        if not isinstance(response, Mapping):
+            raise StorageUnavailable
+        body = response.get("Body")
+        if not callable(getattr(body, "read", None)) or not callable(getattr(body, "close", None)):
+            raise StorageUnavailable
         data = body.read(settings.EVIDENCE_MAX_BYTES + 1)
-    except (BotoCoreError, ClientError, OSError) as exc:
+        if not isinstance(data, bytes):
+            raise StorageUnavailable
+    except (BotoCoreError, ClientError, ResponseParserError, OSError, KeyError, TypeError, ValueError) as exc:
         raise StorageUnavailable from exc
     finally:
-        if body is not None:
-            body.close()
+        if callable(getattr(body, "close", None)):
+            try:
+                body.close()
+            except (BotoCoreError, OSError, TypeError, ValueError) as exc:
+                raise StorageUnavailable from exc
     if len(data) != size:
         raise EvidenceObjectValidationError("size_changed", "Evidence object size changed.")
 

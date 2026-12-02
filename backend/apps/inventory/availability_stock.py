@@ -49,13 +49,12 @@ def notify_low_stock(product):
 
 @transaction.atomic
 def observe_stock(makerspace, *, now):
-    from zoneinfo import ZoneInfo
-    from django.utils import timezone
+    from apps.makerspaces.local_time import to_local
     from apps.audit.services import record
     from apps.accounts import rbac
     from .models_tracking import InventoryStockSnapshot
 
-    day = timezone.localdate(now, ZoneInfo(makerspace.timezone))
+    day = to_local(makerspace, now).date()
     products = rbac.scope_for_scheduled_work(
         InventoryProduct.objects.select_for_update().filter(is_archived=False),
         makerspace_id=makerspace.pk,

@@ -25,9 +25,9 @@ def owner_for_email(key):
     return f"email:{key}"
 
 
-def issue_upload(space, content_type, owner):
+def issue_upload(space, content_type, owner, size=None):
     key = storage.photo_key(space.pk, content_type)
-    upload = storage.presign(key, content_type)
+    upload = storage.presign(key, content_type, **({"exact_bytes": size} if size is not None else {}))
     grant = signing.dumps({"m": space.pk, "k": key, "o": owner}, salt=SALT)
     return {"photo_token": grant, "upload": upload, "max_bytes": storage.max_bytes()}
 
@@ -65,7 +65,7 @@ def attach(issue, validated, stage, uploader):
     from apps.makerspaces import limits
     rows = []
     for key, size, content_type in validated:
-        limits.charge_upload(issue.makerspace, size)
+        limits.charge_upload(issue.makerspace, size, object_key=key)
         rows.append(IssuePhoto.objects.create(issue=issue, stage=stage, object_key=key, size_bytes=size,
                                               content_type=content_type, uploaded_by=uploader))
     return rows

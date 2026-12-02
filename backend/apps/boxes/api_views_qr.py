@@ -37,8 +37,10 @@ from apps.boxes.serializers import (
 )
 from apps.boxes.rebind import rebind_qr_target
 from apps.boxes.services import revoke_qr_code
+from apps.boxes.services_scans import record_scan
 from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
 from apps.makerspaces.guards import require_module, require_module_locked
+from apps.openapi_errors import errors
 from apps.openapi import (
     QR_BOX_EXAMPLE,
     QR_RESOLVE_REQUEST_EXAMPLE,
@@ -63,11 +65,12 @@ class CreateBoxQrView(QrPermissionMixin, APIView):
     @extend_schema(
         tags=["QR assets"], summary="Create a QR-coded box",
         request=CreateBoxQrSerializer, examples=[QR_BOX_EXAMPLE],
-        responses={201: BoxSerializer, 409: OpenApiResponse(description="boxes_quota_reached: QR box allowance reached.")},
+        responses={201: BoxSerializer, **errors(400, 401, 403, 404),
+                   409: OpenApiResponse(description="boxes_quota_reached: QR box allowance reached.")},
     )
     @transaction.atomic
     def post(self, request, *args, **kwargs):
-        serializer = CreateBoxQrSerializer(data=request.data)
+        serializer = CreateBoxQrSerializer(data=request.data, context={"request": request})
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         makerspace = makerspace_for_action(request.user, rbac.Action.MANAGE_QR, data["makerspace_id"])
@@ -78,13 +81,7 @@ class CreateBoxQrView(QrPermissionMixin, APIView):
             parent = get_object_or_404(Box, pk=data["parent_id"], makerspace=makerspace)
         from apps.managed_hosting.extra_quotas import check_extra_quota
         check_extra_quota(makerspace, "boxes")  # decision 284: typed 409 boxes_quota_reached
-        box = Box.objects.create(
-            makerspace=makerspace,
-            parent=parent,
-            label=data["label"],
-            location=data.get("location", ""),
-            description=data.get("description", ""),
-        )
+        box = serializer.save(makerspace=makerspace, parent=parent)
         QrCode.objects.create(
             makerspace=makerspace,
             payload=box.code,
@@ -140,7 +137,7 @@ class QrScanView(QrPermissionMixin, APIView):
         summary="Record a QR scan",
         description="Context is limited to issue or return and scan events are immutable.",
         request=QrScanSerializer,
-        responses={201: QrScanResultSerializer},
+        responses={201: QrScanResultSerializer, **errors(400, 401, 403, 404)},
         examples=[QR_SCAN_EXAMPLE],
     )
     def post(self, request, *args, **kwargs):
@@ -151,6 +148,7 @@ class QrScanView(QrPermissionMixin, APIView):
             request.user, rbac.Action.MANAGE_QR, data["payload"], makerspace_id=data.get("makerspace_id"),
         )
         self._require_qr(request.user, qr.makerspace_id)
+        target = qr_target_payload(qr)
         request_id = data.get("request_id")
         if request_id is not None:
             from apps.hardware_requests.models import HardwareRequest
@@ -161,24 +159,11 @@ class QrScanView(QrPermissionMixin, APIView):
                 pk=request_id, makerspace_id=qr.makerspace_id
             ).exists():
                 raise ValidationError({"request_id": gettext("Request belongs to a different makerspace.")})
-        scan = QrScanEvent.objects.create(
-            makerspace=qr.makerspace,
-            qr_code=qr,
-            actor=request.user,
-            context=data["context"],
-            request_id=request_id,
-        )
-        audit.record(
-            request.user,
-            "qr.scanned",
-            makerspace=qr.makerspace,
-            target=qr,
-            meta={"context": scan.context, "scan_id": scan.id},
-        )
+        scan = record_scan(request.user, qr, data["context"], request_id=request_id)
         return Response(
             {
                 "qr": QrCodeSerializer(qr).data,
-                "target": qr_target_payload(qr),
+                "target": target,
                 "scan_id": scan.id,
             },
             status=status.HTTP_201_CREATED,
@@ -198,10 +183,10 @@ class QrResolveView(QrPermissionMixin, APIView):
             "A label printed outside SpaceWorks and registered as an external code resolves "
             "by its raw value (trimmed, case-sensitive); send `makerspace_id` so a value held "
             "by several of your spaces is not ambiguous. An unknown value is a 404. "
-            "Resolving a QR also records an immutable scanner-lookup scan event."
+            "Resolving a QR atomically records an immutable scanner-lookup scan event and its audit entry."
         ),
         request=QrResolveSerializer,
-        responses={200: QrResolveResultSerializer},
+        responses={200: QrResolveResultSerializer, **errors(400, 401, 403, 404)},
         examples=[QR_RESOLVE_REQUEST_EXAMPLE, QR_RESOLVE_RESPONSE_EXAMPLE],
     )
     def post(self, request, *args, **kwargs):
@@ -215,16 +200,12 @@ class QrResolveView(QrPermissionMixin, APIView):
             # Identity never travels through the inventory scanner; see member_card_services.
             raise Http404
         require_module(qr.makerspace, "scanner")
-        QrScanEvent.objects.create(
-            makerspace=qr.makerspace,
-            qr_code=qr,
-            actor=request.user,
-            context=QrScanEvent.Context.SCANNER_LOOKUP,
-        )
+        target = qr_target_payload(qr)
+        record_scan(request.user, qr, QrScanEvent.Context.SCANNER_LOOKUP)
         return Response(
             {
                 "qr": QrCodeSerializer(qr).data,
-                "target": qr_target_payload(qr),
+                "target": target,
                 "allowed_actions": _allowed_scanner_actions(request.user, qr),
             }
         )
@@ -240,7 +221,7 @@ class QrPrintView(QrPermissionMixin, APIView):
     @extend_schema(
         tags=["QR assets"],
         summary="Render QR label SVG",
-        responses={200: OpenApiResponse(QrLabelSerializer, description="SVG QR label.")},
+        responses={403: OpenApiResponse(description="Staff in this makerspace without manage_qr (593(1), 744), after the qr_management module gate. An unknown QR, a foreign makerspace or a non-staff caller answers 404."), 200: OpenApiResponse(QrLabelSerializer, description="SVG QR label.")},
     )
     def get(self, request, pk, *args, **kwargs):
         qr = qr_for_action(request.user, rbac.Action.MANAGE_QR, pk=pk)
@@ -260,7 +241,7 @@ class QrRevokeView(QrPermissionMixin, APIView):
         tags=["QR assets"],
         summary="Revoke active QR code",
         request=None,
-        responses={200: QrCodeSerializer},
+        responses={403: OpenApiResponse(description="Staff in this makerspace without manage_qr (593(1), 744), after the qr_management module gate. An unknown QR, a foreign makerspace or a non-staff caller answers 404."), 200: QrCodeSerializer},
     )
     @transaction.atomic
     def post(self, request, pk, *args, **kwargs):
@@ -281,6 +262,7 @@ class QrRebindTargetView(APIView):
         ),
         request=QrRebindTargetSerializer,
         responses={
+            403: OpenApiResponse(description="Staff in this makerspace without manage_qr (593(1), 744), after the qr_management module gate. An unknown QR, a foreign makerspace or a non-staff caller answers 404."),
             200: QrRebindResultSerializer,
             409: OpenApiResponse(description="Outstanding loan or target QR conflict."),
         },

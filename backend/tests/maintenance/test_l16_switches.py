@@ -69,7 +69,7 @@ def test_retained_repair_orders_obey_switch_in_maintenance_and_reports(subject_t
                                   subject_type="inventory_product", subject=w.product,
                                   title="Notify-only report", description="Loose handle", validated=[])
 
-    visible = {row["id"] for row in client.get(path).json()}
+    visible = {row["id"] for row in client.get(path).json()["results"]}
     assert ordinary.pk in visible and repair.work_order_id not in visible
     assert unrelated.work_order_id in visible
     reported = set(visible_work_orders(w.manager, w.space).values_list("pk", flat=True))
@@ -91,7 +91,7 @@ def test_retained_repair_orders_obey_switch_in_maintenance_and_reports(subject_t
     assert WorkOrder.objects.get(pk=repair.work_order_id).status == "open"
     work_orders.move(w.manager, ordinary, "in_progress")
     switch(w.space, on=(feature,))
-    assert repair.work_order_id in {row["id"] for row in client.get(path).json()}
+    assert repair.work_order_id in {row["id"] for row in client.get(path).json()["results"]}
     assert client.get(f"/api/v1/admin/issues/{repair.pk}").status_code == 200
     work_orders.move(w.manager, repair.work_order, "in_progress")
 

@@ -6,8 +6,10 @@ from apps.evidence.models import EvidencePhoto
 
 
 class EvidenceUrlRequestSerializer(serializers.Serializer):
+    """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
+    size = serializers.IntegerField(required=False, min_value=1)
     evidence_type = serializers.ChoiceField(choices=EvidencePhoto.EvidenceType.choices)
-    content_type = serializers.CharField()
+    content_type = serializers.CharField(max_length=127)
     size_bytes = serializers.IntegerField(required=False, allow_null=True, min_value=0)
 
     def validate_content_type(self, value):
@@ -17,7 +19,7 @@ class EvidenceUrlRequestSerializer(serializers.Serializer):
 
 
 class EvidenceUrlResponseSerializer(serializers.Serializer):
-    evidence_id = serializers.IntegerField()
+    evidence_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     upload_url = serializers.URLField()
     fields = serializers.DictField()
     object_key = serializers.CharField()

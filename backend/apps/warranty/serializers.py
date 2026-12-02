@@ -103,6 +103,8 @@ class WarrantyUpsertSerializer(serializers.Serializer):
 
 
 class WarrantyDocumentPresignSerializer(serializers.Serializer):
+    """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
+    size = serializers.IntegerField(required=False, min_value=1)
     filename = serializers.CharField(allow_blank=False, max_length=255)
     content_type = serializers.CharField(allow_blank=False, max_length=100)
 

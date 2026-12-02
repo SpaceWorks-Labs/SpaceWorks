@@ -1,7 +1,7 @@
 from apps.accounts.account_kind_guards import require_member_account
 
 from collections import Counter
-from datetime import timedelta
+from apps.makerspaces.local_time import add_local_days
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -35,6 +35,7 @@ from apps.inventory import availability
 from apps.inventory.event_only import refuse_event_only
 from apps.makerspaces.models import Makerspace
 from apps.hardware_requests import kit_checklists as kits
+from apps.hardware_requests.loan_eligibility import require_loan_eligible
 
 
 def issue_direct_loan(
@@ -51,6 +52,7 @@ def issue_direct_loan(
 ):
     # The lapsed-term rule is about the BORROWER, not about who hands the tool over.
     require_member_account(borrower)
+    require_loan_eligible(borrower, makerspace)  # decision 977: the borrower must satisfy "Who can use loans"
     # Decision 223: a member, or a non-member on a live guest pass whose borrowing mode allows it.
     # The desk is where presence and the waiver are enforced (planning is not).
     admitted = guest_lending.admit_borrower(makerspace, borrower)
@@ -158,7 +160,7 @@ def issue_direct_loan(
             labels.append(product.name)
 
         availability.enforce_product_borrow_limits(makerspace, requester, product_quantities)
-        due_at = effective_due(makerspace, timezone.now() + timedelta(days=loan_days(makerspace, product_quantities)))
+        due_at = effective_due(makerspace, add_local_days(makerspace, timezone.now(), loan_days(makerspace, product_quantities)))
         due_at = guest_lending.cap_due(makerspace, requester, due_at)  # an on-site guest pass ends the loan
         request = _issued_request(
             makerspace,
@@ -219,6 +221,8 @@ def issue_direct_loan(
         # deposit (never blocking) and rental at checkout, after the handout commits.
         from apps.hardware_requests import loan_payments
         transaction.on_commit(lambda: loan_payments.on_request_issued(request.pk, actor))
+        from .notification_loan_lifecycle import notify
+        notify(loan, "issued", actor=actor)
         return loan
 
 

@@ -13,6 +13,8 @@ PHOTOS = serializers.ListField(child=serializers.CharField(max_length=2000), req
 
 
 class IssuePhotoUploadSerializer(serializers.Serializer):
+    """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
+    size = serializers.IntegerField(required=False, min_value=1)
     content_type = serializers.ChoiceField(choices=["image/jpeg", "image/png", "image/webp"])
 
 
@@ -24,7 +26,7 @@ class IssuePhotoUploadResponseSerializer(serializers.Serializer):
 
 class IssueReportCreateSerializer(serializers.Serializer):
     makerspace_id = serializers.IntegerField(min_value=1, required=False)
-    makerspace_slug = serializers.SlugField(required=False)
+    makerspace_slug = serializers.SlugField(required=False, max_length=50)
     loan_id = serializers.IntegerField(min_value=1, required=False)
     booking_id = serializers.IntegerField(min_value=1, required=False)
     booking_token = serializers.UUIDField(required=False)
@@ -91,7 +93,7 @@ class IssueUnassignSerializer(serializers.Serializer):
 class IssueDispatchRequestSerializer(serializers.Serializer):
     contact_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), min_length=1, max_length=10)
     channels = serializers.ListField(child=serializers.ChoiceField(choices=["email", "telegram", "whatsapp", "sms"]),
-                                     required=False, allow_null=True, default=None)
+                                     required=False, allow_null=True, default=None, max_length=4)
     note = serializers.CharField(required=False, allow_blank=True, max_length=500, default="")
 
 

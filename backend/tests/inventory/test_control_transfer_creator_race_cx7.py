@@ -1,5 +1,5 @@
 """Custom stock-transfer /control/ POSTs retain the product quota until commit."""
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Barrier
 
 import pytest

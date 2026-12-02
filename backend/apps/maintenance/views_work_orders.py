@@ -7,21 +7,24 @@ kind only while its parent's maintenance switch is on (#128 C-9).
 
 from django.utils.translation import gettext
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers, status
 from apps.payments.money_fields import MoneyField
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import feature_enabled
 from apps.maintenance.serializers_cost import MaintenanceCostFields
 
 from . import work_orders as service
+from .work_order_filters import QUEUE_PARAMETERS, narrow_orders, status_counts
 from .models import WorkOrder
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404)}
@@ -47,11 +50,20 @@ class WorkOrderSerializer(serializers.ModelSerializer):
         return getattr(subject, "name", "") or getattr(subject, "asset_tag", "") or str(subject)
 
 
+class WorkOrderPageSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = WorkOrderSerializer(many=True)
+    status_counts = serializers.DictField(child=serializers.IntegerField(),
+                                          help_text="Rows per status under every filter but `status` (UX-PRO-FIX-2).")
+
+
 class WorkOrderCreateSerializer(serializers.Serializer):
     subject_type = serializers.ChoiceField(choices=WorkOrder.Subject.choices)
     subject_id = serializers.IntegerField(min_value=1)
     title = serializers.CharField(max_length=200)
-    description = serializers.CharField(required=False, allow_blank=True, default="")
+    description = serializers.CharField(required=False, allow_blank=True, default="", max_length=10000)
     priority = serializers.ChoiceField(choices=WorkOrder.Priority.choices, default="normal")
     due_on = serializers.DateField(required=False, allow_null=True, default=None)
     takes_machine_down = serializers.BooleanField(default=False)
@@ -59,10 +71,10 @@ class WorkOrderCreateSerializer(serializers.Serializer):
 
 class WorkOrderMoveSerializer(MaintenanceCostFields):
     status = serializers.ChoiceField(choices=[S for S in WorkOrder.Status.values if S != "open"])
-    resolution = serializers.CharField(required=False, allow_blank=True, default="")
+    resolution = serializers.CharField(required=False, allow_blank=True, default="", max_length=2000)
     cost = MoneyField(required=False, allow_null=True, max_digits=13, decimal_places=3, min_value=0,
                                     default=None)
-    parts_note = serializers.CharField(required=False, allow_blank=True, default="")
+    parts_note = serializers.CharField(required=False, allow_blank=True, default="", max_length=2000)
 
 
 class WorkOrderAssignSerializer(serializers.Serializer):
@@ -99,9 +111,36 @@ def _space(actor, makerspace_id):
                              pk=makerspace_id)
 
 
+#: The area switch `visible()` reads for each subject type; off means the surface answers 404 to everyone (448).
+_SUBJECT_FEATURE = {
+    "machine": "machines.maintenance",
+    "inventory_product": "inventory.maintenance",
+    "inventory_asset": "inventory.maintenance",
+    "bookable_space": "bookings.room_maintenance",
+}
+
+
 def _order(actor, pk):
-    row = get_object_or_404(rbac.scope_by_makerspace(actor, WorkOrder.objects.select_related("makerspace")), pk=pk)
-    return get_object_or_404(visible(actor, row.makerspace), pk=row.pk)
+    row = WorkOrder.objects.select_related("makerspace").filter(pk=pk).first()
+    if row is None:
+        raise Http404
+    in_scope = rbac.scope_by_makerspace(actor, WorkOrder.objects.filter(pk=pk)).exists()
+    found = visible(actor, row.makerspace).filter(pk=row.pk).first() if in_scope else None
+    if found is None:
+        # 593: staff standing without reach is 403, no standing is 404. A repair whose area switch is off stays
+        # a plain 404 for everyone (448).
+        def switched_off(_space_id):
+            feature = _SUBJECT_FEATURE.get(row.subject_type)
+            if feature is not None and not feature_enabled(row.makerspace, feature):
+                raise Http404
+            if not service.scope_enabled_repairs(WorkOrder.objects.filter(pk=row.pk), row.makerspace).exists():
+                raise Http404
+            # Decision 1069: a role holding a maintenance base action but out of reach of this order is a 404.
+            from .repairs.views_common import REPAIR_BASE_ACTIONS
+            if any(rbac.can(actor, action, row.makerspace_id) for action in REPAIR_BASE_ACTIONS):
+                raise Http404
+        deny_local(actor, row.makerspace_id, before=switched_off)
+    return found
 
 
 class WorkOrderListView(APIView):
@@ -109,16 +148,23 @@ class WorkOrderListView(APIView):
 
     @extend_schema(tags=["Admin maintenance"], summary="Work orders in my scope",
                    parameters=[OpenApiParameter("status", str, required=False),
-                               OpenApiParameter("machine", int, required=False)],
-                   responses={200: WorkOrderSerializer(many=True), **ERRORS})
+                               OpenApiParameter("machine", int, required=False),
+                               OpenApiParameter("page", int, required=False), *QUEUE_PARAMETERS],
+                   responses={200: WorkOrderPageSerializer, **ERRORS})
     def get(self, request, makerspace_id):
-        rows = visible(request.user, _space(request.user, makerspace_id))
-        if status_value := request.query_params.get("status"):
-            rows = rows.filter(status__in=status_value.split(","))
+        rows = narrow_orders(visible(request.user, _space(request.user, makerspace_id)), request.query_params)
         if (machine := request.query_params.get("machine")) and str(machine).isdigit():
             rows = rows.filter(machine_id=int(machine))
-        return Response(WorkOrderSerializer(rows.select_related("machine", "product", "asset", "space")[:300],
-                                            many=True).data)
+        counts = status_counts(rows)
+        if status_value := request.query_params.get("status"):
+            rows = rows.filter(status__in=status_value.split(","))
+        paginator = PageNumberPagination()
+        paginator.page_size = 24
+        page = paginator.paginate_queryset(rows.select_related("machine", "product", "asset", "space"),
+                                           request, view=self)
+        response = paginator.get_paginated_response(WorkOrderSerializer(page, many=True).data)
+        response.data["status_counts"] = counts
+        return response
 
     @extend_schema(tags=["Admin maintenance"], summary="Open a work order",
                    request=WorkOrderCreateSerializer, responses={201: WorkOrderSerializer, **ERRORS})

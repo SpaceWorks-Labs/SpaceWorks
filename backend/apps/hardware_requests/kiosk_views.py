@@ -95,10 +95,17 @@ class KioskWorkPackageView(_KioskView):
         return no_store(Response(KioskWorkPackageSerializer(data).data))
 
 
+UPLOAD_ERRORS = {
+    400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+    409: OpenApiResponse(ErrorSerializer, description="storage_evidence_bytes_quota_reached."),
+    503: OpenApiResponse(ErrorSerializer, description="Storage unavailable."),
+}
+
+
 class KioskEvidencePrepareView(_KioskView):
     @extend_schema(tags=TAGS, summary="Presign a direct-to-staging evidence upload",
                    request=KioskEvidencePrepareSerializer, parameters=[LEASE_HEADER_PARAM],
-                   responses={201: EvidenceUrlResponseSerializer, **ERRORS,
+                   responses={201: EvidenceUrlResponseSerializer, **ERRORS, **UPLOAD_ERRORS,
                               503: OpenApiResponse(ErrorSerializer, description="Storage unavailable.")})
     def post(self, request, public_token, *args, **kwargs):
         serializer = KioskEvidencePrepareSerializer(data=request.data)

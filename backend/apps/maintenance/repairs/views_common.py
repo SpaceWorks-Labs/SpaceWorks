@@ -41,12 +41,39 @@ def issue_rows():
         Prefetch("assignments", queryset=IssueAssignment.objects.select_related("contact", "person")))
 
 
-def issue_for(actor, pk):
-    """An issue this actor may read, or 404 (never discloses another space's rows)."""
-    row = get_object_or_404(rbac.scope_by_makerspace(actor, issue_rows()), pk=pk)
-    if not authority.visible_issues(actor, row.makerspace).filter(pk=row.pk).exists():
-        from django.http import Http404
+REPAIR_BASE_ACTIONS = (rbac.Action.MANAGE_MACHINES, rbac.Action.EDIT_INVENTORY, rbac.Action.MANAGE_BOOKINGS,
+                       rbac.Action.WORK_REPAIRS, rbac.Action.RUN_MAINTENANCE)
+
+
+def _require_area_live(row):
+    """Mirror `visible_issues`' switch half: a row whose area (or repair job) is switched off is a plain 404 for
+    everyone, so the 403 only ever answers a live surface (448, 673)."""
+    from django.http import Http404
+    live = areas.area_on(row.makerspace, row.area)
+    if not live or (row.work_order_id is not None and not areas.on(row.makerspace, areas.REPAIRS[row.area])):
         raise Http404()
+
+
+def issue_for(actor, pk):
+    """An issue this actor may read; 404 with no standing in its space, 403 with staff standing and no repair action (593, 1069; a role holding one but out of reach is 404).
+
+    A switched-off area answers a plain 404 first (448, 673).
+    """
+    from django.http import Http404
+
+    from apps.admin_api.permissions import deny_local
+    row = issue_rows().filter(pk=pk).first()
+    if row is None:
+        raise Http404()
+    in_scope = rbac.scope_by_makerspace(actor, issue_rows()).filter(pk=pk).exists()
+    if not (in_scope and authority.visible_issues(actor, row.makerspace).filter(pk=row.pk).exists()):
+        def refuse(_space):
+            _require_area_live(row)
+            # Decision 1069: a role that HOLDS a repair base action but whose reach misses this issue is a 404;
+            # only a role holding none of them is told 403.
+            if any(rbac.can(actor, action, row.makerspace_id) for action in REPAIR_BASE_ACTIONS):
+                raise Http404()
+        deny_local(actor, row.makerspace_id, before=refuse)
     return row
 
 

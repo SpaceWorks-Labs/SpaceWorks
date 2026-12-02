@@ -50,11 +50,11 @@ def content(rendered, *, link=""):
             "html": rendered.get("html_body", ""), "link": link}
 
 
-def _annotated(body, event_ctx, annotate):
+def _annotated(body, event_ctx, annotate, space=None):
     """A body is a dict or a builder; a builder is evaluated by emit() in the recipient's language."""
     if callable(body):
-        return lambda: annotate(body(), event_ctx)
-    return annotate(body, event_ctx)
+        return lambda: annotate(body(), event_ctx, space)
+    return annotate(body, event_ctx, space)
 
 
 def _plain(body, space):
@@ -80,7 +80,7 @@ def fanout(*, space, feature, stream, event, kind, source, version, subject,
     from .loan_event_notice import annotate, context_for, loan_event
     event_ctx = loan_event(subject)  # decision 221b: "for <event>" on event-linked loans only
     if event_ctx:
-        own, staff = _annotated(own, event_ctx, annotate), _annotated(staff, event_ctx, annotate)
+        own, staff = _annotated(own, event_ctx, annotate, space), _annotated(staff, event_ctx, annotate, space)
         context = {**context, **context_for(event_ctx)}
     base = intent_key or f"{kind}:{source}:{event}:{version}"
     envelopes = []

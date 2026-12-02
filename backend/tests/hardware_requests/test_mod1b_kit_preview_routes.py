@@ -82,11 +82,12 @@ def test_another_makerspaces_staff_and_request_are_404_and_nothing_leaks():
     assert outsider.post(url(space), {"phase": "issue", "request_id": 987654}, format="json").status_code == 404
 
 
-def test_a_role_without_handover_authority_is_refused_with_404():
+def test_a_role_without_handover_authority_is_refused_with_403():
     space = make_space("mod1b-kit-role")
     request = make_accepted_request(space, make_product(space), 1)
     events, _ = manager_of(space, "mod1b-kit-role-em", role="event_manager")
-    assert events.post(url(space), {"phase": "issue", "request_id": request.pk}, format="json").status_code == 404
+    # Decision 593: staff standing without a lending action is 403 (no standing stays 404, above).
+    assert events.post(url(space), {"phase": "issue", "request_id": request.pk}, format="json").status_code == 403
 
 
 def test_a_direct_preview_needs_the_self_checkout_capability():

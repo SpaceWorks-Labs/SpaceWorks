@@ -14,10 +14,9 @@ from rest_framework import status
 from rest_framework.exceptions import NotAuthenticated, PermissionDenied, ValidationError
 from rest_framework.response import Response
 
-from apps.audit import services as audit
 from apps.evidence.models import EvidencePhoto
 from apps.evidence.responses import storage_unavailable_response
-from apps.evidence.storage import StorageUnavailable, evidence_object_key, presigned_upload
+from apps.evidence.storage import StorageUnavailable, presigned_upload
 from apps.hardware_requests.contact_identity import confirm_contact, evidence_grant, grant_matches
 from apps.hardware_requests.contact_verification import email_key
 from apps.hardware_requests.self_checkout_serializers import PublicToolEvidenceUrlResponseSerializer
@@ -56,36 +55,17 @@ def issue_upload(makerspace, data, *, uploader, actor, contact_email=None):
     """Create the evidence row and its presigned upload URL (both paths share this)."""
     if data["content_type"] not in settings.EVIDENCE_ALLOWED_MIME:
         raise ValidationError({"content_type": gettext("Unsupported evidence content type.")})
-    object_key = evidence_object_key(makerspace.id, data["evidence_type"])
+    from apps.evidence.services_upload import issue_upload as reserve_upload
     try:
-        upload = presigned_upload(object_key, data["content_type"])
+        photo, response = reserve_upload(
+            makerspace, actor=uploader, audit_actor=actor,
+            evidence_type=data["evidence_type"], content_type=data["content_type"],
+            size_bytes=data.get("size", data.get("size_bytes")), presigner=presigned_upload,
+            audit_meta={"surface": "public_self_checkout", "type": data["evidence_type"]},
+            consumption_state=EvidencePhoto.ConsumptionState.UNCONSUMED,
+        )
     except StorageUnavailable:
         return storage_unavailable_response()
-    photo = EvidencePhoto.objects.create(
-        makerspace=makerspace,
-        evidence_type=data["evidence_type"],
-        object_key=object_key,
-        content_type=data["content_type"],
-        size_bytes=data.get("size_bytes"),
-        uploaded_by=uploader,
-        consumption_state=EvidencePhoto.ConsumptionState.UNCONSUMED,
-    )
-    audit.record(
-        actor,
-        "evidence.upload_url_issued",
-        makerspace=makerspace,
-        target=photo,
-        meta={"surface": "public_self_checkout", "type": data["evidence_type"]},
-    )
-    response = {
-        "evidence_id": photo.pk,
-        "upload_url": upload["url"],
-        "fields": upload.get("fields", {}),
-        "object_key": object_key,
-    }
-    if upload.get("method"):
-        response["method"] = upload["method"]
-        response["headers"] = upload.get("headers", {})
     if contact_email is not None:
         response["evidence_grant"] = evidence_grant(makerspace, photo.pk, contact_email)
     return Response(PublicToolEvidenceUrlResponseSerializer(response).data, status=status.HTTP_201_CREATED)

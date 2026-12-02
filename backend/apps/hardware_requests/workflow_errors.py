@@ -10,6 +10,14 @@ class RequestValidationError(Exception):
     pass
 
 
+class KitCountError(RequestValidationError):
+    """A refused kit-component count; `code` lets a client map it to its own copy."""
+
+    def __init__(self, message, code):
+        super().__init__(message)
+        self.code = code
+
+
 class ReturnValidationError(Exception):
     pass
 

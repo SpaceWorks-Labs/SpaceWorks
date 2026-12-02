@@ -44,14 +44,11 @@ def test_recovery_routes_preserve_the_failed_attempt_and_review_while_kiosk_is_o
             assert [str(x["id"]) for x in response.data["results"]] == [str(row.pk)]
         else:
             assert str(response.data["id"]) == str(row.pk)
-    # Historical recovery is explicitly independent of inventory.kiosk. List outsiders
-    # see an empty scoped collection; addressed objects remain 404 (481/494/520).
+    # Historical recovery is explicitly independent of inventory.kiosk. An actor with no standing in the space is
+    # told 404 on the list as well as on addressed objects (decision 593; the list used to answer an empty 200).
     def probe():
-        response = send(foreign, method, url, body)
-        if name.endswith("list") and not native:
-            assert response.data["results"] == []
-        return response
-    pair = (200, None) if name.endswith("list") else (404, "not_found")
+        return send(foreign, method, url, body)
+    pair = (404, "not_found")
     assert snapshot() == before
     cycle(w.space, None, lambda: send(w.client, method, url, body), check,
           foreign=probe, foreign_pair=pair, foreign_native=native, audit=("kiosk.replay_resolved",) if method == "POST" else ())

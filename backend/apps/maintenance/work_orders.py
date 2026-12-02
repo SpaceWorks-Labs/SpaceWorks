@@ -136,7 +136,9 @@ def move(actor, order, status, *, resolution="", log_cost=None, parts_note="", l
     order.save()
     if order.takes_machine_down and status == S.IN_PROGRESS:
         _machine_status(order, actor, "maintenance", order.title)
-    if order.takes_machine_down and status in (S.DONE, S.CANCELLED):
+    # Flow audit (MACH): an order that never started never took the machine down, so closing or
+    # cancelling it must not lift an unrelated maintenance hold (manual, repair or another order).
+    if order.takes_machine_down and status in (S.DONE, S.CANCELLED) and order.started_at is not None:
         _machine_status(order, actor, "idle")
     _audit_move(actor, order, status)
     return order

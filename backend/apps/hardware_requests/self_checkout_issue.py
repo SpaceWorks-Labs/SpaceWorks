@@ -2,7 +2,7 @@
 
 from apps.accounts.account_kind_guards import require_member_account
 
-from datetime import timedelta
+from apps.makerspaces.local_time import add_local_days
 
 from django.db import transaction
 from django.db.models import Q
@@ -27,6 +27,7 @@ from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import is_servable
 from apps.makerspaces.loan_policy import loan_days
 from apps.hardware_requests import kit_checklists as kits
+from apps.hardware_requests.loan_eligibility import require_loan_eligible
 
 
 def checkout_tool(makerspace, requester, payload, *, evidence_id, remark="", kit_checklist=None, contact=None):
@@ -68,10 +69,12 @@ def checkout_tool(makerspace, requester, payload, *, evidence_id, remark="", kit
             raise InvalidTransition("This QR code is already checked out.")
 
         target_label, product_quantities, asset_ids, container = _checkout_target(qr)
+        # Decision 977: the "loans" audience rule (a refusal rolls back the evidence consumption above).
+        require_loan_eligible(None if contact else requester, makerspace, list(product_quantities))
         availability.enforce_product_borrow_limits(
             makerspace, requester, product_quantities, contact_key=contact.key if contact else "",
         )
-        due_at = effective_due(makerspace, timezone.now() + timedelta(days=loan_days(makerspace, product_quantities)))
+        due_at = effective_due(makerspace, add_local_days(makerspace, timezone.now(), loan_days(makerspace, product_quantities)))
         due_at = guest_lending.cap_due(makerspace, requester, due_at)  # an on-site guest pass ends the loan
         hardware_request = _issued_request(
             makerspace,
@@ -126,6 +129,8 @@ def checkout_tool(makerspace, requester, payload, *, evidence_id, remark="", kit
             from apps.hardware_requests import loan_payments
             request_id = hardware_request.pk
             transaction.on_commit(lambda: loan_payments.on_request_issued(request_id, requester))
+        from .notification_loan_lifecycle import notify
+        notify(loan, "issued", actor=None if contact else requester, verified_contact=bool(contact))
         return loan
 
 

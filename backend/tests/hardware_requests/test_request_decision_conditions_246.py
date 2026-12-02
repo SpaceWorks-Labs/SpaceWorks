@@ -39,7 +39,7 @@ def test_decision_follows_accept_request_for_every_built_in_role(slug, decision)
         assert product.reserved_quantity == (2 if decision == "accept" else 0)
         assert AuditLog.objects.filter(makerspace=space, actor=actor, target_id=str(request.pk)).exists()
     else:
-        assert response.status_code in (403, 404)
+        assert response.status_code == 403  # decision 1145: every staff role here holds standing
         assert request.status == HardwareRequest.Status.PENDING_APPROVAL
         assert product.reserved_quantity == 0 and product.available_quantity == 5
         assert not AuditLog.objects.filter(makerspace=space, actor=actor).exists()
@@ -51,7 +51,8 @@ def test_a_decided_request_cannot_be_decided_again_and_stock_moves_once():
     assert boss.post(accept_url(request), {}, format="json").status_code == 200
     again = boss.post(accept_url(request), {}, format="json")
     flipped = boss.post(reject_url(request), {"reason": "changed my mind"}, format="json")
-    assert again.status_code in (400, 409) and flipped.status_code in (400, 409)
+    for refused in (again, flipped):
+        assert refused.status_code == 409 and refused.json()["code"] == "invalid_transition"  # decision 1145
     product.refresh_from_db()
     assert (product.reserved_quantity, product.available_quantity) == (2, 3)
     assert AuditLog.objects.filter(action="request.accepted", target_id=str(request.pk)).count() == 1
@@ -73,9 +74,9 @@ def test_another_spaces_manager_cannot_decide_and_anonymous_is_refused():
     space, product, request = _world("rd-iso-a")
     other = make_space("rd-iso-b")
     outsider = authenticated_client(staff_account(other, "rd-iso-outsider", "space_manager"))
-    assert outsider.post(accept_url(request), {}, format="json").status_code in (403, 404)
-    assert outsider.post(reject_url(request), {"reason": "x"}, format="json").status_code in (403, 404)
-    assert APIClient().post(accept_url(request), {}, format="json").status_code in (401, 403)
+    assert outsider.post(accept_url(request), {}, format="json").status_code == 404  # decision 1145
+    assert outsider.post(reject_url(request), {"reason": "x"}, format="json").status_code == 404
+    assert APIClient().post(accept_url(request), {}, format="json").status_code == 401
     request.refresh_from_db()
     assert request.status == HardwareRequest.Status.PENDING_APPROVAL
 

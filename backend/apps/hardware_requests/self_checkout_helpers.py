@@ -107,6 +107,7 @@ def _checkout_box(qr, *, require_public=True):
     product_filters = {
         "box": box,
         "is_archived": False,
+        "is_consumable": False,  # consumables are logged as used, never lent (also for a box's contents)
         "available_quantity__gte": 1,
         # Individual assets were issued in the pass above. Remaining units may
         # live outside this container and must not enter the quantity-only pass.
@@ -213,6 +214,9 @@ def _create_issued_request(
     issued_by,
 ):
     require_member_account(requester)
+    # Both issue workflows hold the maker lock until this request and stock commit.
+    from apps.managed_hosting.extra_quotas import check_extra_quota
+    check_extra_quota(makerspace, "hardware_requests_monthly")
     request = HardwareRequest.objects.create(
         makerspace=makerspace,
         requester=requester,

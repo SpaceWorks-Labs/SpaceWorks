@@ -2,6 +2,7 @@ from apps.inventory.availability_assets import (
     ASSET_QUANTITY_BUCKETS,
     ASSET_QUANTITY_FIELDS,
     move_asset_status,
+    return_loaned_assets,
     reconcile_individual_product_from_assets,
 )
 from apps.inventory.availability_quantities import (
@@ -24,7 +25,7 @@ from apps.inventory.availability_requests import (
     return_items,
     scrap_from_needs_fix,
 )
-from apps.inventory.availability_types import InsufficientStock
+from apps.inventory.availability_types import InsufficientStock, UnitOwnedStock, UnitReserved  # noqa: F401
 from apps.inventory.availability_reservations import (
     hold_for_waitlist, release_request_reservation, release_waitlist_hold,
 )

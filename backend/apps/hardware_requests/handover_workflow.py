@@ -1,5 +1,3 @@
-from datetime import timedelta
-
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
@@ -28,6 +26,7 @@ from apps.hardware_requests.workflow_errors import (
 )
 from apps.hardware_requests.workflow_utils import constraint_name, locked_request
 from apps.inventory import availability
+from apps.makerspaces.local_time import add_local_days
 from apps.makerspaces.loan_policy import loan_days
 from apps.makerspaces.models import Makerspace
 from apps.separability import equipment_context_bridge as bridge
@@ -169,8 +168,10 @@ def issue_request(actor, request, evidence_id, remark="", asset_qr_payloads=None
         if locked.return_due_at is None:
             # An event-linked loan is due back when its event ends (decision 214);
             # otherwise, and with Events off, the ordinary loan-days policy applies.
-            locked.return_due_at = effective_due(locked.makerspace, bridge.event_return_due(locked, locked.issued_at) or locked.issued_at + timedelta(
-                days=loan_days(locked.makerspace, [item.product for item in locked.items.filter(issued_quantity__gt=0).select_related("product__category")])
+            locked.return_due_at = effective_due(locked.makerspace, bridge.event_return_due(locked, locked.issued_at) or add_local_days(
+                locked.makerspace,
+                locked.issued_at,
+                loan_days(locked.makerspace, [item.product for item in locked.items.filter(issued_quantity__gt=0).select_related("product__category")]),
             ))
         # An on-site guest pass makes the loan due by the pass end, whatever the policy computed.
         locked.return_due_at = guest_lending.cap_due(locked.makerspace, locked.requester, locked.return_due_at, at=locked.issued_at)
@@ -221,21 +222,28 @@ def set_return_due(actor, request, return_due_at):
             raise InvalidTransition(
                 f"Cannot set return due time for hardware request with status {locked.status}."
             )
+        previous = locked.return_due_at
+        effective = guest_lending.cap_due(locked.makerspace, locked.requester, return_due_at, staff_entered=True)
         rbac.scope_by_action(actor, rbac.Action.ACCEPT_REQUEST, PublicToolLoan.objects.all()).filter(
             request=locked, status=PublicToolLoan.Status.CHECKED_OUT,
-        ).update(due_at=return_due_at)
-        locked.return_due_at = guest_lending.cap_due(locked.makerspace, locked.requester, return_due_at, staff_entered=True)
+        ).update(due_at=effective)
+        if previous == effective:
+            return locked
+        locked.return_due_at = effective
         locked.return_reminder_sent_at = None
         locked.save(
             update_fields=["return_due_at", "return_reminder_sent_at", "updated_at"]
         )
-        audit.record(
+        receipt = audit.record(
             actor,
             "request.return_due_updated",
             makerspace=locked.makerspace,
             target=locked,
-            meta={"return_due_at": return_due_at.isoformat() if return_due_at else None},
+            meta={"old_due_at": previous.isoformat() if previous else None,
+                  "return_due_at": effective.isoformat() if effective else None},
         )
+        from .notification_outcomes import due_changed
+        due_changed(locked, receipt)
         return locked
 
 

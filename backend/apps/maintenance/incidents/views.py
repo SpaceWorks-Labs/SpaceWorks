@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions_member import MemberPersonOnly
 from apps.accounts.models import User
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.apiclients.throttling import MemberPrincipalRateThrottle
 from apps.bookings.models import BookableSpace, Booking
 from apps.events.models import Event
@@ -77,8 +77,13 @@ def _staff_space(actor, makerspace_id):
 
 
 def _staff_incident(actor, pk, *, read_only=False):
-    row = get_object_or_404(Incident.objects.select_related("makerspace", "reporter", "involved_user"), pk=pk)
+    row = Incident.objects.select_related("makerspace", "reporter", "involved_user").filter(pk=pk).first()
+    if row is None:
+        raise NotFound()  # bare: a missing id reads exactly like a foreign one (existence oracle, GAP-MACH2)
     if not (scope.can_read(actor, row) if read_only else scope.can_triage(actor, row)):
+        if not scope.is_staff_reader(actor, row.makerspace):
+            # 593/1069: staff standing but no incident-area action is 403; the switch answers first.
+            deny_local(actor, row.makerspace_id, before=lambda _id: scope.require_incidents(row.makerspace))
         raise NotFound()
     scope.require_incidents(row.makerspace)
     return row
@@ -129,7 +134,7 @@ class IncidentDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=STAFF_TAGS, summary="One incident with its follow-up actions", request=None,
-                   responses={200: IncidentSerializer, **errors(401, 404)})
+                   responses={200: IncidentSerializer, **errors(401, 403, 404)})
     def get(self, request, pk):
         return Response(IncidentSerializer(_staff_incident(request.user, pk, read_only=True)).data)
 
@@ -174,7 +179,9 @@ class IncidentActionDetailView(APIView):
     @extend_schema(tags=STAFF_TAGS, summary="Mark a follow-up action done or open", request=IncidentActionUpdateSerializer,
                    responses={200: IncidentActionSerializer, **errors(400, 401, 403, 404)})
     def patch(self, request, pk):
-        action = get_object_or_404(IncidentAction.objects.select_related("incident__makerspace"), pk=pk)
+        action = IncidentAction.objects.select_related("incident__makerspace").filter(pk=pk).first()
+        if action is None:
+            raise NotFound()  # bare, same body as the concealed foreign case (GAP-MACH2)
         _staff_incident(request.user, action.incident_id)
         serializer = IncidentActionUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

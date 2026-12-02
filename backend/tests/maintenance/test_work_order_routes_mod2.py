@@ -79,13 +79,18 @@ def test_closing_twice_is_refused_and_writes_one_log_and_one_audit():
     assert _audits(order, "work_order.closed") == 1
 
 
-def test_resolution_is_truncated_to_4000_and_unicode_kept():
+def test_resolution_over_2000_is_refused_and_unicode_is_kept():
+    # Decisions 696/700: the move serializer bounds `resolution` at 2000, so an over-long note is a 400
+    # (max_length) instead of being silently truncated; the service's 4000 slice stays as a backstop.
     w = world("wo-unicode")
     order = _order(w, status="in_progress")
-    text = "تم الإصلاح 🔧 " + "x" * 5000
+    field_error(_move(w.manager, order, "cancelled", resolution="x" * 5000), "resolution", "max_length")
+    order.refresh_from_db()
+    assert order.status == "in_progress"
+    text = "تم الإصلاح 🔧 " + "x" * 1900
     assert _move(w.manager, order, "cancelled", resolution=text).status_code == 200
     order.refresh_from_db()
-    assert len(order.resolution) == 4000 and order.resolution.startswith("تم الإصلاح 🔧")
+    assert order.resolution == text
 
 
 def test_negative_cost_is_refused_and_zero_cost_is_accepted():
@@ -143,7 +148,7 @@ def test_inventory_manager_cannot_move_a_machine_order_but_can_move_an_item_orde
     w = world("wo-im")
     machine_order = _order(w)
     item_order = _order(w, subject_type="inventory_product", machine=None, product=w.product, title="Item")
-    refused(_move(w.im, machine_order, "in_progress"), 404, "not_found")
+    refused(_move(w.im, machine_order, "in_progress"), 404, "not_found")  # holds edit_inventory, no machine reach: 404 (1069)
     assert _move(w.im, item_order, "in_progress").status_code == 200
 
 

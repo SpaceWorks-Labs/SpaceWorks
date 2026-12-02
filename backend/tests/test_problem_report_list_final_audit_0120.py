@@ -30,7 +30,7 @@ def test_inventory_manager_lists_open_reports_without_the_accountability_page():
 
     assert response.status_code == 200
     assert [row["id"] for row in response.data["results"]] == [report.id]
-    assert response.data["truncated"] is False
+    assert response.data["count"] == 1  # paginated list (the old "truncated" flag went with the 24-per-page pagination)
     # Decision 248 / IN8: the Inventory Manager reads the accountability page read-only, with the people
     # page's restrictions and problem reports left out (problem reports have this list instead).
     page = client.get(f"/api/v1/admin/makerspace/{makerspace.id}/accountability")

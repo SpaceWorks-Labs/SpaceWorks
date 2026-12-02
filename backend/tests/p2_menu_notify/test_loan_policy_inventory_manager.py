@@ -48,8 +48,9 @@ def test_roles_without_lending_authority_are_refused():
     machine = make_member("policy-machine-manager", space,
                           membership_role=MakerspaceMembership.Role.MACHINE_MANAGER, role=User.Role.REQUESTER)
     client = client_for(machine)
-    assert client.get(path(space)).status_code == 404
-    assert client.patch(path(space), {"default_loan_days": 2}, format="json").status_code == 404
+    # 593(1): standing in the space without MANAGE_MAKERSPACE or EDIT_INVENTORY is 403 (module on).
+    assert client.get(path(space)).status_code == 403
+    assert client.patch(path(space), {"default_loan_days": 2}, format="json").status_code == 403
     space.refresh_from_db()
     assert space.default_loan_days == 7
 

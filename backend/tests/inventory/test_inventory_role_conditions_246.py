@@ -35,11 +35,11 @@ def test_list_create_and_adjust_follow_view_and_edit_inventory(slug):
     adjusted = client.post(f"/api/v1/admin/inventory/{product.pk}/adjust-quantity",
                            {"delta_available": -1, "delta_damaged": 1, "delta_lost": 0, "reason": "Count"}, format="json")
     can_edit = _granted(slug, "edit_inventory")
-    assert (created.status_code == 201) is can_edit
-    assert (adjusted.status_code == 200) is can_edit
-    assert (listed.status_code == 200) is (_granted(slug, "view_inventory") or can_edit)
+    # decisions 733/1145: staff standing without the action is 403; the plain member has none on an object route
+    assert created.status_code == (201 if can_edit else 403)
+    assert adjusted.status_code == (200 if can_edit else (404 if slug == "member" else 403))
+    assert listed.status_code == (200 if (_granted(slug, "view_inventory") or can_edit) else 403)
     if not can_edit:
-        assert created.status_code in (403, 404) and adjusted.status_code in (403, 404)
         assert InventoryProduct.objects.filter(makerspace=space).count() == 1
         assert not InventoryAdjustment.objects.exists()
         assert not AuditLog.objects.filter(makerspace=space, action__startswith="inventory.").exists()
@@ -56,7 +56,7 @@ def test_an_adjustment_that_would_go_below_zero_or_is_malformed_changes_nothing(
     product = make_product(space, total_quantity=10, available_quantity=10)
     boss = authenticated_client(staff_account(space, "inv-floor-boss", "space_manager"))
     response = boss.post(f"/api/v1/admin/inventory/{product.pk}/adjust-quantity", {**delta, "reason": "Test"}, format="json")
-    assert response.status_code in (400, 409)
+    assert response.status_code == 400
     product.refresh_from_db()
     assert (product.available_quantity, product.damaged_quantity, product.lost_quantity, product.total_quantity) == (10, 0, 0, 10)
     assert not InventoryAdjustment.objects.exists()
@@ -88,7 +88,7 @@ def test_another_spaces_product_is_404_for_read_edit_and_adjust_and_anonymous_is
     assert boss.patch(f"/api/v1/admin/inventory/{foreign.pk}", {"name": "Taken"}, format="json").status_code == 404
     assert boss.post(f"/api/v1/admin/inventory/{foreign.pk}/adjust-quantity",
                      {"delta_available": 1, "reason": "x"}, format="json").status_code == 404
-    assert boss.get(f"/api/v1/admin/makerspace/{theirs.pk}/inventory").status_code in (403, 404)
-    assert APIClient().get(f"/api/v1/admin/makerspace/{mine.pk}/inventory").status_code in (401, 403)
+    assert boss.get(f"/api/v1/admin/makerspace/{theirs.pk}/inventory").status_code == 404
+    assert APIClient().get(f"/api/v1/admin/makerspace/{mine.pk}/inventory").status_code == 401
     foreign.refresh_from_db()
     assert foreign.name == "Theirs" and foreign.available_quantity == 10

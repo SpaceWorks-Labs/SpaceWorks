@@ -83,7 +83,7 @@ def test_import_cannot_reuse_a_key_owned_by_a_reconciling_reservation(field):
 
 @pytest.mark.django_db(transaction=True)
 def test_cleanup_retries_a_busy_space_without_holding_a_domain_lock(monkeypatch):
-    from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+    from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
     from threading import Event
     from django.db import close_old_connections, connection, OperationalError, transaction
     if connection.vendor != "postgresql":

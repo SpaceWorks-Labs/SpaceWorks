@@ -134,9 +134,11 @@ class SubjectScheduleRunView(APIView):
     @extend_schema(tags=TAGS, summary="Log a maintenance run (the next due date moves on)",
                    request=MaintenanceRunSerializer, responses={201: SubjectLogSerializer, **ERRORS})
     def post(self, request, pk):
+        schedule = _schedule(request.user, pk)
+        svc.require_run_authority(request.user, schedule)  # authorize before validating (593/733)
         body = MaintenanceRunSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        log = svc.run(request.user, _schedule(request.user, pk), **body.validated_data)
+        log = svc.run(request.user, schedule, **body.validated_data)
         return Response(SubjectLogSerializer(log).data, status=status.HTTP_201_CREATED)
 
 
@@ -146,6 +148,11 @@ def _require_schedule_authority(actor, machine):
     technician_on_machine = authority.technician_on_machine
     if not (access.can_manage_machine(actor, machine) or access.can_operate_machine(actor, machine)
             or technician_on_machine(actor, machine)):
+        if not rbac.can(actor, rbac.Action.RUN_MAINTENANCE, machine.makerspace_id):
+            # Staff standing without machine or maintenance authority: 403 after the machines switch (593(1), 744);
+            # a manager or technician whose links/coverage exclude this machine keeps the 404 (230(d)).
+            from apps.admin_api.machine_access import refuse_without_machine_authority
+            refuse_without_machine_authority(actor, machine)
         raise Http404
 
 
@@ -156,12 +163,15 @@ class MachineScheduleRunView(APIView):
                    request=MaintenanceRunSerializer, responses={201: SubjectLogSerializer, **ERRORS})
     def post(self, request, pk):
         from apps.maintenance.models import MaintenanceSchedule
-        body = MaintenanceRunSerializer(data=request.data)
-        body.is_valid(raise_exception=True)
         schedule = get_object_or_404(rbac.scope_by_makerspace(
             request.user, MaintenanceSchedule.objects.select_related("machine"),
             makerspace_field="machine__makerspace_id"), pk=pk)
-        _require_schedule_authority(request.user, schedule.machine)
+        try:
+            _require_schedule_authority(request.user, schedule.machine)
+        except Http404:  # the exact wording a missing id gets, so an existing schedule is not distinguishable (733)
+            raise Http404("No MaintenanceSchedule matches the given query.") from None
+        body = MaintenanceRunSerializer(data=request.data)  # authorize before validating (593/733)
+        body.is_valid(raise_exception=True)
         log = svc.run_machine_schedule(request.user, schedule, **body.validated_data)
         return Response({"id": log.pk, "schedule_id": schedule.pk, "subject_type": "machine",
                          "performed_at": log.performed_at, "summary": log.summary, "parts_note": log.parts_note,

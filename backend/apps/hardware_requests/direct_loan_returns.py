@@ -134,6 +134,8 @@ def return_direct_loan(
             target=evidence,
             meta={"request_id": locked.request_id, "return_event_id": event.pk},
         )
+        from .notification_loan_lifecycle import notify
+        notify(locked, locked.request.status, actor=actor)
         return locked
 
 

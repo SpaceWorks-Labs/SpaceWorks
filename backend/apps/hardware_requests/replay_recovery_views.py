@@ -6,9 +6,10 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.admin_api.permissions import IsActiveStaff
+from apps.accounts import rbac
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.hardware_requests.exceptions import ErrorSerializer
-from apps.hardware_requests.replay_recovery_policy import visible_replays
+from apps.hardware_requests.replay_recovery_policy import OPERATION_ACTIONS, visible_replays
 from apps.hardware_requests.replay_recovery_serializers import (
     ReplayRecoveryFilterSerializer, ReplayRecoverySerializer, ReplayResolutionSerializer,
 )
@@ -31,8 +32,12 @@ class ReplayRecoveryListView(generics.ListAPIView):
     def get_queryset(self):
         filters = ReplayRecoveryFilterSerializer(data=self.request.query_params)
         filters.is_valid(raise_exception=True)
+        space_id = self.kwargs["makerspace_id"]
+        if not any(rbac.can(self.request.user, action, space_id) for action in OPERATION_ACTIONS.values()):
+            # 593: standing without any handover action is 403, not an empty page; no standing is 404.
+            deny_local(self.request.user, space_id)
         rows = visible_replays(self.request.user).filter(
-            makerspace_id=self.kwargs["makerspace_id"], state="failed",
+            makerspace_id=space_id, state="failed",
         ).select_related("station", "actor", "resolved_by", "predecessor")
         resolution = filters.validated_data["resolution"]
         if resolution != "all":

@@ -1,7 +1,7 @@
 from apps.inventory.availability_stock import save_stock_change
 from django.db import connection
 
-from apps.inventory.availability_types import InsufficientStock
+from apps.inventory.availability_types import InsufficientStock, UnitOwnedStock
 from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
 
 
@@ -142,11 +142,20 @@ def issue_items(request, rejects_by_item=None):
         item.save(update_fields=["issued_quantity", "needs_fix_quantity"])
 
 
+def _refuse_unit_owned(locked):
+    """An individual item's buckets are rebuilt from its units, so a count move would be erased (decision 1091)."""
+    if locked.tracking_mode == TrackingMode.INDIVIDUAL:
+        raise UnitOwnedStock(
+            f"Product {locked.pk} is individually tracked: move a specific unit to or from the fix shelf instead."
+        )
+
+
 def repair_from_needs_fix(product, quantity):
     """Move repaired units off the to-be-fixed shelf back into available stock."""
     if not connection.in_atomic_block:
         raise RuntimeError("repair_from_needs_fix must be called inside transaction.atomic().")
     locked = InventoryProduct.objects.select_for_update().get(pk=product.pk)
+    _refuse_unit_owned(locked)
     if quantity <= 0 or locked.needs_fix_quantity < quantity:
         raise InsufficientStock(
             f"Cannot repair {quantity}: only {locked.needs_fix_quantity} on the shelf."
@@ -161,6 +170,7 @@ def move_available_to_needs_fix(product, quantity):
     if not connection.in_atomic_block:
         raise RuntimeError("move_available_to_needs_fix must be called inside transaction.atomic().")
     locked = InventoryProduct.objects.select_for_update().get(pk=product.pk)
+    _refuse_unit_owned(locked)
     if quantity <= 0 or locked.available_quantity < quantity:
         raise InsufficientStock(
             f"Cannot move {quantity}: only {locked.available_quantity} available."
@@ -175,6 +185,7 @@ def scrap_from_needs_fix(product, quantity):
     if not connection.in_atomic_block:
         raise RuntimeError("scrap_from_needs_fix must be called inside transaction.atomic().")
     locked = InventoryProduct.objects.select_for_update().get(pk=product.pk)
+    _refuse_unit_owned(locked)
     if quantity <= 0 or locked.needs_fix_quantity < quantity:
         raise InsufficientStock(
             f"Cannot scrap {quantity}: only {locked.needs_fix_quantity} on the shelf."

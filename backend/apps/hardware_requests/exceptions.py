@@ -1,3 +1,5 @@
+import logging
+
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
@@ -25,6 +27,7 @@ from apps.hardware_requests.workflow import (
     DepositRequired,
     EvidenceNotUploaded,
     InvalidTransition,
+    KitCountError,
     RequesterBlocked,
     RequestValidationError,
     ReturnValidationError,
@@ -251,7 +254,13 @@ def workflow_exception_handler(exc, context):
 
     for exc_type, (status_code, code, default_detail) in _EXCEPTION_MAP.items():
         if isinstance(exc, exc_type):
+            if isinstance(exc, StorageUnavailable):
+                logging.getLogger(__name__).warning("evidence_storage_unavailable", extra={"error_code": code})
             detail = str(exc) or default_detail
+            if isinstance(exc, BookingInvalidTransition):
+                code = exc.code
+            if isinstance(exc, KitCountError):
+                code = exc.code
             return outsider_refusal(Response(
                 {"detail": detail, "code": code},
                 status=status_code,

@@ -102,13 +102,13 @@ def test_wrong_signed_origin_and_foreign_tenant_do_not_consume(world):
     space, actor, product, signed, secret = world
     path = f"/api/v1/admin/makerspace/{space.pk}/consumables/{product.pk}/use"
     response = signed_post(actor, signed, secret, path, {"quantity": 1}, origin="https://foreign.example")
-    assert response.status_code in (401, 403), response.content
+    assert response.status_code == 401, response.content  # decision 1145: invalid client signature
     foreign = make_space("linked-foreign-tenant")
     foreign.enabled_features = sorted(set(foreign.enabled_features or []) | {"inventory.consumables"})
     foreign.save(update_fields=["enabled_features"])
     other = make_product(foreign, is_consumable=True, available_quantity=10, total_quantity=10)
     foreign_path = f"/api/v1/admin/makerspace/{foreign.pk}/consumables/{other.pk}/use"
     response = signed_post(actor, signed, secret, foreign_path, {"quantity": 1})
-    assert response.status_code in (403, 404), response.content
+    assert response.status_code == 404, response.content  # decision 1145: foreign tenant is not found
     product.refresh_from_db(); other.refresh_from_db()
     assert product.available_quantity == other.available_quantity == 10

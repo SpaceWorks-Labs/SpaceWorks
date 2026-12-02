@@ -214,13 +214,18 @@ def test_free_retry_switch_off_preserves_debts_and_on_restores_same_upload(free_
 
 def test_free_legacy_post_retry_keeps_provider_bound_below_the_tenant_ceiling(free_upload, monkeypatch):
     env, data, provider, clock, identity = free_upload
-    value = replace(contract(), identity=identity, max_object_bytes=3, presign_methods=frozenset({"post"}))
+    base = contract()
+    # A changed storage configuration is a new generation: the DB guard (and verification) refuse a
+    # different fingerprint at the same generation.
+    value = replace(base, identity=identity, max_object_bytes=3, presign_methods=frozenset({"post"}),
+                    generation=base.generation + 1)
     monkeypatch.setattr(runtime, "configured_contracts", lambda: {"private": value})
     monkeypatch.setattr(storage, "configured_contracts", lambda: {"private": value})
     proof = StorageCapabilityState.objects.get(identity_fingerprint=identity.fingerprint)
+    proof.generation = value.generation
     proof.configuration_fingerprint = value.fingerprint
     proof.facts = {"presign_methods": ["post"]}
-    proof.save(update_fields=["configuration_fingerprint", "facts"])
+    proof.save(update_fields=["generation", "configuration_fingerprint", "facts"])
     provider.generate_presigned_post.return_value = {"url": "https://storage.test/post", "fields": {}}
     data["evidence"].pop("size")
     first = prepare(env, data)

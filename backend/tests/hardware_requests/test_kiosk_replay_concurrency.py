@@ -1,6 +1,6 @@
 """These tests require real PostgreSQL connections; coordinator runs them."""
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Event
 
 import pytest

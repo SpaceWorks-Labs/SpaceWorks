@@ -1,11 +1,13 @@
 """Staff routes around the queue: photo presigns, a Technician's "My jobs" and service state."""
 
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from apps.hardware_requests.exceptions import ErrorSerializer
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
@@ -26,7 +28,10 @@ class IssuePhotoUploadView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=TAGS, summary="Presign a private photo for a repair step (staging key)",
-                   request=IssuePhotoUploadSerializer, responses={201: IssuePhotoUploadResponseSerializer, **ERRORS})
+                   request=IssuePhotoUploadSerializer, responses={201: IssuePhotoUploadResponseSerializer, **ERRORS,
+                   400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+                   409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
+                   503: OpenApiResponse(ErrorSerializer, description="Storage unavailable.")})
     def post(self, request, makerspace_id):
         space = space_for(request.user, makerspace_id)
         require_issues(space)
@@ -35,7 +40,7 @@ class IssuePhotoUploadView(APIView):
         body = IssuePhotoUploadSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         try:
-            data = photos.issue_upload(space, body.validated_data["content_type"], photos.owner_for_user(request.user))
+            data = photos.issue_upload(space, body.validated_data["content_type"], photos.owner_for_user(request.user), **({"size": body.validated_data.get("size")} if body.validated_data.get("size") is not None else {}))
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response(data, status=201)

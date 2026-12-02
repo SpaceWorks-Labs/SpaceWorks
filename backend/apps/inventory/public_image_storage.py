@@ -8,6 +8,7 @@ import uuid
 import boto3
 from botocore.client import Config
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 from django.db import transaction
 
@@ -79,8 +80,8 @@ def delete_object(object_key):
         delete_all_versions(
             _client(), bucket=settings.PUBLIC_IMAGE_BUCKET, key=object_key
         )
-    except (BotoCoreError, ClientError):
-        logger.exception("Failed to delete public image object %s.", object_key)
+    except (BotoCoreError, ClientError, ResponseParserError):
+        logger.warning("public_image_delete_failed", extra={"error_code": "storage_unavailable"})
         return False
     return True
 
@@ -159,7 +160,7 @@ def copy_object(source_key, dest_key):
             },
             Key=dest_key,
         )
-    except (BotoCoreError, ClientError) as exc:
+    except (BotoCoreError, ClientError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
 
 

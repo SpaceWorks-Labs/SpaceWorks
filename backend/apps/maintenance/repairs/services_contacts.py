@@ -9,7 +9,7 @@
 """
 
 from django.utils.translation import gettext
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts import rbac
@@ -97,7 +97,11 @@ def create_contact(actor, space, values):
     fields = _clean({"channels": ["email"], **values})
     if person is not None and not fields.get("name"):
         fields["name"] = person.display_name or person.get_full_name() or person.username
-    contact = TechnicianContact.objects.create(makerspace=space, kind=kind, person=person, **fields)
+    try:
+        with transaction.atomic():  # fix839: the (makerspace, person) unique constraint decides a concurrent create
+            contact = TechnicianContact.objects.create(makerspace=space, kind=kind, person=person, **fields)
+    except IntegrityError:
+        raise ValidationError({"person_id": gettext("This person already has a technician entry.")}) from None
     if "coverage" in values:
         _coverage(space, actor, contact, values["coverage"])
     audit.record(actor, "technician.created", makerspace=space, target=contact,
@@ -144,10 +148,14 @@ def withdraw_consent(actor, contact, channel):
     field = {"telegram": "telegram_opted_in_at", "whatsapp": "whatsapp_opted_in_at", "sms": "sms_opted_in_at"}
     if channel not in field:
         raise ValidationError({"channel": gettext("Withdraw Telegram, WhatsApp or SMS.")})
+    from apps.maintenance.models import TechnicianContact
+    contact = TechnicianContact.objects.select_for_update().get(pk=contact.pk)  # fix839: lock + fresh read
+    touched = [field[channel]]
     setattr(contact, field[channel], None)
     if channel == "telegram":
         contact.telegram_chat_id = ""
-    contact.save()
+        touched.append("telegram_chat_id")
+    contact.save(update_fields=[*touched, "updated_at"])
     audit.record(actor, "technician.consent_withdrawn", makerspace=contact.makerspace, target=contact,
                  meta={"contact_id": contact.pk, "channel": channel})
     return contact

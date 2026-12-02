@@ -3,6 +3,7 @@
 from decimal import Decimal
 
 from apps.operations.org_report_aggregate import _group_sum
+from apps.operations.report_money import quantize_report_money
 
 
 def _sum_groups(rows_by_space, keys, fields, limit):
@@ -30,7 +31,8 @@ def combine_membership_revenue(rows_by_space, *, limit):
         "recurring_members", "mrr", "arr", "churned_members", "reactivated_members"), limit)
     for row in rows:
         denominator = row["recurring_members"]
-        row["arpu"] = (row["mrr"] / denominator if denominator else Decimal(0)).quantize(Decimal("0.01"))
+        row["arpu"] = quantize_report_money(
+            row["mrr"] / denominator if denominator else Decimal(0), row["currency"])
     return rows
 
 

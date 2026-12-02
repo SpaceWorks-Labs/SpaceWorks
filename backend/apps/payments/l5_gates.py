@@ -5,7 +5,6 @@ from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import NotFound
 
-from apps.accounts import rbac
 from apps.makerspaces.platform import feature_enabled
 from apps.makerspaces.servability import servable_queryset
 
@@ -17,20 +16,25 @@ def require_capability(space, key):
 
 
 def action_space(request, makerspace_id, action, feature=None):
-    """The servable space when the actor holds `action` there (404 otherwise)."""
-    space = get_object_or_404(rbac.scope_by_action(request.user, action, servable_queryset(), field="pk"),
-                              pk=makerspace_id)
+    """The servable space when the actor holds `action` there (403 for local staff without it, 404 for outsiders)."""
+    from apps.admin_api.permissions import gate_local_action
+    # 593: local staff without the action get 403; no standing and missing spaces keep 404.
+    space = gate_local_action(
+        request.user, action, servable_queryset(), field="pk", pk=makerspace_id,
+        before=(lambda sid: require_capability(get_object_or_404(servable_queryset(), pk=sid), feature))
+        if feature else None)
     return require_capability(space, feature) if feature else space
 
 
 def finance_space(request, makerspace_id, feature="finance.ledger"):
-    """The servable space plus the actor's finance view; 404 without any finance area."""
+    """The servable space plus the actor's finance view; no finance area is 403 with standing, else 404 (593(1))."""
+    from apps.admin_api.permissions import deny_local
     from apps.payments.finance_scope import finance_view
 
     space = get_object_or_404(servable_queryset(), pk=makerspace_id)
     view = finance_view(request.user, space.pk)
     if not view.any:
-        raise NotFound()
+        deny_local(request.user, space.pk, before=(lambda _pk: require_capability(space, feature)) if feature else None)
     if feature:
         require_capability(space, feature)
     return space, view

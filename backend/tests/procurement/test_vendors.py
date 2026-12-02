@@ -47,7 +47,7 @@ def test_vendors_are_tenant_scoped_and_staff_only():
     assert authenticated_client(manager).get(f"/api/v1/procurement/makerspace/{other.pk}/vendors").status_code == 404
     member = make_user("vendors-scope-member", access_status="active")
     response = authenticated_client(member).get(f"/api/v1/procurement/makerspace/{space.pk}/vendors")
-    assert response.status_code in (403, 404)
+    assert response.status_code == 404  # decisions 733/1145: no staff standing
 
 
 def test_warranty_links_a_vendor_of_the_same_space_only():

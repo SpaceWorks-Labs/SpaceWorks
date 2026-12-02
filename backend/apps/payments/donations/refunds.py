@@ -10,6 +10,7 @@ from django.utils.translation import gettext
 from django.db import transaction
 
 from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed
+from .gates import DONATIONS, SPONSORS, require_fundraising_locked
 
 CASE_ONLY_SUBJECTS = ("donation", "sponsorship")
 
@@ -26,6 +27,8 @@ def open_return_case(payment, *, actor, reason=""):
     from apps.payments.refund_policy import refundable_balance
     from apps.payments.services_refund_cases import _active, _lock_payment, _notify, record_case
 
+    require_fundraising_locked(payment.makerspace_id,
+                               SPONSORS if payment.subject_type == "sponsorship" else DONATIONS)
     locked = _lock_payment(payment.pk)
     if locked.subject_type not in CASE_ONLY_SUBJECTS:
         raise RefundNotAllowed(gettext("Not a gift or sponsor payment."), "refund_request_not_allowed")

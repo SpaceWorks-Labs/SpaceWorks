@@ -85,9 +85,12 @@ def test_bundle_parts_need_the_switch_and_a_kit():
     space = shop_space("cat-g")
     sm = manager(space)
     _part, variant = product(space, sm, name="Board")
-    with pytest.raises(ShopRefused):
+    from apps.makerspaces.guards import SurfaceOff
+
+    with pytest.raises(SurfaceOff) as off:  # 656: a switched-off shop.* feature is the shared 404 feature_disabled
         save_product(space, {"kind": "kit", "name": "Kit", "bundle_mode": True, "price": 5,
                              "components": [{"variant_id": variant.pk, "quantity": 2}]}, actor=sm)
+    assert (off.value.status_code, str(off.value.detail["code"])) == (404, "feature_disabled")
     switch(space, "shop.bundles")
     kit = save_product(space, {"kind": "kit", "name": "Kit", "bundle_mode": True, "price": 5,
                                "components": [{"variant_id": variant.pk, "quantity": 2}]}, actor=sm)

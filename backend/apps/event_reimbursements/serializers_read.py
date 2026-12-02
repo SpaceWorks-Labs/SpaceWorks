@@ -210,6 +210,7 @@ class RequestPage(s.Serializer):
     next = s.URLField(allow_null=True)
     previous = s.URLField(allow_null=True)
     results = RequestDetail(many=True)
+    state_counts = s.DictField(child=s.IntegerField(), help_text="Rows per state before the state filter.")
 
 
 class FinanceRequestPage(RequestPage):
@@ -221,3 +222,4 @@ class ClaimPage(s.Serializer):
     next = s.URLField(allow_null=True)
     previous = s.URLField(allow_null=True)
     results = ClaimSummary(many=True)
+    state_counts = s.DictField(child=s.IntegerField(), help_text="Rows per state before the state filter.")

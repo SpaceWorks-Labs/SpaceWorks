@@ -54,6 +54,7 @@ TASK_SOURCES = {
     A + "accounts.tasks.purge_auth_challenges_task": platform(_SECURITY),
     A + "accounts.tasks.purge_deleted_accounts_task": platform("account deletion is a legal obligation"),
     A + "accounts.tasks_login_security.purge_login_security_task": platform(_SECURITY),
+    A + "accounts.tasks_security_alerts.recover_security_alerts_task": platform(_SECURITY),
     A + "apiclients.tasks.flush_api_client_usage_task": platform("API client metering"),
     A + "accounts.tasks_channel_usage.flush_channel_usage_task": platform("channel analytics metering"),
     A + "audit.tasks.run_audit_attestation_task": platform("append-only audit integrity"),

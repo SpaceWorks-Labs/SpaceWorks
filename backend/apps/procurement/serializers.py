@@ -1,6 +1,8 @@
+from django.db.models import Q
 from django.utils.translation import gettext
 from rest_framework import serializers
 
+from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.machines.models import MachineType
 from apps.procurement.models import ToBuyItem, ToBuyReceipt
 
@@ -130,6 +132,17 @@ class ToBuyItemSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Fail closed: with no makerspace in context nothing is selectable. A foreign or missing id
+        # answers the same 404 (decision 733/1085), not a field-keyed 400.
+        view = self.context.get("view")
+        space_id = getattr(view, "kwargs", {}).get("makerspace_id") or getattr(self.instance, "makerspace_id", None)
+        queryset = MachineType.objects.none() if space_id is None else MachineType.objects.filter(
+            Q(makerspace_id=space_id) | Q(makerspace__isnull=True))
+        self.fields["machine_type"] = ConcealedPrimaryKeyRelatedField(
+            queryset=queryset, required=False, allow_null=True)
+
     def validate_name(self, value):
         value = value.strip()
         if not value:
@@ -152,10 +165,10 @@ class ToBuyItemSerializer(serializers.ModelSerializer):
 
 class MoveToInventoryRequestSerializer(serializers.Serializer):
     mode = serializers.ChoiceField(choices=["create", "topup"])
-    product_id = serializers.IntegerField(required=False, allow_null=True)
+    product_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     quantity = serializers.IntegerField(min_value=1)
-    box = serializers.IntegerField(required=False, allow_null=True)
-    category = serializers.IntegerField(required=False, allow_null=True)
+    box = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+    category = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     tracking_mode = serializers.ChoiceField(
         choices=["quantity", "individual"],
         required=False,
@@ -169,7 +182,7 @@ class MoveToInventoryRequestSerializer(serializers.Serializer):
     show_public_count = serializers.BooleanField(default=False)
     public_self_checkout_enabled = serializers.BooleanField(default=False)
     name = serializers.CharField(required=False, allow_blank=True, max_length=200)
-    description = serializers.CharField(required=False, allow_blank=True, default="")
+    description = serializers.CharField(required=False, allow_blank=True, default="", max_length=10000)
 
     def validate(self, attrs):
         mode = attrs.get("mode")
@@ -184,7 +197,7 @@ class MoveToInventoryRequestSerializer(serializers.Serializer):
 
 class MoveToPrintingRequestSerializer(serializers.Serializer):
     target = serializers.ChoiceField(choices=["spool", "printer"])
-    printer = serializers.IntegerField(required=False, allow_null=True)
+    printer = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     material = serializers.CharField(required=False, allow_blank=True, max_length=100)
     color = serializers.CharField(required=False, allow_blank=True, max_length=100)
     brand = serializers.CharField(required=False, allow_blank=True, max_length=100)
@@ -207,10 +220,12 @@ class MoveToPrintingRequestSerializer(serializers.Serializer):
         choices=["active", "maintenance", "offline"],
         required=False,
     )
-    notes = serializers.CharField(required=False, allow_blank=True)
+    notes = serializers.CharField(required=False, allow_blank=True, max_length=2000)
 
 
 class ToBuyReceiptPresignSerializer(serializers.Serializer):
+    """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
+    size = serializers.IntegerField(required=False, min_value=1)
     filename = serializers.CharField(allow_blank=False, max_length=255)
     content_type = serializers.CharField(allow_blank=False, max_length=100)
 

@@ -64,6 +64,9 @@ class PaymentReconciliationSerializer(serializers.ModelSerializer):
     refunds = RefundSerializer(many=True, read_only=True)
     settlement = serializers.SerializerMethodField()
     ledger_flags = serializers.SerializerMethodField()
+    # DEEP-UX-3: who owes it, so a staff ledger row names its payer and links to their member 360.
+    member_id = serializers.IntegerField(read_only=True, allow_null=True)
+    member_name = serializers.SerializerMethodField()
 
     class Meta:
         model = Payment
@@ -72,6 +75,7 @@ class PaymentReconciliationSerializer(serializers.ModelSerializer):
             "subject_type",
             "subject_id",
             "subject_label",
+            "member_id", "member_name",
             "status",
             "due_at", "due_date", "due_state",
             "amount",
@@ -84,6 +88,10 @@ class PaymentReconciliationSerializer(serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = fields
+
+    def get_member_name(self, payment) -> str:
+        member = payment.member
+        return (member.display_name or member.username) if member else ""
 
     @extend_schema_field(LedgerFlagsSerializer())
     def get_ledger_flags(self, payment):
@@ -131,7 +139,7 @@ class PaymentListFilterSerializer(serializers.Serializer):
 
 class PaymentBulkActionSerializer(serializers.Serializer):
     ids = serializers.ListField(
-        child=serializers.IntegerField(min_value=1), allow_empty=False
+        child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), allow_empty=False, max_length=1000
     )
 
     def validate_ids(self, value):

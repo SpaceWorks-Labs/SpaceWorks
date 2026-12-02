@@ -42,7 +42,8 @@ def date_range_from_dates(start, end, *, makerspace=None):
             end_dt = timezone.make_aware(datetime.combine(end + timedelta(days=1), time.min)) if end else None
     except (OverflowError, ValueError) as exc:
         raise ValidationError({"end" if end else "start": gettext("Date range exceeds the supported calendar.")}) from exc
-    return CalendarDateRange((start_dt, end_dt)) if start_dt or end_dt else None
+    labels = (start, None if end is None else end + timedelta(days=1))  # the dates asked for, end exclusive
+    return CalendarDateRange((start_dt, end_dt), labels) if start_dt or end_dt else None
 
 
 def _date_param(request, name):
@@ -73,6 +74,13 @@ def _makerspace_for_inventory_view(user, makerspace_id):
     queryset = rbac.scope_by_action(
         user, rbac.Action.VIEW_INVENTORY, Makerspace.objects.all(), field="id"
     )
+    return refuse_handout_only(user, get_object_or_404(queryset, pk=makerspace_id))
+
+
+def _makerspace_for_action_or_local_staff(user, makerspace_id, action):
+    """593: resolve through ``action`` plus local staff standing, so a staff member who lacks the action
+    gets the caller's explicit 403 ``permission_denied``; an actor with no standing still gets 404."""
+    queryset = rbac.scope_by_action_or_local_staff(user, action, Makerspace.objects.all(), field="id")
     return refuse_handout_only(user, get_object_or_404(queryset, pk=makerspace_id))
 
 
@@ -117,7 +125,12 @@ def _makerspace_for_report_view(user, makerspace_id, report_key, subject_kind=No
         adapter = SUBJECTS.get(subject_kind)
         if adapter and adapter.grantee_gate and report_key in adapter.report_keys and adapter.grantee_gate(user, makerspace_id):
             queryset = queryset | spaces.filter(pk=makerspace_id)  # decision 248 / EB1: a per-resource grantee
-    return refuse_handout_only(user, get_object_or_404(queryset.distinct(), pk=makerspace_id))
+    space = queryset.distinct().filter(pk=makerspace_id).first()
+    if space is None:
+        # 593: staff standing with neither inventory nor the report's action is 403; no standing is 404.
+        from apps.admin_api.permissions import deny_local
+        deny_local(user, makerspace_id)
+    return refuse_handout_only(user, space)
 
 
 def _makerspace_for_catalog(user, makerspace_id):
@@ -129,7 +142,12 @@ def _makerspace_for_catalog(user, makerspace_id):
         queryset = queryset | rbac.scope_by_action(
             user, action, Makerspace.objects.all(), field="id"
         )
-    return refuse_handout_only(user, get_object_or_404(queryset.distinct(), pk=makerspace_id))
+    space = queryset.distinct().filter(pk=makerspace_id).first()
+    if space is None:
+        # 593: staff standing without any report action is 403; no standing (or no such space) is 404.
+        from apps.admin_api.permissions import deny_local
+        deny_local(user, makerspace_id)
+    return refuse_handout_only(user, space)
 
 
 def _require_superadmin(user):

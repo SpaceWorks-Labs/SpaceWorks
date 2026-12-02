@@ -30,9 +30,17 @@ def returned_quantity(line):
     return line.returns.aggregate(total=Sum("quantity"))["total"] or 0
 
 
-def _share(line, quantity):
+def _share(line, quantity, already=0, pending_amount=Decimal("0")):
+    """The money owed for `quantity` more units of `line`.
+
+    Each unit is rounded DOWN, so the last unit takes whatever is left of the line (flow audit
+    FLOW-MONEY): a line returned in instalments used to leave its rounding pennies unrefunded forever.
+    """
     each = quantize_money(Decimal(line.line_total) / Decimal(line.quantity), line.order.currency, rounding=ROUND_DOWN)
-    return line.line_total if quantity == line.quantity else each * quantity
+    if already + quantity == line.quantity:
+        taken = line.returns.aggregate(total=Sum("amount"))["total"] or Decimal("0")
+        return Decimal(line.line_total) - Decimal(taken) - pending_amount
+    return each * quantity
 
 
 @transaction.atomic
@@ -52,7 +60,7 @@ def record_return(order, *, actor, rows, reason=""):
     lines = {line.pk: line for line in order.lines.select_related("variant__product")}
     bundles = bool((order.pricing_snapshot or {}).get("bundles"))
     payment = order_payment(order)
-    made, owed, pending = [], Decimal("0"), {}
+    made, owed, pending, pending_amounts = [], Decimal("0"), {}, {}
     for row in rows or ():
         line, quantity = lines.get(int(row.get("line_id", 0))), int(row.get("quantity") or 0)
         disposition = row.get("disposition") or ShopOrderReturn.Disposition.RESTOCK
@@ -67,7 +75,8 @@ def record_return(order, *, actor, rows, reason=""):
         return_shop_stock(order, shop_stock_units(line.variant, quantity, bundles=bundles), actor=actor,
                           write_off=disposition == ShopOrderReturn.Disposition.WRITE_OFF,
                           reason=(reason or "Returned")[:200])
-        amount = _share(line, quantity)
+        amount = _share(line, quantity, already, pending_amounts.get(line.pk, Decimal("0")))
+        pending_amounts[line.pk] = pending_amounts.get(line.pk, Decimal("0")) + amount
         owed += amount
         made.append(ShopOrderReturn(makerspace=order.makerspace, order=order, line=line, quantity=quantity,
                                     disposition=disposition, amount=amount, reason=(reason or "")[:200],

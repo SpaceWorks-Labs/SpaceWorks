@@ -68,6 +68,7 @@ def warranties_tree(actor, space, *, areas=None, status=None):
     from apps.accounts import rbac
     from apps.machines import access as machine_access
     from apps.makerspaces.folded_capabilities import WARRANTY_KEYS, require_any_capability
+    from apps.makerspaces.local_time import to_local
     from apps.warranty.views_report import _asset_hosts, _host_warranty, _machine_hosts
     from apps.warranty.status import STATUS_EXPIRED, STATUS_EXPIRING_SOON, warranty_status
 
@@ -75,7 +76,7 @@ def warranties_tree(actor, space, *, areas=None, status=None):
     if not (rbac.can(actor, rbac.Action.EDIT_INVENTORY, space.pk)
             or machine_access.can_see_machines(actor, space.pk)):
         raise PermissionDenied()
-    today = timezone.localdate()
+    today = to_local(space, timezone.now()).date()
     filters = {"status": status} if status else {}
     tree = GroupTree()
 

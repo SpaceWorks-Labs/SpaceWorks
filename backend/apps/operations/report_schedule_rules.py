@@ -6,6 +6,8 @@ from decimal import Decimal, InvalidOperation
 import operator
 
 from rest_framework import serializers
+
+from apps.core.input_bounds import MaxItemsValidator
 from drf_spectacular.utils import extend_schema_field
 
 from apps.accounts import rbac
@@ -44,6 +46,13 @@ class ReportConditionSerializer(serializers.Serializer):
 @extend_schema_field(ReportConditionSerializer)
 class ReportConditionField(serializers.DictField):
     """Keep JSON values intact until report-specific validation, with a typed schema."""
+
+    default_validators = [MaxItemsValidator(50)]
+
+    def __init__(self, **kwargs):
+        # The bare DictField child accepts anything unbounded; keep the values JSON-intact but size-bounded.
+        kwargs.setdefault("child", serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]))
+        super().__init__(**kwargs)
 
 
 def validate_condition(value, definition):

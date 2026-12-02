@@ -23,7 +23,9 @@ from apps.procurement.serializers import (
     ToBuyReceiptUploadResponseSerializer,
     ToBuyReceiptUrlSerializer,
 )
-from apps.procurement.views_common import PROCUREMENT_ERROR_RESPONSES, require_item_switch
+from apps.procurement.views_common import (
+    PROCUREMENT_ERROR_RESPONSES, refuse_without_stream, require_item_switch,
+)
 
 UPLOAD_ERRORS = {
     **PROCUREMENT_ERROR_RESPONSES,
@@ -33,6 +35,7 @@ UPLOAD_ERRORS = {
 
 
 def resolve_item(user, pk):
+    refuse_without_stream(user, pk)
     makerspace_id = ToBuyItem.objects.filter(pk=pk).values_list(
         "makerspace_id", flat=True
     ).first()
@@ -185,7 +188,7 @@ class ToBuyReceiptUrlView(APIView):
 class ToBuyReceiptDeleteView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(
+    @extend_schema(request=None,
         summary="Delete a procurement receipt",
         responses={204: None, **PROCUREMENT_ERROR_RESPONSES},
     )

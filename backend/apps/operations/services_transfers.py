@@ -9,7 +9,9 @@ from apps.boxes.models import Box
 from apps.inventory import availability
 from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
 from apps.makerspaces import limits
+from apps.makerspaces.guards import require_module
 from apps.makerspaces.models import Makerspace
+from apps.operations.exceptions import OperationsInvalidTransition
 from apps.operations.models import InventoryAdjustment, StockTransfer, StockTransferLine
 from apps.operations.services_shared import _container
 from apps.operations.services_transfer_splits import move_quantity_stock
@@ -29,6 +31,9 @@ def apply_stock_transfer(actor, makerspace, data):
         if {makerspace.pk, destination_makerspace_id} - locked_spaces.keys():
             raise NotFound()
         makerspace = locked_spaces[makerspace.pk]
+        # Both endpoints are locked: no credit into a disabled destination module.
+        for space in spaces:
+            require_module(space, "stock_transfers")
         from apps.managed_hosting.extra_quotas import check_extra_quota_locked
         check_extra_quota_locked(makerspace, "stock_transfers_monthly")  # decision 328a: refuses only a NEW transfer
         is_cross = destination_makerspace_id != makerspace.id
@@ -87,6 +92,21 @@ def _line_target(queryset, field, pk, makerspace):
         raise ValidationError({field: gettext("Select an item in this makerspace.")}) from None
 
 
+_LOAN_OWNED = (InventoryAsset.Status.ISSUED, InventoryAsset.Status.RESERVED)
+
+
+def _refuse_loan_owned_status(asset, to_status):
+    """A transfer relocates stock; leaving or entering issued/reserved belongs to the loan workflows (evidence, scans,
+    request state), so a transfer line may not do it."""
+    if InventoryAsset.Status.RETIRED in (asset.status, to_status):
+        return  # no bucket backs retired: the availability module refuses it with its own 400
+    if asset.status in _LOAN_OWNED or to_status in _LOAN_OWNED:
+        raise OperationsInvalidTransition({
+            "code": "asset_status_owned_by_loans",
+            "detail": gettext("An issued or reserved unit changes status through its loan, not through a transfer."),
+        })
+
+
 def _apply_intra_makerspace_line(actor, transfer, makerspace, source, destination, line_data):
     """Relocate a product/asset between containers within one makerspace."""
     product = None
@@ -105,6 +125,7 @@ def _apply_intra_makerspace_line(actor, transfer, makerspace, source, destinatio
             raise ValidationError({"from_status": gettext("Asset is not currently in this status.")})
         to_status = line_data.get("to_status") or ""
         if to_status and to_status != asset.status:
+            _refuse_loan_owned_status(asset, to_status)
             try:
                 availability.move_asset_status(asset, to_status)
             except availability.InsufficientStock as exc:

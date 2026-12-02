@@ -13,12 +13,14 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts import rbac
 from apps.admin_api.list_options import StaffListPagination
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.servability import servable_queryset
 from apps.payments import area_queue, offline_claims, pay_links
 from apps.payments.l5_gates import require_capability
+from apps.payments.list_person_filter import PERSON_FILTER_PARAMETERS, narrow_by_person
 from apps.payments.models import ManualSettlement, Payment, PaymentClaim
 from apps.payments.payment_rows_l5 import staff_row_context
 from apps.payments.reconciliation import with_refunds
@@ -32,10 +34,9 @@ ERRORS = {code: OpenApiResponse(ErrorSerializer) for code in (400, 401, 403, 404
 
 class AreaQueueRowSerializer(PaymentReconciliationSerializer):
     area = serializers.SerializerMethodField()
-    member_id = serializers.IntegerField(read_only=True, allow_null=True)
 
     class Meta(PaymentReconciliationSerializer.Meta):
-        fields = (*PaymentReconciliationSerializer.Meta.fields, "area", "member_id")
+        fields = (*PaymentReconciliationSerializer.Meta.fields, "area")
         read_only_fields = fields
 
     def get_area(self, payment) -> str:
@@ -57,7 +58,7 @@ class AreaQueueSummarySerializer(serializers.Serializer):
 def _space(request, makerspace_id):
     space = get_object_or_404(servable_queryset(), pk=makerspace_id)
     if area_queue.owned_subject_types(request.user, space.pk) == []:
-        raise NotFound()  # owns no charge type here: the queue does not exist for this actor
+        deny_local(request.user, space.pk)  # owns no charge type: 403 with staff standing, 404 for a stranger (593/733)
     return space
 
 
@@ -81,6 +82,7 @@ class AreaQueueListView(APIView):
                              description="Default: due_at (soonest due first, undated last)."),
             OpenApiParameter("subject_type", OpenApiTypes.STR, enum=Payment.SubjectType.values),
             OpenApiParameter("due_state", OpenApiTypes.STR, enum=["overdue", "due_today", "upcoming"]),
+            *PERSON_FILTER_PARAMETERS,
         ],
         responses={200: AreaQueueRowSerializer(many=True), **ERRORS},
     )
@@ -94,6 +96,8 @@ class AreaQueueListView(APIView):
         rows = area_queue.area_payments(
             request.user, space.pk, area=area, status=None if wanted == "all" else wanted,
             subject_type=params.get("subject_type") if params.get("subject_type") in Payment.SubjectType.values else None)
+        rows = narrow_by_person(
+            rows, params, include_email=rbac.can(request.user, rbac.Action.MANAGE_MEMBERS, space.pk)).select_related("member")  # DEEP-UX-3: the payer column
         if params.get("due_state") in ("overdue", "due_today", "upcoming"):
             rows = filter_due(rows, space, params["due_state"])
         pager = StaffListPagination()

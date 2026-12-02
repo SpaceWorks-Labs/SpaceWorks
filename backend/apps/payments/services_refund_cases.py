@@ -134,6 +134,12 @@ def mark_approval_failed(cases, refund, *, actor):
         _notify(case, "refund_approval_failed")
 
 
+def notify_approved(cases):
+    """The provider accepted the refund for these locked cases: tell each payer once (decision 623)."""
+    for case in cases:
+        _notify(case, "refund_request_approved")
+
+
 def void_exhausted_cases(locked, *, actor, reason="balance_exhausted"):
     """Close active cases once nothing is left to refund on the charge (R7).
 

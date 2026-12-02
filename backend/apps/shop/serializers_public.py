@@ -96,7 +96,7 @@ class ShopQuoteSerializer(serializers.Serializer):
 class ShopOrderCreateSerializer(ShopQuoteRequestSerializer):
     quote_digest = serializers.CharField(required=False, allow_blank=True, max_length=64)
     pickup_at = serializers.ChoiceField(choices=("space", "event"), required=False, default="space")
-    pickup_event_id = serializers.IntegerField(required=False, allow_null=True)
+    pickup_event_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     guest_name = serializers.CharField(required=False, allow_blank=True, max_length=200)
     guest_email = serializers.EmailField(required=False, allow_blank=True, max_length=254)
     email_code = serializers.CharField(required=False, allow_blank=True, max_length=12)
@@ -171,3 +171,7 @@ class ShopOrderPlacedSerializer(serializers.Serializer):
     order = ShopBuyerOrderSerializer()
     checkout_url = serializers.CharField(allow_blank=True)
     status_token = serializers.CharField(allow_blank=True)
+
+
+class ShopCheckoutRestartSerializer(serializers.Serializer):
+    checkout_url = serializers.CharField()

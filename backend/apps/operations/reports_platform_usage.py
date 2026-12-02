@@ -21,6 +21,7 @@ from apps.makerspaces.servability import servable_queryset
 from apps.machines import role_scope
 from apps.machines.models import MachineServiceRequest, MachineUsageEntry
 from apps.operations.platform_scope import platform_analytics_spaces, require_platform_context
+from apps.operations.report_date_ranges import range_days
 from apps.operations.report_types import ReportNotFound, ReportResult
 from apps.operations.reports_common import apply_range, limited
 from apps.operations.reports_finance_sources import finance_sources
@@ -127,10 +128,11 @@ def build_platform_usage(makerspace_id=None, *, platform_context=None, limit=Non
     if not module_available("mobile"):
         activity = activity.none()
     if date_range:
-        if date_range[0]:
-            activity = activity.filter(local_day__gte=date_range[0].date())
-        if date_range[1]:
-            activity = activity.filter(local_day__lt=date_range[1].date())
+        first_day, end_day = range_days(date_range)
+        if first_day:
+            activity = activity.filter(local_day__gte=first_day)
+        if end_day:
+            activity = activity.filter(local_day__lt=end_day)
     # Deduplicate grants across visible tenants and unselected (NULL) requests.
     # Assign the daily count to its first visible tenant, falling back to NULL for
     # deployment-only activity; no identifier leaves this private calculation.
@@ -144,10 +146,11 @@ def build_platform_usage(makerspace_id=None, *, platform_context=None, limit=Non
     # its first visible space (else NULL) so a person in several spaces is not counted per space.
     web = WebSessionActivityDay.objects.filter(Q(makerspace_id__in=[s.pk for s in spaces]) | Q(makerspace__isnull=True))
     if date_range:
-        if date_range[0]:
-            web = web.filter(local_day__gte=date_range[0].date())
-        if date_range[1]:
-            web = web.filter(local_day__lt=date_range[1].date())
+        first_day, end_day = range_days(date_range)
+        if first_day:
+            web = web.filter(local_day__gte=first_day)
+        if end_day:
+            web = web.filter(local_day__lt=end_day)
     sessions = {}
     for row in web.order_by("local_day", "makerspace_id").values("local_day", "session_hash", "makerspace_id").iterator():
         sessions.setdefault((row["local_day"], row["session_hash"]), row["makerspace_id"])

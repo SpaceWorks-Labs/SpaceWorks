@@ -58,7 +58,8 @@ def test_interrupted_event_pickup_moves_once_through_the_authorized_desk(monkeyp
     assert client(seller).post(path).status_code == 409  # the event is still on: nothing to move
     cancel(event, actor=actor, notify=False)
     assert client(shop_manager(shop_space("move-event-foreign"))).post(path).status_code == 404
-    assert client(staff(space, "inventory_manager")).post(path).status_code == 404
+    # Local standing without the sell action is a plain 403 (593); only the foreign space's staff is concealed.
+    assert client(staff(space, "inventory_manager")).post(path).status_code == 403
     assert client(buyer).post(path).status_code in (403, 404)
     assert not _records(space, order).exists()
     attempts = _observe(monkeypatch)

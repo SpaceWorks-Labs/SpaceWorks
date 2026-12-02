@@ -1,11 +1,12 @@
 """Typed shape of the "Waiting on me" counters (decision 242)."""
 
 from rest_framework import serializers
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class AttentionLinkSerializer(serializers.Serializer):
-    tab = serializers.CharField(help_text="Console tab key the client resolves with its own tab-path helper.")
-    filters = serializers.DictField(child=serializers.CharField())
+    tab = serializers.CharField(help_text="Console tab key the client resolves with its own tab-path helper.", max_length=64)
+    filters = serializers.DictField(child=serializers.CharField(), validators=[MaxItemsValidator(50)])
 
 
 class AttentionItemSerializer(serializers.Serializer):

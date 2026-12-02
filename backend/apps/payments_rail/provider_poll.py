@@ -26,6 +26,31 @@ def _get(value, key):
     return value.get(key) if isinstance(value, dict) else getattr(value, key, None)
 
 
+def _status(value, key, allowed):
+    status = _get(value, key)
+    if not isinstance(status, str) or status not in allowed:
+        raise ValueError("Invalid provider status")
+    return status
+
+
+def _capture(value, capture_id, amount_key, method_label=""):
+    amount, currency = _get(value, amount_key), _get(value, "currency")
+    if (not isinstance(capture_id, str) or not capture_id.strip()
+            or type(amount) is not int or amount < 0
+            or not isinstance(currency, str) or len(currency) != 3 or not currency.isascii()
+            or not currency.isalpha()):
+        raise ValueError("Invalid provider capture")
+    return PolledCapture(True, capture_id, amount, currency, method_label)
+
+
+def _refund_status(row):
+    status = _get(row, "status")
+    if not isinstance(status, str):  # a missing/garbled status is "cannot say", never a money outcome
+        raise ValueError("Invalid provider status")
+    # An unrecognised string is "still pending": it must never read as money returned.
+    return {"succeeded": "succeeded", "failed": "failed", "canceled": "failed"}.get(status, "pending")
+
+
 def poll_checkout(payment, source):
     try:
         if payment.provider == payment.Provider.RAZORPAY:
@@ -44,19 +69,18 @@ def _stripe_checkout(payment, source):
                    if source.provider == "connect" and source.connected_account_id else None)
         session = stripe_client.build_client(source).v1.checkout.sessions.retrieve(
             payment.stripe_checkout_session_id, **({"options": options} if options else {}))
-        if _get(session, "payment_status") != "paid":
+        if _status(session, "payment_status", {"paid", "unpaid", "no_payment_required"}) != "paid":
             # A completed session whose debit is still processing already has its intent;
             # the poll's abandonment keeps it so a late success still matches (PAY-REVIEW).
             intent = _get(session, "payment_intent")
             return PolledCapture(False, intent if isinstance(intent, str) else "")
-        return PolledCapture(True, _get(session, "payment_intent") or "", int(_get(session, "amount_total") or 0),
-                             str(_get(session, "currency") or ""))
+        return _capture(session, _get(session, "payment_intent"), "amount_total")
     if payment.stripe_payment_intent_id:
         intent = stripe_client.retrieve_payment_intent(source, payment.stripe_payment_intent_id)
-        if _get(intent, "status") != "succeeded":
+        if _status(intent, "status", {"succeeded", "canceled", "processing", "requires_action",
+                                     "requires_capture", "requires_confirmation", "requires_payment_method"}) != "succeeded":
             return PolledCapture(False)
-        return PolledCapture(True, payment.stripe_payment_intent_id, int(_get(intent, "amount_received") or 0),
-                             str(_get(intent, "currency") or ""), stripe_label(intent))
+        return _capture(intent, payment.stripe_payment_intent_id, "amount_received", stripe_label(intent))
     return None
 
 
@@ -101,10 +125,19 @@ def find_refund(refund, source):
         listing = stripe_client.build_client(source).v1.refunds.list(
             params={"payment_intent": payment.stripe_payment_intent_id, "limit": 100},
             **({"options": options} if options else {}))
-        for row in _get(listing, "data") or []:
-            if str((_get(row, "metadata") or {}).get("refund_id", "")) == wanted and _get(row, "id"):
-                return _get(row, "id"), {"succeeded": "succeeded", "failed": "failed", "canceled": "failed"}.get(
-                    _get(row, "status") or "", "pending")
+        rows = _get(listing, "data")
+        if not isinstance(rows, list):
+            raise ValueError("Invalid provider refund listing")
+        found = None
+        for row in rows:
+            metadata, refund_id = _get(row, "metadata"), _get(row, "id")
+            if (not callable(getattr(metadata, "get", None))
+                    or not isinstance(refund_id, str) or not refund_id.strip()):
+                continue  # a foreign or id-less row can never be ours
+            if str(metadata.get("refund_id", "")) == wanted:
+                found = refund_id, _refund_status(row)
+        if found is not None:
+            return found
         return None
     except Exception:  # noqa: BLE001 - provider I/O is best effort by contract
         logger.info("gateway_poll_refund_lookup_failed", extra={"refund_id": refund.pk})
@@ -123,8 +156,7 @@ def poll_refund(refund, source):
                    if source.provider == "connect" and source.connected_account_id else None)
         row = stripe_client.build_client(source).v1.refunds.retrieve(
             refund.external_refund_id, **({"options": options} if options else {}))
-        return {"succeeded": "succeeded", "failed": "failed", "canceled": "failed"}.get(
-            _get(row, "status") or "", "pending")
+        return _refund_status(row)
     except Exception:  # noqa: BLE001 - provider I/O is best effort by contract
         logger.info("gateway_poll_refund_failed", extra={"refund_id": refund.pk})
         return None

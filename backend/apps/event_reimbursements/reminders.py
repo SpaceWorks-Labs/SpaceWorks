@@ -6,6 +6,7 @@ from .award_models import GrantAward
 from .claim_models import ReimbursementClaim
 from .notices import enqueue_locked
 from .decision_summary import utc
+from apps.integrations.notification_money_timing import offsets as reminder_offsets
 
 
 def undiscovered(rows, *, space, award):
@@ -18,7 +19,16 @@ def undiscovered(rows, *, space, award):
     scheduled = ReminderSchedule.objects.filter(makerspace=space,
         source="event_reimbursements.award_accept" if award else "event_reimbursements.claim_due")
     scheduled = scheduled.filter(subject__startswith=prefix) if award else scheduled.filter(subject=prefix)
-    return rows.annotate(already_scheduled=Exists(scheduled)).filter(already_scheduled=False)
+    from django.db.models import Q
+    configured = reminder_offsets(space, "reimbursement.award_reminder" if award else "reimbursement.claim_reminder")
+    if not configured:
+        return rows.none()
+    missing = Q()
+    for index, offset in enumerate(configured):
+        name = "notice_offset_" + str(index)
+        rows = rows.annotate(**{name: Exists(scheduled.filter(offset_seconds=offset))})
+        missing |= Q(**{name: False})
+    return rows.filter(missing)
 
 
 def award_identity(row):
@@ -33,10 +43,12 @@ def discover_awards(space, now, limit, local_tz):
     rows = GrantAward.objects.filter(request__event__makerspace=space, state="offered", accept_by__gt=now)
     from datetime import timedelta
     from django.db.models import F
-    rows = rows.exclude(request__event__status="cancelled").filter(accept_by__gt=F("offered_at") + timedelta(days=1))
+    rows = rows.exclude(request__event__status="cancelled")
     for row in undiscovered(rows, space=space, award=True).order_by("accept_by", "pk")[:min(limit, 100)]:
-        if row.accept_by.timestamp() - 86400 > row.offered_at.timestamp():
-            yield ReminderSubject(award_identity(row), "award_accept", row.accept_by, (-86400,))
+        offsets = tuple(offset for offset in reminder_offsets(space, "reimbursement.award_reminder")
+                        if row.accept_by.timestamp() + offset > row.offered_at.timestamp())
+        if offsets:
+            yield ReminderSubject(award_identity(row), "award_accept", row.accept_by, offsets)
 
 
 def discover_claims(space, now, limit, local_tz):
@@ -47,9 +59,9 @@ def discover_claims(space, now, limit, local_tz):
             When(state="returned_for_info", then=F("current_decision__decided_at")), default=F("created_at"),
             output_field=DateTimeField())).filter(due__gt=now)
     from datetime import timedelta
-    rows = rows.filter(due__gt=F("activation") + timedelta(days=1))
     for row in undiscovered(rows, space=space, award=False).order_by("due", "pk")[:min(limit, 100)]:
-        offsets = tuple(offset for offset in (-604800, -86400) if row.due.timestamp() + offset > row.activation.timestamp())
+        offsets = tuple(offset for offset in reminder_offsets(space, "reimbursement.claim_reminder")
+                        if row.due.timestamp() + offset > row.activation.timestamp())
         if offsets:
             yield ReminderSubject(claim_identity(row), "claim_due", row.due, offsets)
 
@@ -63,7 +75,7 @@ def resolve(space, schedule, now, *, award):
         if row is None or award_identity(row) != schedule.subject or row.accept_by != schedule.due_at:
             return None
         event, due = row.request.event, row.accept_by
-        offsets = (-86400,)
+        offsets = reminder_offsets(space, "reimbursement.award_reminder")
         activation = row.offered_at
     else:
         row = ReimbursementClaim.objects.filter(pk=int(parts[1]), event__makerspace=space,
@@ -72,7 +84,7 @@ def resolve(space, schedule, now, *, award):
             return None
         event = row.event
         due = row.info_due_at if row.state == "returned_for_info" else row.effective_due_at
-        offsets = (-604800, -86400)
+        offsets = reminder_offsets(space, "reimbursement.claim_reminder")
         activation = row.current_decision.decided_at if row.state == "returned_for_info" else row.created_at
     if event.status == "cancelled" or due != schedule.due_at or now >= due or schedule.offset_seconds not in offsets:
         return None

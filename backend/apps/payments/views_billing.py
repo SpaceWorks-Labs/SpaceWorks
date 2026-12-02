@@ -2,23 +2,23 @@
 
 from django.utils.translation import gettext
 from django.db import transaction
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.servability import servable_queryset
 from apps.payments.models import MakerspaceBillingSettings
 from apps.payments.schemas_billing import BILLING_POLICY_ERROR
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class BillingSettingsSerializer(serializers.ModelSerializer):
-    account_codes = serializers.JSONField(required=False)
+    account_codes = serializers.JSONField(required=False, validators=[MaxItemsValidator(100)])
     reminder_days_before = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=365), max_length=20)
     reminder_days_after = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=365), max_length=20)
     max_reminders = serializers.IntegerField(min_value=0, max_value=20)
@@ -74,9 +74,8 @@ class BillingSettingsView(APIView):
     permission_classes = [IsActiveStaff]
 
     def _space(self, request, makerspace_id):
-        return get_object_or_404(rbac.scope_by_action(
-            request.user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(), field="pk",
-        ), pk=makerspace_id)
+        return gate_local_action(  # 593: local staff without MANAGE_MAKERSPACE get 403
+            request.user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(), field="pk", pk=makerspace_id)
 
     @extend_schema(tags=["Payments"], summary="Read billing, receipt and accounting policy",
                    description="Requires manage_makerspace. No payments module or credentials required; billing.reminders is a separate opt-in.",

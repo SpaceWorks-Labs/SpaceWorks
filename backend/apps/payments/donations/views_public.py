@@ -9,6 +9,8 @@ from decimal import Decimal
 
 from django.db.models import Q, Sum
 from django.utils import timezone
+
+from apps.makerspaces.local_time import to_local
 from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.exceptions import ValidationError
@@ -93,7 +95,7 @@ class DonationPageView(_Read, APIView):
 
         space = public_space(makerspace_slug)
         settings = DonationSettings.for_makerspace(space)
-        today = timezone.localdate()
+        today = to_local(space, timezone.now()).date()
         tax = nonprofit.receipts_available(space, settings, today)
         exemptions = nonprofit.receipt_exemptions(settings, today) if tax else []
         campaigns = [{

@@ -125,6 +125,9 @@ def _create_checkout_safely(payment_id, *, actor=None):
 
 def create_checkout_url(payment_id, *, actor=None):
     """Create and persist a pending payment's Checkout URL exactly once."""
+    from apps.makerspaces.membership_plan_payment_mode import assert_rail_allowed
+    # FEAT-RENEWAL: a plan paid free / in hand only never gets an online page, whatever the caller.
+    assert_rail_allowed(payment_id)
     try:
         return _create_checkout_url_atomic(payment_id, actor=actor)
     except _ConnectAccountCannotCharge as exc:

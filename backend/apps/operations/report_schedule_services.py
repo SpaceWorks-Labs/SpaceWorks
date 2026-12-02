@@ -113,7 +113,8 @@ def _claim(schedule_id, now, force, counts):
             counts["skipped"] += 1
             return None
         if schedule.next_run_at <= now:
-            schedule.next_run_at = advance_next_run(schedule.next_run_at, schedule.cadence, now)
+            schedule.next_run_at = advance_next_run(
+                schedule.next_run_at, schedule.cadence, now, makerspace=schedule.makerspace)
         schedule.last_run_at = now
         schedule.save(update_fields=["next_run_at", "last_run_at", "updated_at"])
     return schedule

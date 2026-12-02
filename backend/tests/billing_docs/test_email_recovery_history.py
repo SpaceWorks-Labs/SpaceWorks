@@ -10,9 +10,10 @@ from apps.integrations.models_contract import NotificationEnvelope
 from apps.integrations.models_suppression import EmailSuppression
 from apps.integrations.notification_tasks import deliver_envelope
 from tests.billing_docs.test_email_recovery import set_switch
+from tests.billing_docs.email_recovery_helpers import access_notices, document_messages, rejected_oserror
 from tests.billing_docs.test_r2_email import assert_mail_owner, document_ledger_snapshot, issue_mail, retry_mail
 
-pytestmark = pytest.mark.django_db
+pytestmark = pytest.mark.django_db(transaction=True)
 
 
 def remove_marker(envelope):
@@ -126,7 +127,8 @@ def test_pre_marker_disabled_history_rechecks_current_source_and_recipient_autho
     queued = lane.enqueued.count(envelope.pk)
     issue_mail(document, "envelope", django_capture_on_commit_callbacks, document_mail)
     deliver_envelope(envelope.pk)
-    assert mailoutbox == [] and document_mail.rendered == []
+    assert document_messages(mailoutbox, document) == [] and document_mail.rendered == []
+    assert len(access_notices(mailoutbox, owner)) == (0 if authority == "stale_source" else 1)
     assert envelope.deliveries.count() == 0
     assert list(EmailLog.objects.filter(event="document_issued").values()) == history
     assert NotificationEnvelope.objects.values().get(pk=envelope.pk) == refused
@@ -146,15 +148,18 @@ def test_pre_marker_disabled_history_rechecks_current_source_and_recipient_autho
     assert [target.channel for target in resolve(envelope)] == ["email"]
     # Restoring standing alone still grants no automatic recovery.
     deliver_envelope(envelope.pk)
-    assert mailoutbox == [] and document_mail.rendered == []
+    assert document_messages(mailoutbox, document) == [] and document_mail.rendered == []
     assert lane.enqueued.count(envelope.pk) == queued
     for _ in range(2):
         assert issue_mail(document, "envelope", django_capture_on_commit_callbacks, document_mail).pk == envelope.pk
         deliver_envelope(envelope.pk)
     assert lane.enqueued.count(envelope.pk) == queued + 1
     assert envelope.deliveries.count() == 1
-    assert len(mailoutbox) == 1 and mailoutbox[0].to == [owner.email]
-    assert mailoutbox[0].attachments == [
+    documents = document_messages(mailoutbox, document)
+    assert len(documents) == 1 and documents[0].to == [owner.email]
+    # Exactly the restrict/deactivate notice and the restore notice, one each, none for a stale source.
+    assert len(access_notices(mailoutbox, owner)) == (0 if authority == "stale_source" else 2)
+    assert documents[0].attachments == [
         (f"{document.number}.pdf", b"%PDF-1.7\nprivate-payer-document-1", "application/pdf")]
     assert document_mail.rendered == [document.pk]
     assert_mail_owner(document, "envelope", envelope, skipped_direct=1)
@@ -166,7 +171,7 @@ def test_pre_marker_disabled_history_rechecks_current_source_and_recipient_autho
 @pytest.mark.parametrize("suppress_current", [False, True])
 def test_retry_checks_suppression_against_current_verified_payer_mailbox(
         document, document_mail, path, suppress_current, django_capture_on_commit_callbacks, mailoutbox):
-    with patch("django.core.mail.EmailMultiAlternatives.send", side_effect=OSError("SMTP unavailable")):
+    with patch("django.core.mail.EmailMultiAlternatives.send", side_effect=rejected_oserror()):
         envelope = issue_mail(document, path, django_capture_on_commit_callbacks, document_mail)
     history = EmailLog.objects.values().get(event="document_issued", source_id=str(envelope.pk),
                                             recipient_id=document.payment.member_id)

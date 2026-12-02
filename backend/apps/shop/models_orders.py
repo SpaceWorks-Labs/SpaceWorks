@@ -96,6 +96,8 @@ class ShopOrder(ScopedPiiModelMixin, models.Model):
     #: Payments audit 0.12.0 B-10: the client's `Idempotency-Key` for an online order, so a double
     #: submit returns the first order instead of creating a second one (and a second charge).
     idempotency_key = models.CharField(max_length=64, blank=True, default="")
+    #: Immutable buyer intent, separate from the price quote so retries never reprice.
+    request_fingerprint = models.CharField(max_length=64, blank=True, default="", editable=False)
 
     class Meta:
         ordering = ["-created_at", "-pk"]
@@ -114,8 +116,10 @@ class ShopOrder(ScopedPiiModelMixin, models.Model):
 
     def save(self, *args, **kwargs):
         if self.pk:
-            frozen = type(self).objects.filter(pk=self.pk).values_list("pricing_snapshot", "total").first()
-            if frozen and (frozen[0] != self.pricing_snapshot or frozen[1] != self.total):
+            frozen = type(self).objects.filter(pk=self.pk).values_list(
+                "pricing_snapshot", "total", "request_fingerprint").first()
+            if frozen and (frozen[0] != self.pricing_snapshot or frozen[1] != self.total
+                           or frozen[2] != self.request_fingerprint):
                 raise ValidationError(gettext("An order's quote is frozen once placed."))
         return super().save(*args, **kwargs)
 

@@ -4,6 +4,7 @@ from django.utils.translation import gettext
 from rest_framework import serializers
 from apps.payments.money_fields import MoneyField
 
+from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
 
 from .models import Sponsor, SponsorEventLink, SponsorPerk, SponsorshipCharge, SponsorTier
@@ -16,9 +17,32 @@ class TierSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "currency", "created_at")
 
 
-class PerkSerializer(serializers.ModelSerializer):
-    tier = serializers.PrimaryKeyRelatedField(queryset=SponsorTier.objects.all(), required=False, allow_null=True)
-    sponsor = serializers.PrimaryKeyRelatedField(queryset=Sponsor.objects.all(), required=False, allow_null=True)
+class _SpaceScopedRelations:
+    """Related ids resolve inside the addressed makerspace only (`context["makerspace_id"]`).
+
+    A foreign or missing id then answers the one canonical 404 (decision 733/1084). The staff views
+    always pass the space; a serializer built without one resolves nothing (fail closed).
+    """
+
+    def _scope_relations(self, fields):
+        space_id = self.context.get("makerspace_id")
+        for name, model in self.scoped_relations.items():
+            if name in fields:
+                fields[name].queryset = (model.objects.filter(makerspace_id=space_id)
+                                         if space_id is not None else model.objects.none())
+        if "organization" in fields:
+            from apps.organizations.models import Organization, OrganizationMakerspace
+
+            linked = OrganizationMakerspace.objects.filter(makerspace_id=space_id).values("organization_id")
+            fields["organization"].queryset = (Organization.objects.filter(pk__in=linked)
+                                               if space_id is not None else Organization.objects.none())
+        return fields
+
+
+class PerkSerializer(_SpaceScopedRelations, serializers.ModelSerializer):
+    scoped_relations = {"tier": SponsorTier, "sponsor": Sponsor}
+    tier = ConcealedPrimaryKeyRelatedField(queryset=SponsorTier.objects.all(), required=False, allow_null=True)
+    sponsor = ConcealedPrimaryKeyRelatedField(queryset=Sponsor.objects.all(), required=False, allow_null=True)
     fulfilled_by_name = serializers.SerializerMethodField()
 
     class Meta:
@@ -30,13 +54,17 @@ class PerkSerializer(serializers.ModelSerializer):
         # unique-together check would demand `source_perk`, which callers never send.
         validators = []
 
+    def get_fields(self):
+        return self._scope_relations(super().get_fields())
+
     def get_fulfilled_by_name(self, obj) -> str:
         user = obj.fulfilled_by
         return (getattr(user, "display_name", "") or user.username) if user else ""
 
 
-class SponsorSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer):
-    tier = serializers.PrimaryKeyRelatedField(queryset=SponsorTier.objects.all(), required=False, allow_null=True)
+class SponsorSerializer(_SpaceScopedRelations, PiiMaskingSerializerMixin, serializers.ModelSerializer):
+    scoped_relations = {"tier": SponsorTier}
+    tier = ConcealedPrimaryKeyRelatedField(queryset=SponsorTier.objects.all(), required=False, allow_null=True)
     tier_name = serializers.CharField(source="tier.name", default="", read_only=True)
     logo_url = serializers.SerializerMethodField()
     perks_open = serializers.SerializerMethodField()
@@ -47,6 +75,15 @@ class SponsorSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer):
                   "contact_name", "contact_email", "contact_phone", "starts_on", "ends_on", "show_on_wall",
                   "perks_open", "created_at", "updated_at", "archived_at")
         read_only_fields = ("id", "logo_url", "created_at", "updated_at", "archived_at")
+        extra_kwargs = {"contact_name": {"max_length": 200}, "contact_email": {"max_length": 254},
+                        "contact_phone": {"max_length": 40}}
+
+    def get_fields(self):
+        fields = self._scope_relations(super().get_fields())
+        # `organization` is synthesized from the model FK; a foreign id answers the same 404 as a missing one.
+        fields["organization"] = ConcealedPrimaryKeyRelatedField(
+            queryset=fields["organization"].queryset, required=False, allow_null=True)
+        return fields
 
     def get_logo_url(self, obj) -> str:
         from apps.inventory.public_image_storage import public_url
@@ -102,7 +139,7 @@ class ChargeSerializer(serializers.ModelSerializer):
 
 
 class EventLinkCreateSerializer(serializers.Serializer):
-    event_sponsor = serializers.IntegerField()
+    event_sponsor = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
 
 
 class EventLinkSerializer(serializers.ModelSerializer):

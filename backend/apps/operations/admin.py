@@ -9,6 +9,7 @@ from unfold.admin import ModelAdmin, TabularInline
 
 from apps.makerspaces.guards import SurfaceOff, require_module
 from apps.operations import services
+from apps.operations.exceptions import OperationsInvalidTransition
 from apps.operations.admin_forms import StockTransferAdminForm, StocktakeCountAdminForm
 from apps.operations.models import (
     InventoryAdjustment,
@@ -189,7 +190,7 @@ class StocktakeSessionAdmin(CapacityAdminMixin, SuperuserOnlyModelAdmin, ModelAd
         for stocktake in queryset:
             try:
                 service_func(request.user, stocktake)
-            except (DRFValidationError, DjangoValidationError, SurfaceOff) as exc:
+            except (DRFValidationError, DjangoValidationError, SurfaceOff, OperationsInvalidTransition) as exc:
                 self.message_user(request, f"{stocktake.pk}: {exc}", level=messages.ERROR)
             else:
                 success_count += 1
@@ -223,7 +224,7 @@ class StocktakeSessionAdmin(CapacityAdminMixin, SuperuserOnlyModelAdmin, ModelAd
                     stocktake,
                     form.cleaned_data["_validated_payload"],
                 )
-            except (DRFValidationError, DjangoValidationError, SurfaceOff) as exc:
+            except (DRFValidationError, DjangoValidationError, SurfaceOff, OperationsInvalidTransition) as exc:
                 form.add_error(None, exc)
             else:
                 self.message_user(

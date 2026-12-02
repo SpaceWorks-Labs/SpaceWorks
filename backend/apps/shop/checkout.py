@@ -12,6 +12,8 @@ of its events with `shop.event_pickup` on.
 
 from django.utils.translation import gettext
 import logging
+import hashlib
+import json
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -87,7 +89,17 @@ def _window(space, rail):
     return timedelta(minutes=row.online_hold_minutes) if rail else timedelta(hours=row.desk_hold_hours)
 
 
-def _prior_order(space, buyer, key):
+def _request_fingerprint(data):
+    """Canonical buyer intent, independent of prices and input line order."""
+    from .pricing import _merged
+
+    intent = {"lines": sorted(_merged(data.get("lines")).items()),
+              "pickup_at": data.get("pickup_at") or ShopOrder.Pickup.SPACE,
+              "pickup_event_id": data.get("pickup_event_id") if data.get("pickup_at") == "event" else None}
+    return hashlib.sha256(json.dumps(intent, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def _prior_order(space, buyer, key, data):
     """`(order, payment)` already placed under this key by the same buyer, else None."""
     from .orders_core import order_payment
 
@@ -96,7 +108,13 @@ def _prior_order(space, buyer, key):
         return None
     same = prior.buyer_id == getattr(buyer.account, "pk", None) and (
         not buyer.is_guest or (prior.guest_email or "").lower() == (buyer.email or "").lower())
-    if not same:
+    fingerprint = prior.request_fingerprint
+    if not fingerprint:
+        # Existing orders predate the fingerprint; their frozen lines retain intent.
+        fingerprint = _request_fingerprint({
+            "lines": list(prior.lines.values("variant_id", "quantity")),
+            "pickup_at": prior.pickup_at, "pickup_event_id": prior.pickup_event_id})
+    if not same or fingerprint != _request_fingerprint(data):
         raise ShopRefused("idempotency_key_reused", gettext("That Idempotency-Key belongs to another order."))
     return prior, order_payment(prior)
 
@@ -108,16 +126,18 @@ def place_online_order(space, buyer, data, *, idempotency_key=""):
     looked up before any work, and backed by a unique constraint so two simultaneous
     submits cannot both insert (the loser re-reads the winner).
     """
+    from apps.groupings.eligibility import require as require_eligible  # decision 977: Who can use the shop
+    require_eligible(buyer.account, space, "shop")
     key = (idempotency_key or "").strip()[:64]
     if key:
-        prior = _prior_order(space, buyer, key)
+        prior = _prior_order(space, buyer, key, data)
         if prior is not None:
             return prior
     try:
         return _place_online_order(space, buyer, data, key)
     except IntegrityError as exc:
         if key and "shop_order_idempotency_once" in str(exc):
-            prior = _prior_order(space, buyer, key)
+            prior = _prior_order(space, buyer, key, data)
             if prior is not None:
                 return prior
         raise
@@ -138,6 +158,10 @@ def _place_online_order(space, buyer, data, key):
         write_allowed(space)
         require_feature(space, "shop.online")
         require_selling(space)
+        if key:
+            prior = _prior_order(space, buyer, key, data)
+            if prior is not None:
+                return prior
         basket = priced_basket(space, data.get("lines"), person=buyer.account, public=True, lock=True)
         verify_digest(basket.quote, data.get("quote_digest") or None)
         pickup_at, event = pickup_choice(space, data)
@@ -147,7 +171,8 @@ def _place_online_order(space, buyer, data, key):
         order = create_order(space, basket, channel=ShopOrder.Channel.ONLINE, status=status, actor=buyer.actor,
                              buyer=buyer.account, guest_name=buyer.name if buyer.is_guest else "",
                              guest_email=buyer.email if buyer.is_guest else "", pickup_at=pickup_at,
-                             pickup_event=event, expires_at=expires_at, idempotency_key=key)
+                             pickup_event=event, expires_at=expires_at, idempotency_key=key,
+                             request_fingerprint=_request_fingerprint(data))
         pairs = basket.stock_pairs()
         try:
             if feature_enabled(space, "shop.holds"):

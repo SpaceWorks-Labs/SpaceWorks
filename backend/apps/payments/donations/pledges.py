@@ -12,6 +12,8 @@ import logging
 from dateutil.relativedelta import relativedelta
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+
+from apps.makerspaces.local_time import to_local
 from .gates import PLEDGES, DonationRefused, require_fundraising_locked
 
 from apps.audit import services as audit
@@ -36,7 +38,7 @@ def create_pledge(space, donor, *, amount, interval, starts_on=None, campaign=No
     space = require_fundraising_locked(space, PLEDGES, money=True, tax=tax)
     if interval not in STEP:
         raise DonationRefused(gettext("Choose monthly, quarterly or yearly."), "interval_invalid", "interval")
-    today = timezone.localdate()
+    today = to_local(space, timezone.now()).date()
     starts_on = max(starts_on or today, today)
     wants, pan, address = tax
     pledge = DonationPledge(
@@ -59,6 +61,8 @@ def change_pledge(pledge, *, actor, action, amount=None, interval=None):
     if locked.status == DonationPledge.Status.CANCELLED:
         raise DonationRefused(gettext("This pledge is cancelled."), "pledge_cancelled")
     fields = ["updated_at"]
+    if (action, locked.status) in (("resume", DonationPledge.Status.ACTIVE), ("pause", DonationPledge.Status.PAUSED)):
+        return locked  # FLOW-MONEY: already there; a "resume" of a live pledge must not skip its due period
     if action == "cancel":
         locked.status, locked.cancelled_at = DonationPledge.Status.CANCELLED, timezone.now()
         fields += ["status", "cancelled_at"]
@@ -68,7 +72,7 @@ def change_pledge(pledge, *, actor, action, amount=None, interval=None):
     elif action == "resume":
         locked.status = DonationPledge.Status.ACTIVE
         # A resumed pledge never back-charges the periods it was paused for.
-        today = timezone.localdate()
+        today = to_local(locked.makerspace, timezone.now()).date()
         while locked.next_due_on < today:
             locked.next_due_on = next_period(locked.next_due_on, locked.interval)
         fields += ["status", "next_due_on"]
@@ -140,11 +144,13 @@ def raise_period(pledge, today):
     return gift
 
 
-def due_pledge_ids(limit, today):
+def due_pledge_ids(limit, today, *, makerspace_ids=None):
     from apps.makerspaces.scheduled_scope import live_space_ids
     # Off-switch spaces are left out of the page itself (#183B), so they never starve it.
+    live = live_space_ids("finance.recurring_donations")
+    scope = live if makerspace_ids is None else live.intersection(makerspace_ids)
     return list(DonationPledge.objects.filter(status=DonationPledge.Status.ACTIVE, next_due_on__lte=today,
-                                              makerspace_id__in=live_space_ids("finance.recurring_donations"))
+                                              makerspace_id__in=scope)
                 .order_by("next_due_on", "pk").values_list("pk", flat=True)[:limit])
 
 

@@ -202,7 +202,7 @@ def test_media_fetch_is_rate_limited_without_consuming_grant(media, monkeypatch)
 
 @pytest.mark.django_db(transaction=True)
 def test_concurrent_fetches_consume_grant_exactly_once(media):
-    from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+    from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
     from threading import Barrier
     from django.db import close_old_connections
     from apps.integrations.notification_media import consume_grant

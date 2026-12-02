@@ -150,7 +150,9 @@ class EventBudgetView(APIView):
                    request=EventBudgetSerializer, responses={200: EventBudgetSerializer, **ERRORS})
     def put(self, request, makerspace_id, event_id):
         from apps.payments.models_event_budget import EventFinanceBudget
-        from apps.tenant_migration.gate_runtime import assert_write_allowed
+        from django.db import transaction
+        from apps.makerspaces.folded_capabilities import require_capability_locked
+        from apps.tenant_migration.gate_runtime import tenant_write
 
         space, view = finance_space(request, makerspace_id)
         if not view.may_record("events"):
@@ -158,11 +160,13 @@ class EventBudgetView(APIView):
         event = _event(space, event_id)
         payload = EventBudgetSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        assert_write_allowed(space.pk)
-        row = EventFinanceBudget.objects.create(makerspace=space, event=event, event_id_snapshot=event.pk,
-                                                set_by=request.user, **payload.validated_data)
-        audit.record(request.user, "ledger.event_budget_set", makerspace=space, target=event,
-                     meta={"currency": row.currency, "budget_id": row.pk})
+        with tenant_write(space.pk), transaction.atomic():
+            # fix839: gate re-checked under the makerspace row lock, and the row + its audit commit together.
+            require_capability_locked(space, "finance.ledger")
+            row = EventFinanceBudget.objects.create(makerspace=space, event=event, event_id_snapshot=event.pk,
+                                                    set_by=request.user, **payload.validated_data)
+            audit.record(request.user, "ledger.event_budget_set", makerspace=space, target=event,
+                         meta={"currency": row.currency, "budget_id": row.pk})
         return Response(EventBudgetSerializer(row).data)
 
 

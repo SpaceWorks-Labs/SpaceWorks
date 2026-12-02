@@ -166,6 +166,7 @@ class WebhookResponseSerializer(serializers.Serializer):
     """Every provider webhook answers `{"detail": ...}`, acknowledged or refused."""
 
     detail = serializers.CharField()
+    code = serializers.CharField(required=False)
 
 
 class CheckoutUrlSerializer(serializers.Serializer):

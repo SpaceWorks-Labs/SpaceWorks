@@ -27,3 +27,5 @@ def install():
     from .event_payouts.notices import NOTICE_SOURCE
     # Core personal payout notices stay deliverable when Events or the add-on is removed.
     register_source("finance.event_payout", NOTICE_SOURCE)
+    from .event_payouts.review_notices import NOTICE_SOURCE as REVIEW_SOURCE
+    register_source("finance.event_payout.review", REVIEW_SOURCE)

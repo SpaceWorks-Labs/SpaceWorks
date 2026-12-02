@@ -261,7 +261,12 @@ class PledgeActionView(APIView):
         payload = PledgeActionSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
+        from .services import clean_amount
+
         with tenant_write(pledge.makerspace_id, key=PLEDGES):
-            pledge = change_pledge(pledge, actor=request.user, action=data["action"], amount=data["amount"],
+            # FLOW-MONEY: the donor-facing routes already refuse an amount the currency or the space minimum
+            # cannot take; the staff route stored it raw, and a sub-unit pledge then failed every period silently.
+            amount = clean_amount(pledge.makerspace, data["amount"]) if data["amount"] is not None else None
+            pledge = change_pledge(pledge, actor=request.user, action=data["action"], amount=amount,
                                    interval=data["interval"])
         return Response(s.PledgeSerializer(pledge, context={"request": request}).data)

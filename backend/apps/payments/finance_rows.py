@@ -14,6 +14,7 @@ per-area visibility of #100 filters rows here rather than in each report.
 """
 
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import Decimal
 
 from apps.payments.finance_scope import PAYMENT_DOMAINS
@@ -115,13 +116,20 @@ def money_rows(space, date_range=None):
 
 
 def _ledger_rows(space, date_range):
-    from apps.makerspaces.local_time import local_day_bounds
+    from apps.makerspaces.local_time import local_day_bounds, to_local
     from apps.operations.reports_finance_sources import finance_window, in_window
     from apps.payments.models_ledger_entries import LedgerEntry
 
     bounds = finance_window(space, date_range)
     # A cash hand-over (parity O-B3) moves money between people; it is neither income nor spending.
     live = LedgerEntry.objects.filter(makerspace=space, voided_at__isnull=True).exclude(source_kind="cash_handover")
+    # Narrow in SQL on the indexed (makerspace, entry_date) pair, a day of slack each side for the zone offset; the
+    # exact instant test below stays authoritative. Cost follows the window, not the whole history (REVIEW-984).
+    start, end = bounds
+    if start is not None:
+        live = live.filter(entry_date__gte=to_local(space, start).date() - timedelta(days=1))
+    if end is not None:
+        live = live.filter(entry_date__lte=to_local(space, end).date() + timedelta(days=1))
     for entry in live.iterator(chunk_size=1000):
         at = local_day_bounds(space, entry.entry_date)[0]
         if not in_window(at, bounds):
@@ -139,6 +147,10 @@ def _payout_rows(space, date_range):
 
     bounds = finance_window(space, date_range)
     rows = EventPayoutEntry.objects.filter(obligation__makerspace=space, is_void=False, amended_by__isnull=True)
+    if bounds[0] is not None:
+        rows = rows.filter(paid_at__gte=bounds[0])
+    if bounds[1] is not None:
+        rows = rows.filter(paid_at__lt=bounds[1])
     for entry in rows.select_related("obligation").iterator(chunk_size=1000):
         if not in_window(entry.paid_at, bounds):
             continue

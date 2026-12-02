@@ -65,19 +65,31 @@ def _check_options(options):
 
 def _save_variant(space, product, data, actor, variant=None):
     created = variant is None
-    variant = variant or ShopVariant(makerspace=space, product=product)
-    for name in VARIANT_FIELDS:
-        if name in data:
-            setattr(variant, name, data[name])
+    touched = [name for name in VARIANT_FIELDS if name in data]
+    if created:
+        variant = ShopVariant(makerspace=space, product=product)
+    else:  # fix839: re-read under lock so a stale copy never overwrites on_hand/archive columns
+        variant = ShopVariant.objects.select_for_update().get(pk=variant.pk)
+    for name in touched:
+        setattr(variant, name, data[name])
     _check_options(variant.options or {})
     if "linked_product_id" in data:
         linked = _linked(space, data["linked_product_id"])
+        if variant.pk and variant.held and (linked.pk if linked else None) != variant.linked_product_id:
+            # Flow audit FLOW-MONEY: checkouts hold units of the CURRENT source. Re-pointing or unlinking now would make
+            # their settlement sell from a stock that never held them (own stock driven below zero, or the wrong consumable).
+            raise ShopRefused("link_held", gettext("Checkouts in progress hold this item's stock. Wait for them to finish "
+                                                   "or cancel them before changing what it draws on."), held=variant.held)
         if linked is not None and variant.pk and variant.on_hand:
             raise ShopRefused("link_invalid", gettext("Sell or count out this item's own stock before linking it."))
         variant.linked_product = linked
+        touched.append("linked_product")
     if variant.sku and ShopVariant.objects.filter(makerspace=space, sku=variant.sku).exclude(pk=variant.pk).exists():
         raise ShopRefused("variant_invalid", gettext("That SKU is already used in this shop."))
-    variant.save()
+    if created:
+        variant.save()
+    else:
+        variant.save(update_fields=touched)
     if created:
         audit.record(actor, "shop.variant_created", makerspace=space, target=variant,
                      meta={"variant_id": variant.pk, "product_id": product.pk, "price": str(variant.price), "linked": bool(variant.linked_product_id)})
@@ -91,8 +103,9 @@ def _components(space, product, rows, actor):
     if not rows:
         product.components.all().delete()
         return
-    if not feature_enabled(space, "shop.bundles"):
-        raise ShopRefused("feature_off", gettext("Kit bundles are switched off."), feature="shop.bundles")
+    from .gates import require_feature
+
+    require_feature(space, "shop.bundles")  # 404 feature_disabled, the shared SurfaceOff (448/656)
     ids = [int(row["variant_id"]) for row in rows]
     parts = {v.pk: v for v in ShopVariant.objects.filter(makerspace=space, pk__in=ids, archived_at__isnull=True)
              .exclude(product=product).exclude(product__bundle_mode=True)}
@@ -117,12 +130,22 @@ def save_product(space, data, *, actor, product=None):
     if created:
         from apps.managed_hosting.extra_quotas import check_extra_quota
         check_extra_quota(space, "shop_products")  # decision 284: typed 409 shop_products_quota_reached
-    product = product or ShopProduct(makerspace=space, created_by=actor)
+    if created:
+        product = ShopProduct(makerspace=space, created_by=actor)
+    else:  # fix839: re-read under lock, then write only the columns this call changes
+        product = ShopProduct.objects.select_for_update().get(pk=product.pk)
+        from .bundle_guard import require_bundle_shape_free
+        require_bundle_shape_free(space, product, values, data.get("components"))
+    touched = list(values)
     for name, value in values.items():
         setattr(product, name, value)
     if created or "slug" in data:
         product.slug = _slug(space, data.get("slug"), product.name, exclude=product.pk)
-    product.save()
+        touched.append("slug")
+    if created:
+        product.save()
+    else:
+        product.save(update_fields=[*touched, "updated_at"])
     variants = data.get("variants")
     if variants is None and created:
         variants = [{"name": "Standard", "price": data.get("price", 0)}]
@@ -142,6 +165,9 @@ def save_product(space, data, *, actor, product=None):
 
 @transaction.atomic
 def archive_product(product, *, actor):
+    product = ShopProduct.objects.select_for_update().get(pk=product.pk)
+    if product.archived_at is not None:  # flow audit FLOW-MONEY: archiving is terminal, so a repeat is a no-op (no re-stamp, one audit)
+        return product
     now = timezone.now()
     product.archived_at, product.is_active = now, False
     product.save(update_fields=["archived_at", "is_active", "updated_at"])
@@ -153,6 +179,9 @@ def archive_product(product, *, actor):
 
 @transaction.atomic
 def archive_variant(variant, *, actor):
+    variant = ShopVariant.objects.select_for_update().get(pk=variant.pk)
+    if variant.archived_at is not None:  # a repeat archive is a no-op, like archive_product
+        return variant
     variant.archived_at, variant.is_active = timezone.now(), False
     variant.save(update_fields=["archived_at", "is_active"])
     audit.record(actor, "shop.variant_archived", makerspace=variant.makerspace, target=variant,

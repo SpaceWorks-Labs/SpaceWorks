@@ -42,7 +42,9 @@ def test_reason_required_and_return_authority_needed(loan):
     assert client(staff).post(url(space, request), {"reason": "  "}, format="json").data["code"] == \
         "waiver_reason_required"
     events = staff_account(space, "waive-em", "event_manager")
-    assert client(events).post(url(space, request), {"reason": "x"}, format="json").status_code == 404
+    # Decision 593(1): standing staff without the action -> exactly 403 permission_denied.
+    refused = client(events).post(url(space, request), {"reason": "x"}, format="json")
+    assert (refused.status_code, refused.data["code"]) == (403, "permission_denied")
 
 
 def test_pending_fees_become_waived_paid_ones_open_a_case_and_the_deposit_stays(loan):

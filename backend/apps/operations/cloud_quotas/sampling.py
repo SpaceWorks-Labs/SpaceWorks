@@ -1,14 +1,19 @@
 """One remote page per tick; cursors and conservative concurrent deltas are durable."""
+import logging
+
 from django.db import connection, transaction
 from django.db.models import Sum
 from django.utils import timezone
-from botocore.exceptions import BotoCoreError
+from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 
 from apps.operations.models import CloudObjectAccount, CloudObjectReservation, CloudObjectUsageReceipt, CloudUsageSample
 from apps.storage_capabilities.accounting import usage_page
 from apps.storage_capabilities.budget import storage_budget
 from apps.storage_capabilities.contracts import CapabilityError
 from apps.storage_capabilities.runtime import configured_contracts
+
+logger = logging.getLogger(__name__)
 
 
 def sample_storage_chunk(context):
@@ -48,11 +53,12 @@ def sample_storage_chunk(context):
             else:
                 amount, next_cursor, complete = _multipart(client, contract, cursor)
         context.check()
-    except (BotoCoreError, CapabilityError) as exc:
+    except (BotoCoreError, ClientError, ResponseParserError, CapabilityError) as exc:
         if getattr(exc, "code", "") in {"storage_budget_exhausted", "storage_attempt_fenced"}:
             raise
         context.check()
         CloudObjectAccount.objects.filter(pk=identity, generation=generation).update(reason="storage_usage_unknown")
+        logger.warning("storage_sample_failed", extra={"error_code": "storage_usage_unknown"})
         return ChunkResult(False, {"role": index})
     finally:
         client.close()
@@ -139,12 +145,20 @@ def _database_sample():
 
 
 def _save_sample(**values):
-    row = CloudUsageSample.objects.filter(metric=values["metric"], scope=values["scope"],
-                                         makerspace=None).order_by("-sampled_at").first()
-    if row:
-        CloudUsageSample.objects.filter(pk=row.pk).update(**values)
-    else:
-        CloudUsageSample.objects.create(**values)
+    # fix839: the (metric, scope, no makerspace) sample is a singleton. A transaction-scoped advisory lock keyed
+    # on it makes read-then-update-or-create atomic, so two samplers can never leave a duplicate row and
+    # correctness no longer depends on single-leader scheduling.
+    import zlib
+    with transaction.atomic():
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s, %s)", [
+                0x43555341, zlib.crc32(f"{values['metric']}:{values['scope']}".encode()) & 0x7FFFFFFF])
+        row = CloudUsageSample.objects.filter(metric=values["metric"], scope=values["scope"],
+                                             makerspace=None).order_by("-sampled_at").first()
+        if row:
+            CloudUsageSample.objects.filter(pk=row.pk).update(**values)
+        else:
+            CloudUsageSample.objects.create(**values)
 
 
 def _fold_drained_reservations(identity, started):

@@ -75,14 +75,24 @@ def test_definite_permanent_failure_falls_back_to_one_text_notice(document_deliv
 @pytest.mark.parametrize("result", [
     ProviderResult(False, error_code="unavailable", retryable=True),
     ProviderResult(False, error_code="rate_limited", retryable=True, retry_after=120),
-    ProviderResult(False, error_code="timeout", retryable=True, ambiguous=True),
 ])
-def test_transient_or_ambiguous_document_failure_never_sends_text(document_delivery, monkeypatch, result):
+def test_transient_document_failure_never_sends_text(document_delivery, monkeypatch, result):
     fake = provider(monkeypatch, [result])
     send(document_delivery.pk)
     document_delivery.refresh_from_db()
     assert document_delivery.state == "retrying" and document_delivery.retryable
     assert document_delivery.next_attempt_at > timezone.now()
+    assert len(fake.documents) == 1 and fake.texts == []
+
+
+def test_ambiguous_document_failure_is_held_and_never_sends_text(document_delivery, monkeypatch):
+    # An unknown chat outcome is held, never retried or replaced by text (the addressed-channel hold).
+    fake = provider(monkeypatch, [ProviderResult(False, error_code="timeout", retryable=True, ambiguous=True)])
+    send(document_delivery.pk)
+    send(document_delivery.pk)
+    document_delivery.refresh_from_db()
+    assert (document_delivery.state, document_delivery.retryable, document_delivery.next_attempt_at) == (
+        "held", False, None)
     assert len(fake.documents) == 1 and fake.texts == []
 
 

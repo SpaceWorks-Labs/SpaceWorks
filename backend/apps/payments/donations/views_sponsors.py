@@ -34,8 +34,9 @@ def _row(request, model, makerspace_id, pk, *, record=False, label="Not found.")
     return row
 
 
-def _ctx(request):
-    return {"request": request}
+def _ctx(request, makerspace_id=None):
+    """`makerspace_id` scopes the serializers' related ids; a caller that omits it resolves none."""
+    return {"request": request, "makerspace_id": makerspace_id}
 
 
 class SponsorListView(APIView):
@@ -53,7 +54,7 @@ class SponsorListView(APIView):
                    request=s.SponsorSerializer, responses={201: s.SponsorSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, SPONSORS, record=True)
-        payload = s.SponsorSerializer(data=request.data, context=_ctx(request))
+        payload = s.SponsorSerializer(data=request.data, context=_ctx(request, space.pk))
         payload.is_valid(raise_exception=True)
         with tenant_write(space.pk, key=SPONSORS):
             row = sponsors.save_sponsor(space, actor=request.user, data=payload.validated_data)
@@ -71,7 +72,7 @@ class SponsorDetailView(APIView):
                    request=s.SponsorSerializer, responses={200: s.SponsorSerializer, **ERRORS})
     def patch(self, request, makerspace_id, pk):
         row = _row(request, Sponsor, makerspace_id, pk, record=True)
-        payload = s.SponsorSerializer(row, data=request.data, partial=True, context=_ctx(request))
+        payload = s.SponsorSerializer(row, data=request.data, partial=True, context=_ctx(request, row.makerspace_id))
         payload.is_valid(raise_exception=True)
         with tenant_write(row.makerspace_id, key=SPONSORS):
             row = sponsors.save_sponsor(row.makerspace, actor=request.user, data=payload.validated_data, sponsor=row)
@@ -147,7 +148,7 @@ class PerkListView(APIView):
                    request=s.PerkSerializer, responses={201: s.PerkSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, SPONSORS, record=True)
-        payload = s.PerkSerializer(data=request.data)
+        payload = s.PerkSerializer(data=request.data, context=_ctx(request, space.pk))
         payload.is_valid(raise_exception=True)
         with tenant_write(space.pk, key=SPONSORS):
             row = sponsors.save_perk(space, actor=request.user, data=payload.validated_data)

@@ -64,6 +64,8 @@ def put(*, request, obligation_id, data):
                meta={"obligation_id": str(obligation.pk), "payee_revision_id": str(row.pk)})
         from .notices import enqueue_locked
         enqueue_locked(obligation, "payee_submitted")
+        from .review_notices import enqueue_locked as enqueue_review
+        enqueue_review(obligation, row)
         return ctx.finish(payee_revision_id=str(row.pk), payee_version=row.version)
 
 
@@ -111,7 +113,9 @@ def review(*, request, obligation_id, data, verified):
 def reveal(*, request, obligation_id, data, owner=False):
     require(data["purpose"] == "verify_routing", "invalid_reveal_purpose", status=400)
     with command(request=request, obligation_id=obligation_id, data=data, action="payee.reveal", owner=owner) as ctx:
-        # Reauthorize and re-audit each actual release, including repeated clicks.
+        # Reauthorize and re-audit each actual release, including repeated clicks. The receipt binds the
+        # operation key to the request digest (reason included) so a changed reason is a 409; it keeps
+        # only references, never the revealed details, so an identical retry reveals (and audits) again.
         ctx.cas()
         row = current(ctx.obligation, lock=True)
         require(row is not None and row.state != "purged" and row.details, "payee_details_purged", status=410)
@@ -119,6 +123,8 @@ def reveal(*, request, obligation_id, data, owner=False):
         record(ctx.actor, "finance.event_payout.payee_revealed", makerspace=ctx.obligation.makerspace,
             target=row, meta={"obligation_id": str(ctx.obligation.pk), "payee_revision_id": str(row.pk),
                              "purpose": data["purpose"], "reason_code": data["reason_code"]})
+        if ctx.replay is None:
+            ctx.finish(payee_revision_id=str(row.pk))
         return {"payee_revision_id": str(row.pk), "details": json.loads(row.details)}
 
 

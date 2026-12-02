@@ -110,6 +110,10 @@ def apply_webhook_event(
             from apps.payments.failure_notifications import record_payment_failure
             return record_payment_failure(payment, event_id=event_id, provider="stripe")
         if event_type == "checkout.session.expired":
+            if payment.status != Payment.Status.PENDING:
+                # Flow audit FLOW-MONEY: a late or duplicate "expired" for a charge that has since settled must not
+                # erase the session/order ids that tie the capture to its provider record.
+                return payment
             payment.save(update_fields=[*forget_closed_checkout(payment), "updated_at"])
             audit.record(
                 None,

@@ -6,6 +6,7 @@ sees them masked (`PiiMaskingSerializerMixin`, #114.1).
 
 from django.utils.translation import gettext
 from rest_framework import serializers
+from apps.core.input_bounds import MaxItemsValidator
 from apps.payments.money_fields import MoneyField
 
 from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
@@ -19,8 +20,8 @@ from apps.payments.money import MONEY  # noqa: E402
 
 
 class ShopStaffVariantSerializer(serializers.ModelSerializer):
-    id = serializers.IntegerField(required=False)
-    linked_product_id = serializers.IntegerField(required=False, allow_null=True)
+    id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
+    linked_product_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     available = serializers.SerializerMethodField()
 
     class Meta:
@@ -28,6 +29,7 @@ class ShopStaffVariantSerializer(serializers.ModelSerializer):
         fields = ("id", "name", "options", "sku", "price", "on_hand", "held", "reorder_point", "linked_product_id",
                   "is_active", "sort_order", "archived_at", "available")
         read_only_fields = ("on_hand", "held", "archived_at", "available")
+        extra_kwargs = {"options": {"validators": [MaxItemsValidator(3)]}}
 
     def get_available(self, variant) -> int:
         from apps.inventory.availability import shop_sellable
@@ -40,9 +42,9 @@ class ShopComponentSerializer(serializers.Serializer):
 
 
 class ShopProductSerializer(serializers.ModelSerializer):
-    variants = ShopStaffVariantSerializer(many=True, required=False)
+    variants = ShopStaffVariantSerializer(many=True, required=False, max_length=500)
     components = serializers.SerializerMethodField()
-    component_input = ShopComponentSerializer(many=True, required=False, write_only=True, source="components_in")
+    component_input = ShopComponentSerializer(many=True, required=False, write_only=True, source="components_in", max_length=200)
     image_url = serializers.SerializerMethodField()
     price = MoneyField(**MONEY, required=False, write_only=True, min_value=0)
 
@@ -149,6 +151,15 @@ class ShopStaffOrderSerializer(PiiMaskingSerializerMixin, serializers.ModelSeria
         return pickup_requires_staff_confirmation(order)
 
 
+class ShopStaffOrderPageSerializer(serializers.Serializer):
+    """The staff order queue page; `status_counts` holds every status under the other filters."""
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = ShopStaffOrderSerializer(many=True)
+    status_counts = serializers.DictField(child=serializers.IntegerField())
+
+
 class ShopDeskPaymentSerializer(serializers.Serializer):
     method = serializers.ChoiceField(choices=("cash", "upi", "card_machine"), default="cash")
     reference = serializers.CharField(max_length=64, allow_blank=True, required=False, default="")
@@ -158,7 +169,7 @@ class ShopDeskPaymentSerializer(serializers.Serializer):
 
 class ShopPosQuoteSerializer(serializers.Serializer):
     lines = ShopLineInputSerializer(many=True, min_length=1, max_length=50)
-    member_id = serializers.IntegerField(required=False, allow_null=True)
+    member_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
 
 
 class ShopPosSaleSerializer(ShopPosQuoteSerializer, ShopDeskPaymentSerializer):

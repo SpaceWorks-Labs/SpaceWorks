@@ -112,7 +112,10 @@ def _approve_locked(payment, case, *, actor, amount, reason, note, receipt):
     case.refund = refund
     case.save(update_fields=["refund", "updated_at"])
     record_case(actor, "payment.refund_case_approved", case, refund_id=refund.pk, amount=str(amount))
-    _notify(case, "refund_request_approved")
+    if refund.status == refund.Status.SUCCEEDED:
+        # An offline refund is already paid out; an online one is announced once the provider accepts it
+        # (`settle_refund`), never before: a refusal must not leave the payer holding an "approved" notice.
+        _notify(case, "refund_request_approved")
     return refund
 
 

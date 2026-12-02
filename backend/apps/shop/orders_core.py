@@ -39,7 +39,7 @@ def _save_with_code(order):
 
 def create_order(space, basket, *, channel, status, actor, buyer=None, guest_name="", guest_email="",
                  pickup_at=ShopOrder.Pickup.SPACE, pickup_event=None, expires_at=None,
-                 idempotency_key=""):
+                 idempotency_key="", request_fingerprint=""):
     from apps.managed_hosting.extra_quotas import check_extra_quota
     check_extra_quota(space, "shop_orders_monthly")  # decision 284: refuses a NEW order; paying one never reads it
     quote = basket.quote
@@ -50,7 +50,7 @@ def create_order(space, basket, *, channel, status, actor, buyer=None, guest_nam
         currency=quote.currency, subtotal=quote.subtotal, discount_total=quote.discount_total, total=quote.total,
         tax_total=q(tax, quote.currency), amount_due=quote.total, digest=quote.digest,
         pricing_snapshot=quote.to_snapshot(bundles=basket.bundles), created_by=actor, expires_at=expires_at,
-        idempotency_key=idempotency_key)
+        idempotency_key=idempotency_key, request_fingerprint=request_fingerprint)
     _save_with_code(order)
     rows = basket.tax or [None] * len(basket.items)
     ShopOrderLine.objects.bulk_create([

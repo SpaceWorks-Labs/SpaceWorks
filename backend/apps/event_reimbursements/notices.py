@@ -6,7 +6,7 @@ from apps.integrations.notification_outbox import emit
 from apps.integrations.notification_sources import NotificationSource
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.servability import is_servable
-from apps.notifications.inbox import eligible_owner
+from apps.integrations.recipients_owners import eligible_owner
 from .request_models import GrantRequest
 from .award_models import GrantAward
 from .claim_models import ReimbursementClaim
@@ -25,7 +25,7 @@ def coordinates(row):
 def enqueue_locked(row, kind, *, identity="command"):
     key, event, owner_id = coordinates(row)
     space = event.makerspace
-    if not module_enabled(space, "notifications"):
+    if not all(module_enabled(space, module) for module in ("events", "event_reimbursements")):
         return None
     recipient = User.objects.filter(pk=owner_id).first()
     if recipient is None:
@@ -98,4 +98,9 @@ def eligible(envelope):
     return True
 
 
-NOTICE_SOURCE = NotificationSource(eligible)
+def render(envelope):
+    from apps.integrations.notification_catalog_money import render as private_template
+    return private_template(envelope, f"/member/events/{envelope.context['event_id']}/reimbursement")
+
+
+NOTICE_SOURCE = NotificationSource(eligible, render)

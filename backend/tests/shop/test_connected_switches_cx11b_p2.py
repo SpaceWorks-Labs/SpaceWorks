@@ -3,7 +3,7 @@ import pytest
 
 from apps.inventory.models import InventoryProduct
 from apps.shop.checkout import pickup_choice
-from apps.shop.errors import ShopRefused
+from apps.makerspaces.guards import SurfaceOff
 from apps.shop.pricing import priced_basket
 from apps.shop.services_catalogue import save_product
 from tests.events.checkin_helpers import make_event
@@ -22,9 +22,9 @@ def test_event_pickup_policy_keeps_event_and_refuses_selection_off(key):
         try:
             kind, selected = pickup_choice(space, {"pickup_at": "event", "pickup_event_id": event.pk})
             return kind, selected.pk
-        except ShopRefused as error:
-            return error.status_code, error.code
-    read_policy_cycle(space, {"event": event}, key, read, ("event", event.pk), (404, "feature_off"))
+        except SurfaceOff as error:
+            return error.status_code, str(error.detail["code"])
+    read_policy_cycle(space, {"event": event}, key, read, ("event", event.pk), (404, "feature_disabled"))
 
 
 def test_inventory_consumable_link_refuses_new_baskets_off_and_retains_one_stock_source():
@@ -41,7 +41,7 @@ def test_inventory_consumable_link_refuses_new_baskets_off_and_retains_one_stock
         try:
             basket = priced_basket(space, [line(variant)])
             return [(source.linked_product_id, quantity) for source, quantity in basket.stock_pairs()]
-        except ShopRefused as error:
-            return error.status_code, error.code
+        except SurfaceOff as error:
+            return error.status_code, str(error.detail["code"])
     read_policy_cycle(space, {"stock": stock, "product": row, "variant": variant}, "shop.consumable_link",
-        read, [(stock.pk, 1)], (404, "feature_off"))
+        read, [(stock.pk, 1)], (404, "feature_disabled"))

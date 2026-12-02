@@ -12,7 +12,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.tenant_migration.gate_runtime import tenant_write
+from .gates import donation_write as tenant_write
 
 from . import serializers_public as s
 from .gates import DONATIONS, PLEDGES, TAX, require_feature
@@ -101,7 +101,7 @@ class MemberPledgeActionView(APIView):
         payload = s.PledgeActionSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
-        with tenant_write(space.pk):
+        with tenant_write(space.pk, key=PLEDGES):
             amount = clean_amount(space, data["amount"]) if data["amount"] is not None else None
             pledge = change_pledge(pledge, actor=request.user, action=data["action"], amount=amount,
                                    interval=data["interval"])

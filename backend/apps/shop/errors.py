@@ -2,7 +2,7 @@
 
 The codes the brief names: `out_of_stock`, `hold_expired`, `price_changed`, `per_order_limit`,
 `member_only`, `shop_closed`, `pickup_code_invalid`, `cash_session_closed`, plus a few shape
-errors (`feature_off`, `guest_identity_required`, `order_not_cancellable`, ...).
+errors (`guest_identity_required`, `order_not_cancellable`, ...).
 """
 
 from django.utils.translation import gettext_lazy, gettext
@@ -17,7 +17,8 @@ STATUS = {
     "guest_identity_required": 400, "order_empty": 400, "item_unavailable": 409,
     "order_not_cancellable": 409, "order_not_collectable": 409, "order_not_payable": 409,
     "return_window_closed": 409, "return_exceeds_sold": 400, "pickup_event_invalid": 400,
-    "pickup_interrupted": 409, "idempotency_key_reused": 409, "charges_off": 409, "variant_invalid": 400, "link_invalid": 400, "not_found": 404,
+    "pickup_interrupted": 409, "idempotency_key_reused": 409, "charges_off": 409, "variant_invalid": 400, "link_invalid": 400, "link_held": 409, "not_found": 404,
+    "checkout_unavailable": 503,
 }
 
 

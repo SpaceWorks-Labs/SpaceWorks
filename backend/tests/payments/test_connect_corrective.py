@@ -17,7 +17,7 @@ from apps.payments.services import create_payment
 from tests.fixed_roles.helpers import assign_builtin_roles
 from tests.payments.test_machine_payments import service_request
 from tests.payments.account_helpers import make_payer
-from tests.return_helpers import make_member, make_space, make_user
+from tests.return_helpers import enable_online_rail, make_member, make_space, make_user
 
 
 pytestmark = pytest.mark.django_db
@@ -204,6 +204,9 @@ def test_callback_cannot_replace_account_with_pending_payments(settings, monkeyp
         connect_charges_enabled=True,
     )
     payer = make_payer("oauth-pending-payer", makerspace)
+    # `payments` is opt-in: a charge is Connect-stamped (and so "pending on the account") only while the
+    # online rail is live for its domain. Without this the debt is born `unclaimed` and nothing blocks a swap.
+    enable_online_rail(makerspace, "machines")
     create_payment(
         makerspace=makerspace,
         subject_type=Payment.SubjectType.MACHINE_SERVICE_REQUEST,

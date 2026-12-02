@@ -19,6 +19,7 @@ from apps.operations.services_stocktake_helpers import (
     _ledger_entries_for_line,
     _product_expected,
     _record_adjustment,
+    _refuse_product_count_on_individual,
     _reject_duplicate_line,
     _validate_asset_count,
     _validate_item_container,
@@ -28,6 +29,7 @@ from apps.operations.services_stocktake_helpers import (
 )
 
 
+from .exceptions import OperationsInvalidTransition
 from .stocktake_discipline import session_policy, needs_approval
 
 
@@ -97,7 +99,7 @@ def add_stocktake_line(actor, stocktake, data):
     with transaction.atomic():
         locked = _locked_stocktake(actor, stocktake)
         if locked.status not in {StocktakeSession.Status.DRAFT, StocktakeSession.Status.COUNTING}:
-            raise ValidationError(gettext("Cannot add count lines after stocktake is completed."))
+            raise OperationsInvalidTransition(gettext("Cannot add count lines after stocktake is completed."))
         product = None
         asset = None
         expected = 0
@@ -114,6 +116,7 @@ def add_stocktake_line(actor, stocktake, data):
             expected = 1 if _asset_bucket(asset.status) == condition else 0
         else:
             product = _count_target(InventoryProduct, actor, data["product_id"], locked.makerspace)
+            _refuse_product_count_on_individual(product)
             _validate_item_container(locked, container, product=product)
             expected = _product_expected(product, condition)
         _reject_duplicate_line(locked, product, asset, condition, container)
@@ -140,7 +143,7 @@ def complete_stocktake(actor, stocktake):
     with transaction.atomic():
         locked = _locked_stocktake(actor, stocktake)
         if locked.status != StocktakeSession.Status.COUNTING:
-            raise ValidationError(gettext("Only counting stocktakes can be completed."))
+            raise OperationsInvalidTransition(gettext("Only counting stocktakes can be completed."))
         if locked.variance_threshold is not None and not locked.lines.exists():
             raise ValidationError(gettext("Count at least one line before completing a disciplined stocktake."))
         locked.approval_required = needs_approval(locked)
@@ -166,7 +169,7 @@ def approve_stocktake(actor, stocktake):
     with transaction.atomic():
         locked = _locked_stocktake(actor, stocktake)
         if locked.status != StocktakeSession.Status.COMPLETED:
-            raise ValidationError(gettext("Only completed stocktakes can be approved."))
+            raise OperationsInvalidTransition(gettext("Only completed stocktakes can be approved."))
         if locked.variance_threshold is not None and not rbac.can(actor, rbac.Action.MANAGE_MAKERSPACE, locked.makerspace_id):
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied()
@@ -188,7 +191,7 @@ def apply_stocktake_adjustments(actor, stocktake):
     with transaction.atomic():
         locked = _locked_stocktake(actor, stocktake)
         if locked.status != StocktakeSession.Status.APPROVED:
-            raise ValidationError(gettext("Only approved stocktakes can be applied."))
+            raise OperationsInvalidTransition(gettext("Only approved stocktakes can be applied."))
         if locked.approval_required and locked.variance_threshold is not None and not rbac.can(actor, rbac.Action.MANAGE_MAKERSPACE, locked.makerspace_id):
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied()

@@ -84,12 +84,13 @@ def create_link(*, actor, makerspace_id, payment_id, days=DEFAULT_DAYS, email=""
 
 
 def _send(payment, token, email, link):
+    from apps.makerspaces.local_time import to_local
     from apps.operations.notifications_p2 import direct_mail_unless_routed
 
     space = payment.makerspace
     text = (f"{space.name} has asked you to pay {payment.currency.upper()} {payment.amount} "
             f"for {payment.subject_label or payment.get_subject_type_display()}.\n"
-            f"Pay securely here: {link_url(token)}\nThis link expires on {link.expires_at.date().isoformat()}.")
+            f"Pay securely here: {link_url(token)}\nThis link expires on {to_local(space, link.expires_at).date().isoformat()}.")
     direct_mail_unless_routed(space=space, source_kind="payments.pay_link", row=link, revision=str(link.pk),
                               event="pay_link_sent", owner=None, to_email=email,
                               subject=gettext('Payment request from {name}').format(name=space.name), text=text, stream="payments",

@@ -9,7 +9,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff, require_action
+from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
+from apps.boxes.models import Box
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action, require_action
 from apps.audit.services import record
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module
@@ -19,6 +21,9 @@ from .models_stocktake_discipline import StocktakePolicy, StocktakeSchedule
 
 
 def space_for(actor, pk):
+    # 593: local staff without the action get 403, but the module's 404 answers first (673).
+    gate_local_action(actor, rbac.Action.EDIT_INVENTORY, Makerspace.objects.all(), field="id", pk=pk,
+                      before=lambda sid: require_module(sid, "stocktake"))
     space = get_object_or_404(rbac.scope_by_action(actor, rbac.Action.EDIT_INVENTORY,
                                Makerspace.objects.all(), field="id"), pk=pk)
     require_module(space, "stocktake")
@@ -46,7 +51,8 @@ class PolicySerializer(StrictModelSerializer):
 
 
 class ScheduleSerializer(StrictModelSerializer):
-    interval_days = serializers.IntegerField(min_value=1)
+    interval_days = serializers.IntegerField(min_value=1, max_value=2147483647)
+    container = ConcealedPrimaryKeyRelatedField(queryset=Box.objects.all(), required=False, allow_null=True)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -121,6 +127,8 @@ class StocktakeScheduleListView(generics.ListCreateAPIView):
     def perform_create(self, serializer):
         space = serializer.context["space"]
         require_action(self.request.user, rbac.Action.MANAGE_MAKERSPACE, space.pk)
+        from apps.makerspaces.guards import require_module_locked
+        require_module_locked(space, "stocktake")  # fix839: gate re-checked under the makerspace row lock
         row = serializer.save(makerspace=space)
         record(self.request.user, "stocktake.schedule_created", makerspace=space, target=row)
 
@@ -153,6 +161,8 @@ class StocktakeScheduleDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     @transaction.atomic
     def perform_update(self, serializer):
+        # fix839: apply the validated changes to a locked, fresh row (no stale full-row overwrite).
+        serializer.instance = type(serializer.instance).objects.select_for_update().get(pk=serializer.instance.pk)
         row = serializer.save()
         record(self.request.user, "stocktake.schedule_updated", makerspace=row.makerspace, target=row)
 

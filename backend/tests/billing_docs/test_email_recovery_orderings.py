@@ -23,7 +23,7 @@ from tests.billing_docs.test_r2_delivery import provider
 
 from tests.billing_docs.email_recovery_helpers import intent_state
 
-pytestmark = pytest.mark.django_db
+pytestmark = pytest.mark.django_db(transaction=True)
 DISABLED = "Email is disabled for this makerspace."
 PDF = b"%PDF-1.7\nordering-table-private-payer-document"
 
@@ -35,12 +35,16 @@ ORDERINGS = list(product(
 
 
 def business_snapshot(space):
-    """Every ledger/document column and every non-transport tenant audit row."""
+    """Every ledger/document column and every non-transport tenant audit row.
+
+    Notification and operational-failure incident receipts are transport records.
+    """
     return (
         list(Payment.objects.filter(makerspace=space).order_by("pk").values()),
         list(PaymentDocument.objects.filter(makerspace=space).order_by("pk").values()),
         list(AuditLog.objects.filter(makerspace=space).exclude(
-            action__startswith="notification.").order_by("pk").values()),
+            action__startswith="notification.").exclude(
+            action__startswith="operations.failure_").order_by("pk").values()),
     )
 
 

@@ -73,6 +73,9 @@ def render_attachment(reference, *, makerspace_id, recipient_id):
 
 def prepare_document_email(log):
     """Compatibility mail without an envelope still reloads the payer on retry."""
+    from apps.integrations.document_email_dispatch import allow_document_attempt
+    if not allow_document_attempt(log):
+        return False
     from apps.integrations.delivery_content import render
     from .notifications_p2 import document_body
     reference = log.source_metadata.get("document", {})

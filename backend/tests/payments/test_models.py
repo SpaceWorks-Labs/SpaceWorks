@@ -159,7 +159,13 @@ def test_webhook_rejects_unknown_makerspace():
     now pinned in `tests/payments/test_archived_space_payments.py`.
     """
     client = APIClient()
-    assert client.post("/api/v1/webhooks/stripe/NOPE", b"{}", content_type="application/json").status_code == 404
+    # Decision 1129(d): an unknown code answers the same 400 refusal as a bad signature, so the code's existence is not told.
+    response = client.post("/api/v1/webhooks/stripe/NOPE", b"{}", content_type="application/json")
+    assert response.status_code == 400 and response.json() == {"detail": "Invalid Stripe webhook signature."}
+    real = client.post(f"/api/v1/webhooks/stripe/{make_space('webhook-ident').public_code}", b"{}", content_type="application/json")
+    assert (real.status_code, real.json()) == (response.status_code, response.json())
+    razor = client.post("/api/v1/webhooks/razorpay/NOPE", b"{}", content_type="application/json")
+    assert razor.status_code == 400 and razor.json() == {"detail": "Invalid Razorpay webhook signature."}
 
 
 def test_webhook_rejects_an_unconfigured_makerspace_without_creating_settings():

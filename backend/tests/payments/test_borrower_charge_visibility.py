@@ -76,8 +76,10 @@ def test_an_account_with_no_charge_here_is_still_refused():
     )
 
     assert response.status_code == 403
+    # The refusal carries its machine code (decision 481(2), reaffirmed 494); status stays 403.
     assert response.data == {
-        "detail": "An active membership or an existing charge is required."
+        "detail": "An active membership or an existing charge is required.",
+        "code": "permission_denied",
     }
 
 

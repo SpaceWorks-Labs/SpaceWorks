@@ -1,5 +1,5 @@
 """PostgreSQL serialization, replay and rollback of real budget mutations."""
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from datetime import timedelta
 from threading import Barrier
 from uuid import uuid4

@@ -12,7 +12,12 @@ def default_account_codes():
 
 def validate_account_codes(value):
     from apps.payments.models_payment import Payment
-    allowed = {"income", "cash", "online", "deposit", *Payment.SubjectType.values}
+    from apps.payments.models_ledger_entries import LedgerEntry
+    # COMP-5: the accounting export also maps refunds, bank, other income, expenses, payouts and
+    # each finance-ledger category; every one is optional (the export has a fallback).
+    allowed = {"income", "cash", "online", "deposit", *Payment.SubjectType.values,
+               "bank", "other_income", "expense", "payout",
+               *LedgerEntry.RECEIPT_CATEGORIES, *LedgerEntry.EXPENSE_CATEGORIES}
     if (not isinstance(value, dict) or set(value) - allowed or
             any(not isinstance(code, str) or not code.strip() or len(code) > 32 or
                 any(ord(char) < 32 for char in code) for code in value.values())):

@@ -11,6 +11,7 @@ from .config_models import ReimbursementProgramme
 from .request_models import GrantRequest
 from .claim_models import ReimbursementClaim
 from .projections import programme_detail, request_detail, claim_detail
+from .queue_filters import CLAIM_QUEUE_STATES, REQUEST_QUEUE_STATES, filtered, state_parameter
 
 
 class ProgrammeView(PrivateView):
@@ -34,11 +35,14 @@ class ProgrammeView(PrivateView):
 
 
 class RequestListView(PrivateView):
-    @extend_schema(tags=TAGS, responses={200: REQUEST_PAGE, **ERRORS})
+    @extend_schema(tags=TAGS, parameters=[state_parameter(REQUEST_QUEUE_STATES)], responses={200: REQUEST_PAGE, **ERRORS})
     def get(self, request, pk):
         event, finance = admin_event(request, pk)
-        return paginated(request, GrantRequest.objects.filter(event=event).exclude(state="draft")
-            .order_by("submitted_at", "pk"), lambda row: request_detail(row, sensitive=finance, screening=True))
+        rows, counts = filtered(request, GrantRequest.objects.filter(event=event).exclude(state="draft")
+            .order_by("submitted_at", "pk"), REQUEST_QUEUE_STATES)
+        response = paginated(request, rows, lambda row: request_detail(row, sensitive=finance, screening=True))
+        response.data["state_counts"] = counts
+        return response
 
 
 class AwardDecisionView(PrivateView):
@@ -51,11 +55,14 @@ class AwardDecisionView(PrivateView):
 
 
 class ClaimListView(PrivateView):
-    @extend_schema(tags=TAGS, responses={200: reads.ClaimPage, **ERRORS})
+    @extend_schema(tags=TAGS, parameters=[state_parameter(CLAIM_QUEUE_STATES)], responses={200: reads.ClaimPage, **ERRORS})
     def get(self, request, pk):
         event, finance = admin_event(request, pk)
-        return paginated(request, ReimbursementClaim.objects.filter(event=event).exclude(state__in=("draft", "open"))
-            .order_by("submitted_at", "pk"), lambda row: claim_detail(row, finance=finance, detail=False))
+        rows, counts = filtered(request, ReimbursementClaim.objects.filter(event=event).exclude(state__in=("draft", "open"))
+            .order_by("submitted_at", "pk"), CLAIM_QUEUE_STATES)
+        response = paginated(request, rows, lambda row: claim_detail(row, finance=finance, detail=False))
+        response.data["state_counts"] = counts
+        return response
 
 
 class ClaimDetailView(PrivateView):

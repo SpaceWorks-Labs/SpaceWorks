@@ -194,7 +194,7 @@ def settle_refund(refund, *, external_refund_id, status, actor):
     Shared by the synchronous path and the webhook path so both write the same audit
     entries with the same meta, whichever one gets there first.
     """
-    from apps.payments.services_refund_cases import approved_cases_for_refund, mark_approval_failed
+    from apps.payments.services_refund_cases import approved_cases_for_refund, mark_approval_failed, notify_approved
     with transaction.atomic():
         Payment.objects.select_for_update().get(pk=refund.payment_id)
         # Lock order Payment -> RefundCase -> Refund, as everywhere a case is touched.
@@ -216,6 +216,8 @@ def settle_refund(refund, *, external_refund_id, status, actor):
                 makerspace=locked.payment.makerspace, target=locked.payment,
                 meta={"payment_id": locked.payment_id, "refund_id": locked.pk, "amount": str(locked.amount)},
             )
+            if locked.external_refund_id:
+                notify_approved(cases)  # the provider accepted it; settlement follows by webhook
             return locked
         locked.status = status
         locked.settled_at = timezone.now()
@@ -231,6 +233,7 @@ def settle_refund(refund, *, external_refund_id, status, actor):
             issue_credit_note(locked, actor=actor)
             from apps.payments.notifications import notify_payment
             notify_payment(locked.payment, "refund_issued", refund=locked)
+            notify_approved(cases)
         else:
             # Synchronous refusal or a later webhook: the approved case goes back to
             # staff for a retry or a decline (R2), whichever path reports the failure.

@@ -1,6 +1,6 @@
 """Database and catalog protections for manual refund receipts."""
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from decimal import Decimal
 from threading import Barrier
 

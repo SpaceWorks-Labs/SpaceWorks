@@ -1,3 +1,5 @@
+import logging
+
 from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
@@ -18,6 +20,8 @@ from apps.payments.serializers_mobile import MobilePaymentIntentResponseSerializ
 from apps.payments.checkout_coordination import PlatformRailLimitReached
 from apps.payments.services import PaymentRailConflict, PaymentSettlementPending
 from apps.payments.services_mobile import create_mobile_intent
+
+logger = logging.getLogger(__name__)
 
 
 class MemberMobilePaymentIntentView(APIView):
@@ -92,6 +96,8 @@ class MemberMobilePaymentIntentView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
         except (stripe_client.PaymentsUnavailable, ProviderPaymentsUnavailable):
+            logger.warning("native_payment_intent_failed", extra={
+                "payment_id": payment.pk, "error_code": "payments_unavailable"})
             return Response(
                 {
                     'detail': gettext('Payments are temporarily unavailable.'),
@@ -100,6 +106,8 @@ class MemberMobilePaymentIntentView(APIView):
                 status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
         except Exception:
+            logger.warning("native_payment_intent_failed", extra={
+                "payment_id": payment.pk, "error_code": "payments_unavailable"})
             # Provider/network failures must not escape into an owning workflow
             # or reveal Stripe diagnostics to the native client.
             return Response(

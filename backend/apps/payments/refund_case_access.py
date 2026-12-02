@@ -61,11 +61,14 @@ def may_read_queue(actor, makerspace_id):
 
 
 def require_queue(actor, makerspace_id):
-    """404, not 403, for a space the actor has no refund authority in: no disclosure."""
+    """404 for a missing/unservable space or an actor with no standing in it; 403 for local staff without refund authority (593(1))."""
+    from apps.admin_api.permissions import deny_local
     from apps.makerspaces.servability import servable_queryset
 
-    if not may_read_queue(actor, makerspace_id) or not servable_queryset().filter(pk=makerspace_id).exists():
+    if not servable_queryset().filter(pk=makerspace_id).exists():
         raise NotFound(gettext("Makerspace not found."))
+    if not may_read_queue(actor, makerspace_id):
+        deny_local(actor, makerspace_id)
 
 
 def with_case_rows(queryset):

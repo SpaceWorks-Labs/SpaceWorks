@@ -17,6 +17,8 @@ from django.db import transaction
 
 from django.utils import timezone
 
+from apps.makerspaces.local_time import to_local
+
 from . import nonprofit
 from .gates import DONATIONS, DonationRefused, require_fundraising_locked
 
@@ -45,7 +47,7 @@ def clean_request(space, data):
     if not data.get("wants_tax_receipt"):
         return False, "", ""
     settings = DonationSettings.for_makerspace(space)
-    today = timezone.localdate()
+    today = to_local(space, timezone.now()).date()
     if not nonprofit.receipts_available(space, settings, today):
         raise DonationRefused(gettext("This space does not issue tax receipts."), "tax_receipts_unavailable",
                               "wants_tax_receipt")
@@ -98,7 +100,7 @@ def freeze(donation):
     if not feature_enabled(space, DONATIONS):
         return None
     settings = DonationSettings.for_makerspace(space)
-    received_on = timezone.localdate(donation.paid_at)
+    received_on = to_local(space, donation.paid_at).date()
     if not nonprofit.receipts_available(space, settings, received_on):
         return None
     rows = nonprofit.receipt_exemptions(settings, received_on)

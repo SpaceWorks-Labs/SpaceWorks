@@ -27,7 +27,14 @@ def test_other_staff_roles_hold_no_shop_action(role):
     space = shop_space(f"perm-{role[:6]}")
     person = staff(space, role)
     assert not any(rbac.can(person, action, space.pk) for action in ("manage_shop", "sell_shop", "view_shop"))
-    assert client(person).get(f"/api/v1/admin/makerspaces/{space.pk}/shop/orders/").status_code == 404
+    # Decision 593: local staff standing without the action is a plain 403 permission_denied (the shop module is
+    # on, so nothing is concealed). A staffer of ANOTHER space is a foreign caller and gets the 404 a missing space gets.
+    own = client(person).get(f"/api/v1/admin/makerspaces/{space.pk}/shop/orders/")
+    assert (own.status_code, own.json()["code"]) == (403, "permission_denied")
+    other = shop_space(f"perm-x{role[:5]}")
+    foreign = client(staff(other, role)).get(f"/api/v1/admin/makerspaces/{space.pk}/shop/orders/")
+    missing = client(staff(other, role, slug=f"{other.slug}-b")).get("/api/v1/admin/makerspaces/999999999/shop/orders/")
+    assert (foreign.status_code, foreign.json()) == (missing.status_code, missing.json()) and foreign.status_code == 404
 
 
 def test_shop_manager_and_space_manager_reach_every_staff_surface():

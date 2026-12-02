@@ -1,15 +1,17 @@
 """The shop's switches and staff scoping, checked at every boundary (#95, LANE-RULES §9).
 
-With the `shop` module off every shop route answers 404 `shop_closed`, and with a feature
-off its routes answer 404 `feature_off`; data is kept. Staff spaces resolve through rbac
-(`scope_by_action`), so a person without the action in that space gets a 404, never a hint.
+With the `shop` module off every shop route answers 404 `module_disabled`, and with a feature
+off its routes answer 404 `feature_disabled`; data is kept. Staff spaces resolve through rbac
+(`scope_by_action`), concealing foreign spaces. Local staff and community members
+lacking the action receive the missing-action 403 (481/494/593).
 """
 
 from django.utils.translation import gettext
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, PermissionDenied
 
 from apps.accounts import rbac
 from apps.makerspaces.platform import feature_enabled, module_enabled
+from apps.makerspaces.guards import feature_off, module_off
 
 from .errors import ShopRefused
 
@@ -22,14 +24,14 @@ def is_on(space, key=None):
 
 def require_shop(space):
     if not module_enabled(space, "shop"):
-        raise ShopRefused("shop_closed", gettext("This space does not run a shop."))
+        raise module_off("shop", gettext("This space does not run a shop."))
     return space
 
 
 def require_feature(space, key):
     require_shop(space)
     if not feature_enabled(space, key):
-        raise ShopRefused("feature_off", gettext("This shop feature is switched off."), feature=key)
+        raise feature_off(key, gettext("This shop feature is switched off."))
     return space
 
 
@@ -55,14 +57,34 @@ def public_space(slug):
 
 
 def staff_space(actor, makerspace_id, action=VIEW):
-    """The makerspace `actor` holds `action` in, with the shop on; 404 otherwise."""
+    """Resolve shop authority; local standing without the action gets 403 (593)."""
     from apps.makerspaces.models import Makerspace
 
-    space = rbac.scope_by_action(actor, action, Makerspace.objects.all(), field="pk").filter(
-        pk=makerspace_id).first()
+    # Local standing permits switch disclosure, never the requested action.
+    local = rbac.scope_by_makerspace(
+        actor, Makerspace.objects.all(), makerspace_field="pk").filter(pk=makerspace_id).first()
+    if local is not None:
+        require_shop(local)
+        if not rbac.scope_by_action(actor, action, Makerspace.objects.all(), field="pk").filter(
+                pk=makerspace_id).exists():
+            raise PermissionDenied()
+        return local
+    # Preserve action-derived standing (for example a platform actor), and conceal outsiders.
+    space = rbac.scope_by_action(actor, action, Makerspace.objects.all(), field="pk").filter(pk=makerspace_id).first()
     if space is None:
         raise NotFound(gettext("Makerspace not found."))
     return require_shop(space)
+
+
+def object_space(actor, space_id, action, model):
+    """`staff_space` for a route addressed by an OBJECT id: an outsider gets the byte-identical answer an id that does not
+    exist gets (flow audit FLOW-MONEY: the "Makerspace not found." wording used to tell the two apart across tenants)."""
+    from django.http import Http404
+
+    try:
+        return staff_space(actor, space_id, action)
+    except NotFound:
+        raise Http404(f"No {model} matches the given query.") from None
 
 
 def write_allowed(space):

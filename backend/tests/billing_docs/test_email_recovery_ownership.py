@@ -16,9 +16,10 @@ from apps.payments.notifications_p2 import notify_document
 from tests.billing_docs.test_email_recovery import set_switch
 from tests.billing_docs.test_email_recovery_concurrency import contend_at_envelope_lock
 from tests.billing_docs.test_email_recovery_quota import reserve
+from tests.billing_docs.email_recovery_helpers import FAILURE_INCIDENT, failure_audit_actions, rejected_oserror
 from tests.billing_docs.test_r2_email import assert_mail_owner, document_ledger_snapshot, issue_mail
 
-pytestmark = pytest.mark.django_db
+pytestmark = pytest.mark.django_db(transaction=True)
 
 
 @pytest.mark.parametrize("owner_state", ["sent", "retrying", "reserved", "refused", "disabled"])
@@ -70,7 +71,7 @@ def test_matrix_change_cannot_replace_existing_envelope_email_owner(
             deliver_envelope(envelope.pk)
         set_switch(lane.space, "email", True)
     elif owner_state == "retrying":
-        with patch("apps.integrations.dispatch_delivery.EmailMultiAlternatives.send", side_effect=OSError("SMTP down")):
+        with patch("apps.integrations.dispatch_delivery.EmailMultiAlternatives.send", side_effect=rejected_oserror("SMTP down")):
             deliver_envelope(envelope.pk)
     else:
         deliver_envelope(envelope.pk)
@@ -113,6 +114,8 @@ def test_matrix_change_cannot_replace_existing_envelope_email_owner(
     logs = list(EmailLog.objects.filter(makerspace=lane.space).order_by("pk").values())
     legs = list(NotificationDelivery.objects.filter(makerspace=lane.space).order_by("pk").values())
     counters = list(DailyEmailCounter.objects.filter(makerspace=lane.space).order_by("pk").values())
+    # A proven email failure opens exactly one incident (opened/observed/alerted); every other owner state none.
+    assert failure_audit_actions(document) == (FAILURE_INCIDENT if owner_state == "retrying" else [])
     assert document_ledger_snapshot(document) == original
     enqueued = list(lane.enqueued)
     smtp_count = smtp.call_count

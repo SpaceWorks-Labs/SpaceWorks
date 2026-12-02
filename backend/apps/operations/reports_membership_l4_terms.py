@@ -17,6 +17,7 @@ from decimal import Decimal
 from django.utils import timezone
 
 from apps.makerspaces.models import MakerspaceMembership, MembershipTerm, MembershipTermStatusEvent
+from apps.operations.report_member_scope import member_ids, scope_meta
 from apps.operations.report_types import ReportResult
 from apps.operations.reports_fg_common import calendar_periods, membership_window
 
@@ -24,26 +25,28 @@ PAID = ("paid_online", "paid_offline")
 _EPS = timedelta(microseconds=1)
 
 
-def _terms(space):
-    return (MembershipTerm.objects.filter(membership__makerspace=space)
-            .select_related("plan", "renewal_payment").order_by("membership_id", "starts_at", "pk"))
+def _terms(space, ids=None):
+    rows = MembershipTerm.objects.filter(membership__makerspace=space)
+    if ids is not None:  # decision 963: a scoped viewer's members only
+        rows = rows.filter(membership_id__in=ids)
+    return rows.select_related("plan", "renewal_payment").order_by("membership_id", "starts_at", "pk")
 
 
-def coverage(space, now):
+def coverage(space, now, ids=None):
     """`{membership_id: [(start, end_or_None, "revoked"|"lapsed"|None, first)]}`."""
     cancelled_at = dict(MembershipTermStatusEvent.objects.filter(
         makerspace=space, status="cancelled").values_list("term_id", "effective_at"))
     revoked = dict(MakerspaceMembership.objects.filter(makerspace=space, revoked_at__isnull=False)
                    .values_list("pk", "revoked_at"))
     spans = {}
-    for term in _terms(space):
+    for term in _terms(space, ids):
         end = term.ends_at
         if term.status == "cancelled":
             end = min(end, cancelled_at.get(term.pk, term.starts_at))
         if end <= term.starts_at or term.starts_at > now:
             continue
         spans.setdefault(term.membership_id, []).append(
-            (term.starts_at, end, timedelta(days=term.plan.renewal_grace_days or 0)))
+            (term.starts_at, end, timedelta(days=term.plan.effective_grace_days)))
     result = {}
     for membership_id, rows in spans.items():
         merged = []
@@ -77,7 +80,8 @@ def build_membership_bridge(makerspace_id, *, limit=None, date_range=None, grain
     from apps.makerspaces.models import Makerspace
     now = now or timezone.now()
     space = Makerspace.objects.get(pk=makerspace_id)
-    spans = [span for rows in coverage(space, now).values() for span in rows]
+    ids = member_ids(actor, makerspace_id)
+    spans = [span for rows in coverage(space, now, ids).values() for span in rows]
     first = min((span[0] for span in spans), default=now)
     records = []
     window_start, window_end = membership_window(space, date_range, now, first)
@@ -94,7 +98,7 @@ def build_membership_bridge(makerspace_id, *, limit=None, date_range=None, grain
             "end": sum(_covers(span, right - _EPS) for span in spans),
         })
     return ReportResult(BRIDGE_FIELDS, records if limit is None else records[:limit], {
-        "grain": grain,
+        **scope_meta(ids), "grain": grain,
         "definition": "Members in good standing at each period start and end, and what moved them: "
                       "first joins, returns after a gap, lapses and revocations. start + joined + came_back "
                       "- lapsed - revoked = end.",
@@ -115,13 +119,14 @@ def build_membership_renewals(makerspace_id, *, limit=None, date_range=None, gra
     from apps.makerspaces.models import Makerspace
     now = now or timezone.now()
     space = Makerspace.objects.get(pk=makerspace_id)
-    terms = [term for term in _terms(space) if term.status != "cancelled" and not term.is_lifetime and term.plan.renews]
+    ids = member_ids(actor, makerspace_id)
+    terms = [term for term in _terms(space, ids) if term.status != "cancelled" and not term.is_lifetime and term.plan.renews]
     starts = {}
-    for term in _terms(space).exclude(status="cancelled"):
+    for term in _terms(space, ids).exclude(status="cancelled"):
         starts.setdefault(term.membership_id, []).append((term.starts_at, term.renewed_from_id))
 
     def renewed(term):
-        grace = timedelta(days=term.plan.renewal_grace_days or 0)
+        grace = timedelta(days=term.plan.effective_grace_days)
         return any(from_id == term.pk or term.ends_at - timedelta(days=1) <= at <= term.ends_at + grace
                    for at, from_id in starts.get(term.membership_id, ()) if at != term.starts_at)
 
@@ -149,7 +154,7 @@ def build_membership_renewals(makerspace_id, *, limit=None, date_range=None, gra
                 "collection_rate": _rate(len(collected), len(raised)),
             })
     return ReportResult(RENEWAL_FIELDS, records if limit is None else records[:limit], {
-        "grain": grain,
+        **scope_meta(ids), "grain": grain,
         "definition": "Terms ending in each period, how many renewed (a next term within grace), first-year "
                       "renewals, the renewal amount forecast from plan prices against what was collected, "
                       "and the share of renewal charges collected.",

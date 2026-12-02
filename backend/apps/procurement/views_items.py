@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -23,7 +24,9 @@ from apps.procurement.views_common import (
     require_item_switch,
     require_tobuy,
 )
-from apps.makerspaces.folded_capabilities import require_capability, tobuy_key, tobuy_kinds_on
+from apps.makerspaces.folded_capabilities import (
+    require_capability, require_capability_locked, tobuy_key, tobuy_kinds_on,
+)
 
 
 def _procurement_scope(actor):
@@ -81,6 +84,7 @@ class ToBuyListCreateView(generics.ListCreateAPIView):
     def post(self, request, *args, **kwargs):
         return super().post(request, *args, **kwargs)
 
+    @transaction.atomic
     def perform_create(self, serializer):
         makerspace_id = self.kwargs["makerspace_id"]
         makerspace = require_tobuy(_scoped_makerspace(self.request.user, makerspace_id))
@@ -95,6 +99,9 @@ class ToBuyListCreateView(generics.ListCreateAPIView):
         )
         # A parent whose switch is off takes no new rows (#97, C-9).
         require_capability(makerspace, tobuy_key(kind))
+        # fix839: re-check the parent switch under the makerspace row lock, inside this transaction, so a
+        # concurrent switch-off cannot leave a row behind for a stream that is now off.
+        require_capability_locked(makerspace, tobuy_key(kind))
         machine_type = serializer.validated_data.get("machine_type")
         access.validate_machine_type(
             self.request.user,
@@ -116,6 +123,18 @@ class ToBuyListCreateView(generics.ListCreateAPIView):
 
 
 @extend_schema(tags=["Procurement"])
+def _refuse_if_settled(item, code, blocker, force=False):
+    """Typed 409 (decision 1139, B2/B3): a purchase already moved to inventory (or, for delete, received) is settled."""
+    if not force and item.moved_to_inventory_at is None:
+        return
+    from apps.inventory.tracking_conversion_blockers import TrackingConversionRefused
+    raise TrackingConversionRefused(
+        code,
+        gettext("This purchase is already received or moved to inventory; its status and receipts are a record of money spent."),
+        [{"code": blocker, "detail": "", "count": 1}],
+    )
+
+
 class ToBuyDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = ToBuyItemSerializer
     permission_classes = [IsActiveStaff]
@@ -177,6 +196,8 @@ class ToBuyDetailView(generics.RetrieveUpdateDestroyAPIView):
         ), pk=serializer.instance.pk)
         require_item_switch(serializer.instance)
         self._assert_can_manage(serializer.instance)
+        if "status" in serializer.validated_data and serializer.validated_data["status"] != serializer.instance.status:
+            _refuse_if_settled(serializer.instance, "purchase_moved_to_inventory", "status")
         machine_type = serializer.validated_data.get(
             "machine_type", serializer.instance.machine_type
         )
@@ -215,6 +236,9 @@ class ToBuyDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def perform_destroy(self, instance):
         self._assert_can_manage(instance)
+        if instance.status == ToBuyItem.Status.RECEIVED or instance.moved_to_inventory_at is not None:
+            # Receipts are evidence of money spent: a bought purchase is never deleted with them.
+            _refuse_if_settled(instance, "purchase_received_cannot_delete", "received", force=True)
         audit.record(
             self.request.user,
             "procurement.item_removed",

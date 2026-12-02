@@ -28,6 +28,7 @@ class VendorSerializer(serializers.ModelSerializer):
         fields = ["id", "name", "contact_name", "email", "phone", "website", "notes", "is_archived",
                   "created_at", "updated_at"]
         read_only_fields = ["id", "created_at", "updated_at"]
+        extra_kwargs = {"notes": {"max_length": 5000}}
 
 
 class MarkBoughtSerializer(serializers.Serializer):

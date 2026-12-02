@@ -28,10 +28,15 @@ RULES = ("Events and bookings: cancelling at least `full_before_minutes` before 
 
 
 def _space(actor, makerspace_id, actions=(rbac.Action.MANAGE_MAKERSPACE,)):
-    for action in actions:
-        space = rbac.scope_by_action(actor, action, servable_queryset(), field="pk").filter(pk=makerspace_id).first()
-        if space is not None:
-            return space
+    scope = rbac.makerspaces_for_actions(actor, *actions)
+    spaces = servable_queryset()
+    space = (spaces if scope is rbac.ALL else spaces.filter(pk__in=scope)).filter(pk=makerspace_id).first()
+    if space is not None:
+        return space
+    from apps.admin_api.permissions import deny_local
+    hidden = spaces.filter(pk=makerspace_id).first()
+    if hidden is not None:
+        deny_local(actor, hidden.pk)  # standing without the action is 403, 593(1)
     raise NotFound(gettext("Makerspace not found."))
 
 

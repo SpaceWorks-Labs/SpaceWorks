@@ -137,8 +137,9 @@ def bookings(actor, space, now):
         return []
     rows = rbac.scope_by_action(actor, A.MANAGE_BOOKINGS, Booking.objects.filter(space__makerspace=space),
                                 field="space__makerspace_id")
-    start = local_day_bounds(space, to_local(space, now).date())[0]
-    end = start + timedelta(days=1)
+    today = to_local(space, now).date()
+    start = local_day_bounds(space, today)[0]
+    end = local_day_bounds(space, today + timedelta(days=1))[0]  # the next LOCAL midnight: a DST day is 23 or 25 hours long
     out = [item("pending_bookings", rows.filter(status=Booking.Status.PENDING).count(), "bookings", status="pending"),
            item("bookings_today", rows.filter(status=Booking.Status.CONFIRMED, starts_at__lt=end, ends_at__gte=start
                                               ).count(), "bookings", status="confirmed"),
@@ -225,6 +226,9 @@ def build_attention(actor, space, *, area=None, now=None):
             continue
         try:
             items = builder(actor, space, now)
+            from apps.operations.dashboard_attention_wiring import EXTRAS  # decision 976: presence, to-buy, supervised
+            if key in EXTRAS:
+                items = [*items, *EXTRAS[key](actor, space, now)]
         except Exception as exc:  # one failing area must not blank the whole home (U13)
             logger.error("Attention counter failed", extra={"makerspace_id": space.pk, "area": key,
                                                             "error_type": type(exc).__name__}, exc_info=True)

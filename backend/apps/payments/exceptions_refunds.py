@@ -1,5 +1,6 @@
 """Typed refund errors shared by the core ledger and the online rail."""
 
+from django.utils.translation import gettext
 from rest_framework.exceptions import APIException
 
 
@@ -15,7 +16,7 @@ class RefundProviderFailure(APIException):
 
     def __init__(self, refund):
         self.detail = {
-            "detail": "The payment provider rejected the refund.",
+            "detail": gettext("The payment provider rejected the refund."),
             "code": "refund_provider_failed", "refund_id": refund.pk,
         }
 

@@ -50,6 +50,7 @@ class MemberPayeeView(PrivateView):
 
     @extend_schema(tags=["Event payouts"], request=s.OwnerPayeeDeleteCommand, responses={200: s.PayoutResultSerializer, **s.ERRORS})
     def delete(self, request, obligation_id):
+        obligation(request, obligation_id, owner=True)  # authorize before the body: a stranger's bad body is the same 404
         return Response(payee_workflow.delete(request=request, obligation_id=obligation_id,
             data=body(request, s.OwnerPayeeDeleteCommand)))
 

@@ -5,14 +5,15 @@ from types import SimpleNamespace
 from uuid import uuid4
 import pytest
 from cryptography.fernet import Fernet
+from contextlib import contextmanager, nullcontext
 from django.db import transaction
 from django.utils import timezone
 from apps.accounts.models import User
 from apps.accounts import reauthentication
 from apps.encryption.cache import dek_cache
-from apps.events.models import Event, EventRegistration, HackathonConfig
+from apps.events.models import Event, EventRegistration, HackathonCocRevision, HackathonConfig
 from apps.makerspaces.models import Makerspace
-from apps.event_reimbursements import programme_workflow
+from apps.event_reimbursements import programme_workflow, transactions as reimbursement_transactions
 from apps.event_reimbursements.config_models import ReimbursementProgramme
 from apps.event_reimbursements.budget_models import ReimbursementBudgetPool
 from tests.accounts.account_factories import make_staff
@@ -24,6 +25,26 @@ def keyed(request, data):
     request.META["HTTP_IDEMPOTENCY_KEY"] = str(data["operation_id"])
     request.__dict__.pop("headers", None)
     return request
+
+
+@contextmanager
+def keyless_setup():
+    """World setup must not mint a tenant key: a key-less tenant is a precondition of the cold-key tests.
+
+    Decisions 517/520: a tenant key is created inside the admitted command that needs it. The setup commands
+    write no protected field (PII encryption is off in this world), so they get a publish step that publishes
+    nothing; cold tests then mint the key themselves through ``prepare_tenants``.
+    """
+    original = reimbursement_transactions.deferred_tenant_key
+
+    @contextmanager
+    def no_key(makerspace_id):
+        yield nullcontext
+    reimbursement_transactions.deferred_tenant_key = no_key
+    try:
+        yield
+    finally:
+        reimbursement_transactions.deferred_tenant_key = original
 
 
 def cmd(version=0, **kwargs):
@@ -64,15 +85,18 @@ def make_world(settings):
         if hackathon:
             HackathonConfig.objects.create(event=event, enabled=True, review_mode="auto", team_mode="solo",
                 application_form={"schema_version": 2, "form_id": "application", "revision": 1, "questions": []})
+            # The application context/route resolves the code of conduct revision the config points at.
+            HackathonCocRevision.objects.create(event=event, revision=1, body="Be considerate.")
         finance = session_request(manager)
         reauthentication.verify(finance, password=PASSWORD)
-        creation = programme_workflow.create_or_get(request=finance, event_id=event.pk,
-            data=cmd(currency="INR", initial_total_minor=total, initial_settings=policy or {}))
-        programme = ReimbursementProgramme.objects.get(pk=creation["id"])
-        pool = ReimbursementBudgetPool.objects.get(pk=creation["pool_id"])
-        programme_workflow.configure(request=finance, event_id=event.pk, data=cmd(programme.version,
-            policy_revision=programme.finance_policy_revision, settings={"enabled": True}, pool_id=pool.pk,
-            expected_pool_version=pool.version, budget_delta_minor=0, reason_code="approved"))
+        with keyless_setup():
+            creation = programme_workflow.create_or_get(request=finance, event_id=event.pk,
+                data=cmd(currency="INR", initial_total_minor=total, initial_settings=policy or {}))
+            programme = ReimbursementProgramme.objects.get(pk=creation["id"])
+            pool = ReimbursementBudgetPool.objects.get(pk=creation["pool_id"])
+            programme_workflow.configure(request=finance, event_id=event.pk, data=cmd(programme.version,
+                policy_revision=programme.finance_policy_revision, settings={"enabled": True}, pool_id=pool.pk,
+                expected_pool_version=pool.version, budget_delta_minor=0, reason_code="approved"))
         programme.refresh_from_db(); pool.refresh_from_db()
         return SimpleNamespace(space=space, manager=manager, owner=owner, event=event, programme=programme,
             pool=pool, finance=finance, member_session=session_request(owner, surface="member"), hackathon=hackathon)

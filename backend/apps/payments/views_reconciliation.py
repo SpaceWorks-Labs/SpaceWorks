@@ -1,11 +1,10 @@
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
-from django.shortcuts import get_object_or_404
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from apps.admin_api.list_options import StaffListPagination, ORDER_PAGE_PARAMETERS, order_list
 
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.accounts import rbac
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.payments.models import ManualSettlement, Payment
@@ -27,6 +26,8 @@ from apps.makerspaces.servability import servable_queryset
 from apps.payments.subjects import resolve_subject_labels
 from apps.payments.payment_rows_l5 import staff_row_context
 from apps.payments.schemas_billing import PAYMENT_FILTER_ERROR
+from apps.payments.list_person_filter import PERSON_FILTER_PARAMETERS, narrow_by_person
+from apps.payments.list_refund_filter import REFUNDED_PARAMETER, narrow_refunded
 
 ERRORS = {
     400: OpenApiResponse(ErrorSerializer, description="Invalid payment request."),
@@ -57,6 +58,8 @@ class PaymentListView(APIView):
             OpenApiParameter("subject_type", OpenApiTypes.STR, enum=Payment.SubjectType.values),
             OpenApiParameter("for_recording", OpenApiTypes.BOOL),
             OpenApiParameter("due_state", OpenApiTypes.STR, enum=["overdue", "due_today", "upcoming"]),
+            *PERSON_FILTER_PARAMETERS,
+            REFUNDED_PARAMETER,
         ],
         responses={200: PaymentListResponseSerializer, **ERRORS,
                    400: OpenApiResponse(PAYMENT_FILTER_ERROR)},
@@ -69,20 +72,17 @@ class PaymentListView(APIView):
             request.user, makerspace_id, for_recording=for_recording,
             subject_type=filters.validated_data.get("subject_type"),
         )
-        get_object_or_404(
-            rbac.scope_by_action(
-                request.user,
-                action,
-                servable_queryset(),
-                field="id",
-            ),
-            pk=makerspace_id,
-        )
+        # 593: staff standing without the finance action is 403; no standing stays 404 (INVARIANTS has no
+        # finance-concealment rule that would keep the old 404).
+        gate_local_action(request.user, action, servable_queryset(), field="id", pk=makerspace_id)
         queryset = list_payments(
             actor=request.user,
             makerspace_id=makerspace_id,
             **filters.validated_data,
         )
+        queryset = narrow_by_person(queryset, request.query_params, include_email=rbac.can(
+            request.user, rbac.Action.MANAGE_MEMBERS, makerspace_id))  # DEEP-UX-3: one person, or a search
+        queryset = narrow_refunded(queryset, request.query_params)  # UX-PRO-FIX-2: money sent back
         ordering = request.query_params.get("ordering", "due_at")
         if ordering != "due_at":
             queryset = order_list(queryset, request.query_params,
@@ -112,8 +112,12 @@ class _PaymentActionView(APIView):
             payload = self.settlement_serializer(data=request.data)
             payload.is_valid(raise_exception=True)
             settlement = payload.validated_data["settlement"]
+        return self.reconcile(request.user, makerspace_id, payment_id, settlement)
+
+    def reconcile(self, actor, makerspace_id, payment_id, settlement):
+        """The shared write; bodyless actions (waive) call it without decoding a request body."""
         payment = reconcile_payments(
-            actor=request.user,
+            actor=actor,
             makerspace_id=makerspace_id,
             payment_ids=[payment_id],
             target_status=self.target_status,
@@ -147,7 +151,7 @@ class PaymentWaiveView(_PaymentActionView):
         responses={200: PaymentReconciliationSerializer, **ERRORS},
     )
     def post(self, request, makerspace_id, payment_id):
-        return super().post(request, makerspace_id, payment_id)
+        return self.reconcile(request.user, makerspace_id, payment_id, None)
 
 
 class PaymentSettlementAmendView(APIView):

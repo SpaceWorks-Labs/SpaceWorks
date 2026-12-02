@@ -7,9 +7,10 @@ from apps.hardware_requests.models import HardwareRequest, PublicToolLoan
 from apps.makerspaces.platform import feature_enabled, module_enabled
 
 
-def _day_end(now):
-    from datetime import timedelta
-    return (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+def _day_end(makerspace, now):
+    """The first instant of the space's NEXT local day (decision 627: "due today" ends at local midnight, not UTC's)."""
+    from apps.makerspaces.local_time import local_day_bounds, to_local
+    return local_day_bounds(makerspace, to_local(makerspace, now).date())[1]
 
 
 def handover_home(actor, makerspace):
@@ -23,7 +24,7 @@ def handover_home(actor, makerspace):
         due_today = overdue = 0
         if rbac.can(actor, rbac.Action.RETURN_REQUEST, makerspace.pk):
             overdue += open_direct.filter(due_at__lt=now).count()
-            due_today += open_direct.filter(due_at__gte=now, due_at__lt=_day_end(now)).count()
+            due_today += open_direct.filter(due_at__gte=now, due_at__lt=_day_end(makerspace, now)).count()
         if module_enabled(makerspace, "request_workflow"):
             requests = rbac.scope_by_makerspace(actor, HardwareRequest.objects.filter(makerspace=makerspace))
             if rbac.can(actor, rbac.Action.ISSUE_REQUEST, makerspace.pk):
@@ -34,7 +35,7 @@ def handover_home(actor, makerspace):
                 open_requests = requests.filter(status__in=("issued", "partially_returned")).exclude(
                     pk__in=direct.values("request_id"))
                 overdue += open_requests.filter(return_due_at__lt=now).count()
-                due_today += open_requests.filter(return_due_at__gte=now, return_due_at__lt=_day_end(now)).count()
+                due_today += open_requests.filter(return_due_at__gte=now, return_due_at__lt=_day_end(makerspace, now)).count()
         queues["overdue"], queues["due_today"], queues["due_returns"] = overdue, due_today, overdue
     if rbac.can(actor, rbac.Action.RECORD_PAYMENT, makerspace.pk):
         from apps.payments.models import Payment

@@ -88,9 +88,9 @@ def test_hold_policy_retains_old_commitments_and_restores_new_commitments(key):
             assert (second_payment.provider, second_payment.amount) == ("unclaimed", Decimal("10"))
     else:
         rows = domain_rows()
-        with connection.execute_wrapper(_no_write), pytest.raises(SurfaceOff if key == "shop" else ShopRefused) as error:
+        with connection.execute_wrapper(_no_write), pytest.raises(SurfaceOff) as error:
             place_online_order(space, person, {"lines": [line(variant)]})
-        assert (error.value.status_code, str(error.value.detail["code"])) == (404, "module_disabled" if key == "shop" else "feature_off")
+        assert (error.value.status_code, str(error.value.detail["code"])) == (404, "module_disabled" if key == "shop" else "feature_disabled")
         assert domain_rows() == rows
     assert retained(objects) == before
     assert ShopCheckoutHold.objects.get(order=first).released_at is None

@@ -45,7 +45,11 @@ def test_saved_report_route_effect_and_retention(native, key, name, method):
     if name.endswith("detail"):
         peer = make_staff(space, username="g4-private-view-peer", access_status="active")
         peer_client = client_for(peer, space, native)
-        probes.append((lambda: send(peer_client, method, url, body), (404, "not_found")))
+        # A switched-off reports/saved_views gate answers before any row lookup (PLANA-FIX2-CORE #9), so
+        # the same-space peer sees the typed refusal while off and the private-view 404 otherwise.
+        gated_off = "feature_disabled" if "." in key else "module_disabled"
+        probes.append((lambda: send(peer_client, method, url, body),
+                       lambda disabled: (404, gated_off) if disabled and key != "membership" else (404, "not_found")))
     actions = {"POST": ("saved_view.created",), "PATCH": ("saved_view.updated",), "DELETE": ("saved_view.deleted",)}
     hidden_list = key == "membership" and method == "GET" and name == "saved-report-views"
     def empty(response):

@@ -12,18 +12,41 @@ from datetime import timedelta
 from celery import shared_task
 from django.utils import timezone
 
+from apps.makerspaces.local_time import to_local
 from apps.operations.cloud_jobs import bounded
 
 logger = logging.getLogger(__name__)
 PERK_NOTICE_DAYS = 7
 
 
+def _local_candidates(source, finder, limit):
+    """Keep discovery and execution on the same tenant day, with one batch budget."""
+    from apps.makerspaces.models import Makerspace
+    from apps.makerspaces.scheduled_scope import live_space_ids
+
+    now, days = timezone.now(), {}
+    spaces = Makerspace.objects.filter(pk__in=live_space_ids(source)).only("pk", "timezone").order_by("pk")
+    for space in spaces.iterator():
+        bounded.check()
+        today = to_local(space, now).date()
+        days.setdefault(today, []).append(space.pk)
+    candidates = []
+    for today, space_ids in sorted(days.items()):
+        bounded.check()
+        remaining = limit - len(candidates)
+        if remaining <= 0:
+            break
+        candidates.extend((pk, today) for pk in finder(remaining, today, makerspace_ids=space_ids))
+    return candidates
+
+
 @shared_task
 def raise_pledges_task(limit=100):
     from .pledges import due_pledge_ids, raise_one
 
-    today, done = timezone.localdate(), 0
-    for pledge_id in bounded.items(due_pledge_ids(bounded.rows(limit), today)):
+    done = 0
+    candidates = _local_candidates("finance.recurring_donations", due_pledge_ids, bounded.rows(limit))
+    for pledge_id, today in bounded.items(candidates):
         try:
             done += bool(raise_one(pledge_id, today))
         except Exception as exc:  # noqa: BLE001 - one bad pledge never stops the batch
@@ -31,12 +54,14 @@ def raise_pledges_task(limit=100):
     return done
 
 
-def due_perk_ids(limit, today):
+def due_perk_ids(limit, today, *, makerspace_ids=None):
     from .models import SponsorPerk
     from apps.makerspaces.scheduled_scope import live_space_ids
 
+    live = live_space_ids("finance.sponsors")
+    scope = live if makerspace_ids is None else live.intersection(makerspace_ids)
     return list(SponsorPerk.objects.filter(
-        makerspace_id__in=live_space_ids("finance.sponsors"),
+        makerspace_id__in=scope,
         sponsor__isnull=False, sponsor__archived_at__isnull=True, fulfilled_at__isnull=True, reminded_on__isnull=True,
         due_on__isnull=False, due_on__lte=today + timedelta(days=PERK_NOTICE_DAYS),
     ).order_by("due_on", "pk").values_list("pk", flat=True)[:limit])
@@ -61,8 +86,9 @@ def remind_perk(perk_id, today):
 
 @shared_task
 def remind_perks_task(limit=100):
-    today, done = timezone.localdate(), 0
-    for perk_id in bounded.items(due_perk_ids(bounded.rows(limit), today)):
+    done = 0
+    candidates = _local_candidates("finance.sponsors", due_perk_ids, bounded.rows(limit))
+    for perk_id, today in bounded.items(candidates):
         try:
             done += remind_perk(perk_id, today)
         except Exception as exc:  # noqa: BLE001

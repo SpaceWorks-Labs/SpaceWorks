@@ -111,6 +111,7 @@ LEGACY_ENTRIES = (
     # 0.12.0 channel analytics: cached call counts by channel and area into ChannelUsageDay.
     ("flush-channel-usage", "apps.accounts.tasks_channel_usage.flush_channel_usage_task", 1),
     ("purge-login-security", "apps.accounts.tasks_login_security.purge_login_security_task", 1440),
+    ("recover-security-alerts", "apps.accounts.tasks_security_alerts.recover_security_alerts_task", 5),
     # Lane L3: card jobs (one chunk per job per tick), 7-day result purge, wallet refresh, photo reminders.
     ("card-jobs", "apps.card_designs.tasks.resume_card_jobs", 1),
     ("card-job-results", "apps.card_designs.tasks.purge_expired_card_job_results", 60),

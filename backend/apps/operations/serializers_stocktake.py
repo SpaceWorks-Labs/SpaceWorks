@@ -5,17 +5,17 @@ from apps.operations.models import StocktakeLine, StocktakeSession
 
 class StocktakeCreateSerializer(serializers.Serializer):
     blind = serializers.BooleanField(required=False)
-    container_id = serializers.IntegerField(required=False, allow_null=True)
-    notes = serializers.CharField(required=False, allow_blank=True)
+    container_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+    notes = serializers.CharField(required=False, allow_blank=True, max_length=2000)
 
 
 class StocktakeLineInputSerializer(serializers.Serializer):
-    product_id = serializers.IntegerField(required=False)
-    asset_id = serializers.IntegerField(required=False)
-    container_id = serializers.IntegerField(required=False, allow_null=True)
-    counted_quantity = serializers.IntegerField(min_value=0)
+    product_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
+    asset_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
+    container_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+    counted_quantity = serializers.IntegerField(min_value=0, max_value=2147483647)
     condition = serializers.ChoiceField(choices=StocktakeLine.Condition.choices, default=StocktakeLine.Condition.AVAILABLE)
-    notes = serializers.CharField(required=False, allow_blank=True)
+    notes = serializers.CharField(required=False, allow_blank=True, max_length=2000)
 
     def validate(self, attrs):
         if bool(attrs.get("product_id")) == bool(attrs.get("asset_id")):

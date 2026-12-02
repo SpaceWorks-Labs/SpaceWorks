@@ -94,7 +94,8 @@ def finish_reminder(space, reminder, now, result):
 
 def fanout(*, row, space, feature, stream, event, source_kind, revision,
            owner=None, owner_body=None, staff_body=None, context=None, scope=None,
-           staff=True, rooms=True, staff_context=None, staff_feature=None, staff_stream=None, owner_context=None, document_initial=False):
+           staff=True, rooms=True, staff_context=None, staff_feature=None, staff_stream=None, owner_context=None, document_initial=False,
+           exclude_staff_ids=()):
     """Call inside the domain transaction; repeat calls reserve the same intent."""
     from apps.integrations import recipients
     from apps.integrations.destinations import NotificationScope
@@ -129,7 +130,8 @@ def fanout(*, row, space, feature, stream, event, source_kind, revision,
             source_id=row.pk, subject=row, revision=revision, scope=scope,
             dedup_key=f"p2:{key}:u:{owner.pk}", context=owner_values, rendered=owner_body, document_initial=document_initial))
     staff_ids = staff_user_ids_for_feature(space, staff_feature, event, scope) if staff else []
-    for account in User.objects.filter(pk__in=staff_ids).order_by("pk"):
+    # `exclude_staff_ids`: a maker-checker actor is never told about their own proposal (decision 623).
+    for account in User.objects.filter(pk__in=staff_ids).exclude(pk__in=exclude_staff_ids).order_by("pk"):
         if owner is not None and owner.pk == account.pk and envelopes:
             continue
         envelopes.append(emit(makerspace=space, recipient=account, feature=staff_feature,

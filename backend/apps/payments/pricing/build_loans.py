@@ -16,6 +16,7 @@
 import math
 from decimal import Decimal
 
+from apps.makerspaces.local_time import add_local_days, to_local
 from apps.payments.models_pricing import PriceOverride
 from apps.payments.pricing.components import component
 from apps.payments.pricing.quotes import line, money
@@ -99,10 +100,10 @@ def late_lines(card, items, *, due_at, now):
             winner, winner_product = rate, product
     if winner.amount <= 0:
         return []
-    deadline = due_at.timestamp() + default.grace * 86400
-    if now.timestamp() <= deadline:
+    deadline = add_local_days(card.makerspace, due_at, default.grace)
+    if now <= deadline:
         return []
-    days_late = math.ceil((now.timestamp() - deadline) / 86400)
+    days_late = local_days(card.makerspace, deadline, now)
     return [line(entry, currency=card.currency, quantity=days_late, unit_amount=winner.amount,
                  rate_source=winner.source, cap=winner.cap,
                  target=_target(winner_product) if winner_product else None,
@@ -120,8 +121,19 @@ def accountability_suggestion(card, product, quantity, issue_type):
     return money(0, card.currency), "none"
 
 
-def days_between(start, end):
-    """Whole days, rounded up; a loan issued and returned within a day is one day."""
-    if start is None or end is None or end <= start:
-        return 1 if start is not None and end is not None else 0
-    return max(1, math.ceil((end - start).total_seconds() / 86400))
+def local_days(makerspace, start, end):
+    """Started days between two instants by LOCAL wall-clock duration in the space zone.
+
+    Decision 1042: the naive wall-clock difference is ceiled per started 24 h, so three
+    local days bill 3 across a DST change (73 or 71 elapsed hours) while a partial day
+    still rounds up. The ONE day count shared by rental and late fees; 0 when `end <= start`.
+    """
+    wall = to_local(makerspace, end).replace(tzinfo=None) - to_local(makerspace, start).replace(tzinfo=None)
+    return max(0, math.ceil(wall.total_seconds() / 86400))
+
+
+def days_between(makerspace, start, end):
+    """Whole local days, rounded up; a loan issued and returned within a day is one day."""
+    if start is None or end is None:
+        return 0
+    return max(1, local_days(makerspace, start, end))

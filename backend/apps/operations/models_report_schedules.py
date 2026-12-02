@@ -16,6 +16,8 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import models
 
+from apps.makerspaces.local_time import _wall_bound, to_local
+
 MAX_RECIPIENT_EMAILS = 10
 
 
@@ -35,25 +37,29 @@ def validate_schedule_filters(value):
         raise ValidationError(gettext("Report filters must be an object."))
 
 
-def step_cadence(moment, cadence):
-    """The next occurrence after `moment` for one cadence step."""
+def step_cadence(moment, cadence, *, makerspace):
+    """Step the tenant's wall calendar, then normalize DST folds/gaps to UTC."""
+    local = to_local(makerspace, moment)
+    wall = local.replace(tzinfo=None)
     if cadence == ReportSchedule.Cadence.DAILY:
-        return moment + timedelta(days=1)
-    if cadence == ReportSchedule.Cadence.WEEKLY:
-        return moment + timedelta(days=7)
-    year = moment.year + (1 if moment.month == 12 else 0)
-    month = 1 if moment.month == 12 else moment.month + 1
-    day = min(moment.day, calendar.monthrange(year, month)[1])
-    return moment.replace(year=year, month=month, day=day)
+        following = wall + timedelta(days=1)
+    elif cadence == ReportSchedule.Cadence.WEEKLY:
+        following = wall + timedelta(days=7)
+    else:
+        year = wall.year + (1 if wall.month == 12 else 0)
+        month = 1 if wall.month == 12 else wall.month + 1
+        day = min(wall.day, calendar.monthrange(year, month)[1])
+        following = wall.replace(year=year, month=month, day=day)
+    return _wall_bound(local.tzinfo, following)
 
 
-def advance_next_run(next_run_at, cadence, now):
+def advance_next_run(next_run_at, cadence, now, *, makerspace):
     """Advance from the SCHEDULED time, not from `now`, so the clock does not drift; but
     skip every occurrence already in the past so a long outage produces one run, not a
     catch-up storm of stale reports."""
-    following = step_cadence(next_run_at, cadence)
+    following = step_cadence(next_run_at, cadence, makerspace=makerspace)
     while following <= now:
-        following = step_cadence(following, cadence)
+        following = step_cadence(following, cadence, makerspace=makerspace)
     return following
 
 

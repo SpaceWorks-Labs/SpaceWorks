@@ -14,7 +14,7 @@ from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import module_off
 from apps.makerspaces.platform import module_enabled
@@ -149,6 +149,9 @@ class EventLinkedFinanceView(APIView):
             raise module_off("events")  # typed 404 (#183B gap 12)
         event = get_object_or_404(Event.objects.filter(makerspace=space), pk=event_id)
         if not may_view_event(request.user, space, event):
+            from apps.payments.finance_scope import finance_view
+            if not finance_view(request.user, space.pk).domains:
+                deny_local(request.user, space.pk)  # staff with no events/finance action: 403 (593, 1069)
             raise NotFound()
         sections = linked_finance(request, space, event)
         if not sections:

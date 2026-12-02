@@ -141,7 +141,7 @@ def test_each_quote_or_sale_refuses_disabled_inventory_link_before_committing_st
             assert Decimal(response.data["total"]) == Decimal("12.50") and inventory.available_quantity == 8
     w = world(s.space, caller, url, "POST", body, (201, None) if mutation(name) else (200, None),
         audit_for(name), result, probes=[hidden(s.foreign)] if name.startswith("admin-") else (), audit_prefix="shop.")
-    cycle(w, "shop.consumable_link", (404, "feature_off"))
+    cycle(w, "shop.consumable_link", (404, "feature_disabled"))
 
 
 @pytest.mark.parametrize("native", [False, True], ids=["browser", "native"])
@@ -156,7 +156,7 @@ def test_online_order_event_pickup_independently_needs_events_and_pickup_capabil
         assert (order.pickup_at, order.pickup_event_id, order.buyer_id) == ("event", event.pk, s.buyer.pk)
         assert order_payment(order).amount == Decimal("12.50") and order.holds.get().quantity == 1
     cycle(world(s.space, caller, url, "POST", body, (201, None), ("shop.order_placed",), result,
-                audit_prefix="shop."), key, (404, "feature_off"))
+                audit_prefix="shop."), key, (404, "feature_disabled"))
 
 
 @pytest.mark.parametrize("native", [False, True], ids=["browser", "native"])

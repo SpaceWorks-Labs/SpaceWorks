@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
 
-from .gates import MANAGE, VIEW, staff_space
+from .gates import MANAGE, VIEW, object_space, staff_space
 from .models import ShopProduct, ShopSettings, ShopStockMovement, ShopVariant
 from .serializers_public import ShopErrorSerializer
 from .serializers_staff import (
@@ -36,7 +36,7 @@ def page(request, rows, serializer, **context):
 
 def product_for(request, pk, action=VIEW):
     product = get_object_or_404(ShopProduct.objects.select_related("makerspace"), pk=pk)
-    staff_space(request.user, product.makerspace_id, action)
+    object_space(request.user, product.makerspace_id, action, "ShopProduct")
     return product
 
 
@@ -112,7 +112,7 @@ class ShopVariantDetailView(APIView):
 
     def variant(self, request, pk, action):
         variant = get_object_or_404(ShopVariant.objects.select_related("makerspace", "product"), pk=pk)
-        staff_space(request.user, variant.makerspace_id, action)
+        object_space(request.user, variant.makerspace_id, action, "ShopVariant")
         return variant
 
     @extend_schema(tags=TAGS, request=None, responses={200: ShopStaffVariantSerializer, **ERRORS},
@@ -130,7 +130,7 @@ class ShopVariantStockView(APIView):
     def post(self, request, pk):
         from .services_catalogue import move_stock
         variant = get_object_or_404(ShopVariant.objects.select_related("makerspace"), pk=pk)
-        staff_space(request.user, variant.makerspace_id, MANAGE)
+        object_space(request.user, variant.makerspace_id, MANAGE, "ShopVariant")
         body = ShopStockMoveSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         row = move_stock(variant, actor=request.user, **body.validated_data)

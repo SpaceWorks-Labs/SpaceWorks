@@ -21,9 +21,10 @@ from tests.billing_docs.test_email_recovery_history import remove_marker
 from tests.billing_docs.test_r2_delivery import provider
 from tests.billing_docs.test_r2_email import assert_mail_owner, document_ledger_snapshot
 
-from tests.billing_docs.email_recovery_helpers import intent_state
+from tests.billing_docs.email_recovery_helpers import (
+    FAILURE_INCIDENT, access_notices, document_messages, document_sends, failure_audit_actions, intent_state)
 
-pytestmark = pytest.mark.django_db
+pytestmark = pytest.mark.django_db(transaction=True)
 DISABLED = "Email is disabled for this makerspace."
 
 
@@ -112,8 +113,9 @@ def test_denied_reemit_cannot_authorize_email_on_other_channel_retry(
     assert envelope.deliveries.filter(channel="email").count() == 0
     assert mail_history(envelope) == history
     assert document_ledger_snapshot(document) == original
-    smtp.assert_not_called()
-    assert mailoutbox == [] and document_mail.rendered == [document.pk]
+    assert document_sends(smtp, document) == []
+    assert document_messages(mailoutbox, document) == [] and document_mail.rendered == [document.pk]
+    assert len(access_notices(smtp.call_args_list, owner)) == 1  # the restrict/deactivate notice
 
     setattr(owner, field, restored)
     owner.save(update_fields=[field])
@@ -126,8 +128,8 @@ def test_denied_reemit_cannot_authorize_email_on_other_channel_retry(
         assert mail_history(envelope) == history
         assert EmailLog.objects.filter(event="document_issued").count() == len(history)
         assert document_ledger_snapshot(document) == original
-        smtp.assert_not_called()
-        assert mailoutbox == []
+        assert document_sends(smtp, document) == []
+        assert document_messages(mailoutbox, document) == []
     assert lane.enqueued.count(envelope.pk) == queued
     telegram_history = NotificationDelivery.objects.values().get(pk=telegram.pk)
     chat_attempts = 4 if exhausted else 2
@@ -139,9 +141,14 @@ def test_denied_reemit_cannot_authorize_email_on_other_channel_retry(
     assert intent_state(envelope).state == "sent"
     assert intent_state(envelope).generation == 1
     assert envelope.deliveries.count() == 2
-    assert smtp.call_count == 1
-    assert len(mailoutbox) == 1 and mailoutbox[0].to == [owner.email]
-    assert mailoutbox[0].attachments == [(f"{document.number}.pdf",
+    assert len(document_sends(smtp, document)) == 1
+    assert len(access_notices(smtp.call_args_list, owner)) == 2  # restrict/deactivate + restore
+    # The Telegram leg failing permanently opens exactly one operation-failure incident; a retry that
+    # is accepted never opens one.
+    assert failure_audit_actions(document) == (FAILURE_INCIDENT if exhausted else [])
+    documents = document_messages(mailoutbox, document)
+    assert len(documents) == 1 and documents[0].to == [owner.email]
+    assert documents[0].attachments == [(f"{document.number}.pdf",
         b"%PDF-1.7\nprivate-payer-document-" + str(chat_attempts + 1).encode(), "application/pdf")]
     assert document_mail.rendered == [document.pk] * (chat_attempts + 1)
     assert_mail_owner(document, "envelope", envelope, skipped_direct=1)
@@ -253,4 +260,5 @@ def test_permanent_direct_skip_blocks_other_channel_retries_and_explicit_reemit(
     assert len(fake.documents) == 4 and fake.texts == []
     smtp.assert_not_called()
     assert mailoutbox == []
+    assert failure_audit_actions(document) == FAILURE_INCIDENT  # Telegram failed permanently on attempt 4
     assert document_ledger_snapshot(document) == original

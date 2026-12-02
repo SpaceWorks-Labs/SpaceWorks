@@ -3,7 +3,7 @@ from rest_framework import serializers
 
 
 class ProblemReportTriageResolutionSerializer(serializers.Serializer):
-    item_id = serializers.IntegerField()
+    item_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     quantity = serializers.IntegerField(min_value=1)
 
 
@@ -12,10 +12,10 @@ class ProblemReportTriageSerializer(serializers.Serializer):
         choices=["no_issue", "damaged", "missing", "needs_fix"]
     )
     resolutions = ProblemReportTriageResolutionSerializer(
-        many=True, required=False, default=list
+        many=True, required=False, default=list, max_length=500
     )
-    note = serializers.CharField(required=False, allow_blank=True, default="")
-    evidence_id = serializers.IntegerField(required=False, allow_null=True)
+    note = serializers.CharField(required=False, allow_blank=True, default="", max_length=2000)
+    evidence_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
 
     def validate(self, attrs):
         resolutions = attrs.get("resolutions", [])
@@ -59,5 +59,7 @@ class AccountabilityReportSerializer(serializers.Serializer):
 
 class ProblemReportQueueSerializer(serializers.Serializer):
     """Open problem reports for the inventory area (decision 224(a): not the people page)."""
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
     results = serializers.ListField(child=serializers.DictField())
-    truncated = serializers.BooleanField()

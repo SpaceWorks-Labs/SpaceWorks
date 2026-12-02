@@ -9,6 +9,7 @@ from apps.admin_api.views_inventory import _assert_box_in_makerspace, _assert_ca
 from apps.audit import services as audit
 from apps.inventory import availability
 from apps.inventory.models import InventoryProduct
+from apps.inventory.tracking_conversion import add_units
 from apps.procurement.models import ToBuyItem
 from apps.procurement.services_drafts import create_hardware_draft, create_reorder_draft
 
@@ -63,17 +64,23 @@ def move_to_inventory(
         else:
             raise ValidationError({"mode": gettext("Use create or topup.")})
 
-        try:
-            product = availability.adjust_quantities(
-                product,
-                delta_available=quantity,
-                delta_damaged=0,
-                delta_lost=0,
-                reason=f"Received from to-buy #{locked.id}",
-                actor=actor,
-            )
-        except availability.InsufficientStock as exc:
-            raise ValidationError({"quantity": str(exc)}) from exc
+        if product.tracking_mode == "individual":
+            # Decision 1091: an individual item's stock is its units. Received hardware becomes units, never a bare
+            # bucket credit that would leave stock without units to issue.
+            product = InventoryProduct.objects.select_for_update().select_related("makerspace").get(pk=product.pk)
+            add_units(product, quantity)
+        else:
+            try:
+                product = availability.adjust_quantities(
+                    product,
+                    delta_available=quantity,
+                    delta_damaged=0,
+                    delta_lost=0,
+                    reason=f"Received from to-buy #{locked.id}",
+                    actor=actor,
+                )
+            except availability.InsufficientStock as exc:
+                raise ValidationError({"quantity": str(exc)}) from exc
 
         locked.moved_to_inventory_at = timezone.now()
         locked.resulting_product = product
@@ -187,9 +194,13 @@ def _topup_product(item, product_id):
     if not product_id:
         raise ValidationError({"product_id": gettext("This field is required for topup.")})
     try:
-        return InventoryProduct.objects.select_related("makerspace").get(
+        product = InventoryProduct.objects.select_related("makerspace").get(
             pk=product_id,
             makerspace_id=item.makerspace_id,
         )
     except InventoryProduct.DoesNotExist as exc:
         raise Http404() from exc
+    if product.is_archived:
+        # Stock credited to an archived item would sit invisible; restore the item first.
+        raise ValidationError({"product_id": gettext("This item is archived; restore it before receiving stock into it.")})
+    return product

@@ -111,4 +111,7 @@ def online_payments_enabled_for(payment):
     domain = SUBJECT_DOMAINS.get(payment.subject_type)
     if domain is None:
         return False
+    from apps.makerspaces.membership_plan_payment_mode import rail_blocked
+    if rail_blocked(payment.pk):
+        return False
     return online_payments_enabled(payment.makerspace, domain)

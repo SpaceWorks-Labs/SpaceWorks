@@ -34,7 +34,7 @@ def test_every_route_is_404_with_the_module_off_and_back_with_it_on():
 
 def test_the_online_page_needs_its_switch_and_the_public_site():
     space = shop_space("onoff-b")
-    assert client().get(f"/api/v1/public/m/{space.slug}/shop/").json()["code"] == "feature_off"
+    assert client().get(f"/api/v1/public/m/{space.slug}/shop/").json()["code"] == "feature_disabled"
     switch(space, "shop.online")
     assert client().get(f"/api/v1/public/m/{space.slug}/shop/").status_code == 200
     from apps.makerspaces.models import Makerspace
@@ -46,7 +46,7 @@ def test_cash_up_routes_need_their_switch():
     space = shop_space("onoff-c")
     seller = shop_manager(space)
     response = client(seller).get(f"/api/v1/admin/makerspaces/{space.pk}/shop/cash-sessions/")
-    assert response.status_code == 404 and response.json()["code"] == "feature_off"
+    assert response.status_code == 404 and response.json()["code"] == "feature_disabled"
 
 
 def test_the_sweep_runs_nothing_for_a_switched_off_space():

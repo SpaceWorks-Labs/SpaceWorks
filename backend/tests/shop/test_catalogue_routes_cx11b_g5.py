@@ -104,4 +104,4 @@ def test_catalogue_route_effect_off_fence_standing_and_restore(native, name, met
     # Decisions 481/494/520: scoped staff without standing get 404 in all switch states.
     w = world(s.space, s.client, reverse(name, kwargs=kwargs), method, body, on, audit, result,
               probes=[hidden(s.foreign)])
-    cycle(w, "shop", (404, "shop_closed"))
+    cycle(w, "shop", (404, "module_disabled"))

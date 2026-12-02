@@ -135,7 +135,9 @@ def test_policy_api_round_trip_requires_manage_makerspace():
     assert listed.status_code == 200 and [row["configured"] for row in listed.data] == [False, False, False]
     body = {"full_before_minutes": 2880, "partial_before_minutes": 1440, "partial_percent": 50,
             "cancellation_fee": "2.50"}
-    assert authenticated_client(finance).put(f"{url}/events", body, format="json").status_code == 404
+    # Staff standing without MANAGE_MAKERSPACE is 403 permission_denied (decisions 593(1), 733); 404 is for no standing.
+    denied = authenticated_client(finance).put(f"{url}/events", body, format="json")
+    assert denied.status_code == 403 and denied.json()["code"] == "permission_denied"
     saved = authenticated_client(manager).put(f"{url}/events", body, format="json")
     assert saved.status_code == 200 and saved.data["configured"] is True and saved.data["currency"] == "usd"
     bad = authenticated_client(manager).put(f"{url}/events", {**body, "partial_before_minutes": 9999}, format="json")

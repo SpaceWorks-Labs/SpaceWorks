@@ -47,7 +47,9 @@ def stock_fell(variant_id):
 
     try:
         with transaction.atomic():
-            variant = ShopVariant.objects.select_related("makerspace", "product").get(pk=variant_id)
+            # fix839: lock the variant row so two concurrent stock falls serialize on the open-draft exists check.
+            variant = ShopVariant.objects.select_related("makerspace", "product").select_for_update(
+                of=("self",)).get(pk=variant_id)
             space = variant.makerspace
             if not feature_enabled(space, "shop.reorder") or variant.on_hand > variant.reorder_point:
                 return None

@@ -8,7 +8,6 @@ file it outside SpaceWorks. No certificates and no filing reports exist.
 from decimal import Decimal
 
 from django.db import transaction
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from apps.payments.money_fields import MoneyField
@@ -16,7 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.servability import servable_queryset
@@ -66,8 +65,8 @@ class EventMoneySettingsView(APIView):
     permission_classes = [IsActiveStaff]
 
     def _space(self, request, makerspace_id):
-        return get_object_or_404(rbac.scope_by_action(
-            request.user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(), field="pk"), pk=makerspace_id)
+        return gate_local_action(  # 593: local staff without MANAGE_MAKERSPACE get 403
+            request.user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(), field="pk", pk=makerspace_id)
 
     @extend_schema(tags=["Payments"], summary="Read the space's prize tax and payee settings",
                    description="Requires manage_makerspace. Prize tax is record-only and off by default.",

@@ -2,6 +2,7 @@
 
 from rest_framework import serializers
 from apps.payments.money_fields import MoneyField
+from apps.payments.serializers_l5 import OwnClaimSerializer
 
 from .tax_receipts import mask_pan
 
@@ -10,7 +11,7 @@ class GiverFields(serializers.Serializer):
     """A guest's identity (ignored for a signed-in giver) and the optional tax-receipt request."""
 
     donor_name = serializers.CharField(required=False, allow_blank=True, max_length=200, default="")
-    donor_email = serializers.EmailField(required=False, allow_blank=True, default="")
+    donor_email = serializers.EmailField(required=False, allow_blank=True, max_length=254, default="")
     email_code = serializers.CharField(required=False, allow_blank=True, max_length=12, default="")
     wants_tax_receipt = serializers.BooleanField(required=False, default=False)
     donor_pan = serializers.CharField(required=False, allow_blank=True, max_length=12, default="",
@@ -20,7 +21,7 @@ class GiverFields(serializers.Serializer):
 
 class DonationCreateSerializer(GiverFields):
     amount = MoneyField(max_digits=13, decimal_places=3)
-    campaign = serializers.IntegerField(required=False, allow_null=True, default=None)
+    campaign = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=1, max_value=9223372036854775807)
     note = serializers.CharField(required=False, allow_blank=True, max_length=500, default="")
     recognize_publicly = serializers.BooleanField(
         required=False, default=False, help_text="Name me among the campaign's supporters. Off: anonymous.")
@@ -30,11 +31,11 @@ class PledgeCreateSerializer(GiverFields):
     amount = MoneyField(max_digits=13, decimal_places=3)
     interval = serializers.ChoiceField(choices=("monthly", "quarterly", "yearly"))
     starts_on = serializers.DateField(required=False, allow_null=True, default=None)
-    campaign = serializers.IntegerField(required=False, allow_null=True, default=None)
+    campaign = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=1, max_value=9223372036854775807)
 
 
 class EmailCodeSerializer(serializers.Serializer):
-    donor_email = serializers.EmailField()
+    donor_email = serializers.EmailField(max_length=254)
 
 
 class CampaignCardSerializer(serializers.Serializer):
@@ -86,6 +87,7 @@ class DonationPageSerializer(serializers.Serializer):
 class OfflineSerializer(serializers.Serializer):
     instructions = serializers.CharField(allow_blank=True)
     upi = serializers.JSONField(allow_null=True)
+    claim = OwnClaimSerializer(allow_null=True, help_text="The giver's open or decided offline claim; null when none was made.")
     claimable = serializers.BooleanField()
 
 

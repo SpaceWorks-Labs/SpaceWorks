@@ -46,6 +46,14 @@ def send(client, method, url, body=None):
     return getattr(client, method.lower())(url, body or {}, format="json")
 
 
+def recorded_actions(baseline, expected):
+    """Audit actions since baseline; notification outbox intents are a separate, additive side effect."""
+    actions = list(AuditLog.objects.order_by("pk").values_list("action", flat=True)[baseline:])
+    if "notification.intent_created" in expected:
+        return actions
+    return [action for action in actions if action != "notification.intent_created"]
+
+
 def cycle(space, key, call, check, *, on=(200, None), off=(404, "module_disabled"),
           foreign=None, foreign_pair=(404, "not_found"), audit=(), refusal_key=None, off_check=None,
           named_switch=True, foreign_native=False, extra_probes=()):
@@ -60,7 +68,7 @@ def cycle(space, key, call, check, *, on=(200, None), off=(404, "module_disabled
         response = call()
         assert response_pair(response) == on, getattr(response, "data", None)
         check(response)
-        assert list(AuditLog.objects.order_by("pk").values_list("action", flat=True)[baseline:]) == list(audit)
+        assert recorded_actions(baseline, audit) == list(audit)
         return response
 
     def concealed(disabled=False):
@@ -68,6 +76,8 @@ def cycle(space, key, call, check, *, on=(200, None), off=(404, "module_disabled
                     foreign_pair(disabled) if callable(foreign_pair) else foreign_pair)
         probes = ([(foreign, expected)] if foreign is not None else []) + list(extra_probes)
         for probe, expected in probes:
+            if callable(expected):  # an extra probe's refusal may depend on the switch (gate-before-lookup)
+                expected = expected(disabled)
             before = snapshot()
             with no_domain_writes():
                 response = probe()
@@ -137,7 +147,7 @@ def cleanup_cycle(space, key, call, check, *, on, foreign, audit):
                 response = call()
                 assert response_pair(response) == on, getattr(response, "data", None)
                 check(response)
-            assert list(AuditLog.objects.order_by("pk").values_list("action", flat=True)[baseline:]) == list(audit)
+            assert recorded_actions(baseline, audit) == list(audit)
             assert messages() == queued
         if phase != "restored":
             assert snapshot() == before

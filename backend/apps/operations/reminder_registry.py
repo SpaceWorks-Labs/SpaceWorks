@@ -26,6 +26,9 @@ def _production_sources():
         key="payments.due", module="request_workflow", feature="billing.reminders",
         discover=discover_payments, build=build_payment_message, dispatch=dispatch_payment_message,
     ), *LOAN_REMINDER_SOURCES]
+    # FEAT-MESSAGING: grace ending, payment pending and application waiting nudges.
+    from apps.integrations.reminder_nudges import reminder_sources as nudge_sources
+    sources.extend(nudge_sources())
     # Core consumers always remain. Domain imports/registrations are runtime-only:
     # operations must load even when a separable domain app is tombstoned.
     if runtime_active("machines"):

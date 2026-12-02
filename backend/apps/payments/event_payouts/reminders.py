@@ -50,7 +50,8 @@ def discover(space, now, limit, local_tz):
         has_waiting_payee=Exists(waiting), has_hold=Exists(holds),
         reminder_subject=Concat(Value("obligation:"), Cast("pk", CharField()), Value(":version:"), Cast("version", CharField()))
     ).filter(has_waiting_payee=False, has_hold=False)
-    for offset in OFFSETS:
+    from apps.integrations.notification_money_timing import offsets
+    for offset in offsets(space, "event_payout.details_reminder"):
         finished = ReminderSchedule.objects.filter(makerspace=space, source=SOURCE_KEY,
             subject=OuterRef("reminder_subject"), kind=f"details:{offset}")
         candidates = rows.annotate(done=Exists(finished)).filter(done=False, created_at__lte=now - timedelta(seconds=offset))
@@ -70,7 +71,8 @@ def resolve(space, schedule):
     row = EventPayoutObligation.objects.select_related("makerspace").filter(pk=identifier, makerspace=space).first()
     if row is None or identity(row) != schedule.subject or row.created_at != schedule.due_at:
         return None
-    return row if (schedule.offset_seconds in OFFSETS and schedule.kind == f"details:{schedule.offset_seconds}"
+    from apps.integrations.notification_money_timing import offsets
+    return row if (schedule.offset_seconds in offsets(space, "event_payout.details_reminder") and schedule.kind == f"details:{schedule.offset_seconds}"
                    and needs_details(row)) else None
 
 

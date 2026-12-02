@@ -66,38 +66,37 @@ def inventory_read_view(makerspace_id, *, limit=200):
     return data
 
 
-def open_problem_reports(makerspace_id, *, limit=200):
-    """Unresolved problem reports, oldest first, plus whether the list was cut at ``limit``."""
-    return _problem_reports(makerspace_id, limit)
+def open_problem_reports_queryset(makerspace_id):
+    """Unresolved problem reports, oldest first (``pk`` breaks ties so page boundaries are stable)."""
+    return (
+        PublicProblemReport.objects.filter(makerspace_id=makerspace_id, resolved_at__isnull=True)
+        .select_related("requester", "loan", "request").prefetch_related("request__items__product")
+        .order_by("created_at", "pk")
+    )
+
+
+def problem_report_row(report):
+    return {
+        "id": report.id,
+        "requester_username": report.requester.username,
+        "label": report.loan.target_label,
+        "note": report.note,
+        "created_at": report.created_at.isoformat(),
+        "items": [
+            {
+                "id": item.id,
+                "product_name": item.product.name,
+                "issued_quantity": item.issued_quantity,
+                "tracking_mode": item.product.tracking_mode,
+            }
+            for item in report.request.items.all()
+        ],
+    }
 
 
 def _problem_reports(makerspace_id, limit):
-    rows = list(
-        PublicProblemReport.objects.filter(
-            makerspace_id=makerspace_id, resolved_at__isnull=True
-        )
-        .select_related("requester", "loan", "request").prefetch_related("request__items__product")
-        .order_by("created_at")[: limit + 1]
-    )
-    return [
-        {
-            "id": report.id,
-            "requester_username": report.requester.username,
-            "label": report.loan.target_label,
-            "note": report.note,
-            "created_at": report.created_at.isoformat(),
-            "items": [
-                {
-                    "id": item.id,
-                    "product_name": item.product.name,
-                    "issued_quantity": item.issued_quantity,
-                    "tracking_mode": item.product.tracking_mode,
-                }
-                for item in report.request.items.all()
-            ],
-        }
-        for report in rows[:limit]
-    ], len(rows) > limit
+    rows = list(open_problem_reports_queryset(makerspace_id)[: limit + 1])
+    return [problem_report_row(report) for report in rows[:limit]], len(rows) > limit
 
 
 def _repeat_offenders(makerspace_id, limit, principals):
@@ -167,6 +166,7 @@ def _overdue_requests(makerspace_id, now, limit):
         .prefetch_related("items__product")
         .order_by("return_due_at")[: limit + 1]
     )
+    principals = set(anonymous_requester_ids([makerspace_id]))
     return [
         {
             "type": "request",
@@ -175,6 +175,8 @@ def _overdue_requests(makerspace_id, now, limit):
             # account-less overdue loan shows the email the borrower actually gave
             # instead of the principal's internal `member_<uuid>` username.
             "requester_username": requester_label(request),
+            # DEEP-UX-3: the member 360 link; None for the shared account-less principal (no one person).
+            "requester_id": None if request.requester_id in principals else request.requester_id,
             "label": _request_label(request),
             "due_at": request.return_due_at,
         }
@@ -188,11 +190,13 @@ def _overdue_direct_loans(makerspace_id, now, limit):
         status=PublicToolLoan.Status.CHECKED_OUT,
         due_at__lt=now,
     ).select_related("requester").order_by("due_at")[: limit + 1]
+    principals = set(anonymous_requester_ids([makerspace_id]))
     return [
         {
             "type": "direct",
             "reference_id": loan.id,
             "requester_username": loan.requester.username,
+            "requester_id": None if loan.requester_id in principals else loan.requester_id,
             "label": loan.target_label,
             "due_at": loan.due_at,
         }

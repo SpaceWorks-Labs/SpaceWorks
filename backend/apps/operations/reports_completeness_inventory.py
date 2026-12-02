@@ -7,7 +7,6 @@ who holds overdue items -- identity-bearing, so a superadmin needs an open PII w
 """
 
 from collections import defaultdict
-from decimal import Decimal
 
 from django.db.models import Count, Sum
 from django.utils import timezone
@@ -17,6 +16,7 @@ from apps.hardware_requests.models import HardwareRequest, PublicToolLoan
 from apps.inventory.models import InventoryProduct
 from apps.makerspaces.anonymous_requesters import anonymous_requester_ids
 from apps.operations.report_types import ReportResult
+from apps.operations.report_money import quantize_report_money
 
 VALUATION_FIELDS = ("category", "product", "currency", "total_quantity", "unit_cost", "stock_value")
 UTILISATION_FIELDS = ("category", "products", "total_quantity", "issued_quantity", "reserved_quantity",
@@ -40,7 +40,7 @@ def build_inventory_valuation(makerspace_id, *, limit=None, date_range=None, act
         rows.append({"category": product.category.name if product.category_id else UNCATEGORISED,
                      "product": product.name, "currency": product.cost_currency or "",
                      "total_quantity": product.total_quantity, "unit_cost": cost,
-                     "stock_value": (cost * product.total_quantity).quantize(Decimal("0.01")) if cost is not None else None})
+                     "stock_value": quantize_report_money(cost * product.total_quantity, product.cost_currency) if cost is not None else None})
     return ReportResult(VALUATION_FIELDS, _cap(rows, limit), {
         "definition": "Recorded unit cost x total quantity per active product, grouped by category.",
         "limitations": "Products without a recorded cost show no value; values are in each product's own cost currency "

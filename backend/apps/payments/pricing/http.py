@@ -1,12 +1,12 @@
 """Shared lookups for the pricing endpoints: the space, the domain gate, the switches.
 
 Every staff pricing route resolves its makerspace through rbac (a space the caller holds
-none of the named actions in is 404, never 403), refuses a domain whose module is off
+none of the named actions in is 404 unless the caller has standing there, then exactly 403: 593(1)), refuses a domain whose module is off
 (`pricing_domain_unknown`) and refuses everything while `charges.pricing` is off
 (`pricing_disabled`) -- a switched-off feature leaves no API surface (#95).
 """
 
-from django.shortcuts import get_object_or_404
+from django.http import Http404
 
 from apps.accounts import rbac
 from apps.makerspaces.platform import feature_enabled, module_enabled
@@ -16,14 +16,26 @@ from apps.payments.pricing.errors import PricingDisabled, PricingDomainUnknown
 from apps.payments.pricing.rates import PRICING_FEATURE
 
 
-def space_for(actor, makerspace_id, *actions, lock=False):
+def space_for(actor, makerspace_id, *actions, lock=False, before=None):
+    """The space for ANY-of `actions`: 404 without standing, exactly 403 with standing but none of them (593(1)).
+
+    `before(space)` runs on the 403 path only, so the surface's own switch (`charges.pricing`, the domain module)
+    still answers its 404 ahead of the refusal (448, 673).
+    """
+    from apps.admin_api.permissions import deny_local
+
     scope = rbac.makerspaces_for_actions(actor, *actions)
     spaces = servable_queryset()
-    if scope is not rbac.ALL:
-        spaces = spaces.filter(pk__in=scope)
+    allowed = spaces if scope is rbac.ALL else spaces.filter(pk__in=scope)
     if lock:
-        spaces = spaces.select_for_update()
-    return get_object_or_404(spaces, pk=makerspace_id)
+        allowed = allowed.select_for_update()
+    space = allowed.filter(pk=makerspace_id).first()
+    if space is None:
+        hidden = spaces.filter(pk=makerspace_id).first()
+        if hidden is not None:
+            deny_local(actor, hidden.pk, before=(lambda _pk: before(hidden)) if before else None)
+        raise Http404
+    return space
 
 
 def require_pricing(makerspace):

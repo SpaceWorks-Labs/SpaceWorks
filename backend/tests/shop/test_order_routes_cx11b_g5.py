@@ -154,5 +154,5 @@ def test_staff_order_route_effect_standing_off_fence_and_restore(suffix, method,
 
     w = world(s.space, s.client, url, method, body, on, audit, result,
               probes=[hidden(s.foreign)], audit_prefix="shop.")
-    off = "shop_closed" if key == "shop" else "charges_off" if key.startswith("charges.") else "feature_off"
+    off = "module_disabled" if key == "shop" else "charges_off" if key.startswith("charges.") else "feature_disabled"
     cycle(w, key, (409 if key.startswith("charges.") and suffix == "pos-sale" else 404, off))

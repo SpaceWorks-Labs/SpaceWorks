@@ -12,14 +12,14 @@ from apps.operations.reports_push_facts import push_querysets
 from apps.operations.reports_communications_ledgers import CHAT, ledger_rows
 
 
-def build_communications_health(makerspace_id, *, limit=None, date_range=None, grain="day"):
+def build_communications_health(makerspace_id, *, limit=None, date_range=None, grain="day", actor=None):
     records = []
     for space in report_spaces(makerspace_id):
         local_range = calendar_range(date_range, space)
         channels = [channel for channel in CHAT if module_enabled(space, channel)]
         qs = apply_range(canonical_deliveries().filter(makerspace=space, channel__in=channels), "created_at", local_range)
         rows = [*ledger_rows(space, grain, local_range), *cohort_rows(space, delivery_facts(qs), grain=grain),
-                *messaging_rows(space, grain=grain, date_range=local_range)]
+                *messaging_rows(space, grain=grain, date_range=local_range, actor=actor)]
         if module_enabled(space, "mobile"):
             rows.extend(_push(space, grain, local_range))
         for row in _merged(rows):

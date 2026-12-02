@@ -34,6 +34,11 @@ def eligible(envelope):
     payment = _payment(envelope)
     if payment is None or envelope.event not in STAFF_EVENTS | MEMBER_EVENTS:
         return False
+    if envelope.event == "settlement_awaiting_confirmation":
+        # Decision 623: the maker never hears about their own proposal; only the confirmers do.
+        proposer = payment.settlement_confirmations.filter(pk=envelope.source_id).values_list(
+            "proposed_by_id", flat=True).first()
+        return envelope.audience == "staff" and proposer is not None and envelope.recipient_id != proposer
     if envelope.event in STAFF_EVENTS:
         return envelope.audience == "staff"
     return envelope.audience != "staff" and payment.member_id == envelope.recipient_id
@@ -43,14 +48,14 @@ def render(envelope):
     return _rendered(_payment(envelope), envelope.event, envelope.audience)
 
 
-def _notify(payment, row, event, marker):
+def _notify(payment, row, event, marker, *, exclude_staff_ids=()):
     member_event = event in MEMBER_EVENTS
     space = payment.makerspace
     return fanout(row=row, space=space, feature="payments", stream="payments", event=event, source_kind=SOURCE,
         revision=revision(type(row).__name__, row.pk, event, marker),
         owner=payment.member if member_event else None,
         owner_body=_rendered(payment, event, "requester") if member_event else None,
-        staff_body=_rendered(payment, event, "staff"), staff=not member_event,
+        staff_body=_rendered(payment, event, "staff"), staff=not member_event, exclude_staff_ids=exclude_staff_ids,
         context={"payment_id": payment.pk, "row_kind": type(row).__name__},
         owner_context={"makerspace": bag(name=space.name), "event_name": event},
         staff_context={"makerspace": bag(name=space.name), "event_name": event})
@@ -63,7 +68,8 @@ def notify_claim(claim, event):
 
 @safe_notification
 def notify_confirmation(confirmation):
-    return _notify(confirmation.payment, confirmation, "settlement_awaiting_confirmation", confirmation.created_at)
+    return _notify(confirmation.payment, confirmation, "settlement_awaiting_confirmation", confirmation.created_at,
+                   exclude_staff_ids=(confirmation.proposed_by_id,))
 
 
 @safe_notification

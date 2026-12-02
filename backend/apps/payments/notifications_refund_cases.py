@@ -32,6 +32,9 @@ def case_revision(case, event):
     if event == "refund_approval_failed":
         # One notice per refused attempt: a retry that is refused again is new news.
         return revision(case.pk, event, case.refund_id)
+    if event == "refund_request_approved":
+        # Decision 623: one notice per refund attempt, so a replayed settlement never re-notifies the payer.
+        return revision(case.pk, event, case.refund_id)
     marker = case.decided_at if event in MEMBER_EVENTS else (case.requested_by_id if event ==
                                                              "refund_request_received" else case.due_amount)
     return revision(case.pk, event, marker)

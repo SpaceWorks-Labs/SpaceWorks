@@ -9,6 +9,7 @@ from django.db.models import Count
 from apps.accounts.models import NativeAppRegistration
 from apps.accounts.models_activity import AttestationVerificationLog, DeviceActivityDay
 from .platform_scope import platform_analytics_spaces, require_platform_context
+from .report_date_ranges import range_days
 from .report_types import ReportResult
 from .reports_common import apply_range, period_expression
 from .reports_hi_common import category
@@ -50,9 +51,9 @@ def platform_active_app_sessions(*, platform_context=None, date_range=None):
     spaces = platform_analytics_spaces(require_platform_context(platform_context))
     qs = DeviceActivityDay.objects.filter(Q(makerspace__in=spaces) | Q(makerspace__isnull=True))
     if date_range:
-        for bound, lookup in zip(date_range, ("gte", "lt")):
-            if bound is not None:
-                qs = qs.filter(**{f"local_day__{lookup}": bound.date()})
+        for day, lookup in zip(range_days(date_range), ("gte", "lt")):
+            if day is not None:
+                qs = qs.filter(**{f"local_day__{lookup}": day})
     rows = [dict(period=row["local_day"].isoformat(), count=row["count"])
             for row in qs.order_by("local_day").values("local_day").annotate(count=Count("grant_id", distinct=True))]
     return ReportResult(("period", "count"), rows)

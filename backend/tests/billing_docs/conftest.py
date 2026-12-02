@@ -1,5 +1,6 @@
 """Real account-only payer, ledger, and personal endpoint fixtures."""
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from django.utils import timezone
@@ -15,6 +16,15 @@ from tests.return_helpers import settlement_details
 
 @pytest.fixture
 def document(request, lane, payment):
+    # State is persisted at issue now (530). Arrange consenting initial mail before
+    # issuing, and leave its compatibility producer to the test's explicit call.
+    NotificationPreference.objects.filter(makerspace=lane.space, user=payment.member,
+        category="payments").update(channels=["email"])
+    with patch("apps.payments.notifications_p2.direct_mail_unless_routed"):
+        return _document(request, lane, payment)
+
+
+def _document(request, lane, payment):
     kind = getattr(request, "param", "receipt")
     if kind == "bill":
         # Lane r1 supplies this service; kinds stay plain strings in lane r2.

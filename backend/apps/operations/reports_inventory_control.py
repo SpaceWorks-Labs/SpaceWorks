@@ -68,7 +68,10 @@ def _transfers(space_id, add):
 
 def _stocktakes(space_id, add):
     qs = StocktakeSession.objects.filter(makerspace_id=space_id)
-    for row in qs.values("status").annotate(count=Count("id", distinct=True), quantity=Sum("lines__variance_quantity"), last=Max("started_at")):
+    visible_variance = ~models_q(blind=True, status__in=(StocktakeSession.Status.DRAFT, StocktakeSession.Status.COUNTING))
+    for row in qs.values("status").annotate(
+        count=Count("id", distinct=True), quantity=Sum("lines__variance_quantity", filter=visible_variance), last=Max("started_at"),
+    ):
         add(module_key="stocktake", metric_key="session_status", dimension=row["status"],
             count=row["count"], quantity=row["quantity"] or 0, last_activity_at=row["last"])
 

@@ -7,7 +7,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff, require_action
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action, require_action
+from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.models import Makerspace
 from apps.operations import services
@@ -25,7 +26,8 @@ from apps.operations.serializers import (
 
 
 STOCKTAKE_ERROR_RESPONSES = {
-    400: OpenApiResponse(GenericObjectSerializer, description="Invalid request or stocktake state."),
+    400: OpenApiResponse(GenericObjectSerializer, description="Invalid request."),
+    409: OpenApiResponse(ErrorSerializer, description="Invalid stocktake state; code=invalid_transition."),
     401: OpenApiResponse(description="Authentication credentials were not provided."),
     403: OpenApiResponse(description="Permission denied."),
     404: OpenApiResponse(description="Not found."),
@@ -76,6 +78,9 @@ class StocktakeDetailView(generics.RetrieveAPIView):
     permission_classes = [IsActiveStaff]
 
     def get_queryset(self):
+        # 593: local staff without the action get 403, but the module's 404 answers first (673).
+        gate_local_action(self.request.user, rbac.Action.VIEW_INVENTORY, StocktakeSession.objects.all(), pk=self.kwargs["pk"],
+                          before=lambda sid: require_module(sid, "stocktake"))
         rows = rbac.scope_by_action(self.request.user, rbac.Action.VIEW_INVENTORY, StocktakeSession.objects.prefetch_related("lines"))
         row = get_object_or_404(rows, pk=self.kwargs["pk"])
         require_module(row.makerspace, "stocktake")
@@ -142,6 +147,9 @@ class StocktakeApplyAdjustmentsView(APIView):
 
 
 def _stocktake_for_action(user, pk, action):
+    # 593: local staff without the action get 403, but the module's 404 answers first (673).
+    gate_local_action(user, action, StocktakeSession.objects.all(), pk=pk,
+                      before=lambda sid: require_module(sid, "stocktake"))
     stocktake = get_object_or_404(rbac.scope_by_action(user, action, StocktakeSession.objects.all()), pk=pk)
     require_module(stocktake.makerspace, "stocktake")
     return stocktake

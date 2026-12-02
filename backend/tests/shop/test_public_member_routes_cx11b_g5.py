@@ -53,7 +53,8 @@ def test_public_shop_route_seeded_result_and_independent_switches(name, method, 
         ShopEventOffer.objects.create(makerspace=s.space, event=event, variant=s.variant)
         kwargs["public_token"] = event.public_token
     off = (409 if key.startswith("charges.") and name == "public-shop-orders" else 404,
-           "shop_closed" if key == "shop" else "charges_off" if key.startswith("charges.") else "feature_off")
+           "module_disabled" if key in ("shop", "events") else "charges_off" if key.startswith("charges.")
+           else "feature_disabled")  # events is a module: its off refusal is the typed module one (448)
 
     def result(response):
         data = response.data
@@ -160,7 +161,7 @@ def test_event_offer_route_result_each_parent_and_standing(native, name, method,
             response.data[0]["id"] == event.pk and response.data[0]["variant_ids"] == [s.variant.pk])
     w = world(s.space, s.client, reverse(name, kwargs=kwargs), method, {"variant_ids": [s.variant.pk]},
               audit=("shop.event_offers_set",) if method == "PUT" else (), check=result, probes=[hidden(s.foreign)])
-    cycle(w, key, (404, "shop_closed" if key == "shop" else "feature_off"))
+    cycle(w, key, (404, "module_disabled" if key in ("shop", "events") else "feature_disabled"))
 
 
 @pytest.mark.parametrize("key", ["shop", "shop.online", "shop.guest_checkout", "charges.enabled", "charges.shop"])
@@ -184,7 +185,7 @@ def test_guest_order_without_account_uses_real_email_proof_and_independent_switc
         assert order.holds.get().quantity == 1 and response.data["status_token"]
     off = (400, "guest_identity_required") if key == "shop.guest_checkout" else (
         409 if key.startswith("charges.") else 404,
-        "shop_closed" if key == "shop" else "charges_off" if key.startswith("charges.") else "feature_off")
+        "module_disabled" if key == "shop" else "charges_off" if key.startswith("charges.") else "feature_disabled")
     # 481/494/520: an anonymous caller has no tenant standing and may use exactly its
     # confirmed-contact order. Native account ordering is covered above separately.
     w = world(s.space, APIClient(), reverse("public-shop-orders", kwargs={"makerspace_slug": s.space.slug}),

@@ -72,7 +72,7 @@ def test_returns_need_the_switch():
     _row, variant = product(space, seller, stock=3)
     order = _desk_sale(space, seller, variant)
     response = _return(seller, order, [{"line_id": order.lines.get().pk, "quantity": 1, "disposition": "restock"}])
-    assert response.status_code == 404 and response.json()["code"] == "feature_off"
+    assert response.status_code == 404 and response.json()["code"] == "feature_disabled"
 
 
 def test_the_shop_manager_approves_a_cash_refund_of_a_shop_sale():

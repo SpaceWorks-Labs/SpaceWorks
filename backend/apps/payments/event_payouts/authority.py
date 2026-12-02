@@ -30,6 +30,9 @@ def authorize(request, space, *, owner_id=None, payout=False, mutation=False, ow
         require(not MakerspaceMembership.objects.filter(user=actor, makerspace=space).exclude(status="active").exists(),
                 "account_restricted", status=403)
     else:
+        # 494: an actor with no standing in this space gets the same 404 as a missing one (no existence oracle).
+        from apps.accounts.tenant_refusal import has_staff_standing
+        require(has_staff_standing(actor, space.pk), "not_found", status=404)
         require(rbac.can(actor, rbac.Action.VIEW_FINANCE, space.pk), "finance_required", status=403)
         if payout:
             require(rbac.can(actor, rbac.Action.RECORD_REIMBURSEMENT_PAYOUT, space.pk),

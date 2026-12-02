@@ -39,7 +39,7 @@ def build_machine_use_by_event(makerspace_id, *, limit=None, date_range=None, ac
     rows, now = [], timezone.now()
     for space, scope in spaces(makerspace_id, ("machines", "events"), actor):
         start, end = window(date_range, now)
-        links = list(_scoped_links(space, scope).filter(created_at__gte=start, created_at__lte=end).select_related(
+        links = list(_scoped_links(space, scope).filter(created_at__gte=start, created_at__lt=end).select_related(
             "event", "machine_type", "session", "service_request", "booking").prefetch_related("cost_approvals"))
         entries = defaultdict(int)
         for pk in MachineUsageEntry.objects.filter(

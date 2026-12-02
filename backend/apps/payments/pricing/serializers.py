@@ -52,7 +52,7 @@ def quote_payload(quote):
 
 
 class PricingRateLineSerializer(serializers.Serializer):
-    component = serializers.CharField()
+    component = serializers.CharField(max_length=32)  # PricingDefaultLine.component column; matches the discount/override serializers
     label = serializers.CharField(read_only=True)
     unit = serializers.CharField(read_only=True)
     has_cap = serializers.BooleanField(read_only=True)
@@ -100,7 +100,7 @@ class PricingDefaultSerializer(serializers.Serializer):
 
 class PricingDefaultWriteSerializer(serializers.Serializer):
     mode = serializers.ChoiceField(choices=PricingDefault.Mode.choices, required=False)
-    lines = PricingRateLineSerializer(many=True, required=False)
+    lines = PricingRateLineSerializer(many=True, required=False, max_length=200)
     lending = PricingLendingSerializer(required=False)
     failed_job_charge = serializers.ChoiceField(choices=PricingDefault.FailedJobCharge.choices, required=False)
 

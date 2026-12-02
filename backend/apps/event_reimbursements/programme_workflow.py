@@ -1,6 +1,6 @@
 """Finance creates policy and its initial fund atomically; PATCH never upserts."""
-from datetime import timedelta
 from django.utils import timezone
+from apps.makerspaces.local_time import add_local_days
 from apps.events.programme.commands import fingerprint
 from apps.payments.currencies import normalize_supported_currency
 from apps.payments.event_payouts.errors import require
@@ -21,7 +21,7 @@ def create_or_get(*, request, event_id, data):
             return ctx.replay
         require(data["expected_version"] == 0, "stale_version")
         defaults = {name: ReimbursementProgramme._meta.get_field(name).get_default() for name in POLICY_FIELDS}
-        defaults["claim_due_at"] = ctx.event.ends_at + timedelta(days=30)
+        defaults["claim_due_at"] = add_local_days(ctx.event.makerspace, ctx.event.ends_at, 30)
         settings = validate_policy({**defaults, **data["initial_settings"]}, event=ctx.event)
         require(settings["enabled"] is False, "programme_must_start_disabled", status=400)
         initialization_digest = fingerprint({"currency": currency, "initial_total_minor": data["initial_total_minor"],

@@ -6,14 +6,16 @@ from apps.accounts import rbac
 from apps.accounts.account_kind_guards import require_member_account
 from apps.accounts.claim_sessions import claim_context
 from apps.accounts.reauthentication import binding, require_recent_reauth
-from apps.encryption.tenant_preparation import prepare_tenant_key, tenant_key_context
+from apps.encryption.tenant_preparation import deferred_tenant_key
+from apps.encryption.tenant_preparation import prepare_tenant_key  # noqa: F401 - retained import contract
 from apps.events import event_authority
 from apps.events.contracts.providers import LockedContext
 from apps.events.models import Event, EventSeries, EventCommandReceipt, EventCollaborator, EventRegistration, HackathonApplication
 from apps.events.programme.commands import fingerprint
 from apps.events.programme_locks import fences, lock_authority
+from apps.events.runtime_admission import boundary_scope, declare_private_scope
 from apps.events.staged_forms.transactions import Context, changed, require_outer
-from apps.makerspaces.guards import require_module_locked
+from apps.makerspaces.guards import require_module, require_module_locked
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.makerspaces.origin_scope import origin_scoped_makerspace_id
 from apps.payments.event_payouts.errors import require
@@ -34,7 +36,7 @@ def check_origin(request, event, *, owner=False):
     require(allowed, "not_found", status=404)
 
 
-def authorize(actor, event, *, owner=False, finance=False, permission=None, request=None):
+def authorize(actor, event, *, owner=False, finance=False, permission=None, request=None, audience=True):
     require(is_person(actor) or is_platform(actor), "full_session_required", status=403)
     require(claim_context(actor) is None, "full_session_required", status=403)
     require_active_principal(actor, event.makerspace)
@@ -52,6 +54,9 @@ def authorize(actor, event, *, owner=False, finance=False, permission=None, requ
             HackathonApplication.objects.filter(event=event, member=actor).exists()
         if not participation:
             require(event.is_public and event.status == "published", "not_found", status=404)
+        if not participation and audience:
+            require_module(event.makerspace, "events")
+            require_module(event.makerspace, "event_reimbursements")
             from apps.events.registration_access import require_registration_access
             origin = origin_scoped_makerspace_id(request) if request is not None else None
             via = Makerspace.objects.get(pk=origin) if origin is not None and origin != event.makerspace_id else None
@@ -69,12 +74,11 @@ def authorize(actor, event, *, owner=False, finance=False, permission=None, requ
 def prepared_boundary(makerspace_id):
     # The lock-only source boundary is held during broker/key preparation, but
     # no application row locks or domain transaction have started yet.
-    with boundary_tenant_write(makerspace_id):
-        key = prepare_tenant_key(makerspace_id)
-        with tenant_key_context(key):
-            yield
+    with boundary_tenant_write(makerspace_id), deferred_tenant_key(makerspace_id) as publish:
+        yield publish
 
 
+@boundary_scope
 @contextmanager
 def command(*, event_id, actor, data, action, permission=None, owner=False,
             finance=False, request=None, account_ids=(), additional_event_ids=()):
@@ -83,13 +87,26 @@ def command(*, event_id, actor, data, action, permission=None, owner=False,
     seeds = list(Event.objects.filter(pk__in=event_ids, makerspace_id=seed.makerspace_id).order_by("pk"))
     require(len(seeds) == len(event_ids), "not_found", status=404)
     series_ids = tuple(sorted({row.series_id for row in seeds if row.series_id}))
+    from apps.events.services_preflight import fresh_actor
+    actor = fresh_actor(actor)
     authorize(actor, seed, owner=owner, finance=finance, permission=permission, request=request)
+    # Direct services need the same refusal before key creation as HTTP callers.
+    require_module(seed.makerspace, "events")
+    require_module(seed.makerspace, "event_reimbursements")
+    from apps.events.services_capabilities import admit_capabilities
+    def revalidate(fresh):
+        authorize(fresh_actor(actor), fresh, owner=owner, finance=finance, permission=permission, request=request)
+        require_module(fresh.makerspace, "event_reimbursements")
+    # This is the same R boundary and Context as staged forms. Complete source
+    # authority is rechecked before preparation and again under the domain locks.
+    context = {"owner_member_id": actor.pk} if owner else {}
+    admit_capabilities(seed, "staged_forms.transactions.command", revalidate=revalidate, actor=actor, context=context)
     assert_write_allowed(seed.makerspace_id)
     tenants = tuple(sorted({seed.makerspace_id, *EventCollaborator.objects.filter(event_id__in=event_ids,
         status="accepted").values_list("makerspace_id", flat=True)}))
     accounts = tuple(sorted(set((actor.pk, *account_ids))))
     digest = fingerprint({"action": action, "body": data})
-    with prepared_boundary(seed.makerspace_id), transaction.atomic(), fences(
+    with prepared_boundary(seed.makerspace_id) as publish, transaction.atomic(), fences(
         tenant_ids=tenants, account_ids=accounts,
     ):
         list(EventSeries.objects.select_for_update().filter(pk__in=series_ids).order_by("pk"))
@@ -108,6 +125,8 @@ def command(*, event_id, actor, data, action, permission=None, owner=False,
         actor = lock_authority(actor, event)
         require(actor is not None, "account_inactive", status=403)
         authorize(actor, event, owner=owner, finance=finance, permission=permission, request=request)
+        admit_capabilities(event, "staged_forms.transactions.command", revalidate=revalidate, actor=actor, context=context)
+        declare_private_scope(event_ids, tenants, accounts)
         receipt = EventCommandReceipt.objects.filter(event=event, actor=actor,
             operation_uuid=data["operation_id"]).first()
         require(receipt is None or receipt.request_sha256 == digest, "idempotency_conflict")
@@ -115,5 +134,6 @@ def command(*, event_id, actor, data, action, permission=None, owner=False,
             from .config_models import ReimbursementProgramme
             programme = ReimbursementProgramme.objects.filter(event=event).first()
             require(programme is not None and programme.enabled and not programme.imported_paused, "reimbursement_unavailable")
-        yield Context(event, actor, data, digest, LockedContext(event_id=event.pk,
-            tenant_ids=tenants, account_ids=accounts), receipt)
+        with publish():
+            yield Context(event, actor, data, digest, LockedContext(event_id=event.pk,
+                tenant_ids=tenants, account_ids=accounts), receipt)

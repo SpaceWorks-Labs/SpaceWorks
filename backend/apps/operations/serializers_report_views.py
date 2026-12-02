@@ -10,7 +10,9 @@ from apps.operations.serializers_report_views_filters import allowed_report_filt
 
 
 class ReportViewStateSerializer(serializers.Serializer):
-    report_key = serializers.ChoiceField(choices=REPORT_KEYS)
+    # Only previewable reports can be opened as a saved view; offering the rest as choices would declare a bound the
+    # serializer refuses (validate() still re-checks the stored state on a partial update).
+    report_key = serializers.ChoiceField(choices=[key for key in REPORT_KEYS if REPORT_REGISTRY[key].previewable])
     filters = ReportScheduleFiltersSerializer(required=False, default=dict)
     grain = serializers.CharField(required=False, max_length=8)
     columns = serializers.ListField(child=serializers.CharField(max_length=80), max_length=100, default=list)

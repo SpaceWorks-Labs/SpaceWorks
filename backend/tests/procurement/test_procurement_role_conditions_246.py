@@ -53,11 +53,11 @@ def test_hardware_rows_are_visible_and_writable_only_with_a_hardware_action(slug
     else:
         assert not listed.status_code >= 500
         assert item.pk not in [row["id"] for row in listed.json()] if listed.status_code == 200 else True
-        assert patched.status_code in (403, 404)
+        assert patched.status_code == 404  # decision 1145: a row outside the actor's stream is concealed
         item.refresh_from_db()
         assert item.name == "Glue"
         if not _holds(slug, ANY_STREAM):
-            assert created.status_code in (403, 404)
+            assert created.status_code == 403  # decisions 733/1145: staff standing, no stream
             assert ToBuyItem.objects.filter(makerspace=space).count() == 1
 
 
@@ -73,7 +73,9 @@ def test_mark_bought_follows_the_stream_authority_and_writes_one_expense(slug):
         assert response.status_code == 200, response.content
         assert entries.count() == 1 and entries.get().amount == Decimal("20.00")
     else:
-        assert response.status_code in (403, 404)
+        # decisions 733/1145: no staff standing (member) or a row in another stream (machine_manager) is 404;
+        # staff standing with no hardware authority is 403.
+        assert response.status_code == (404 if slug in ("machine_manager", "member") else 403)
         assert not entries.exists()
         assert not AuditLog.objects.filter(makerspace=space, actor=actor, action="procurement.bought").exists()
 
@@ -98,7 +100,7 @@ def test_marking_bought_twice_changes_nothing_the_second_time():
     body = {"amount": "9.00", "method": "cash"}
     url = f"/api/v1/procurement/to-buy/{item.pk}/mark-bought"
     assert boss.post(url, body, format="json").status_code == 200
-    assert boss.post(url, body, format="json").status_code in (400, 409)
+    assert boss.post(url, body, format="json").status_code == 400  # decision 1145
     assert LedgerEntry.objects.filter(source_kind="procurement.to_buy", source_id=str(item.pk)).count() == 1
     assert AuditLog.objects.filter(action="procurement.bought", target_id=str(item.pk)).count() == 1
 
@@ -111,7 +113,7 @@ def test_moving_a_received_item_into_inventory_is_one_shot():
     first = boss.post(url, create_payload(quantity=3), format="json")
     second = boss.post(url, create_payload(quantity=3), format="json")
     assert first.status_code == 200, first.content
-    assert second.status_code in (400, 409)
+    assert second.status_code == 400  # decision 1145
     assert InventoryProduct.objects.filter(makerspace=space, name="Soldering iron").count() == 1
     assert InventoryProduct.objects.get(makerspace=space, name="Soldering iron").total_quantity == 3
 
@@ -121,7 +123,7 @@ def test_a_pending_item_cannot_be_moved_into_inventory():
     item = _hardware_item(space)
     boss = authenticated_client(staff_account(space, "prm-pending-boss", "space_manager"))
     response = boss.post(f"/api/v1/procurement/to-buy/{item.pk}/move-to-inventory", create_payload(), format="json")
-    assert response.status_code in (400, 409)
+    assert response.status_code == 400  # decision 1145
     assert not InventoryProduct.objects.filter(makerspace=space).exists()
 
 
@@ -129,14 +131,12 @@ def test_another_spaces_manager_and_anonymous_cannot_see_or_move_items():
     mine, theirs = space_with("pr-iso-a"), space_with("pr-iso-b")
     item = _hardware_item(mine)
     outsider = authenticated_client(staff_account(theirs, "pr-iso-out", "space_manager"))
-    assert outsider.get(f"/api/v1/procurement/to-buy/{item.pk}").status_code in (403, 404)
+    assert outsider.get(f"/api/v1/procurement/to-buy/{item.pk}").status_code == 404  # decision 733: no standing here
     assert outsider.post(f"/api/v1/procurement/to-buy/{item.pk}/mark-bought", {"amount": "1", "method": "cash"},
-                         format="json").status_code in (403, 404)
+                         format="json").status_code == 404
     listed = outsider.get(_list(mine))
-    assert listed.status_code in (200, 403, 404)
-    if listed.status_code == 200:
-        assert listed.json() == []
-    assert APIClient().get(_list(mine)).status_code in (401, 403)
+    assert listed.status_code == 200 and listed.json() == []  # decision 1145: the stream list is scoped to the actor's space
+    assert APIClient().get(_list(mine)).status_code == 401
     assert not LedgerEntry.objects.filter(source_kind="procurement.to_buy").exists()
 
 
@@ -148,6 +148,6 @@ def test_both_streams_are_hidden_when_their_switches_are_off():
     boss = authenticated_client(staff_account(space, "pr-off-boss", "space_manager"))
     _hardware_item(space)
     response = boss.get(_list(space))
-    assert response.status_code in (403, 404) or response.json() == []
+    assert response.status_code == 404 and response.json()["code"] == "capability_disabled"
     created = boss.post(_list(space), {"name": "x", "quantity": 1}, format="json")
-    assert created.status_code in (403, 404)
+    assert created.status_code == 404  # decision 1145: capability_disabled

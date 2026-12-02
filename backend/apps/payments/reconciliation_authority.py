@@ -82,7 +82,7 @@ def payment_list_action(actor, makerspace_id, *, for_recording=False, subject_ty
     settles registration fees by hand when the online rail is off -- so a listing
     explicitly filtered to event registrations is also admitted by MANAGE_EVENTS. Only
     that listing: every other subject stays finance money, and an unfiltered request
-    from the same actor still scopes to nothing (404). Used by both the view's
+    from the same actor is refused (403 with staff standing, 404 without; decision 593). Used by both the view's
     makerspace lookup and `list_payments`, so the two can never disagree.
     """
     finance = rbac.Action.RECORD_PAYMENT if for_recording else rbac.Action.VIEW_FINANCE

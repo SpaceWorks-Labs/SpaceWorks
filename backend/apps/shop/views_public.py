@@ -16,7 +16,7 @@ from apps.apiclients.throttling import ClientTierRateThrottle
 
 from .gates import public_space, require_selling
 from .serializers_public import (
-    ShopBuyerOrderSerializer, ShopEmailCodeSerializer, ShopOrderCreateSerializer, ShopOrderPlacedSerializer, ShopPublicProductSerializer,
+    ShopBuyerOrderSerializer, ShopCheckoutRestartSerializer, ShopEmailCodeSerializer, ShopOrderCreateSerializer, ShopOrderPlacedSerializer, ShopPublicProductSerializer,
     ShopQuoteRequestSerializer, ShopErrorSerializer, ShopQuoteSerializer, ShopSummarySerializer,
 )
 
@@ -96,7 +96,7 @@ class PublicShopOrderView(_Public):
     # it is a guest order (needs `shop.guest_checkout` and a confirmed email code).
     @extend_schema(tags=TAGS, auth=[{"jwtAuth": []}, {}], request=ShopOrderCreateSerializer, responses={201: ShopOrderPlacedSerializer, **ERRORS},
                    parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=False,
-                               description="Optional client key (up to 64 characters). A repeat with the same key returns the first order instead of placing a second.")],
+                               description="Optional client key (up to 64 characters). Same buyer, basket and pickup intent returns the first order; changed intent returns 409 idempotency_key_reused without repricing.")],
                    summary="Place an order: hold the stock, then pay online or at the desk")
     def post(self, request, makerspace_slug):
         from .checkout import buyer_for, checkout_url, place_online_order
@@ -126,3 +126,22 @@ class PublicShopOrderStatusView(_Public):
         if order is None:
             raise ShopRefused("not_found", gettext("Order not found."))
         return Response(ShopBuyerOrderSerializer(order).data)
+
+
+class PublicShopOrderCheckoutView(_Public):
+    throttle_scope = "shop_orders"
+
+    @extend_schema(tags=TAGS, auth=[], request=None, responses={200: ShopCheckoutRestartSerializer, 503: ShopErrorSerializer, **ERRORS},
+                   summary="Restart the online checkout of a guest's unpaid order, from its signed link",
+                   description="Reuses a live hosted checkout or opens a new one. 409 `order_not_payable` when the order is "
+                               "paid, cancelled, expired or online payments are off; an unknown or foreign token is the "
+                               "same 404 as the status link; 503 `checkout_unavailable` when the provider fails.")
+    def post(self, request, makerspace_slug, token):
+        from .checkout_restart import restart_checkout
+        from .errors import ShopRefused
+        from .notices import order_for_token
+        space = public_space(makerspace_slug)
+        order = order_for_token(token, makerspace=space)
+        if order is None:
+            raise ShopRefused("not_found", gettext("Order not found."))
+        return Response(ShopCheckoutRestartSerializer({"checkout_url": restart_checkout(space, order)}).data)

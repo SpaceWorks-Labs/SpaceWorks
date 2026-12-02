@@ -30,7 +30,14 @@ def _require_or_404(authority, actor, resource, permission):
     try:
         authority.require(actor, resource, permission)
     except PermissionDenied:
-        raise NotFound()
+        # 593(1)/733: STAFF standing in the space answers 403; a member, a resource-grant-only holder or a
+        # stranger keeps the plain 404, so a foreign space id still confirms nothing (B2).
+        from django.http import Http404
+        from apps.admin_api.permissions import deny_local
+        try:
+            deny_local(actor, resource.makerspace_id)
+        except Http404:
+            raise NotFound() from None
 
 
 def _finish(subject, sections):

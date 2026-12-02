@@ -85,7 +85,8 @@ def build_stock_health(makerspace_id, *, limit=None, date_range=None, grain="day
 def build_damaged_lost(makerspace_id, *, limit=None, date_range=None):
     rows = []
     for space in spaces(makerspace_id, "public_inventory"):
-        for product in InventoryProduct.objects.filter(makerspace=space, is_archived=False):
+        # A bounded preview must select the same products regardless of the query plan.
+        for product in InventoryProduct.objects.filter(makerspace=space, is_archived=False).order_by("pk"):
             rows.append(dict(makerspace_id=space.pk, product_id=product.pk, product_name=product.name,
                 damaged_quantity=product.damaged_quantity, lost_quantity=product.lost_quantity,
                 total_quantity=product.total_quantity,

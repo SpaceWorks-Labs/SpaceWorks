@@ -32,7 +32,8 @@ def close_binding_locked(*, makerspace_id, binding_kind=None, binding_uuid=None,
         days = 30 if row.purpose == "reimbursement_payee_document" else row.retention_days_snapshot
         row.expires_at = terminal_at + timedelta(days=days)
         row.version += 1
-        row.save()
+        row.save(update_fields=["terminal_financial_at", "closure_reason_code", "closure_operation_id",
+                                "expires_at", "version"])
         record(None, "finance.attachment.closed", makerspace=row.makerspace, target=row,
             meta={"asset_id": row.pk, "reason_code": reason_code, "operation_id": str(operation_id)})
 
@@ -45,7 +46,8 @@ def reopen_locked(obligation):
         row.terminal_financial_at = row.expires_at = row.closure_operation_id = None
         row.closure_reason_code = ""
         row.version += 1
-        row.save()
+        row.save(update_fields=["terminal_financial_at", "expires_at", "closure_operation_id",
+                                "closure_reason_code", "version"])
         record(None, "finance.attachment.reopened", makerspace=obligation.makerspace, target=row,
                meta={"asset_id": row.pk})
 
@@ -63,7 +65,8 @@ def bind_claim_locked(*, obligation, claim_uuid):
         if row.state not in ("expired", "deleting", "deleted"):
             row.terminal_financial_at = row.expires_at = row.closure_operation_id = None
             row.closure_reason_code = ""
-        row.save()
+        row.save(update_fields=["obligation", "version", "terminal_financial_at", "expires_at",
+                                "closure_operation_id", "closure_reason_code"])
         record(None, "finance.attachment.bound", makerspace=obligation.makerspace, target=row,
                meta={"asset_id": row.pk, "obligation_id": str(obligation.pk)})
 
@@ -88,7 +91,7 @@ def hold_locked(row, *, actor, reason_code, hold_until, release=False):
     row.legal_hold_reason_code = "" if release else reason_code
     row.legal_hold_until = None if release else hold_until
     row.version += 1
-    row.save()
+    row.save(update_fields=["legal_hold_reason_code", "legal_hold_until", "version"])
     record(actor, "finance.attachment.hold_released" if release else "finance.attachment.held", makerspace=row.makerspace,
            target=row, meta={"asset_id": row.pk, "reason_code": reason_code})
     if release:
@@ -119,7 +122,7 @@ def expire_locked(row, *, obligation, now, abandoned=False):
                 or unused and not current, "attachment_retained_for_unpaid_obligation", status=423)
     row.state, row.expired_at, row.version = "expired", now, row.version + 1
     row.lease_token = row.lease_until = None
-    row.save()
+    row.save(update_fields=["state", "expired_at", "version", "lease_token", "lease_until"])
     locator = FinanceObjectCleanup.objects.select_for_update().get(asset_id=row.pk)
     locator.next_attempt_at = now
     locator.save(update_fields=["next_attempt_at"])
@@ -134,7 +137,7 @@ def mark_deleted_locked(row, *, now, cleanup_id):
         return
     row.state, row.version = "deleted", row.version + 1
     row.deletion_receipt = {"cleanup_id": str(cleanup_id), "deleted_at": now.isoformat(), "all_versions": True}
-    row.save()
+    row.save(update_fields=["state", "version", "deletion_receipt"])
     record(None, "finance.attachment.deleted", makerspace=row.makerspace, target=row, meta={"asset_id": row.pk})
 
 
@@ -148,7 +151,7 @@ def discard_locked(row, *, actor):
         require(not retention_held(row.obligation), "retention_hold_active", status=423)
     row.state, row.expired_at, row.version = "expired", timezone.now(), row.version + 1
     row.lease_token = row.lease_until = None
-    row.save()
+    row.save(update_fields=["state", "expired_at", "version", "lease_token", "lease_until"])
     locator = FinanceObjectCleanup.objects.select_for_update().get(asset_id=row.pk)
     locator.next_attempt_at = timezone.now()
     locator.save(update_fields=["next_attempt_at"])

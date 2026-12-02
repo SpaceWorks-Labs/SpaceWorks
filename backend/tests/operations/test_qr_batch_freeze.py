@@ -1,6 +1,6 @@
 import pytest
-from rest_framework.exceptions import ValidationError
 
+from apps.operations.exceptions import OperationsInvalidTransition
 from apps.operations.services_qr_assets import add_qr_to_batch, mark_batch_printed
 from tests.devices.helpers_labels import label_case
 
@@ -14,6 +14,7 @@ def test_non_draft_batch_cannot_add_or_relabel_even_with_a_stale_instance(status
     batch = case["batch"]
     item = batch.items.first()
     qr = item.qr_code
+    original_label = item.label_text
     if not existing:
         from apps.boxes.models import QrCode
         from tests.return_helpers import make_product
@@ -23,10 +24,14 @@ def test_non_draft_batch_cannot_add_or_relabel_even_with_a_stale_instance(status
                                    target_id=product.pk, created_by=case["actor"])
     from apps.operations.models import QrPrintBatch
     QrPrintBatch.objects.filter(pk=batch.pk).update(status=status)
-    with pytest.raises(ValidationError):
+    with pytest.raises(OperationsInvalidTransition) as failure:
         add_qr_to_batch(batch, qr, label_text="Changed")
+    assert failure.value.status_code == 409
+    assert failure.value.get_codes() == "invalid_transition"
+    assert str(failure.value.detail) == "Only draft QR print batches can be modified."
     item.refresh_from_db()
-    assert item.label_text != "Changed"
+    assert item.label_text == original_label
+    assert QrPrintBatch.objects.get(pk=batch.pk).status == status
     assert batch.items.count() == 2
 
 
@@ -34,11 +39,13 @@ def test_manual_mark_printed_uses_the_same_freeze_boundary_as_device_send():
     case = label_case("qr-freeze-manual")
     mark_batch_printed(case["actor"], case["batch"])
     item = case["batch"].items.first()
+    original_label = item.label_text
     response = case["client"].post(f"/api/v1/admin/qr-print-batches/{case['batch'].pk}/items",
         {"qr_code_id": item.qr_code_id, "label_text": "Replacement"}, format="json")
-    assert response.status_code == 400
+    assert response.status_code == 409
+    assert response.data == {"detail": "Only draft QR print batches can be modified.", "code": "invalid_transition"}
     item.refresh_from_db()
-    assert item.label_text != "Replacement"
+    assert item.label_text == original_label
 
 
 @pytest.mark.parametrize("status", ["printed", "archived"])
@@ -75,5 +82,7 @@ def test_item_endpoint_emits_audit_only_when_draft_mutation_commits():
     entry = AuditLog.objects.get(action="qr_print_batch.item_saved")
     assert entry.actor_id == case["actor"].pk and entry.target_id == str(case["batch"].pk)
     mark_batch_printed(case["actor"], case["batch"])
-    assert case["client"].post(path, body, format="json").status_code == 400
+    response = case["client"].post(path, body, format="json")
+    assert response.status_code == 409
+    assert response.data == {"detail": "Only draft QR print batches can be modified.", "code": "invalid_transition"}
     assert AuditLog.objects.filter(action="qr_print_batch.item_saved").count() == 1

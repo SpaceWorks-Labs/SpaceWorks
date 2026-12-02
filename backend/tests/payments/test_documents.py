@@ -1,6 +1,6 @@
 """Receipt numbering, immutable snapshots, refunds and authenticated custody."""
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from decimal import Decimal
 from threading import Barrier
 from unittest.mock import patch
@@ -250,7 +250,9 @@ def test_revoked_payer_and_removed_finance_action_cannot_use_existing_grant():
     role = MakerspaceMembership.all_tracks.get(user=staff, makerspace=space).assigned_role
     role.granted_actions = []
     role.save(update_fields=["granted_actions"])
-    assert staff_client.get(staff_grant).status_code == 404
+    # Decision 593/1069: staff who lost every finance/area action keep standing but hold no base action: 403
+    # (it was an empty-queryset 404). The grant is still unusable, which is what this test protects.
+    assert staff_client.get(staff_grant).status_code == 403
 
 
 def test_billing_document_settings_validate_prefix_mapping_and_keep_counter_private():

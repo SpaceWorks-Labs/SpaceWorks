@@ -12,6 +12,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.makerspaces.guards import module_off
 from apps.makerspaces.platform import module_enabled
 
 from .errors import ShopRefused
@@ -24,7 +25,7 @@ STAFF_EVENT_LIMIT = 50
 def require_offers(space):
     # Events first: with it off `shop.event_pickup` reads off too, and the owner of the switch is what to name.
     if not module_enabled(space, "events"):
-        raise ShopRefused("feature_off", gettext("Events are switched off for this space."), feature="events")
+        raise module_off("events", gettext("Events are switched off for this space."))
     require_feature(space, "shop.event_pickup")
     return space
 

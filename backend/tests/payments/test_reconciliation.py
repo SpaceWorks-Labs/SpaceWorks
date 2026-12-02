@@ -97,9 +97,10 @@ def test_list_is_manager_only_filtered_and_tenant_scoped():
     assert response.status_code == 200
     assert [row["id"] for row in response.data["results"]] == [booking.id]
     assert authenticated_client(manager).get(list_url(other)).status_code == 404
-    # Inventory Manager holds view_audit but no finance action.
+    # Inventory Manager holds view_audit but no finance action. Decisions 593/1069: a staff member of THIS space who
+    # lacks the base action is refused 403; 404 is only for a caller with no standing (the foreign space above).
     audit_only = builtin_actor("payments-list-audit", space, "inventory_manager")
-    assert authenticated_client(audit_only).get(list_url(space)).status_code == 404
+    assert authenticated_client(audit_only).get(list_url(space)).status_code == 403
 
 
 def test_subject_specific_authority_and_makerspace_mismatch():

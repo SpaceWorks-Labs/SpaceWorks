@@ -37,7 +37,8 @@ WRITE_ERRORS = errors(400, 401, 403, 404, 423, e403="`setting_not_delegated` or 
 
 
 def _space(request, makerspace_id, domain, *, lock=False):
-    space = space_for(request.user, makerspace_id, *domain_read_actions(domain), lock=lock)
+    space = space_for(request.user, makerspace_id, *domain_read_actions(domain), lock=lock,
+                      before=lambda held: (require_pricing(held), require_domain(held, domain)))
     require_pricing(space)
     require_domain(space, domain)
     return space
@@ -130,7 +131,8 @@ class PricingCurrencyView(APIView):
     @extend_schema(tags=TAGS, summary="Read the currency new charges are raised in",
                    responses={200: PricingCurrencySerializer, **errors(401, 403, 404)})
     def get(self, request, makerspace_id):
-        space = space_for(request.user, makerspace_id, rbac.Action.MANAGE_MAKERSPACE, rbac.Action.VIEW_FINANCE)
+        space = space_for(request.user, makerspace_id, rbac.Action.MANAGE_MAKERSPACE, rbac.Action.VIEW_FINANCE,
+                          before=require_pricing)
         require_pricing(space)
         return Response({"default_currency": RateCard(space, "loans").currency})
 
@@ -139,7 +141,8 @@ class PricingCurrencyView(APIView):
                                "switched off or tombstoned; existing charges keep their currency.",
                    request=PricingCurrencySerializer, responses={200: PricingCurrencySerializer, **WRITE_ERRORS})
     def put(self, request, makerspace_id):
-        space = space_for(request.user, makerspace_id, rbac.Action.MANAGE_MAKERSPACE, rbac.Action.VIEW_FINANCE)
+        space = space_for(request.user, makerspace_id, rbac.Action.MANAGE_MAKERSPACE, rbac.Action.VIEW_FINANCE,
+                          before=require_pricing)
         require_pricing(space)
         body = PricingCurrencySerializer(data=request.data)
         body.is_valid(raise_exception=True)

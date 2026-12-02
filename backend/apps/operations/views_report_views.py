@@ -115,12 +115,14 @@ class SavedReportViewDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
     def row(self, request, makerspace_id, pk, *, lock=False):
-        space = _makerspace_for_catalog(request.user, makerspace_id)
+        # The module/capability gate answers before any row lookup, so a switched-off surface says
+        # feature_disabled for a missing id exactly as it does for an existing one (and the tenant row
+        # is locked before the view row, the same order every other writer takes).
+        space = space_for_views(request.user, makerspace_id, lock=lock)
         rows = accessible_report_views(request.user, space)
         if lock:
             rows = rows.select_for_update(of=("self",))
         row = get_object_or_404(rows, pk=pk)
-        space = space_for_views(request.user, makerspace_id, lock=lock)
         authorize_view(request.user, space, row.state)
         if not owner_authorized(row, space):
             raise PermissionDenied(gettext("The view owner can no longer open this report."))

@@ -4,7 +4,7 @@ Budget release and actual module-purge integration require the sibling R/G suite
 these tests prove the core host/obligation serialization and no Event back-lock.
 """
 from copy import deepcopy
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Barrier
 from types import SimpleNamespace
 from uuid import uuid4

@@ -8,6 +8,7 @@ from apps.payments import views_finance as finance, views_flags as flags, views_
 from apps.payments import views_offline as offline, views_pay_links as pay, views_tax as tax
 from apps.payments.views_event_linked_finance import EventLinkedFinanceView  # decision 216 item 8
 from apps.payments import views_collection_sheet as sheet  # parity O-B3
+from apps.payments.views_accounting_export import AccountingJournalExportView  # COMP-5
 
 SPACE = "admin/makerspace/<int:makerspace_id>"
 
@@ -35,6 +36,7 @@ L5_PATTERNS = [
     path(f"{SPACE}/disputes/<int:dispute_id>", flags.DisputeDetailView.as_view(), name="dispute-detail"),
     path(f"{SPACE}/payments/<int:payment_id>/pay-link", pay.StaffPayLinkView.as_view(), name="payment-pay-link"),
     path(f"{SPACE}/finance/access", ledger.FinanceAccessView.as_view(), name="finance-access"),
+    path(f"{SPACE}/finance/accounting-export", AccountingJournalExportView.as_view(), name="finance-accounting-export"),
     path(f"{SPACE}/finance/summary", finance.FinanceSummaryView.as_view(), name="finance-summary"),
     path(f"{SPACE}/finance/entries", ledger.LedgerEntryListView.as_view(), name="finance-entries"),
     path(f"{SPACE}/finance/entries/<int:entry_id>", ledger.LedgerEntryDetailView.as_view(), name="finance-entry"),

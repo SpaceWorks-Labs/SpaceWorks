@@ -22,6 +22,7 @@ from datetime import timedelta
 from apps.accounts.models_activity import ChannelUsageDay, DeviceActivityDay, WebSessionActivityDay
 from apps.makerspaces.module_registry import module_available
 from apps.makerspaces.platform import module_enabled
+from apps.operations.report_date_ranges import range_days
 from apps.makerspaces.servability import servable_queryset
 from apps.operations.platform_scope import platform_analytics_spaces, require_platform_context
 from apps.operations.report_fields_channels import CHANNEL_USAGE_FIELDS as FIELDS
@@ -53,9 +54,9 @@ def _period(day, grain):
 
 
 def _in_range(qs, field, date_range):
-    for bound, lookup in zip(date_range or (None, None), ("gte", "lt")):
-        if bound is not None:
-            qs = qs.filter(**{f"{field}__{lookup}": bound.date()})
+    for day, lookup in zip(range_days(date_range), ("gte", "lt")):
+        if day is not None:
+            qs = qs.filter(**{f"{field}__{lookup}": day})
     return qs
 
 

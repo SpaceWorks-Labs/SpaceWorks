@@ -135,11 +135,13 @@ class ReportScheduleDetailView(APIView):
         old = REPORT_REGISTRY.get(schedule.report_key)
         if is_payout_report(REPORT_REGISTRY[new_key]) or (old is not None and is_payout_report(old)):
             require_full_session(request)  # 224(c)
-        schedule = serializer.save()
-        audit.record(
-            request.user, "report_schedule.updated", makerspace=schedule.makerspace, target=schedule,
-            meta={"schedule_id": schedule.pk, "report_key": schedule.report_key},
-        )
+        with transaction.atomic():  # fix839: apply the validated changes to a locked, fresh row
+            serializer.instance = ReportSchedule.objects.select_for_update().get(pk=schedule.pk)
+            schedule = serializer.save()
+            audit.record(
+                request.user, "report_schedule.updated", makerspace=schedule.makerspace, target=schedule,
+                meta={"schedule_id": schedule.pk, "report_key": schedule.report_key},
+            )
         return Response(ReportScheduleSerializer(schedule, context=context).data)
 
     @extend_schema(

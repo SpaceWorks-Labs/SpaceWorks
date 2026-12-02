@@ -36,8 +36,8 @@ class LedgerEntrySerializer(serializers.ModelSerializer):
 class LedgerEntryCreateSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=LedgerEntry.Kind.choices)
     domain = serializers.ChoiceField(choices=LedgerEntry.Domain.choices)
-    machine_type_id = serializers.IntegerField(required=False, allow_null=True)
-    event_id = serializers.IntegerField(required=False, allow_null=True)
+    machine_type_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+    event_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     category = serializers.ChoiceField(choices=sorted({*LedgerEntry.RECEIPT_CATEGORIES, *LedgerEntry.EXPENSE_CATEGORIES}))
     method = serializers.ChoiceField(choices=LedgerEntry.Method.choices)
     amount = MoneyField(max_digits=13, decimal_places=3, min_value=Decimal("0.001"))
@@ -47,7 +47,7 @@ class LedgerEntryCreateSerializer(serializers.Serializer):
     counterparty = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
     reference = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
     receipt_id = serializers.IntegerField(required=False, allow_null=True,
-                                          help_text="An uploaded receipt from the receipt-upload route.")
+                                          help_text="An uploaded receipt from the receipt-upload route.", min_value=1, max_value=9223372036854775807)
 
     def validate(self, attrs):
         allowed = (LedgerEntry.RECEIPT_CATEGORIES if attrs["kind"] == LedgerEntry.Kind.RECEIPT
@@ -72,7 +72,7 @@ class ReceiptUploadRequestSerializer(serializers.Serializer):
 
 
 class ReceiptUploadSerializer(serializers.Serializer):
-    evidence_id = serializers.IntegerField()
+    evidence_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     upload_url = serializers.CharField()
     fields = serializers.DictField(child=serializers.CharField())
     object_key = serializers.CharField()

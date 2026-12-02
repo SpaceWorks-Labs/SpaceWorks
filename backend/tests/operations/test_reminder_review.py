@@ -1,6 +1,6 @@
 """Review regressions: live gates, valid fixtures and concurrent full sweeps."""
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from dataclasses import replace
 from datetime import timedelta
 from threading import Barrier

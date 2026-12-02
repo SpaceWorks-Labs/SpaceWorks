@@ -10,8 +10,9 @@ from apps.integrations.notification_sender import configuration_sender_key
 from apps.makerspaces.models import MakerspaceMembership
 
 
-def consented_members(space, channel):
-    members = rbac.scope_notification_policy(MakerspaceMembership.objects.all(), makerspace_id=space.pk).filter(
+def consented_members(space, channel, actor=None):
+    from apps.makerspaces.member_unit_scope import narrow_memberships
+    members = narrow_memberships(rbac.scope_notification_policy(MakerspaceMembership.objects.all(), makerspace_id=space.pk), actor, space.pk, "manage_members").filter(  # decision 963
         person_q("user__"), status="active", user__is_active=True,
         user__access_status="active", user__is_tenant_dump_stub=False,
         user__retired_at=None, user__deletion_requested_at=None,

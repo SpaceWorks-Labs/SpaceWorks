@@ -49,10 +49,12 @@ def expected_cash(session, *, until=None):
     until = until or timezone.now()
     receipts = ManualSettlement.objects.filter(
         payment__subject_type="shop_order", payment__makerspace_id=session.makerspace_id,
+        payment__currency=session.currency,
         payment__subject_id__in=session.orders.values("pk"), method="cash", amended_by__isnull=True,
     ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
     refunds = Refund.objects.filter(
         payment__subject_type="shop_order", payment__makerspace_id=session.makerspace_id, method="cash",
+        currency=session.currency,
         status=Refund.Status.SUCCEEDED, amended_by__isnull=True, created_at__gte=session.opened_at,
         created_at__lte=until,
     ).aggregate(total=Sum("amount"))["total"] or Decimal("0")

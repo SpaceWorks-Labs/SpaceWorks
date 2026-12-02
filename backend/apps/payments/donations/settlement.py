@@ -11,6 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
+from .gates import require_fundraising_locked
 
 logger = logging.getLogger(__name__)
 SETTLED = ("paid_online", "paid_offline")
@@ -38,6 +39,10 @@ def mark_gift(donation_id, status):
     from .tax_receipts import freeze
 
     with transaction.atomic():
+        space_id = Donation.objects.filter(pk=donation_id).values_list("makerspace_id", flat=True).first()
+        if space_id is None:
+            return None
+        require_fundraising_locked(space_id, key=None)  # Core money received always settles.
         donation = Donation.objects.select_for_update().select_related("makerspace").filter(pk=donation_id).first()
         if donation is None or donation.status != Donation.Status.PENDING:
             return donation
@@ -56,10 +61,12 @@ def mark_gift(donation_id, status):
     return donation
 
 
+@transaction.atomic
 def mark_sponsorship(payment_id, charge_id, status):
     from .models import SponsorshipCharge
 
     charge = SponsorshipCharge.objects.select_related("makerspace").filter(pk=charge_id).first()
     if charge is not None and status in SETTLED:
+        require_fundraising_locked(charge.makerspace_id, key=None)
         audit.record(None, "sponsor.charge_paid", makerspace=charge.makerspace, target=charge, meta={
             "sponsor_id": charge.sponsor_id, "charge_id": charge.pk, "payment_id": payment_id, "status": status})

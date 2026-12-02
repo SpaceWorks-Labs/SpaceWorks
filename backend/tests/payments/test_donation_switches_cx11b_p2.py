@@ -32,7 +32,9 @@ def test_seeded_donation_finance_surface_retains_objects_off_and_restores_withou
         currency="inr", created_by=actor, wants_tax_receipt=True, status="paid", paid_at=timezone.now())
     policy = DonationSettings.objects.create(makerspace=space, is_nonprofit=True, tax_exemptions=[
         {"scheme": "us_501c3", "number": "TEST-CHARITY", "valid_from": "", "valid_until": ""}])
-    assert freeze(gift)["amount"] == "10"
+    # freeze() reloads the row under its lock (CX14 fence), so the frozen amount is the stored money text
+    # ("12.35" convention, MoneyDecimalField.trim_money), not the in-memory int the test created it with.
+    assert freeze(gift)["amount"] == "10.00"
     objects = {"campaign": campaign, "pledge": pledge, "sponsor": sponsor, "gift": gift, "policy": policy}
     kwargs, method, body = {"makerspace_id": space.pk}, "get", None
     if key == "finance.donations":

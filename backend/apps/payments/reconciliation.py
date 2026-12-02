@@ -34,7 +34,7 @@ class PaymentConflict(APIException):
 
     def __init__(self, payment_ids):
         self.detail = {
-            "detail": "Only pending payments can be reconciled.",
+            "detail": gettext("Only pending payments can be reconciled."),
             "code": "payment_terminal",
             "payment_ids": list(payment_ids),
         }
@@ -46,7 +46,7 @@ def list_payments(*, actor, makerspace_id, status=None, subject_type=None, for_r
     queryset = rbac.scope_by_action(
         actor,
         action,
-        Payment.objects.select_related("makerspace"),
+        Payment.objects.select_related("makerspace", "member"),
         field="makerspace_id",
     ).filter(makerspace_id=makerspace_id)
     if for_recording:

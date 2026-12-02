@@ -88,16 +88,16 @@ class FreeTickView(APIView):
 
     def handle_exception(self, exc):
         if isinstance(exc, Http404):
-            return Response({"code": "not_found"}, status=404)
+            return Response({"code": "not_found", "detail": gettext("Not found.")}, status=404)
         if isinstance(exc, PermissionDenied):
-            return Response({"code": "forbidden"}, status=403)
+            return Response({"code": "forbidden", "detail": gettext("You do not have permission to do this.")}, status=403)
         if isinstance(exc, TickRateExceeded):
-            return Response({"code": "rate_limited"}, status=429, headers={"Retry-After": str(exc.seconds)})
+            return Response({"code": "rate_limited", "detail": gettext("Too many requests. Try again later.")}, status=429, headers={"Retry-After": str(exc.seconds)})
         from rest_framework.exceptions import MethodNotAllowed
         if isinstance(exc, MethodNotAllowed):
-            return Response({"code": "method_not_allowed"}, status=405, headers={"Allow": "POST"})
+            return Response({"code": "method_not_allowed", "detail": gettext("Method not allowed.")}, status=405, headers={"Allow": "POST"})
         # Do not disclose SQL, driver messages, DSNs, credentials or adapter text.
-        return Response({"code": "tick_unavailable"}, status=503)
+        return Response({"code": "tick_unavailable", "detail": gettext("The scheduled tick is unavailable.")}, status=503)
 
     @extend_schema(
         tags=["Internal"], extensions={"x-internal": True},

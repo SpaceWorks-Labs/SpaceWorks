@@ -60,9 +60,15 @@ class StripeProvider:
             params["payment_intent_data"] = {
                 "application_fee_amount": request.application_fee_minor
             }
-        session = stripe_client.create_checkout_session(
-            source, idempotency_key=request.idempotency_key, **params
-        )
+        try:
+            session = stripe_client.create_checkout_session(
+                source, idempotency_key=request.idempotency_key, **params
+            )
+        except PaymentsUnavailable:
+            raise
+        except Exception as exc:
+            # Callers supply the public error text; SDK errors may contain credentials.
+            raise PaymentsUnavailable() from exc
         session_id, checkout_url = _value(session, "id"), _value(session, "url")
         if not session_id or not checkout_url:
             raise PaymentsUnavailable("Stripe did not return a Checkout URL.")

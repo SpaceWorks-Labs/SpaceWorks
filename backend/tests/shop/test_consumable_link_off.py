@@ -3,9 +3,9 @@
 import pytest
 
 from apps.inventory.models import InventoryProduct
+from apps.makerspaces.guards import SurfaceOff
 from apps.makerspaces.models import Makerspace
 from apps.shop.checkout import Buyer, place_online_order
-from apps.shop.errors import ShopRefused
 from apps.shop.models import ShopOrder
 from apps.shop.pricing import priced_basket
 from apps.shop.public import product_payload
@@ -45,12 +45,12 @@ def test_link_off_blocks_new_direct_and_bundle_sales_but_keeps_order_accounting(
     assert shown["variants"][0]["sold_out"] is True
     assert shown["variants"][0]["stock_count"] is None
     for public in (True, False):
-        with pytest.raises(ShopRefused) as caught:
+        with pytest.raises(SurfaceOff) as caught:
             priced_basket(space, [line(variant)], public=public)
-        assert caught.value.status_code == 404 and caught.value.code == "feature_off"
-    with pytest.raises(ShopRefused):
+        assert caught.value.status_code == 404 and str(caught.value.detail["code"]) == "feature_disabled"
+    with pytest.raises(SurfaceOff):
         place_online_order(stale_space, buyer, {"lines": [line(variant)]})
-    with pytest.raises(ShopRefused):
+    with pytest.raises(SurfaceOff):
         pos_sale(stale_space, actor=seller, lines=[line(variant)])
     assert ShopOrder.objects.filter(makerspace=space).count() == 1
     item.refresh_from_db()

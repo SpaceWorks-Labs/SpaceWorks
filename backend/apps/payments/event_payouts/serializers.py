@@ -4,6 +4,7 @@ from rest_framework import serializers
 from datetime import datetime
 from apps.payments.currencies import normalize_supported_currency
 from .validation import MAX_MINOR, METHODS
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class ClosedSerializer(serializers.Serializer):
@@ -96,7 +97,7 @@ class PayeeCommand(Command):
     template_key = serializers.CharField(max_length=24)
     template_version = Integer(min_value=1)
     method = serializers.ChoiceField(choices=sorted(METHODS))
-    details = serializers.DictField()
+    details = serializers.DictField(child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
     disclosure_version = Integer(min_value=1)
 
 

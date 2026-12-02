@@ -27,6 +27,7 @@ def publish_locked(obligation, *, evidence_revision, evidence, eligible, reason_
     needs_ack = require_acknowledgement or (not acknowledged and obligation.eligibility_status in (
         "held", "needs_acknowledgement"))
     status = "held" if held else "needs_acknowledgement" if needs_ack else "eligible"
+    previous_status = obligation.eligibility_status
     prior = obligation.eligibility_history.filter(evidence_revision=evidence_revision).first()
     if prior:
         require(prior.evidence == evidence and prior.status == status, "eligibility_changed")
@@ -41,6 +42,10 @@ def publish_locked(obligation, *, evidence_revision, evidence, eligible, reason_
     obligation.save()
     record(actor, "finance.event_payout.eligibility_changed", makerspace=obligation.makerspace,
         target=obligation, meta={"eligibility_revision": evidence_revision, "status": status, "reason_code": reason_code})
+    # Decision 620: the payee hears when their payout enters or leaves a hold (inbox by default, mail per preference).
+    if (status == "held") != (previous_status == "held"):
+        from .notices import enqueue_locked
+        enqueue_locked(obligation, "held" if status == "held" else "hold_released", identity=f"eligibility:{evidence_revision}")
     return row
 
 
@@ -70,7 +75,10 @@ def hold(*, request, obligation_id, data, release=False):
         require(data["eligibility_revision"] == row.eligibility_revision, "eligibility_changed")
         prior = None
         if release:
-            prior = active_holds(row).select_for_update().get(pk=data["hold_id"])
+            # active_holds() filters on the reverse one-to-one `released_by_entry`, which Django
+            # compiles to a LEFT OUTER JOIN; Postgres refuses FOR UPDATE across that nullable
+            # side, so lock only the hold row itself.
+            prior = active_holds(row).select_for_update(of=("self",)).get(pk=data["hold_id"])
             require(prior.eligibility_revision <= row.eligibility_revision, "eligibility_changed")
             if prior.kind == "eligibility":
                 from .preflight import resolve_locked

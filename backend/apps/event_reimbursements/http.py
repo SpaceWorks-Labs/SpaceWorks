@@ -1,6 +1,6 @@
 """Private, scoped HTTP boundary. A read never creates a domain row."""
 from django.core.exceptions import ObjectDoesNotExist
-from django.shortcuts import get_object_or_404
+from django.http import Http404
 from django.db.models import Q
 from rest_framework.exceptions import NotFound
 from apps.accounts.staff_identity import is_person, is_platform
@@ -44,7 +44,7 @@ def member_event(request, pk, makerspace_id, *, asset_id=None, owner_lookup=None
     # Match the authorization refusal's body as well as its status and error code.
     require(event is not None, "not_found", status=404)
     # Establish private-event participation and origin before revealing switch state.
-    authorize(request.user, event, owner=True, request=request)
+    authorize(request.user, event, owner=True, request=request, audience=False)
     # Addressed subjects must belong to this caller before any switch is disclosed.
     if owner_lookup is not None:
         require(owner_lookup(event), "not_found", status=404)
@@ -52,6 +52,7 @@ def member_event(request, pk, makerspace_id, *, asset_id=None, owner_lookup=None
         from .receipt_uploads import owned_asset
         owned_asset(event=event, owner_id=request.user.pk, asset_id=asset_id)
     check_read(request, event, owner=True)
+    authorize(request.user, event, owner=True, request=request)
     return event
 
 
@@ -59,8 +60,16 @@ def admin_event(request, pk, *, finance_only=False):
     rows = Event.objects.select_related("makerspace")
     finance_rows = rbac.scope_by_action(request.user, rbac.Action.VIEW_FINANCE, rows)
     review_rows = event_authority.events_for(request.user, "review_reimbursements", rows)
-    event = get_object_or_404(rows.filter(Q(pk__in=finance_rows.values("pk")) |
-        Q(pk__in=review_rows.values("pk"))), pk=pk)
+    event = rows.filter(Q(pk__in=finance_rows.values("pk")) | Q(pk__in=review_rows.values("pk"))).filter(pk=pk).first()
+    if event is None:
+        # Staff STANDING in the event's space without finance or review authority is 403 after the Events and
+        # Reimbursements switches (593(1), 448); no standing and a missing or foreign id keep the uniform 404 (733).
+        hidden = rows.filter(pk=pk).first()
+        if hidden is not None:
+            from apps.admin_api.permissions import deny_local
+            deny_local(request.user, hidden.makerspace_id, before=lambda sid: (
+                require_module(sid, "events"), require_module(sid, "event_reimbursements")))
+        raise Http404
     check_read(request, event)
     finance = rbac.can(request.user, rbac.Action.VIEW_FINANCE, event.makerspace_id)
     require(finance or not finance_only, "finance_required", status=403)

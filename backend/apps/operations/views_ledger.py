@@ -6,7 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff, require_action
+from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, require_action
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.models import Makerspace
 from apps.operations import ledger
@@ -95,7 +95,7 @@ class LedgerView(APIView):
 
 
 class AggregateLedgerView(APIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsActiveSuperAdmin]
     serializer_class = LedgerResponseSerializer
 
     @extend_schema(
@@ -132,7 +132,7 @@ class LedgerExportView(APIView):
 
 
 class AggregateLedgerExportView(APIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsActiveSuperAdmin]
     serializer_class = EmptySerializer
 
     @extend_schema(

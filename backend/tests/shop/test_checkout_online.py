@@ -147,4 +147,4 @@ def test_pickup_at_an_event_needs_the_switch():
     space = shop_space("co-j", "shop.online")
     _row, variant = product(space, manager(space))
     refused = _order(space, member(space), [line(variant)], pickup_at="event", pickup_event_id=1)
-    assert refused.status_code == 404 and refused.json()["code"] == "feature_off"
+    assert refused.status_code == 404 and refused.json()["code"] == "feature_disabled"

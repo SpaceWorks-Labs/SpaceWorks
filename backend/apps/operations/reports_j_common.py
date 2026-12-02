@@ -22,11 +22,11 @@ def calendar_range(date_range, space=None):
     their CalendarDateRange here keeps previews, downloads and organization
     builders on the same local boundaries without changing precise tuple windows.
     """
-    from apps.operations.report_date_ranges import CalendarDateRange
+    from apps.operations.report_date_ranges import CalendarDateRange, range_days
     if not isinstance(date_range, CalendarDateRange):
         return date_range
     zone = ZoneInfo(space.timezone) if space else datetime_timezone.utc
-    return tuple(datetime.combine(at.date(), time.min, tzinfo=zone) if at else None for at in date_range)
+    return tuple(datetime.combine(day, time.min, tzinfo=zone) if day else None for day in range_days(date_range))
 
 
 def period(at, grain, space=None):

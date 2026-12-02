@@ -23,7 +23,7 @@ from django.utils import timezone
 from apps.payments.availability import SUBJECT_DOMAINS
 from apps.payments.models import Payment, Refund
 from apps.payments.models_refund_cases import RefundCase, RefundPolicy
-from apps.payments.money import quantum
+from apps.payments.money import quantize_money
 
 ZERO = Decimal("0.00")
 POLICY_AREAS = frozenset(RefundPolicy.Area.values)
@@ -33,7 +33,7 @@ FULL_REASONS = {RefundCase.ReasonCode.EVENT_CANCELLED: "event_cancelled_full",
 
 
 def round_down(amount, currency):
-    return Decimal(amount).quantize(quantum(currency), rounding=ROUND_DOWN)
+    return quantize_money(amount, currency, rounding=ROUND_DOWN)
 
 
 def precision_ok(amount, currency):

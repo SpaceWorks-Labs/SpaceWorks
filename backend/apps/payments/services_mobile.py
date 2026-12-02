@@ -17,6 +17,9 @@ from apps.payments.services_mobile_razorpay import create_mobile_order
 
 
 def create_mobile_intent(payment_id, *, actor):
+    from apps.makerspaces.membership_plan_payment_mode import assert_rail_allowed
+    # REVIEW-960 F1: the plan's hand_only / free rule covers the native Stripe and Razorpay paths too.
+    assert_rail_allowed(payment_id)
     snapshot = Payment.objects.only(
         'makerspace_id', 'stripe_provider', 'provider'
     ).get(pk=payment_id)

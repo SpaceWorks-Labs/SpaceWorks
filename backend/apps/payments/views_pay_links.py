@@ -29,7 +29,7 @@ ERRORS = {401: OpenApiResponse(ErrorSerializer), 403: OpenApiResponse(ErrorSeria
 class PayLinkCreateSerializer(serializers.Serializer):
     days = serializers.IntegerField(min_value=1, max_value=pay_links.MAX_DAYS, default=pay_links.DEFAULT_DAYS)
     email = serializers.EmailField(required=False, allow_blank=True, default="",
-                                   help_text="Optional: email the link once to the payer. Never stored.")
+                                   help_text="Optional: email the link once to the payer. Never stored.", max_length=254)
 
 
 class PayLinkSerializer(serializers.Serializer):

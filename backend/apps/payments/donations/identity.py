@@ -9,8 +9,9 @@
 
 from django.utils.translation import gettext
 from dataclasses import dataclass
+from django.db import transaction
 
-from .gates import DonationRefused
+from .gates import DonationRefused, require_fundraising_locked
 
 
 @dataclass(frozen=True)
@@ -35,6 +36,7 @@ def _person(user):
 
 def donor_for(request, space, data):
     """The giver behind a public request: the signed-in person, else a code-confirmed guest."""
+    space = require_fundraising_locked(space, money=True, tax_request=data)
     person = _person(request.user)
     if person is not None:
         name = (person.get_full_name() or getattr(person, "display_name", "") or person.username).strip()
@@ -51,9 +53,11 @@ def donor_for(request, space, data):
                  actor=get_or_create_anonymous_requester(space))
 
 
+@transaction.atomic
 def send_code(space, email):
     from apps.hardware_requests.contact_verification import issue_code
 
+    space = require_fundraising_locked(space)
     if "@" not in str(email or ""):
         raise DonationRefused(gettext("Enter a valid email address."), "email_invalid", "donor_email")
     issue_code(space, email)

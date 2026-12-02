@@ -1,5 +1,6 @@
 """Explicit finance variants; recommendations never select the decision writer."""
 from rest_framework import serializers as s
+from apps.core.input_bounds import MaxItemsValidator, bounded_json_dict
 from .serializers import Command
 from .serializers_request import ClosedSerializer, StrictInteger, Currency
 from apps.payments.event_payouts.validation import MAX_MINOR
@@ -16,9 +17,9 @@ class PolicySettings(ClosedSerializer):
     request_opens_at = s.DateTimeField(required=False, allow_null=True)
     request_closes_at = s.DateTimeField(required=False, allow_null=True)
     award_mode = s.ChoiceField(choices=("fixed_tier", "route_cap", "percentage", "need_based"), required=False)
-    tier_rules = s.DictField(required=False)
-    allowed_categories = s.ListField(child=s.CharField(), max_length=5, required=False)
-    exclusions = s.ListField(child=s.CharField(), max_length=30, required=False)
+    tier_rules = bounded_json_dict(50, required=False)
+    allowed_categories = s.ListField(child=s.CharField(max_length=64), max_length=5, required=False)
+    exclusions = s.ListField(child=s.CharField(max_length=200), max_length=30, required=False)
     min_distance_km = s.DecimalField(max_digits=8, decimal_places=3, min_value=0, max_value=40075, required=False, allow_null=True)
     eligible_countries = s.ListField(child=s.RegexField(r"^[A-Z]{2}$"), max_length=250, required=False)
     eligible_cohorts = s.ListField(child=s.CharField(max_length=64), max_length=250, required=False)
@@ -31,8 +32,10 @@ class PolicySettings(ClosedSerializer):
                                         required=False, help_text="G11: which submission earns the grant.")
     required_submission_stage = StrictInteger(min_value=1, max_value=50, required=False, allow_null=True,
                                               help_text="The stage position for 'stage' and 'shortlisted_at'.")
-    permitted_venue_sources = s.ListField(child=s.ChoiceField(choices=("qr", "venue_station", "offline_sync")), required=False)
-    category_limits = s.DictField(child=StrictInteger(min_value=0, max_value=MAX_MINOR), required=False)
+    permitted_venue_sources = s.ListField(child=s.ChoiceField(choices=("qr", "venue_station", "offline_sync")),
+                                          max_length=3, required=False)
+    category_limits = s.DictField(child=StrictInteger(min_value=0, max_value=MAX_MINOR), required=False,
+                                  validators=[MaxItemsValidator(50)])
 
 
 class ProgrammeCreateOrGetCommand(Command):

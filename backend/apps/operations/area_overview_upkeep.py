@@ -114,7 +114,8 @@ def consumables_tree(actor, space, *, areas=None, status=None):
     require_capability(space, "inventory.consumables")
     if not (rbac.can(actor, rbac.Action.VIEW_INVENTORY, space.pk)
             or rbac.can(actor, rbac.Action.MANAGE_MACHINES, space.pk)):
-        raise NotFound()
+        from apps.admin_api.permissions import deny_local
+        deny_local(actor, space.pk)  # module and capability gates above ran first (673)
     rows = consumable_rows(actor, space, status=status if status in ("low", "ok") else None)
     products, machines, pools = _consumable_context(rows)
     tree = GroupTree()

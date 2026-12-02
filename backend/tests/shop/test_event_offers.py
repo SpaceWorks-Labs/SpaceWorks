@@ -68,7 +68,8 @@ def test_offers_are_scoped_to_the_space_and_the_shop_roles():
     _row, variant = product(space, sm, name="Badge")
     _foreign, foreign_variant = product(other, foreign_sm, name="Foreign badge")
     assert _offer(space, shop_manager(space), event, variant).status_code == 200
-    assert _offer(space, staff(space, "inventory_manager"), event, variant).status_code == 404
+    # Local standing without the shop action is a plain 403 (593); only a foreign space's staff is concealed (404).
+    assert _offer(space, staff(space, "inventory_manager"), event, variant).status_code == 403
     assert _offer(space, foreign_sm, event, variant).status_code == 404
     assert client(member(space)).put(_staff_url(space, event), {"variant_ids": []}, format="json").status_code in (
         403, 404)

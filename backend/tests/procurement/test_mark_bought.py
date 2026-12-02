@@ -60,7 +60,7 @@ def test_machine_rows_need_the_machine_manager_and_land_in_machines_domain():
                                     machine_type=laser, source_consumable=row)
     inventory_manager = make_member("bought-mach-im", space, MakerspaceMembership.Role.INVENTORY_MANAGER)
     body = {"amount": "12.00", "method": "cash", "refill_amount": "100"}
-    assert authenticated_client(inventory_manager).post(url(item), body, format="json").status_code in (403, 404)
+    assert authenticated_client(inventory_manager).post(url(item), body, format="json").status_code == 404  # decision 1145: row outside the stream is concealed
     space_manager = make_member("bought-mach-sm", space)  # an unlinked Machine Manager reaches no printing rows
     response = authenticated_client(space_manager).post(url(item), body, format="json")
     assert response.status_code == 200, response.content
@@ -86,7 +86,7 @@ def test_grams_restock_needs_a_refill_amount_and_members_are_refused():
     assert item.status == "requested"
     member = make_user("bought-refuse-member", access_status="active")
     assert authenticated_client(member).post(url(item), {"amount": "3", "method": "cash"},
-                                             format="json").status_code in (401, 403, 404)
+                                             format="json").status_code == 404  # decisions 733/1145
 
 
 def test_switch_off_hides_the_row_and_vendor_list():

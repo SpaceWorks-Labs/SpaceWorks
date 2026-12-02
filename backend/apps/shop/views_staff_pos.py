@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 
-from .gates import MANAGE, SELL, require_feature, staff_space
+from .gates import MANAGE, SELL, object_space, require_feature, staff_space
 from .models import ShopCashSession
 from .serializers_public import ShopErrorSerializer, ShopQuoteSerializer
 from .serializers_reports import ShopReportSerializer
@@ -29,13 +29,16 @@ TAGS = ["Admin shop"]
 ERRORS = {code: ShopErrorSerializer for code in (400, 403, 404, 409)}
 
 
-def _member(space, member_id):
+def _member(space, member_id, actor=None):
     if not member_id:
         return None
     from apps.accounts.models import User
+    from apps.makerspaces.member_unit_scope import narrow_memberships
     from apps.makerspaces.models import MakerspaceMembership
 
-    if not MakerspaceMembership.objects.filter(makerspace=space, user_id=member_id, status="active").exists():
+    rows = MakerspaceMembership.objects.filter(makerspace=space, user_id=member_id, status="active")
+    # Decision 963: a unit/grouping-limited cashier cannot price or sell to a member outside their scope.
+    if not narrow_memberships(rows, actor, space.pk, SELL).exists():
         from .errors import ShopRefused
         raise ShopRefused("not_found", gettext("That person is not a member of this space."))
     return User.objects.get(pk=member_id)
@@ -50,7 +53,7 @@ class ShopPosQuoteView(APIView):
         space = staff_space(request.user, makerspace_id, SELL)
         body = ShopPosQuoteSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        member = _member(space, body.validated_data.get("member_id"))
+        member = _member(space, body.validated_data.get("member_id"), request.user)
         basket = priced_basket(space, body.validated_data["lines"], person=member, public=False)
         return Response(ShopQuoteSerializer(quote_payload(space, basket)).data)
 
@@ -66,7 +69,7 @@ class ShopPosSaleView(APIView):
         body = ShopPosSaleSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         data = body.validated_data
-        order = pos_sale(space, actor=request.user, lines=data["lines"], member=_member(space, data.get("member_id")),
+        order = pos_sale(space, actor=request.user, lines=data["lines"], member=_member(space, data.get("member_id"), request.user),
                          method=data["method"], reference=data.get("reference", ""),
                          received_at=data.get("received_at"), digest=data.get("quote_digest"),
                          receipt_email=data.get("receipt_email", ""))
@@ -85,7 +88,9 @@ class ShopMemberLookupView(APIView):
         term = (request.query_params.get("q") or "").strip()[:80]
         if len(term) < 2:
             return Response([])
-        rows = MakerspaceMembership.objects.filter(makerspace=space, status="active").filter(
+        from apps.makerspaces.member_unit_scope import narrow_memberships
+        rows = narrow_memberships(MakerspaceMembership.objects.filter(makerspace=space, status="active"), request.user,
+                                  space.pk, SELL).filter(
             Q(user__username__icontains=term) | Q(user__display_name__icontains=term)).select_related("user")[:10]
         return Response([{"id": row.user_id, "name": row.user.get_full_name() or row.user.display_name
                           or row.user.username} for row in rows])
@@ -115,7 +120,7 @@ class ShopCashSessionListView(APIView):
 
 def _session(request, pk, action=SELL):
     session = get_object_or_404(ShopCashSession.objects.select_related("makerspace"), pk=pk)
-    require_feature(staff_space(request.user, session.makerspace_id, action), "shop.cash_up")
+    require_feature(object_space(request.user, session.makerspace_id, action, "ShopCashSession"), "shop.cash_up")
     return session
 
 

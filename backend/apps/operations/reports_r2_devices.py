@@ -5,6 +5,7 @@ from datetime import timedelta
 from django.db.models import Count, Sum
 from django.utils import timezone
 
+from apps.makerspaces.local_time import to_local
 from apps.operations.reports_r2_common import metric_report
 
 
@@ -54,9 +55,9 @@ def _adapter_rows(space, start, end, *, actor=None):
         artifacts, points = artifacts.filter(binding_id__in=visible), points.filter(binding_id__in=visible)
     # `end` is exclusive and defaults to "now", so the last day counted is the one holding its final instant:
     # `day__lt=end.date()` silently left out today's drops in the default window.
-    last_day = (end - timedelta(microseconds=1)).date()
+    last_day = to_local(space, end - timedelta(microseconds=1)).date()  # the space's own last day
     dropped = AdapterTelemetryDrop.objects.filter(
-        makerspace=space, day__gte=start.date(), day__lte=last_day).aggregate(n=Sum("count"))["n"] or 0
+        makerspace=space, day__gte=to_local(space, start).date(), day__lte=last_day).aggregate(n=Sum("count"))["n"] or 0
     sums = usage.aggregate(active=Sum("active_minutes"), idle=Sum("idle_minutes"))
     rows = [
         ("adapters_active", adapters.filter(status=Device.Status.ACTIVE).count()),

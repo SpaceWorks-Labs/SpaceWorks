@@ -39,15 +39,15 @@ def test_receipt_capability_and_module_restore_the_same_sale_and_settlement():
     assert first.status_code == 200, first.content
     switch(space, "shop.receipts", on=False)
     off = client(actor).get(path)
-    assert (off.status_code, off.json()["code"]) == (404, "feature_off")
+    assert (off.status_code, off.json()["code"]) == (404, "feature_disabled")
     switch(space, "shop.receipts")
     uninstall_module(space, "shop")
     removed = client(actor).get(path)
-    assert (removed.status_code, removed.json()["code"]) == (404, "shop_closed")
+    assert (removed.status_code, removed.json()["code"]) == (404, "module_disabled")
     install_module(space, "shop")
     space.refresh_from_db()
     receipts_off = client(actor).get(path)
-    assert (receipts_off.status_code, receipts_off.json()["code"]) == (404, "feature_off")
+    assert (receipts_off.status_code, receipts_off.json()["code"]) == (404, "feature_disabled")
     switch(space, "shop.receipts")
     restored = client(actor).get(path)
     assert restored.status_code == 200

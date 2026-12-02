@@ -8,15 +8,16 @@ taxable + every component always equals the gross exactly.
 """
 
 from dataclasses import dataclass, field
-from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
+from decimal import ROUND_DOWN, Decimal
 
 from apps.payments.money import quantum  # noqa: F401  (re-exported: the one rounding rule)
+from apps.payments.money import quantize_money
 
 BPS = Decimal(10000)
 
 
 def q(value, currency):
-    return Decimal(value).quantize(quantum(currency), rounding=ROUND_HALF_UP)
+    return quantize_money(value, currency)
 
 
 @dataclass(frozen=True)

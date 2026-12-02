@@ -105,6 +105,7 @@ class DonationExportView(APIView):
                    responses={(200, "text/csv"): OpenApiTypes.STR, **ERRORS})
     def get(self, request, makerspace_id):
         from apps.admin_api.exports import csv_response
+        from apps.makerspaces.local_time import to_local
 
         space = staff_space(request.user, makerspace_id, DONATIONS)
         require_pii_access(request.user, makerspace_id)
@@ -124,7 +125,7 @@ class DonationExportView(APIView):
         with tenant_write(space.pk):
             audit.record(request.user, "donation.exported", makerspace=space, target=space, meta={
                 "rows": len(rows), "status": status, "campaign_id": int(campaign) if campaign.isdigit() else None})
-        return csv_response(table, f"donations-{space.slug}-{timezone.localdate().isoformat()}.csv")
+        return csv_response(table, f"donations-{space.slug}-{to_local(space, timezone.now()).date().isoformat()}.csv")
 
 
 class ReceiptReissueView(APIView):

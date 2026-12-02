@@ -4,6 +4,7 @@ from apps.operations.views_report_views import SavedReportViewDetailView, SavedR
 from apps.operations import views
 from apps.operations.views_attention import AttentionView
 from apps.operations.views_schedule import ScheduleView
+from apps.operations.views_requests_hub import RequestsHubView
 from apps.operations.views_platform_analytics import PlatformAnalyticsMakerspacesView, PlatformAnalyticsView
 from apps.operations.views_platform_overview import PlatformOverviewExportView, PlatformOverviewView
 from apps.operations.views_platform_tenant_reports import (
@@ -56,6 +57,7 @@ urlpatterns = [
     path("admin/makerspace/<int:makerspace_id>/dashboard", views.DashboardView.as_view(), name="operations-dashboard"),
     path("admin/makerspace/<int:makerspace_id>/dashboard/attention", AttentionView.as_view(), name="operations-attention"),  # decision 242
     path("admin/makerspace/<int:makerspace_id>/schedule", ScheduleView.as_view(), name="operations-schedule"),  # decision 242(k)
+    path("admin/makerspace/<int:makerspace_id>/requests-hub", RequestsHubView.as_view(), name="operations-requests-hub"),  # DEEP-UX-5
     path("admin/makerspace/<int:makerspace_id>/containers", views.ContainerListCreateView.as_view(), name="containers"),
     path("admin/containers/<int:pk>", views.ContainerDetailView.as_view(), name="container-detail"),
     path("admin/containers/<int:pk>/move", views.ContainerMoveView.as_view(), name="container-move"),

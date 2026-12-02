@@ -5,7 +5,9 @@ from datetime import timedelta
 from django.utils import timezone
 
 from apps.accounts import rbac
+from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.models import MakerspaceMembership
+from apps.operations.report_member_scope import member_ids, scope_meta
 from apps.operations.membership_report_history import active_at, membership_intervals
 from apps.operations.membership_report_scope import report_queryset
 from apps.operations.report_types import ReportResult
@@ -19,8 +21,8 @@ def build_membership_growth(makerspace_id, *, limit=None, date_range=None, grain
     records = []
     action = rbac.Action.VIEW_AUDIT
     for space in scoped_spaces(makerspace_id, action, actor=actor, modules=("membership",)):
-        created = list(report_queryset(MakerspaceMembership.objects.all(), space.pk, action, actor=actor)
-                       .values_list("created_at", flat=True))
+        created = list(narrow_memberships(report_queryset(MakerspaceMembership.objects.all(), space.pk, action, actor=actor),
+                                          actor, space.pk, action).values_list("created_at", flat=True))  # decision 963
         if not created:
             continue
         intervals = membership_intervals(space, actor=actor, action=action)
@@ -37,6 +39,7 @@ def build_membership_growth(makerspace_id, *, limit=None, date_range=None, grain
             records.append(row)
     fields = (("makerspace_id",) + FIELDS) if makerspace_id is None else FIELDS
     return ReportResult(fields, records if limit is None else records[:limit], {
+        **scope_meta(member_ids(actor, makerspace_id, action)),
         "grain": grain, "definition": "Memberships created and lifecycle activations/revocations per local period; active memberships at period end.",
         "limitations": "Counts memberships, including staff, rather than distinct people across spaces. Legacy activation/revocation timestamps supplement lifecycle audits.",
     })

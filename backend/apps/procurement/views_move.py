@@ -21,6 +21,7 @@ from apps.procurement.serializers import (
 from apps.procurement.views_common import (
     PROCUREMENT_ERROR_RESPONSES,
     receipt_queryset_related,
+    refuse_without_stream,
     require_item_switch,
 )
 
@@ -29,6 +30,7 @@ class ToBuyMoveBaseView(APIView):
     permission_classes = [IsActiveStaff]
 
     def get_item(self, pk):
+        refuse_without_stream(self.request.user, pk)
         makerspace_id = ToBuyItem.objects.filter(pk=pk).values_list(
             "makerspace_id", flat=True
         ).first()
@@ -37,7 +39,7 @@ class ToBuyMoveBaseView(APIView):
             self.request.user,
             makerspace_id,
         ) if makerspace_id is not None else ToBuyItem.objects.none()
-        item = get_object_or_404(queryset, pk=pk)
+        item = _item_or_bare_404(queryset, pk)
         require_item_switch(item)
         if not access.can_manage_kind(self.request.user, item.makerspace_id, item.kind):
             raise PermissionDenied()
@@ -116,3 +118,16 @@ class ToBuyMoveToPrintingView(ToBuyMoveBaseView):
         target = data.pop("target")
         services.move_to_printing(request.user, item, target=target, data=data)
         return self.serialize_item(pk)
+
+
+def _item_or_bare_404(queryset, pk):
+    """The row, or a bare 404 -- the very body ``deny_local`` gives a foreign row.
+
+    Django's stock "No ToBuyItem matches the given query." text would tell the caller that a missing id is missing
+    and a foreign one is not (RECOVER-LEND, rule 1215). Defined last so no census line pin above it moves.
+    """
+    from django.http import Http404
+    try:
+        return get_object_or_404(queryset, pk=pk)
+    except Http404:
+        raise Http404 from None

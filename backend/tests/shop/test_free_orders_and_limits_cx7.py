@@ -73,7 +73,7 @@ def test_charges_off_preserves_module_switches_stock_and_stored_prices():
     module_off(space)
     refused = client().post(url, body, format="json")
     assert refused.status_code == 404
-    assert refused.json()["code"] == "shop_closed"
+    assert refused.json()["code"] == "module_disabled"
     switch(space, "charges.enabled", modules=("shop",))
     restored = client().post(url, body, format="json")
     assert restored.status_code == 200

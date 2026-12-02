@@ -6,6 +6,7 @@ charges need `charges.pricing`. Waiving never reverses a paid charge: it opens a
 approved refund case instead.
 """
 
+from django.http import Http404
 from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
@@ -28,14 +29,29 @@ TAGS = ["Pricing"]
 READ_ACTIONS = (rbac.Action.RETURN_REQUEST, rbac.Action.ISSUE_REQUEST, rbac.Action.VIEW_FINANCE)
 
 
-def _request(actor, makerspace_id, request_id, *actions):
+def _request(actor, makerspace_id, request_id, *actions, before=None):
+    """The loan for ANY-of `actions`: 404 without standing in its space, exactly 403 with standing but none (593(1)).
+
+    `before(loan)` runs on the 403 path only, so the surface's own switch (fee waivers, charges.pricing) still answers
+    its 404 ahead of the refusal (448, 673).
+    """
+    from apps.admin_api.permissions import deny_local
     from apps.hardware_requests.models import HardwareRequest
 
-    scope = rbac.makerspaces_for_actions(actor, *(actions or READ_ACTIONS))
-    rows = HardwareRequest.objects.select_related("makerspace").filter(makerspace_id=makerspace_id)
-    if scope is not rbac.ALL:
-        rows = rows.filter(makerspace_id__in=scope)
-    return get_object_or_404(rows, pk=request_id)
+    loan = HardwareRequest.objects.select_related("makerspace").filter(makerspace_id=makerspace_id, pk=request_id).first()
+    if loan is None:
+        raise Http404
+    if not any(rbac.can(actor, action, loan.makerspace) for action in (actions or READ_ACTIONS)):
+        deny_local(actor, loan.makerspace_id, before=(lambda _pk: before(loan)) if before else None)
+    return loan
+
+
+def _all_charge_switches(loan):
+    if not feature_enabled(loan.makerspace, "charges.pricing"):
+        raise PricingDisabled()
+    from apps.hardware_requests.loan_charges_common import loans_enabled
+    if not loans_enabled(loan.makerspace):
+        raise ChargesOff("loans")
 
 
 def _waivers_on(loan):
@@ -62,7 +78,7 @@ class LoanFeeWaiverView(APIView):
     @extend_schema(tags=TAGS, summary="List a loan's fee waivers (and revocations)",
                    responses={200: LoanFeeWaiverSerializer(many=True), **errors(401, 403, 404)})
     def get(self, request, makerspace_id, request_id):
-        loan = _request(request.user, makerspace_id, request_id)
+        loan = _request(request.user, makerspace_id, request_id, before=_waivers_on)
         _waivers_on(loan)
         rows = LoanFeeWaiver.objects.filter(request=loan).select_related("created_by")
         return Response(LoanFeeWaiverSerializer(rows, many=True, context={"request": request}).data)
@@ -77,7 +93,7 @@ class LoanFeeWaiverView(APIView):
     def post(self, request, makerspace_id, request_id):
         from apps.payments.pricing.waivers import waive_loan
 
-        loan = _request(request.user, makerspace_id, request_id, rbac.Action.RETURN_REQUEST)
+        loan = _request(request.user, makerspace_id, request_id, rbac.Action.RETURN_REQUEST, before=_waivers_on)
         _waivers_on(loan)
         body = LoanFeeWaiverCreateSerializer(data=request.data)
         body.is_valid(raise_exception=True)
@@ -97,7 +113,7 @@ class LoanFeeWaiverRevokeView(APIView):
     def post(self, request, makerspace_id, request_id, waiver_id):
         from apps.payments.pricing.waivers import revoke_waiver
 
-        loan = _request(request.user, makerspace_id, request_id, rbac.Action.RETURN_REQUEST)
+        loan = _request(request.user, makerspace_id, request_id, rbac.Action.RETURN_REQUEST, before=_waivers_on)
         _waivers_on(loan)
         waiver = get_object_or_404(LoanFeeWaiver, pk=waiver_id, request=loan, revokes__isnull=True)
         body = LoanFeeWaiverRevokeSerializer(data=request.data)
@@ -121,12 +137,9 @@ class AccountabilityChargeView(APIView):
         from apps.hardware_requests.loan_payments import charge_accountability
         from apps.hardware_requests.models import RequesterAccountability
 
-        loan = _request(request.user, makerspace_id, request_id, rbac.Action.RETURN_REQUEST)
-        if not feature_enabled(loan.makerspace, "charges.pricing"):
-            raise PricingDisabled()
-        from apps.hardware_requests.loan_charges_common import loans_enabled
-        if not loans_enabled(loan.makerspace):
-            raise ChargesOff("loans")
+        loan = _request(request.user, makerspace_id, request_id, rbac.Action.RETURN_REQUEST,
+                        before=_all_charge_switches)
+        _all_charge_switches(loan)
         row = get_object_or_404(RequesterAccountability.objects.select_related("request_item__product", "makerspace"),
                                 pk=accountability_id, request=loan)
         body = LoanAccountabilityChargeSerializer(data=request.data)

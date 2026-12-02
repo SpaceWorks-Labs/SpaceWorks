@@ -4,9 +4,8 @@ from django.db import connection
 from apps.accounts.models import User
 from apps.integrations.notification_outbox import emit
 from apps.integrations.notification_sources import NotificationSource
-from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.servability import is_servable
-from apps.notifications.inbox import eligible_owner
+from apps.integrations.recipients_owners import eligible_owner
 from .obligation_models import EventPayoutObligation
 from apps.integrations.fanout_jobs import deferred_fanout
 
@@ -19,7 +18,7 @@ def enqueue_locked(obligation, kind, *, identity="command"):
     if kind not in KINDS or not connection.in_atomic_block:
         raise ValueError("A supported core notice requires the owning transaction.")
     space = obligation.makerspace
-    if (not is_servable(space) or not module_enabled(space, "notifications")
+    if (not is_servable(space)
             or not eligible_owner(space, obligation.owner_member_id)):
         return None
     owner = User.objects.get(pk=obligation.owner_member_id)
@@ -35,7 +34,7 @@ def enqueue_locked(obligation, kind, *, identity="command"):
 def eligible(envelope):
     row = EventPayoutObligation.objects.select_related("makerspace").filter(pk=envelope.source_id,
         makerspace_id=envelope.makerspace_id, owner_member_id=envelope.recipient_id).first()
-    if (row is None or not is_servable(row.makerspace) or not module_enabled(row.makerspace, "notifications")
+    if (row is None or not is_servable(row.makerspace)
             or not eligible_owner(row.makerspace, row.owner_member_id) or str(row.version) != envelope.revision):
         return False
     kind = envelope.context.get("kind")
@@ -49,4 +48,9 @@ def eligible(envelope):
     return True
 
 
-NOTICE_SOURCE = NotificationSource(eligible)
+def render(envelope):
+    from apps.integrations.notification_catalog_money import render as private_template
+    return private_template(envelope, f"/member/event-payouts/{envelope.source_id}")
+
+
+NOTICE_SOURCE = NotificationSource(eligible, render)

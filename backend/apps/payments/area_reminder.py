@@ -15,7 +15,6 @@ from apps.payments.pay_links import PayLinkRefused
 
 
 def send_reminder(*, actor, makerspace_id, payment_id):
-    from apps.operations.notifications_p2 import direct_mail_unless_routed
     from apps.payments.reconciliation import _require_record_authority
 
     payment = Payment.objects.select_related("makerspace", "member").filter(
@@ -27,15 +26,12 @@ def send_reminder(*, actor, makerspace_id, payment_id):
         raise PayLinkRefused(gettext("Only a pending charge can be reminded."), "payment_terminal")
     if payment.member is None or not payment.member.email:
         raise PayLinkRefused(gettext("This charge has no account email to remind."), "reminder_no_recipient")
+    from apps.makerspaces.local_time import to_local
     space = payment.makerspace
-    label = payment.subject_label or payment.get_subject_type_display()
-    text = gettext("{space} is waiting for {currency} {amount} for {label}. Please pay or reply to this message.").format(
-        space=space.name, currency=payment.currency.upper(), amount=payment.amount, label=label)
-    direct_mail_unless_routed(
-        space=space, source_kind="payments.manual_reminder", row=payment,
-        revision=f"manual:{timezone.localdate()}", event="manual_reminder", owner=None,
-        to_email=payment.member.email, subject=gettext("Payment reminder from {name}").format(name=space.name),
-        text=text, stream="payments", audience="requester", feature="", persist_body=False, address_owner=False)
+    # Decision 620: the reminder is the catalogue event `manual_reminder` (payments category, payer only), so the
+    # payer's own channel choices and quiet hours govern it. One notice per charge per local day (the revision).
+    from apps.payments.notifications import notify_payment
+    notify_payment(payment, "manual_reminder", requester_only=True, occurrence=str(to_local(space, timezone.now()).date()))
     audit.record(actor, "payment.manual_reminder_sent", makerspace=space, target=payment,
-                 meta={"channel": "email"})
+                 meta={"channel": "notification"})
     return payment

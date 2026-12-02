@@ -2,7 +2,7 @@
 
 A treasurer at a chapter meeting collects cash and UPI from many members. Every sheet row is ONE ordinary
 offline settlement: `reconcile_payments` writes the `ManualSettlement` receipt, issues the receipt document
-and flips the charge in its own transaction -- or, with `billing.maker_checker` on, files a
+and flips the charge in its own savepoint -- or, with `billing.maker_checker` on, files a
 `SettlementConfirmation` that a SECOND person must confirm. The sheet itself can never confirm anything, so
 the two-person rule and the database check behind it hold exactly as for a single payment.
 
@@ -48,13 +48,20 @@ def _record_row(actor, space, row):
     return RECORDED if status == Payment.Status.PAID_OFFLINE else AWAITING
 
 
+@transaction.atomic
 def record_sheet(*, actor, space, rows):
     """Process every row; return `{"summary": {...}, "results": [...]}` (one result per submitted row)."""
-    from apps.managed_hosting.extra_quotas import check_extra_quota
+    from apps.managed_hosting.extra_quotas import check_extra_quota_locked
     from apps.tenant_migration.gate_runtime import assert_write_allowed
 
     assert_write_allowed(space.pk)
-    check_extra_quota(space, "collection_sheet_rows_monthly", adding=len(rows))  # typed 409, before any row
+    # Receipt numbering also locks Payment before Makerspace. Take all local debts
+    # in ID order so overlapping sheets and ordinary settlements keep that order.
+    list(Payment.objects.select_for_update().filter(
+        makerspace_id=space.pk, pk__in=[row["payment_id"] for row in rows],
+    ).order_by("pk").values_list("pk", flat=True))
+    # Hold quota admission through the counting audit; each row still has its own savepoint.
+    check_extra_quota_locked(space, "collection_sheet_rows_monthly", adding=len(rows))
     seen, results = set(), []
     for index, row in enumerate(rows):
         result = {"index": index, "payment_id": row["payment_id"], "outcome": FAILED, "code": "", "detail": ""}

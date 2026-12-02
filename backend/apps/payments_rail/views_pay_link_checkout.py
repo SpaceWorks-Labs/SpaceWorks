@@ -4,7 +4,7 @@ The checkout is the charge's ordinary hosted page; the return URL is the public 
 completion page, because an account-less payer has no member area to come back to.
 """
 
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny
@@ -21,8 +21,8 @@ from apps.payments.services import PaymentRailConflict, PaymentSettlementPending
 from apps.payments.throttles_l5 import PayLinkThrottle
 from apps.payments.views_pay_links import live_link
 
-UNAVAILABLE = {"detail": "Online payment is not available for this charge.", "code": "payments_unavailable"}
-SETTLEMENT_PENDING = {"detail": "Your offline payment of this charge is waiting for staff to confirm it.",
+UNAVAILABLE = {"detail": gettext_lazy("Online payment is not available for this charge."), "code": "payments_unavailable"}
+SETTLEMENT_PENDING = {"detail": gettext_lazy("Your offline payment of this charge is waiting for staff to confirm it."),
                       "code": "payment_settlement_pending"}
 
 

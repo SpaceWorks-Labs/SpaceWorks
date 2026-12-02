@@ -1,6 +1,7 @@
 from django.urls import path
 
 from apps.procurement.views import (
+    ToBuyCountsView,
     ToBuyDetailView,
     ToBuyExportView,
     ToBuyListCreateView,
@@ -23,6 +24,11 @@ urlpatterns = [
         "makerspace/<int:makerspace_id>/to-buy",
         ToBuyListCreateView.as_view(),
         name="to-buy-list",
+    ),
+    path(
+        "makerspace/<int:makerspace_id>/to-buy/counts",
+        ToBuyCountsView.as_view(),
+        name="to-buy-counts",
     ),
     path(
         "makerspace/<int:makerspace_id>/to-buy/export",

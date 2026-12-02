@@ -4,6 +4,8 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from apps.accounts import rbac
+from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
+from apps.core.input_bounds import MaxItemsValidator
 from apps.operations.report_schedule_rules import ReportConditionField, validate_condition, validate_roles
 
 from apps.evidence.storage import StorageUnavailable
@@ -57,6 +59,7 @@ class ReportScheduleFiltersSerializer(serializers.Serializer):
 @extend_schema_field(ReportScheduleFiltersSerializer)
 class ReportScheduleFiltersField(serializers.JSONField):
     """Typed filter schema with JSON storage and nested boundary validation."""
+    default_validators = [MaxItemsValidator(8)]  # ReportScheduleFiltersSerializer declares eight keys
 
 
 class ReportDeliverySerializer(serializers.ModelSerializer):
@@ -89,10 +92,10 @@ class ReportScheduleSerializer(serializers.ModelSerializer):
     recipient_actions = serializers.ListField(child=serializers.ChoiceField(choices=sorted(rbac.ROLE_GRANTABLE_ACTIONS)), required=False, max_length=20)
     next_run_at = serializers.DateTimeField(required=False)
     recipient_emails = serializers.ListField(
-        child=serializers.EmailField(), required=False, max_length=MAX_RECIPIENT_EMAILS,
+        child=serializers.EmailField(max_length=254), required=False, max_length=MAX_RECIPIENT_EMAILS,
     )
-    destination = serializers.PrimaryKeyRelatedField(
-        queryset=NotificationDestination.objects.all(), required=False, allow_null=True,
+    destination = ConcealedPrimaryKeyRelatedField(
+        queryset=NotificationDestination.objects.none(), required=False, allow_null=True,
     )
     last_delivery = serializers.SerializerMethodField()
 

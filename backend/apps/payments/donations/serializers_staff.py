@@ -25,6 +25,7 @@ class CampaignSerializer(serializers.ModelSerializer):
         fields = ("id", "kind", "name", "slug", "description", "goal_amount", "raised_amount", "currency",
                   "starts_at", "ends_at", "is_active", "is_public", "created_at", "updated_at")
         read_only_fields = ("id", "currency", "raised_amount", "created_at", "updated_at")
+        extra_kwargs = {"description": {"max_length": 5000}}
 
     def get_raised_amount(self, obj) -> str:
         from .views_public import raised
@@ -37,8 +38,8 @@ class TaxExemptionSerializer(serializers.Serializer):
 
     scheme = serializers.ChoiceField(choices=sorted(SCHEMES))
     number = serializers.CharField(max_length=64)
-    valid_from = serializers.CharField(allow_blank=True, required=False, help_text="YYYY-MM-DD or blank.")
-    valid_until = serializers.CharField(allow_blank=True, required=False, help_text="YYYY-MM-DD or blank.")
+    valid_from = serializers.CharField(allow_blank=True, required=False, max_length=10, help_text="YYYY-MM-DD or blank.")
+    valid_until = serializers.CharField(allow_blank=True, required=False, max_length=10, help_text="YYYY-MM-DD or blank.")
 
 
 class DonationSettingsSerializer(serializers.ModelSerializer):
@@ -147,8 +148,8 @@ class DeskGiftSerializer(serializers.Serializer):
 
     amount = MoneyField(max_digits=13, decimal_places=3)
     donor_name = serializers.CharField(max_length=200)
-    donor_email = serializers.EmailField(required=False, allow_blank=True, default="")
-    campaign = serializers.IntegerField(required=False, allow_null=True, default=None)
+    donor_email = serializers.EmailField(required=False, allow_blank=True, max_length=254, default="")
+    campaign = serializers.IntegerField(required=False, allow_null=True, min_value=1, default=None)
     note = serializers.CharField(required=False, allow_blank=True, max_length=500, default="")
     wants_tax_receipt = serializers.BooleanField(required=False, default=False)
     donor_pan = serializers.CharField(required=False, allow_blank=True, max_length=12, default="")

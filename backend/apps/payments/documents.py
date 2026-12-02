@@ -141,5 +141,7 @@ def _issue(payment, *, kind, actor, money_at, method, reference, amount,
     audit.record(actor, "payment.document_issued", makerspace=space, target=document,
                  meta={"kind": kind, "number": document.number})
     from apps.payments.notifications_p2 import notify_document
-    notify_document(document)
+    from apps.integrations.document_email_state import initialize
+    initialize(document)
+    notify_document(document, initial=True)
     return document

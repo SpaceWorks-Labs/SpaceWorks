@@ -131,6 +131,8 @@ def submit(*, event_id, actor, data, request=None):
         changed(claim, current_revision=revision, submitted_at=revision.submitted_at, state="submitted")
         ctx.audit("event.reimbursement.claim_submitted", claim, old_state=old, new_state=claim.state,
                   claim_revision_id=revision.pk, attendance_revision=attendance["attendance_revision"])
+        from .queue_notices import enqueue_locked as enqueue_review
+        enqueue_review(programme, operation_id=data["operation_id"], kind="claim_submitted", claim=claim)
         return ctx.finish(claim, claim_revision_id=revision.pk)
 
 
@@ -157,6 +159,8 @@ def appeal(*, event_id, actor, data, request=None):
             statement=data["statement"], original_decision=claim.current_decision)
         changed(claim, state="under_review", appeal_used=True)
         ctx.audit("event.reimbursement.claim_appealed", claim, appeal_id=row.pk)
+        from .queue_notices import enqueue_locked as enqueue_review
+        enqueue_review(programme, operation_id=data["operation_id"], kind="claim_appealed", claim=claim)
         return ctx.finish(claim, appeal_id=row.pk)
 
 

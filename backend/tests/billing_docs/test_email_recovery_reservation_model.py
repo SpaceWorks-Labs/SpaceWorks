@@ -15,7 +15,7 @@ from apps.payments.notifications_p2 import notify_document
 from tests.billing_docs.test_email_recovery_orderings import DISABLED, business_snapshot
 from tests.billing_docs.test_email_recovery_quota import reserve
 
-pytestmark = pytest.mark.django_db
+pytestmark = pytest.mark.django_db(transaction=True)
 HISTORIES = {
     "reasonless": [],
     "disabled": [("skipped", DISABLED)],
@@ -130,7 +130,10 @@ def test_delayed_initial_direct_callback_cannot_recover_a_later_disabled_outcome
         category="payments").update(channels=["email"], email_fallback=False)
     # Register while there is NO email history, then delay the compatibility callback.
     document.makerspace.refresh_from_db()
-    with django_capture_on_commit_callbacks(execute=False) as callbacks:
+    # transaction=True has no outer atomic block, so Django's capture helper sees nothing:
+    # hold the delayed compatibility callback by intercepting on_commit itself.
+    callbacks = []
+    with patch("django.db.transaction.on_commit", lambda func, using=None, robust=False: callbacks.append(func)):
         notify_document(document)
     assert len(callbacks) == 1
     assert EmailLog.objects.filter(source_id=envelope.pk, event=envelope.event).count() == 0

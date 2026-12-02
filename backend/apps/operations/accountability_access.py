@@ -11,13 +11,14 @@ from apps.operations import accountability
 
 
 def accountability_for(user, makerspace_id):
-    from .views_report_helpers import _makerspace_for_inventory_view, makerspace_for_members_view
+    from .views_report_helpers import _makerspace_for_action_or_local_staff, makerspace_for_members_view
     if rbac.can(user, rbac.Action.MANAGE_MEMBERS, makerspace_id):
         makerspace = makerspace_for_members_view(user, makerspace_id)
         require_action(user, rbac.Action.MANAGE_MEMBERS, makerspace.id)
         require_module(makerspace, "reports")
         return accountability.accountability_data(makerspace.id)
-    makerspace = _makerspace_for_inventory_view(user, makerspace_id)
+    # 593: staff standing without view_inventory is 403 from require_action; no standing stays 404.
+    makerspace = _makerspace_for_action_or_local_staff(user, makerspace_id, rbac.Action.VIEW_INVENTORY)
     require_action(user, rbac.Action.VIEW_INVENTORY, makerspace.id)
     require_module(makerspace, "reports")
     return accountability.inventory_read_view(makerspace.id)

@@ -1,6 +1,6 @@
 from dataclasses import dataclass, field
 from typing import Callable
-
+from django.utils.translation import gettext
 from django.utils.module_loading import import_string
 from rest_framework.exceptions import APIException
 
@@ -74,11 +74,11 @@ class ReportNotFound(APIException):
     status_code = 404
 
     def __init__(self):
-        self.detail = {"detail": "Unknown report key.", "code": "report_not_found"}
+        self.detail = {"detail": gettext("Unknown report key."), "code": "report_not_found"}
 
 
 class ReportNotExportable(APIException):
     status_code = 400
 
     def __init__(self):
-        self.detail = {"detail": "Report is not exportable.", "code": "report_not_exportable"}
+        self.detail = {"detail": gettext("Report is not exportable."), "code": "report_not_exportable"}

@@ -5,19 +5,22 @@ No route here moves money by itself: a return or a cancelled paid order opens a 
 case that staff approve in the refund queue (#59).
 """
 
+from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
+from apps.core.ascii_int import ascii_int
 
-from .gates import MANAGE, SELL, VIEW, require_feature, staff_space
+from .gates import MANAGE, SELL, VIEW, object_space, require_feature, staff_space
 from .models import ShopOrder
 from .serializers_public import ShopErrorSerializer
 from .serializers_staff import (
     ShopCancelSerializer, ShopCollectSerializer, ShopDeskPaymentSerializer, ShopReceiptEmailSerializer, ShopReceiptSerializer,
-    ShopReturnSerializer, ShopStaffOrderSerializer,
+    ShopReturnSerializer, ShopStaffOrderPageSerializer, ShopStaffOrderSerializer,
 )
 from .views_staff_catalogue import PAGE, page
 from django.utils.translation import gettext
@@ -28,12 +31,14 @@ FILTERS = [*PAGE, OpenApiParameter("status", str, OpenApiParameter.QUERY),
            OpenApiParameter("channel", str, OpenApiParameter.QUERY),
            OpenApiParameter("code", str, OpenApiParameter.QUERY),
            # Decision 242 (SH2): buyer account and product filters.
-           OpenApiParameter("buyer", int, OpenApiParameter.QUERY), OpenApiParameter("product", int, OpenApiParameter.QUERY)]
+           OpenApiParameter("buyer", int, OpenApiParameter.QUERY), OpenApiParameter("product", int, OpenApiParameter.QUERY),
+           # DEEP-UX-4: order number, or the signed-in buyer's name, username or email.
+           OpenApiParameter("q", str, OpenApiParameter.QUERY)]
 
 
 def order_for(request, pk, action=VIEW):
     order = get_object_or_404(ShopOrder.objects.select_related("makerspace", "buyer", "pickup_event"), pk=pk)
-    staff_space(request.user, order.makerspace_id, action)
+    object_space(request.user, order.makerspace_id, action, "ShopOrder")
     return order
 
 
@@ -46,23 +51,38 @@ def _out(request, order):
 class ShopOrderListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, parameters=FILTERS, responses={200: ShopStaffOrderSerializer(many=True), **ERRORS})
+    @extend_schema(tags=TAGS, parameters=FILTERS, responses={200: ShopStaffOrderPageSerializer, **ERRORS},
+                   description="Paged queue. `status_counts` counts every status under the OTHER filters, so the "
+                               "desk's status tabs show how many orders each queue holds.")
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, VIEW)
         rows = ShopOrder.objects.filter(makerspace=space).select_related("makerspace", "buyer", "pickup_event").prefetch_related(
             "lines", "returns")
         query = request.query_params
-        if query.get("status") in ShopOrder.Status.values:
-            rows = rows.filter(status=query["status"])
         if query.get("channel") in ShopOrder.Channel.values:
             rows = rows.filter(channel=query["channel"])
         if query.get("code"):
             rows = rows.filter(pickup_code=query["code"].strip().upper()[:12])
-        if str(query.get("buyer", "")).isdigit():
-            rows = rows.filter(buyer_id=int(query["buyer"]))
-        if str(query.get("product", "")).isdigit():
-            rows = rows.filter(lines__variant__product_id=int(query["product"])).distinct()
-        return page(request, rows, ShopStaffOrderSerializer)
+        if (buyer := ascii_int(query.get("buyer"))) is not None:
+            rows = rows.filter(buyer_id=buyer)
+        if (product := ascii_int(query.get("product"))) is not None:
+            rows = rows.filter(lines__variant__product_id=product).distinct()
+        if term := str(query.get("q", "")).strip()[:80]:
+            # Guest names are encrypted at rest, so only the signed-in buyer is searchable.
+            match = (Q(buyer__first_name__icontains=term) | Q(buyer__last_name__icontains=term)
+                     | Q(buyer__username__icontains=term))
+            # An email match is an existence oracle for a viewer who may not see emails (manage_members).
+            if rbac.can(request.user, rbac.Action.MANAGE_MEMBERS, space.pk):
+                match |= Q(buyer__email__icontains=term)
+            if (number := ascii_int(term.lstrip("#"))) is not None:
+                match |= Q(pk=number)
+            rows = rows.filter(match).distinct()
+        counts = {row["status"]: row["n"] for row in rows.order_by().values("status").annotate(n=Count("id", distinct=True))}
+        if query.get("status") in ShopOrder.Status.values:
+            rows = rows.filter(status=query["status"])
+        response = page(request, rows, ShopStaffOrderSerializer)
+        response.data["status_counts"] = {value: counts.get(value, 0) for value in ShopOrder.Status.values}
+        return response
 
 
 class ShopOrderDetailView(APIView):

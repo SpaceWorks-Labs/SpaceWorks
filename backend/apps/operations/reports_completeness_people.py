@@ -9,6 +9,8 @@ signature or the consent text.
 
 from django.db.models import Sum
 
+from apps.accounts.rbac import Action
+from apps.makerspaces import member_unit_scope
 from apps.makerspaces.models import (
     GuestPass, MakerspaceMembership, MinorProfile, VolunteerHourEntry,
 )
@@ -28,6 +30,11 @@ def _cap(rows, limit):
     return rows if limit is None else rows[:limit]
 
 
+def _scoped(rows, actor, makerspace_id, user_lookup):
+    """Decision 963: a unit- or grouping-limited viewer reads only the people inside their scope."""
+    return member_unit_scope.narrow_user_queryset(rows, actor, makerspace_id, user_lookup, Action.MANAGE_MEMBERS)
+
+
 def _name(user):
     return (user.display_name or user.get_full_name() or user.username) if user else ""
 
@@ -43,6 +50,7 @@ def build_roster_export(makerspace_id, *, limit=None, date_range=None, now=None,
         total=Sum("minutes")))
     rows = []
     members = MakerspaceMembership.objects.filter(makerspace=space, user__account_kind="member").select_related("user")
+    members = member_unit_scope.narrow_memberships(members, actor, space.pk, Action.MANAGE_MEMBERS)
     for member in members.order_by("member_number", "pk"):
         term = latest.get(member.pk)
         rows.append({"member_number": formatted(member.member_number, pattern, member.created_at.year),
@@ -59,6 +67,7 @@ def build_roster_export(makerspace_id, *, limit=None, date_range=None, now=None,
 def build_guest_passes_export(makerspace_id, *, limit=None, date_range=None, actor=None):
     from apps.operations.reports_common import apply_range
     passes = apply_range(GuestPass.objects.filter(makerspace_id=makerspace_id), "valid_from", date_range)
+    passes = _scoped(passes, actor, makerspace_id, "sponsor_id")  # a pass belongs to the member who sponsors it
     rows = [{"pass_id": p.pk, "kind": p.kind, "status": p.status, "holder": _name(p.holder),
              "sponsor": _name(p.sponsor), "valid_from": p.valid_from, "valid_until": p.valid_until,
              "waiver_version": p.waiver_version or "", "converted": p.converted_membership_id is not None}
@@ -68,10 +77,12 @@ def build_guest_passes_export(makerspace_id, *, limit=None, date_range=None, act
 
 
 def build_volunteer_hours_export(makerspace_id, *, limit=None, date_range=None, actor=None):
+    from apps.operations.report_date_ranges import range_days
     from apps.operations.reports_common import apply_range
-    days = None if date_range is None else tuple(None if value is None else value.date() for value in date_range)
+    days = None if date_range is None else range_days(date_range)
     entries = apply_range(VolunteerHourEntry.objects.filter(makerspace_id=makerspace_id), "worked_on", days)
     people = {}
+    entries = _scoped(entries, actor, makerspace_id, "member_id")
     for entry in entries.select_related("member").order_by("worked_on", "pk"):
         row = people.setdefault(entry.member_id, {"member": _name(entry.member), "entries": 0, "approved_minutes": 0,
                                                   "pending_minutes": 0, "last_worked_on": None})
@@ -91,7 +102,7 @@ def build_minors_consent_export(makerspace_id, *, limit=None, date_range=None, a
     rows = []
     profiles = MinorProfile.objects.filter(makerspace_id=makerspace_id, cleared_at__isnull=True).select_related(
         "user", "makerspace").order_by("pk")
-    for profile in profiles:
+    for profile in _scoped(profiles, actor, makerspace_id, "user_id"):
         consent = current_consent(profile)
         rows.append({"minor": _name(profile.user), "age": age_of(profile), "guardian_name": profile.guardian_name,
                      "consent_state": "valid" if consent else "none",

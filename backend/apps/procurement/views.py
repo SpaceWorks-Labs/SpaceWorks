@@ -3,6 +3,7 @@ from apps.procurement.views_common import (
     PROCUREMENT_ERROR_RESPONSES,
     STATUS_PARAM,
 )
+from apps.procurement.views_counts import ToBuyCountsView
 from apps.procurement.views_items import (
     ToBuyDetailView,
     ToBuyListCreateView,
@@ -25,6 +26,7 @@ __all__ = [
     "KIND_PARAM",
     "PROCUREMENT_ERROR_RESPONSES",
     "STATUS_PARAM",
+    "ToBuyCountsView",
     "ToBuyDetailView",
     "ToBuyExportView",
     "ToBuyListCreateView",

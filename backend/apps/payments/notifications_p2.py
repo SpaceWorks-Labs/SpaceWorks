@@ -10,7 +10,8 @@ from .notification_projections import payment_subject
 
 PAYMENT_SOURCE = "payments.ledger"
 DOCUMENT_SOURCE = "payments.document"
-OWNER_ONLY = {"payment_due_soon", "payment_due_today", "payment_overdue", "payment_failed"}
+# Decision 620: manual_reminder is the desk's one-off nudge (242(b)); like the scheduled reminders it reaches the payer only.
+OWNER_ONLY = {"payment_due_soon", "payment_due_today", "payment_overdue", "payment_failed", "manual_reminder"}
 EVENTS = OWNER_ONLY | {"charge_raised", "payment_received", "refund_issued"}
 
 
@@ -137,12 +138,12 @@ def render_document(envelope):
 
 
 @safe_notification
-def notify_document(document):
+def notify_document(document, *, initial=False):
     version = revision(document.pk, document.issued_at)
     owner = document.payment.member
     result = fanout(row=document, space=document.makerspace, feature="payments", stream="payments",
         event="document_issued", source_kind=DOCUMENT_SOURCE, revision=version,
-        owner=owner, owner_body=document_body(document), staff=False,
+        owner=owner, owner_body=document_body(document), staff=False, document_initial=initial,
         context={"document_kind": document.kind, "document_number": document.number})
     if owner is not None:
         # The document email was a direct, matrix-independent payer mail.
@@ -151,7 +152,7 @@ def notify_document(document):
             revision=version, event="document_issued", owner=owner, to_email=owner.email,
             subject=own["subject"], text=own["text"], stream="payments",
             audience="requester", feature="", sync=True, persist_body=False, address_owner=True,
-            document_reference={"document_id": document.pk, "kind": document.kind})
+            document_reference={"document_id": document.pk, "kind": document.kind}, document_initial=initial)
     return result
 
 

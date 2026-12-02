@@ -93,7 +93,9 @@ def test_discounts_are_space_manager_only_and_member_scoped(setup):
     buyer = member(space)
     pro = plan(space)
     body = {"name": "Members 10%", "audience": "all_members", "percent_bps": 1000}
-    assert client(im).post(f"{base(space)}/discounts", body, format="json").status_code == 404
+    # Decision 593(1): local staff WITH standing but WITHOUT the action get exactly 403 permission_denied.
+    refused = client(im).post(f"{base(space)}/discounts", body, format="json")
+    assert (refused.status_code, refused.data["code"]) == (403, "permission_denied")
     created = client(sm).post(f"{base(space)}/discounts", body, format="json")
     assert created.status_code == 201, created.data
     plan_rule = client(sm).post(f"{base(space)}/discounts", {"name": "Pro", "audience": "plan", "plan": pro.pk,
@@ -102,7 +104,8 @@ def test_discounts_are_space_manager_only_and_member_scoped(setup):
     outsider = staff_account(make_space("adm-else"), "adm-else-sm", "space_manager")
     bad = client(sm).post(f"{base(space)}/discounts", {"name": "X", "audience": "member", "member": outsider.pk,
                                                        "percent_bps": 100}, format="json")
-    assert bad.status_code == 400
+    # Decision 733/1084: a well-formed related id foreign to the actor's space answers the canonical 404, not a field-keyed 400.
+    assert bad.status_code == 404
     one = client(sm).post(f"{base(space)}/discounts", {"name": "Y", "audience": "member", "member": buyer.pk,
                                                        "percent_bps": 100}, format="json")
     assert one.status_code == 201, one.data
@@ -128,7 +131,9 @@ def test_impact_lists_inheriting_items_and_spares_custom_and_free(setup):
 
 def test_currency_is_space_manager_only(setup):
     space, sm, im = setup
-    assert client(im).put(f"{base(space)}/currency", {"default_currency": "inr"}, format="json").status_code == 404
+    # Decision 593(1): standing staff without the action -> exactly 403 permission_denied.
+    refused = client(im).put(f"{base(space)}/currency", {"default_currency": "inr"}, format="json")
+    assert (refused.status_code, refused.data["code"]) == (403, "permission_denied")
     response = client(sm).put(f"{base(space)}/currency", {"default_currency": "INR"}, format="json")
     assert response.status_code == 200 and response.data["default_currency"] == "inr"
 

@@ -1,6 +1,7 @@
 """Closed line evidence; F's reusable money/itinerary rules remain authoritative."""
 from django.utils.translation import gettext
 from rest_framework import serializers
+from apps.core.input_bounds import bounded_json_dict
 from .serializers_request import ClosedSerializer, StrictInteger, Currency
 from apps.payments.event_payouts.validation import MAX_MINOR
 
@@ -26,7 +27,7 @@ class ClaimLineInput(ClosedSerializer):
     rate_source = serializers.ChoiceField(choices=("manual", "receipt"))
     source_note = serializers.CharField(max_length=500, allow_blank=True, default="")
     receipt = ReceiptReference()
-    route = serializers.DictField(default=dict)
+    route = bounded_json_dict(50, default=dict)
     lodging_starts_on = serializers.DateField(required=False)
     lodging_ends_on = serializers.DateField(required=False)
     lodging_nights = StrictInteger(min_value=1, max_value=365, required=False)

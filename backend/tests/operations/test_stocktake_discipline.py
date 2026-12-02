@@ -92,7 +92,8 @@ def test_schedule_api_rejects_zero_interval_foreign_container_and_unknown_fields
     url = reverse("stocktake-schedules", kwargs={"makerspace_id": space.pk})
     payload = {"name": "Monthly", "interval_days": 30, "next_due": str(timezone.localdate())}
     assert client.post(url, {**payload, "interval_days": 0}, format="json").status_code == 400
-    assert client.post(url, {**payload, "container": foreign.pk}, format="json").status_code == 400
+    # Decision 733/1084: a well-formed related id foreign to the actor's space answers the canonical 404, not a field-keyed 400.
+    assert client.post(url, {**payload, "container": foreign.pk}, format="json").status_code == 404
     assert client.post(url, {**payload, "makerspace": other.pk}, format="json").status_code == 400
     assert client.post(url, payload, format="json").status_code == 201
     assert StocktakeSchedule.objects.filter(makerspace=space).count() == 1

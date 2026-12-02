@@ -2,7 +2,7 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
 from apps.inventory import availability
-from apps.inventory.models import InventoryAsset, InventoryProduct
+from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
 from apps.operations.models import (
     InventoryAdjustment,
     StocktakeLedgerEntry,
@@ -12,7 +12,9 @@ from apps.operations.models import (
 
 def _product_expected(product, condition):
     if condition == StocktakeLine.Condition.AVAILABLE:
-        return product.available_quantity
+        # Decision 1138: units held by an accepted request are still on the shelf, so a faithful shelf count
+        # expects available + reserved. The variance is applied to the available bucket only (never double counts).
+        return product.available_quantity + product.reserved_quantity
     if condition == StocktakeLine.Condition.DAMAGED:
         return product.damaged_quantity
     if condition == StocktakeLine.Condition.LOST:
@@ -38,7 +40,20 @@ def _asset_new_status(line):
     return InventoryAsset.Status.AVAILABLE
 
 
+def _refuse_product_count_on_individual(product):
+    """Decision 1091(a): an individual item's counts are its units, so a product-level count line would
+    apply a bucket delta with no unit behind it. Refuse before any adjustment; count the units instead."""
+    if product is not None and product.tracking_mode == TrackingMode.INDIVIDUAL:
+        from apps.inventory.tracking_conversion_blockers import TrackingConversionRefused
+        raise TrackingConversionRefused(
+            "count_individual_by_unit",
+            gettext("This item is individually tracked: count its units (scan or select each unit) instead of the item total."),
+        )
+
+
 def _validate_line_scope(stocktake, line):
+    if line.product_id and not line.asset_id:
+        _refuse_product_count_on_individual(line.product)
     if line.product_id and line.product.makerspace_id != stocktake.makerspace_id:
         raise ValidationError(gettext("Stocktake line product belongs to another makerspace."))
     if line.asset_id:

@@ -8,6 +8,8 @@ charge. Off (`finance.sponsors`) means the section renders nothing and the route
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.makerspaces.local_time import to_local
+
 from apps.makerspaces.platform import feature_enabled
 
 from .models import Sponsor, SponsorEventLink
@@ -16,7 +18,7 @@ LIMIT = 60
 
 
 def live_sponsors(space):
-    today = timezone.localdate()
+    today = to_local(space, timezone.now()).date()
     return Sponsor.objects.filter(
         Q(starts_on__isnull=True) | Q(starts_on__lte=today), Q(ends_on__isnull=True) | Q(ends_on__gte=today),
         makerspace=space, show_on_wall=True, archived_at__isnull=True,

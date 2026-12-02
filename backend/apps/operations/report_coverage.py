@@ -148,10 +148,12 @@ def check_report_module_coverage(app_configs=None, **kwargs):
             id="operations.E001",
         ))
     for module_key, coverage in REPORT_MODULE_COVERAGE.items():
-        if module_key in {"presence", "maintenance", "procurement"} and module_key in tombstoned_app_labels():
-            continue
         from apps.makerspaces.module_registry import module_available
+        # Availability first: a tombstoned module answers False here, so the explicit tombstone
+        # test below only covers keys the registry does not list.
         if module_key in MODULE_KEYS and not module_available(module_key):
+            continue
+        if module_key in {"presence", "maintenance", "procurement"} and module_key in tombstoned_app_labels():
             continue
         for report_key in coverage.reports:
             definition = REPORT_REGISTRY.get(report_key)

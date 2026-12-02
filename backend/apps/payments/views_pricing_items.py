@@ -69,7 +69,8 @@ def card(actor, space, target_type, target):
 def _resolve(request, makerspace_id, target_type, target_id):
     if target_type not in registry.MODELS:
         raise NotFound(gettext("Unknown item type."))
-    space = space_for(request.user, makerspace_id, *ITEM_ACTIONS)
+    space = space_for(request.user, makerspace_id, *ITEM_ACTIONS,
+                      before=lambda held: (require_pricing(held), require_domain(held, registry.DOMAINS[target_type])))
     require_pricing(space)
     require_domain(space, registry.DOMAINS[target_type])
     target = registry.load(target_type, target_id, space.pk)

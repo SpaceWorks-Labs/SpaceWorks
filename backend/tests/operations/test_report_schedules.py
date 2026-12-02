@@ -89,7 +89,8 @@ def test_schedule_needs_a_recipient_and_a_destination_from_the_same_makerspace()
     not_exportable = client.post(_url(space), {"report_key": "summary", "recipient_emails": ["a@b.test"]}, format="json")
 
     assert no_recipients.status_code == 400 and "recipient_emails" in no_recipients.data
-    assert foreign_room.status_code == 400 and "destination" in foreign_room.data
+    # Decision 733/1084: a well-formed related id foreign to the actor's space answers the canonical 404, not a field-keyed 400.
+    assert foreign_room.status_code == 404
     assert not_exportable.status_code == 400 and "report_key" in not_exportable.data
 
 

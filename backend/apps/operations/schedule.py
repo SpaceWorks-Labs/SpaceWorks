@@ -91,7 +91,8 @@ def _maintenance(actor, space, low, high):
     from apps.machines.access_scoping import scope_machines_for_actor
     from apps.machines.models import Machine
 
-    first, last = to_local(space, low).date(), to_local(space, high).date()
+    # `high` is the EXCLUSIVE local midnight after the last day, so the last day inside the window is the one holding `high - 1us`.
+    first, last = to_local(space, low).date(), to_local(space, high - timedelta(microseconds=1)).date()
     out = []
     if feature_enabled(space, "machines.maintenance") and rbac.can(actor, A.MANAGE_MACHINES, space.pk):
         fleet = scope_machines_for_actor(actor, Machine.objects.filter(makerspace=space))

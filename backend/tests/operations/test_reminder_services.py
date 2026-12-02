@@ -1,6 +1,6 @@
 """Coordination semantics; the coordinator must run against isolated Postgres."""
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone as utc
 from threading import Barrier, Event
 from uuid import uuid4

@@ -26,7 +26,10 @@ def save_sponsor(space, *, actor, data, sponsor=None):
     if tier is not None and tier.makerspace_id != space.pk:
         raise DonationRefused(gettext("That tier is not in this space."), "tier_invalid", "tier")
     creating = sponsor is None
-    sponsor = sponsor or Sponsor(makerspace=space, created_by=actor)
+    if creating:
+        sponsor = Sponsor(makerspace=space, created_by=actor)
+    else:  # fix839: re-read under lock so concurrent edits of other columns are not overwritten
+        sponsor = Sponsor.objects.select_for_update().get(pk=sponsor.pk)
     before = {key: getattr(sponsor, key, None) for key in data}
     old_tier = sponsor.tier_id
     for key, value in data.items():
@@ -46,6 +49,9 @@ def save_sponsor(space, *, actor, data, sponsor=None):
 @transaction.atomic
 def archive_sponsor(sponsor, *, actor, archived=True):
     require_fundraising_locked(sponsor.makerspace_id, SPONSORS)
+    sponsor = Sponsor.objects.select_for_update().select_related("makerspace").get(pk=sponsor.pk)
+    if (sponsor.archived_at is not None) == archived:  # flow audit FLOW-MONEY: a repeat archive/restore is a no-op (keeps the first stamp, one audit)
+        return sponsor
     sponsor.archived_at = timezone.now() if archived else None
     sponsor.save(update_fields=["archived_at", "updated_at"])
     if archived:
@@ -81,10 +87,16 @@ def save_perk(space, *, actor, data, perk=None):
     if owner is None or owner.makerspace_id != space.pk:
         raise DonationRefused(gettext("A perk belongs to one sponsor or one tier in this space."), "perk_owner_invalid")
     creating = perk is None
-    perk = perk or SponsorPerk(makerspace=space)
+    if creating:
+        perk = SponsorPerk(makerspace=space)
+    else:  # fix839: re-read under lock; write only the changed columns (fulfilment must survive)
+        perk = SponsorPerk.objects.select_for_update().get(pk=perk.pk)
     for key, value in data.items():
         setattr(perk, key, value)
-    perk.save()
+    if creating:
+        perk.save()
+    else:
+        perk.save(update_fields=list(data))
     if creating:
         audit.record(actor, "perk.created", makerspace=space, target=perk,
                      meta={"perk_id": perk.pk, "sponsor_id": perk.sponsor_id, "tier_id": perk.tier_id})
@@ -99,6 +111,11 @@ def fulfil_perk(perk, *, actor, fulfilled=True, note=""):
     require_fundraising_locked(perk.makerspace_id, SPONSORS)
     if perk.sponsor_id is None:
         raise DonationRefused(gettext("Tier perks are templates; fulfil a sponsor's copy."), "perk_is_template")
+    # Flow audit FLOW-MONEY: re-read under lock; a repeat is a no-op, never a second stamp over the first
+    # fulfilment (who/when) and never a second audit row for a state that did not change.
+    perk = SponsorPerk.objects.select_for_update().get(pk=perk.pk)
+    if (perk.fulfilled_at is not None) == bool(fulfilled):
+        return perk
     perk.fulfilled_at, perk.fulfilled_by = (timezone.now(), actor) if fulfilled else (None, None)
     perk.note = (note or perk.note or "")[:300]
     perk.save(update_fields=["fulfilled_at", "fulfilled_by", "note"])
@@ -122,6 +139,9 @@ def raise_charge(sponsor, *, actor, amount, description="", event_id=None, earma
     from .services import space_currency
 
     space = require_fundraising_locked(sponsor.makerspace_id, SPONSORS, money=True)
+    sponsor = Sponsor.objects.select_for_update().get(pk=sponsor.pk)
+    if sponsor.archived_at is not None:  # flow audit FLOW-MONEY: money is not raised against a retired sponsor; restore it first
+        raise DonationRefused(gettext("This sponsor is archived. Restore it before raising a charge."), "sponsor_archived")
     event = None
     if event_id is not None:
         event = Event.objects.filter(pk=event_id, makerspace_id=space.pk).first()

@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff, require_action
+from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, require_action
 from apps.makerspaces.guards import require_module
 from apps.operations import accountability, reports
 from apps.operations.org_report_strategies import STRATEGIES
@@ -148,7 +148,7 @@ class ReportCatalogView(APIView):
 
 
 class AggregateReportCatalogView(APIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsActiveSuperAdmin]
     serializer_class = ReportCatalogSerializer
 
     @extend_schema(
@@ -179,7 +179,7 @@ class AccountabilityReportView(APIView):
 
 
 class AggregateAnalyticsView(APIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsActiveSuperAdmin]
     serializer_class = GenericObjectSerializer
 
     @extend_schema(
@@ -246,7 +246,7 @@ class ReportExportView(APIView):
 
 
 class AggregateReportExportView(APIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsActiveSuperAdmin]
     throttle_classes = [ReportRenderThrottle]
     serializer_class = EmptySerializer
 

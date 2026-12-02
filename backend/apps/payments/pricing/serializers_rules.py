@@ -4,6 +4,7 @@ from django.utils.translation import gettext
 from rest_framework import serializers
 from apps.payments.money_fields import MoneyField
 
+from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
 from apps.payments.models_pricing import PriceOverride, PricingDomain
 from apps.payments.models_pricing_rules import LoanFeeWaiver, PriceDiscount
@@ -50,8 +51,8 @@ class PriceDiscountSerializer(PiiMaskingSerializerMixin, serializers.ModelSerial
     pii_account_fields = ("member_name",)
     plan_name = serializers.CharField(source="plan.name", read_only=True, allow_null=True, default=None)
     member_name = serializers.SerializerMethodField()
-    domains = serializers.ListField(child=serializers.ChoiceField(choices=PricingDomain.choices), required=False)
-    components = serializers.ListField(child=serializers.CharField(max_length=32), required=False)
+    domains = serializers.ListField(child=serializers.ChoiceField(choices=PricingDomain.choices), required=False, max_length=20)
+    components = serializers.ListField(child=serializers.CharField(max_length=32), required=False, max_length=20)
 
     class Meta:
         model = PriceDiscount
@@ -64,12 +65,19 @@ class PriceDiscountSerializer(PiiMaskingSerializerMixin, serializers.ModelSerial
         """Plans and members are chosen from this space only (no cross-space id probing)."""
         fields = super().get_fields()
         space = self.context.get("makerspace")
-        if space is not None:
-            from apps.accounts.models import User
-            from apps.makerspaces.models import MembershipPlan
-            fields["plan"].queryset = MembershipPlan.objects.filter(makerspace=space)
-            fields["member"].queryset = User.objects.filter(
-                makerspace_memberships__makerspace=space, makerspace_memberships__status="active").distinct()
+        from apps.accounts.models import User
+        from apps.makerspaces.models import MembershipPlan
+        if space is None:  # no space in context: nothing resolves (fail closed)
+            fields["plan"].queryset = MembershipPlan.objects.none()
+            fields["member"].queryset = User.objects.none()
+        else:
+            # A foreign or missing id answers the same 404 (decision 733/1084), not a field-keyed 400.
+            fields["plan"] = ConcealedPrimaryKeyRelatedField(
+                queryset=MembershipPlan.objects.filter(makerspace=space), required=False, allow_null=True)
+            fields["member"] = ConcealedPrimaryKeyRelatedField(
+                queryset=User.objects.filter(
+                    makerspace_memberships__makerspace=space, makerspace_memberships__status="active").distinct(),
+                required=False, allow_null=True)
         return fields
 
     def get_member_name(self, rule) -> str | None:
@@ -109,7 +117,7 @@ class LoanFeeWaiverSerializer(PiiMaskingSerializerMixin, serializers.ModelSerial
 
 class LoanFeeWaiverCreateSerializer(serializers.Serializer):
     components = serializers.ListField(child=serializers.ChoiceField(choices=LoanFeeWaiver.Component.choices),
-                                       required=False, allow_empty=True)
+                                       required=False, allow_empty=True, max_length=10)
     reason = serializers.CharField(max_length=500, allow_blank=True)
 
 

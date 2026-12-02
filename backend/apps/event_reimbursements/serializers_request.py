@@ -4,6 +4,7 @@ from decimal import Decimal
 from rest_framework import serializers
 from apps.payments.currencies import normalize_supported_currency
 from apps.payments.event_payouts.validation import MAX_MINOR
+from apps.core.input_bounds import MaxItemsValidator
 
 ESTIMATE_MAX_MINOR = 10_000_000  # G1 fixed request-form money bound.
 
@@ -48,7 +49,7 @@ class ReimbursementRequestSubmissionSerializer(ClosedSerializer):
     programme_version = StrictInteger(min_value=1)
     form = FormDescriptor()
     estimates = Estimate(many=True, allow_empty=False, max_length=5)
-    itinerary = serializers.DictField()
+    itinerary = serializers.DictField(child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
     need_statement = serializers.CharField(max_length=5000, trim_whitespace=True, allow_blank=False)
     distance_km = serializers.RegexField(r"^(?:0|[1-9][0-9]{0,4})(?:\.[0-9]{1,3})?$", required=False)
 

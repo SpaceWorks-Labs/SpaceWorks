@@ -4,12 +4,13 @@ import re
 
 from apps.admin_api.staff_list_scope import ENTITY_ACTIONS
 from apps.operations.models_saved_views import SavedView
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class SavedViewSerializer(serializers.ModelSerializer):
     owner_username = serializers.CharField(source="owner.username", read_only=True)
     entity = serializers.ChoiceField(choices=list(ENTITY_ACTIONS))
-    state = serializers.DictField(child=serializers.CharField(max_length=250, allow_blank=True))
+    state = serializers.DictField(child=serializers.CharField(max_length=250, allow_blank=True), validators=[MaxItemsValidator(20)])  # validate_state refuses more than 20 keys
 
     class Meta:
         model = SavedView

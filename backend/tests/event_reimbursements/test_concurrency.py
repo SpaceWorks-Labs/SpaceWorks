@@ -1,5 +1,5 @@
 """Real separate PostgreSQL connections serialize last-budget and offer races."""
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Barrier
 import pytest
 from django.db import close_old_connections, connection, connections

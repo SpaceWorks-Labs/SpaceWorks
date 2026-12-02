@@ -1,6 +1,6 @@
 """Staff tax policy: read, change, check a GSTIN, preview a sample invoice, GSTR-1 JSON (lane L5)."""
 
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError
@@ -13,7 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.platform import feature_enabled
@@ -27,12 +27,13 @@ from apps.payments.tax.gstin import STATE_NAMES, GstinError, validate_gstin
 
 ERRORS = {401: OpenApiResponse(ErrorSerializer), 403: OpenApiResponse(ErrorSerializer),
           404: OpenApiResponse(ErrorSerializer)}
-NOT_ENABLED = {"detail": "Turn on the Tax capability (billing.tax) before choosing a tax mode.",
+NOT_ENABLED = {"detail": gettext_lazy("Turn on the Tax capability (billing.tax) before choosing a tax mode."),
                "code": "tax_not_enabled"}
 
 
 def _space(request, makerspace_id, *, lock=False):
     """Finance staff read the tax policy; only the Space Manager changes it (finance setting, #101)."""
+    gate_local_action(request.user, rbac.Action.VIEW_FINANCE, servable_queryset(), field="pk", pk=makerspace_id)  # 593
     spaces = rbac.scope_by_action(request.user, rbac.Action.VIEW_FINANCE, servable_queryset(), field="pk")
     if lock:
         spaces = spaces.select_for_update()

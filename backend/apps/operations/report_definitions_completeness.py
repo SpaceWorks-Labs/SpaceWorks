@@ -64,4 +64,5 @@ COMPLETENESS_REPORT_DEFINITIONS = (
 )
 COMPLETENESS_REPORT_KEYS = frozenset(definition.key for definition in COMPLETENESS_REPORT_DEFINITIONS)
 #: Builders that narrow rows to the viewer, so the runner passes `actor`.
-COMPLETENESS_ACTOR_REPORT_KEYS = frozenset({"incidents-register", "machine-jobs", "certification-holders"})
+COMPLETENESS_ACTOR_REPORT_KEYS = frozenset({"incidents-register", "machine-jobs", "certification-holders", "roster-export", "guest-passes-export",
+                                              "volunteer-hours-export", "minors-consent-export"})

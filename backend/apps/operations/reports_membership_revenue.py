@@ -12,6 +12,7 @@ from apps.makerspaces.models import MembershipTerm
 from apps.operations.membership_report_history import membership_intervals
 from apps.operations.membership_report_scope import report_queryset
 from apps.operations.report_types import ReportResult
+from apps.operations.report_money import quantize_report_money
 from apps.operations.reports_fg_common import calendar_periods, membership_window, scoped_spaces
 from apps.payments.models import Payment
 
@@ -98,10 +99,9 @@ def _space_rows(space, date_range, now, aggregate, actor, grain):
         for (currency, plan_id, plan_name), values in sorted(by_plan.items()):
             count = len(values["prices"])
             mrr = sum(values["prices"], Decimal(0))
-            cent = Decimal("0.01")
             row = {"period": period, "currency": currency, "plan_id": plan_id, "plan_name": plan_name, "recurring_members": count,
-                   "mrr": mrr.quantize(cent), "arr": (mrr * 12).quantize(cent),
-                   "arpu": (mrr / count if count else Decimal(0)).quantize(cent),
+                   "mrr": quantize_report_money(mrr, currency), "arr": quantize_report_money(mrr * 12, currency),
+                   "arpu": quantize_report_money(mrr / count if count else Decimal(0), currency),
                    "churned_members": values["churn"], "reactivated_members": values["reactivation"]}
             if aggregate:
                 row["makerspace_id"] = space.pk

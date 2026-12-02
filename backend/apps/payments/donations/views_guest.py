@@ -5,7 +5,7 @@ moved link answers 404 like an unknown id, and the switch off answers 404 too. A
 their gift, pays it, downloads their 80G receipt, and manages their pledge -- nothing else.
 """
 
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
@@ -17,7 +17,7 @@ from rest_framework.views import APIView
 from apps.makerspaces.platform import feature_enabled
 from apps.payments.serializers_l5 import ClaimSubmitSerializer, OwnClaimSerializer
 from apps.payments.throttles_l5 import PayLinkThrottle
-from apps.tenant_migration.gate_runtime import tenant_write
+from .gates import donation_write as tenant_write
 
 from . import serializers_public as s
 from .gates import DONATIONS, PLEDGES, TAX, require_feature
@@ -25,7 +25,7 @@ from .identity import PLEDGE_SALT, STATUS_SALT, resolve_link
 from .models import Donation, DonationPledge
 from .views_public import ERRORS
 
-INVALID = {"detail": "This link is not valid.", "code": "donation_link_invalid"}
+INVALID = {"detail": gettext_lazy("This link is not valid."), "code": "donation_link_invalid"}
 
 
 def _gift(token):
@@ -98,7 +98,7 @@ class GuestGiftClaimView(APIView):
         require_feature(donation.makerspace, "billing.offline_claims")
         payload = ClaimSubmitSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        with tenant_write(donation.makerspace_id):
+        with tenant_write(donation.makerspace_id, features=("billing.offline_claims",)):
             claim = submit_claim(payment_for(donation), claimant=None, **payload.validated_data)
         return Response(OwnClaimSerializer(claim).data, status=201)
 
@@ -145,7 +145,7 @@ class GuestPledgeView(APIView):
         payload = s.PledgeActionSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         data = payload.validated_data
-        with tenant_write(pledge.makerspace_id):
+        with tenant_write(pledge.makerspace_id, key=PLEDGES):
             amount = clean_amount(pledge.makerspace, data["amount"]) if data["amount"] is not None else None
             pledge = change_pledge(pledge, actor=None, action=data["action"], amount=amount,
                                    interval=data["interval"])

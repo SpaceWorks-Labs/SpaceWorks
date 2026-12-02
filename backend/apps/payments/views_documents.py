@@ -66,7 +66,12 @@ def scoped_documents(user, makerspace_id, audience):
         # Audit 0.12.0 C-6 (decisions 241, 242(a)): an area owner who settles or refunds their
         # own area's charges reads those charges' bills, receipts and credit notes -- the same
         # rows the own-area queue admits (machine-type narrowed, never donations).
-        from apps.payments.area_queue import area_payments
+        from apps.payments.area_queue import area_payments, owned_subject_types
+        if owned_subject_types(user, makerspace_id) == []:
+            # 593(2): staff with neither finance nor any own-area authority get 403, not an empty page;
+            # no standing in the space keeps the 404.
+            from apps.admin_api.permissions import deny_local
+            deny_local(user, makerspace_id)
         return PaymentDocument.objects.filter(
             makerspace_id=makerspace_id, payment__in=area_payments(user, makerspace_id).values("pk"))
     if not member_may_see_own_charges(user, makerspace_id):

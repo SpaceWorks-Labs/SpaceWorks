@@ -5,15 +5,21 @@ service refuses data-bearing buckets rather than silently rebinding their keys.
 Permanent late-delete receipts keep the old credential reference forever.
 """
 import hashlib
+import logging
 import uuid
 from dataclasses import asdict
 
+from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.db import transaction
 
 from apps.audit import services as audit
 from apps.operations.models import CloudStorageMigrationReceipt, StorageCapabilityState
 from apps.storage_capabilities.contracts import CapabilityError
 from apps.storage_capabilities.runtime import client_identity
+
+
+logger = logging.getLogger(__name__)
 
 
 def migrate_empty_binding(*, actor, role, source_contract, destination_contract,
@@ -49,15 +55,21 @@ def migrate_empty_binding(*, actor, role, source_contract, destination_contract,
         verify_and_save(source_client, source_contract)
         bucket = source_contract.identity.bucket
         from apps.storage_capabilities.deletion import version_pages
-        if source_contract.versioning == "never_versioned":
-            if source_client.list_objects_v2(Bucket=bucket, MaxKeys=1).get("Contents"):
-                raise CapabilityError("storage_migration_source_not_empty")
-        else:
-            for page in version_pages(source_client, bucket=bucket, prefix="", max_keys=1):
-                if page.get("Versions") or page.get("DeleteMarkers"):
+        try:
+            if source_contract.versioning == "never_versioned":
+                if source_client.list_objects_v2(Bucket=bucket, MaxKeys=1).get("Contents"):
                     raise CapabilityError("storage_migration_source_not_empty")
-        if source_client.list_multipart_uploads(Bucket=bucket, MaxUploads=1).get("Uploads"):
-            raise CapabilityError("storage_migration_incomplete_uploads_remain")
+            else:
+                for page in version_pages(source_client, bucket=bucket, prefix="", max_keys=1):
+                    if page.get("Versions") or page.get("DeleteMarkers"):
+                        raise CapabilityError("storage_migration_source_not_empty")
+            if source_client.list_multipart_uploads(Bucket=bucket, MaxUploads=1).get("Uploads"):
+                raise CapabilityError("storage_migration_incomplete_uploads_remain")
+        except (BotoCoreError, ClientError, ResponseParserError, OSError):
+            logger.warning("storage_migration_source_unavailable", extra={
+                "error_code": "storage_unavailable", "role": role,
+            })
+            raise
         token = _unbound_migration_probe.set(True)
         try:
             verify_and_save(destination_client, destination_contract)
@@ -108,8 +120,19 @@ def _assert_no_application_references(role):
         if rule.bucket == BucketRule.FROM_ROW:
             rows = rows.filter(**rule.bucket_filter(role))
         if rule.retention_aware:
-            rows = rows.exclude(object_retention_state__status="expired",
-                                object_retention_state__object_expired_at__isnull=False)
+            # Only terminal deletion/expiry proves absence; uncaptured uploads
+            # and failed or in-progress cleanup still pin the old bucket.
+            if rule.model_label == "evidence.EvidencePhoto":
+                rows = rows.exclude(object_retention_state__status="expired",
+                                    object_retention_state__object_expired_at__isnull=False)
+            elif rule.model_label == "accounts.MemberSavedAsset":
+                rows = rows.exclude(state="deleted")
+            elif rule.model_label in {"events.SubmissionAsset", "events.HackathonParticipantAsset"}:
+                rows = rows.exclude(state="expired", expired_at__isnull=False, expired_size_bytes__gte=0)
+            elif rule.model_label in {"events.StageFormAsset", "payments.FinanceAttachment"}:
+                rows = rows.exclude(state__in=("expired", "deleted"), expired_at__isnull=False)
+            else:
+                raise CapabilityError("storage_empty_deployment_handoff_required")
         if rule.model_label == "backup.ManagedStagedObject":
             rows = rows.filter(deleted_at__isnull=True)
         if rule.model_label == "backup.BackupArchive":

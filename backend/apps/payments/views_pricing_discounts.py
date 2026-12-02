@@ -27,11 +27,16 @@ WRITE_ERRORS = errors(400, 401, 403, 404, 423, e403="Space Manager only (`settin
                       e400="`discount_invalid` or a field error.")
 
 
-def _space(request, makerspace_id):
-    space = space_for(request.user, makerspace_id, rbac.Action.MANAGE_MAKERSPACE, rbac.Action.VIEW_FINANCE)
+def _switches(space):
     require_pricing(space)
     if not feature_enabled(space, DISCOUNTS_FEATURE):
         raise PricingDisabled(gettext("Member discounts are switched off for this space."))
+
+
+def _space(request, makerspace_id):
+    space = space_for(request.user, makerspace_id, rbac.Action.MANAGE_MAKERSPACE, rbac.Action.VIEW_FINANCE,
+                      before=_switches)
+    _switches(space)
     return space
 
 

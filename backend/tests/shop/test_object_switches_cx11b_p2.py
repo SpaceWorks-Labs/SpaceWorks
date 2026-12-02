@@ -33,10 +33,10 @@ def test_seeded_shop_switch_refuses_before_writes_and_restores_same_objects(nati
     objects = {"product": row, "variant": variant, "order": order, "session": session}
     kwargs, method, body = {"pk": order.pk}, "get", None
     feature, name, off = {
-        "cash": ("shop.cash_up", "admin-shop-cash-sessions", "feature_off"),
-        "receipt": ("shop.receipts", "admin-shop-order-receipt", "feature_off"),
-        "return": ("shop.returns", "admin-shop-order-returns", "feature_off"),
-        "online": ("shop.online", "public-shop-product", "feature_off"),
+        "cash": ("shop.cash_up", "admin-shop-cash-sessions", "feature_disabled"),
+        "receipt": ("shop.receipts", "admin-shop-order-receipt", "feature_disabled"),
+        "return": ("shop.returns", "admin-shop-order-returns", "feature_disabled"),
+        "online": ("shop.online", "public-shop-product", "feature_disabled"),
         "selling": ("charges.shop", "admin-shop-pos-quote", "charges_off"),
     }[operation]
     if operation == "cash":
@@ -50,7 +50,7 @@ def test_seeded_shop_switch_refuses_before_writes_and_restores_same_objects(nati
         kwargs, method, body = {"makerspace_id": space.pk}, "post", {"lines": [line(variant)]}
     key = "shop" if module_off else feature
     route_cycle(space, client, objects, key, reverse(name, kwargs=kwargs), method=method, body=body,
-                off=(404, "shop_closed" if module_off else off))
+                off=(404, "module_disabled" if module_off else off))
 
 
 @pytest.mark.parametrize("native", [False, True], ids=["browser", "native"])
@@ -62,4 +62,4 @@ def test_guest_checkout_switch_refuses_code_creation_before_any_sql_write(native
     # Only the mail port is replaced; challenge creation, throttling and audit remain real.
     route_cycle(space, client_for(seller, space, native), {"product": row, "variant": variant},
         "shop.guest_checkout", reverse("public-shop-email-code", kwargs={"makerspace_slug": space.slug}),
-        method="post", body={"email": "buyer@example.test"}, on=(204, None), off=(404, "feature_off"))
+        method="post", body={"email": "buyer@example.test"}, on=(204, None), off=(404, "feature_disabled"))

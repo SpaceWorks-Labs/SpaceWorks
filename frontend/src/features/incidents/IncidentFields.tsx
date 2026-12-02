@@ -27,44 +27,47 @@ export function draftBody(draft: IncidentDraft): IncidentReport {
   return body;
 }
 
-/** The fields a member report and a staff record share; `extra` adds the staff-only ones. */
-export function IncidentFields({ draft, onChange, extra, linkHint }: {
+/** The fields a member report and a staff record share; `extra` adds the staff-only ones. `errorOn` (UX-B) is a
+ *  placed 400's message for an API field name, shown on that field. */
+export function IncidentFields({ draft, onChange, extra, linkHint, errorOn = () => undefined }: {
   draft: IncidentDraft; onChange: (patch: Partial<IncidentDraft>) => void; extra?: ReactNode; linkHint: string;
+  errorOn?: (name: string) => string | undefined;
 }) {
   return <div className="grid gap-4">
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field label={t`What happened`}>
+      <Field label={t`What happened`} error={errorOn("kind")}>
         <select className="desk-input" value={draft.kind} onChange={event => onChange({ kind: event.target.value as IncidentKind })}>
           {options(KIND_LABELS).map(row => <option key={row.value} value={row.value}>{row.label}</option>)}
         </select>
       </Field>
-      <Field label={t`How serious`}>
+      <Field label={t`How serious`} error={errorOn("severity")}>
         <select className="desk-input" value={draft.severity} onChange={event => onChange({ severity: event.target.value as IncidentSeverity })}>
           {options(SEVERITY_LABELS).map(row => <option key={row.value} value={row.value}>{row.label}</option>)}
         </select>
       </Field>
     </div>
-    <Field label={t`Short summary`} hint={draft.kind === "near_miss" ? t`For example: "Guard left open on the bandsaw".` : undefined}>
+    <Field label={t`Short summary`} error={errorOn("title")} hint={draft.kind === "near_miss" ? t`For example: "Guard left open on the bandsaw".` : undefined}>
       <input className="desk-input" required maxLength={200} value={draft.title} onChange={event => onChange({ title: event.target.value })} />
     </Field>
-    <Field label={t`Details (optional)`}>
+    <Field label={t`Details (optional)`} error={errorOn("description")}>
       <textarea className="desk-input min-h-24" maxLength={5000} value={draft.description}
         onChange={event => onChange({ description: event.target.value })} />
     </Field>
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field label={t`Where (optional)`}>
+      <Field label={t`Where (optional)`} error={errorOn("location")}>
         <input className="desk-input" maxLength={200} value={draft.location} onChange={event => onChange({ location: event.target.value })} />
       </Field>
-      <Field label={t`When (optional)`} hint={t`Leave blank for now.`}>
+      <Field label={t`When (optional)`} error={errorOn("occurred_at")} hint={t`Leave blank for now.`}>
         <input className="desk-input" type="datetime-local" value={draft.occurredAt} onChange={event => onChange({ occurredAt: event.target.value })} />
       </Field>
     </div>
     {extra}
-    <details className="rounded-xl border border-line bg-panel p-3">
+    {/* A refused link number opens the section so its message is seen. */}
+    <details className="rounded-xl border border-line bg-panel p-3" open={LINK_KEYS.some(key => errorOn(key)) || undefined}>
       <summary className="cursor-pointer text-sm font-semibold">{t`Link it to a record (optional)`}</summary>
       <p className="mt-2 text-xs text-muted">{linkHint}</p>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        {LINK_KEYS.map(key => <Field key={key} label={LINK_LABELS[key]}>
+        {LINK_KEYS.map(key => <Field key={key} label={LINK_LABELS[key]} error={errorOn(key)}>
           <input className="desk-input" inputMode="numeric" pattern="[0-9]*" value={draft.links[key]}
             onChange={event => onChange({ links: { ...draft.links, [key]: event.target.value.replace(/\D/g, "") } })} />
         </Field>)}

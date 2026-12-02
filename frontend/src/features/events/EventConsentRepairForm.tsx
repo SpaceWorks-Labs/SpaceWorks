@@ -43,7 +43,7 @@ export function EventConsentRepairForm({ makerspaceSlug, publicToken, waiver, on
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!accepted) { setValidation("Accept the current host waiver."); return; }
+    if (!accepted) { setValidation(t`Accept the current host waiver.`); return; }
     setValidation("");
     if (!repair.isPending) repair.mutate();
   };

@@ -17,11 +17,13 @@ import { formatSlug } from "./PublicInventoryParts";
 import { PublicEvidenceUpload } from "./PublicEvidenceUpload";
 import { checkoutTool, returnTool } from "./selfCheckoutApi";
 import { ResultCard } from "./PublicToolResultCard";
+import { ToolCodeEntry } from "./ToolCodeEntry";
 import { invalidatePublicInventory } from "../staff/queryInvalidation";
 import { useTenantBootstrap } from "./usePublicInventory";
 import { ContactFields } from "./ContactFields";
 import { useToolContact } from "./useToolContact";
 import { isRetryable } from "../../lib/api/errors";
+import { eligibilityMessage } from "../../lib/eligibilityCopy";
 
 type Mode = "checkout" | "return";
 
@@ -131,24 +133,27 @@ export function PublicSelfCheckoutPage() {
     }
   }, [scannedPayload, kits.ready, kits.components.length, runLoan]);
 
+  const kitFailed = Boolean(scannedPayload && kits.error);
   const phase = !canScan ? "photo" : scannedPayload && kits.components.length ? "kit" : "scan";
   const state = bootstrapQuery.isLoading || (accountAccess && session === "restoring") ? { status: "loading" as const } : bootstrapQuery.isError
     ? { status: "error" as const, error: isRetryable(bootstrapQuery.error) ? (t`Couldn't load checkout access. Try again.`) : (bootstrapQuery.error instanceof Error ? bootstrapQuery.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(bootstrapQuery.error) ? () => { void bootstrapQuery.refetch(); } : undefined } : { status: "ready" as const };
   return <div style={brandStyle}>
     <FlowLayout title={t`Borrow or return a tool`} subject={displayName} state={state} compact
       isEmpty={!enabled || signedOut} empty={!enabled ? { message: t`Self-checkout isn't on at ${displayName}.`, action: { label: t`Back to inventory`, href: tenantPath("inventory") } }
-        : { message: t`Sign in to your account at ${displayName} to borrow or return a tool here.`, action: { label: t`Sign in`, href: tenantPath("member") } }}
+        : { message: t`Sign in to your account at ${displayName} to borrow or return a tool here.`, action: { label: t`Sign in`, href: `${tenantPath("member")}?next=${encodeURIComponent(tenantPath("checkout"))}` } }}
       current={phase} steps={[
         { key: "photo", label: mode === "return" ? t`Photo and condition notes` : t`Photo`, state: phase === "photo" ? "current" : "done", required: true },
         { key: "scan", label: t`Scan the tool`, state: phase === "scan" ? "current" : phase === "kit" ? "done" : "todo", required: true },
         ...(kits.components.length ? [{ key: "kit", label: t`Check the kit`, state: phase === "kit" ? "current" as const : "todo" as const, required: true }] : []),
       ]}
       onCancel={() => navigate(tenantPath("inventory"))}
-      footer={{ next: { label: scannedPayload && kits.components.length ? (mode === "checkout" ? t`Confirm checkout` : t`Confirm return`) : t`Scan QR`,
-        pending: loanMutation.isPending, disabled: !canScan || (Boolean(scannedPayload) && !kits.ready),
-        disabledReason: mode === "return" ? t`Upload a return photo and add condition notes before scanning.` : t`Upload a photo of the tool before scanning.`,
-        onClick: () => scannedPayload && kits.components.length ? loanMutation.mutate({ payload: scannedPayload }) : setScannerOpen(true) } }}
-      error={loanMutation.isError ? { size: "panel", tone: "danger", lead: t`Couldn't complete this handover.`, body: loanMutation.error.message } : undefined}
+      // UIUX-AUDIT-1.0.0 (UX-A): a refused or failed kit preview (wrong QR, not borrowable, outage) offers a new scan
+      // instead of a disabled button that only a reload could clear; the refusal reads in member words.
+      footer={{ next: { label: kitFailed ? t`Scan again` : scannedPayload && kits.components.length ? (mode === "checkout" ? t`Confirm checkout` : t`Confirm return`) : t`Scan QR`,
+        pending: loanMutation.isPending, disabled: !canScan || (Boolean(scannedPayload) && !kits.ready && !kitFailed),
+        disabledReason: canScan ? t`Checking the kit…` : mode === "return" ? t`Upload a return photo and add condition notes before scanning.` : t`Upload a photo of the tool before scanning.`,
+        onClick: () => kitFailed ? (setScannedPayload(""), setScannerOpen(true)) : scannedPayload && kits.components.length ? loanMutation.mutate({ payload: scannedPayload }) : setScannerOpen(true) } }}
+      error={loanMutation.isError ? { size: "panel", tone: "danger", lead: t`Couldn't complete this handover.`, body: eligibilityMessage(loanMutation.error) ?? loanMutation.error.message } : undefined}
       result={loanMutation.isSuccess ? { tone: "success", title: mode === "checkout" ? t`You've got it.` : t`Returned. Thanks!`, summary: <ResultCard result={loanMutation.data} />,
         next: { label: mode === "checkout" ? t`Borrow another` : t`Return another`, onClick: () => loanMutation.reset() } } : undefined}
       work={<div className="grid gap-5"><MakerspaceBrand name={displayName} logoUrl={bootstrap?.makerspace.logo_url} fallback="logo" />
@@ -159,6 +164,7 @@ export function PublicSelfCheckoutPage() {
         {mode === "checkout" ? <PublicEvidenceUpload key={`issue-${uploadKey}`} slug={makerspaceSlug} evidenceType="issue" disabled={loanMutation.isPending} contactEmail={contact.uploadEmail} onUploaded={(id, grant) => { contact.remember(id, grant); setIssueEvidenceId(id); }} />
           : <><PublicEvidenceUpload key={`return-${uploadKey}`} slug={makerspaceSlug} evidenceType="return" disabled={loanMutation.isPending} contactEmail={contact.uploadEmail} onUploaded={(id, grant) => { contact.remember(id, grant); setReturnEvidenceId(id); }} />
             <label className="grid gap-2 text-sm font-semibold">{t`Return condition notes`}<textarea className="desk-input min-h-24 w-full resize-y font-normal" required value={returnRemark} onChange={event => setReturnRemark(event.target.value)} /></label></>}
+        {canScan && !scannedPayload ? <ToolCodeEntry onCode={scanTool} disabled={loanMutation.isPending} /> : null}
         <KitChecklistCapture checklist={kits} />
       </div>} />
     {scannerOpen ? <QrScanner onClose={() => setScannerOpen(false)} onScan={scanTool} /> : null}

@@ -43,6 +43,8 @@ function JobDetail({ id, context }: { id: number; context: MemberJobsContext }) 
     queryClient.setQueryData(jobKeys.detail(id), next);
     void queryClient.invalidateQueries({ queryKey: jobKeys.all });
     void queryClient.invalidateQueries({ queryKey: activityKey });
+    // An approved quote raises a charge: the member's Payments list must show it (UIUX-AUDIT-1.0.0 UX-A).
+    void queryClient.invalidateQueries({ queryKey: ["member", context.slug, "payments"] });
   };
   const missing = query.error instanceof StructuredApiError && [403, 404].includes(query.error.status);
   const label = job ? jobLabel(job.label) : undefined;

@@ -13,6 +13,7 @@ import { personalRecipientKey } from "../notifications/personalQueryKeys";
 import { DepartureForm, OUTCOME_LABELS, type DepartureInput, type DepartureOutcome } from "./DepartureForm";
 import { ReportProblem } from "../repairs/ReportProblem";
 import { LogoLoader } from "../../components/LogoLoader";
+import { bookingRefusalError, bookingRefusalText } from "./bookingRefusals";
 
 export type MemberBooking = {
   public_token: string;
@@ -88,7 +89,7 @@ function OwnBookings({ slug, recipient, canReport, canReportMachines, initialPer
   const refusal = cancel.error as { code?: string; body?: { event?: MemberBooking["hosts_event"] } } | null;
   const refusedHost = refusal?.code === "booking_hosts_event" ? refusal.body?.event ?? { kind: "reserved" as const } : null;
   const hostWarning = selected ? selected.hosts_event ?? refusedHost : null;
-  const error = bookings.error ?? (refusedHost ? null : cancel.error);
+  const error = bookings.error ?? (refusedHost ? null : bookingRefusalError(cancel.error) ?? cancel.error);
 
   return <section className="desk-panel p-5" aria-labelledby="my-bookings-heading">
     <h2 className="title-panel" id="my-bookings-heading">{t`My bookings`}</h2>
@@ -111,7 +112,7 @@ function OwnBookings({ slug, recipient, canReport, canReportMachines, initialPer
           <OverflowMenu label={t`Booking actions`} actions={[{ label: t`Cancel booking`, tone: "danger", onClick: () => { cancel.reset(); setMoving(null); setSelected(booking); } }]} /></> : null}</div>} /></li>)}
     </ul>
     {checkingOut ? <div className="mt-3 rounded-lg border border-line p-3" aria-label={t`Check out of ${checkingOut.space_name}`}>
-      <DepartureForm audience="member" submitLabel={t`Check out`} pending={checkout.isPending} error={checkout.error?.message}
+      <DepartureForm audience="member" submitLabel={t`Check out`} pending={checkout.isPending} error={checkout.error ? bookingRefusalText(checkout.error) ?? checkout.error.message : undefined}
         onSubmit={input => checkout.mutate({ token: checkingOut.public_token, ...input })} />
       <button type="button" className="desk-button-ghost mt-2 min-h-11" onClick={() => setCheckingOut(null)}>{t`Not now`}</button>
     </div> : null}

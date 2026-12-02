@@ -6,6 +6,7 @@ import { Modal } from "../../components/ui";
 import { collectionResults, getMachines, getMachineTypes, machineKeys } from "../staff/machinesApi";
 import { accessKeys, grantAccess } from "./api";
 import { BoxArt } from "../../components/BoxSpinner";
+import { accessEndIso } from "./accessEnd";
 
 /** Member register: give the selected members access to one machine or machine type (decision 319). */
 export function RegisterMachineAccessBar({ makerspaceId, selected, onDone }: { makerspaceId: number; selected: number[]; onDone: () => void }) {
@@ -19,7 +20,7 @@ export function RegisterMachineAccessBar({ makerspaceId, selected, onDone }: { m
   const save = useMutation({
     mutationFn: () => {
       const [kind, id] = target.split(":");
-      return grantAccess(makerspaceId, { membership_ids: selected, note, expires_at: expires ? new Date(expires).toISOString() : null,
+      return grantAccess(makerspaceId, { membership_ids: selected, note, expires_at: expires ? accessEndIso(expires) : null,
         ...(kind === "machine" ? { machine_id: Number(id) } : { machine_type_id: Number(id) }) });
     },
     onSuccess: async (result) => {

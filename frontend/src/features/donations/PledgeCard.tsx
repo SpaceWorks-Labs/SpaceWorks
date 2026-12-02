@@ -1,9 +1,9 @@
-import { formatLocale } from "../../lib/format";
+import { formatDate } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import { formatMoney } from "../../lib/money";
 import { useState } from "react";
 
-import { Card, StatusPill } from "../../components/ui";
+import { Card, ConfirmDialog, StatusPill } from "../../components/ui";
 import { INTERVAL_LABELS, giveError, type Interval, type PledgeAction, type PledgeStatus } from "./donationsApi";
 
 const TONES = { active: "success", paused: "warn", cancelled: "neutral" } as const;
@@ -18,13 +18,14 @@ export function PledgeCard({ pledge, onAction, pending, error }: {
 }) {
   const [amount, setAmount] = useState(pledge.amount);
   const [interval, setPeriod] = useState<Interval>(pledge.interval);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const live = pledge.status !== "cancelled";
   return <Card><div className="grid gap-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-lg font-semibold tabular-nums text-ink">{t`${formatMoney(pledge.amount, pledge.currency)} · ${INTERVAL_LABELS[pledge.interval]}`}</p>
       <StatusPill label={pledgeStatusLabel(pledge.status)} tone={TONES[pledge.status]} />
     </div>
-    <p className="text-sm text-muted">{t`To ${pledge.makerspace}${pledge.campaign ? ` · ${pledge.campaign}` : ""}.`}{pledge.status === "active" ? t` Next reminder to pay on ${new Date(pledge.next_due_on).toLocaleDateString(formatLocale())}.` : ""}</p>
+    <p className="text-sm text-muted">{t`To ${pledge.makerspace}${pledge.campaign ? ` · ${pledge.campaign}` : ""}.`}{pledge.status === "active" ? t` Next reminder to pay on ${formatDate(pledge.next_due_on)}.` : ""}</p>
     {live ? <form className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" aria-label={t`Change this pledge`}
       onSubmit={event => { event.preventDefault(); onAction({ action: "update", amount, interval }); }}>
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`Amount`}<input className="desk-input tabular-nums"
@@ -39,10 +40,12 @@ export function PledgeCard({ pledge, onAction, pending, error }: {
       {pledge.status === "active" ? <button type="button" className="desk-button" disabled={pending}
         onClick={() => onAction({ action: "pause" })}>{t`Pause`}</button>
         : <button type="button" className="desk-button" disabled={pending} onClick={() => onAction({ action: "resume" })}>{t`Resume`}</button>}
-      <button type="button" className="desk-button-danger" disabled={pending} onClick={() => {
-        if (window.confirm(t`Cancel this pledge? Gifts you already made stay recorded.`)) onAction({ action: "cancel" });
-      }}>{t`Cancel pledge`}</button>
+      <button type="button" className="desk-button-danger" disabled={pending} onClick={() => setConfirmCancel(true)}>{t`Cancel pledge…`}</button>
     </div> : <p className="text-sm text-muted">{t`This pledge is cancelled. Thank you for your support.`}</p>}
     {error ? <p role="alert" className="text-sm text-danger">{giveError(error)}</p> : null}
+    {/* UX-PRO M4: an in-app confirm, not window.confirm (themed, translated, works in installed apps). */}
+    <ConfirmDialog open={confirmCancel} tone="danger" title={t`Cancel this pledge?`} message={t`Gifts you already made stay recorded.`}
+      confirmLabel={t`Cancel pledge`} cancelLabel={t`Keep pledge`} pending={pending} onCancel={() => setConfirmCancel(false)}
+      onConfirm={() => { setConfirmCancel(false); onAction({ action: "cancel" }); }} />
   </div></Card>;
 }

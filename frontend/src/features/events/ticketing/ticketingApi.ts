@@ -66,8 +66,8 @@ export const quoteOrder = (makerspaceId: number, eventId: number, body: OrderReq
   memberRequest<OrderQuote>(`/member/makerspaces/${makerspaceId}/events/${eventId}/orders/quote/`, json(body));
 export const placeOrder = (makerspaceId: number, eventId: number, body: OrderRequest) =>
   memberRequest<{ order: TicketOrder; checkout_url: string }>(`/member/makerspaces/${makerspaceId}/events/${eventId}/orders/`, json(body));
-export const listOrders = (makerspaceId: number) =>
-  memberRequest<{ results: TicketOrder[] }>(`/member/makerspaces/${makerspaceId}/orders/`);
+export const listOrders = (makerspaceId: number, page = 1) =>
+  memberRequest<{ count?: number; next?: string | null; results: TicketOrder[] }>(`/member/makerspaces/${makerspaceId}/orders/${page > 1 ? `?page=${page}` : ""}`);
 export const fetchOrder = (makerspaceId: number, orderId: number) =>
   memberRequest<TicketOrder>(`/member/makerspaces/${makerspaceId}/orders/${orderId}/`);
 const orderAction = (makerspaceId: number, orderId: number, action: string, body: unknown = {}) =>
@@ -90,11 +90,11 @@ export function money(amount: string | number, currency: string) {
 }
 
 export function policyLine(policy: RefundPolicySummary) {
-  if (!policy.terms) return policy.text || "Refunds are decided by the organisers case by case.";
+  if (!policy.terms) return policy.text || t`Refunds are decided by the organisers case by case.`;
   const hours = (minutes: string) => Math.round(Number(minutes) / 60);
-  const parts = [`Full refund until ${hours(policy.terms.full_before_minutes)} h before the start`];
+  const parts = [t`Full refund until ${hours(policy.terms.full_before_minutes)} h before the start`];
   if (Number(policy.terms.partial_percent) > 0) {
-    parts.push(`${policy.terms.partial_percent}% until ${hours(policy.terms.partial_before_minutes)} h before`);
+    parts.push(t`${policy.terms.partial_percent}% until ${hours(policy.terms.partial_before_minutes)} h before`);
   }
   return [parts.join(", ") + ".", policy.text].filter(Boolean).join(" ");
 }

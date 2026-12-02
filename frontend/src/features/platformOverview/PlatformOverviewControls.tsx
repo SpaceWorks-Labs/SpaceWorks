@@ -5,10 +5,13 @@ import { Field, SegmentedControl } from "../../components/ui";
 import { downloadOverviewCsv, overviewReady, type OverviewPreset, type OverviewQuery } from "./platformOverviewApi";
 import { BoxArt } from "../../components/BoxSpinner";
 
-const PRESETS: { value: OverviewPreset; label: string }[] = [
-  { value: "this_month", label: t`This month` }, { value: "this_year", label: t`This year` },
-  { value: "all_time", label: t`All time` }, { value: "custom", label: t`Custom` },
-];
+/** Built per render so a language switch relabels the presets. */
+function presets(): { value: OverviewPreset; label: string }[] {
+  return [
+    { value: "this_month", label: t`This month` }, { value: "this_year", label: t`This year` },
+    { value: "all_time", label: t`All time` }, { value: "custom", label: t`Custom` },
+  ];
+}
 
 type Props = {
   query: OverviewQuery; onChange: (next: OverviewQuery) => void;
@@ -31,12 +34,12 @@ export function PlatformOverviewControls({ query, onChange, ready, excludedCount
   const invalidCustom = query.preset === "custom" && Boolean(query.start && query.end) && !overviewReady(query);
   return <div className="grid gap-4 rounded-xl border border-line bg-panel p-4">
     <div className="flex flex-wrap items-end gap-4">
-      <SegmentedControl label={t`Period`} value={query.preset} options={PRESETS}
+      <SegmentedControl label={t`Period`} value={query.preset} options={presets()}
         onChange={value => onChange({ ...query, preset: value as OverviewPreset })} />
       {query.preset === "custom" ? <>
         <Field label={t`From`}><input className="desk-input min-h-11" type="date" value={query.start}
           onChange={event => onChange({ ...query, start: event.target.value })} /></Field>
-        <Field label={t`To`} error={invalidCustom ? "The end date must be on or after the start date." : undefined}>
+        <Field label={t`To`} error={invalidCustom ? t`The end date must be on or after the start date.` : undefined}>
           <input className="desk-input min-h-11" type="date" value={query.end}
             onChange={event => onChange({ ...query, end: event.target.value })} /></Field>
       </> : null}
@@ -45,7 +48,8 @@ export function PlatformOverviewControls({ query, onChange, ready, excludedCount
       <label className="inline-flex min-h-11 items-center gap-3 text-sm text-ink">
         <input type="checkbox" className="h-5 w-5" checked={query.includeExcluded}
           onChange={event => onChange({ ...query, includeExcluded: event.target.checked })} />
-        {t`Include archived, not-serving and directory-hidden spaces${excludedCount ? ` (${excludedCount})` : ""}`}
+        {excludedCount ? t`Include archived, not-serving and directory-hidden spaces (${excludedCount})`
+          : t`Include archived, not-serving and directory-hidden spaces`}
       </label>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="desk-button min-h-11" onClick={onRefresh} disabled={refreshing || !overviewReady(query)}>

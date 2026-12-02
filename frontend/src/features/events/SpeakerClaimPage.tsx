@@ -74,7 +74,7 @@ export function SpeakerClaimPage() {
       {claim.error ? <p className="text-sm text-danger" role="alert">{claimError(claim.error)}</p> : null}
     </div>}
     primary={done ? { label: t`View your event history`, href: tenantPath("member/events/history") }
-      : { label: t`Claim speaker invitation`, pending: claim.isPending, pendingLabel: "Claiming…", disabled: !token || !account,
-        disabledReason: !token ? "The speaker link is missing its token." : !account ? "Sign in first." : undefined, onClick: () => claim.mutate() }}
+      : { label: t`Claim speaker invitation`, pending: claim.isPending, pendingLabel: t`Claiming…`, disabled: !token || !account,
+        disabledReason: !token ? t`The speaker link is missing its token.` : !account ? t`Sign in first.` : undefined, onClick: () => claim.mutate() }}
     escape={done ? undefined : { label: t`Not now`, onClick: cancel }} />;
 }

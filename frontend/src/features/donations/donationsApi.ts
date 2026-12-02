@@ -20,7 +20,13 @@ export type DonationPage = {
   tax_registration_number: string; guest_allowed: boolean;
   tax_schemes?: string[]; tax_receipt_needs_pan?: boolean; receipt_note?: string; nonprofit?: Nonprofit;
 };
-export type Offline = { instructions: string; upi: { vpa?: string; payee_name?: string; uri?: string } | null; claimable: boolean };
+/** DEFECTS-UXA B2: the giver's own offline claim (open or decided), so a reload still knows "I've paid" was said. */
+export type OfflineClaim = { id: number; method: "upi" | "bank_transfer"; reference: string; paid_on: string;
+  status: "submitted" | "awaiting_confirmation" | "confirmed" | "rejected"; decision_note: string; created_at: string };
+export type Offline = { instructions: string; upi: { vpa?: string; payee_name?: string; uri?: string } | null; claimable: boolean;
+  claim?: OfflineClaim | null };
+/** A claim the space has not decided yet: paying online on top of it would pay twice. */
+export const claimIsOpen = (claim?: OfflineClaim | null) => claim?.status === "submitted" || claim?.status === "awaiting_confirmation";
 export type GiftStatus = {
   id: number; makerspace: string; campaign: string; amount: string; currency: string;
   status: "pending" | "paid" | "cancelled"; payment_status: string; created_at: string; paid_at: string | null;

@@ -6,6 +6,7 @@ import { useTenant } from "../../../lib/tenant";
 import { useTenantBootstrap } from "../../inventory/usePublicInventory";
 import { ProgrammeAccess } from "../programme/ProgrammeAccess";
 import { Reimbursements, ReimbursementRequest, ReimbursementClaim, ReimbursementAppeal } from "../reimbursements";
+import { PageHelp } from "../../help/PageHelp";
 import { StageForms, StageForm } from "../stagedForms";
 import { MemberPayoutHistory, MemberPayoutDetail } from "../../finance/eventPayouts";
 import { MyPrizes } from "../prizes";
@@ -40,8 +41,9 @@ function EventAddonPage({ kind }: { kind: AddonKind }) {
     if (params.view === "request") return <ReimbursementRequest scope={scope} backHref={memberEventAddonHref(space.slug, eventId, "reimbursement")} />;
     if (params.view === "claim") return <ReimbursementClaim scope={scope} />;
     if (params.view === "appeal") return <ReimbursementAppeal scope={scope} />;
-    return <Reimbursements scope={scope} onRequest={() => go("reimbursement/request")} onClaim={() => go("reimbursement/claim")}
-      onAppeal={() => go("reimbursement/appeal")} onPayout={id => navigate(`${payouts}/${id}`)} />;
+    return <><PageHelp article="member/travel-support" topic={t`travel support`} slug={space.slug} />
+      <Reimbursements scope={scope} onRequest={() => go("reimbursement/request")} onClaim={() => go("reimbursement/claim")}
+        onAppeal={() => go("reimbursement/appeal")} onPayout={id => navigate(`${payouts}/${id}`)} /></>;
   }}</ProgrammeAccess>;
 }
 

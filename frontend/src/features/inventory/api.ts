@@ -1,3 +1,4 @@
+import type { KitPreview } from "./KitChecklist";
 import { apiGet, tenantPublicRequest } from "../../lib/api";
 import { collectPublicPages } from "../../lib/collectPublicPages";
 import type { ContactHandover } from "./selfCheckoutApi";
@@ -110,6 +111,7 @@ export async function publicToolCheckout(
     payload: string;
     evidence_id: number;
     remark?: string;
+    kit_checklist?: { key: string; present: number }[];
   } & ContactHandover,
 ): Promise<PublicToolLoan> {
   return tenantPublicRequest<PublicToolLoan>(
@@ -130,6 +132,7 @@ export async function publicToolReturn(
     remark: string;
     report_problem?: boolean;
     problem_note?: string;
+    kit_checklist?: { key: string; present: number }[];
   } & ContactHandover,
 ): Promise<PublicToolLoan> {
   return tenantPublicRequest<PublicToolLoan>(
@@ -140,4 +143,9 @@ export async function publicToolReturn(
       body: JSON.stringify(payload),
     },
   );
+}
+
+/** The kit components a scanned tool must be counted against (empty for a plain tool). */
+export function publicToolChecklist(slug: string, body: object) {
+  return tenantPublicRequest<KitPreview>(slug, `/public/${slug}/tools/checklist`, { method: "POST", body: JSON.stringify(body) });
 }

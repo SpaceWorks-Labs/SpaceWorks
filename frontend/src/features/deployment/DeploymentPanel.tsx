@@ -7,6 +7,7 @@ import type { DeploymentSummary, TenantDeploymentSummary } from "./types";
 
 /** Mount inside the existing AppShell settings/health layout after server authorization. */
 export function DeploymentPanel({ data }: { data: DeploymentSummary | TenantDeploymentSummary }) {
+  const unknown = t`unknown`;
   return <section className="grid gap-4" aria-label={t`Deployment`}>
     <h2 className="text-lg font-semibold text-ink">{t`Deployment`}</h2>
     <DeploymentNotices data={data} />
@@ -14,16 +15,19 @@ export function DeploymentPanel({ data }: { data: DeploymentSummary | TenantDepl
       {data.profile === "free" && data.objects?.scope === "tenant" ? <QuotaCard label={t`Your makerspace’s object storage`} sample={data.objects} /> : null}
       {data.deployment_warning ? <p className="text-sm text-warn-ink">{t`The deployment needs operator attention. Requests or scheduled work may be delayed; contact your operator.`}</p> : null}
     </> : <>
-      <SettingsRow label={t`Launch mode`}>{data.mode} / {data.profile}</SettingsRow>
+      {/* UX-D (decision 1100): "Which version runs here". The web app knows its own build (the repository VERSION file,
+          vite define); the API does not report its version yet (backend item B6), so the row says which half it is. */}
+      <SettingsRow label={t`Version`}>{t`SpaceWorks ${WEB_VERSION} (this web app's build)`}</SettingsRow>
+      <SettingsRow label={t`Launch mode`}>{modeLabel(data.mode)} / {profileLabel(data.profile)}</SettingsRow>
       <SettingsRow label={t`Process and scheduler topology`}>{data.topology}</SettingsRow>
       <SettingsRow label={t`Database`}>{t`PostgreSQL ${data.database_major}, ${data.database_transport}`}</SettingsRow>
       <SettingsRow label={t`Storage guarantees`}><ul className="grid gap-2">{data.storage.map((store, index) => <li key={index}>
-        {store.label}: {store.upload === "post" ? t`POST upload-time size policy` : t`PUT finalization-time size validation`}; {store.versioned ? t`versioned` : t`unversioned`}; {store.object_lock ? t`Object Lock available.` : t`Object Lock unavailable.`}</li>)}</ul></SettingsRow>
+        {storeGuarantees(store)}</li>)}</ul></SettingsRow>
       <SettingsRow label={t`Scanner policy`}>{data.scanner === "clamav" ? t`ClamAV (fails closed on scan failure)` : t`None`}</SettingsRow>
       <SettingsRow label={t`Last successful work`}>{t`Worker: ${dateLabel(data.last_worker_success_at)}. Scheduler: ${dateLabel(data.last_scheduler_success_at)}.`}</SettingsRow>
       {data.mode === "managed" ? <SettingsRow label={t`Provider recovery`}>
-        <p>{t`Database backup/PITR: ${data.provider_recovery?.database_status ?? "unknown"}. Object recovery: ${data.provider_recovery?.object_status ?? "unknown"}.`}</p>
-        <p className="mt-2">{t`Offline recovery drill: ${data.provider_recovery?.drill_status ?? "unknown"}. Last drill: ${dateLabel(data.provider_recovery?.last_drill_at ?? null)}.`}</p>
+        <p>{t`Database backup/PITR: ${data.provider_recovery?.database_status ?? unknown}. Object recovery: ${data.provider_recovery?.object_status ?? unknown}.`}</p>
+        <p className="mt-2">{t`Offline recovery drill: ${data.provider_recovery?.drill_status ?? unknown}. Last drill: ${dateLabel(data.provider_recovery?.last_drill_at ?? null)}.`}</p>
         <p className="mt-2">{data.provider_recovery?.reason || t`Verify your provider plan’s recovery configuration and complete an offline drill.`} {t` Independent database and object recovery points may differ; escrow configuration and keys separately.`}</p>
         {safeRunbook(data.provider_recovery?.runbook_url) ? <a className="desk-link inline-flex min-h-11 items-center"
           href={data.provider_recovery?.runbook_url} target="_blank" rel="noreferrer">{t`Provider recovery runbook`}</a> : null}
@@ -37,6 +41,24 @@ export function DeploymentPanel({ data }: { data: DeploymentSummary | TenantDepl
       {data.profile === "free" && data.free_usage ? <FreeQuotaPanel usage={data.free_usage} /> : null}
     </>}
   </section>;
+}
+
+const WEB_VERSION = __SPACEWORKS_VERSION__;
+
+/** Plain words for the deployment's launch mode and profile (they were shown as raw codes). */
+function modeLabel(mode: string) {
+  return mode === "managed" ? t`Managed cloud` : mode === "host" ? t`Self-hosted server` : mode;
+}
+function profileLabel(profile: string) {
+  return profile === "free" ? t`Free tier` : profile === "full" ? t`Full` : profile;
+}
+
+/** One storage target's guarantees as a single sentence, so a translation can reorder the parts. */
+function storeGuarantees(store: DeploymentSummary["storage"][number]) {
+  const upload = store.upload === "post" ? t`POST upload-time size policy` : t`PUT finalization-time size validation`;
+  const versioning = store.versioned ? t`versioned` : t`unversioned`;
+  const lock = store.object_lock ? t`Object Lock available.` : t`Object Lock unavailable.`;
+  return t`${store.label}: ${upload}; ${versioning}; ${lock}`;
 }
 
 function safeRunbook(value?: string) {

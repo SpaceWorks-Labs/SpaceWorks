@@ -18,7 +18,9 @@ describe("deployment scope", () => {
   it("shows launch mode, topology, database, storage guarantees, scanner and the last work times", () => {
     render(<DeploymentPanel data={host()} />);
     expect(screen.getByRole("heading", { name: "Deployment" })).toBeInTheDocument();
-    expect(screen.getByText("host / full")).toBeInTheDocument();
+    // UX-D: plain words instead of the raw "host / full" codes, and the running version (decision 1100).
+    expect(screen.getByText("Self-hosted server / Full")).toBeInTheDocument();
+    expect(screen.getByText(`SpaceWorks ${__SPACEWORKS_VERSION__} (this web app's build)`)).toBeInTheDocument();
     expect(screen.getByText("single node")).toBeInTheDocument();
     expect(screen.getByText("PostgreSQL 16, unix socket")).toBeInTheDocument();
     expect(screen.getByText(/evidence: POST upload-time size policy; versioned; Object Lock available\./)).toBeInTheDocument();

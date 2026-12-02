@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { EmptyState, Field, StatusPill } from "../../components/ui";
-import { formatDate } from "../../lib/format";
+import { formatCalendarDate, formatDate, localDateIn } from "../../lib/format";
 import { incidentErrorMessage, useIncidentAssignees, type IncidentAction, type useIncidentChange } from "./api";
 import { BoxArt } from "../../components/BoxSpinner";
 
@@ -18,17 +18,19 @@ export function IncidentFollowUps({ incidentId, actions, add, toggle }: {
   const [assignee, setAssignee] = useState(0);
   const people = useIncidentAssignees(incidentId);
   const error = add.error ?? toggle.error;
+  // Overdue is judged against today on this device's clock, not UTC's (late evening west of UTC is still today).
+  const today = localDateIn();
   return <section aria-labelledby="incident-follow-ups-title" className="grid gap-4">
     <h2 id="incident-follow-ups-title" className="title-panel">{t`Follow-up actions`}</h2>
     {actions.length ? <ul className="grid gap-2">
       {actions.map(action => {
         const done = Boolean(action.done_at);
-        const overdue = !done && action.due_date && action.due_date < new Date().toISOString().slice(0, 10);
+        const overdue = !done && action.due_date && action.due_date < today;
         return <li key={action.id} className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-line bg-panel p-3">
           <div className="min-w-0 flex-1 basis-48">
             <p className={`break-words text-sm ${done ? "text-muted line-through" : "text-ink"}`}>{action.description}</p>
             <p className="text-xs text-muted">{[action.assignee_name ? t`With ${action.assignee_name}` : "",
-              action.due_date ? t`Due ${formatDate(`${action.due_date}T00:00:00`)}` : "",
+              action.due_date ? t`Due ${formatCalendarDate(action.due_date)}` : "",
               action.done_at ? t`Done ${formatDate(action.done_at)}` : ""].filter(Boolean).join(" · ")}</p>
           </div>
           {overdue ? <StatusPill tone="danger" label={t`Overdue`} /> : null}

@@ -25,7 +25,7 @@ export type Incident = {
 export type MemberIncident = Pick<Incident, "id" | "kind" | "severity" | "status" | "area" | "title" | "description"
   | "location" | "occurred_at" | "machine" | "room" | "event" | "loan" | "booking" | "created_at">;
 export type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] };
-/** `admin/incidents/{id}/assignees`: active staff who could triage this incident themselves (0.12.0). */
+/** `admin/incidents/{id}/assignees`: active staff who could triage this incident themselves (1.0.0). */
 export type IncidentAssignee = { id: number; display_name: string };
 
 /** Fields both forms send; the staff form adds the area and the involved person. */

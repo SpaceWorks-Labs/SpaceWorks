@@ -6,7 +6,7 @@ import { useInventoryCart } from "./useInventoryCart";
 
 afterEach(() => { window.sessionStorage.clear(); window.history.replaceState(null, "", "/"); });
 
-describe("Sign in to borrow cart handoff (0.12.0 row 29)", () => {
+describe("Sign in to borrow cart handoff (1.0.0 row 29)", () => {
   it("restores the stashed cart on the same page, once", () => {
     window.history.replaceState(null, "", "/m/forge/inventory");
     stashCartForSignIn([{ productId: 4, name: "Drill", quantity: 2 }]);

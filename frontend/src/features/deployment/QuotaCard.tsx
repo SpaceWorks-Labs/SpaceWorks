@@ -1,4 +1,4 @@
-import { formatLocale } from "../../lib/format";
+import { formatDateTime, formatNumber } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import { StatusPill } from "../../components/ui";
 import type { UsageSample } from "./types";
@@ -8,8 +8,8 @@ function valid(value: number | null): value is number {
 }
 export function formatUsage(value: number | null, unit: UsageSample["unit"]) {
   if (!valid(value)) return t`Unknown`;
-  if (unit === "recipients") return t`${value.toLocaleString(formatLocale())} recipients`;
-  return t`${(value / 1_000_000).toLocaleString(formatLocale(), { maximumFractionDigits: 1 })} MB`;
+  if (unit === "recipients") return t`${formatNumber(value)} recipients`;
+  return t`${formatNumber(value / 1_000_000, { maximumFractionDigits: 1 })} MB`;
 }
 type QuotaLevel = "unknown" | "stale" | "reached" | "near" | "watch" | "within";
 function quotaLevel(sample: UsageSample): QuotaLevel {
@@ -50,5 +50,5 @@ export function QuotaCard({ label, sample }: { label: string; sample: UsageSampl
   </section>;
 }
 export function dateLabel(value: string | null) {
-  return value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString(formatLocale()) : t`Unknown`;
+  return value && Number.isFinite(Date.parse(value)) ? formatDateTime(value) : t`Unknown`;
 }

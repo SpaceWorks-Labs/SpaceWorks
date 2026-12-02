@@ -1,4 +1,4 @@
-/** Inventory journey (0.12.0): the borrow panel tells each requester the rule that applies to them. */
+/** Inventory journey (1.0.0): the borrow panel tells each requester the rule that applies to them. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -34,7 +34,7 @@ it("keeps the membership rule where the membership module is on", () => {
 
 it("gives a signed-out visitor a way to sign in instead of a silently disabled form", () => {
   mock.owner = null;
-  // 0.12.0 row 29: the member sign-in returns here (`next`) and the cart rides along in sessionStorage.
+  // 1.0.0 row 29: the member sign-in returns here (`next`) and the cart rides along in sessionStorage.
   window.history.replaceState(null, "", "/m/forge/inventory?category=3");
   setup({ modules: ["request_workflow"], features: [] });
   const link = screen.getAllByRole("link", { name: "Sign in to borrow" }).at(-1)!;

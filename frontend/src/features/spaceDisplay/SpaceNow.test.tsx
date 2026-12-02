@@ -17,7 +17,7 @@ const here = (overrides: Partial<HereNow> = {}): HereNow => ({ audience: "public
 ], ...overrides });
 const wrap = (ui: ReactNode) => <MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider></MemoryRouter>;
 
-beforeEach(() => api.tenantPublicRequest.mockReset());
+beforeEach(() => { api.tenantPublicRequest.mockReset(); });
 
 describe("HereNowSection", () => {
   it("names the visible person as a link and counts everyone else without names", async () => {

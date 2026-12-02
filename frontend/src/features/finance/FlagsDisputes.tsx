@@ -27,14 +27,14 @@ export function FlagsSection({ makerspaceId }: { makerspaceId: number }) {
   const resolve = useMutation({
     mutationFn: ({ flag, resolution, note }: { flag: CaptureFlag; resolution: string; note?: string }) =>
       financeApi.resolveFlag(makerspaceId, flag.id, { resolution, note }),
-    onSuccess: () => { invalidateFinance(client, makerspaceId); setDone("Decision saved."); },
+    onSuccess: () => { invalidateFinance(client, makerspaceId); setDone(t`Decision saved.`); },
   });
   const [acknowledging, setAcknowledging] = useState<CaptureFlag | null>(null);
   const acknowledge = (flag: CaptureFlag) => setAcknowledging(flag);
   return <div className="grid min-w-0 gap-3">
     <p className="text-sm text-muted">{t`The money is already with the provider. Issue the receipt on what arrived, open a refund case for someone to approve, or note what happened.`}</p>
     {done ? <p role="status" className="text-sm">{done}</p> : null}
-    {flags.error || resolve.error ? <p role="alert" className="text-sm text-danger">{financeError(flags.error ?? resolve.error)}</p> : null}
+    {flags.error || (resolve.error && !acknowledging) ? <p role="alert" className="text-sm text-danger">{financeError(flags.error ?? resolve.error)}</p> : null}
     {flags.data?.count === 0 ? <p className="text-sm text-muted">{t`No unexpected payments to decide.`}</p> : null}
     <ul className="grid gap-2">{(flags.data?.results ?? []).map(flag => <li key={flag.id} className="grid gap-2 rounded-lg border border-line bg-panel p-3">
       <p className="font-semibold">{flag.subject_label || t`Charge ${flag.payment_id}`}</p>
@@ -49,8 +49,9 @@ export function FlagsSection({ makerspaceId }: { makerspaceId: number }) {
     </li>)}</ul>
     {acknowledging ? <NoteDialog title={t`Note what happened`} required confirmLabel={t`Save note`}
       label={t`What happened, for example where the money was refunded?`}
-      onConfirm={note => { resolve.mutate({ flag: acknowledging, resolution: "acknowledged", note }); setAcknowledging(null); }}
-      onClose={() => setAcknowledging(null)} /> : null}
+      pending={resolve.isPending} error={resolve.error ? financeError(resolve.error) : undefined}
+      onConfirm={note => resolve.mutate({ flag: acknowledging, resolution: "acknowledged", note }, { onSuccess: () => setAcknowledging(null) })}
+      onClose={() => { setAcknowledging(null); resolve.reset(); }} /> : null}
   </div>;
 }
 

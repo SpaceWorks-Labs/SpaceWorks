@@ -16,7 +16,7 @@ import { useMemberSpace } from "./MemberOrdersPage";
 import { buySeriesPass, listSeriesPasses, safeCheckoutUrl, type PassType } from "./ticketingMemberApi";
 
 function price(amount: string) {
-  return Number(amount) ? amount : "Free";
+  return Number(amount) ? amount : t`Free`;
 }
 
 function errorMessage(error: unknown) {
@@ -73,6 +73,6 @@ export function MemberSeriesPassPage() {
       {buy.error ? <ErrorText message={errorMessage(buy.error)} /> : null}
     </div>}
     primary={{ label: buy.isPending ? t`Working…` : t`Buy this pass`, onClick: () => buy.mutate(selected),
-      disabled: !selected || buy.isPending, disabledReason: "Choose a pass first." }}
+      disabled: !selected || buy.isPending, disabledReason: t`Choose a pass first.` }}
     escape={{ label: t`All events`, href: tenantPath("events") }} />;
 }

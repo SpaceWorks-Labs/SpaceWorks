@@ -34,6 +34,9 @@ const MESSAGES = (): Record<string, string> => ({
 
 export function commandErrorText(error: unknown): string {
   if (!error) return '';
+  // FLOW-EVENTS: `prize_locked` now has two causes (a payout exists, or a published result awards the prize); the
+  // server's localised sentence names which one, so it wins over the payout-only copy.
+  if (error instanceof StructuredApiError && error.code === 'prize_locked' && error.detail) return error.detail;
   if (error instanceof StructuredApiError && error.code && MESSAGES()[error.code]) return MESSAGES()[error.code];
   return error instanceof Error ? error.message : t`Something went wrong. Please try again.`;
 }

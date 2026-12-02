@@ -20,7 +20,7 @@ function show(rows: ReportableConsumable[], onUpdated = vi.fn()) {
 }
 
 describe("member reports what their job used (decision 341)", () => {
-  beforeEach(() => api.reportJobConsumables.mockReset());
+  beforeEach(() => { api.reportJobConsumables.mockReset(); });
 
   it("renders nothing when the type lets members report nothing", () => {
     show([]);

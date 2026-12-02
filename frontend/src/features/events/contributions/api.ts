@@ -31,15 +31,21 @@ function useVisible() {
   return visible
 }
 
-export function useProgrammeList<T extends Aggregate>(scope: EventScope, surface: Surface, path: string, page = 1, live = false, enabled = true) {
+/** A staff list may answer `state_counts`: rows per state before its `?state=` filter. */
+export type CountedPage<T> = Page<T> & { state_counts?: Record<string, number> }
+/** `filters` are extra query parameters (for example `{ state: 'applied' }`); empty values are not sent. */
+export function useProgrammeList<T extends Aggregate>(scope: EventScope, surface: Surface, path: string, page = 1, live = false, enabled = true,
+  filters: Record<string, string> = {}) {
   const visible = useVisible()
+  const filterKey = new URLSearchParams(Object.entries(filters).filter(([, value]) => value)).toString()
+  const key = [...programmeKey(scope, surface), path, page, ...(filterKey ? [filterKey] : [])]
   const query = useQuery({
-    queryKey: [...programmeKey(scope, surface), path, page], enabled, gcTime: 0,
-    queryFn: async () => parsePage(await requestFor(surface)<Page<T>>(`${basePath(scope, surface)}${path}?page=${page}`)),
+    queryKey: key, enabled, gcTime: 0,
+    queryFn: async () => parsePage(await requestFor(surface)<CountedPage<T>>(`${basePath(scope, surface)}${path}?page=${page}${filterKey ? `&${filterKey}` : ''}`)) as CountedPage<T>,
     refetchInterval: query => live && visible ? Math.min(120_000, 15_000 * 2 ** query.state.fetchFailureCount) : false,
     refetchIntervalInBackground: false, retry: false,
   })
-  const denied = useClearDeniedQuery(query.error, [...programmeKey(scope, surface), path, page])
+  const denied = useClearDeniedQuery(query.error, key)
   return { ...query, data: denied ? undefined : query.data }
 }
 

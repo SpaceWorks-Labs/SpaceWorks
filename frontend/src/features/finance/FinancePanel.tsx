@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
+import { useContext } from "react";
 
 import { ErrorBlock, Tabs } from "../../components/ui";
 import { capabilityOn } from "../../lib/features";
@@ -13,13 +14,15 @@ import { FlagsSection, DisputesSection } from "./FlagsDisputes";
 import { EventMoneySection } from "./EventMoneySection";
 import { CashInHand } from "./CashInHand";
 import { CollectionSheet } from "./CollectionSheet";
+import { AccountingExport } from "./AccountingExport";
 import { financeApi, financeKeys } from "./financeApi";
 import { useRoutedSubTab } from "../staff/useRoutedSubTab";
 import { AreaOverview } from "../staff/areaOverview/AreaOverview";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+import { StaffListContext } from "../staff/StaffListContext";
 
-type Space = { id: number; name?: string; enabled_modules?: string[]; enabled_features?: string[] };
+type Space = { id: number; name?: string; enabled_modules?: string[]; enabled_features?: string[]; timezone?: string };
 
 /**
  * The space's finance ledger (#94/#100). The server narrows every list to the caller's
@@ -30,13 +33,16 @@ export function FinancePanel({ makerspace, canViewFinance, canRecordPayment }: {
   makerspace: Space; canViewFinance: boolean; canRecordPayment: boolean;
 }) {
   const ledgerOn = capabilityOn(makerspace, "finance.ledger");
+  // UI-TENANCY P2-9: the by-area view is membership-scoped on the server (area-overview), so
+  // access that comes only through an organization is not offered it.
+  const { orgDerived } = useContext(StaffListContext);
   const access = useQuery({ queryKey: financeKeys.access(makerspace.id), queryFn: () => financeApi.access(makerspace.id),
     enabled: ledgerOn, retry: false });
   const sections = [
     // Decision 241: each area's money grouped by area (machines: type, then machine), with what is owed.
-    ...(ledgerOn && access.data ? [{ key: "overview", label: t`Income and spending` }, { key: "areas", label: t`By area` },
+    ...(ledgerOn && access.data ? [{ key: "overview", label: t`Income and spending` }, ...(orgDerived ? [] : [{ key: "areas", label: t`By area` }]),
       { key: "entries", label: t`Expenses and receipts` }] : []),
-    ...(ledgerOn && access.data?.everything ? [{ key: "opening", label: t`Opening balances` }] : []),
+    ...(ledgerOn && access.data?.everything ? [{ key: "opening", label: t`Opening balances` }, { key: "accounting", label: t`Accounting export` }] : []),
     ...(ledgerOn && access.data && (access.data.everything || access.data.domains.includes("events"))
       ? [{ key: "events", label: t`Event money` }] : []),
     ...(canRecordPayment && (capabilityOn(makerspace, "billing.offline_claims") || capabilityOn(makerspace, "billing.maker_checker"))
@@ -48,15 +54,16 @@ export function FinancePanel({ makerspace, canViewFinance, canRecordPayment }: {
     ...(canViewFinance && (makerspace.enabled_modules ?? []).includes("reports") ? [{ key: "cash", label: t`Cash in hand` }] : []),
     // Decision 242(m): gifts and sponsors have their own Donations area (staff tab `donations`).
   ];
-  // 0.12.0 row 15: the section is the URL's last segment (`/admin/finance/disputes`). A section
+  // 1.0.0 row 15: the section is the URL's last segment (`/admin/finance/disputes`). A section
   // that appears only once the access check settles still opens from its link.
   const route = useRoutedSubTab();
   const active = sections.some(section => section.key === route.segment) ? route.segment : sections[0]?.key;
-  const denied = access.error instanceof StructuredApiError && access.error.status === 404 && !isSurfaceOff(access.error);
+  const denied = access.error instanceof StructuredApiError && (access.error.status === 403 || (access.error.status === 404 && !isSurfaceOff(access.error)));
   return <section className="grid min-w-0 gap-4" aria-labelledby="finance-heading">
     <header className="grid gap-1">
       <h2 id="finance-heading" className="title-page">{t`Finance`}</h2>
-      <p className="text-sm text-muted">{t`Every amount `}{makerspace.name ?? t`your makerspace`} {t` took in or paid out, by month and area. Nothing here moves money by itself.`}</p>
+      <p className="text-sm text-muted">{makerspace.name ? t`Every amount ${makerspace.name} took in or paid out, by month and area. Nothing here moves money by itself.`
+        : t`Every amount your makerspace took in or paid out, by month and area. Nothing here moves money by itself.`}</p>
     </header>
     {access.isLoading && ledgerOn ? <LogoLoader label={t`Loading finance…`} size={48} className="min-h-16 py-3" /> : null}
     {access.error && !denied ? <ErrorBlock error={access.error} onRetry={isRetryable(access.error) ? () => { void access.refetch(); } : undefined} /> : null}
@@ -69,7 +76,8 @@ export function FinancePanel({ makerspace, canViewFinance, canRecordPayment }: {
     {active === "overview" && access.data ? <FinanceOverview makerspaceId={makerspace.id} /> : null}
     {active === "areas" && access.data ? <AreaOverview makerspaceId={makerspace.id} section="finance" /> : null}
     {active === "entries" && access.data ? <LedgerEntriesSection makerspaceId={makerspace.id} access={access.data} /> : null}
-    {active === "opening" && access.data ? <OpeningBalances makerspaceId={makerspace.id} access={access.data} /> : null}
+    {active === "opening" && access.data ? <OpeningBalances makerspaceId={makerspace.id} access={access.data} timeZone={makerspace.timezone} /> : null}
+    {active === "accounting" && access.data?.everything ? <AccountingExport makerspaceId={makerspace.id} /> : null}
     {active === "events" && access.data ? <EventMoneySection makerspaceId={makerspace.id} access={access.data} /> : null}
     {active === "queues" ? <MoneyQueues makerspaceId={makerspace.id}
       claimsOn={capabilityOn(makerspace, "billing.offline_claims")} /> : null}

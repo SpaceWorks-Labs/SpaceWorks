@@ -7,3 +7,5 @@ export { FileInput } from "./FileInput";
 export { ItineraryInput } from "./ItineraryInput";
 export type { UploadFormFiles } from "./FileInput";
 export type { MoneyValue, FileReference, ItineraryValue, FormContext, FilePurpose } from "./types";
+export { QuizDesk } from "./QuizDesk";
+export { MemberQuizzes } from "./MemberQuizzes";

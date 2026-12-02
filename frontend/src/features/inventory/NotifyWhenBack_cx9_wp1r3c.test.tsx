@@ -7,7 +7,7 @@ import { NotifyWhenBack } from "./NotifyWhenBack";
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../lib/api", () => ({ tenantPublicRequest: request }));
 const methods = [...source.matchAll(/method:\s*"(\w+)"/g)].map(match => match[1]);
-beforeEach(() => request.mockReset());
+beforeEach(() => { request.mockReset(); });
 
 it("covers every real watch transport method and no destination input", () => {
   expect([...methods].sort()).toEqual(["DELETE", "POST"]);

@@ -9,6 +9,7 @@ import { collectionApi, type CashHandoverResult } from "./collectionApi";
 import { localToday } from "./collectionSheetRows";
 import { BoxArt } from "../../components/BoxSpinner";
 
+/** `cash_in_hand` is "" when the caller cannot read the totals (a cash desk recording its own hand-over, decision 1115). */
 export type Holder = { collector_id: number; collector: string; currency: string; cash_in_hand: string };
 
 function handoverError(error: unknown) {
@@ -41,10 +42,12 @@ export function CashHandoverDialog({ makerspaceId, holder, onClose, onDone }: {
   const ready = Boolean(minor && minor > 0 && !dateError && date);
   return <Modal open onClose={() => { if (!save.isPending) onClose(); }} title={t`Cash handed over by ${holder.collector}`}>
     <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); if (ready) save.mutate(); }}>
-      <p className="text-sm text-muted">{t`On record they hold ${formatMoney(holder.cash_in_hand, holder.currency)}. The hand-over is kept in the finance ledger as a transfer, not as spending, and lowers their cash in hand.`}</p>
+      <p className="text-sm text-muted">{holder.cash_in_hand === ""
+        ? t`The hand-over is kept in the finance ledger as a transfer, not as spending, and lowers your cash in hand.`
+        : t`On record they hold ${formatMoney(holder.cash_in_hand, holder.currency)}. The hand-over is kept in the finance ledger as a transfer, not as spending, and lowers their cash in hand.`}</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label={t`Amount (${holder.currency.toUpperCase()})`} error={amountError}
-          hint={minor && Number(amount) > held ? t`More than they hold on record; their figure will go below zero.` : undefined}>
+          hint={minor && holder.cash_in_hand !== "" && Number(amount) > held ? t`More than they hold on record; their figure will go below zero.` : undefined}>
           <input className="desk-input tabular-nums" inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} />
         </Field>
         <Field label={t`Handed over on`} error={dateError}>

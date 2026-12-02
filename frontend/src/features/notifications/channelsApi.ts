@@ -31,7 +31,15 @@ export type Endpoint = { id: number; channel: ChannelKey; provider: ProviderKey;
   consent_version: string; revoked_at: string | null; created_at: string; effective_valid: boolean };
 export type ChallengeStart = { channel: ChannelKey; consent: true; consent_version: string; phone_number?: string };
 export type Challenge = { challenge_id: number; expires_at: string; connect_url?: string; instructions?: string; oauth_state?: string };
-export type Selection = { category: string; channels: ChannelKey[]; email_fallback: boolean; available_channels?: ChannelKey[] };
+export type EventChoice = { key: string; enabled: boolean; mandatory: boolean; reason: string;
+  sources?: { source_kind: string; event: string; audience: string; media: ChannelKey[]; rooms: boolean;
+    unsupported_reason: string; timing?: string; policy_owner?: string; recipient_policy?: string }[];
+  support?: { version: number; reviewed: boolean; reason: string;
+    channels: { channel: ChannelKey; available: boolean; reason: string }[] } };
+export type Selection = { category: string; channels: ChannelKey[]; email_fallback: boolean; available_channels?: ChannelKey[];
+  event_overrides?: Record<string, boolean>; events?: EventChoice[];
+  quiet_hours?: { start: string; end: string; timezone: string } | Record<string, never> };
+export type Preferences = { preferences: Selection[]; platform_events?: EventChoice[] };
 export type Delivery = { id: number; envelope_id: number; channel: ChannelKey; state: "held" | "retrying" | "accepted" | "sent"
   | "delivered" | "read" | "failed" | "skipped"; attempt_count: number; next_attempt_at: string | null; last_error: string;
   retryable: boolean; event: string; feature: string; created_at: string; updated_at: string };
@@ -138,7 +146,7 @@ export function useRevokeEndpoint(makerspaceId: number, member = false) {
 
 export function usePreferences(makerspaceId: number, member = false, enabled = true) {
   return useQuery({ queryKey: channelKeys.preferences(makerspaceId), enabled, retry: false,
-    queryFn: () => sender(member)<{ preferences: Selection[] }>(`${base(makerspaceId)}/personal/preferences`) });
+    queryFn: () => sender(member)<Preferences>(`${base(makerspaceId)}/personal/preferences`) });
 }
 
 export function useSavePreferences(makerspaceId: number, member = false) {
@@ -146,13 +154,29 @@ export function useSavePreferences(makerspaceId: number, member = false) {
   const key = channelKeys.preferences(makerspaceId);
   return useMutation({
     // Replace supplied categories; omitted categories keep explicit choices or defaults.
-    mutationFn: (preferences: Selection[]) => sender(member)<{ preferences: Selection[] }>(
+    mutationFn: (preferences: Selection[]) => sender(member)<Preferences>(
       `${base(makerspaceId)}/personal/preferences`, { method: "PUT", body: JSON.stringify({
-        preferences: preferences.map(({ category, channels, email_fallback }) => ({ category, channels, email_fallback })) }) }),
+        preferences: preferences.map(({ category, channels, email_fallback, event_overrides, quiet_hours }) => ({ category, channels, email_fallback,
+          ...(event_overrides ? { event_overrides } : {}), ...(quiet_hours ? { quiet_hours } : {}) })) }) }),
     onSuccess: data => {
       if (JSON.stringify(key) !== JSON.stringify(channelKeys.preferences(makerspaceId))) return;
       client.setQueryData(key, data);
       return client.invalidateQueries({ queryKey: key.slice(0, -1) });
+    },
+  });
+}
+
+export function useSavePlatformPreferences(makerspaceId: number, member = false) {
+  const client = useQueryClient();
+  const key = channelKeys.preferences(makerspaceId);
+  return useMutation({
+    mutationFn: (platform_preferences: Record<string, boolean>) => sender(member)<Preferences>(
+      `${base(makerspaceId)}/personal/preferences`, { method: "PUT", body: JSON.stringify({ preferences: [], platform_preferences }) }),
+    onSuccess: data => {
+      if (JSON.stringify(key) !== JSON.stringify(channelKeys.preferences(makerspaceId))) return;
+      client.setQueryData(key, data);
+      return client.invalidateQueries({ queryKey: ["notify-contract"],
+        predicate: query => query.queryKey[2] === "personal" && JSON.stringify(query.queryKey[4]) === JSON.stringify(key[4]) });
     },
   });
 }

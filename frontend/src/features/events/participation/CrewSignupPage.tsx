@@ -1,13 +1,16 @@
 import { LogoLoader } from "../../../components/LogoLoader";
-import { formatLocale } from "../../../lib/format";
+import { formatDateTime } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { memberRequest } from "../../../lib/api";
+import { StructuredApiError } from "../../../lib/api/errors";
 import { isRetryable } from "../../../lib/api/errors";
-import { Card, ErrorText, StatusBadge } from "../../../components/ui";
+import { ActionControl, Card, ErrorText, StatusBadge } from "../../../components/ui";
 import { ownSavedDetails } from "../../accountSavedDetails/api";
+// Loaded only when a signed-out reader needs it (these pages are usually opened from an email).
+const MemberAuthPanel = lazy(() => import("../../members/MemberAuthPanel").then(m => ({ default: m.MemberAuthPanel })));
 
 type Crew = { id: number; version: number; crew_role: string; state: string; show_publicly: boolean };
 type State = { event_id: number; event_title: string; starts_at: string; open: boolean; approval_required: boolean; crew: Crew | null };
@@ -27,14 +30,16 @@ export function CrewSignupPage() {
   // field is copied into this form; nothing leaves the browser until they sign up.
   const prefill = useMutation({ mutationFn: ownSavedDetails, onSuccess: details => {
     const value = details.fields.find(field => field.field_key === "dietary_needs")?.value;
-    if (typeof value === "string" && value.trim()) { setDietary(value.slice(0, 300)); setPrefillNote("Filled from your Saved details. Edit it if needed."); }
-    else setPrefillNote("Your Saved details have no dietary needs.");
-  }, onError: () => setPrefillNote("Your Saved details are not available right now.") });
+    if (typeof value === "string" && value.trim()) { setDietary(value.slice(0, 300)); setPrefillNote(t`Filled from your Saved details. Edit it if needed.`); }
+    else setPrefillNote(t`Your Saved details have no dietary needs.`);
+  }, onError: () => setPrefillNote(t`Your Saved details are not available right now.`) });
   const save = (data: State) => client.setQueryData(["member-crew", eventId], data);
   const signup = useMutation({ mutationFn: () => memberRequest<State>(url, { method: "POST",
     body: JSON.stringify({ crew_role: role, dietary, notes, show_publicly: shown }) }), onSuccess: save });
   const withdraw = useMutation({ mutationFn: () => memberRequest<State>(url + "withdraw/", { method: "POST", body: "{}" }), onSuccess: save });
   // Decision 588: only an outage is retried; a closed or refused sign-up gets the way out.
+  // UIUX-AUDIT-1.0.0 (UX-A): these links arrive by email, so signed out is the usual case -- sign in here, then the page loads.
+  if (state.error instanceof StructuredApiError && state.error.status === 401) return <Suspense fallback={<LogoLoader label={t`Loading…`} />}><MemberAuthPanel makerspaceSlug={slug ?? ""} onAuthenticated={() => client.invalidateQueries({ queryKey: ["member-crew", eventId] })} /></Suspense>;
   if (state.error) return <div className="mx-auto grid max-w-xl gap-3 p-4">{isRetryable(state.error)
     ? <ErrorText message={t`Couldn't load this page. Try again.`} onRetry={() => { void state.refetch(); }} />
     : <><ErrorText message={t`This crew sign-up is not open.`} />
@@ -43,11 +48,13 @@ export function CrewSignupPage() {
   const data = state.data, live = data.crew && ["applied", "approved"].includes(data.crew.state);
   return <div className="mx-auto grid max-w-xl gap-4 p-4">
     <h1 className="font-display text-2xl text-ink">{t`Join the crew`}</h1>
-    <p className="text-ink">{data.event_title}, {new Date(data.starts_at).toLocaleString(formatLocale())}</p>
+    <p className="text-ink">{data.event_title}, {formatDateTime(data.starts_at)}</p>
     {signup.error || withdraw.error ? <ErrorText message={(signup.error ?? withdraw.error)!.message} /> : null}
     {data.crew ? <Card><div className="flex flex-wrap items-center justify-between gap-3">
       <StatusBadge status={data.crew.state} label={LABELS[data.crew.state] ?? data.crew.state} />
-      {live ? <button type="button" className="desk-button" disabled={withdraw.isPending} onClick={() => withdraw.mutate()}>{t`Withdraw`}</button> : null}
+      {live ? <ActionControl action={{ label: t`Withdraw`, tone: "danger", pending: withdraw.isPending,
+        confirm: { title: t`Withdraw from the crew?`, message: t`The organisers are told you can no longer help. You can sign up again while the crew list is open.`, confirmLabel: t`Withdraw` },
+        onClick: () => withdraw.mutate() }} /> : null}
     </div></Card> : null}
     {!live && data.open ? <Card><form className="grid gap-3" onSubmit={event => { event.preventDefault(); signup.mutate(); }}>
       <label className="grid gap-1 text-sm text-ink">{t`How would you like to help? (optional)`}<input className="desk-input" maxLength={60} value={role} onChange={e => setRole(e.target.value)} placeholder={t`Door, AV, catering`} /></label>

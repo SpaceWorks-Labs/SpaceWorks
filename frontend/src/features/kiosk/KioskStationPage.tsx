@@ -20,8 +20,11 @@ import { KioskReplayCorrection } from "./KioskReplayCorrection";
 
 // Only an online-obtained lease and selected package can survive an offline reload.
 // Reset destroys encrypted local work; the cookie and human grant remain server-owned.
-export function KioskStationPage() {
-  const { slug, stationToken = "" } = useParams();
+export function KioskStationPage({ token }: { token?: string } = {}) {
+  const params = useParams();
+  const slug = params.slug;
+  // `token` lets the shared /kiosk/:kioskId route (kioskRoutes.tsx) hand over the id it already told apart from a desk slug.
+  const stationToken = token ?? params.stationToken ?? "";
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const recoveryId = searchParams.get("recovery");

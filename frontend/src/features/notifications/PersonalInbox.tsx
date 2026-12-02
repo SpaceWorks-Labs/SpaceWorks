@@ -84,8 +84,8 @@ export function PersonalInbox({ makerspaceId, makerspaceSlug, member = false, an
   const read = useMutation({ mutationFn: (id: number) => send(`${path}/${id}/read`, { method: "POST" }), onSuccess: refresh });
   const readAll = useMutation({ mutationFn: () => send(`${path}/read-all`, { method: "POST" }), onSuccess: refresh });
   const unreadCount = count.data?.count ?? 0;
-  const state = opsQueryState({ isLoading: rows.isLoading || count.isLoading, error: rows.error ?? count.error,
-    refetch: () => Promise.all([rows.refetch(), count.refetch()]) }, "notifications");
+  const state = opsQueryState({ isLoading: rows.isLoading || count.isLoading || present.isLoading, error: rows.error ?? count.error ?? present.error,
+    refetch: () => Promise.all([rows, count, present].filter(query => query.error).map(query => query.refetch())) }, "notifications");
   let previousGroup = "";
   return <section aria-label={t`Personal notifications`} onClickCapture={tabs.onClickCapture}>
     <ListLayout header={{ title: member ? t`Your inbox` : t`Notifications`, subtitle: t`Activity from your Space Works community.`,

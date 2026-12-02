@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import type { ReactNode } from "react";
 import { Badge, DataTable, type DataTableColumn } from "../../components/ui";
-import { DRILL_TAB, EXCLUDED_LABEL, drillHref, formatValue, isLiveSpace, offText, type OverviewDrillSpace } from "./overviewFormat";
+import { DRILL_TAB, drillHref, excludedLabel, formatValue, isLiveSpace, offText, type OverviewDrillSpace } from "./overviewFormat";
 import type { OverviewBlock, OverviewMetric } from "./platformOverviewApi";
 
 type Row = { id: string; space?: OverviewDrillSpace; total?: boolean; values: Record<string, number | null> | null };
@@ -23,7 +23,7 @@ export function SpaceCell({ space, tab }: { space?: OverviewDrillSpace; tab: str
       href={href} aria-label={t`Open ${space.name} in the console`}>{space.name}</a> : <span>{space.name}</span>}
     {reports ? <a className="text-sm text-muted underline underline-offset-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       href={reports} aria-label={t`Open ${space.name}'s reports`}>{t`Reports`}</a> : null}
-    {!isLiveSpace(space) && space.excluded_reason ? <Badge tone="warn">{EXCLUDED_LABEL[space.excluded_reason] ?? space.excluded_reason}</Badge> : null}
+    {!isLiveSpace(space) && space.excluded_reason ? <Badge tone="warn">{excludedLabel(space.excluded_reason)}</Badge> : null}
     {space.directory_hidden ? <Badge tone="neutral">{t`Not in directory`}</Badge> : null}
   </span>;
 }

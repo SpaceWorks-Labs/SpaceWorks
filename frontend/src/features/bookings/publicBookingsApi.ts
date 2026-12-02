@@ -21,6 +21,8 @@ export type PublicBookableSpace = {
   custom_form: CustomFormSchema;
   show_public_availability: boolean;
   show_public_booker_names: boolean;
+  /** DEFECTS-UXA B4: the space's IANA zone, from its makerspace; absent on older servers. */
+  timezone?: string;
 };
 
 export type PublicAvailability = {

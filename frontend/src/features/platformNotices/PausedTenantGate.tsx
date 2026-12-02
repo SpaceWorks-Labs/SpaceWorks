@@ -5,6 +5,7 @@ import { isAccountUtilityPath } from "../../lib/accountUtilityPaths";
 import { publicV1Request } from "../../lib/api";
 import { StructuredApiError } from "../../lib/api/errors";
 import { PausedSpacePage } from "./PausedSpacePage";
+import { SpaceGoneScreen, type SpaceAvailability } from "./SpaceGoneScreen";
 
 /** The space a public /m/<slug> page belongs to; the staff console handles paused spaces itself. */
 export function publicTenantSlug(pathname: string) {
@@ -28,7 +29,7 @@ function bootstrapNotFound(queries: Query[], slug: string) {
  * A suspended space is unservable, so its tenant bootstrap 404s exactly like an unknown slug. Rather than
  * touching every public page, this watches the bootstrap queries those pages already run: on a 404 it
  * asks the public availability endpoint once, and shows the paused page when the answer is `paused`.
- * Anything else (a genuinely unknown or archived space) keeps the page's own not-found.
+ * `archived` and `moved` (decision 1100) get SpaceGoneScreen; an unknown space keeps the page's own not-found.
  */
 export function PausedTenantGate({ slug, children }: { slug: string; children: ReactNode }) {
   const client = useQueryClient();
@@ -37,13 +38,17 @@ export function PausedTenantGate({ slug, children }: { slug: string; children: R
   const notFound = useSyncExternalStore(subscribe, () => Boolean(slug) && bootstrapNotFound(cache.getAll(), slug));
   const availability = useQuery({
     queryKey: ["public-space-availability", slug],
-    queryFn: () => publicV1Request<{ state: "active" | "paused" }>(`/public/makerspaces/${encodeURIComponent(slug)}/availability`),
+    queryFn: () => publicV1Request<SpaceAvailability>(`/public/makerspaces/${encodeURIComponent(slug)}/availability`),
     enabled: notFound,
     retry: false,
     staleTime: 60_000,
   });
   if (notFound && availability.data?.state === "paused") {
     return <PausedSpacePage primary={{ label: t`Find another space`, href: "/" }} />;
+  }
+  // UX-D (decision 1100): a closed or moved space gets its own screen, not the generic not-found.
+  if (notFound && (availability.data?.state === "archived" || availability.data?.state === "moved")) {
+    return <SpaceGoneScreen state={availability.data.state} movedTo={availability.data.moved_to} />;
   }
   return <>{children}</>;
 }

@@ -4,11 +4,14 @@ import { useState } from "react";
 import { categoryLabel, channelLabel, CONNECTABLE } from "./channelCatalog";
 import { useSavePreferences, type ChannelKey, type Selection } from "./channelsApi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { notificationEventLabel } from "./notificationEventLabels";
+import { PersonalQuietHours } from "./PersonalQuietHours";
+import { EventSupport } from "./EventSupport";
 
 /**
  * Per category, which channels this person receives on (several may be chosen) and whether
  * email may stand in when none of them could deliver. Only channels the space enabled are
- * listed; chat channels can be chosen once connected. Safety and account mail stays email.
+ * listed; chat channels can be chosen once connected. Required security notices use verified media independently of these choices.
  */
 export function ChannelPreferences({ makerspaceId, preferences, connected, member = false }: {
   makerspaceId: number; preferences: Selection[]; connected: ReadonlySet<ChannelKey>; member?: boolean;
@@ -19,7 +22,9 @@ export function ChannelPreferences({ makerspaceId, preferences, connected, membe
   const edited = shown.filter(row => {
     const original = preferences.find(item => item.category === row.category);
     return row.channels.length !== original?.channels.length || row.channels.some(channel => !original.channels.includes(channel))
-      || row.email_fallback !== original?.email_fallback;
+      || row.email_fallback !== original?.email_fallback
+      || JSON.stringify(row.event_overrides ?? {}) !== JSON.stringify(original?.event_overrides ?? {})
+      || JSON.stringify(row.quiet_hours ?? {}) !== JSON.stringify(original?.quiet_hours ?? {});
   });
   const dirty = edited.length > 0;
   const update = (category: string, patch: Partial<Selection>) =>
@@ -53,6 +58,19 @@ export function ChannelPreferences({ makerspaceId, preferences, connected, membe
           <input className="h-4 w-4" type="checkbox" checked={row.email_fallback} disabled={save.isPending}
             onChange={event => update(row.category, { email_fallback: event.target.checked })} />
           {t`Email me if none of these could deliver`}</label>
+        <PersonalQuietHours value={row.quiet_hours} disabled={save.isPending}
+          onChange={quiet_hours => update(row.category, { quiet_hours })} />
+        {row.events?.length ? <details>
+          <summary className="min-h-11 cursor-pointer py-2 text-sm">{t`Choose events in this category`}</summary>
+          <div className="grid gap-1">{row.events.map(event => <label key={event.key} className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" className="h-4 w-4" disabled={save.isPending || event.mandatory}
+              checked={event.mandatory || (row.event_overrides?.[event.key] ?? event.enabled)}
+              aria-label={`${name}: ${notificationEventLabel(event.key)}`} onChange={change => update(row.category,
+                { event_overrides: { ...row.event_overrides, [event.key]: change.target.checked } })} />
+            <span>{notificationEventLabel(event.key)}{event.reason ? <span className="block text-muted">{event.reason}</span> : null}
+              <EventSupport event={event} /></span>
+          </label>)}</div>
+        </details> : null}
       </fieldset>;
     })}
     {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}

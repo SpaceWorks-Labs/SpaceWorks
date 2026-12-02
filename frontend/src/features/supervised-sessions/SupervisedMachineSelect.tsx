@@ -5,7 +5,8 @@ import { QueryErrors } from "../../components/ui/QueryErrors";
 import { Field, PagePager } from "../../components/ui";
 import { useMemberMachines } from "./api";
 
-function statusNote(status: string) {
+function statusNote(status: string, taggedOut?: boolean) {
+  if (taggedOut) return ` · ${t`locked out`}`;
   switch (status) {
     case "running": return ` · ${t`in use`}`;
     case "reserved": return ` · ${t`reserved`}`;
@@ -32,7 +33,7 @@ export function SupervisedMachineSelect({ makerspaceId, value, onChange }: {
       <select className="desk-input" value={value} disabled={machines.isPending} onChange={change => onChange(change.target.value)}>
         <option value="">{machines.isPending ? t`Loading machines…` : t`Select a machine`}</option>
         {rows.map(row => <option key={row.id} value={String(row.id)}>
-          {row.name} · {row.machine_type.name}{statusNote(row.status)}</option>)}
+          {row.name} · {row.machine_type.name}{statusNote(row.status, row.tagged_out)}</option>)}
       </select>
     </Field>
     <PagePager page={page} setPage={setPage} next={machines.data?.next} />

@@ -4,7 +4,7 @@ import { Paperclip, X } from "lucide-react";
 import type { CompoundInputProps, FileReference } from "./types";
 
 export type UploadFormFiles = (question: CompoundInputProps["question"], files: File[]) => Promise<FileReference[]>;
-export function FileInput({ question: q, value, onChange, invalid, describedBy, upload }: CompoundInputProps & { upload?: UploadFormFiles }) {
+export function FileInput({ question: q, value, onChange, invalid, describedBy, upload, openFile }: CompoundInputProps & { upload?: UploadFormFiles; openFile?: (reference: FileReference) => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const pending = useRef(false);
@@ -34,7 +34,7 @@ export function FileInput({ question: q, value, onChange, invalid, describedBy, 
         }} />
     </label>
     <p id={`file-${q.id}-status`} role="status" className="text-sm text-muted">{busy ? t`Uploading and checking files…` : upload ? t`${references.length} of ${config?.max_files ?? 1} files attached.` : t`File upload is unavailable in this form context.`}</p>
-    {references.map((ref, index) => <div key={ref.asset_id} className="flex items-center gap-2 text-sm"><Paperclip size={20} aria-hidden="true" />{t`File ${index + 1}`}<button type="button" className="desk-button" disabled={busy} aria-label={t`Remove file ${index + 1}`} onClick={() => onChange(references.filter(item => item.asset_id !== ref.asset_id))}><X size={20} aria-hidden="true" /></button></div>)}
+    {references.map((ref, index) => <div key={ref.asset_id} className="flex items-center gap-2 text-sm"><Paperclip size={20} aria-hidden="true" />{t`File ${index + 1}`}{openFile ? <button type="button" className="desk-button" disabled={busy} onClick={() => { setError(""); openFile(ref).catch(() => { if (active.current) setError(t`Couldn’t open the file. Try again.`); }); }}>{t`Open`}</button> : null}<button type="button" className="desk-button" disabled={busy} aria-label={t`Remove file ${index + 1}`} onClick={() => onChange(references.filter(item => item.asset_id !== ref.asset_id))}><X size={20} aria-hidden="true" /></button></div>)}
     {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
   </div>;
 }

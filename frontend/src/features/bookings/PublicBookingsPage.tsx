@@ -58,7 +58,7 @@ export function PublicBookingsPage() {
       facts={selectedSpace.location ? [{ identity: { kind: "icon", icon: "Info", tone: "neutral" }, primary: selectedSpace.location, secondary: selectedSpace.capacity ? t`Capacity ${selectedSpace.capacity}` : t`Capacity not specified` }] : []}
       sections={[...photosSection(selectedSpace), { id: "about", label: t`About this space`, content: <p className="whitespace-pre-wrap leading-7">{selectedSpace.description}</p> },
         { id: "availability", label: t`Availability`, content: <AvailabilityCalendar makerspaceSlug={makerspaceSlug} publicToken={selectedSpace.public_token} /> }]}
-      actionCard={{ title: t`Choose a time`, state: "open", form: <PublicBookingForm key={selectedSpace.public_token} makerspaceSlug={makerspaceSlug} space={selectedSpace} showCalendar={false} />,
+      actionCard={{ title: t`Choose a time`, state: "open", form: <PublicBookingForm key={selectedSpace.public_token} makerspaceSlug={makerspaceSlug} space={selectedSpace} showCalendar={false} timeZone={bootstrap?.makerspace.timezone} />,
         note: selectedSpace.approval_mode === "approve" ? t`Your request stays pending until makerspace staff review it.` : t`A non-overlapping slot is confirmed immediately.`,
         secondary: [{ label: t`Close booking form`, onClick: () => setActiveToken(null) }], mobileBar: { summary: selectedSpace.name, label: t`Choose a time` } }} />
   </PublicLayout></div>;
@@ -80,7 +80,7 @@ export function PublicBookingsPage() {
               <div className="flex flex-wrap justify-end gap-2"><RouteLink className="desk-button-ghost" href={tenantPath(`bookings/${space.public_token}`)}>{t`Resource details`}</RouteLink>
               <button className="desk-button" type="button" aria-expanded={open} onClick={() => setActiveToken(open ? null : space.public_token)}>{open ? t`Close booking form` : t`Choose a time`}</button></div></div>} />
           {discovery.view === "calendar" && discovery.month ? <SpaceDiscoveryCalendar slug={makerspaceSlug} space={space} month={discovery.month} timeZone={discovery.timeZone} /> : null}
-          {open ? <div className="mt-4"><PublicBookingForm key={space.public_token} makerspaceSlug={makerspaceSlug} space={space} /></div> : null}
+          {open ? <div className="mt-4"><PublicBookingForm key={space.public_token} makerspaceSlug={makerspaceSlug} space={space} timeZone={bootstrap?.makerspace.timezone} /></div> : null}
         </article>;
       })}</div>
     </PublicLayout>

@@ -8,10 +8,12 @@ import QrScanner from "../../components/ui/QrScanner";
 import type { PublicToolLoan } from "../../types/inventory";
 import { invalidatePublicInventory } from "../staff/queryInvalidation";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
-import { publicToolCheckout, publicToolReturn } from "./api";
+import { publicToolChecklist, publicToolCheckout, publicToolReturn } from "./api";
 import { PublicEvidenceUpload } from "./PublicEvidenceUpload";
 import { ContactFields } from "./ContactFields";
 import { useToolContact } from "./useToolContact";
+import { KitChecklistCapture, useKitChecklist } from "./KitChecklist";
+import { ToolCodeEntry } from "./ToolCodeEntry";
 
 type PublicToolScanPanelProps = {
   makerspaceSlug: string;
@@ -31,8 +33,8 @@ function LoanResult({ loan }: { loan: PublicToolLoan }) {
       </h3>
       <p className="mt-1 break-all code-text text-xs">{loan.public_token}</p>
       <div className="mt-2 space-y-1">
-        {loan.items.map((item) => (
-          <div className="flex justify-between gap-3 text-sm" key={item.product_name}>
+        {loan.items.map((item, index) => (
+          <div className="flex justify-between gap-3 text-sm" key={`${index}-${item.product_name}`}>
             <span className="min-w-0 break-words">{item.product_name}</span>
             <span className="shrink-0 tabular-nums">x{item.quantity}</span>
           </div>
@@ -69,16 +71,27 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
   const [problemNote, setProblemNote] = useState("");
   const [uploadKey, setUploadKey] = useState(0);
   const effectivePayload = scannedToken.trim();
+  // UIUX-AUDIT-1.0.0 (UX-A, P0): a kit tool needs its component counts, as on /checkout. Without them the
+  // server refused every kit checkout or return with a 400 the member could not fix.
+  const kits = useKitChecklist(`/public/${makerspaceSlug}/tools/checklist`,
+    { payload: effectivePayload, phase: mode === "checkout" ? "issue" : "return",
+      ...(contact.enabled ? { contact_email: contact.uploadEmail, email_code: contact.code } : {}) },
+    Boolean(effectivePayload) && contact.ready,
+    (_path, body) => publicToolChecklist(makerspaceSlug, body));
+  const kitCounts = kits.components.length ? { kit_checklist: kits.counts } : {};
   const checkout = useMutation({
     mutationFn: () =>
       publicToolCheckout(makerspaceSlug, {
         payload: effectivePayload,
         evidence_id: issueEvidenceId as number,
+        ...kitCounts,
         ...contact.body(issueEvidenceId),
       }),
     onSuccess: () => {
       invalidatePublicInventory(queryClient, makerspaceSlug);
       contact.afterHandover();
+      // The scan is spent: a second checkout of the same tool must start from a new scan.
+      setScannedToken("");
       setIssueEvidenceId(null);
       setUploadKey((key) => key + 1);
     },
@@ -91,11 +104,13 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
         remark: returnRemark.trim(),
         report_problem: reportProblem,
         problem_note: reportProblem ? problemNote.trim() : "",
+        ...kitCounts,
         ...contact.body(returnEvidenceId),
       }),
     onSuccess: () => {
       invalidatePublicInventory(queryClient, makerspaceSlug);
       contact.afterHandover();
+      setScannedToken("");
       setReturnEvidenceId(null);
       setReturnRemark("");
       setReportProblem(false);
@@ -106,21 +121,26 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
   const checkoutDisabled =
     !effectivePayload ||
     issueEvidenceId === null ||
+    !kits.ready ||
     !contact.ready;
   const returnDisabled =
     !effectivePayload ||
     returnEvidenceId === null ||
     !returnRemark.trim() ||
     (reportProblem && !problemNote.trim()) ||
+    !kits.ready ||
     !contact.ready;
-  const error = checkout.error ? eligibilityMessage(checkout.error) ?? checkout.error.message : returnTool.error?.message;
-  const result = checkout.data ?? returnTool.data;
   const returning = mode === "return";
+  // Only the current action's outcome shows: a checkout's result or refusal is not the return's.
+  const active = returning ? returnTool : checkout;
+  const error = active.error ? eligibilityMessage(active.error) ?? active.error.message : undefined;
+  const result = active.data;
   const pending = returning ? returnTool.isPending : checkout.isPending;
   const missing = !effectivePayload ? t`Scan the tool's QR label first.`
     : returning ? (returnEvidenceId === null ? t`Add a return photo.` : !returnRemark.trim() ? t`Add return condition notes.`
       : reportProblem && !problemNote.trim() ? t`Describe the problem for staff.` : "")
       : issueEvidenceId === null ? t`Add a photo of the tool.` : "";
+  const kitMissing = !missing && contact.ready && !kits.ready && !kits.error ? kits.loading ? t`Checking the kit…` : t`Count each kit component.` : "";
   const contactMissing = missing || contact.ready ? "" : t`Give your name, phone and email, and type the emailed code.`;
 
   // Check out and Return are one choice, not two side-by-side forms: side by side they wrapped one
@@ -136,7 +156,7 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
       </div>
       {borrowOff ? null : <div className="[&>[role=radiogroup]]:flex [&>[role=radiogroup]]:w-full [&_[role=radio]]:flex-1">
         <SegmentedControl label={t`Scan action`} value={mode} options={[{ value: "checkout", label: t`Check out` }, { value: "return", label: t`Return` }]}
-          onChange={(value) => setMode(value as Mode)} />
+          onChange={(value) => { setMode(value as Mode); checkout.reset(); returnTool.reset(); }} />
       </div>}
 
       {contact.details ? (
@@ -153,8 +173,11 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
               {t`Clear scan`}</button>
           </div>
         ) : (
-          <button className="desk-button w-full" type="button" onClick={() => setScannerOpen(true)}>
-            <QrCode aria-hidden="true" size={18} />{t`Scan QR with camera`}</button>
+          <div className="grid gap-3">
+            <button className="desk-button w-full" type="button" onClick={() => setScannerOpen(true)}>
+              <QrCode aria-hidden="true" size={18} />{t`Scan QR with camera`}</button>
+            <ToolCodeEntry onCode={setScannedToken} />
+          </div>
         )}
       </Step>
 
@@ -207,6 +230,7 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
             </label>
           ) : null}
         </div>
+        {effectivePayload ? <KitChecklistCapture checklist={kits} /> : null}
       </Step>
 
       <div className="grid gap-2 border-t border-line pt-4">
@@ -218,10 +242,10 @@ export function PublicToolScanPanel({ makerspaceSlug, requestAccess, borrowOff =
         >
           {returning ? (returnTool.isPending ? t`Returning...` : t`Return`) : checkout.isPending ? t`Checking out...` : t`Check out`}
         </button>
-        {missing || contactMissing ? <p className="text-sm text-muted">{missing || contactMissing}</p> : null}
+        {missing || contactMissing || kitMissing ? <p className="text-sm text-muted">{missing || contactMissing || kitMissing}</p> : null}
       </div>
       {error ? (
-        <p role="alert" className="break-words rounded-lg border border-danger/40 bg-panel px-3 py-2 text-sm text-danger">
+        <p role="alert" className="break-words rounded-lg border border-danger-line bg-panel px-3 py-2 text-sm text-danger">
           {error}
         </p>
       ) : null}

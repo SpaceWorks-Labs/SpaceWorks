@@ -1,4 +1,4 @@
-import { formatLocale } from "../../lib/format";
+import { formatDateTime } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import { money } from "../payments/usePriceQuote";
 import type { ChargeState, SessionRate, SessionSource } from "./api";
@@ -28,21 +28,24 @@ export function rateLine(rate: SessionRate) {
 }
 
 export function when(iso: string | null | undefined) {
-  return iso ? new Date(iso).toLocaleString(formatLocale(), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  return iso ? formatDateTime(iso, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
 }
 
-export const STOP_REASONS: Record<string, string> = {
+/** Lazy so a language switch relabels it; a module-level `t` would freeze the first locale. */
+export const STOP_REASONS = (): Record<string, string> => ({
   member: t`Stopped by you`, staff: t`Stopped by staff`, max_length: t`Reached the maximum length`,
   check_out: t`Stopped at check-out`, closing: t`Stopped at closing time`, device: t`Ended by the machine`,
-};
+});
 
-export const SOURCES: Record<SessionSource, string> = { member_qr: "Machine QR", staff: "Staff", device: "Machine report" };
+/** Lazy so a language switch relabels it; a module-level `t` would freeze the first locale. */
+export const SOURCES = (): Record<SessionSource, string> => ({ member_qr: t`Machine QR`, staff: t`Staff`, device: t`Machine report` });
 
-export const CHARGE_LABELS: Record<ChargeState, { text: string; tone: "neutral" | "info" | "warn" | "success" }> = {
+/** Lazy for the same reason as `SOURCES`. */
+export const CHARGE_LABELS = (): Record<ChargeState, { text: string; tone: "neutral" | "info" | "warn" | "success" }> => ({
   job: { text: t`Billed with the job`, tone: "neutral" },
   none: { text: t`Not charged`, tone: "neutral" },
   running: { text: t`Running`, tone: "info" },
   raised: { text: t`Charge raised`, tone: "success" },
   held: { text: t`Waiting for staff check`, tone: "warn" },
   free: { text: t`Nothing to pay`, tone: "neutral" },
-};
+});

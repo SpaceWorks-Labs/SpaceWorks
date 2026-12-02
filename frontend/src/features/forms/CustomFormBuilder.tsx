@@ -136,8 +136,8 @@ function QuestionEditor({ question, index, count, allowedTypes, locked, onChange
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <span className="eyebrow">{t`Question `}<span className="tabular-nums">{index + 1}</span></span>
         <div className="ml-auto flex gap-2">
-          <button className="desk-button-ghost" type="button" disabled={index === 0} onClick={() => onMove(-1)} aria-label={"Move question " + (index + 1) + " up"}>{t`Up`}</button>
-          <button className="desk-button-ghost" type="button" disabled={index === count - 1} onClick={() => onMove(1)} aria-label={"Move question " + (index + 1) + " down"}>{t`Down`}</button>
+          <button className="desk-button-ghost" type="button" disabled={index === 0} onClick={() => onMove(-1)} aria-label={t`Move question ${index + 1} up`}>{t`Up`}</button>
+          <button className="desk-button-ghost" type="button" disabled={index === count - 1} onClick={() => onMove(1)} aria-label={t`Move question ${index + 1} down`}>{t`Down`}</button>
           <button className="desk-button-danger" type="button" disabled={locked} onClick={onRemove}>{t`Remove`}</button>
         </div>
       </div>

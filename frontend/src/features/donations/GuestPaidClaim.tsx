@@ -3,12 +3,14 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { donationsApi, giveError } from "./donationsApi";
+import { localDateIn } from "../../lib/format";
 
 /** "I've paid": a guest tells the space they paid offline (UPI reference); staff confirm or reject it. */
-export function GuestPaidClaim({ token }: { token: string }) {
+export function GuestPaidClaim({ token, onClaimed }: { token: string; onClaimed?: () => void }) {
   const [reference, setReference] = useState("");
-  const [paidOn, setPaidOn] = useState(() => new Date().toISOString().slice(0, 10));
-  const claim = useMutation({ mutationFn: () => donationsApi.claim(token, { reference, paid_on: paidOn }) });
+  // The giver's own calendar date: a UTC date is tomorrow west of UTC in the evening, which the server refuses.
+  const [paidOn, setPaidOn] = useState(() => localDateIn());
+  const claim = useMutation({ mutationFn: () => donationsApi.claim(token, { reference, paid_on: paidOn }), onSuccess: () => onClaimed?.() });
   if (claim.isSuccess) {
     return <p role="status" className="text-sm">{t`Thanks. The space will confirm your payment and send your receipt.`}</p>;
   }

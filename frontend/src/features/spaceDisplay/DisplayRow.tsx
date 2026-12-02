@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { ActionControl } from "../../components/ui";
+import { ActionControl, RelativeTime } from "../../components/ui";
 import { presenceErrorText } from "../presence/presenceCopy";
 import { adminDisplayApi, type AdminDisplay } from "./api";
 import { anthiasApi, type AnthiasPlayer } from "./anthiasApi";
@@ -32,7 +32,9 @@ export function DisplayRow({ makerspaceId, spaceName, row, players, onChanged, i
   const error = save.error ?? unpair.error ?? rotate.error ?? choose.error;
   return <li className="grid gap-3 rounded-xl border border-line bg-panel p-4">
     <p className="flex items-center justify-between gap-3"><span className="font-semibold">{row.name || t`Unnamed screen`}</span>
-      <span className="text-sm text-muted">{row.online ? t`Online` : t`Offline`}</span></p>
+      {/* DEEP-UX-4: an offline screen says when it was last seen, so staff know whether to go and check it. */}
+      <span className="text-sm text-muted">{row.online ? t`Online` : row.last_seen_at
+        ? <>{t`Offline, last seen`} <RelativeTime date={row.last_seen_at} inline /></> : t`Offline, never connected`}</span></p>
     <DisplayConfigFields draft={draft} setDraft={setDraft} />
     <DisplayPreview draft={draft} spaceName={spaceName} />
     {row.has_link ? <ScreenLinkBlock row={row} url={issuedUrl} busy={rotate.isPending} onRotate={() => rotate.mutate()} /> : null}

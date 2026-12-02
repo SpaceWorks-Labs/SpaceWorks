@@ -1,5 +1,5 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
-import { formatLocale } from "../../lib/format";
+import { formatDateTime } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import { PublicStageDeadlines, type PublicStage } from "../events/stageTime";
 import { PublicProgrammeEntry } from '../events/programme/PublicProgrammeEntry';
@@ -80,7 +80,10 @@ export function PublicEventDetailPage({ resolvedSlug, resolvedToken, canonicalUr
     ? publicErrorState(eventQuery.error, { surface: "events" }, () => { void eventQuery.refetch(); }) : { status: "ready" as const };
   const organizationAudience = event?.registration_audience === "participating_organizations";
   const showCount = event?.show_registration_count !== false && event?.registration_count != null;
-  const cutoff = event?.effective_registration_cutoff_at ? `Closed ${new Date(event.effective_registration_cutoff_at).toLocaleString(formatLocale())}.` : "";
+  // Decision 627: event times on the event's own clock (UIUX-AUDIT-1.0.0 UX-A), not the visitor's device.
+  const eventZone = (event as { timezone_name?: string } | undefined)?.timezone_name || undefined;
+  const when = (value: string) => formatDateTime(value, { dateStyle: "medium", timeStyle: "short", timeZone: eventZone });
+  const cutoff = event?.effective_registration_cutoff_at ? t`Closed ${when(event.effective_registration_cutoff_at)}.` : "";
   // A closed organization event keeps its admission form: an owned registration may still need its consent renewed.
   // That form says "Registration is closed." itself, so the card note only adds when it closed.
   const closedNote = organizationAudience ? cutoff || undefined : `Registration is closed.${cutoff ? ` ${cutoff}` : ""}`;
@@ -92,7 +95,7 @@ export function PublicEventDetailPage({ resolvedSlug, resolvedToken, canonicalUr
       <PublicDetailLayout title={event?.title ?? t`Event`} state={state}
         cover={event?.image_url && !(event.website && "cover" in event.website) ? { src: event.image_url, alt: "" } : undefined}
         chips={[...(event?.audience_label ? [{ label: event.audience_label, tone: "info" as const }] : []), ...(event?.category ? [{ label: event.category.name }] : []), ...(event?.tags ?? []).map(label => ({ label, href: `/discover?tag=${encodeURIComponent(label)}` }))]}
-        facts={event ? [{ identity: { kind: "date", date: event.starts_at }, primary: new Date(event.starts_at).toLocaleString(formatLocale()), secondary: `Until ${new Date(event.ends_at).toLocaleString(formatLocale())}` },
+        facts={event ? [{ identity: { kind: "date", date: event.starts_at }, primary: when(event.starts_at), secondary: t`Until ${when(event.ends_at)}` },
           ...(event.location ? [{ identity: { kind: "icon" as const, icon: "Info" as const, tone: "neutral" as const }, primary: event.location }] : [])] : []}
         sections={event ? [{ id: "about", label: t`About`, content: <p className="whitespace-pre-wrap leading-7">{event.description}</p> },
           ...(hasVenueDetails(event as VenueFields) ? [{ id: "where", label: t`Where`, content: <EventVenueDetails venue={event as VenueFields} /> }] : []),

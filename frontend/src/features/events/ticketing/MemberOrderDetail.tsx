@@ -8,6 +8,7 @@ import { ErrorText, StatusPill } from "../../../components/ui";
 import { useTenantPath } from "../../../lib/tenant";
 import { isRetryable } from "../../../lib/api/errors";
 import { shopError } from "./EventTicketShop";
+import { PayNextStep } from "../../payments/PayNextStep";
 import {
   assignAttendees, cancelOrder, chaseAttendees, claimOwnSeat, fetchOrder, money, ORDER_STATUS, ticketingKeys,
   type TicketOrder,
@@ -58,15 +59,17 @@ export function MemberOrderDetail({ makerspaceId, orderId, makerspaceSlug }: { m
       // Decision 588: only an outage offers Retry; a refusal keeps the "My orders" way back.
       onRetry: isRetryable(order.error) ? () => { void order.refetch(); } : undefined } : { status: "ready" }}
     status={current ? <StatusPill label={ORDER_STATUS[current.status].label} tone={ORDER_STATUS[current.status].tone} /> : null}
-    meta={current ? [`Order #${current.id}`, money(current.total, current.currency)] : []}
-    banner={current?.payment_disputed ? { size: "banner", tone: "warn", lead: "This payment is disputed with the card provider." } : undefined}
+    meta={current ? [t`Order #${current.id}`, money(current.total, current.currency)] : []}
+    banner={current?.payment_disputed ? { size: "banner", tone: "warn", lead: t`This payment is disputed with the card provider.` } : undefined}
     actions={current?.status === "pending" ? {
-      primary: current.checkout_url ? { label: t`Pay now`, href: current.checkout_url, external: true } : undefined,
+      // UIUX-AUDIT-1.0.0 (UX-A): with no online rail the order is recorded as money owed; say where to pay, never a dead end.
+      primary: current.checkout_url ? { label: t`Pay now`, href: current.checkout_url, external: true } : { label: t`See how to pay`, href: tenantPath("member/payments") },
       overflow: [{ label: t`Abandon this order`, tone: "danger", onClick: () => cancel.mutate(),
         confirm: { title: t`Abandon this order?`, message: t`Its places go back on sale.`, confirmLabel: t`Abandon` } }] }
       : current?.status === "paid" ? { secondary: { label: t`Remind people to claim`, onClick: () => chase.mutate(), pending: chase.isPending } } : undefined}
     main={current ? <div className="grid gap-6">
       {error ? <ErrorText message={shopError(error)} /> : null}
+      {current.status === "pending" && !current.checkout_url ? <PayNextStep paymentsHref={tenantPath("member/payments")} /> : null}
       <section className="grid gap-2"><h2 className="eyebrow">{t`What you bought`}</h2>
         <dl className="grid gap-1 text-sm">{current.lines.map(line => <div key={line.id} className="flex justify-between gap-4">
           <dt>{line.label}{line.quantity > 1 ? ` × ${line.quantity}` : ""}</dt><dd className="tabular-nums">{money(line.line_total, current.currency)}</dd></div>)}

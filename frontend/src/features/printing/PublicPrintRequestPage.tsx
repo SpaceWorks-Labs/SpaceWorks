@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { readStorage, writeStorage } from "../../lib/safeStorage"; // blocked site data must not crash the page (UIUX-AUDIT-1.0.0 UX-A)
 import { useParams } from "react-router-dom";
 import { PublicDetailLayout, PublicLayout } from "../../components/layouts";
 import { Callout, EmptyState } from "../../components/ui";
@@ -20,6 +21,7 @@ import { machineIntakeAvailable } from "../inventory/machineIntakeAvailability";
 import { statusRefetchInterval } from "../machine-service/types";
 import { PricePreview } from "../payments/PricePreview";
 import { isRetryable } from "../../lib/api/errors";
+import { prefersReducedMotion } from "../../lib/motion";
 
 export function PublicPrintRequestPage() {
   const queryClient = useQueryClient();
@@ -36,7 +38,7 @@ export function PublicPrintRequestPage() {
   const [website, setWebsite] = useState("");
   const statusLinkHandledRef = useRef(false);
   const trackerRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (submitted) trackerRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" }); }, [submitted]);
+  useEffect(() => { if (submitted) trackerRef.current?.scrollIntoView?.({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" }); }, [submitted]);
   const bootstrapQuery = useTenantBootstrap(makerspaceSlug, tenant.mode === "central");
   const bootstrap = tenant.mode === "single" ? tenant.bootstrap : bootstrapQuery.data;
   // The print queue is a machine type inside Machine service (decision 340b folded the `printing` module in).
@@ -53,8 +55,8 @@ export function PublicPrintRequestPage() {
   const enabled = moduleEnabled && printerAvailable;
   const statusQuery = useQuery({ queryKey: ["public-printer-status", activeStatusToken], queryFn: () => fetchPrintStatus(activeStatusToken), enabled: Boolean(activeStatusToken) && printingAvailable, refetchInterval: (query) => statusRefetchInterval(query.state.data?.status) });
   const statusStorageKey = makerspaceSlug ? `tinkerspace.printStatus.${makerspaceSlug}` : "";
-  useEffect(() => { if (statusLinkHandledRef.current) return; statusLinkHandledRef.current = true; const token = new URLSearchParams(window.location.search).get("token")?.trim(); const stored = statusStorageKey ? window.localStorage.getItem(statusStorageKey)?.trim() : ""; if (token || stored) setActiveStatusToken(token || stored || ""); }, [statusStorageKey]);
-  useEffect(() => { if (statusStorageKey && activeStatusToken) window.localStorage.setItem(statusStorageKey, activeStatusToken); }, [activeStatusToken, statusStorageKey]);
+  useEffect(() => { if (statusLinkHandledRef.current) return; statusLinkHandledRef.current = true; const token = new URLSearchParams(window.location.search).get("token")?.trim(); const stored = statusStorageKey ? readStorage(statusStorageKey).trim() : ""; if (token || stored) setActiveStatusToken(token || stored || ""); }, [statusStorageKey]);
+  useEffect(() => { if (statusStorageKey && activeStatusToken) writeStorage(statusStorageKey, activeStatusToken); }, [activeStatusToken, statusStorageKey]);
   function updateField<K extends keyof FormState>(key: K, value: FormState[K]) { setForm((current) => ({ ...current, [key]: value })); }
   const submitMutation = useMutation({ mutationFn: async () => {
     const allowed = () => currentIntake.current.available && currentIntake.current.slug === makerspaceSlug;

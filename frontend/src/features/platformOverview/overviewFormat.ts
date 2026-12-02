@@ -1,31 +1,38 @@
-import { formatLocale } from "../../lib/format";
+import { formatNumber } from "../../lib/format";
 import { plural, t } from "@lingui/core/macro";
 import { consoleSessionHref } from "../../lib/api/sessionContext";
 import type { OverviewSpace } from "./platformOverviewApi";
 
 export type OverviewDrillSpace = OverviewSpace & { reportsEnabled: boolean };
 
-const NUMBER = new Intl.NumberFormat(formatLocale(), { maximumFractionDigits: 1 });
+/** Formatted per call so the active locale applies after a language switch. */
+const number = (value: number) => formatNumber(value, { maximumFractionDigits: 1 });
 
 export function formatBytes(value: number) {
   const units = ["B", "KB", "MB", "GB", "TB"];
   let size = value, unit = 0;
   while (size >= 1024 && unit < units.length - 1) { size /= 1024; unit += 1; }
-  return `${NUMBER.format(size)} ${units[unit]}`;
+  return `${number(size)} ${units[unit]}`;
 }
 
 /** One figure in its unit. Null means "not measurable here" (a percent over all time). */
 export function formatValue(unit: string, value: number | null | undefined) {
   if (value === null || value === undefined) return "—";
   if (unit === "bytes") return formatBytes(value);
-  if (unit === "percent") return `${NUMBER.format(value)}%`;
-  if (unit === "hours") return `${NUMBER.format(value)} h`;
-  return NUMBER.format(value);
+  if (unit === "percent") return `${number(value)}%`;
+  if (unit === "hours") return `${number(value)} h`;
+  return number(value);
 }
 
-export const EXCLUDED_LABEL: Record<string, string> = {
-  archived: t`Archived`, importing: t`Importing`, aborted: t`Import aborted`,
-};
+/** Why a space is left out of the totals, as people read it; an unknown reason shows as sent. */
+export function excludedLabel(reason: string) {
+  switch (reason) {
+    case "archived": return t`Archived`;
+    case "importing": return t`Importing`;
+    case "aborted": return t`Import aborted`;
+    default: return reason;
+  }
+}
 
 /** A directory-hidden space is left out by default too, but it is live: the console still opens it. */
 export function isLiveSpace(space: OverviewSpace) {

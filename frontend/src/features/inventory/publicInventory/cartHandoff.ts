@@ -2,7 +2,7 @@ import type { RequestCartItem } from "../../../types/inventory";
 
 /**
  * "Sign in to borrow" leaves the public inventory page for the member sign-in, and the cart
- * lives only in React state (0.12.0 row 29). The panel stashes it here for the trip; the cart
+ * lives only in React state (1.0.0 row 29). The panel stashes it here for the trip; the cart
  * hook reads it back when the visitor returns to the same page. sessionStorage: one tab only,
  * gone with the tab, and the stash is removed as soon as it is restored.
  */

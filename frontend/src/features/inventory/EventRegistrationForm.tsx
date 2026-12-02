@@ -8,10 +8,12 @@ import { EventContactFallback } from "../events/EventContactFallback";
 import { EventTicketPicker } from "../events/EventTicketPicker";
 import type { EventTicket } from "../events/eventTicketTypes";
 import { StructuredApiError, tenantMemberRequest } from "../../lib/api";
+import { tenantPath, useOptionalTenant } from "../../lib/tenant";
 import { useChargesOn } from "../../lib/charges";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
 import { CustomFormFields } from "../forms/CustomFormFields";
 import { PayNextStep } from "../payments/PayNextStep";
+import { MemberAuthPanel } from "../members/MemberAuthPanel";
 import { PricePreview } from "../payments/PricePreview";
 import { isPriceChanged, PriceChangedNotice } from "../payments/PriceChangedNotice";
 import {
@@ -22,7 +24,8 @@ import {
 } from "../forms/customFormTypes";
 import { BoxArt } from "../../components/BoxSpinner";
 
-type RegistrationResult = { status: "pending_approval" | "registered" | "waitlisted" };
+/** DEFECTS-UXA B5: `registration_id` names the new place, so success can open its ticket (absent on a decoy or older server). */
+type RegistrationResult = { status: "pending_approval" | "registered" | "waitlisted"; registration_id?: number };
 
 const REGISTER_PATH: ApiPath = "/api/v1/public/{makerspace_slug}/events/{public_token}/register/";
 
@@ -72,6 +75,7 @@ export function EventRegistrationForm({ makerspaceSlug, publicToken, waitlist, a
   const [answers, setAnswers] = useState<CustomAnswers>({});
   const [clientErrors, setClientErrors] = useState<Record<string, string>>({});
   const successRef = useRef<HTMLDivElement>(null);
+  const tenantMode = useOptionalTenant()?.mode ?? "central";
   const registration = useMutation({
     mutationFn: async () => {
       const rawTransportBody = { ...(hostWaiver ? { host_waiver_id: hostWaiver.id, host_waiver_version: hostWaiver.version, host_waiver_accepted: waiverAccepted } : {}), ...(phone.trim() ? { phone: phone.trim() } : {}), ...(email.trim() ? { email: email.trim() } : {}), website, custom_answers: answers, ...(inviteCode ? { invite_code: inviteCode } : {}), ...(promoCode ? { promo_code: promoCode } : {}), ...(ticketId !== null ? { ticket_type_id: ticketId } : {}), ...(quoteDigest ? { quote_digest: quoteDigest } : {}) };
@@ -106,6 +110,9 @@ export function EventRegistrationForm({ makerspaceSlug, publicToken, waitlist, a
         qr={<div className="grid h-full place-items-center rounded-xl bg-success-soft text-success-ink"><Icon name="CheckCircle" className="h-16 w-16" /></div>}
         caption={pending ? t`You will only be charged if a place is confirmed.` : waitlisted ? t`The makerspace has recorded your waitlist request.` : t`The makerspace has recorded your registration.`} />
       {paymentsHref && showPrice && owes !== false && registration.data.status === "registered" ? <PayNextStep paymentsHref={paymentsHref} /> : null}
+      {registration.data.registration_id ? <a className="desk-button mt-3 inline-flex min-h-11 items-center"
+        href={tenantPath(tenantMode, makerspaceSlug, `member/events/${registration.data.registration_id}/ticket`)}>
+        {registration.data.status === "registered" ? t`Open ticket` : t`See your registration`}</a> : null}
     </div>;
   }
 
@@ -115,15 +122,20 @@ export function EventRegistrationForm({ makerspaceSlug, publicToken, waitlist, a
     event.preventDefault();
     const errors = validateCustomAnswers(customForm, answers);
     setClientErrors(errors);
-    if (hostWaiver && !waiverAccepted) { setClientErrors({ waiver: "Accept the current host waiver." }); return; }
-    if (tickets.length && ticketId === null) { setClientErrors({ ticket: "Choose a ticket type." }); return; }
+    if (hostWaiver && !waiverAccepted) { setClientErrors({ waiver: t`Accept the current host waiver.` }); return; }
+    if (tickets.length && ticketId === null) { setClientErrors({ ticket: t`Choose a ticket type.` }); return; }
     if (Object.keys(errors).length) return;
     if (!registration.isPending) registration.mutate();
   };
   const apiError = registration.error instanceof StructuredApiError ? registration.error : null;
   const serverErrors = customAnswerErrors(apiError?.body.custom_answers);
+  // UIUX-AUDIT-1.0.0 (UX-A): a signed-out visitor gets the sign-in panel right here, outside the form so the
+  // answers stay put; after signing in they press Register again. It used to be a dead-end sentence.
+  const signIn = apiError?.status === 401 ? <MemberAuthPanel embedded makerspaceSlug={makerspaceSlug}
+    context={<p className="text-sm text-muted">{t`Sign in to register for this event. Your answers stay on this page.`}</p>}
+    onAuthenticated={() => { registration.reset(); }} /> : null;
 
-  return <form className="grid gap-3 rounded-lg border border-line bg-bg p-4" onSubmit={submit} noValidate>
+  return <><form className="grid gap-3 rounded-lg border border-line bg-bg p-4" onSubmit={submit} noValidate>
     <h3 className="title-section">{approvalRequired ? t`Apply` : waitlist ? t`Join the waitlist` : t`Register`}</h3>
     <label className="absolute left-[-10000px] top-auto h-px w-px overflow-hidden" aria-hidden="true">{t`Website`}<input name="website" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} />
     </label>
@@ -136,9 +148,9 @@ export function EventRegistrationForm({ makerspaceSlug, publicToken, waitlist, a
     <CustomFormFields schema={customForm} answers={answers} onChange={setAnswers} errors={{ ...serverErrors, ...clientErrors }} />
     {!tickets.length || ticketId !== null ? <PricePreview makerspaceSlug={makerspaceSlug} request={{ domain: "events", event_token: publicToken, ticket_type_id: ticketId ?? undefined }} onDigest={setQuoteDigest} onOwes={setOwes} /> : null}
     {isPriceChanged(registration.error) ? <PriceChangedNotice makerspaceSlug={makerspaceSlug} error={registration.error} />
-      : registration.error ? <p className="text-sm text-danger" role="alert">{failureMessage(apiError)}</p> : null}
+      : registration.error && !signIn ? <p className="text-sm text-danger" role="alert">{failureMessage(apiError)}</p> : null}
     <button className="desk-button-brand" type="submit" disabled={registration.isPending}>
       {registration.isPending ? <><BoxArt size={16} mono />{t`Submitting...`}</> : approvalRequired ? t`Apply` : waitlist ? t`Join waitlist` : t`Register`}
     </button>
-  </form>;
+  </form>{signIn}</>;
 }

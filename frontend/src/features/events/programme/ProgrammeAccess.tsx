@@ -2,7 +2,8 @@ import { t } from "@lingui/core/macro";
 import { BrandLoader } from '../../../components/delight'
 import { ProgrammeMakerToggle } from './ProgrammeDelight'
 import { useEffect, useState, type ReactNode } from 'react'
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { MutationCache, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
+import { reloadOnVersionConflict } from '../../../lib/queryClient'
 import { AppShell } from '../../../components/shell'
 import { CenteredCardLayout } from '../../../components/layouts'
 import { CalendarDays, UserRound } from 'lucide-react'
@@ -24,7 +25,9 @@ export function ProgrammeAccess({ slug = '', children }: { slug?: string; childr
   return <PrivateSession key={`${slug}:${identity}`} slug={slug} onAuthenticated={() => setGeneration(value => value + 1)}>{children}</PrivateSession>
 }
 function PrivateSession({ slug, children, onAuthenticated }: { slug: string; children: (user: User) => ReactNode; onAuthenticated: () => void }) {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 0 } } }))
+  // Decision 1121: a version conflict reloads this private session's queries too (lib/queryClient.ts).
+  const [client] = useState(() => { const next: QueryClient = new QueryClient({ mutationCache: new MutationCache({ onError: error => reloadOnVersionConflict(next)(error) }),
+    defaultOptions: { queries: { retry: false, gcTime: 0, staleTime: 0 } } }); return next })
   useEffect(() => () => { void client.cancelQueries(); client.clear(); clearUploadSessions() }, [client])
   return <QueryClientProvider client={client}><AccountScreen slug={slug} onAuthenticated={onAuthenticated}>{children}</AccountScreen></QueryClientProvider>
 }

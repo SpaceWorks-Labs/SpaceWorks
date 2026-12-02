@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { ListLayout } from "../../../components/layouts";
@@ -30,8 +31,9 @@ export function MemberOrdersPage() {
   const { orderId } = useParams();
   const space = useMemberSpace();
   const tenantPath = useTenantPath(space.makerspaceSlug);
-  const orders = useQuery({ queryKey: ticketingKeys.orders(space.makerspaceId), enabled: Boolean(space.makerspaceId) && !orderId,
-    queryFn: () => listOrders(space.makerspaceId), retry: false });
+  const [page, setPage] = useState(1);
+  const orders = useQuery({ queryKey: [...ticketingKeys.orders(space.makerspaceId), page], enabled: Boolean(space.makerspaceId) && !orderId,
+    queryFn: () => listOrders(space.makerspaceId, page), retry: false, placeholderData: keepPreviousData });
   if (orders.error instanceof StructuredApiError && orders.error.status === 401) {
     return <MemberAuthPanel makerspaceSlug={space.makerspaceSlug} onAuthenticated={() => { void orders.refetch(); }} />;
   }
@@ -44,6 +46,7 @@ export function MemberOrdersPage() {
   return <ListLayout standalone header={{ eyebrow: t`Tickets`, title: t`My orders`, secondary: { label: t`Member area`, href: tenantPath("member") } }}
     state={memberSpaceFailure(space) ?? (space.loading || orders.isLoading ? { status: "loading" } : orders.error ? { status: "error", error: orders.error.message,
       onRetry: isRetryable(orders.error) ? () => { void orders.refetch(); } : undefined } : { status: "ready" })}
+    pagination={orders.data?.count != null ? { page, pageSize: 24, count: orders.data.count, onChange: setPage } : undefined}
     isEmpty={!rows.length} empty={{ message: t`You have no ticket orders yet.`, action: { label: t`Find an event`, href: tenantPath("events") } }}
     body={{ kind: "rows", rows: rows.map(order => {
       const claimed = order.seats.filter(seat => seat.status === "claimed").length;

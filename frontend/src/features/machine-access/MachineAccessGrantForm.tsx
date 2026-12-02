@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { accessKeys, findCandidates, grantAccess, type Candidate } from "./api";
 import { BoxArt } from "../../components/BoxSpinner";
 import { SearchField } from "../../components/ui/SearchField";
+import { accessEndIso } from "./accessEnd";
 
 export type AccessTarget = { machines: { id: number; name: string; machine_type: number }[]; types: { id: number; name: string }[] };
 
@@ -24,7 +25,7 @@ export function MachineAccessGrantForm({ makerspaceId, targets, fixed, preselect
   const save = useMutation({
     mutationFn: () => {
       const [kind, id] = target.split(":");
-      return grantAccess(makerspaceId, { member_ids: chosen.map(row => row.user_id), expires_at: expires ? new Date(expires).toISOString() : null, note,
+      return grantAccess(makerspaceId, { member_ids: chosen.map(row => row.user_id), expires_at: expires ? accessEndIso(expires) : null, note,
         ...(kind === "machine" ? { machine_id: Number(id) } : { machine_type_id: Number(id) }) });
     },
     onSuccess: async (result) => {

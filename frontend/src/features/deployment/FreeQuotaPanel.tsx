@@ -51,7 +51,7 @@ export function FreeQuotaPanel({ usage }: { usage: FreeUsage }) {
       <p className="mt-1 text-sm text-muted">{t`Last trigger contact: ${dateLabel(usage.tick.last_contact_at)}. Failed tasks: ${usage.tick.failed_tasks ?? unknown}.`}</p>
       {stale ? <p className="mt-2 text-sm text-ink">{t`Ask the operator to check the trigger, provider pause status and job failures. Contact alone does not prove successful progress.`}</p> : null}
     </div>
-    {(usage.tick.failed_tasks ?? 0) > 0 ? <Callout size="inline" tone="danger" lead="Some scheduled work failed."
+    {(usage.tick.failed_tasks ?? 0) > 0 ? <Callout size="inline" tone="danger" lead={t`Some scheduled work failed.`}
       body={t`Review job failures and backlog even if the trigger connected recently.`} /> : null}
   </section>;
 }

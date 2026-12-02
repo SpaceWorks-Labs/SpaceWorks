@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Field } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
-import { formatLocale } from "../../lib/format";
+import { formatDate, localDateIn } from "../../lib/format";
 import { formatMoney } from "../staff/paymentsApi";
 import { financeError, type FinanceAccess } from "./financeApi";
 import { LogoLoader } from "../../components/LogoLoader";
@@ -20,7 +20,11 @@ const MONEY = /^\d{1,10}(\.\d{1,3})?$/;
  * Cash and bank balances a financial year starts from. Only finance staff for every area
  * see them; setting one appends a revision (the newest wins) and is audited by the server.
  */
-export function OpeningBalances({ makerspaceId, access }: { makerspaceId: number; access: FinanceAccess }) {
+export function OpeningBalances({ makerspaceId, access, timeZone }: {
+  makerspaceId: number; access: FinanceAccess;
+  /** The space's own zone (decision 627): the default year starts on the space's today, not UTC's. */
+  timeZone?: string;
+}) {
   const client = useQueryClient();
   const [fy, setFy] = useState("");
   const [form, setForm] = useState({ currency: "", cash_amount: "", bank_amount: "" });
@@ -28,7 +32,7 @@ export function OpeningBalances({ makerspaceId, access }: { makerspaceId: number
     queryFn: () => staffRequest<OpeningBalance[]>(`${path(makerspaceId)}${fy ? `?fy=${fy}` : ""}`) });
   const save = useMutation({
     mutationFn: () => staffRequest<OpeningBalance>(path(makerspaceId), { method: "PUT", body: JSON.stringify({
-      fy_start: fy || new Date().toISOString().slice(0, 10), currency: form.currency.trim().toLowerCase(),
+      fy_start: fy || localDateIn(timeZone), currency: form.currency.trim().toLowerCase(),
       cash_amount: form.cash_amount.trim() || "0", bank_amount: form.bank_amount.trim() || "0" }) }),
     onSuccess: () => { setForm({ currency: "", cash_amount: "", bank_amount: "" }); void client.invalidateQueries({ queryKey: ["finance", makerspaceId] }); },
   });
@@ -44,7 +48,7 @@ export function OpeningBalances({ makerspaceId, access }: { makerspaceId: number
     <ul className="grid gap-2">
       {(rows.data ?? []).map(row => <li key={row.currency} className="grid gap-1 rounded-lg border border-line bg-panel p-3 sm:grid-cols-[1fr_auto] sm:items-center">
         <div className="grid gap-1"><p className="font-semibold uppercase">{row.currency}</p>
-          <p className="text-sm text-muted">{t`Year from ${row.fy_start} · set ${new Date(row.set_at).toLocaleDateString(formatLocale())}`}</p></div>
+          <p className="text-sm text-muted">{t`Year from ${formatDate(`${row.fy_start}T00:00:00`)} · set ${formatDate(row.set_at)}`}</p></div>
         <p className="tabular-nums">{t`Cash ${formatMoney(row.cash_amount, row.currency)} · Bank ${formatMoney(row.bank_amount, row.currency)}`}</p>
       </li>)}
     </ul>

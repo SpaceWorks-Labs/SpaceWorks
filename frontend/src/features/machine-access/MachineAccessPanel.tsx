@@ -49,9 +49,12 @@ export function MachineAccessPanel({ makerspaceId, targets, machineId, machineTy
     </li>)}</ul>
     {rows.data ? <PagePager page={page} setPage={setPage} count={rows.data.count} next={rows.data.next} disabled={rows.isFetching} /> : null}
     {rows.error instanceof Error ? <p role="alert" className="text-sm text-danger">{rows.error.message}</p> : null}
-    {revoke.error instanceof Error ? <p role="alert" className="text-sm text-danger">{revoke.error.message}</p> : null}
+    {revoke.error instanceof Error && !revoking ? <p role="alert" className="text-sm text-danger">{revoke.error.message}</p> : null}
     {showForm ? <MachineAccessGrantForm makerspaceId={makerspaceId} targets={targets} fixed={fixed} preselected={preselected} /> : null}
-    <ConfirmDialog open={revoking !== null} title={t`Revoke machine access?`} message={t`The member can no longer use this machine, starting now. The record stays in history.`}
-      confirmLabel={t`Revoke`} tone="danger" pending={revoke.isPending} onConfirm={() => { if (revoking) revoke.mutate(revoking); }} onCancel={() => setRevoking(null)} />
+    <ConfirmDialog open={revoking !== null} title={t`Revoke machine access?`} message={revoking?.status === "expired"
+      // UI-EDIT-A: an expired grant already ended; revoking it only records the withdrawal.
+      ? t`This access has already ended. Revoking it records that it was withdrawn; the record stays in history.`
+      : t`The member can no longer use this machine, starting now. The record stays in history.`}
+      confirmLabel={t`Revoke`} tone="danger" pending={revoke.isPending} error={revoke.error} onConfirm={() => { if (revoking) revoke.mutate(revoking); }} onCancel={() => setRevoking(null)} />
   </section>;
 }

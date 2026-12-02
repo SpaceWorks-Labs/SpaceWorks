@@ -11,6 +11,8 @@ export type NoticeAnnouncement = { id: number; title: string; body: string; seve
 export type NoticeSpace = { id: number; name: string; slug: string; state: "read_only" | "suspended"; reason: string; since: string };
 export type PlatformNotices = { announcements: NoticeAnnouncement[]; spaces: NoticeSpace[] };
 
+/** English reference copy for tests only. Screens render their own `t` message for this lead
+ * (a module-scope string would never be translated); nothing renders this constant. */
 export const READ_ONLY_LEAD = "This space is read-only: you can view and export, but nothing new can be created.";
 
 /** Live announcements and the caller's read-only/paused spaces; every signed-in surface reads this. */

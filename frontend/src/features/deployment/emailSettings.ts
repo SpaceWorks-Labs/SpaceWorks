@@ -1,5 +1,10 @@
+import { t } from "@lingui/core/macro";
+
 export const EMAIL_PROVIDERS = ["inherit", "smtp", "resend", "postmark", "ses", "brevo", "mailgun", "sendgrid"] as const;
 export type EmailProvider = typeof EMAIL_PROVIDERS[number];
+export type OperationalNotices = { cooldown_seconds?: number; escalation_seconds?: number;
+  space_summaries?: Record<string, number[]>;
+  templates?: Record<string, { subject?: string; body?: string }> };
 export type EmailSettings = {
   email_provider?: EmailProvider | "";
   email_provider_configured?: boolean;
@@ -11,6 +16,7 @@ export type EmailSettings = {
   smtp_use_ssl: boolean;
   smtp_from_email?: string;
   from_email?: string;
+  operational_notices?: OperationalNotices;
 };
 export type EmailForm = {
   provider: EmailProvider;
@@ -22,6 +28,7 @@ export type EmailForm = {
   ssl: boolean;
   sender: string;
   credentials: Record<string, string | boolean>;
+  operational_notices?: OperationalNotices;
 };
 export const PROVIDER_FIELDS: Record<EmailProvider, string[]> = {
   inherit: [], smtp: [], resend: ["api_key"], postmark: ["server_token"], brevo: ["api_key"],
@@ -37,26 +44,28 @@ export function emailForm(settings?: EmailSettings): EmailForm {
     host: settings?.smtp_host ?? "", port: String(settings?.smtp_port ?? 587),
     username: settings?.smtp_username ?? "", password: "", tls: settings?.smtp_use_tls ?? true,
     ssl: settings?.smtp_use_ssl ?? false, sender: settings?.from_email ?? settings?.smtp_from_email ?? "", credentials: {},
+    ...(settings?.operational_notices ? { operational_notices: settings.operational_notices } : {}),
   };
 }
 export function emailValidation(form: EmailForm, saved?: EmailSettings): string | null {
   if (form.provider === "inherit") return null;
-  if (!form.sender.trim() || /[\r\n]/.test(form.sender)) return "Enter a verified sender email address.";
+  if (!form.sender.trim() || /[\r\n]/.test(form.sender)) return t`Enter a verified sender email address.`;
   if (form.provider === "smtp") {
-    if (!form.host.trim()) return "Enter an SMTP host.";
-    if (!/^\d+$/.test(form.port) || Number(form.port) < 1 || Number(form.port) > 65535) return "Enter an SMTP port from 1 to 65,535.";
-    if (form.tls && form.ssl) return "Choose STARTTLS or implicit SSL.";
+    if (!form.host.trim()) return t`Enter an SMTP host.`;
+    if (!/^\d+$/.test(form.port) || Number(form.port) < 1 || Number(form.port) > 65535) return t`Enter an SMTP port from 1 to 65,535.`;
+    if (form.tls && form.ssl) return t`Choose STARTTLS or implicit SSL.`;
     return null;
   }
   const changed = Object.keys(form.credentials).length > 0 || saved?.email_provider !== form.provider;
   if (!changed && saved?.email_provider_configured) return null;
   const required = PROVIDER_FIELDS[form.provider].filter(key => key !== "session_token"
     && !(form.provider === "ses" && form.credentials.workload_identity && ["access_key_id", "secret_access_key"].includes(key)));
-  if (required.some(key => !String(form.credentials[key] ?? "").trim())) return "Enter all required provider fields to replace the saved configuration.";
+  if (required.some(key => !String(form.credentials[key] ?? "").trim())) return t`Enter all required provider fields to replace the saved configuration.`;
   return null;
 }
 export function emailPayload(form: EmailForm, platform: boolean) {
   const payload: Record<string, unknown> = { email_provider: form.provider === "inherit" && platform ? "" : form.provider };
+  if (platform && form.operational_notices !== undefined) payload.operational_notices = form.operational_notices;
   if (form.provider === "inherit") {
     // The legacy platform fallback uses an empty host; selecting environment must clear it.
     if (platform) payload.smtp_host = "";

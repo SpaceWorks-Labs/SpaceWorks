@@ -25,9 +25,23 @@ describe("Watch my job", () => {
     fireEvent.click(screen.getByRole("button", { name: "Watch my job" }));
     expect(await screen.findByRole("img", { name: "Camera view of your machine" })).toBeVisible();
     expect(memberRequest).toHaveBeenCalledWith("/member/adapter-watch/requests/12", { method: "POST", body: undefined });
+    expect(screen.getByRole("status")).toHaveTextContent("Watch started. It closes on its own after five minutes.");
     fireEvent.click(screen.getByRole("button", { name: "Stop watching" }));
     await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/member/adapter-watch/w9", { method: "DELETE" }));
     expect(await screen.findByRole("button", { name: "Watch my job" })).toBeVisible();
+  });
+
+  it("keeps the per-second countdown out of every live region and speaks only at milestones (UX-PRO K1)", async () => {
+    memberRequest.mockImplementation(async (path: string) => {
+      if (path === "/member/adapter-watch/requests/12") return { id: "w9", binding: "b", status: "active", expires_at: new Date(Date.now() + 50_000).toISOString(), created_at: new Date().toISOString(), ended_at: null };
+      if (path.includes("/signal")) return { signals: [], ice_servers: [] };
+      return { content_type: "image/jpeg", data: "QUJD" };
+    });
+    wrap();
+    fireEvent.click(screen.getByRole("button", { name: "Watch my job" }));
+    const clock = await screen.findByText(/^Closes in 0:/);
+    expect(clock.closest('[role="status"], [aria-live], [role="alert"], [role="log"]')).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("One minute left in this watch.");
   });
 
   it("says plainly when the machine has no camera to watch", async () => {

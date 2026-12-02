@@ -13,7 +13,7 @@ import { isRetryable } from "../../lib/api/errors";
 /** One line under the machine name: when, how long, why it stopped and what it cost. */
 export function sessionSummary(session: MemberSession) {
   const parts = [when(session.started_at), duration(session.minutes)];
-  if (session.status !== "live" && STOP_REASONS[session.stop_reason]) parts.push(STOP_REASONS[session.stop_reason]);
+  if (session.status !== "live" && STOP_REASONS()[session.stop_reason]) parts.push(STOP_REASONS()[session.stop_reason]);
   if (session.amount != null && session.rate) parts.push(money(session.amount, session.rate.currency));
   return parts.join(" · ");
 }
@@ -35,7 +35,7 @@ function SessionList({ context }: { context: MemberJobsContext }) {
     empty={{ message: t`No machine sessions yet. Scan the QR on a machine to start one.` }}
     body={{ kind: "rows", rows: <ul className="grid gap-3">{rows.map(session => {
       const charge = session.status === "live" ? { text: t`Running now`, tone: "info" as const }
-        : session.status === "review" ? { text: t`Staff are checking the time`, tone: "warn" as const } : CHARGE_LABELS[session.charge_state];
+        : session.status === "review" ? { text: t`Staff are checking the time`, tone: "warn" as const } : CHARGE_LABELS()[session.charge_state];
       return <li key={session.id}><ListRow title={session.machine_name} meta={sessionSummary(session)}
         href={context.path(`machines/${session.machine_id}/use`)} identity={{ kind: "icon", icon: "Cog", tone: "accent" }}
         right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={charge.text} tone={charge.tone} />

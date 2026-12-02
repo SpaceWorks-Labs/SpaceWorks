@@ -152,3 +152,17 @@ export function financeError(error: unknown) {
   }
   return error instanceof Error ? error.message : t`Something went wrong. Try again.`;
 }
+
+/** COMP-5: the accounting journal export. The preview is JSON; the CSV is a download. */
+export type JournalPreview = {
+  line_count: number; totals: Record<string, { debit: string; credit: string }>;
+  preview: { date: string; account: string; debit: string; credit: string; memo: string; reference: string; currency: string }[];
+};
+export const journalPath = (id: number, from: string, to: string, currency: string, output: "preview" | "csv") => {
+  const params = new URLSearchParams({ date_from: from, date_to: to, output });
+  if (currency.trim()) params.set("currency", currency.trim());
+  return `${space(id)}/finance/accounting-export?${params}`;
+};
+export const accountingKeys = {
+  preview: (id: number, from: string, to: string, currency: string) => ["finance-accounting", id, from, to, currency] as const,
+};

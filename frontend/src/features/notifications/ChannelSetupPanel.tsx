@@ -27,7 +27,7 @@ export function ChannelSetupPanel({ makerspaceId, enabledModules }: { makerspace
   const channels = useChannels(makerspaceId);
   const [open, setOpen] = useState<string | null>(null);
   if (channels.isLoading) return <LogoLoader label={t`Loading channels…`} size={48} className="min-h-16 py-3" />;
-  if (channels.error) return <ErrorBlock error={new Error(t`Couldn't load channel settings (${channels.error.message}).`)}
+  if (channels.error) return <ErrorBlock error={isRetryable(channels.error) ? (new Error(t`Couldn't load channel settings (${channels.error.message}).`)) : channels.error}
     onRetry={isRetryable(channels.error) ? () => { void channels.refetch(); } : undefined} />;
   const rows = new Map((channels.data?.results ?? []).map(row => [row.channel, row]));
   return <ul className="grid min-w-0 gap-3 py-4" aria-label={t`Notification channels`}>

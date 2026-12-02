@@ -73,7 +73,8 @@ describe("DonatePage", () => {
   it("explains a refused bootstrap (404) with its message and no Retry", async () => {
     space.error = new StructuredApiError(404, { code: "not_found", detail: "No such makerspace." });
     show();
-    expect(await screen.findByText("No such makerspace.")).toBeVisible();
+    // Decision 1103 (F-12): a 404 `not_found` is the concealed-missing sentence (lib/api/errors.ts:67), not the raw detail.
+    expect(await screen.findByText("This item doesn't exist or you can't access it.")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     expect(screen.queryByRole("form", { name: "Give to this space" })).toBeNull();
     expect(screen.queryByText(/isn't taking donations/)).toBeNull();

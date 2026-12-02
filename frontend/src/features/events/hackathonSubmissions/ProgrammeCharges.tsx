@@ -32,11 +32,11 @@ export function ProgrammeCharges({ scope, isLeader }: { scope: SubmissionScope; 
     <h3 className="font-semibold">{t`Fees`}</h3>
     <p className="text-sm text-muted">{t`Your project stays a draft until these are paid or waived. You can also pay at the desk.`}</p>
     <ul className="grid gap-3">
-      {row('Entry fee', data.entry_fee, data.entry_fee.payment_id
+      {row(t`Entry fee`, data.entry_fee, data.entry_fee.payment_id
         ? <button type="button" className="desk-button min-h-11 justify-self-start" disabled={pay.isPending} onClick={() => pay.mutate(data.entry_fee.payment_id!)}>{t`Pay entry fee online`}</button>
         : isLeader ? <button type="button" className="desk-button min-h-11 justify-self-start" disabled={raise.isPending} onClick={() => raise.mutate()}>{t`Request the entry fee`}</button>
           : <span className="text-sm">{t`Your team leader pays the entry fee.`}</span>)}
-      {row('Team registration (paid once by the leader)', data.team_charge, data.team_charge.payment_id && isLeader
+      {row(t`Team registration (paid once by the leader)`, data.team_charge, data.team_charge.payment_id && isLeader
         ? <button type="button" className="desk-button min-h-11 justify-self-start" disabled={pay.isPending} onClick={() => pay.mutate(data.team_charge.payment_id!)}>{t`Pay team registration online`}</button>
         : <span className="text-sm">{t`The team is charged once it is confirmed.`}</span>)}
     </ul>

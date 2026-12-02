@@ -1,4 +1,4 @@
-import { formatLocale } from "../../lib/format";
+import { formatDateTime } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import { AppShell } from "../../components/shell";
 import { CalendarDays } from "lucide-react";
@@ -100,7 +100,7 @@ export function MemberEventTicketPage() {
           enabled={current.status === "registered" && canDownload && Boolean(space?.features?.includes("events.ticket_designs"))}
           fallback={<TicketCard organisation={spaceName} title={current.event.title}
           fields={[
-            { label: t`When`, value: <time dateTime={current.event.starts_at}>{new Date(current.event.starts_at).toLocaleString(formatLocale())}</time> },
+            { label: t`When`, value: <time dateTime={current.event.starts_at}>{formatDateTime(current.event.starts_at, { dateStyle: "medium", timeStyle: "short", timeZone: current.event.timezone_name || undefined })}</time> },
             ...(current.event.location || current.map_url ? [{ label: t`Where`, value: <span className="grid gap-1">
               {current.event.location ? <span>{current.event.location}</span> : null}
               {current.map_url ? <a className="text-brand-ink underline" href={current.map_url} target="_blank" rel="noopener noreferrer">{t`Open the map`}<span className="sr-only"> {t` (opens in a new tab)`}</span></a> : null}
@@ -116,7 +116,8 @@ export function MemberEventTicketPage() {
           {confirmed(current.status) && ["published", "completed"].includes(current.event.status) ? <a className="desk-button flex-1" href={googleCalendarUrl(current.event)} target="_blank" rel="noopener noreferrer">{t`Add to Google Calendar`}</a> : null}
           <button className="desk-button flex-1" type="button" disabled={calendar.isPending} onClick={() => calendar.mutate()}>{t`Download registration calendar`}</button>
         </div>
-        {makerspaceId ? <TicketManageActions makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={current.registration_id} status={current.status} event={current.event} /> : null}
+        {makerspaceId ? <TicketManageActions makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={current.registration_id} status={current.status} event={current.event}
+          currentTicketTypeId={current.ticket_type_id ?? null} /> : null}
         {/* Decision 214: a confirmed registrant's own event equipment; hidden unless the space lends for events. */}
         {confirmed(current.status) && makerspaceId && memberEventEquipmentEnabled(space) ? <MemberEventEquipment makerspaceId={makerspaceId} registrationId={current.registration_id}
           requestHref={tenantPath("inventory")} historyHref={tenantPath("member/loans/history")} /> : null}
@@ -132,6 +133,6 @@ export function MemberEventTicketPage() {
         {download.error ? <ErrorText message={download.error.message} /> : null}
       </> : null}
     </div>}
-    primary={canDownload ? { label: t`Download ticket PNG`, pending: download.isPending, pendingLabel: "Preparing ticket...", onClick: () => download.mutate() } : allEvents}
+    primary={canDownload ? { label: t`Download ticket PNG`, pending: download.isPending, pendingLabel: t`Preparing ticket…`, onClick: () => download.mutate() } : allEvents}
     escape={canDownload ? allEvents : undefined} /></AppShell>;
 }

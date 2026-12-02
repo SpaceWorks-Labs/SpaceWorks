@@ -34,7 +34,7 @@ describe("personal preferences", () => {
       expect(memberRequest).toHaveBeenLastCalledWith("/notifications/preferences/7", {
         method: "PATCH", body: JSON.stringify({ feature: "hardware_requests", channel: "email", enabled: false }),
       });
-      expect(screen.getByText(/Safety emails stay enabled: Return reminder/)).toBeVisible();
+      expect(screen.getByText("Safety emails stay enabled: Return reminder", { exact: true })).toBeVisible();
     } finally { cleanup(); }
   });
 

@@ -41,5 +41,5 @@ export const setOpenToAll = (machineId: number, open: boolean) =>
 
 export type MyGrant = { id: number; machine_id: number | null; machine_name: string | null; machine_type_name: string | null;
   granted_at: string; expires_at: string | null; status: "live" | "expired" };
-export type MyMachineAccess = { grants: MyGrant[]; open_machines: { id: number; name: string }[] };
+export type MyMachineAccess = { grants: MyGrant[]; open_machines: { id: number; name: string }[]; tagged_out_machines?: { machine_id: number; since: string }[] };
 export const getMyAccess = (space: number) => memberRequest<MyMachineAccess>(`/member/makerspaces/${space}/machine-access`);

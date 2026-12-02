@@ -1,4 +1,4 @@
-/** Inventory journey (0.12.0): who may borrow or return at the standalone self-checkout page. */
+/** Inventory journey (1.0.0): who may borrow or return at the standalone self-checkout page. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
@@ -29,7 +29,8 @@ beforeEach(() => {
 it("asks a signed-out visitor to sign in before any photo, where member accounts are on", async () => {
   show();
   expect(await screen.findByText("Sign in to your account at Lab to borrow or return a tool here.")).toBeVisible();
-  expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/member");
+  // UIUX-AUDIT-1.0.0 (UX-A): sign-in brings the visitor back to checkout.
+  expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/member?next=%2Fcheckout");
   expect(screen.queryByText("issue photo")).toBeNull();
 });
 

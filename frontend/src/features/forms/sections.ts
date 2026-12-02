@@ -19,20 +19,22 @@ export function formItems(schema: FormSchemaV2, visible: Question[]): FormItem[]
   for (const section of schema.sections ?? []) anchored.set(section.before, [...anchored.get(section.before) ?? [], section]);
   const shown = new Set(visible.map(question => question.id));
   const items: FormItem[] = [];
-  let pending: FormSection | null = null;
+  let pending: FormSection[] = [];
   for (const question of schema.questions) {
-    const headings = anchored.get(question.id) ?? [];
-    // Two headings above one question: only the last one introduces it.
-    if (headings.length) pending = headings[headings.length - 1];
+    // Two headings above one question: only the last one introduces it. Descriptions and images all stay.
+    for (const block of anchored.get(question.id) ?? []) pending = [...(block.kind ?? "heading") === "heading" ? pending.filter(item => item.kind && item.kind !== "heading") : pending, block];
     if (!shown.has(question.id)) continue;
-    if (pending) { items.push({ kind: "section", section: pending }); pending = null; }
+    for (const section of pending) items.push({ kind: "section", section });
+    pending = [];
     items.push({ kind: "question", question });
   }
   return items;
 }
 
-export function newSection(before: string, heading: string): FormSection {
-  return { id: `s-${crypto.randomUUID()}`, before, heading };
+export function newSection(before: string, heading: string, kind: FormSection["kind"] = "heading"): FormSection {
+  const base = { id: `s-${crypto.randomUUID()}`, before, heading };
+  if (kind === "description") return { ...base, heading: "", kind, body: heading };
+  return kind === "image" ? { ...base, heading: "", kind, image_url: "https://", alt: heading } : base;
 }
 
 /** The first question with no heading of its own yet (else the first question) for a new heading. */

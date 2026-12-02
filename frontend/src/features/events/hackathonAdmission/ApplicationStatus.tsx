@@ -5,7 +5,8 @@ import { Clock, Users } from 'lucide-react'
 import { useParams } from 'react-router-dom'
 import { useChargesOn } from '../../../lib/charges'
 import { DetailLayout } from '../../../components/layouts'
-import { Card, ErrorText, StatusBadge } from '../../../components/ui'
+import { ActionControl, Card, ErrorText, StatusBadge } from '../../../components/ui'
+import { formatMoney } from '../../../lib/money'
 import { readMember } from './transport'
 import { AnswerDateReview } from './AnswerDateReview'
 import { HostConsentRepair } from './HostConsentRepair'
@@ -39,12 +40,15 @@ export function ApplicationStatus({ application, pending, error, onAction, onRep
       {application.rsvp_accepted_at && offered ? <p className="flex items-center gap-2 text-sm text-ink"><Users aria-hidden="true" className="size-5" />{t`Your reply is saved. Your whole team must accept before confirmation.`}</p> : null}
       {offered ? <div className="flex flex-wrap gap-3">
         <button className="desk-button-primary" type="button" disabled={pending || Boolean(application.rsvp_accepted_at)} onClick={() => onAction('accept')}>{t`Accept offer`}</button>
-        <button className="desk-button" type="button" disabled={pending} onClick={() => onAction('decline')}>{t`Decline offer`}</button>
+        <ActionControl action={{ label: t`Decline offer`, disabled: pending,
+          confirm: { title: t`Decline your place?`, message: t`Your place goes to someone else. This cannot be undone; you would need to apply again.`, confirmLabel: t`Decline offer` },
+          onClick: () => onAction('decline') }} />
         <button className="desk-button" type="button" disabled={pending} onClick={() => onAction('waitlist')}>{t`Choose waitlist`}</button>
       </div> : null}
-      {application.allowed_actions.includes('withdraw') ? <button className="desk-button-danger-outline justify-self-start" type="button" disabled={pending}
-        onClick={() => onAction('withdraw')}>{t`Withdraw application`}</button> : null}
-      {showPrice && application.admission.quote ? <p className="text-sm text-ink">{t`Ticket quote: ${application.admission.quote.currency} ${application.admission.quote.amount}. Charges are recorded when your place is confirmed.`}</p> : null}
+      {application.allowed_actions.includes('withdraw') ? <span className="justify-self-start"><ActionControl action={{ label: t`Withdraw application`, tone: 'danger', disabled: pending,
+        confirm: { title: t`Withdraw your application?`, message: t`The organisers stop reviewing it and any place offered to you is released. This cannot be undone.`, confirmLabel: t`Withdraw application` },
+        onClick: () => onAction('withdraw') }} /></span> : null}
+      {showPrice && application.admission.quote ? <p className="text-sm text-ink">{t`Ticket quote: ${formatMoney(application.admission.quote.amount, application.admission.quote.currency)}. Charges are recorded when your place is confirmed.`}</p> : null}
       {application.save_intent ? <p role="status" className="text-sm text-muted">{t`Saved details: ${intent.data?.state ?? application.save_intent.state}.`}{['conflict', 'failed'].includes(intent.data?.state ?? '') ? t` Your application succeeded. Review your Saved details to resolve the separate save.` : ''}</p> : null}
       {intent.error ? <ErrorText message={t`Your application succeeded. Saved-detail status is temporarily unavailable.`} /> : null}
     </div>} />

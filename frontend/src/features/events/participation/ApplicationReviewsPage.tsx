@@ -7,6 +7,7 @@ import { useParams } from "react-router-dom";
 import { Card, ErrorText, StatusBadge } from "../../../components/ui";
 import { PageHelp } from "../../help/PageHelp";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { commandErrorText } from "../programmeCommandErrors";
 
 type Criterion = { key: string; label: string; guidance?: string };
 type ReviewStage = { id: number; event_id: number; event_title?: string; name: string; position: number; blind: boolean;
@@ -32,8 +33,8 @@ export function ApplicationReviewsPage() {
     </div>
     {stages.isLoading ? <LogoLoader label={t`Loading review stages…`} size={48} className="min-h-16 py-3" /> : null}
     {/* Decision 588: Retry only for an outage; a refusal keeps its explanation and gets the way back instead. */}
-    {stages.error ? isRetryable(stages.error) ? <ErrorText message={stages.error.message} onRetry={() => { void stages.refetch(); }} />
-      : <div className="grid gap-3"><ErrorText message={stages.error.message} />
+    {stages.error ? isRetryable(stages.error) ? <ErrorText message={commandErrorText(stages.error)} onRetry={() => { void stages.refetch(); }} />
+      : <div className="grid gap-3"><ErrorText message={commandErrorText(stages.error)} />
         <a className="desk-button justify-self-start" href={slug ? `/m/${encodeURIComponent(slug)}/member` : "/member"}>{t`Back to your account`}</a></div> : null}
     {stages.data?.length === 0 ? <p className="text-muted">{t`You have no open review stages.`}</p> : null}
     {current ? <StageWorkspace stage={current} onBack={() => setCurrent(null)} /> : <ul className="grid gap-2">
@@ -44,6 +45,8 @@ export function ApplicationReviewsPage() {
       </div></Card></li>)}</ul>}
   </div>;
 }
+
+const stateLabel = (state: string) => state === "assigned" ? t`To review` : state === "submitted" ? t`Reviewed` : state === "recused" ? t`Conflict declared` : state;
 
 function StageWorkspace({ stage, onBack }: { stage: ReviewStage; onBack: () => void }) {
   const base = `/admin/events/${stage.event_id}/application-stages/${stage.id}/my-reviews/`;
@@ -60,10 +63,10 @@ function StageWorkspace({ stage, onBack }: { stage: ReviewStage; onBack: () => v
     <h2 className="text-lg font-semibold text-ink">{stage.name}</h2>
     {stage.guidance ? <p className="text-sm text-muted">{stage.guidance}</p> : null}
     {stage.blind ? <p className="text-sm text-muted">{t`Blind review: names and identifying answers are hidden. Do not try to identify applicants.`}</p> : null}
-    {work.error || submit.error ? <ErrorText message={(work.error ?? submit.error)!.message} /> : null}
+    {work.error || submit.error ? <ErrorText message={commandErrorText(work.error ?? submit.error)} /> : null}
     {work.data?.assignments.map(row => <Card key={row.id}><div className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold text-ink">{row.application.alias}</p>
-        <StatusBadge status={row.state} label={row.state} /></div>
+        <StatusBadge status={row.state} label={stateLabel(row.state)} /></div>
       <dl className="grid gap-2">{row.application.answers.map(answer => <div key={answer.id}>
         <dt className="text-sm font-semibold text-ink">{answer.label}</dt>
         <dd className="text-sm text-ink">{typeof answer.value === "string" ? answer.value : JSON.stringify(answer.value)}</dd></div>)}</dl>

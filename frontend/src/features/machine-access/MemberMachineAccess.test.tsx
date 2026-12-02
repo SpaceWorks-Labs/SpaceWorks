@@ -44,3 +44,16 @@ describe("my machine access", () => {
     expect(screen.queryByText(/You have not been given access/)).toBeNull();
   });
 });
+
+describe("tag-out notice on my machines (decision 977)", () => {
+  it("shows Locked out under a machine held out for safety, for a grant and for an open machine", async () => {
+    vi.mocked(memberRequest).mockResolvedValue({
+      grants: [{ id: 2, machine_id: 9, machine_name: "Mill 1", machine_type_name: null, granted_at: "2026-11-01T00:00:00Z", expires_at: null, status: "live" }],
+      open_machines: [{ id: 4, name: "Bench saw" }, { id: 5, name: "Lathe" }],
+      tagged_out_machines: [{ machine_id: 9, since: "2026-11-20T10:00:00Z" }, { machine_id: 4, since: "2026-11-20T11:00:00Z" }],
+    });
+    show();
+    await screen.findByText("Mill 1");
+    expect(screen.getAllByText("Locked out")).toHaveLength(2);
+  });
+});

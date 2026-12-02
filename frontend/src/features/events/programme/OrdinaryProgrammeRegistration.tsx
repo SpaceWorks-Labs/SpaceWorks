@@ -13,11 +13,13 @@ import { memberFormInput } from '../../forms'
 import { prefillDetails } from '../../accountSavedDetails/api'
 import { SaveIntentNotice } from '../../accountSavedDetails/RegistrationSavedDetails'
 import { registrationStatusLabel } from '../../members/registrationLabels'
+import { tenantPath, useOptionalTenant } from '../../../lib/tenant'
 
 export function OrdinaryProgrammeRegistration({ context, accountId }: { context: ProgrammeContext; accountId: number }) {
   const [value, setValue] = useState<FormValue>({ answers: {}, derivations: {}, save_choices: {}, saved_detail_versions: {} })
   const [selection, setSelection] = useState<AdmissionSelection>({ host_waiver_accepted: false })
   const operation = useRef(crypto.randomUUID())
+  const mode = useOptionalTenant()?.mode ?? 'central'
   const schema = context.registration_form
   const prefill = useQuery({ queryKey: ['ordinary-event-prefill', accountId, context.makerspace.id, context.event.id,
     !Array.isArray(schema) && schema?.revision, context.event.event_date_revision], retry: false, gcTime: 0,
@@ -37,7 +39,7 @@ export function OrdinaryProgrammeRegistration({ context, accountId }: { context:
   } })
   if (registration.data) return <div className="grid gap-4"><p role="status">{t`Registration received: ${registrationStatusLabel(registration.data.status)}.`}</p>
     {registration.data.save_intent ? <SaveIntentNotice actorId={accountId} operationId={registration.data.save_intent.operation_id} /> : null}
-    <a className="desk-button" href={`/m/${context.makerspace.slug}/member/events/history`}>{t`Tickets and certificates`}</a>
+    <a className="desk-button" href={tenantPath(mode, context.makerspace.slug, 'member/events/history')}>{t`Tickets and certificates`}</a>
   </div>
   const errors = registration.error instanceof StructuredApiError ? registration.error.body.fields as Record<string, unknown> : {}
   return <FormPageLayout header={{ title: t`Register for this event`, subtitle: t`Review what you share and what you save privately.` }} state={{ status: 'ready' }}

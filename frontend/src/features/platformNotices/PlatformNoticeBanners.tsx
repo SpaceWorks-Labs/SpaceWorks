@@ -4,10 +4,10 @@ import { X } from "lucide-react";
 import { Icon } from "../../components/ui";
 import { toneSurfaceClasses } from "../../components/ui/tones";
 import type { Tone } from "../../components/ui";
-import { READ_ONLY_LEAD, spaceNotice, useDismissedAnnouncements, type NoticeAnnouncement, type PlatformNotices } from "./platformNoticesApi";
+import { spaceNotice, useDismissedAnnouncements, type NoticeAnnouncement, type PlatformNotices } from "./platformNoticesApi";
 
 const TONES: Record<NoticeAnnouncement["severity"], Tone> = { info: "info", maintenance: "warn", policy: "info", warning: "warn" };
-const LEADS: Record<NoticeAnnouncement["severity"], string> = { info: "Announcement", maintenance: "Planned maintenance", policy: "Policy change", warning: "Important" };
+const LEADS = (): Record<NoticeAnnouncement["severity"], string> => ({ info: t`Announcement`, maintenance: t`Planned maintenance`, policy: t`Policy change`, warning: t`Important` });
 
 function Banner({ tone, children, onDismiss, dismissLabel }: { tone: Tone; children: ReactNode; onDismiss?: () => void; dismissLabel?: string }) {
   return <div role="status" className={`flex min-w-0 items-start gap-3 rounded-xl border p-4 ${toneSurfaceClasses[tone]}`}>
@@ -53,10 +53,10 @@ export function PlatformNoticeBanners({ data, space, surface = "staff" }: {
   if (!announcements.length && readOnly?.state !== "read_only") return null;
   return <div className="mb-4 grid gap-3" aria-label={t`Platform notices`} role="region">
     {readOnly?.state === "read_only" ? <Banner tone="warn">
-      <p><strong>{READ_ONLY_LEAD}</strong>{readOnly.reason ? <> {readOnly.reason}</> : null}</p>
+      <p><strong>{t`This space is read-only: you can view and export, but nothing new can be created.`}</strong>{readOnly.reason ? <> {readOnly.reason}</> : null}</p>
     </Banner> : null}
     {announcements.map(row => <Banner key={row.id} tone={TONES[row.severity] ?? "info"} onDismiss={() => dismiss(row.id)} dismissLabel={`Dismiss announcement: ${row.title}`}>
-      <p><span className="sr-only">{LEADS[row.severity] ?? t`Announcement`}: </span><strong>{row.title}</strong></p>
+      <p><span className="sr-only">{LEADS()[row.severity] ?? t`Announcement`}: </span><strong>{row.title}</strong></p>
       <p className="mt-1 whitespace-pre-line">{row.body}</p>
     </Banner>)}
   </div>;

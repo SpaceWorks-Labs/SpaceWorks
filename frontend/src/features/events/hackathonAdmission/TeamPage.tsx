@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useState } from 'react'
 import { DetailLayout } from '../../../components/layouts'
-import { ErrorText, StatusBadge } from '../../../components/ui'
+import { ActionControl, ErrorText, StatusBadge } from '../../../components/ui'
 import { AdmissionArtwork } from './AdmissionArtwork'
 import { TeamComments } from './TeamComments'
 import { TeamEditor } from './TeamEditor'
@@ -42,7 +42,9 @@ export function TeamPage({ context, accountId, inviteUrl }: { context: Programme
             onClick={() => send('lock/')}>{team.team_mode === 'team_together' ? t`Seal and submit team application` : t`Lock roster`}</button> : null}
           {team.allowed_actions.includes('leave') ? <LeaveTeamButton team={team} pending={action.isPending}
             onLeave={cancel => send('leave/', cancel ? { cancel_registration: true } : {})} /> : null}
-          {team.allowed_actions.includes('cancel') ? <button className="desk-button-danger-outline" type="button" disabled={action.isPending} onClick={() => send('cancel/', { reason_code: 'team_disbanded' })}>{t`Disband team`}</button> : null}
+          {team.allowed_actions.includes('cancel') ? <ActionControl action={{ label: t`Disband team`, tone: 'danger', disabled: action.isPending,
+            confirm: { title: t`Disband this team?`, message: t`Every member leaves the team and its application ends. This cannot be undone; members can form or join another team.`, confirmLabel: t`Disband team` },
+            onClick: () => send('cancel/', { reason_code: 'team_disbanded' }) }} /> : null}
         </div>
         {invite ? <label className="grid gap-1 text-sm text-ink">{t`Private invitation link`}<input readOnly className="desk-input" value={invite} onFocus={e => e.target.select()} /></label> : null}
         {team.join_requests.length ? <section aria-label={t`Join requests`} className="grid gap-2"><h2 className="title-section">{t`Join requests`}</h2>{team.join_requests.map(request =>

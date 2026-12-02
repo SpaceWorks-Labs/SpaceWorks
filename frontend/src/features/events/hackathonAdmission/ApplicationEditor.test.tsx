@@ -1,4 +1,4 @@
-import { fireEvent, render as rtlRender, screen } from '@testing-library/react'
+import { fireEvent, render as rtlRender, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -91,11 +91,16 @@ describe('closed application action contracts', () => {
     'sends the strict RSVP input when the owner clicks %s', (label, decision) => {
       offered()
       fireEvent.click(screen.getByRole('button', { name: label }))
+      // Decision 1121: declining gives the place away, so it confirms first.
+      if (decision === 'decline') fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Decline offer' }))
       expect(admissionFlow.mutate).toHaveBeenCalledWith({ route: 'application_rsvp', body: { expected_version: 7, decision } })
     })
   it('keeps withdrawal on its dedicated command and reason', () => {
     offered()
     fireEvent.click(screen.getByRole('button', { name: 'Withdraw application' }))
+    // Decision 1121: a withdrawal cannot be undone, so it confirms first and sends nothing before that.
+    expect(admissionFlow.mutate).not.toHaveBeenCalledWith(expect.objectContaining({ route: 'application_withdraw' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Withdraw application' }))
     expect(admissionFlow.mutate).toHaveBeenCalledWith({ route: 'application_withdraw',
       body: { expected_version: 7, reason_code: 'participant_withdrew' } })
   })

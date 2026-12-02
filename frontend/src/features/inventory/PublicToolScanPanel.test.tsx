@@ -13,7 +13,9 @@ const { publicToolCheckout, publicToolReturn, requestPublicEvidenceUpload, uploa
   publicToolCheckout: vi.fn(), publicToolReturn: vi.fn(),
   requestPublicEvidenceUpload: vi.fn(), uploadPublicEvidenceFile: vi.fn(),
 }));
-vi.mock("./api", async () => ({ ...(await vi.importActual<typeof import("./api")>("./api")), publicToolCheckout, publicToolReturn }));
+// The kit preview (UIUX-AUDIT-1.0.0): a plain tool has no components to count.
+vi.mock("./api", async () => ({ ...(await vi.importActual<typeof import("./api")>("./api")), publicToolCheckout, publicToolReturn,
+  publicToolChecklist: vi.fn(async () => ({ components: [] })) }));
 vi.mock("./selfCheckoutApi", async () => ({ ...(await vi.importActual<typeof import("./selfCheckoutApi")>("./selfCheckoutApi")),
   requestPublicEvidenceUpload, uploadPublicEvidenceFile }));
 vi.mock("../../components/ui/QrScanner", () => ({
@@ -62,7 +64,8 @@ it("keeps an uploaded photo across a mode switch and checks out after a scan", a
   expect(screen.getByText("Tool scanned")).toBeVisible();
 
   const checkout = screen.getByRole("button", { name: "Check out" });
-  expect(checkout).toBeEnabled();
+  // The kit preview answers first (a plain tool has nothing to count).
+  await waitFor(() => expect(checkout).toBeEnabled());
   fireEvent.click(checkout);
   await waitFor(() => expect(publicToolCheckout).toHaveBeenCalledWith("lab", { payload: "tool-qr", evidence_id: 41 }));
 });
@@ -92,6 +95,7 @@ it("names a finished checkout in words rather than a raw status", async () => {
   await screen.findByText("Photo uploaded");
   fireEvent.click(screen.getByRole("button", { name: "Scan QR with camera" }));
   fireEvent.click(screen.getByRole("button", { name: "Fake scan" }));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Check out" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Check out" }));
   expect(await screen.findByRole("heading", { name: "Checked out: Drill" })).toBeVisible();
 });

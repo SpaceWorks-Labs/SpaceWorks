@@ -16,7 +16,7 @@ function maxQuantity(product: Product): number {
 
 /** Cart state for the public inventory page: a product-id keyed map plus its two mutators. */
 export function useInventoryCart() {
-  // A visitor back from "Sign in to borrow" gets the cart they left with (0.12.0 row 29). The
+  // A visitor back from "Sign in to borrow" gets the cart they left with (1.0.0 row 29). The
   // stash is read without side effects (StrictMode runs initialisers twice) and dropped after mount.
   const [cart, setCart] = useState<Record<number, RequestCartItem>>(() => readStashedCart());
   useEffect(() => { clearStashedCart(); }, []);

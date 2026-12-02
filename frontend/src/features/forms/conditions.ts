@@ -37,6 +37,11 @@ function normalizeEarlier(question: Question, value: unknown): unknown {
   }
   return value;
 }
+/** Greater/less comparisons hold only between two numbers or two ISO date/time strings (they sort as text). */
+function ordered(actual: unknown, expected: unknown, test: (a: number | string, b: number | string) => boolean): boolean {
+  const both = (typeof actual === "number" && typeof expected === "number") || (typeof actual === "string" && typeof expected === "string");
+  return both && test(actual as number | string, expected as number | string);
+}
 export function conditionMatches(condition: Condition, answers: Answers, depth = 1): boolean {
   if (depth > 3) return false;
   if ("all" in condition) return condition.all.length > 0 && condition.all.every(item => conditionMatches(item, answers, depth + 1));
@@ -48,6 +53,10 @@ export function conditionMatches(condition: Condition, answers: Answers, depth =
     case "eq": return actual === condition.value;
     case "ne": return actual !== condition.value;
     case "in": return Array.isArray(condition.value) && condition.value.includes(actual);
+    case "gt": return ordered(actual, condition.value, (a, b) => a > b);
+    case "gte": return ordered(actual, condition.value, (a, b) => a >= b);
+    case "lt": return ordered(actual, condition.value, (a, b) => a < b);
+    case "lte": return ordered(actual, condition.value, (a, b) => a <= b);
     case "contains": return Array.isArray(actual) ? actual.includes(condition.value) : typeof actual === "string" && typeof condition.value === "string" && actual.includes(condition.value);
   }
 }

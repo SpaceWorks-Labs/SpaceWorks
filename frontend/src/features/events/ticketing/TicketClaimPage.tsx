@@ -55,6 +55,6 @@ export function TicketClaimPage({ kind }: { kind: "claim" | "transfer" }) {
     </div>}
     primary={done ? { label: t`View my ticket`, href: tenantPath(`member/events/${done.registration_id}/ticket`) }
       : { label: accept.isPending ? t`Working…` : copy.verb, onClick: () => accept.mutate(),
-        disabled: !data || !data.email_matches || accept.isPending, disabledReason: "Sign in with the address the ticket was sent to." }}
+        disabled: !data || !data.email_matches || accept.isPending, disabledReason: t`Sign in with the address the ticket was sent to.` }}
     escape={{ label: t`All events`, href: tenantPath("events") }} />;
 }

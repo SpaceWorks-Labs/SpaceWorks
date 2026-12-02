@@ -1,3 +1,4 @@
+import { QueryErrors } from "../../components/ui/QueryErrors";
 import { plural, t } from "@lingui/core/macro";
 import { useInRouterContext, useSearchParams } from "react-router-dom";
 import { useState } from "react";
@@ -80,8 +81,8 @@ function DeliveryLogContent({ makerspaceId, search, dialogs }: { makerspaceId: n
     <option value="">{t`Email to my account`}</option>{destinations.data?.filter(row => row.is_active).map(row => <option key={row.id} value={row.id}>{row.label} ({words(row.channel)})</option>)}
   </select></label>;
   const destinationState = <>{destinations.isLoading ? <LogoLoader size={48} className="min-h-11 py-3 max-w-48" /> : null}
-    {destinations.error ? <ErrorBlock error={new Error(t`Couldn't load delivery destinations. Try again.`)} onRetry={isRetryable(destinations.error) ? () => { void destinations.refetch(); } : undefined} /> : null}</>;
-  return <ListLayout header={{ title: t`Delivery log`, subtitle: t`Every email and alert this space sent, and whether it arrived.`,
+    {destinations.error ? <ErrorBlock error={isRetryable(destinations.error) ? (new Error(t`Couldn't load delivery destinations. Try again.`)) : destinations.error} onRetry={isRetryable(destinations.error) ? () => { void destinations.refetch(); } : undefined} /> : null}</>;
+  return <><QueryErrors queries={[destinations]} />{<ListLayout header={{ title: t`Delivery log`, subtitle: t`Every email and alert this space sent, and whether it arrived.`,
       primary: suppressed ? { label: t`Suppress an address`, onClick: () => setSuppressOpen(true) } : {
         label: t`Send test`, pending: test.isPending, onClick: () => dialogs ? setTestOpen(true) : test.mutate() } }}
     callout={!suppressed && !logs.isLoading && !logs.error && failed > 0 ? { size: "banner", tone: "danger",
@@ -91,7 +92,7 @@ function DeliveryLogContent({ makerspaceId, search, dialogs }: { makerspaceId: n
       { key: "suppression", label: t`Suppressed addresses`, href: viewHref("suppression") }]}
     activeTab={suppressed ? "suppression" : "deliveries"}
     state={{ status: suppressed ? "ready" : logs.isLoading ? "loading" : logs.error ? "error" : "ready",
-      error: t`Couldn't load deliveries. Try again.`, onRetry: isRetryable(logs.error) ? () => { void logs.refetch(); } : undefined }}
+      error: isRetryable(logs.error) ? (t`Couldn't load deliveries. Try again.`) : (logs.error instanceof Error ? logs.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(logs.error) ? () => { void logs.refetch(); } : undefined }}
     isEmpty={!suppressed && logs.data?.results.length === 0}
     empty={{ message: t`Nothing sent yet. Send a test to check your setup.` }}
     filtered={Object.values(filters).some(Boolean)} filteredEmpty={{ message: t`No deliveries match. Try another filter.`,
@@ -129,5 +130,5 @@ function DeliveryLogContent({ makerspaceId, search, dialogs }: { makerspaceId: n
         <div className="flex flex-wrap justify-end gap-3"><button className="desk-button" type="button" disabled={test.isPending} onClick={() => setTestOpen(false)}>{t`Cancel`}</button>
           <button className="desk-button-primary" disabled={test.isPending}>{test.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send test`}</button></div>
       </form>
-    </Modal></>} />;
+    </Modal></>} />}</>;
 }

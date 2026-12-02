@@ -14,12 +14,14 @@ export type SupervisedSession = {
   participants: SupervisedParticipant[]; uses: SupervisedUse[];
 };
 export type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] };
-/** `member/supervised-sessions/{id}/people`: people checked in or registered for the session's event (0.12.0). */
+/** `member/supervised-sessions/{id}/people`: people checked in or registered for the session's event (1.0.0). */
 export type SupervisedPerson = { id: number; display_name: string };
-/** `member/makerspaces/{id}/machines`: the public machine projection plus `id`, for active members (0.12.0). */
+/** `member/makerspaces/{id}/machines`: the public machine projection plus `id`, for active members (1.0.0). */
 export type MemberMachine = {
   id: number; name: string; machine_type: { name: string; icon: string }; image_url: string | null;
   status: "idle" | "running" | "reserved" | "maintenance" | "offline"; usage_hours: string;
+  /** `safety.tagout`: true while a safety tag-out holds the machine. */
+  tagged_out?: boolean; tagged_out_since?: string | null;
 };
 export type SessionFilter = "open" | "closed";
 
@@ -36,6 +38,7 @@ const CODES: Record<string, string> = {
   supervised_session_closed: t`This supervised session has closed.`,
   machine_unavailable: t`This machine is down or under maintenance, so it can't be supervised now.`,
   machine_in_use: t`Someone is using this machine, or a supervised session is already open on it.`,
+  machine_tagged_out: t`This machine is tagged out for safety and cannot be used until staff release it.`,
   machine_locked_out: t`Overdue safety maintenance blocks this machine until it is done.`,
   not_supervised: t`Add this person to the session before recording their use.`,
   use_already_open: t`This person already has a use in progress.`,

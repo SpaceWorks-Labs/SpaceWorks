@@ -1,0 +1,85 @@
+import { t } from "@lingui/core/macro";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { ErrorText, StatusPill } from "../../components/ui";
+import { isRetryable, StructuredApiError } from "../../lib/api/errors";
+import { isSurfaceOff } from "../../lib/api";
+import { formatDateTime } from "../../lib/format";
+import { guestErrorText } from "../guestPasses/api";
+import { memberFormInput } from "./conditions";
+import { FormV2Fields } from "./FormV2Fields";
+import { quizKeys, quizMemberApi, type MemberAttempt, type QuizStatus } from "./quizApi";
+import type { FormState } from "./types";
+
+const EMPTY: FormState = { answers: {}, derivations: {}, save_choices: {}, saved_detail_versions: {} };
+const tone = (status: QuizStatus) => status === "passed" ? "success" : status === "failed" ? "danger" : "warn";
+const statusText = (status: QuizStatus) => status === "passed" ? t`Passed` : status === "failed" ? t`Not passed` : t`Waiting for staff to grade`;
+
+/** What the member may know about an attempt: exactly the fields the test's "show results" setting lets the server send. */
+export function AttemptSummary({ attempt }: { attempt: MemberAttempt }) {
+  const { result } = attempt;
+  return <li className="grid gap-1 rounded-xl border border-line p-3 text-sm">
+    <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{t`Attempt ${attempt.number}`}</span>
+      <StatusPill tone={tone(attempt.status)} label={statusText(attempt.status)} /><span className="text-muted">{formatDateTime(attempt.submitted_at)}</span></div>
+    {result.points !== undefined ? <p>{t`Score`}: {result.points}/{result.max_points}{result.percent != null ? ` (${result.percent}%)` : ""}</p> : null}
+    {result.questions?.map(row => <p key={row.id} className="text-muted">{row.id}: {row.points}/{row.max_points}{row.feedback ? ` · ${row.feedback}` : ""}</p>)}
+  </li>;
+}
+
+function TestTaker({ makerspaceId, quizId, onDone }: { makerspaceId: number; quizId: number; onDone: () => void }) {
+  const client = useQueryClient();
+  const quiz = useQuery({ queryKey: quizKeys.memberOne(makerspaceId, quizId), queryFn: () => quizMemberApi.get(makerspaceId, quizId) });
+  const history = useQuery({ queryKey: quizKeys.memberAttempts(makerspaceId, quizId), queryFn: () => quizMemberApi.attempts(makerspaceId, quizId) });
+  const [state, setState] = useState<FormState>(EMPTY);
+  const submit = useMutation({
+    mutationFn: () => quizMemberApi.submit(makerspaceId, quizId, memberFormInput(quiz.data!.schema!, state).answers, quiz.data!.revision),
+    onSuccess: async () => { setState(EMPTY); await client.invalidateQueries({ queryKey: quizKeys.member(makerspaceId) }); },
+    // The test was edited while it was open (409 `quiz_changed`, decision 1133): load the new questions and start the
+    // answers again. No attempt was used, and the person is told so.
+    onError: async (error) => {
+      if (error instanceof StructuredApiError && error.code === "quiz_changed") {
+        setState(EMPTY);
+        await client.invalidateQueries({ queryKey: quizKeys.memberOne(makerspaceId, quizId) });
+      }
+    },
+  });
+  const changed = submit.error instanceof StructuredApiError && submit.error.code === "quiz_changed";
+  const left = history.data?.attempts_left;
+  const passed = history.data?.results.some(row => row.status === "passed");
+  const locked = left === 0 || passed;
+  return <section aria-label={quiz.data?.title ?? t`Test`} className="grid gap-3">
+    {quiz.data ? <><h3 className="title-section">{quiz.data.title}</h3>{quiz.data.description ? <p className="text-sm text-muted">{quiz.data.description}</p> : null}</> : null}
+    {left != null ? <p className="text-sm text-muted" role="status">{t`Attempts left`}: {left}</p> : null}
+    {locked ? <p className="text-sm" role="status">{passed ? t`You have passed this test.` : t`You have used every attempt.`}</p>
+      : quiz.data?.schema ? <form className="grid gap-4" onSubmit={e => { e.preventDefault(); submit.mutate(); }}>
+        <FormV2Fields schema={quiz.data.schema} value={state} onChange={setState} allowSavedDetails={false} showDisclosure={false} />
+        <button className="desk-button-primary min-h-11 justify-self-start" type="submit" disabled={submit.isPending}>{t`Submit answers`}</button>
+      </form> : null}
+    {changed ? <p role="alert" className="text-sm text-danger">{t`This test was edited while you were answering. The new questions are loaded. Your answers were cleared and no attempt was used, so answer again.`}</p>
+      : submit.error ? <p role="alert" className="text-sm text-danger">{guestErrorText(submit.error)}</p> : null}
+    {submit.data ? <ul aria-label={t`Your result`} className="grid gap-2"><AttemptSummary attempt={submit.data} /></ul> : null}
+    {history.data?.results.length ? <><h4 className="text-sm font-semibold">{t`Your attempts`}</h4>
+      <ul className="grid gap-2">{history.data.results.map(row => <AttemptSummary key={row.id} attempt={row} />)}</ul></> : null}
+    <button type="button" className="desk-button min-h-11 justify-self-start" onClick={onDone}>{t`Back to tests`}</button>
+  </section>;
+}
+
+/** Member Home › Tests (JOIN-B). Renders nothing while the switch is off (the server answers 404) or when there is no test. */
+export function MemberQuizzes({ makerspaceId }: { makerspaceId: number }) {
+  const [open, setOpen] = useState<number | null>(null);
+  const list = useQuery({ queryKey: quizKeys.member(makerspaceId), queryFn: () => quizMemberApi.list(makerspaceId), retry: false });
+  if (list.error && isSurfaceOff(list.error)) return null;
+  const rows = list.data?.results ?? [];
+  if (list.isSuccess && !rows.length) return null;
+  if (!list.data && !list.error) return null;
+  return <section aria-label={t`Tests`} className="grid gap-3 rounded-2xl border border-line bg-panel p-4">
+    <h2 className="title-section">{t`Tests`}</h2>
+    {list.error ? <ErrorText message={guestErrorText(list.error)} onRetry={isRetryable(list.error) ? () => { void list.refetch(); } : undefined} /> : null}
+    {open !== null ? <TestTaker makerspaceId={makerspaceId} quizId={open} onDone={() => setOpen(null)} />
+      : <ul className="grid gap-2">{rows.map(row => <li key={row.id} className="flex flex-wrap items-center gap-3">
+        <div className="min-w-0 flex-1 basis-48"><p className="font-semibold break-words">{row.title}</p>{row.description ? <p className="text-sm text-muted">{row.description}</p> : null}</div>
+        <button type="button" className="desk-button min-h-11" aria-label={t`Open ${row.title}`} onClick={() => setOpen(row.id)}>{t`Open`}</button>
+      </li>)}</ul>}
+  </section>;
+}

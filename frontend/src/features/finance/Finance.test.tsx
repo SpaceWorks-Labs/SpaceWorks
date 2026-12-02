@@ -18,7 +18,7 @@ vi.mock("zxing-wasm/writer", () => ({ setZXingModuleOverrides: vi.fn(), writeBar
 
 function wrap(node: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  // FinancePanel keeps its section in the URL path (0.12.0 row 15), so it needs a router.
+  // FinancePanel keeps its section in the URL path (1.0.0 row 15), so it needs a router.
   return render(<MemoryRouter><QueryClientProvider client={client}>{node}</QueryClientProvider></MemoryRouter>);
 }
 

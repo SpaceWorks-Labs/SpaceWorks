@@ -9,8 +9,10 @@ const ACKNOWLEDGED_FOR_MS = 10 * 60_000;
 const acknowledged = new Map<number, number>();
 
 export function superadminWarning(notice: NoticeSpace) {
-  const state = notice.state === "read_only" ? "read-only" : "paused";
-  return `You are acting as the platform superadmin in ${notice.name}, which is ${state}. Your changes are allowed and recorded in the audit log.`;
+  const name = notice.name;
+  return notice.state === "read_only"
+    ? t`You are acting as the platform superadmin in ${name}, which is read-only. Your changes are allowed and recorded in the audit log.`
+    : t`You are acting as the platform superadmin in ${name}, which is paused. Your changes are allowed and recorded in the audit log.`;
 }
 
 /** Asks once per space every ten minutes; the platform controls themselves never ask. */

@@ -20,7 +20,7 @@ import { DropInJourney } from './DropInJourney'
 import { PhotoChoice } from '../eventPresentation/PhotoChoice'
 import { EventResumePanel } from './EventResumePanel'
 import { TakeTeamInvitation } from './TakeTeamInvitation'
-import { useTenant } from '../../../lib/tenant'
+import { tenantPath, useOptionalTenant, useTenant } from '../../../lib/tenant'
 import { isRetryable } from "../../../lib/api/errors";
 
 export function EventProgrammePage() {
@@ -29,7 +29,7 @@ export function EventProgrammePage() {
   return <ProgrammeAccess slug={slug ?? tenant.slug}>{user => <MemberContent publicToken={publicToken} accountId={user.id} />}</ProgrammeAccess>
 }
 function MemberContent({ publicToken, accountId }: { publicToken: string; accountId: number }) {
-  const location = useLocation(), navigate = useNavigate()
+  const location = useLocation(), navigate = useNavigate(), mode = useOptionalTenant()?.mode ?? 'central'
   const { context, application } = useAdmission(publicToken, accountId)
   if (context.error) return <ErrorBlock error={context.error} onRetry={isRetryable(context.error) ? () => void context.refetch() : undefined} />
   if (!context.data) return <LogoLoader label={t`Loading the current event requirements…`} />
@@ -41,14 +41,14 @@ function MemberContent({ publicToken, accountId }: { publicToken: string; accoun
   if (!current.eligibility.eligible) return <p role="status">{t`This account does not currently meet the event admission requirements.`}</p>
   return <div className="grid gap-6">
     <Tabs label={t`Event programme`} tabs={choices.map(row => ({ key: row.suffix, label: row.label, href: `${base}/${row.suffix}` })).concat([
-        { key: 'history', label: t`Tickets and certificates`, href: `/m/${current.makerspace.slug}/member/events/history` },
-        ...(application?.data?.registration_id ? [{ key: 'ticket', label: t`Event ticket`, href: `/m/${current.makerspace.slug}/member/events/${application.data.registration_id}/ticket` }] : []),
+        { key: 'history', label: t`Tickets and certificates`, href: tenantPath(mode, current.makerspace.slug, 'member/events/history') },
+        ...(application?.data?.registration_id ? [{ key: 'ticket', label: t`Event ticket`, href: tenantPath(mode, current.makerspace.slug, `member/events/${application.data.registration_id}/ticket`) }] : []),
       ])}
       activeKey={active} />
     <Routes>
       <Route index element={<Navigate to="application" replace />} />
       <Route path="application" element={current.programme.kind === 'ordinary' ? <OrdinaryProgrammeRegistration context={current} accountId={accountId} /> : <HackathonApplicationPage publicToken={publicToken} accountId={accountId} Fields={ProgrammeFields}
-        onSignIn={() => navigate(`${base}/application`)} onOrdinaryRegister={() => navigate(`/m/${current.makerspace.slug}/events/${publicToken}`)} />} />
+        onSignIn={() => navigate(`${base}/application`)} onOrdinaryRegister={() => navigate(tenantPath(mode, current.makerspace.slug, `events/${publicToken}`))} />} />
       {current.programme.kind === 'hackathon' && current.programme.capabilities['events.hackathons'] ? <>
         <Route path="team" element={<TeamPage context={current} accountId={accountId} inviteUrl={(teamId, token, version) =>
           `${window.location.origin}${base}/invitation/${teamId}?version=${version}#token=${token}`} />} />

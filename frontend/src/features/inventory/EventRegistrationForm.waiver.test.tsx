@@ -7,7 +7,7 @@ import { EventRegistrationForm } from "./EventRegistrationForm";
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../lib/api", async () => ({ ...await vi.importActual("../../lib/api"), tenantPublicRequest: request, tenantMemberRequest: request }));
 // useChargesOn (#184 G5, 14992cc1) reads the tenant: a single space whose events/bookings/loans charge.
-vi.mock("../../lib/tenant", () => ({ useTenantPath: () => (path: string) => `/m/venue/${path}`,
+vi.mock("../../lib/tenant", async (importOriginal) => ({ ...await importOriginal<typeof import("../../lib/tenant")>(),
   useTenant: () => ({ mode: "single", bootstrap: { charges_tracked: { events: true, bookings: true, loans: true } } }) }));
 // The live price preview posts its own quote; these tests script the registration requests in order.
 vi.mock("../payments/PricePreview", () => ({ PricePreview: () => null }));

@@ -7,6 +7,7 @@ import { KioskReplayResolution } from "./KioskReplayResolution";
 import { useKioskReplays, useReplayDetail } from "./useKioskReplays";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+import { prefersReducedMotion } from "../../lib/motion";
 
 /** `revealKey` changing (a callout's "Review failures") opens the section and scrolls it into view. */
 export function KioskReplayRecoveryPanel({ makerspaceId, revealKey = 0 }: { makerspaceId: number; revealKey?: number }) {
@@ -24,7 +25,7 @@ function RecoveryPanel({ makerspaceId, revealKey }: { makerspaceId: number; reve
   useEffect(() => {
     if (!revealKey) return;
     setExpanded(true);
-    anchor.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    anchor.current?.scrollIntoView?.({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
   }, [revealKey]);
   const open = expanded ?? (list.isPending || list.isError || (list.data?.count ?? 0) > 0);
   return <div ref={anchor} className="scroll-mt-4"><CollapsibleSection title={t`Failed kiosk handovers · ${list.data?.count ?? "…"}`}

@@ -23,7 +23,7 @@ function displayValue(value: CustomAnswerValue) {
 
 export function CustomAnswersView({ snapshot, viewer, renderFiles }: {
   snapshot: CustomAnswerSnapshot | CustomAnswerSnapshotV2 | null | undefined;
-  viewer?: "owner" | "finance";
+  viewer?: "owner" | "finance" | "reviewer";
   renderFiles?: (answer: CustomAnswerSnapshotV2["answers"][number]) => ReactNode;
 }) {
   if (!snapshot?.answers.length) {
@@ -32,7 +32,7 @@ export function CustomAnswersView({ snapshot, viewer, renderFiles }: {
 
   return (
     <dl className="grid gap-3">
-      {snapshot.answers.filter(answer => !("sensitive" in answer && answer.sensitive) || viewer === "owner" || viewer === "finance").map((answer) => (
+      {snapshot.answers.filter(answer => !("sensitive" in answer && answer.sensitive) || viewer === "owner" || viewer === "finance" || (viewer === "reviewer" && answer.type === "file")).map((answer) => (
         <div key={answer.id} className={`rounded-lg border ${answerTone(answer.id)} p-3`}>
           <dt className="eyebrow">{answer.label}</dt>
           <dd className="mt-1 whitespace-pre-wrap break-words text-sm text-ink">{snapshot.version === 2 && answer.type === "file" && renderFiles ? renderFiles(answer as CustomAnswerSnapshotV2["answers"][number]) : snapshot.version === 2 ? displayV2(answer) : displayValue(answer.value as CustomAnswerValue)}</dd>

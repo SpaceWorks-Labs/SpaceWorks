@@ -80,7 +80,7 @@ export function PublicBookingResourcePage() {
           form: !resource ? null : session === "restoring" ? <LogoLoader label={t`Restoring your session...`} size={48} className="min-h-16 py-3" />
             : session === "anonymous" ? <MemberAuthPanel embedded context={<p className="text-sm text-muted">{t`Sign in to submit a booking.`}</p>}
               makerspaceSlug={tenantSlug} onAuthenticated={() => setSession("authenticated")} />
-            : <PublicBookingForm key={resourceToken} makerspaceSlug={tenantSlug} space={resource} showCalendar={false} />,
+            : <PublicBookingForm key={resourceToken} makerspaceSlug={tenantSlug} space={resource} showCalendar={false} timeZone={bootstrap?.makerspace.timezone} />,
           note: approval ? t`Your request stays pending until makerspace staff review it.` : t`A non-overlapping slot is confirmed immediately.`,
           mobileBar: { summary: resource?.name ?? t`Resource`, label: t`Choose a time` } }} />
     </PublicLayout>

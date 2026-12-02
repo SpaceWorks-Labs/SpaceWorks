@@ -19,7 +19,7 @@ const context = { programme: { team_mode: 'individual_then_team' }, routes: { me
   makerspace: { id: 1 }, event: { id: 2 } } as unknown as ProgrammeContext;
 const page = () => render(<MemoryRouter><TeamPage context={context} accountId={3} inviteUrl={() => ''} /></MemoryRouter>);
 
-beforeEach(() => mutate.mockReset());
+beforeEach(() => { mutate.mockReset(); });
 
 describe('join requests', () => {
   it('lets the leader decline a request, sending the request id with the team version', () => {

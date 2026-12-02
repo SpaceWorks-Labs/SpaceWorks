@@ -19,6 +19,7 @@ export function RoleOwnerActions({ scope, row, completionReady, onSaved }: { sco
       confirm: { title: t`Withdraw this application?`, message: t`Future duty permissions and bookings will end. Work history stays on record.` },
       onClick: () => command.mutate({ path: `/role-applications/${row.id}/withdraw/`, version: row.version, fields: { reason_code: 'availability_changed' } }, { onSuccess: value => onSaved(value.id) }) }} /> : null}
     {completionReady && row.allowed_actions.includes('decline') ? <ActionControl action={{ label: t`Decline role invitation`, pending: command.isPending,
+      confirm: { title: t`Decline this role?`, message: t`The organisers are told you cannot take it up. Ask them for a new invitation if you change your mind.` },
       onClick: () => command.mutate({ path: `/role-applications/${row.id}/decline/`, version: row.version, fields: { reason: t`I cannot take up this role.` } }, { onSuccess: value => onSaved(value.id) }) }} /> : null}
     {completionReady ? <ActionControl action={{ label: t`Export my application and date sources`, pending: archive.isPending, onClick: () => archive.mutate() }} /> : null}
   </div>{command.error || archive.error ? <p role="alert" className="text-danger">{errorText(command.error ?? archive.error)}</p> : null}</div>

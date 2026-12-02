@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Field } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
+import { wallTimeToIso } from "../../lib/format";
 import { CustomFormFields } from "../forms/CustomFormFields";
 import {
   customAnswerErrors,
@@ -17,7 +18,6 @@ import { PayNextStep } from "../payments/PayNextStep";
 import { PricePreview } from "../payments/PricePreview";
 import { tenantPath, useOptionalTenant } from "../../lib/tenant";
 import { isPriceChanged, PriceChangedNotice } from "../payments/PriceChangedNotice";
-import { isoTime } from "../payments/usePriceQuote";
 import { BoxArt } from "../../components/BoxSpinner";
 import { BookingEventPicker } from "../machine-event-use/BookingEventPicker";
 
@@ -41,11 +41,15 @@ function failureMessage(error: StructuredApiError | null) {
   return error.detail ?? t`The booking service is unavailable. Please try again.`;
 }
 
-export function PublicBookingForm({ makerspaceSlug, space, showCalendar = true }: {
+export function PublicBookingForm({ makerspaceSlug, space, showCalendar = true, timeZone }: {
   makerspaceSlug: string;
   space: PublicBookableSpace;
   showCalendar?: boolean;
+  /** Fallback zone (tenant bootstrap) for a server that does not send the space's own `timezone` yet. */
+  timeZone?: string;
 }) {
+  // B4: the bookable space names its own zone; the time inputs are read on that clock, like the calendar.
+  const zone = space.timezone || timeZone;
   const [startsAt, setStartsAt] = useState("");
   const [endsAt, setEndsAt] = useState("");
   const [answers, setAnswers] = useState<CustomAnswers>({});
@@ -82,22 +86,25 @@ export function PublicBookingForm({ makerspaceSlug, space, showCalendar = true }
     );
   }
 
+  // UIUX-AUDIT-1.0.0 (UX-A): the calendar shows opening times on the space's clock, so the inputs are read on it too.
+  const startIso = wallTimeToIso(startsAt, zone);
+  const endIso = wallTimeToIso(endsAt, zone);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (booking.isPending) return;
     const nextStandard: StandardErrors = {};
-    if (!startsAt) nextStandard.starts_at = "Choose a start time.";
-    if (!endsAt) nextStandard.ends_at = "Choose an end time.";
-    if (startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)) nextStandard.ends_at = "End time must be after start time.";
-    if (endsAt && new Date(endsAt) <= new Date()) nextStandard.ends_at = "End time must be in the future.";
+    if (!startsAt) nextStandard.starts_at = t`Choose a start time.`;
+    if (!endsAt) nextStandard.ends_at = t`Choose an end time.`;
+    if (startIso && endIso && new Date(endIso) <= new Date(startIso)) nextStandard.ends_at = t`End time must be after start time.`;
+    if (endIso && new Date(endIso) <= new Date()) nextStandard.ends_at = t`End time must be in the future.`;
     const nextAnswers = validateCustomAnswers(space.custom_form, answers);
     setStandardErrors(nextStandard);
     setAnswerErrors(nextAnswers);
     if (Object.keys(nextStandard).length || Object.keys(nextAnswers).length) return;
 
     booking.mutate({
-      starts_at: new Date(startsAt).toISOString(),
-      ends_at: new Date(endsAt).toISOString(),
+      starts_at: startIso!,
+      ends_at: endIso!,
       custom_answers: Object.keys(answers).length ? answers : null,
       website,
       ...(eventId ? { event_id: Number(eventId) } : {}),
@@ -112,7 +119,7 @@ export function PublicBookingForm({ makerspaceSlug, space, showCalendar = true }
       <form className="@container grid min-w-0 gap-4 rounded-lg border border-brand bg-bg p-4" onSubmit={submit} noValidate>
         <div>
           <h3 className="title-section">{t`Request this space`}</h3>
-          <p className="mt-1 text-sm text-muted">{t`Times are shown in your device timezone.`}</p>
+          <p className="mt-1 text-sm text-muted">{zone ? t`Times are in the space's time zone (${zone}).` : t`Times are shown in your device timezone.`}</p>
         </div>
         {/* Sized by the form, not the viewport: in the narrow desktop action card two
             datetime pickers side by side would each be too cramped to read. */}
@@ -124,7 +131,7 @@ export function PublicBookingForm({ makerspaceSlug, space, showCalendar = true }
         <label className="absolute left-[-10000px] top-auto h-px w-px overflow-hidden" aria-hidden="true">{t`Website`}<input name="website" tabIndex={-1} autoComplete="off" value={website} onChange={(event) => setWebsite(event.target.value)} />
         </label>
         {space.kind === "machine" ? <BookingEventPicker makerspaceSlug={makerspaceSlug} value={eventId} onChange={setEventId} disabled={booking.isPending} /> : null}
-        <PricePreview makerspaceSlug={makerspaceSlug} request={{ domain: "bookings", space_token: space.public_token, starts_at: isoTime(startsAt), ends_at: isoTime(endsAt) }} onDigest={setQuoteDigest} onOwes={setOwes} />
+        <PricePreview makerspaceSlug={makerspaceSlug} request={{ domain: "bookings", space_token: space.public_token, starts_at: startIso, ends_at: endIso }} onDigest={setQuoteDigest} onOwes={setOwes} />
         {isPriceChanged(booking.error) ? <PriceChangedNotice makerspaceSlug={makerspaceSlug} error={booking.error} />
           : booking.error ? <p className="text-sm text-danger" role="alert">{failureMessage(apiError)}</p> : null}
         <button className="desk-button-brand" type="submit" disabled={booking.isPending}>

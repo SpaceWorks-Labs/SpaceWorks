@@ -1,11 +1,13 @@
 import { LogoLoader } from "../../../components/LogoLoader";
 import { t } from "@lingui/core/macro";
+import { isRetryable } from "../../../lib/api/errors";
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { ErrorText } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
 import { OrderSummary } from "./OrderSummary";
+import { MemberAuthPanel } from "../../members/MemberAuthPanel";
 import { basketRequest, emptyBasket, TicketShopPicker, type Basket } from "./TicketShopPicker";
 import {
   fetchShop, placeOrder, policyLine, quoteOrder, ticketingKeys, unlockShop, type OrderQuote, type TicketShop,
@@ -58,7 +60,10 @@ export function EventTicketShop({ makerspaceSlug, makerspaceId, publicToken, ord
     onError: error => { if (error instanceof StructuredApiError && error.code === "price_changed") setQuote(null); },
   });
   if (shopQuery.isLoading) return <LogoLoader label={t`Loading tickets…`} />;
-  if (!shop) return <ErrorText message={shopError(shopQuery.error) || t`Tickets are not available.`} />;
+  if (!shop) return <ErrorText message={shopError(shopQuery.error) || t`Tickets are not available.`}
+    onRetry={shopQuery.error && isRetryable(shopQuery.error) ? () => { void shopQuery.refetch(); } : undefined} />;
+  // UIUX-AUDIT-1.0.0 (UX-A): a signed-out buyer signs in here instead of reading "Sign in to buy tickets." with no way to.
+  const needsSignIn = [review.error, pay.error].some(error => error instanceof StructuredApiError && error.status === 401);
   const chosen = basketRequest(basket, shop.ticket_types).tickets.length > 0;
   const change = (next: Basket) => { setBasket(next); setQuote(null); };
   return <div className="grid gap-4">
@@ -77,7 +82,10 @@ export function EventTicketShop({ makerspaceSlug, makerspaceId, publicToken, ord
       onChange={event => { setBuyerAttends(event.target.checked); setQuote(null); }} />{t`One of these is for me`}</label>
     <label className="grid gap-1 text-sm">{t`Emails of the other people (optional; you can add them later)`}<textarea className="desk-input" rows={2} value={others} onChange={event => { setOthers(event.target.value); setQuote(null); }} /></label>
     {!quote ? <p className="text-sm text-muted">{policyLine(shop.policy)}</p> : <OrderSummary quote={quote} />}
-    {review.error || pay.error ? <ErrorText message={shopError(pay.error ?? review.error)} /> : null}
+    {needsSignIn ? <MemberAuthPanel embedded makerspaceSlug={makerspaceSlug}
+      context={<p className="text-sm text-muted">{t`Sign in to buy tickets. Your choices stay on this page.`}</p>}
+      onAuthenticated={() => { review.reset(); pay.reset(); }} />
+      : review.error || pay.error ? <ErrorText message={shopError(pay.error ?? review.error)} /> : null}
     {quote ? <button type="button" className="desk-button-brand w-full" disabled={pay.isPending} onClick={() => pay.mutate()}>
       {pay.isPending ? <><BoxArt size={16} mono />{t`Placing order…`}</> : Number(quote.quote.total) > 0 ? t`Continue to payment` : t`Confirm order`}</button>
       : <button type="button" className="desk-button-brand w-full" disabled={!chosen || review.isPending} onClick={() => review.mutate()}>

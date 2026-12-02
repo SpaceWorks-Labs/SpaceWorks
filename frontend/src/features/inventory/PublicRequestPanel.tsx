@@ -210,7 +210,7 @@ export function PublicRequestPanel({
                   ? t`Requests use your signed-in member account. An active membership, waiver acceptance, and current presence are required.`
                   : t`Requests use your signed-in account. Staff review every request before anything is handed over.`}
             </p>
-            {/* 0.12.0 row 29: sign in, then come back to this page with the cart as it was. */}
+            {/* 1.0.0 row 29: sign in, then come back to this page with the cart as it was. */}
             {!contactMode && !session.owner ? <a className="desk-button-brand mt-3 inline-flex" onClick={() => stashCartForSignIn(items)}
               href={`${tenantPath(tenantMode, makerspaceSlug, "member")}?next=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`}>{t`Sign in to borrow`}</a> : null}
           </div>
@@ -255,11 +255,14 @@ export function PublicRequestPanel({
                 id="public-request-scan-panel"
                 role="region"
               >
-                <PublicToolScanPanel
+                {/* UIUX-AUDIT-1.0.0 (UX-A): with member accounts the server refuses an anonymous handover at the photo
+                    step, so a signed-out visitor signs in first (as on /checkout) instead of photographing for nothing. */}
+                {!contactMode && !session.owner ? <p className="text-sm text-muted" role="status">{t`Sign in to check out or return a tool. Use Sign in to borrow above; you come back to this page.`}</p>
+                  : <PublicToolScanPanel
                   makerspaceSlug={makerspaceSlug}
                   requestAccess={requestAccess}
                   borrowOff={contactMode && Boolean(features) && !features?.includes("inventory.contact_self_checkout")}
-                />
+                />}
               </div>
             ) : null}
           </div>

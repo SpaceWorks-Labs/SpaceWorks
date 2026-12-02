@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useParams, useSearchParams } from "react-router-dom";
 
@@ -21,10 +22,13 @@ export function PayLinkPage() {
   const [search] = useSearchParams();
   const link = useQuery({ queryKey: ["pay-link", token], queryFn: () => payLinkRequest<PayLink>(encodeURIComponent(token)),
     retry: false, enabled: token !== "complete" });
+  // UIUX-AUDIT-1.0.0 (UX-A): checkout opens in this same tab, where window.close() does nothing, so the return
+  // page offers a real way on. Pay online stays busy while the browser leaves, so a second click opens no second session.
   const checkout = useMutation({
     mutationFn: () => payLinkRequest<{ checkout_url: string }>(`${encodeURIComponent(token)}/checkout`, { method: "POST" }),
-    onSuccess: data => { window.location.assign(data.checkout_url); },
+    onSuccess: data => { setLeaving(true); window.location.assign(data.checkout_url); },
   });
+  const [leaving, setLeaving] = useState(false);
   const claim = useMutation({
     mutationFn: (body: { reference: string; paid_on: string }) =>
       payLinkRequest(`${encodeURIComponent(token)}/claim`, { method: "POST", body: JSON.stringify(body) }),
@@ -33,13 +37,13 @@ export function PayLinkPage() {
   // The provider returns BOTH outcomes to /pay/complete; a cancelled checkout must not read as paid.
   if (token === "complete" && search.get("checkout") === "cancelled") {
     return <CenteredCardLayout media={{ icon: "CircleAlert", tone: "warn" }} title={t`Payment cancelled`}
-      body={t`Nothing was charged. Open your payment link again to pay online, or pay the space another way.`}
-      primary={{ label: t`Close`, onClick: () => window.close() }} state={{ status: "ready" }} />;
+      body={t`Nothing was charged. Use the link in your email to pay online again, or pay the space another way.`}
+      primary={{ label: t`Go home`, href: "/" }} state={{ status: "ready" }} />;
   }
   if (token === "complete") {
     return <CenteredCardLayout media={{ icon: "CheckCircle", tone: "success" }} title={t`Thank you`}
       body={t`Your payment is being confirmed by the provider. You can close this page.`}
-      primary={{ label: t`Close`, onClick: () => window.close() }} state={{ status: "ready" }} />;
+      primary={{ label: t`Go home`, href: "/" }} state={{ status: "ready" }} />;
   }
   const gone = link.error instanceof StructuredApiError && link.error.status === 404;
   if (gone) {
@@ -56,7 +60,7 @@ export function PayLinkPage() {
     content={data && !paid ? <OfflinePayment offline={data} onClaim={body => claim.mutate(body)} pending={claim.isPending}
       error={claim.error} /> : null}
     primary={data?.online_available && !paid
-      ? { label: t`Pay online`, onClick: () => checkout.mutate(), pending: checkout.isPending, pendingLabel: t`Opening checkout…` }
+      ? { label: t`Pay online`, onClick: () => checkout.mutate(), pending: checkout.isPending || leaving, pendingLabel: t`Opening checkout…` }
       : { label: t`Done`, href: "/" }}
     footer={checkout.error ? <p role="alert" className="text-sm text-danger">{memberPaymentErrorText(checkout.error)}</p> : null}
   />;

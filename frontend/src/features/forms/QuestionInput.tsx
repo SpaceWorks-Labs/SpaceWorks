@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
-import type { Question } from "./types";
+import { EXTRA_TYPES, type Question } from "./types";
+import { ExtraQuestionInput } from "./ExtraQuestionInput";
 import { MoneyInput } from "./MoneyInput";
 import { ItineraryInput } from "./ItineraryInput";
 import { FileInput } from "./FileInput";
@@ -8,6 +9,7 @@ export function QuestionInput({ question: q, value, onChange, invalid, described
   question: Question; value: unknown; onChange: (value: unknown) => void; invalid?: boolean; describedBy?: string;
 }) {
   const compound = { question: q, value, onChange, invalid, describedBy };
+  if ((EXTRA_TYPES as readonly string[]).includes(q.type)) return <ExtraQuestionInput {...compound} />;
   if (q.type === "money") return <MoneyInput {...compound} />;
   if (q.type === "itinerary") return <ItineraryInput {...compound} />;
   if (q.type === "file") return <FileInput {...compound} />;

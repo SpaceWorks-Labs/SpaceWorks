@@ -7,6 +7,7 @@ import { CONNECTABLE } from "./channelCatalog";
 import { useEndpoints, useOAuthReturn, usePreferences, useVerifyChallenge } from "./channelsApi";
 import { ChannelDeliveryLog } from "./ChannelDeliveryLog";
 import { ChannelPreferences } from "./ChannelPreferences";
+import { PlatformNoticeChoices } from "./PlatformNoticeChoices";
 import { connectedChannels, PersonalChannels } from "./PersonalChannels";
 import { slackInstallKey, useCompleteSlackInstall } from "./SlackInstallation";
 import { SmsConsent } from "./SmsConsent";
@@ -48,7 +49,7 @@ export function MyNotificationSettings({ makerspaceId, member = false }: { maker
   }, [challengeId, isInstall, state, search, setSearch, verify, install, makerspaceId, member]);
   if (preferences.isLoading) return <LogoLoader label={t`Loading your notification settings…`} size={48} className="min-h-16 py-3" />;
   if (preferences.error || !preferences.data) return <ErrorBlock error={preferences.error ?? new Error(t`Couldn't load your notification settings.`)}
-    onRetry={isRetryable(preferences.error) ? () => { void preferences.refetch(); } : undefined} />;
+    onRetry={isRetryable(preferences.error) ? () => { for (const query of [preferences, endpoints, smsConsent]) if (query.error && isRetryable(query.error)) void query.refetch(); } : undefined} />;
   const rows = preferences.data.preferences;
   const offered = new Set(rows.flatMap(row => row.available_channels ?? []));
   const chat = CONNECTABLE.filter(channel => offered.has(channel)
@@ -62,6 +63,8 @@ export function MyNotificationSettings({ makerspaceId, member = false }: { maker
     {verify.isSuccess ? <p role="status" className="text-sm text-muted">{t`Connected.`}</p> : null}
     {install.isError ? <p role="alert">{t`Couldn't install Slack: ${install.error.message}`}</p> : null}
     {install.isSuccess ? <p role="status">{t`Slack app installed. You can now enable personal messages in channel settings.`}</p> : null}
+    {preferences.data.platform_events?.length ? <PlatformNoticeChoices makerspaceId={makerspaceId} member={member}
+      events={preferences.data.platform_events} /> : null}
     <SmsConsent makerspaceId={makerspaceId} member={member} />
     <section aria-label={t`Connected channels`} className="grid min-w-0 gap-3">
       <h3 className="title-section">{t`Your channels`}</h3>

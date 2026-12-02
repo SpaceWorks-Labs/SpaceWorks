@@ -1,5 +1,5 @@
 """Owner history is core and identity-bound, independent of membership/Events."""
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from apps.accounts.account_kind_guards import require_member_account
 from apps.makerspaces.servability import servable_q
@@ -48,7 +48,10 @@ class MemberPayeeView(PrivateView):
         obligation(request, obligation_id, owner=True)
         return Response(payee_workflow.put(request=request, obligation_id=obligation_id, data=body(request, s.OwnerPayeeCommand)))
 
-    @extend_schema(tags=["Event payouts"], request=s.OwnerPayeeDeleteCommand, responses={200: s.PayoutResultSerializer, **s.ERRORS})
+    @extend_schema(tags=["Event payouts"], request=s.OwnerPayeeDeleteCommand,
+                   responses={200: s.PayoutResultSerializer, **s.ERRORS, 423: OpenApiResponse(s.ErrorSerializer, description=(
+                       "payee_retained_for_unpaid_obligation: money is still owed, so the details are kept; "
+                       "payee_retention_active: the post-payment retention window has not elapsed (1226)."))})
     def delete(self, request, obligation_id):
         obligation(request, obligation_id, owner=True)  # authorize before the body: a stranger's bad body is the same 404
         return Response(payee_workflow.delete(request=request, obligation_id=obligation_id,

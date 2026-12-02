@@ -5,6 +5,7 @@ from datetime import timedelta
 
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.http import Http404
 from django.utils import timezone
 from rest_framework.exceptions import APIException, Throttled, ValidationError
 
@@ -48,6 +49,23 @@ def test_self(campaign, actor, payload):
     return campaign_command(campaign, actor, "broadcast.test", payload, reserve)
 
 
+def _values(campaign, actor, preview):
+    if preview.content_sha256 != content_digest(campaign):
+        return None
+    return render_content(campaign, preview_context(campaign, actor))
+
+
+def _read_admitted(campaign, function):
+    """The delivery worker has no events admission, and the encrypted body is a strict read: take one for exactly this
+    event, as ``broadcast_channels.campaign_revision`` does (decision 583). A gone event or module reads as None."""
+    from apps.encryption.events_admission import strict_active, strict_scope
+    from apps.events.notice_admission import run_admitted
+    if strict_active():
+        return function()
+    with strict_scope(fresh=True):
+        return run_admitted(campaign.event, function)
+
+
 def prepare_test(log):
     preview = EventBroadcastPreview.objects.select_related("campaign__event__makerspace", "created_by").filter(
         pk=log.source_id, campaign__makerspace_id=log.makerspace_id, created_by_id=log.recipient_id).first()
@@ -58,10 +76,10 @@ def prepare_test(log):
         return False
     try:
         authorize(campaign, actor)
-        if preview.content_sha256 != content_digest(campaign):
-            return False
-        values = render_content(campaign, preview_context(campaign, actor))
-    except APIException:
+        values = _read_admitted(campaign, lambda: _values(campaign, actor, preview))
+    except (APIException, Http404):  # 1204: a sender with no staff standing left is a 404, still a refusal
+        return False
+    if values is None:
         return False
     render(log, subject=gettext("[Test] ") + values["subject"], text_body=values["text_body"],
            html_body=values.get("html_body", ""), to_email=actor.email)

@@ -52,6 +52,7 @@ def bulk_invites(event, actor, emails, expires_at=None, send_email=True):
 
 def prepare_invitation(log):
     import hmac
+    from django.http import Http404
     from rest_framework.exceptions import APIException
     invite = EventInvite.objects.select_related("event__makerspace").filter(
         pk=log.source_id, makerspace_id=log.makerspace_id,
@@ -65,7 +66,7 @@ def prepare_invitation(log):
         event_authority.require(actor, invite.event, MANAGE_INVITATIONS)
         from .invites import require_feature
         require_feature(invite.event, "events.invites")
-    except APIException:
+    except (APIException, Http404):  # 1204: a sender with no staff standing left is a 404, still a refusal
         return False
     event = invite.event
     if not _email_navigation_available(event):

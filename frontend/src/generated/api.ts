@@ -26037,13 +26037,13 @@ export type PatchedTimingPolicy = {
   "reimbursement.queue"?: {
   "digest"?: boolean;
 };
-  "event_payout.payee_review_required"?: {
-  "digest"?: boolean;
-};
   "reimbursement.claim_submitted"?: {
   "digest"?: boolean;
 };
   "reimbursement.claim_appealed"?: {
+  "digest"?: boolean;
+};
+  "event_payout.payee_review_required"?: {
   "digest"?: boolean;
 };
 };
@@ -38172,13 +38172,13 @@ export type TimingPolicy = {
   "reimbursement.queue"?: {
   "digest"?: boolean;
 };
-  "event_payout.payee_review_required"?: {
-  "digest"?: boolean;
-};
   "reimbursement.claim_submitted"?: {
   "digest"?: boolean;
 };
   "reimbursement.claim_appealed"?: {
+  "digest"?: boolean;
+};
+  "event_payout.payee_review_required"?: {
   "digest"?: boolean;
 };
 };

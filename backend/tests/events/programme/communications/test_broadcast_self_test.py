@@ -4,12 +4,11 @@ import pytest
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from apps.events.programme.broadcast_preview import create_preview
 from apps.events.programme.broadcast_test import prepare_test, test_self as send_self_test
 from apps.integrations.delivery_content import content
 from apps.integrations.models import EmailLog
 from tests.events.lane_d_helpers import fixture
-from tests.events.programme.communications.test_broadcast_schedule import command, composer
+from tests.events.programme.communications.test_broadcast_schedule import command, composer, create_preview
 
 pytestmark = pytest.mark.django_db
 

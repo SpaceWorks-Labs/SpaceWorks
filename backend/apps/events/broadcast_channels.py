@@ -97,6 +97,7 @@ def event_broadcast_channels(campaign_id, cursor=0):
 
 def personal_source_eligible(envelope):
     """G installs this adapter for events.broadcast in the source registry."""
+    from django.http import Http404
     from rest_framework.exceptions import APIException
     from apps.notifications.inbox import eligible_owner
     from .broadcasts import authorize, registrations
@@ -112,7 +113,7 @@ def personal_source_eligible(envelope):
         return False
     try:
         authorize(campaign, campaign.created_by)
-    except APIException:
+    except (APIException, Http404):  # 1204: a sender with no staff standing left is a 404, still a refusal
         return False
     return (eligible_owner(campaign.makerspace, envelope.recipient_id)
             and registrations(campaign).filter(member_id=envelope.recipient_id).exists())

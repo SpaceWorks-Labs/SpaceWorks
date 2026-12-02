@@ -119,7 +119,8 @@ class SpaceLimitsView(RecentReauthenticationMixin, APIView):
         return Response(limit_rows(get_object_or_404(Makerspace, pk=makerspace_id)))
 
     @extend_schema(tags=TAGS, summary="Replace a space's limit overrides", request=SpaceLimitsUpdateSerializer,
-                   responses={200: SpaceLimitsSerializer, **errors(400, 401, 403, 404)})
+                   responses={200: SpaceLimitsSerializer, **errors(400, 401, 403, 404, 423,
+                                                                  e423="space_suspended: a suspended space refuses every surface until unsuspended (185, 1226).")})
     def put(self, request, makerspace_id):
         body = SpaceLimitsUpdateSerializer(data=request.data)
         body.is_valid(raise_exception=True)

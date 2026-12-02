@@ -205351,6 +205351,9 @@
                     },
                     "404": {
                         "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
+                    },
+                    "423": {
+                        "description": "space_suspended: a suspended space refuses every surface until unsuspended (185, 1226)."
                     }
                 }
             }
@@ -251864,7 +251867,7 @@
                                 }
                             }
                         },
-                        "description": ""
+                        "description": "payee_retained_for_unpaid_obligation: money is still owed, so the details are kept; payee_retention_active: the post-payment retention window has not elapsed (1226)."
                     },
                     "429": {
                         "content": {
@@ -429959,15 +429962,6 @@
                                     }
                                 }
                             },
-                            "event_payout.payee_review_required": {
-                                "type": "object",
-                                "additionalProperties": false,
-                                "properties": {
-                                    "digest": {
-                                        "type": "boolean"
-                                    }
-                                }
-                            },
                             "reimbursement.claim_submitted": {
                                 "type": "object",
                                 "additionalProperties": false,
@@ -429978,6 +429972,15 @@
                                 }
                             },
                             "reimbursement.claim_appealed": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "digest": {
+                                        "type": "boolean"
+                                    }
+                                }
+                            },
+                            "event_payout.payee_review_required": {
                                 "type": "object",
                                 "additionalProperties": false,
                                 "properties": {
@@ -480000,15 +480003,6 @@
                                     }
                                 }
                             },
-                            "event_payout.payee_review_required": {
-                                "type": "object",
-                                "additionalProperties": false,
-                                "properties": {
-                                    "digest": {
-                                        "type": "boolean"
-                                    }
-                                }
-                            },
                             "reimbursement.claim_submitted": {
                                 "type": "object",
                                 "additionalProperties": false,
@@ -480019,6 +480013,15 @@
                                 }
                             },
                             "reimbursement.claim_appealed": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "digest": {
+                                        "type": "boolean"
+                                    }
+                                }
+                            },
+                            "event_payout.payee_review_required": {
                                 "type": "object",
                                 "additionalProperties": false,
                                 "properties": {

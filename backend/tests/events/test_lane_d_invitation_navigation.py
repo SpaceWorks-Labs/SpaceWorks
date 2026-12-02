@@ -8,11 +8,10 @@ from django.core.mail import EmailMultiAlternatives
 from django.urls import reverse
 from django.utils import timezone
 
-from apps.events.services_bulk_invites import bulk_invites
 from apps.integrations.dispatch_delivery import _deliver
 from apps.integrations.models import EmailLog
 from tests.events.collab_helpers import client_for
-from tests.events.lane_d_helpers import fixture, smtp
+from tests.events.lane_d_helpers import fixture, invite, smtp
 from tests.events.ticketing_helpers import public_url
 
 pytestmark = pytest.mark.django_db
@@ -61,7 +60,7 @@ def test_private_event_still_accepts_allowlist_only_invitations(monkeypatch):
 @pytest.mark.parametrize("reason", ["private", "draft", "cancelled", "ended"])
 def test_queued_invitation_rechecks_navigation_before_smtp(monkeypatch, reason):
     _, actor, user, event, _ = fixture(monkeypatch)
-    bulk_invites(event, actor, [user.email])
+    invite(event, actor, [user.email])
     log = EmailLog.objects.get(source_kind="event_invitation")
     make_inaccessible(event, reason)
     send = smtp(monkeypatch)
@@ -76,7 +75,7 @@ def test_queued_invitation_rechecks_navigation_before_smtp(monkeypatch, reason):
 
 def test_public_invitation_mail_links_to_accessible_detail(monkeypatch, settings):
     _, actor, user, event, _ = fixture(monkeypatch)
-    bulk_invites(event, actor, [user.email])
+    invite(event, actor, [user.email])
     log = EmailLog.objects.get(source_kind="event_invitation")
     send = smtp(monkeypatch)
     message = Mock(wraps=EmailMultiAlternatives)

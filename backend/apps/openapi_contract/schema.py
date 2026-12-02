@@ -21,7 +21,8 @@ _WRITE_METHODS = frozenset({"POST", "PUT", "PATCH"})
 #: Read-only markers a serializer adds only when they apply. drf-spectacular lists every
 #: read-only field as required; these are absent from an unmasked row by design
 #: (tests/accounts/test_pii_presentation.py), so a generated client must treat them as optional.
-OPTIONAL_READ_ONLY_FIELDS = frozenset({"pii_masked"})
+#: `oauth_return` is the same shape: the contract-endpoints page carries it only with `?oauth_state=` (decision 1119 follow-up).
+OPTIONAL_READ_ONLY_FIELDS = frozenset({"pii_masked", "oauth_return"})
 
 
 def protected_path(path):
@@ -62,6 +63,18 @@ class SpaceWorksAutoSchema(AutoSchema):
                 "type": "object", "additionalProperties": True, "description": payload,
             }}}}
         operation.update(marks)
+        if getattr(self.view.dispatch, "_events_dispatch_entry", False):
+            # Installed events fences apply even when a route declares other errors.
+            operation["responses"]["500"] = {
+                "description": "Events private access requires matching live admission (events_admission_required).",
+                "content": {"application/json": {"schema": {
+                    "type": "object", "required": ["detail", "code"], "additionalProperties": False,
+                    "properties": {"detail": {"type": "string",
+                        "example": "Events private access requires matching live admission.", "description":
+                        "Fixed, translated admission refusal; contains no resource identifiers."},
+                        "code": {"type": "string", "enum": ["events_admission_required"]}},
+                }}},
+            }
         return operation
 
     def _security(self, security):

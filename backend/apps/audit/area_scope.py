@@ -111,12 +111,30 @@ def can_read_audit(actor, makerspace_id):
                for action in (rbac.Action.VIEW_AUDIT, *areas.READER_ACTIONS))
 
 
-def scope_audit_tenants(actor, queryset, field="makerspace_id"):
-    """The tenant half of audit reading; ``scope_audit_rows`` then narrows by area."""
+def scope_audit_tenants(actor, queryset, field="makerspace_id", *, makerspace_id=None):
+    """The tenant half of audit reading; ``scope_audit_rows`` then narrows by area.
+
+    Staff who hold NO audit-reader action anywhere (Handover) are refused 403 (593, 1069), as is a single-space
+    read where they hold staff standing in that space; a role that holds a reader action but not the area keeps the
+    exactly empty 200. No standing in the named space is the plain 404.
+    """
     spaces = audit_reader_spaces(actor)
     if spaces is rbac.ALL:
         return queryset
-    return queryset.filter(**{f"{field}__in": spaces}) if spaces else queryset.none()
+    if not spaces:
+        _refuse_non_reader(actor, makerspace_id)
+        return queryset.none()
+    return queryset.filter(**{f"{field}__in": spaces})
+
+
+def _refuse_non_reader(actor, makerspace_id):
+    from apps.admin_api.permissions import deny_local
+    from apps.accounts.tenant_refusal import has_staff_standing
+    if makerspace_id is not None:
+        deny_local(actor, makerspace_id)
+    scope = rbac.resolve_scope(actor)
+    if scope is not rbac.ALL and any(has_staff_standing(actor, space) for space in scope):
+        deny_local(actor, next(s for s in scope if has_staff_standing(actor, s)))
 
 
 def scope_audit_rows(actor, queryset):

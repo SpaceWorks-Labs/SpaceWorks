@@ -58,6 +58,8 @@ ENTRIES = (
     P("inventory.image_cleared", gettext_noop("Inventory image cleared")),
     P("inventory.quantity_adjusted", gettext_noop("Inventory quantity adjusted"),
       ("delta_available", "delta_damaged", "delta_lost", "target_bucket")),
+    P("inventory.tracking_converted", gettext_noop("Inventory tracking mode converted"),
+      ("from", "to", "total_quantity", "units_created", "units_retired")),
     P("inventory.renamed", gettext_noop("Inventory renamed")),
     P("inventory.updated", gettext_noop("Inventory updated")),
     P("kit.issue_recorded", gettext_noop("Kit issue checklist recorded")),

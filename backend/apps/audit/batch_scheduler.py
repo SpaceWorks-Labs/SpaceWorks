@@ -27,6 +27,23 @@ def is_writable_primary():
     return bool(primary and writable)
 
 
+def _scope_keys():
+    rows = AuditMacKey.objects.order_by("makerspace_id")
+    if bounded.active():
+        yield from bounded.page(rows, "audit-scopes")
+        return
+    # A failed retained-session operation discards its connection. Finish each
+    # discovery query before entering it, so no server cursor spans that session.
+    last_space = 0
+    while True:
+        page = list(rows.filter(makerspace_id__gt=last_space)[:100])
+        if not page:
+            break
+        yield from page
+        last_space = page[-1].makerspace_id
+    yield from list(rows.filter(makerspace_id__isnull=True))
+
+
 def run_audit_attestation():
     # Blank by default: a dormant installation must not fail every scheduled cycle.
     if not getattr(settings, "AUDIT_ATTESTATION_ANCHOR_BACKEND", ""):
@@ -47,9 +64,8 @@ def run_audit_attestation():
         synchronize_anchors,
     )
 
-    scope_ids = AuditMacKey.objects.order_by("makerspace_id")
     result = {"sealed": 0, "failed": 0}
-    for scope_key in bounded.page(scope_ids, "audit-scopes"):
+    for scope_key in _scope_keys():
         makerspace_id = scope_key.makerspace_id
         try:
             # Lane D publication takes this same per-scope lock while proving that

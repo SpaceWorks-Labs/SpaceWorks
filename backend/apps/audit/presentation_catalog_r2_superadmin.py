@@ -27,6 +27,7 @@ ENTRIES = (
     P("space_control.announcement_cancelled", gettext_noop("Platform announcement cancelled")),
     P("space_control.announcement_emailed", gettext_noop("Platform announcement emailed"), ("recipient_count",)),
     P("managed_hosting.hosting_switch_changed", gettext_noop("Hosting other makerspaces switched"), ("from", "to")),
+    P("managed_hosting.applications_switch_changed", gettext_noop("New hosting requests opened or closed"), ("from", "to")),
     P("managed_hosting.throttle_rate_changed", gettext_noop("Request rate limit changed"), ("scope", "from", "to")),
     P("managed_hosting.limit_defaults_changed", gettext_noop("Platform default limits changed"), ("changed", "from", "to")),
     P("managed_hosting.limit_threshold_crossed", gettext_noop("Limit warning sent"), ("key", "level", "percent")),

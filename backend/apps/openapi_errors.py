@@ -17,6 +17,7 @@ _DESCRIPTIONS = {
           "here (typed `module_disabled` / `feature_disabled`)."),
     409: "Conflicts with the current state.",
     410: "Gone: the resource was retired or migrated and is no longer served here.",
+    413: "The upload is larger than the allowed size.",
     415: "Unsupported media type for the request body.",
     423: "Makerspace writes are frozen for tenant migration.",
     429: "Rate limit exceeded; retry after the interval in Retry-After.",

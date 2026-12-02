@@ -157,4 +157,10 @@ ENTRIES += (
     P('storage.capabilities_verification_failed', gettext_noop('Storage capabilities verification failed'), ()),
     P('storage.capabilities_verified', gettext_noop('Storage capabilities verified'), ()),
     P('storage.object_lock_probe_requested', gettext_noop('Storage object lock probe requested'), ()),
+    # Labels only: incident identities and notification facts remain private.
+    P("operations.failure_alerted", gettext_noop("Operational failure alerted")),
+    P("operations.failure_observed", gettext_noop("Operational failure observed")),
+    P("operations.failure_opened", gettext_noop("Operational failure opened")),
+    P("operations.failure_recovered", gettext_noop("Operational failure recovered")),
+    P("operations.quota_warning", gettext_noop("Operational quota warning")),
 )

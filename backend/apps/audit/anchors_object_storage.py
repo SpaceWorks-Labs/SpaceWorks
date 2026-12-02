@@ -8,6 +8,7 @@ from datetime import timedelta
 import boto3
 from botocore.client import Config
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 from django.utils import timezone
 
@@ -193,7 +194,7 @@ class ObjectStorageAnchorSink(ObjectStorageRotationMixin):
             raise classify_storage_error(
                 exc, "The object anchor could not be persisted."
             ) from exc
-        except BotoCoreError as exc:
+        except (BotoCoreError, ResponseParserError) as exc:
             raise classify_storage_error(
                 exc, "The object anchor could not be persisted."
             ) from exc

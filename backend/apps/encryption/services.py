@@ -17,6 +17,7 @@ from apps.encryption.models import MakerspaceEncryptionKey
 from .preparation import (
     active_preparation, domain_locked, prepared_keys, require_prepared_for_programme, tenant_key_change,
 )
+from .events_admission import require_grant, strict_active
 
 _locks = {}
 _locks_guard = Lock()
@@ -66,6 +67,8 @@ def _audit(action, makerspace, versions):
 
 def unwrap_dek(key_row):
     """Return an active/rotated row's DEK without caching failures or disabled rows."""
+    if strict_active():
+        require_grant(tenant_id=key_row.makerspace_id)
     if key_row.status == MakerspaceEncryptionKey.Status.DISABLED:
         raise PiiKeyUnavailable()
     cache_key = key_for(key_row)
@@ -112,6 +115,7 @@ def get_dek(makerspace_id, version, *, mandatory=False):
 
 def get_or_create_active_dek(makerspace_id):
     """Get or atomically create the active version for one makerspace."""
+    require_grant(tenant_id=makerspace_id)
     _require_enabled()
     require_prepared_for_programme(makerspace_id)
     if active_preparation():

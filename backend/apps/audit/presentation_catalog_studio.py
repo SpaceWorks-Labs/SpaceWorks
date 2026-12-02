@@ -12,6 +12,8 @@ ENTRIES = (
       ("design_id", "template", "unplaced")),
     # CARD-STUDIO-2 (decisions 344/345): the artwork library and bulk cards from a CSV.
     P("card_design.asset_deleted", gettext_noop("Card artwork deleted from the library"), ("asset_id", "kind", "size_bytes")),
+    # CARD-STUDIO-CANVA lane L4: the editable space brand kit. Field names and the revision only.
+    P("card_brand_kit.updated", gettext_noop("Card brand kit changed"), ("fields", "revision")),
     P("card_design.csv_merged", gettext_noop("Cards printed from a CSV file"),
       ("design_id", "rows", "columns", "paper", "revision")),
 )

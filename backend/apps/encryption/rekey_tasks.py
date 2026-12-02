@@ -95,6 +95,11 @@ def advance_running(limit=JOBS_PER_TICK, budget=BATCH):
             elif job.status == KeyRotationJob.Status.RUNNING:
                 remaining += 1
         except Exception as exc:  # retried next tick, then failed
+            if not KeyRotationJob.objects.filter(pk=job.pk).exists():
+                # The space was purged mid-chunk (the job cascades with it): nothing to retry or fail, and the
+                # other jobs of this tick must still run (decision 1132d).
+                logger.warning("encryption_key_job_vanished", extra={"job_id": job.pk})
+                continue
             remaining += _record_failure(job, exc)
         finally:
             _unlock(job.pk)

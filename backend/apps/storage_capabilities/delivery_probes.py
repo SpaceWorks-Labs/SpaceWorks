@@ -7,12 +7,14 @@ The caller records the sanitized result in its audited setup/readiness run.
 
 import struct
 import uuid
+from http.client import HTTPException
 import zlib
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 
 from .budget import checkpoint, client_options
 from .contracts import CapabilityError, normalize_endpoint
@@ -96,7 +98,7 @@ def probe_delivery(*, private_client, public_client, signing_client,
                     raise CapabilityError("storage_conditional_upload_cors_unproven")
     except CapabilityError:
         raise
-    except (BotoCoreError, ClientError, OSError, KeyError):
+    except (BotoCoreError, ClientError, OSError, KeyError, ResponseParserError):
         raise CapabilityError("storage_delivery_probe_unknown") from None
     finally:
         failed = False
@@ -105,7 +107,7 @@ def probe_delivery(*, private_client, public_client, signing_client,
             try:
                 delete_exact_key(client, bucket=contract.identity.bucket, key=key,
                                  never_versioned=contract.versioning == "never_versioned")
-            except (BotoCoreError, ClientError):
+            except (BotoCoreError, ClientError, ResponseParserError):
                 failed = True
         if failed:
             raise CapabilityError("storage_probe_cleanup_failed") from None
@@ -122,5 +124,5 @@ def _http(request, limit):
         code, headers = exc.code, exc.headers
         exc.close()
         return code, b"", headers
-    except (URLError, OSError, ValueError):
+    except (URLError, OSError, ValueError, HTTPException):
         raise CapabilityError("storage_delivery_probe_unknown") from None

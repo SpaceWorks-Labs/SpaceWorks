@@ -1,10 +1,12 @@
 """Actual signed upload qualification; SDK presign generation proves no policy."""
 
 import uuid
+from http.client import HTTPException
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 
 from .budget import checkpoint, client_options
 from .contracts import CapabilityError
@@ -68,7 +70,7 @@ def probe_upload_methods(client, contract):
             facts["presign_methods"].append(method)
     except CapabilityError:
         raise
-    except (BotoCoreError, ClientError, OSError, KeyError):
+    except (BotoCoreError, ClientError, OSError, KeyError, ResponseParserError):
         raise CapabilityError("storage_upload_probe_unknown") from None
     finally:
         failed = False
@@ -76,7 +78,7 @@ def probe_upload_methods(client, contract):
             try:
                 delete_exact_key(client, bucket=bucket, key=key,
                                  never_versioned=contract.versioning == "never_versioned")
-            except (BotoCoreError, ClientError):
+            except (BotoCoreError, ClientError, ResponseParserError):
                 failed = True
         if failed:
             raise CapabilityError("storage_probe_cleanup_failed") from None
@@ -102,7 +104,7 @@ def _request(request):
     except HTTPError as exc:
         exc.close()
         return exc.code
-    except (URLError, OSError, ValueError):
+    except (URLError, OSError, ValueError, HTTPException):
         raise CapabilityError("storage_upload_probe_unknown") from None
 
 

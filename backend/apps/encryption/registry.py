@@ -34,6 +34,8 @@ from .registry_r2_l18 import donation_pii_fields
 from .registry_r2_l21a import participation_pii_fields
 from .registry_r2_l22 import shop_pii_fields
 from .registry_hackmoney import prize_claim_pii_fields
+from .registry_member_answers import member_answers_pii_fields
+from .registry_forms_quiz import forms_quiz_pii_fields
 
 SOURCE_FIELDS = (
     PiiField("inventory.EquipmentProposalReceipt", "intent_snapshot", "makerspace_id", 16384, "source", "none", True),
@@ -52,6 +54,8 @@ SOURCE_FIELDS = (
     *participation_pii_fields(PiiField),
     *shop_pii_fields(PiiField),
     *prize_claim_pii_fields(PiiField),
+    *member_answers_pii_fields(PiiField),
+    *forms_quiz_pii_fields(PiiField),
     *_fields("hardware_requests.HardwareRequest", ("requester_username", "requester_name", "requester_contact_email", "requester_contact_phone"), "makerspace_id", "source", ((150, 200, 254, 32), ("none", "bloom", "bloom_exact", "none"))),
     *_fields("events.EventRegistration", ("name", "email", "phone"), "event.makerspace_id", "source", ((200, 254, 32), ("none", "event_exact", "none"))),
     *_fields("events.EventFeedbackResponse", ("answers_snapshot",), "survey.event.makerspace_id", "source", ((None,), ("none",))),

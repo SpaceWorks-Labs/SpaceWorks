@@ -37,5 +37,7 @@ ENTRIES = (
       ("domain", "machine_type_id", "category", "source_kind", "currency", "account")),
     P("ledger.entry_voided", gettext_noop("Ledger entry voided"), ("kind", "domain", "category", "source_kind")),
     P("ledger.opening_balance_set", gettext_noop("Opening balance set"), ("fy_start", "currency", "opening_balance_id")),
+    P("accounting.journal_exported", gettext_noop("Accounting journal exported"),
+      ("date_from", "date_to", "currency", "line_count")),
     P("ledger.event_budget_set", gettext_noop("Event budget set"), ("currency", "budget_id")),
 )

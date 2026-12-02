@@ -8,6 +8,8 @@ ENTRIES = (
     P("qr.asset_created", gettext_noop("Asset QR code created")),
     P("kiosk.station_session_ended", gettext_noop("Kiosk station session ended"), ("leases_revoked",)),
     P("managed_hosting.invoice_checkout_started", gettext_noop("Hosting invoice checkout opened"), ("provider",)),
+    P("managed_hosting.invoice_payment_mismatch", gettext_noop("Hosting payment differs from invoice; needs reconciliation"),
+      ("method", "reference", "paid_amount_minor", "paid_currency", "invoice_amount_minor", "invoice_currency")),
     P("shop.receipt_emailed", gettext_noop("Shop receipt emailed"), ("guest_email_saved",)),
     P("account.merge_codes_resent", gettext_noop("Account link codes resent"), ("method", "resends")),
     P("card_design.font_requested", gettext_noop("Card font download requested"), ("family", "weights")),

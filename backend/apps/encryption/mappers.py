@@ -7,6 +7,7 @@ from apps.encryption.crypto import decrypt_with_key_loader, encrypt, is_envelope
 from apps.encryption.registry import field_for, fields_for, makerspace_id_for
 from apps.encryption.services import get_dek, get_or_create_active_dek
 from apps.encryption.tenant_preparation import mandatory_write_context, prepared_tenant_key
+from .events_admission import instance_event_id, require_instance, strict_active
 
 
 def _encrypts(item):
@@ -76,6 +77,8 @@ class ScopedPiiModelMixin(models.Model):
         if name.startswith("_") or self.__dict__.get("_pii_writing"):
             return value
         field = field_for(self, name)
+        if field is not None:
+            require_instance(self, field)
         if field is None or value in ("", None):
             return value
         if not _encrypts(field) and not is_envelope(value):
@@ -99,6 +102,7 @@ class ScopedPiiModelMixin(models.Model):
         makerspace_id = makerspace_id_for(self, field)
         decrypted = decrypt_with_key_loader(
             value, makerspace_id=makerspace_id, table=self._meta.db_table,
+            **({"event_id": instance_event_id(self, field), "_instance": self} if strict_active() else {}),
             pk=self.pk, field=name, load_dek=lambda version: get_dek(makerspace_id, version, mandatory=field.encryption_required),
         ).decode("utf-8")
         plain[name] = decrypted
@@ -153,6 +157,9 @@ class ScopedPiiModelMixin(models.Model):
             and not (item.model_label == "integrations.EmailLog" and self.makerspace_id is None)
         ]
 
+    def _is_platform_plain_row(self):
+        return fields_for(self)[0].model_label == "integrations.EmailLog" and self.makerspace_id is None
+
     def _requires_mapped_write_fence(self, update_fields, *, is_new):
         mapped = fields_for(self)
         return bool(mapped) and (
@@ -176,9 +183,13 @@ class ScopedPiiModelMixin(models.Model):
         update_fields = kwargs.get("update_fields")
         update_fields = None if update_fields is None else set(update_fields)
         is_new = self._state.adding
-        if settings.PII_ENCRYPTION_ENABLED and self._requires_mapped_write_fence(update_fields, is_new=is_new):
+        if (settings.PII_ENCRYPTION_ENABLED and self._requires_mapped_write_fence(update_fields, is_new=is_new)
+                and not self._is_platform_plain_row()):
             # Only a write of mapped columns needs key custody; a status-only
             # update under event locks touches no envelope and needs no keys.
+            # A platform mail intent (no makerspace) stores nothing encrypted, so it
+            # has no tenant key to prepare (the staff-grant revoke notice queues one
+            # inside the locked event transaction).
             from .preparation import require_prepared_for_programme
             require_prepared_for_programme(self._mapped_write_fence_makerspace_id())
         fence_required = self._requires_mapped_write_fence(
@@ -226,7 +237,7 @@ class ScopedPiiModelMixin(models.Model):
                     encrypted[item.field_name] = raw_saved
                 else:
                     if is_envelope(plaintext):
-                        plaintext = decrypt_with_key_loader(plaintext, makerspace_id=makerspace_id, table=self._meta.db_table, pk=self.pk, field=item.field_name, load_dek=lambda version: get_dek(makerspace_id, version, mandatory=item.encryption_required)).decode("utf-8")
+                        plaintext = decrypt_with_key_loader(plaintext, makerspace_id=makerspace_id, table=self._meta.db_table, pk=self.pk, field=item.field_name, **({"event_id": instance_event_id(self, item), "_instance": self} if strict_active() else {}), load_dek=lambda version: get_dek(makerspace_id, version, mandatory=item.encryption_required)).decode("utf-8")
                     if plaintext not in ("", None):
                         if item.encryption_required:
                             active = prepared_tenant_key(makerspace_id)

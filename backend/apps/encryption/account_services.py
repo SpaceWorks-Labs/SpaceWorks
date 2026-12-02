@@ -20,6 +20,7 @@ from apps.encryption.account_write_fence import (
     AccountKeyChanged, account_write, assert_account_fence_held, verify_prepared_epoch,
 )
 from apps.encryption.crypto import PiiUnavailable
+from .events_admission import require_grant, strict_active
 
 _contexts = ContextVar("account_pii_prepared_keys", default={})
 
@@ -46,6 +47,8 @@ class AccountKeyContext:
 @contextmanager
 def account_key_context(context):
     """Supply already-unwrapped material to an explicit mapper write boundary."""
+    if strict_active():
+        require_grant(account_id=context.user_id)
     contexts = dict(_contexts.get())
     contexts[(context.user_id, context.version)] = context
     token = _contexts.set(contexts)
@@ -56,6 +59,7 @@ def account_key_context(context):
 
 
 def prepared_key(user_id, version):
+    require_grant(account_id=user_id)
     context = _contexts.get().get((int(user_id), version))
     if context is None:
         raise AccountKeyUnavailable("Prepare the account key before starting the command.")
@@ -73,6 +77,8 @@ def _owner(user_id, *, locked=False):
 
 
 def _unwrap(key, epoch):
+    if strict_active():
+        require_grant(account_id=key.user_id)
     try:
         dek = get_broker(key.broker_backend).unwrap_dek(
             key.wrapped_dek, key.user_id, key.version, broker_key_id=key.broker_key_id,
@@ -84,6 +90,7 @@ def _unwrap(key, epoch):
 
 def get_account_key(user_id, version=None):
     """Read a specific retained version; disabled or missing keys never fall back."""
+    require_grant(account_id=user_id)
     require_outside_transaction()
     assert_ready()
     _owner(user_id)
@@ -101,6 +108,7 @@ def get_account_key(user_id, version=None):
 
 
 def prepare_account_key(user_id):
+    require_grant(account_id=user_id)
     require_outside_transaction()
     assert_ready()
     claim_id, now = uuid4(), timezone.now()

@@ -80,6 +80,8 @@ CORE_APPS = {
     "backup": "backups, restore and the deployment recovery gate",
     "hosting_requests": "the onboarding request queue (inert on self-host)",
     "card_designs": "the shared card engine used by member, event and programme cards",
+    "groupings": "staff scope by grouping value narrows authority; tombstoning it would silently widen what a scoped lead sees",
+    "member_answers": "encrypted member answers must stay readable, exportable and erasable; tombstoning would strand them",
     "tenant_rls": "the row-level-security backstop is never removed",
     "analytics": "per-space analytics logins; off unless a space turns the module on",
     "space_controls": "pause, read-only and schedules guard every write",

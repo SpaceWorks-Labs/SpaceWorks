@@ -24,6 +24,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.notifications.tasks.sweep_member_push",
         "schedule": crontab(minute="*/5"),
     },
+    "recover-security-alerts": {
+        "task": "apps.accounts.tasks_security_alerts.recover_security_alerts_task",
+        "schedule": crontab(minute="*/5"),
+    },
     "purge-deleted-accounts": {
         "task": "apps.accounts.tasks.purge_deleted_accounts_task",
         "schedule": crontab(hour=3, minute=20),

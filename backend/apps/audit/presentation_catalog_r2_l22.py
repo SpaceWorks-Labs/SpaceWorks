@@ -19,6 +19,7 @@ ENTRIES = (
     P("shop.stock_returned", gettext_noop("Shop items returned to stock")),
     P("shop.stock_written_off", gettext_noop("Shop items written off")),
     P("shop.order_placed", gettext_noop("Shop order placed")),
+    P("shop.checkout_restarted", gettext_noop("Shop checkout restarted")),
     P("shop.order_paid", gettext_noop("Shop order paid")),
     P("shop.order_paid_at_desk", gettext_noop("Shop order paid at the desk")),
     P("shop.order_pickup_moved_to_space", gettext_noop("Shop pickup moved to the makerspace")),

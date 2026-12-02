@@ -51,6 +51,7 @@ NON_LITERAL_META_ACTIONS = frozenset({
     "membership.adopted_from_import",
     "notification.recipients_selected",
     "qr.rebound",
+    "operations.failure_alerted",
 })
 
 # Every constant a resolvable dynamic action (``a if x else b``) can produce.
@@ -112,6 +113,8 @@ DYNAMIC_EXACT_ACTIONS = frozenset({
 # Reviewed namespaces for call sites that take the action from a parameter, an
 # attribute or an f-string (path relative to backend/apps -> denied prefixes).
 WRAPPER_SITE_PREFIXES = {
+    "managed_hosting/billing_notices.py": ("platform.hosting_invoice_notice",),
+    "organizations/authority_notices.py": ("organization.authority_notice_queued",),
     "makerspaces/public_page_services.py": (
         "public_page.updated", "public_page.published", "public_page.unpublished",
         "public_page.handle_claimed", "public_page.handle_released", "public_page.asset_reserved",
@@ -182,6 +185,10 @@ from .presentation_r0120_dynamic import EXACT as _R0120_EXACT, NON_LITERAL as _R
 DYNAMIC_EXACT_ACTIONS |= _R0120_EXACT
 NON_LITERAL_META_ACTIONS |= _R0120_NON_LITERAL
 WRAPPER_SITE_PREFIXES.update(_R0120_WRAPPERS)
+from .presentation_join_dynamic import EXACT as _JOIN_EXACT, NON_LITERAL as _JOIN_NON_LITERAL, WRAPPERS as _JOIN_WRAPPERS
+DYNAMIC_EXACT_ACTIONS |= _JOIN_EXACT
+NON_LITERAL_META_ACTIONS |= _JOIN_NON_LITERAL
+WRAPPER_SITE_PREFIXES.update(_JOIN_WRAPPERS)
 
 DENIED_ACTION_PREFIXES = tuple(
     sorted({prefix for group in WRAPPER_SITE_PREFIXES.values() for prefix in group})

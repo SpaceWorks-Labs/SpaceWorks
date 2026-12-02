@@ -4,6 +4,7 @@
 def id_card_pii_fields(field):
     return (
         field("makerspaces.MemberCard", "revoked_note", "makerspace_id", 500, "source", "none"),
+        field("makerspaces.MemberCard", "photo_review_note", "makerspace_id", 300, "source", "none"),
         field("card_designs.CardHolderExtras", "blood_group", "makerspace_id", 3, "source", "none"),
         field("card_designs.CardHolderExtras", "emergency_contact_name", "makerspace_id", 80, "source", "none"),
         field("card_designs.CardHolderExtras", "emergency_contact_phone", "makerspace_id", 32, "source", "none"),

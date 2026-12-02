@@ -109,6 +109,7 @@ def preauthorize_staff(maker, actor, registration_id, booking_id):
     """Read-only early authorization before mandatory key provisioning."""
     from apps.accounts.loan_context_identity import borrower_aliases, borrower_survivor
     from apps.accounts.models import User
+    from apps.admin_api.permissions import deny_local
     from apps.makerspaces.guards import require_module
     registration = booking = None
     if registration_id is not None:
@@ -118,16 +119,22 @@ def preauthorize_staff(maker, actor, registration_id, booking_id):
         registration = EventRegistration.objects.select_related("event").filter(
             pk=registration_id, event__makerspace=maker,
         ).first()
-        if registration is None or not event_authority.can(actor, registration.event, event_permissions.MANAGE_REGISTRATIONS):
+        if registration is None:
             raise Http404
+        if not event_authority.can(actor, registration.event, event_permissions.MANAGE_REGISTRATIONS):
+            require_module(maker, "events")  # the switch answers first, then 403 for staff / 404 without standing
+            deny_local(actor, maker.pk)
         require_module(maker, "events")
     if booking_id is not None:
         _available("bookings")
         from apps.bookings import booking_authority, booking_permissions
         from apps.bookings.models import Booking
         booking = Booking.objects.select_related("space").filter(pk=booking_id, space__makerspace=maker).first()
-        if booking is None or not booking_authority.can(actor, booking.space, booking_permissions.MANAGE_RESERVATIONS):
+        if booking is None:
             raise Http404
+        if not booking_authority.can(actor, booking.space, booking_permissions.MANAGE_RESERVATIONS):
+            require_module(maker, "bookings")
+            deny_local(actor, maker.pk)
         require_module(maker, "bookings")
     members = [row.member_id for row in (registration, booking) if row is not None]
     if not members or any(value is None for value in members):

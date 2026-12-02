@@ -9,6 +9,7 @@ inventory must remain unknown rather than displaying a false zero.
 from dataclasses import dataclass
 
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 
 from .budget import checkpoint
 from .contracts import CapabilityError
@@ -61,7 +62,7 @@ def usage_page(client, *, bucket, cursor=None, page_size=100):
             coverage = "retained_versions"
     except CapabilityError:
         raise
-    except (BotoCoreError, ClientError):
+    except (BotoCoreError, ClientError, ResponseParserError):
         raise CapabilityError("storage_usage_unknown") from None
     continuation = None
     if page.get("IsTruncated"):

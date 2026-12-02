@@ -9,6 +9,7 @@ from django.db import connection, transaction
 from .crypto import PiiKeyUnavailable, PiiUnavailable
 from .models import MakerspaceEncryptionKey
 from apps.transaction_guards import in_domain_transaction
+from .events_admission import require_grant
 
 _prepared = ContextVar("prepared_tenant_pii_keys", default=None)
 _domain_locked = ContextVar("prepared_tenant_domain_locked", default=False)
@@ -19,8 +20,11 @@ def _identity(row):
 
 
 @contextmanager
-def prepare_tenants(tenant_ids):
+def prepare_tenants(tenant_ids, *, defer_creation=False):
     tenants = tuple(sorted(set(tenant_ids)))
+    require_grant()
+    for tenant_id in tenants:
+        require_grant(tenant_id=tenant_id)
     if not settings.PII_ENCRYPTION_ENABLED:
         yield
         return
@@ -35,6 +39,11 @@ def prepare_tenants(tenant_ids):
         return
     if in_domain_transaction():
         raise RuntimeError("Prepare tenant keys before domain transactions.")
+    if defer_creation:
+        from .events_tenant_preparation import deferred_tenants
+        with deferred_tenants(tenants) as publish:
+            yield publish
+        return
     from .services import get_or_create_active_dek, unwrap_dek
     prepared = {}
     for tenant_id in tenants:
@@ -58,6 +67,7 @@ def prepare_tenants(tenant_ids):
 
 
 def prepared_keys(tenant_id):
+    require_grant(tenant_id=tenant_id)
     held = _prepared.get()
     if held is None or tenant_id not in held:
         raise PiiKeyUnavailable()
@@ -91,6 +101,7 @@ def require_prepared_for_programme(tenant_id):
     reimbursement boundaries) also satisfies the locked-domain rule: it was
     resolved before the domain transaction, exactly like a programme epoch.
     """
+    require_grant(tenant_id=tenant_id)
     if active_preparation():
         return prepared_keys(tenant_id)
     if connection.in_atomic_block and domain_locked():

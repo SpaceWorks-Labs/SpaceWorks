@@ -6,6 +6,7 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from apps.encryption.brokers.base import require_dek
+from .events_admission import require_grant
 from apps.encryption.crypto import (
     PiiAuthenticationFailed, PiiMalformedEnvelope, PiiUnavailable, _decode, _encode,
 )
@@ -61,6 +62,7 @@ def encrypt(plaintext, dek, *, key_version, user_id, table, pk, field):
 
 
 def decrypt(envelope, dek, *, user_id, table, pk, field):
+    require_grant(account_id=user_id)
     _, nonce, ciphertext = parse_envelope(envelope)
     try:
         return AESGCM(require_dek(dek)).decrypt(nonce, ciphertext, aad(user_id, table, pk, field))

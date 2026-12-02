@@ -16,6 +16,9 @@ HOSTING_REQUEST_RESUBMIT_ENABLED = env.bool("HOSTING_REQUEST_RESUBMIT_ENABLED", 
 # Decision 295: let visitors of a SELF-HOSTED install ask for a makerspace or organization
 # workspace (the operator reviews in /control/). Managed hosting always accepts requests.
 PUBLIC_SPACE_REQUESTS_ENABLED = env.bool("PUBLIC_SPACE_REQUESTS_ENABLED", default=False)
+# Decision 975: the applications open/closed switch. False stops NEW hosting requests (the public submit route
+# answers 404); applicants already in the pipeline keep their confirmation link, status and review.
+HOSTING_APPLICATIONS_OPEN = env.bool("HOSTING_APPLICATIONS_OPEN", default=True)
 
 TELEGRAM_BOT_TOKEN = env("TELEGRAM_BOT_TOKEN", default="")
 NOTIFICATION_SLACK_REDIRECT_URI = env("NOTIFICATION_SLACK_REDIRECT_URI", default="")

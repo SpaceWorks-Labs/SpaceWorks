@@ -123,9 +123,11 @@ def test_scope_inventory_custom_and_org_readers_allowed_others_404():
     for reader in allowed:
         assert client_for(reader).get(_url(makerspace)).status_code == 200, reader.username
     outsider = member_with(other, "vapi-out", MakerspaceMembership.Role.SPACE_MANAGER)
-    no_audit = custom_role_member(makerspace, "vapi-none", set())
+    plain_member = custom_role_member(makerspace, "vapi-none", set())  # the Member role: no staff standing
+    no_audit = custom_role_member(makerspace, "vapi-mm", {rbac.Action.MANAGE_MACHINES})  # staff, no VIEW_AUDIT
     assert client_for(outsider).get(_url(makerspace)).status_code == 404
-    assert _post(client_for(no_audit), makerspace).status_code == 404
+    assert _post(client_for(plain_member), makerspace).status_code == 404  # 733: a non-staff member has no staff standing
+    assert _post(client_for(no_audit), makerspace).status_code == 403  # 593: local staff without VIEW_AUDIT
 
 
 def test_archived_makerspaces_are_404_for_a_superadmin():

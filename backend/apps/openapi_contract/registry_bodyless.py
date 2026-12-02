@@ -180,6 +180,12 @@ BODYLESS_POSTS = {
     "apps.admin_api.views_machine_access": ("MachineAccessRevokeView",),
     "apps.admin_api.views_member_unit_links": ("MemberImportReviewApproveView", "MemberImportReviewRejectView"),
     "apps.admin_api.views_member_units": ("MemberUnitArchiveView", "MemberUnitRestoreView"),
+    "apps.groupings.views_structure": (
+        "GroupingDimensionArchiveView", "GroupingDimensionRestoreView", "GroupingValueArchiveView",
+        "GroupingValueRestoreView",
+    ),
+    "apps.groupings.views_smart": ("SmartGroupArchiveView", "SmartGroupRestoreView"),
+    "apps.notifications.views_notices": ("MemberNoticeDismissView",),
     "apps.card_designs.views_badges": ("CardDesignBadgeConvertView",),
     "apps.card_designs.views_templates": ("CardTemplateDuplicateView",),
     "apps.presence.views_anthias": ("AnthiasPlayerSyncView", "AnthiasPlayerTestView"),
@@ -209,6 +215,15 @@ BODYLESS_POSTS = {
     ),
     # r2-parity-followups (#190): provider credential checks name the act in the path.
     "apps.integrations.views_platform_credentials": ("PlatformPushTestView", "PlatformWhatsAppTestView"),
+    # JOIN-B2: archiving a test is an action its path names.
+    "apps.forms_quiz.views_staff": ("QuizArchiveView",),
+    # INTEGRATE-2 (JOIN-A): resuming a held join request is an action its path names.
+    "apps.admin_api.views_join_hold": ("JoinRequestUnholdView",),
+    # INTEGRATE-2 (renewal approval): approving a held renewal is an action its path names.
+    "apps.admin_api.views_membership_renewal_approval": ("MembershipTermApproveRenewalView",),
+    # INTEGRATE-2: declining a claim, marking project notices seen and accepting an invitation are actions their paths name.
+    "apps.makerspaces.lost_found_views": ("StaffItemDeclineClaimView",),
+    "apps.makerspaces.showcase_views_consent": ("ProjectNoticesView", "ProjectInviteView"),
 }
 
 

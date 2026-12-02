@@ -53,7 +53,7 @@ class MetabaseConnectionUpdateSerializer(serializers.Serializer):
     metabase_url = serializers.CharField(required=False, allow_blank=True, max_length=300)
     embed_secret = serializers.CharField(required=False, allow_blank=True, max_length=512, write_only=True,
                                          trim_whitespace=True, help_text="Write-only; blank clears it.")
-    dashboards = MetabaseDashboardSerializer(many=True, required=False)
+    dashboards = MetabaseDashboardSerializer(many=True, required=False, max_length=100)
     show_member_details = serializers.BooleanField(required=False, help_text="Ignored on the platform.")
     provider = serializers.ChoiceField(choices=PROVIDERS, required=False)
 

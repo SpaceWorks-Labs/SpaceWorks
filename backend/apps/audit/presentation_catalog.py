@@ -97,7 +97,13 @@ from .presentation_catalog_loan_equipment import ENTRIES as _LOAN_EQUIPMENT
 from .presentation_catalog_guest_passes import ENTRIES as _GUEST_PASSES
 from .presentation_catalog_l3b import ENTRIES as _L3B
 from .presentation_catalog_r3_org_units import ENTRIES as _R3_ORG_UNITS
+from .presentation_catalog_r4_groupings import ENTRIES as _R4_GROUPINGS
+from .presentation_catalog_showcase import ENTRIES as _SHOWCASE
+from .presentation_catalog_comp4 import ENTRIES as _COMP4
+from .presentation_catalog_join_b import ENTRIES as _JOIN_B
+from .presentation_catalog_join_d import ENTRIES as _JOIN_D
 from .presentation_catalog_r3_org_b2 import ENTRIES as _R3_ORG_B2
+from .presentation_catalog_join_order import ENTRIES as _JOIN_ORDER  # decision 975
 from .presentation_catalog_r3_events_b3 import ENTRIES as _R3_EVENTS_B3
 from .presentation_catalog_r3_events_b4 import ENTRIES as _R3_EVENTS_B4
 from .presentation_catalog_r3_events_b5 import ENTRIES as _R3_EVENTS_B5
@@ -111,6 +117,8 @@ from .presentation_catalog_cutout import ENTRIES as _CUTOUT
 from .presentation_catalog_studio import ENTRIES as _STUDIO
 from .presentation_catalog_consumable_profiles import ENTRIES as _CONSUMABLE_PROFILES
 from .presentation_catalog_machine_event import ENTRIES as _MACHINE_EVENT
+from .presentation_catalog_r5_notices import ENTRIES as _R5_NOTICES
+from .presentation_catalog_application_files import ENTRIES as _APPLICATION_FILES  # decision 989
 
 PRESENTATION_CATALOG = _compose(
     _PROGRAMME,
@@ -137,7 +145,13 @@ PRESENTATION_CATALOG = _compose(
     _PLATFORM, _MEMBER_ACCOUNT, _MERGED, _PROFILES, _WA_TWILIO, _WA_META, _P2_P_CHAT, _P2_BOOKINGS, _P2_EVENTS,
     _L3B,
     _R3_ORG_UNITS,
+    _R4_GROUPINGS,
+    _SHOWCASE,
+    _COMP4,
+    _JOIN_B,
+    _JOIN_D,
     _R3_ORG_B2,
+    _JOIN_ORDER,
     _R3_EVENTS_B3,
     _R3_EVENTS_B4,
     _R3_EVENTS_B5,
@@ -166,6 +180,8 @@ PRESENTATION_CATALOG = _compose(
     _LOAN_EQUIPMENT,
     _GUEST_PASSES,
     _CONSUMABLE_PROFILES,
+    _R5_NOTICES,
+    _APPLICATION_FILES,
 )
 
 

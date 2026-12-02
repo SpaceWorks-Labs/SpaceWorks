@@ -60,6 +60,12 @@ INSTALLED_APPS = [
     "apps.card_designs",
     # Release 2 L3: organisation ID programmes; separable, switched by membership.id_programmes.
     "apps.id_programmes",
+    # Decision 960: member groupings (core: a staff scope narrows authority, so it is never tombstoned).
+    "apps.groupings",
+    # JOIN-B (975/9): tests and quizzes on the form engine (core: attempts hold encrypted PII and grant training).
+    "apps.forms_quiz",
+    # Join package: durable member answers + "complete your details" (core: encrypted personal data).
+    "apps.member_answers",
     # Lane L8 (#75d/#120): the Postgres row-level-security backstop (core, never tombstoned).
     "apps.tenant_rls",
     # Release 2 L22: the per-space shop; separable, switched by the `shop` module key.

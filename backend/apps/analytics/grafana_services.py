@@ -19,7 +19,7 @@ from apps.audit.services import record
 from . import grafana_bundle, grafana_client, provisioning
 from .catalogue.registry import VIEWS_VERSION
 from .grafana_validation import normalize_grafana_url, uses_grafana, validate_grafana_dashboards
-from .services import AnalyticsError, _row
+from .services import AnalyticsError, _row, existing_row
 
 
 def _gate(scope):
@@ -131,7 +131,7 @@ def bundle(scope, actor, *, archive=False):
 
 
 def configured_row(scope):
-    row = _row(scope)
+    row = existing_row(scope)
     if not uses_grafana(row.provider):
         raise AnalyticsError("grafana_not_enabled", gettext("Grafana is not switched on for analytics here."))
     if not row.grafana_url:

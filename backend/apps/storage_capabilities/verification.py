@@ -5,6 +5,7 @@ file. No credentials or endpoint URLs are written to audit metadata.
 """
 
 from datetime import timedelta
+import logging
 from contextvars import ContextVar
 
 from django.apps import apps
@@ -13,6 +14,8 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from .contracts import CapabilityError
+
+logger = logging.getLogger(__name__)
 
 _unbound_migration_probe = ContextVar("unbound_storage_migration_probe", default=False)
 
@@ -122,6 +125,7 @@ def verify_and_save(client, contract, *, probe_prefix="spaceworks-capability-pro
     except Exception as exc:
         code = exc.code if isinstance(exc, CapabilityError) else "storage_probe_unknown"
         _invalidate(contract, started_at, code)
+        logger.warning("storage_qualification_failed", extra={"error_code": code})
         raise CapabilityError(code) from None
     with transaction.atomic():
         states = _states()

@@ -1,16 +1,25 @@
 """Decision 543: a leaked transaction is attributed and removed before flush."""
 from types import SimpleNamespace
+from pathlib import Path
 from time import monotonic, sleep
 from unittest.mock import MagicMock, call
 
 import pytest
 from django.db import connection, connections
 
-import conftest as harness
+from tests.support import concurrency
+
+
+@pytest.fixture
+def harness(request):
+    root = Path(__file__).resolve().parents[2] / "conftest.py"
+    plugin = request.config.pluginmanager.get_plugin(str(root))
+    assert plugin is not None
+    return plugin
 
 
 @pytest.mark.django_db(transaction=True)
-def test_guard_terminates_a_deliberately_leaked_idle_transaction(request):
+def test_guard_terminates_a_deliberately_leaked_idle_transaction(request, harness):
     if connection.vendor != "postgresql":
         pytest.skip("Requires PostgreSQL backend activity")
     leaked = connection.copy()
@@ -46,7 +55,7 @@ def test_guard_terminates_a_deliberately_leaked_idle_transaction(request):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_ordinary_transactional_test_keeps_its_connection(request):
+def test_ordinary_transactional_test_keeps_its_connection(request, harness):
     with connection.cursor() as cursor:
         cursor.execute("SELECT 1")
         assert cursor.fetchone() == (1,)
@@ -57,7 +66,7 @@ def test_ordinary_transactional_test_keeps_its_connection(request):
 
 
 @pytest.mark.django_db(transaction=True)
-def test_guard_closes_registered_extra_alias_before_scanning(request, allow_projection_databases):
+def test_guard_closes_registered_extra_alias_before_scanning(request, allow_projection_databases, harness):
     if connection.vendor != "postgresql":
         pytest.skip("Requires PostgreSQL backend activity")
     alias = "hygiene_extra"
@@ -77,7 +86,7 @@ def test_guard_closes_registered_extra_alias_before_scanning(request, allow_proj
 
 
 @pytest.mark.django_db(transaction=True)
-def test_guard_leaves_an_idle_autocommit_backend_usable(request):
+def test_guard_leaves_an_idle_autocommit_backend_usable(request, harness):
     if connection.vendor != "postgresql":
         pytest.skip("Requires PostgreSQL backend activity")
     other = connection.copy()
@@ -93,7 +102,7 @@ def test_guard_leaves_an_idle_autocommit_backend_usable(request):
         other.close()
 
 
-def test_guard_refuses_a_non_test_database_before_closing_or_terminating(monkeypatch):
+def test_guard_refuses_a_non_test_database_before_closing_or_terminating(monkeypatch, harness):
     cursor = MagicMock()
     cursor.fetchone.return_value = ("spaceworks",)
     database = MagicMock(vendor="postgresql")
@@ -111,7 +120,7 @@ def test_guard_refuses_a_non_test_database_before_closing_or_terminating(monkeyp
 
 @pytest.mark.parametrize("mode", ["transaction", "reset_sequences", "serialized_rollback",
                                   "transactional_db", "django_db_reset_sequences", "django_db_serialized_rollback"])
-def test_guard_acquires_the_database_fixture_before_its_finalizer(monkeypatch, mode):
+def test_guard_acquires_the_database_fixture_before_its_finalizer(monkeypatch, mode, harness):
     events = []
     fixture_only = mode in {"transactional_db", "django_db_reset_sequences", "django_db_serialized_rollback"}
     request = SimpleNamespace(
@@ -132,7 +141,7 @@ def test_guard_acquires_the_database_fixture_before_its_finalizer(monkeypatch, m
 
 
 @pytest.mark.parametrize("marker", [None, SimpleNamespace(kwargs={"transaction": False})])
-def test_nontransactional_test_does_not_acquire_a_database_or_run_cleanup(monkeypatch, marker):
+def test_nontransactional_test_does_not_acquire_a_database_or_run_cleanup(monkeypatch, marker, harness):
     events = []
     request = SimpleNamespace(
         node=SimpleNamespace(get_closest_marker=lambda _: marker),
@@ -149,7 +158,7 @@ def test_nontransactional_test_does_not_acquire_a_database_or_run_cleanup(monkey
 def test_pool_joins_workers_even_when_the_test_body_fails():
     completed = []
     with pytest.raises(ValueError, match="^body failed$"):
-        with harness._BoundedThreadPoolExecutor(max_workers=1) as pool:
+        with concurrency._BoundedThreadPoolExecutor(max_workers=1) as pool:
             future = pool.submit(completed.append, "closed")
             assert future.result(timeout=5) is None
             raise ValueError("body failed")
@@ -159,14 +168,14 @@ def test_pool_joins_workers_even_when_the_test_body_fails():
 
 @pytest.mark.parametrize("exc_type", [None, ValueError])
 def test_pool_reports_workers_that_exceed_the_shared_join_deadline(monkeypatch, exc_type):
-    pool = harness._BoundedThreadPoolExecutor(max_workers=1)
+    pool = concurrency._BoundedThreadPoolExecutor(max_workers=1)
     worker = MagicMock(name="worker")
     worker.name = "leaked-worker"
     worker.is_alive.return_value = True
     pool._threads.add(worker)
     shutdown = MagicMock()
     monkeypatch.setattr(pool, "shutdown", shutdown)
-    monkeypatch.setattr(harness, "monotonic", lambda: 100)
+    monkeypatch.setattr(concurrency, "monotonic", lambda: 100)
     try:
         with pytest.raises(pytest.fail.Exception) as failure:
             pool.__exit__(exc_type, None, None)

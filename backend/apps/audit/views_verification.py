@@ -16,7 +16,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import verification_runs as runs
 from apps.audit.models import AuditVerificationRun
 from apps.audit.serializers_verification import (
@@ -53,6 +53,8 @@ class VerificationPagination(PageNumberPagination):
 
 
 def _scoped_makerspace(user, makerspace_id):
+    # 593: local staff without VIEW_AUDIT get 403; no-standing actors keep 404.
+    gate_local_action(user, rbac.Action.VIEW_AUDIT, Makerspace.objects.all(), field="id", pk=makerspace_id)
     spaces = rbac.scope_by_action(
         user, rbac.Action.VIEW_AUDIT, Makerspace.objects.all(), field="id"
     )

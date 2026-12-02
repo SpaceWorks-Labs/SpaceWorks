@@ -8,6 +8,9 @@ from django.utils.translation import gettext_noop
 from .presentation_catalog_types import P
 
 ENTRIES = (
+    P("messaging.reminder_routing_changed", gettext_noop("Reminder routing changed"), ("fields",)),
+    P("messaging.reminder_wording_changed", gettext_noop("Reminder wording changed"), ("kind", "fields")),
+    P("messaging.reminder_wording_removed", gettext_noop("Reminder wording removed"), ("kind",)),
     P("messaging.alias_correlated", gettext_noop("Messaging recipient alias correlated")),
     P("messaging.consent_archived", gettext_noop("Messaging consent archived")),
     P("messaging.consent_recorded", gettext_noop("Messaging consent recorded")),

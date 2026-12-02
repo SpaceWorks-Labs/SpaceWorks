@@ -37,6 +37,19 @@ def _row(scope, *, lock=False):
     return (queryset.select_for_update() if lock else queryset).get()
 
 
+def existing_row(scope):
+    """The connection a read path serves, by pure lookup: a GET never creates the singleton row.
+
+    With no row yet, an unsaved default stands in (provider metabase, nothing configured), so the caller
+    answers the documented 409 `analytics_not_configured` / `grafana_not_enabled` without any write.
+    Creation stays on the explicit settings write path (`_row`).
+    """
+    if scope.platform:
+        return PlatformAnalyticsConnection.objects.filter(singleton=True).first() or PlatformAnalyticsConnection(singleton=True)
+    return (AnalyticsConnection.objects.filter(makerspace=scope.makerspace).first()
+            or AnalyticsConnection(makerspace=scope.makerspace))
+
+
 def summary(scope, row=None):
     row = row or _row(scope)
     available, reason = provisioning.availability()
@@ -189,7 +202,7 @@ def revoke_login(scope, actor):
 
 
 def embed(scope, actor, dashboard_id):
-    row = _row(scope)
+    row = existing_row(scope)
     if not (uses_metabase(row.provider) and row.metabase_url and row.embed_secret):
         raise AnalyticsError("analytics_not_configured", "Metabase is not connected yet.")
     if dashboard_id not in {entry["id"] for entry in row.dashboards or []}:

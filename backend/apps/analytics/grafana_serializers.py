@@ -43,7 +43,7 @@ class GrafanaConnectionUpdateSerializer(serializers.Serializer):
     provider = serializers.ChoiceField(choices=PROVIDERS, required=False)
     grafana_url = serializers.CharField(required=False, allow_blank=True, max_length=300)
     org_id = serializers.IntegerField(required=False, min_value=1, max_value=2**31 - 1)
-    dashboards = GrafanaDashboardSerializer(many=True, required=False)
+    dashboards = GrafanaDashboardSerializer(many=True, required=False, max_length=50)
 
 
 class GrafanaTokenSerializer(serializers.Serializer):

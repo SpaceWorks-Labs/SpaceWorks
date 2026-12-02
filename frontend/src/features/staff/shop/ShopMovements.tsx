@@ -1,4 +1,4 @@
-import { formatLocale } from "../../../lib/format";
+import { formatDateTime } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
@@ -25,8 +25,8 @@ export function ShopMovements({ makerspaceId, variantId, label, onClose }: { mak
           <th scope="col" className="py-2 pr-3 text-right">{t`Quantity`}</th><th scope="col" className="py-2 pr-3 text-right">{t`After`}</th>
           <th scope="col" className="py-2">{t`By and why`}</th></tr></thead>
         <tbody>{rows.map(row => <tr key={row.id} className="border-b border-line align-top">
-          <td className="py-2 pr-3">{new Date(row.created_at).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" })}</td>
-          <td className="py-2 pr-3">{KIND()[row.kind] ?? row.kind}{row.order ? t` · order #${row.order}` : ""}</td>
+          <td className="py-2 pr-3">{formatDateTime(row.created_at)}</td>
+          <td className="py-2 pr-3">{row.order ? t`${KIND()[row.kind] ?? row.kind.replace(/_/g, " ")} · order #${row.order}` : KIND()[row.kind] ?? row.kind.replace(/_/g, " ")}</td>
           <td className="py-2 pr-3 text-right tabular-nums">{row.quantity > 0 ? `+${row.quantity}` : row.quantity}</td>
           <td className="py-2 pr-3 text-right tabular-nums">{row.balance_after}</td>
           <td className="py-2">{row.actor_name}{row.reason ? <span className="block text-muted">{row.reason}</span> : null}</td>

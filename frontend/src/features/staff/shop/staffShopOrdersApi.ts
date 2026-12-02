@@ -23,11 +23,14 @@ const order = (id: number) => `/admin/shop/orders/${id}`;
 export const METHOD_LABELS: Record<string, string> = { cash: t`Cash`, upi: "UPI", card_machine: t`Card machine`, online: t`Online` };
 export const CHANNEL_LABELS = (): Record<string, string> => ({ online: t`Online`, pos: t`Desk sale` });
 
-/** SH2 adds `buyer` (account id) and `product` (catalogue product id) to the queue's filters. */
-export function listOrders(ms: number, filters: { status?: string; channel?: string; code?: string; buyer?: string; product?: string; page: number }) {
+/** The queue's server filters. SH2 adds `buyer`/`product`; DEEP-UX-4 adds `q` (order number or buyer). */
+export type ShopOrderFilters = { status?: string; channel?: string; code?: string; buyer?: string; product?: string; q?: string; page: number };
+/** `status_counts` counts every status under the other filters (the queue tabs' badges). */
+export type ShopOrderPage = Paged<ShopStaffOrder> & { status_counts?: Record<string, number> };
+export function listOrders(ms: number, filters: ShopOrderFilters) {
   const query = new URLSearchParams({ page: String(filters.page) });
-  for (const key of ["status", "channel", "code", "buyer", "product"] as const) if (filters[key]) query.set(key, String(filters[key]));
-  return staffRequest<Paged<ShopStaffOrder>>(`${space(ms)}/orders/?${query}`);
+  for (const key of ["status", "channel", "code", "buyer", "product", "q"] as const) if (filters[key]) query.set(key, String(filters[key]));
+  return staffRequest<ShopOrderPage>(`${space(ms)}/orders/?${query}`);
 }
 export const fetchOrder = (id: number) => staffRequest<ShopStaffOrder>(`${order(id)}/`);
 export const movePickupToSpace = (id: number) => staffRequest<ShopStaffOrder>(`${order(id)}/move-pickup-to-space/`, post());

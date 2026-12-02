@@ -1,3 +1,4 @@
+import { ItemEligibility } from "../eligibility/ItemEligibility";
 import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -65,6 +66,7 @@ function ProductEditor({ makerspaceId, product, access, onDone, onSaved }: {
         {save.error ? <p role="alert" className="text-sm text-danger">{staffShopError(save.error)}</p> : null}
         {save.isSuccess && product ? <p role="status" className="text-sm text-muted">{t`Saved.`}</p> : null}
         <ShopProductFields form={form} onChange={patch} access={access} />
+        {product ? <ItemEligibility makerspaceId={makerspaceId} area="shop" itemKey={`product:${product.id}`} /> : null}
         {product ? <ImageUploader endpoint={productImageEndpoint(product.id)} currentUrl={product.image_url || null} label={t`Product photo`}
           onChanged={() => { void fetchProductAgain(); }} /> : null}
         <p className="text-sm text-muted">{t`Variants share the product photo. Stock is changed in the Stock section.`}</p>

@@ -10,7 +10,13 @@ type Space = { id: number; enabled_modules?: string[]; enabled_features?: string
 // Parity O-B2 switches, all off by default (decision 218: off = the screens and routes are gone).
 const SWITCHES = [
   { key: "membership.ask_changes", row: () => t`Ask applicants for changes`, label: () => t`Let reviewers send an application back`,
-    helper: () => t`A reviewer adds a note; the applicant edits their answers and sends it back once. Turning this off never strands an application already sent back.` },
+    helper: () => t`A reviewer adds a note; the applicant edits their answers and sends it back (up to three times). Turning this off never strands an application already sent back.` },
+  { key: "membership.join_order", row: () => t`Join order`, label: () => t`Choose when the form is asked`,
+    helper: () => t`Request first asks for the form after staff accept; direct activates once the form and payment are done. Each plan can override the space.` },
+  { key: "membership.auto_approval", row: () => t`Automatic approval`, label: () => t`Approve applications automatically`,
+    helper: () => t`Applications that meet the conditions you set are approved at once; the rest wait for staff.` },
+  { key: "membership.hold_requests", row: () => t`Put applications on hold`, label: () => t`Let reviewers hold an application`,
+    helper: () => t`A reviewer adds a note and an optional expiry. A held application does not expire.` },
   { key: "membership.join_photo", row: () => t`Photo on the join form`, label: () => t`Plans may ask for a card photo`,
     helper: () => t`Each plan chooses off, optional or required. The photo goes on the member card only when the card has none.` },
   { key: "membership.join_contact_fields", row: () => t`Phone and state on the join form`, label: () => t`Plans may ask for a phone number and a state`,

@@ -1,13 +1,14 @@
-import { formatLocale } from "../../../lib/format";
+import { formatDate } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Field, StatusPill } from "../../../components/ui";
+import { ErrorBlock, Field, StatusPill } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
 import { lifecycleApi, lifecycleKeys } from "../membershipLifecycleApi";
 import { MembershipTimeline } from "./MembershipTimeline";
 import { MemberUnitField } from "../units/MemberUnitField";
+import { MemberGroupingsField } from "../groupings/MemberGroupingsField";
 
 const errorText = (error: unknown) => (error instanceof StructuredApiError ? error.message : t`That did not work.`);
 const on = (features: string[], key: string) => features.includes(`membership.${key}`);
@@ -44,8 +45,8 @@ function TitleChips({ membershipId, makerspaceId }: { membershipId: number; make
   const free = (titles.data ?? []).filter((title) => !title.archived_at && !(assigned.data ?? []).some((row) => row.title.id === title.id));
   return <div className="grid gap-2">
     <div className="flex flex-wrap gap-2">{(assigned.data ?? []).map((row) => <span key={row.id} className="flex items-center gap-1">
-      <StatusPill tone={row.is_primary ? "accent" : "neutral"} label={`${row.title.name}${row.is_primary ? " (on card)" : ""}`} />
-      <button className="desk-button" type="button" aria-label={t`Remove ${row.title.name}`} onClick={() => remove.mutate(row.title.id)}>{t`Remove`}</button>
+      <StatusPill tone={row.is_primary ? "accent" : "neutral"} label={row.is_primary ? t`${row.title.name} (on card)` : row.title.name} />
+      <button className="desk-button" type="button" aria-label={t`Remove ${row.title.name}`} disabled={remove.isPending} onClick={() => remove.mutate(row.title.id)}>{t`Remove`}</button>
     </span>)}</div>
     {free.length ? <div className="flex flex-wrap items-end gap-2">
       <Field label={t`Add title`}><select className="desk-input max-w-full" value={titleId} onChange={(event) => setTitleId(event.target.value)}>
@@ -58,9 +59,11 @@ function TitleChips({ membershipId, makerspaceId }: { membershipId: number; make
 
 function ConsentList({ membershipId }: { membershipId: number }) {
   const consents = useQuery({ queryKey: lifecycleKeys.member(membershipId, "consents"), queryFn: () => lifecycleApi.consents(membershipId) });
-  if (!consents.data?.length) return <p className="text-sm text-muted">{t`No consents recorded.`}</p>;
+  if (consents.isPending) return <p className="text-sm text-muted">{t`Loading consents…`}</p>;
+  if (consents.isError) return <ErrorBlock error={consents.error} resource={t`consents`} onRetry={() => { void consents.refetch(); }} />;
+  if (!consents.data.length) return <p className="text-sm text-muted">{t`No consents recorded.`}</p>;
   return <ul className="grid gap-1 text-sm">{consents.data.map((row) => <li key={row.id}>
-    {t`${row.purpose}: given ${new Date(row.given_at).toLocaleDateString(formatLocale())}`}{row.withdrawn_at ? t`, withdrawn ${new Date(row.withdrawn_at).toLocaleDateString(formatLocale())}` : ""}
+    {t`${row.purpose}: given ${formatDate(row.given_at)}`}{row.withdrawn_at ? t`, withdrawn ${formatDate(row.withdrawn_at)}` : ""}
     {row.notice_version ? t` (notice ${row.notice_version})` : ""}</li>)}</ul>;
 }
 
@@ -71,8 +74,9 @@ export function MemberLifecycleDetails({ membershipId, makerspaceId, features }:
   return <div className="mt-6 grid gap-6">
     {on(features, "records") ? <section aria-label={t`Record`}><h3 className="title-section mb-2">{t`Record`}</h3><RecordForm membershipId={membershipId} /></section> : null}
     {on(features, "units") ? <section aria-label={t`Unit`}><h3 className="title-section mb-2">{t`Unit`}</h3><MemberUnitField membershipId={membershipId} makerspaceId={makerspaceId} /></section> : null}
+    {on(features, "groupings") ? <section aria-label={t`Groupings`}><h3 className="title-section mb-2">{t`Groupings`}</h3><MemberGroupingsField membershipId={membershipId} makerspaceId={makerspaceId} /></section> : null}
     {on(features, "titles") ? <section aria-label={t`Titles`}><h3 className="title-section mb-2">{t`Titles`}</h3><TitleChips membershipId={membershipId} makerspaceId={makerspaceId} /></section> : null}
     {on(features, "consent") ? <section aria-label={t`Consents`}><h3 className="title-section mb-2">{t`Consents`}</h3><ConsentList membershipId={membershipId} /></section> : null}
-    {on(features, "history") ? <section aria-label={t`History`}><h3 className="title-section mb-2">{t`History`}</h3><MembershipTimeline entries={history.data ?? []} /></section> : null}
+    {on(features, "history") ? <section aria-label={t`History`}><h3 className="title-section mb-2">{t`History`}</h3>{history.isError ? <ErrorBlock error={history.error} resource={t`history`} onRetry={() => { void history.refetch(); }} /> : history.isPending ? <p className="text-sm text-muted">{t`Loading history…`}</p> : <MembershipTimeline entries={history.data} />}</section> : null}
   </div>;
 }

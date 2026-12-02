@@ -1,4 +1,4 @@
-import { formatLocale } from "../../../lib/format";
+import { formatDateTime } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -51,7 +51,7 @@ export function ShopEventOffers({ makerspaceId }: { makerspaceId: number }) {
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`Event`}
         <select className="desk-input min-h-11 font-normal" value={eventId ?? ""} onChange={event => { save.reset(); setChosenEvent(Number(event.target.value)); }}>
           {(events.data ?? []).map(row => <option key={row.id} value={row.id}>
-            {`${row.title} (${new Date(row.starts_at).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" })})`}</option>)}
+            {`${row.title} (${formatDateTime(row.starts_at)})`}</option>)}
         </select></label>
       <fieldset className="grid gap-2">
         <legend className="text-sm font-semibold text-ink">{t`Items offered at this event`}</legend>

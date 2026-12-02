@@ -13,7 +13,7 @@ const amount = (value: string) => /^\d+(\.\d{1,2})?$/.test(value.trim());
 function varianceText(session: ShopCashSession) {
   const value = Number(session.variance ?? 0);
   const money = shopMoney(Math.abs(value), session.currency);
-  return value === 0 ? t`Balanced` : value > 0 ? `${money} over` : `${money} short`;
+  return value === 0 ? t`Balanced` : value > 0 ? t`${money} over` : t`${money} short`;
 }
 
 /** Cash-up: open the drawer with a float, close it with the counted cash, and a second person confirms the count. */
@@ -66,7 +66,7 @@ export function ShopCashUp({ makerspaceId, canManage, onLeave }: { makerspaceId:
     : step === "count"
       ? { label: t`Close and record the count`, onClick: () => close.mutate(), pending: close.isPending, disabled: !amount(counted), disabledReason: amount(counted) ? undefined : t`Enter the counted cash.` }
       : { label: t`Confirm the count`, onClick: () => confirm.mutate(), pending: confirm.isPending };
-  return <FlowLayout standalone={false} title={t`Cash-up`} subject="The front-desk cash drawer for shop sales." steps={steps} current={step}
+  return <FlowLayout standalone={false} title={t`Cash-up`} subject={t`The front-desk cash drawer for shop sales.`} steps={steps} current={step}
     state={query.isPending ? { status: "loading" } : query.error ? { status: "error", error: staffShopError(query.error),
       onRetry: isRetryable(query.error) ? () => { void query.refetch(); } : undefined } : { status: "ready" }}
     work={work} footer={{ next }} onCancel={onLeave}

@@ -1,8 +1,9 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
-import { Field } from "../../../components/ui";
+import { ConfirmDialog, Field } from "../../../components/ui";
+import { rowResultLabel } from "./registerModel";
 import { StructuredApiError } from "../../../lib/api";
 import { lifecycleApi } from "../membershipLifecycleApi";
 
@@ -14,9 +15,11 @@ export function BulkDecideBar({ makerspaceId, rows, onDone }: { makerspaceId: nu
   const open = rows.filter((row) => row.kind === "request" && ["requested", "awaiting_vouches"].includes(row.state));
   const [selected, setSelected] = useState<number[]>([]);
   const [reason, setReason] = useState("");
+  // UX-B: rejecting many applicants at once is confirmed, with the reason they will read shown before it is sent.
+  const [confirmReject, setConfirmReject] = useState(false);
   const decide = useMutation({
     mutationFn: (decision: "approve" | "reject") => lifecycleApi.bulkDecide(makerspaceId, selected, decision, reason.trim()),
-    onSuccess: () => { setSelected([]); setReason(""); onDone(); },
+    onSuccess: () => { setSelected([]); setReason(""); setConfirmReject(false); onDone(); },
   });
   if (!open.length) return null;
   const refused = decide.data?.filter((item) => !item.ok) ?? [];
@@ -33,11 +36,15 @@ export function BulkDecideBar({ makerspaceId, rows, onDone }: { makerspaceId: nu
     <div className="flex flex-wrap gap-2">
       <button className="desk-button-primary" type="button" disabled={!selected.length || decide.isPending} onClick={() => decide.mutate("approve")}>
         {t`Approve ${selected.length || ""}`}</button>
-      <button className="desk-button" type="button" disabled={!selected.length || decide.isPending} onClick={() => decide.mutate("reject")}>
+      <button className="desk-button" type="button" disabled={!selected.length || decide.isPending} onClick={() => setConfirmReject(true)}>
         {t`Reject ${selected.length || ""}`}</button>
     </div>
     {decide.data ? <p role="status" className="text-sm text-muted">
-      {t`Done: ${decide.data.length - refused.length}. `}{refused.length ? t`Not changed: ${refused.length} (${[...new Set(refused.map((item) => item.code))].join(", ")}).` : ""}</p> : null}
-    {decide.error ? <p role="alert" className="text-sm text-danger">{errorText(decide.error)}</p> : null}
+      {t`Done: ${decide.data.length - refused.length}. `}{refused.length ? t`Not changed: ${refused.length} (${[...new Set(refused.map((item) => rowResultLabel(item.code)))].join("; ")}).` : ""}</p> : null}
+    {decide.error && !confirmReject ? <p role="alert" className="text-sm text-danger">{errorText(decide.error)}</p> : null}
+    <ConfirmDialog open={confirmReject} tone="danger" confirmLabel={t`Reject`} pending={decide.isPending} error={decide.error}
+      title={plural(selected.length, { one: "Reject # join request?", other: "Reject # join requests?" })}
+      message={reason.trim() ? t`Each applicant is told their request was rejected, with this reason: "${reason.trim()}".` : t`Each applicant is told their request was rejected. No reason is given; add one above if they should know why.`}
+      onCancel={() => { setConfirmReject(false); decide.reset(); }} onConfirm={() => decide.mutate("reject")} />
   </fieldset>;
 }

@@ -39,7 +39,7 @@ export function ShopReports({ makerspaceId }: { makerspaceId: number }) {
   // The date range stays usable whatever the query does, so a failed or empty range can always be changed.
   return <DashboardLayout header={{ eyebrow: t`Shop`, title: t`Shop reports`, subtitle: t`Online orders and desk sales in the chosen period.` }}
     state={valid && query.isPending ? { status: "loading" } : { status: "ready" }}
-    callout={!valid ? { size: "inline", tone: "warn", lead: "Choose a start date on or before the end date." }
+    callout={!valid ? { size: "inline", tone: "warn", lead: t`Choose a start date on or before the end date.` }
       : query.error ? { size: "inline", tone: "danger", lead: staffShopError(query.error), action: isRetryable(query.error) ? { label: t`Try again`, onClick: () => { void query.refetch(); } } : undefined } : undefined}
     progress={<div className="flex flex-wrap items-end gap-3">
       <label className="grid gap-1 text-sm font-semibold">{t`From`}<input className="desk-input min-h-11 font-normal" type="date" value={from}

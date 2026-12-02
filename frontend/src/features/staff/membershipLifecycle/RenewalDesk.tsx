@@ -1,16 +1,17 @@
-import { formatLocale } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { formatCalendarDate } from "../../../lib/format";
+import { plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { EmptyState, Field, ListRow, Modal, StatusPill } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
+import { approveRenewal } from "../membershipPlansApi";
 import { STANDING_LABELS, lifecycleApi, lifecycleKeys, standingTone, type WorklistRow } from "../membershipLifecycleApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 
 const errorText = (error: unknown) => (error instanceof StructuredApiError ? error.message : t`That did not work. Try again.`);
-const day = (value: string) => new Date(value).toLocaleDateString(formatLocale());
+const day = (value: string) => formatCalendarDate(value);
 
 /** The renewal worklist (G16): who is due, a once-a-day nudge, and extend-by-hand (X17). */
 export function RenewalDesk({ makerspaceId }: { makerspaceId: number }) {
@@ -26,13 +27,14 @@ export function RenewalDesk({ makerspaceId }: { makerspaceId: number }) {
     mutationFn: (row: WorklistRow) => lifecycleApi.extend(row.id, { reason: reason.trim(), days: Number(days) }),
     onSuccess: () => { setExtending(null); setReason(""); void refresh(); },
   });
+  const approve = useMutation({ mutationFn: (row: WorklistRow) => approveRenewal(row.desk.term_id), onSuccess: () => void refresh() });
   const toggle = (id: number) => setSelected((current) => current.includes(id) ? current.filter((value) => value !== id) : [...current, id]);
   const rows = worklist.data ?? [];
   return <section aria-label={t`Renewal desk`} className="grid gap-3">
     <p className="text-sm text-muted">{t`Members whose term ends in the next 30 days, who are in grace, or who lapsed recently. A reminder goes out at most once a day per member.`}</p>
     <div className="flex flex-wrap items-center gap-2">
       <button className="desk-button-primary" type="button" disabled={!selected.length || remind.isPending} onClick={() => remind.mutate()}>
-        {remind.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : `Remind ${selected.length || ""} selected`.replace("  ", " ")}
+        {remind.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : selected.length ? plural(selected.length, { one: "Remind # selected", other: "Remind # selected" }) : t`Remind selected`}
       </button>
       {remind.data ? <p role="status" className="text-sm text-muted">{t`Sent ${remind.data.sent.length}; ${remind.data.skipped.length} already reminded today or not due.`}</p> : null}
     </div>
@@ -47,8 +49,11 @@ export function RenewalDesk({ makerspaceId }: { makerspaceId: number }) {
         <label className="flex min-h-11 items-center gap-2 text-sm">
           <input className="h-4 w-4" type="checkbox" checked={selected.includes(row.id)} disabled={row.desk.reminded_today}
             onChange={() => toggle(row.id)} aria-label={t`Select ${row.name || row.email} for a reminder`} />{t`Remind`}</label>
+        {row.desk.renewal_approval_pending ? <button className="desk-button" type="button" disabled={approve.isPending}
+          aria-label={t`Approve the renewal of ${row.name || row.email}`} onClick={() => approve.mutate(row)}>{t`Approve renewal`}</button> : null}
         <button className="desk-button" type="button" onClick={() => { extend.reset(); setExtending(row); }}>{t`Extend`}</button>
       </div>} />)}
+    {approve.error ? <p role="alert" className="text-sm text-danger">{errorText(approve.error)}</p> : null}
     {remind.error ? <p role="alert" className="text-sm text-danger">{errorText(remind.error)}</p> : null}
     <Modal open={Boolean(extending)} onClose={() => { if (!extend.isPending) setExtending(null); }} title={extending?.name ? t`Extend ${extending.name}` : t`Extend membership`}
       footer={<div className="flex flex-wrap justify-end gap-2">

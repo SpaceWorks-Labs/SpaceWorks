@@ -1,8 +1,8 @@
-import { formatLocale } from "../../../lib/format";
+import { formatCalendarDate } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import type { TimelineEntry } from "../membershipLifecycleApi";
 
-const date = (value: string) => new Date(value).toLocaleDateString(formatLocale(), { day: "numeric", month: "long", year: "numeric" });
+const date = (value: string) => formatCalendarDate(value, { day: "numeric", month: "long", year: "numeric" });
 
 /** X28: the membership history in words, newest first. Shared by staff and the member. */
 export function MembershipTimeline({ entries }: { entries: TimelineEntry[] }) {

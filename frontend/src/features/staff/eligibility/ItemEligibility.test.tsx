@@ -1,0 +1,51 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+
+import { staffRequest } from "../../../lib/api";
+import { ItemEligibility } from "./ItemEligibility";
+
+vi.mock("../../../lib/api", () => ({ staffRequest: vi.fn() }));
+
+const choices = { plans: [], units: [], smart_groups: [], organisations: [], certifications: [] };
+const data = { audiences: [], choices, areas: [{ area: "booking", legacy_audience: "members", default: { audience: "members" },
+  item_prefix: "room", overrides: [{ item_key: "room:4", rule: { audience: "staff" } }] }] };
+
+beforeEach(() => {
+  vi.mocked(staffRequest).mockReset();
+  vi.mocked(staffRequest).mockResolvedValue(data);
+});
+
+function mount(itemKey: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(<QueryClientProvider client={client}><ItemEligibility makerspaceId={7} area="booking" itemKey={itemKey} /></QueryClientProvider>);
+}
+
+it("shows the item's own override and saves a change for that item only", async () => {
+  mount("room:4");
+  const region = await screen.findByRole("region", { name: "Who can use this" });
+  const select = region.querySelector("select") as HTMLSelectElement;
+  expect(select.value).toBe("staff");
+  fireEvent.change(select, { target: { value: "signed_in" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save for this item" }));
+  await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/7/eligibility/booking", {
+    method: "PUT", body: JSON.stringify({ item_key: "room:4", rule: { audience: "signed_in" } }) }));
+});
+
+it("falls back to the space default when the item has no override, and clears with null", async () => {
+  mount("room:9");
+  const region = await screen.findByRole("region", { name: "Who can use this" });
+  const select = region.querySelector("select") as HTMLSelectElement;
+  expect(select.value).toBe("");
+  expect(select.options[0].textContent).toContain("Members of this space");
+  fireEvent.click(screen.getByRole("button", { name: "Use the space default" }));
+  await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/7/eligibility/booking", {
+    method: "PUT", body: JSON.stringify({ item_key: "room:9", rule: null }) }));
+});
+
+it("renders nothing when the settings cannot be read (not a Space Manager)", async () => {
+  vi.mocked(staffRequest).mockRejectedValue(new Error("forbidden"));
+  mount("room:4");
+  await waitFor(() => expect(staffRequest).toHaveBeenCalled());
+  expect(screen.queryByRole("region", { name: "Who can use this" })).toBeNull();
+});

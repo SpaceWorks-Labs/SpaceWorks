@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { DashboardLayout } from "../../../components/layouts/DashboardLayout";
+import { formatCalendarDate } from "../../../lib/format";
+import { formatMoney } from "../../../lib/money";
 import { lifecycleApi, lifecycleKeys, reportRecords } from "../membershipLifecycleApi";
 
 type Row = Record<string, unknown>;
@@ -41,7 +43,8 @@ export function MembershipInsights({ makerspaceId }: { makerspaceId: number }) {
   const raised = sum(renewalRows, "charges_raised");
   const waits = funnelRows.map((row) => row.median_hours_to_approve).filter((value) => value !== null && value !== undefined).map(num);
   const loading = fy.isLoading || bridge.isLoading || renewals.isLoading;
-  const failed = fy.isError || bridge.isError || renewals.isError || funnel.isError;
+  // UX-B: a failed calendar, breakdown or win-back report must not read as "nobody lapsed".
+  const failed = fy.isError || bridge.isError || renewals.isError || funnel.isError || calendar.isError || breakdown.isError || winBack.isError;
   const drill = (standing: string) => `?section=register${standing ? `&standing=${standing}` : ""}`;
   return <DashboardLayout state={{ status: loading ? "loading" : failed ? "error" : "ready", error: t`Couldn't load membership insights.` }}
     header={{ eyebrow: range ? range.label : t`Membership`, title: t`Membership insights`, headingLevel: 2,
@@ -63,13 +66,13 @@ export function MembershipInsights({ makerspaceId }: { makerspaceId: number }) {
         content: <p className="text-sm text-ink">{t`Start ${num(bridgeRows[0]?.start)} + joined ${sum(bridgeRows, "joined")} + came back ${sum(bridgeRows, "came_back")}− lapsed ${sum(bridgeRows, "lapsed")} − revoked ${sum(bridgeRows, "revoked")} = end ${num(bridgeRows.at(-1)?.end)}`}</p> },
       { title: t`Renewals: forecast and actual`, empty: { message: t`No terms ended in this year.` }, isEmpty: !renewalRows.length,
         content: <ul className="grid gap-1 text-sm">{renewalRows.map((row) => <li key={`${row.period}-${row.currency}`}>
-          {t`${String(row.period)}: forecast ${String(row.forecast_amount)} · collected ${String(row.actual_amount)} ${String(row.currency).toUpperCase()}`}</li>)}</ul> },
+          {t`${String(row.period)}: forecast ${formatMoney(String(row.forecast_amount ?? 0), String(row.currency ?? ""))} · collected ${formatMoney(String(row.actual_amount ?? 0), String(row.currency ?? ""))}`}</li>)}</ul> },
       { title: t`Applications`, empty: { message: t`No join requests in this year.` }, isEmpty: !funnelRows.length,
         content: <p className="text-sm text-ink">{t`Submitted ${sum(funnelRows, "submitted")}, approved ${sum(funnelRows, "approved")}, rejected ${sum(funnelRows, "rejected")}.`}{waits.length ? t` Median wait about ${Math.round(waits.reduce((a, b) => a + b, 0) / waits.length)} hours.` : ""}</p> },
       { title: t`Expiring in the next 13 weeks`, empty: { message: t`No terms end in the next 13 weeks.` },
         isEmpty: !calendarRows.some((row) => num(row.terms_ending)),
         content: <ul className="grid gap-1 text-sm">{calendarRows.filter((row) => num(row.terms_ending)).map((row) =>
-          <li key={`${row.week_start}-${row.currency}`}>{t`Week of ${String(row.week_start)}: ${num(row.terms_ending)} ending`}</li>)}</ul> },
+          <li key={`${row.week_start}-${row.currency}`}>{t`Week of ${formatCalendarDate(String(row.week_start))}: ${num(row.terms_ending)} ending`}</li>)}</ul> },
       { title: t`Breakdowns`, empty: { message: t`No active members yet.` }, isEmpty: !breakdownRows.length,
         content: <ul className="grid gap-1 text-sm">{breakdownRows.map((row) =>
           <li key={`${row.dimension}-${row.value}`}>{String(row.dimension).replace("_", " ")}: {String(row.value)} — {num(row.members)}</li>)}</ul> },

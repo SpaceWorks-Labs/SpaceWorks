@@ -4,7 +4,7 @@ import { t } from "@lingui/core/macro";
 // identically to the register, the roster and the card-job resolver (`admin_api/member_register_filters.py`).
 
 export const REGISTER_FILTER_DEFAULTS = {
-  q: "", chip: "", plan: "", title: "", unit: "", role: "", joined_after: "", joined_before: "",
+  q: "", chip: "", plan: "", title: "", unit: "", grouping: "", smart_group: "", details: "", role: "", joined_after: "", joined_before: "",
   staff: "", verified: "", minor: "", volunteer: "", waiver_needed: "",
 };
 export type RegisterFilterValues = typeof REGISTER_FILTER_DEFAULTS;

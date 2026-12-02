@@ -27,7 +27,7 @@ export function ShopPanel({ makerspace, actions, isSuperadmin }: { makerspace: M
   const ownsShopMoney = ownedAreas(actions, isSuperadmin || actions.includes("view_finance")).includes("shop");
   const views: { key: ShopView | "payments"; label: string }[] = [...shopViews(access),
     ...(ownsShopMoney ? [{ key: "payments" as const, label: t`Payments` }] : [])];
-  // 0.12.0 row 15: the view is the URL's last segment (`/admin/shop/pos`), so each one deep-links.
+  // 1.0.0 row 15: the view is the URL's last segment (`/admin/shop/pos`), so each one deep-links.
   const route = useRoutedSubTab();
   if (!views.length) return <ListLayout header={{ title: t`Shop` }} state={{ status: "ready" }} isEmpty
     empty={{ message: t`Your role does not include the shop. Ask a Space Manager for shop access.` }} body={{ kind: "rows", rows: null }} />;

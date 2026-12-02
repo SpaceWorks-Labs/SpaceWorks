@@ -1,4 +1,4 @@
-import { formatLocale } from "../../../lib/format";
+import { formatDateTime } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { shopMoney } from "../../shop/shopApi";
 import type { ShopReceipt } from "./staffShopOrdersApi";
@@ -19,7 +19,7 @@ export function ShopReceiptDocument({ receipt, format }: { receipt: ShopReceipt;
         {receipt.supplier_gstin ? <p>{t`GSTIN ${receipt.supplier_gstin}`}</p> : null}</div>
       <div className={slip ? "" : "text-right"}><p className="font-semibold">{receipt.document_title || t`Receipt`}</p>
         {receipt.document_number ? <p>{t`No. ${receipt.document_number}`}</p> : null}
-        {receipt.issued_at ? <p>{new Date(receipt.issued_at).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" })}</p> : null}
+        {receipt.issued_at ? <p>{formatDateTime(receipt.issued_at)}</p> : null}
         <p>{t`Order #${receipt.order_id}${receipt.pickup_code ? ` · ${receipt.pickup_code}` : ""}`}</p></div>
     </header>
     {receipt.buyer_name ? <p>{t`Buyer: ${receipt.buyer_name}`}</p> : null}

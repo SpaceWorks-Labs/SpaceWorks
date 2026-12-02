@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import type {
   ShopMovement, ShopProduct, ShopSettings, ShopStaffVariant, ShopStockMoveKindEnum,
 } from "../../../generated/api";
@@ -20,7 +20,8 @@ const space = (ms: number) => `/admin/makerspaces/${ms}/shop`;
 
 export const staffShopKeys = {
   all: (ms: number) => ["staff-shop", ms] as const,
-  products: (ms: number, archived: boolean, page: number) => ["staff-shop", ms, "products", archived, page] as const,
+  products: (ms: number, archived: boolean, page: number, filters: { q?: string; lowStock?: boolean } = {}) =>
+    ["staff-shop", ms, "products", archived, page, filters.q ?? "", Boolean(filters.lowStock)] as const,
   allProducts: (ms: number) => ["staff-shop", ms, "products", "all"] as const,
   product: (ms: number, id: number) => ["staff-shop", ms, "product", id] as const,
   movements: (ms: number, variantId: number | null) => ["staff-shop", ms, "movements", variantId] as const,
@@ -32,9 +33,12 @@ export const staffShopKeys = {
   report: (ms: number, from: string, to: string) => ["staff-shop", ms, "report", from, to] as const,
 };
 
-export function listProducts(ms: number, archived: boolean, page: number) {
+/** DEEP-UX-4: `q` (name) and `lowStock` (at or below a reorder point) use the server's existing filters. */
+export function listProducts(ms: number, archived: boolean, page: number, filters: { q?: string; lowStock?: boolean } = {}) {
   const query = new URLSearchParams({ page: String(page) });
   if (archived) query.set("archived", "true");
+  if (filters.q?.trim()) query.set("q", filters.q.trim());
+  if (filters.lowStock) query.set("low_stock", "true");
   return staffRequest<Paged<ShopProduct>>(`${space(ms)}/products/?${query}`);
 }
 
@@ -70,7 +74,8 @@ export const fetchSettings = (ms: number) => staffRequest<ShopSettings>(`${space
 export const saveSettings = (ms: number, body: Partial<ShopSettings>) =>
   staffRequest<ShopSettings>(`${space(ms)}/settings/`, json("PATCH", body));
 
-const MESSAGES: Record<string, string> = {
+// Built when an error is shown (not at import), so the copy follows the active language.
+const messages = (): Record<string, string> => ({
   setting_not_delegated: t`Only the Space Manager can change these shop settings here.`,
   setting_locked: t`These settings are locked by the platform and cannot be changed in this space.`,
   cash_session_closed: t`Open the cash drawer in Cash-up before taking cash.`,
@@ -85,7 +90,8 @@ const MESSAGES: Record<string, string> = {
   price_changed: t`Prices changed. The basket has been re-priced; check the total and sell again.`,
   charges_off: t`Shop sales are not being recorded. Turn on “Track shop sales” first.`,
   pickup_interrupted: t`Move this order's pickup before handing it over.`,
-};
+  link_invalid: t`Sell or count out this item's own stock before linking it to another stock item.`,
+});
 
 export function staffShopError(error: unknown) {
   if (!error) return "";
@@ -94,7 +100,20 @@ export function staffShopError(error: unknown) {
     const available = Number(error.body.available ?? 0);
     return available > 0 ? (error.detail ? t`${error.detail} Only ${available} left.` : t`Not enough stock. Only ${available} left.`) : error.detail ?? t`Out of stock.`;
   }
-  return (error.code && MESSAGES[error.code]) || error.detail || error.message;
+  // FLOW-MONEY (decision 1121): edits refused while open orders depend on the current shape; name the blocker and the next step.
+  if (error.code === "link_held") {
+    const held = Number(error.body.held ?? 0);
+    return held > 0
+      ? plural(held, { one: "# unit is held by a checkout in progress. Wait for it to finish, or cancel it, before changing what this item draws on.", other: "# units are held by checkouts in progress. Wait for them to finish, or cancel them, before changing what this item draws on." })
+      : t`Checkouts in progress hold this item's stock. Wait for them to finish, or cancel them, before changing what it draws on.`;
+  }
+  if (error.code === "bundle_in_use") {
+    const orders = Number(error.body.orders ?? 0);
+    return orders > 0
+      ? plural(orders, { one: "# order that took this kit's parts is still open or can still be returned. Change its parts or bundle mode once it is closed.", other: "# orders that took this kit's parts are still open or can still be returned. Change its parts or bundle mode once they are closed." })
+      : t`Orders that took this kit's parts are still open or can still be returned. Change its parts or bundle mode once they are closed.`;
+  }
+  return (error.code && messages()[error.code]) || error.detail || error.message;
 }
 
 export const errorCode = (error: unknown) => error instanceof StructuredApiError ? error.code : undefined;

@@ -8,7 +8,7 @@ import { lifecycleApi } from "../membershipLifecycleApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 
 const REFUSALS: Record<string, () => string> = {
-  membership_changes_already_asked: () => t`This application was already sent back once. Approve or decline it instead.`,
+  membership_changes_already_asked: () => t`This application was already sent back three times. Approve or decline it instead.`,
   membership_changes_not_allowed: () => t`Only an application still waiting for a decision can be sent back.`,
   membership_changes_not_for_staff: () => t`Staff invitations cannot be sent back for changes.`,
 };
@@ -19,7 +19,7 @@ export function requestChangesErrorText(error: unknown) {
 }
 
 /**
- * Parity O-B2: send a join application back to the applicant with a note. Once per application:
+ * Parity O-B2: send a join application back to the applicant with a note. Up to three times per application:
  * they edit their answers and resubmit, and it returns to this queue. The note is shown to them as written.
  */
 export function RequestChangesDialog({ makerspaceId, requestId, applicant, onClose, onDone }: {
@@ -38,7 +38,7 @@ export function RequestChangesDialog({ makerspaceId, requestId, applicant, onClo
         {send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send back for changes`}</button>
     </div>}>
     <div className="grid gap-3">
-      <p className="text-sm text-muted">{t`They get your note by notification, edit their answers and send the application back once. Its expiry restarts so they have time.`}</p>
+      <p className="text-sm text-muted">{t`They get your note by notification, edit their answers and send the application back. An application can be sent back up to three times. Its expiry restarts so they have time.`}</p>
       <Field label={t`What should they change?`} hint={t`Shown to the applicant exactly as written. Up to 1000 characters.`}>
         <textarea className="desk-input min-h-24" maxLength={1000} value={reason} autoFocus onChange={(event) => { setReason(event.target.value); send.reset(); }} />
       </Field>

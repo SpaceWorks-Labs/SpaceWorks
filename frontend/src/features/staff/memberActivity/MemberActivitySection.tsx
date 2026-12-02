@@ -11,6 +11,7 @@ import {
   AREA_LABELS, areaTarget, rowTarget, useMemberActivity, type MemberActivityArea, type MemberActivityBlock,
 } from "./memberActivityApi";
 import { StaffIncludedHours } from "./StaffIncludedHours";
+import { MemberPersonHeader } from "./MemberPersonHeader";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
 
@@ -20,19 +21,23 @@ import { isRetryable } from "../../../lib/api/errors";
  * manages). An area that failed on the server is named, never shown as a silent zero. The
  * whole block disappears for a viewer the server refuses (403) or a member not in this space (404).
  */
-export function MemberActivitySection({ makerspaceId, userId }: { makerspaceId: number; userId: number }) {
+export function MemberActivitySection({ makerspaceId, userId, showPerson = true }: { makerspaceId: number; userId: number;
+  /** DEEP-UX-3: false where the host already names the person (the roster row's own drawer). */
+  showPerson?: boolean }) {
   const activity = useMemberActivity(makerspaceId, userId);
   const status = activity.error instanceof StructuredApiError ? activity.error.status : undefined;
   const areas = activity.data?.areas ?? [];
   const failed = activity.data?.errors ?? [];
   if (status === 403 || status === 404) return null;
   return <section className="grid min-w-0 gap-3 border-t border-line pt-4" aria-labelledby={`member-activity-${userId}`}>
+    {showPerson && activity.data?.person ? <MemberPersonHeader person={activity.data.person} userId={userId}
+      access={activity.data.access_status} isMember={activity.data.is_member} /> : null}
     <h2 id={`member-activity-${userId}`} className="title-panel">{t`Activity across the space`}</h2>
     {activity.isLoading ? <LogoLoader label={t`Loading activity…`} size={48} className="min-h-16 py-3" /> : null}
     {activity.error ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger"><p>{isRetryable(activity.error) ? t`Couldn't load this member's activity.` : (activity.error instanceof Error ? activity.error.message : t`This content is no longer available for your access.`)}</p>
       {isRetryable(activity.error) ? <button className="desk-button" type="button" onClick={() => { void activity.refetch(); }}>{t`Retry`}</button> : null}</div> : null}
     {activity.data ? <>
-      <AccountFacts access={activity.data.access_status} member={activity.data.is_member} />
+      {showPerson && activity.data.person ? null : <AccountFacts access={activity.data.access_status} member={activity.data.is_member} />}
       <StaffIncludedHours makerspaceId={makerspaceId} userId={userId} />
       {failed.length ? <p role="alert" className="text-sm text-warn-ink">{t`Some areas couldn't be loaded: ${failed.map(area => AREA_LABELS[area as MemberActivityArea] ?? area).join(", ")}.`}</p> : null}
       {areas.length ? <ul className="grid min-w-0 gap-3">
@@ -63,6 +68,14 @@ function AreaBlock({ block, userId }: { block: MemberActivityBlock; userId: numb
     block.guest_passes ? t`${block.guest_passes} guest passes` : "",
     block.volunteer_entries ? t`${block.volunteer_entries} volunteer entries` : "",
     block.machine_access ? t`${block.machine_access} machine access grants` : "",
+    block.plan ? t`Plan: ${block.plan}` : "",
+    block.paused ? t`Membership paused` : "",
+    block.card ? t`ID card issued` : "",
+    block.groupings ? t`${block.groupings} groupings` : "",
+    block.certifications ? t`${block.certifications} certifications` : "",
+    block.quizzes_passed ? t`${block.quizzes_passed} tests passed` : "",
+    block.lost_found_claims ? t`${block.lost_found_claims} lost-and-found claims` : "",
+    block.projects ? t`${block.projects} published projects` : "",
   ].filter(Boolean);
   return <li className="grid min-w-0 gap-2 rounded-control border border-line bg-panel p-3">
     <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2">

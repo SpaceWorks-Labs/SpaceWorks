@@ -27,7 +27,7 @@ export function ShopReceipt({ orderId, onBack }: { orderId: number; onBack: () =
   const send = useMutation({ mutationFn: () => emailReceipt(orderId, email.trim()) });
   const choose = (next: PaperFormat) => { setFormat(next); writeStorage(FORMAT_KEY, next); };
   return <DetailLayout back={{ label: t`Back to the order`, onClick: onBack }} title={query.data?.document_title || t`Receipt`}
-    meta={[`Order #${orderId}`]}
+    meta={[t`Order #${orderId}`]}
     state={query.isPending ? { status: "loading" } : query.error ? { status: "error", error: staffShopError(query.error),
       onRetry: isRetryable(query.error) ? () => { void query.refetch(); } : undefined } : { status: "ready" }}
     actions={{ primary: { label: format === "80mm" ? t`Print 80 mm receipt` : t`Print A4`, icon: "Printer", onClick: () => window.print() } }}

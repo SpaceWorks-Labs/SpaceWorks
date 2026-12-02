@@ -1,4 +1,4 @@
-import { formatLocale } from "../../../lib/format";
+import { formatCalendarDate } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useState, type Key } from "react";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
@@ -17,7 +17,7 @@ import { BoxArt } from "../../../components/BoxSpinner";
 
 const ROW_CAP = 2000;
 const errorText = (error: unknown) => (error instanceof StructuredApiError ? error.message : t`Couldn't load the register.`);
-const day = (value: string | null) => (value ? new Date(value).toLocaleDateString(formatLocale()) : "—");
+const day = (value: string | null) => (value ? formatCalendarDate(value) : "—");
 
 /**
  * The member register (X14, parity O-B2): one view of everyone with a membership here, narrowed by a
@@ -72,7 +72,7 @@ export function MemberRegisterList({ makerspaceId, initialStanding = "", feature
   return <section aria-label={t`Member register`} className="grid min-w-0 gap-3">
     <ListFilters
       search={{ label: t`Search by name, email or member number`, value: values.q, onChange: (value) => setFilter("q", value) }}
-      controls={<RegisterFilters makerspaceId={makerspaceId} values={values} onChange={setFilter} titlesOn={on("titles")} unitsOn={on("units")} />}
+      controls={<RegisterFilters makerspaceId={makerspaceId} values={values} onChange={setFilter} titlesOn={on("titles")} unitsOn={on("units")} groupingsOn={on("groupings")} detailsOn={on("member_answers")} />}
       activeCount={activeRegisterFilters(values)}
       views={<SavedViewsMenu makerspaceId={makerspaceId} entity="members" state={values} onRestore={list.restore} />} />
     <div role="group" aria-label={t`Standing`} className="flex flex-wrap gap-2">

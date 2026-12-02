@@ -42,7 +42,7 @@ describe("ask an applicant for changes (parity O-B2)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ask for changes" }));
     fireEvent.change(screen.getByLabelText(/What should they change/), { target: { value: "Again" } });
     fireEvent.click(screen.getByRole("button", { name: "Send back for changes" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("already sent back once");
+    expect(await screen.findByRole("alert")).toHaveTextContent("already sent back three times");
   });
 
   it("is absent when the switch is off, after one round, and for invitations", () => {

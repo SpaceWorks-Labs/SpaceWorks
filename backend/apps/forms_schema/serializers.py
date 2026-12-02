@@ -4,18 +4,24 @@ from drf_spectacular.utils import extend_schema_field
 
 from apps.forms_schema.validation import validate_answers, validate_form_schema
 from .openapi import EDITOR_FORM_SCHEMA, VERSIONED_FORM_SCHEMA
+from apps.core.input_bounds import MaxItemsValidator
 
 
 @extend_schema_field(VERSIONED_FORM_SCHEMA)
 class CustomFormSchemaField(serializers.JSONField):
-    def __init__(self, *args, form_context=None, **kwargs):
+    default_validators = [MaxItemsValidator(50)]
+
+    def __init__(self, *args, form_context=None, schema_context=None, **kwargs):
         self.form_context = form_context
+        # A membership application is validated as the "application" context (decision 989): its file questions
+        # must use the application_form_file purpose and be sensitive; the error shape stays the plain message list.
+        self.schema_context = schema_context if schema_context is not None else form_context
         super().__init__(*args, **kwargs)
 
     def to_internal_value(self, data):
         value = super().to_internal_value(data)
         try:
-            return validate_form_schema(value, context=self.form_context)
+            return validate_form_schema(value, context=self.schema_context)
         except DjangoValidationError as exc:
             if self.form_context is None:
                 raise serializers.ValidationError(exc.messages) from exc
@@ -26,6 +32,8 @@ class CustomFormSchemaField(serializers.JSONField):
 @extend_schema_field(EDITOR_FORM_SCHEMA)
 class FormEditorDocumentField(serializers.JSONField):
     """Editor commands validate in the service to preserve typed schema errors."""
+
+    default_validators = [MaxItemsValidator(50)]
 
 
 class CustomFormSubmissionMixin(metaclass=serializers.SerializerMetaclass):

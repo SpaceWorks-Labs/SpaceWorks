@@ -10,6 +10,11 @@ def validate_form_schema(value, *, context=None):
     return legacy(value)
 
 
+def validate_application_schema(value):
+    """Model validator for a membership application form (decision 989): file questions are legal here."""
+    return validate_form_schema(value, context="application")
+
+
 def validate_answers(schema, raw_answers, *, context=None, file_resolver=None):
     if isinstance(schema, dict):
         from .submission import validate_submission

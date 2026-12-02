@@ -11,7 +11,7 @@ from .profile_fields import (
 
 
 def unanswered(value):
-    return value is None or (isinstance(value, str) and not value.strip())
+    return value is None or value == {} or (isinstance(value, str) and not value.strip())
 
 
 def choice_answer(question, raw):
@@ -48,11 +48,15 @@ def normalize_answer(question, value):
     if kind == "itinerary":
         from .itinerary_values import normalize_itinerary
         return normalize_itinerary(question, value)
+    from .types_extra import EXTRA_TYPES, check_pattern, normalize_extra_answer
+    if kind in EXTRA_TYPES and kind != "dropdown":
+        return normalize_extra_answer(question, value)
     if kind in {"short_text", "long_text", "email", "phone", "url"}:
         maximum = {"short_text": 500, "long_text": 5000, "email": 254, "phone": 32, "url": 2048}[kind]
         value = text(value, min(maximum, bounds.get("max_length", maximum)))
         if len(value) < bounds.get("min_length", 0):
             raise ProfileValueError("Answer is too short.")
+        check_pattern(question, value)
         if kind == "email":
             try:
                 validate_email(value)
@@ -84,7 +88,7 @@ def normalize_answer(question, value):
         if type(value) is not bool:
             raise ProfileValueError("Use a JSON boolean.")
         return value
-    if kind in {"single_choice", "multi_choice"}:
+    if kind in {"single_choice", "multi_choice", "dropdown"}:
         return choice_answer(question, value)
     if kind == "emergency_contact":
         return emergency_contact(value)

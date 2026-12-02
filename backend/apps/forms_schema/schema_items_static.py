@@ -14,7 +14,8 @@ import re
 
 MAX_SECTIONS = 20
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
-_KEYS = {"id", "before", "heading", "help"}
+_KEYS = {"id", "before", "heading", "help", "kind", "body", "image_url", "alt", "page_break"}
+BLOCK_KINDS = ("heading", "description", "image")
 
 
 def _fail(message):
@@ -28,19 +29,50 @@ def validate_sections(raw, question_ids):
         _fail(f"Use at most {MAX_SECTIONS} section headings.")
     seen, result = set(), []
     for item in raw:
-        if not isinstance(item, dict) or set(item) - _KEYS or not {"id", "before", "heading"} <= set(item):
-            _fail("A section needs an id, a heading and the question it sits above.")
+        if not isinstance(item, dict) or set(item) - _KEYS or not {"id", "before"} <= set(item):
+            _fail("A section needs an id and the question it sits above.")
+        kind = item.get("kind", "heading")
+        if kind not in BLOCK_KINDS or (kind == "heading" and "heading" not in item):
+            _fail("A section is a heading, a description or an image.")
         sid = item["id"]
         if not isinstance(sid, str) or not _ID.fullmatch(sid) or sid in seen or sid in question_ids:
             _fail("Use unique stable section IDs.")
         if item["before"] not in question_ids:
             _fail("A section must sit above an existing question.")
         seen.add(sid)
-        entry = {"id": sid, "before": item["before"], "heading": _text(item["heading"], 120, blank=False)}
+        entry = {"id": sid, "before": item["before"]}
+        if kind != "heading":
+            entry["kind"] = kind
+        if "heading" in item:
+            entry["heading"] = _text(item["heading"], 120, blank=kind != "heading")
         if "help" in item:
             entry["help"] = _text(item["help"], 1000, blank=True)
+        if kind == "description":
+            entry["body"] = _text(item.get("body"), 5000, blank=False)
+        elif "body" in item:
+            _fail("Only a description block has a body.")
+        if kind == "image":
+            entry["image_url"] = _image_url(item.get("image_url"))
+            entry["alt"] = _text(item.get("alt"), 200, blank=False)
+        elif "image_url" in item or "alt" in item:
+            _fail("Only an image block has an image.")
+        if "page_break" in item:
+            if type(item["page_break"]) is not bool or kind != "heading":
+                _fail("Only a heading can start a new page.")
+            entry["page_break"] = item["page_break"]
         result.append(entry)
     return result
+
+
+def _image_url(value):
+    """An image block shows a public https image; no scheme tricks, no credentials, no data: URIs."""
+    from urllib.parse import urlsplit
+    if not isinstance(value, str) or not 8 <= len(value) <= 2048:
+        _fail("Use an https image link.")
+    parts = urlsplit(value)
+    if parts.scheme != "https" or not parts.hostname or parts.username or parts.password or any(c.isspace() for c in value):
+        _fail("Use an https image link.")
+    return value
 
 
 def _text(value, maximum, *, blank):
@@ -50,7 +82,9 @@ def _text(value, maximum, *, blank):
 
 
 def schema_items(schema):
-    """Questions and headings in render order: [{"kind": "section"|"question", ...}]."""
+    """Questions and static blocks in render order: [{"kind": "section"|"question", ...}].
+
+    A section item carries `block`: "heading" | "description" | "image"."""
     if not isinstance(schema, dict):
         return []
     sections = {}
@@ -58,7 +92,7 @@ def schema_items(schema):
         sections.setdefault(section["before"], []).append(section)
     items = []
     for question in schema.get("questions", []):
-        items.extend({"kind": "section", **section} for section in sections.get(question["id"], []))
+        items.extend({**section, "kind": "section", "block": section.get("kind", "heading")} for section in sections.get(question["id"], []))
         items.append({"kind": "question", **question})
     return items
 

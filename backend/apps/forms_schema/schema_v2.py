@@ -8,18 +8,19 @@ from .profile_fields import ProfileValueError, compatible_question
 from .money_values import money_schema
 from .file_values import file_schema
 from .itinerary_values import itinerary_schema
+from .types_extra import EXTRA_KEYS, EXTRA_TYPES, normalize_extras
 from .sensitive_policy import validate_context, validate_sensitive
 
 QUESTION_TYPES = (
     "short_text", "long_text", "number", "date", "date_of_birth", "single_choice",
     "multi_choice", "yes_no", "email", "phone", "url", "asset_reference",
-    "age_at_event", "emergency_contact", "money", "file", "itinerary",
+    "age_at_event", "emergency_contact", "money", "file", "itinerary", *EXTRA_TYPES,
 )
-CHOICES = {"single_choice", "multi_choice"}
+CHOICES = {"single_choice", "multi_choice", "dropdown"}
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _KEYS = {"id", "type", "label", "required", "help", "placeholder", "options", "bounds",
          "show_if", "disclosure", "profile_field_key", "visibility", "sensitive", "money", "file", "itinerary",
-         "printable"}
+         "printable", "quiz", *EXTRA_KEYS}
 # O-B4: only plain answers may print on a member card (never sensitive or compound ones).
 PRINTABLE_TYPES = {"short_text", "long_text", "number", "date", "single_choice", "multi_choice", "yes_no"}
 _BOUNDS = {"min_length", "max_length", "min", "max", "min_selections", "max_selections", "other_max_length"}
@@ -41,7 +42,7 @@ def _bounds(raw, kind):
     allowed = {"number": {"min", "max"}, "multi_choice": {"min_selections", "max_selections", "other_max_length"},
                "single_choice": {"other_max_length"}, "short_text": {"min_length", "max_length"},
                "long_text": {"min_length", "max_length"}, "email": {"max_length"}, "phone": {"max_length"},
-               "url": {"max_length"}}.get(kind, set())
+               "url": {"max_length"}, "dropdown": {"other_max_length"}}.get(kind, set())
     if raw and kind in {"age_at_event", "date_of_birth"}:
         fail("Age limits are not supported.", "age_gating_forbidden")
     if set(raw) - allowed:
@@ -88,7 +89,7 @@ def _options(raw, kind):
     return result
 
 
-def _question(raw, earlier):
+def _question(raw, earlier, context=None):
     if not isinstance(raw, dict) or set(raw) - _KEYS or not {"id", "type", "label", "required"} <= set(raw):
         fail("Unknown or missing question keys.")
     qid, kind = raw["id"], raw["type"]
@@ -115,6 +116,7 @@ def _question(raw, earlier):
     for key in ("help", "placeholder"):
         if key in raw:
             result[key] = label(raw[key], 1000 if key == "help" else 200, blank=True)
+    result.update(normalize_extras(raw, kind))
     result["bounds"] = _bounds(raw.get("bounds", {}), kind)
     options = _options(raw.get("options", []), kind)
     if kind in CHOICES:
@@ -125,6 +127,9 @@ def _question(raw, earlier):
             fail("Selection count exceeds available options.")
     if "show_if" in raw:
         result["show_if"] = validate_condition(raw["show_if"], earlier)
+    if "quiz" in raw:
+        from .quiz import normalize_question_quiz
+        result["quiz"] = normalize_question_quiz(raw["quiz"], result, context)
     disclosure = raw.get("disclosure", {"organizer": not result["sensitive"], "reviewer": False, "judge": False})
     if (not isinstance(disclosure, dict) or set(disclosure) != {"organizer", "reviewer", "judge"}
             or any(type(value) is not bool for value in disclosure.values())):
@@ -155,7 +160,7 @@ def form_features(schema):
 def validate_schema(raw, *, context=None):
     if context == "stage" and isinstance(raw, dict) and isinstance(raw.get("questions"), list):
         validate_context(raw, context=context)
-    if not isinstance(raw, dict) or set(raw) - {"schema_version", "form_id", "revision", "questions", "event_context", "sections"}:
+    if not isinstance(raw, dict) or set(raw) - {"schema_version", "form_id", "revision", "questions", "event_context", "sections", "quiz"}:
         fail("Unknown form keys.")
     if type(raw.get("schema_version")) is not int or raw["schema_version"] != 2:
         fail("Use schema_version 2.")
@@ -168,12 +173,15 @@ def validate_schema(raw, *, context=None):
         fail("Use at most 50 questions.")
     earlier = {}
     for question in questions:
-        canonical = _question(question, earlier)
+        canonical = _question(question, earlier, context)
         earlier[canonical["id"]] = canonical
     result = {**deepcopy(raw), "questions": list(earlier.values())}
     if "sections" in raw:  # parity O-B2: headings carry no answer, so they never enter `questions`
         from .schema_items_static import validate_sections
         result["sections"] = validate_sections(raw["sections"], set(earlier))
+    if "quiz" in raw or context == "quiz":
+        from .quiz import normalize_form_quiz
+        result["quiz"] = normalize_form_quiz(result, raw.get("quiz"), context)
     validate_context(result, context=context)
     validate_sensitive(result["questions"])
     # event_context is descriptive. Domain providers load and bind current values.

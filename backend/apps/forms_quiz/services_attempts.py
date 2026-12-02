@@ -1,0 +1,105 @@
+"""Member side of tests: take an attempt, and staff grading of open answers. Every write is audited.
+
+Decision 978: a pass grants nothing (no certification, no induction); it is only a recorded, graded result.
+
+Concurrency: the membership row is locked for the whole submit, so two simultaneous submits cannot both read
+"attempt 2 of 3" and both write attempt 3. An attempt is graded against the `FormVersion` of the revision the member
+received, never the live schema, so editing a test mid-way cannot rewrite what a taker was asked.
+"""
+import json
+
+from django.db import transaction
+from django.utils import timezone
+from django.utils.translation import gettext
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied, ValidationError
+
+from apps.accounts.account_kind_guards import require_member_account
+from apps.audit.services import record
+from apps.forms_schema import validate_submission
+from apps.forms_schema.quiz import apply_manual_scores, grade
+from apps.makerspaces.membership_features import require_membership_feature_locked
+from apps.makerspaces.models import MakerspaceMembership
+from .models import FormVersion, Quiz, QuizAttempt
+from .services_quiz import can_manage
+
+_STATUS = {"pending_review": QuizAttempt.Status.PENDING_REVIEW, "passed": QuizAttempt.Status.PASSED,
+           "failed": QuizAttempt.Status.FAILED}
+
+
+class QuizChanged(APIException):
+    status_code = 409
+    default_code = "quiz_changed"
+
+    def __init__(self, current):
+        super().__init__({"code": "quiz_changed", "current_revision": current, "detail": gettext(
+            "This test was edited while you were taking it. Reload it and answer again; no attempt was used.")})
+
+
+def attempts_left(quiz, membership):
+    limit = quiz.schema["quiz"]["max_attempts"]
+    used = QuizAttempt.objects.filter(quiz=quiz, membership=membership).count()
+    return None if limit is None else max(limit - used, 0)
+
+
+@transaction.atomic
+def submit_attempt(user, quiz, answers, revision=None):
+    require_member_account(user)
+    quiz = Quiz.objects.select_related("makerspace").get(pk=quiz.pk)
+    space = require_membership_feature_locked(quiz.makerspace, "quizzes")
+    membership = MakerspaceMembership.objects.select_for_update().filter(
+        makerspace=space, user=user, status="active").first()
+    if membership is None or quiz.archived_at is not None or user.access_status != "active":
+        raise NotFound()
+    quiz = Quiz.objects.select_for_update().get(pk=quiz.pk)
+    if revision is not None and revision != quiz.revision:
+        raise QuizChanged(quiz.revision)  # FLOW-MEMBER: never grade answers to one revision against another's key
+    if attempts_left(quiz, membership) == 0:
+        raise ValidationError({"code": "attempts_exhausted", "detail": gettext("You have used every attempt.")})
+    if QuizAttempt.objects.filter(quiz=quiz, membership=membership, status=QuizAttempt.Status.PASSED).exists():
+        raise ValidationError({"code": "already_passed", "detail": gettext("You have already passed this test.")})
+    checked = validate_submission(schema=quiz.schema, payload={"answers": answers}, context="quiz")
+    snapshot = checked.snapshot
+    result = grade(checked.schema, snapshot["answers"], set(checked.visible_question_ids))
+    number = QuizAttempt.objects.filter(quiz=quiz, membership=membership).count() + 1
+    attempt = QuizAttempt(makerspace=space, quiz=quiz, membership=membership, number=number,
+                          quiz_revision=quiz.revision, result=result, status=_STATUS[result["status"]],
+                          answers=json.dumps(snapshot["answers"], ensure_ascii=False, sort_keys=True))
+    attempt.save()
+    record(user, "quiz.attempt_submitted", makerspace=space, target=attempt, meta={
+        "quiz_id": quiz.pk, "number": number, "revision": quiz.revision, "status": attempt.status,
+        "points": result["points"], "max_points": result["max_points"]})
+    return attempt
+
+
+def attempt_schema(attempt):
+    """The schema the attempt was graded against (its own revision, not the live one)."""
+    row = FormVersion.objects.filter(makerspace=attempt.makerspace, form_key=attempt.quiz.form_key,
+                                     revision=attempt.quiz_revision).first()
+    return row.schema if row else attempt.quiz.schema
+
+
+@transaction.atomic
+def grade_attempt(actor, attempt, scores):
+    attempt = QuizAttempt.objects.select_for_update().select_related("quiz", "makerspace").get(pk=attempt.pk)
+    space = require_membership_feature_locked(attempt.makerspace, "quizzes")
+    if not can_manage(actor, space.pk):
+        raise PermissionDenied()
+    if attempt.status != QuizAttempt.Status.PENDING_REVIEW:
+        raise ValidationError({"code": "not_pending_review", "detail": gettext("This attempt is already graded.")})
+    from django.core.exceptions import ValidationError as SchemaError
+    try:
+        result = apply_manual_scores(attempt_schema(attempt), attempt.result, scores)
+    except SchemaError as exc:
+        raise ValidationError({"code": exc.code or "invalid_grading", "detail": " ".join(exc.messages)}) from exc
+    attempt.result, attempt.status = result, _STATUS[result["status"]]
+    if not result["pending_ids"]:
+        attempt.graded_at, attempt.graded_by = timezone.now(), actor
+    attempt.save(update_fields=["result", "status", "graded_at", "graded_by"])
+    record(actor, "quiz.attempt_graded", makerspace=space, target=attempt, meta={
+        "quiz_id": attempt.quiz_id, "attempt_id": attempt.pk, "status": attempt.status,
+        "points": result["points"], "graded_questions": sorted(scores)})
+    return attempt
+
+
+def readable_answers(attempt):
+    return json.loads(attempt.answers) if attempt.answers else []

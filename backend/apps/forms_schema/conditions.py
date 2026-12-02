@@ -3,7 +3,10 @@ from django.utils.translation import gettext
 import math
 from django.core.exceptions import ValidationError
 
-OPERATORS = frozenset({"eq", "ne", "in", "contains", "is_set"})
+OPERATORS = frozenset({"eq", "ne", "in", "contains", "is_set", "gt", "gte", "lt", "lte"})
+ORDERED = frozenset({"gt", "gte", "lt", "lte"})
+NUMERIC_KINDS = frozenset({"number", "linear_scale", "rating"})
+NO_CONDITION_KINDS = frozenset({"signature", "grid_single", "grid_multi"})
 
 
 def validate_condition(node, earlier, *, depth=1, budget=None):
@@ -27,6 +30,8 @@ def validate_condition(node, earlier, *, depth=1, budget=None):
         raise ValidationError(gettext("Conditions must reference an earlier question."), code="invalid_condition")
     if earlier[field_id]["type"] in {"age_at_event", "date_of_birth"}:
         raise ValidationError(gettext("Age and birth dates cannot control eligibility."), code="age_gating_forbidden")
+    if earlier[field_id]["type"] in NO_CONDITION_KINDS:
+        raise ValidationError(gettext("Grid and signature answers cannot control other questions."), code="invalid_condition")
     if not isinstance(op, str) or op not in OPERATORS:
         raise ValidationError(gettext("Unsupported comparison."), code="invalid_condition")
     value = node.get("value")
@@ -57,17 +62,20 @@ def _validate_operand(question, op, value):
     options = {option["id"] for option in question.get("options", [])}
     for operand in values:
         valid = False
-        if kind == "number" and op != "contains":
+        if op in ORDERED:
+            valid = (type(operand) in (int, float) and kind in NUMERIC_KINDS) or (
+                isinstance(operand, str) and kind in {"time", "date"})
+        elif kind in NUMERIC_KINDS and op != "contains":
             try:
                 valid = type(operand) in (int, float) and math.isfinite(operand)
             except OverflowError:
                 valid = False
         elif kind == "yes_no" and op != "contains":
             valid = type(operand) is bool
-        elif kind in {"single_choice", "multi_choice"}:
+        elif kind in {"single_choice", "multi_choice", "dropdown"}:
             valid = isinstance(operand, str) and operand in options and (
-                kind == "single_choice" and op != "contains" or kind == "multi_choice" and op == "contains")
-        elif kind in {"short_text", "long_text", "email", "phone", "url", "date"}:
+                kind != "multi_choice" and op != "contains" or kind == "multi_choice" and op == "contains")
+        elif kind in {"short_text", "long_text", "email", "phone", "url", "date", "time"}:
             valid = isinstance(operand, str)
         if not valid:
             raise ValidationError(gettext("Comparison value must match its earlier question type."), code="invalid_condition")
@@ -107,6 +115,12 @@ def visible(condition, answers):
         return not _equal(answer, expected)
     if op == "in":
         return any(_equal(answer, item) for item in expected)
+    if op in ORDERED:
+        try:
+            return {"gt": answer > expected, "gte": answer >= expected,
+                    "lt": answer < expected, "lte": answer <= expected}[op]
+        except TypeError:
+            return False
     if isinstance(answer, str):
         return isinstance(expected, str) and expected in answer
     return isinstance(answer, list) and any(_equal(expected, item) for item in answer)

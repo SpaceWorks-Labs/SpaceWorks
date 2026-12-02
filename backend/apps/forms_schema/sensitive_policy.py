@@ -6,7 +6,7 @@ from .file_values import PURPOSES, FINANCE_PURPOSES
 
 def validate_context(schema, *, context=None, derivations=None):
     """Context is supplied by the installed domain provider, never a descriptor."""
-    if context is not None and context not in PURPOSES:
+    if context is not None and context not in PURPOSES and context != "quiz":
         raise ValidationError(gettext("Unknown server form context."), code="invalid_form_context")
     questions = schema.get("questions", [])
     if context == "stage":
@@ -23,7 +23,7 @@ def validate_context(schema, *, context=None, derivations=None):
             continue
         config = question.get("file")
         purpose = config.get("purpose") if isinstance(config, dict) else None
-        if context is None or purpose != PURPOSES[context]:
+        if context is None or context == "quiz" or purpose != PURPOSES[context]:
             raise ValidationError(gettext("File purpose is unavailable in this form context."), code="file_purpose_not_allowed")
         if purpose in FINANCE_PURPOSES and not question.get("sensitive"):
             raise ValidationError(gettext("Finance files must be sensitive."), code="sensitive_disclosure_required")

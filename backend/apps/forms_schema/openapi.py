@@ -16,7 +16,7 @@ def obj(properties, required=()):
 
 def condition(depth=1):
     primitive = {"oneOf": [{"type": "string", "maxLength": 5000}, {"type": "number"}, {"type": "boolean"}]}
-    leaf = obj({"field_id": _ID, "op": {"enum": ["eq", "ne", "in", "contains", "is_set"]},
+    leaf = obj({"field_id": _ID, "op": {"enum": ["eq", "ne", "in", "contains", "is_set", "gt", "gte", "lt", "lte"]},
                 "value": {"oneOf": [primitive, {"type": "array", "minItems": 1,
                     "maxItems": 50, "items": primitive}]}}, ("field_id", "op"))
     choices = [leaf]
@@ -34,10 +34,18 @@ MONEY = obj({"currencies": {"type": "array", "minItems": 1, "maxItems": 100, "un
     "items": {"type": "string", "pattern": "^[A-Z]{3}$"}},
     **{key: {"type": "integer", "minimum": 0, "maximum": 9007199254740991}
        for key in ("min_minor", "max_minor")}}, ("currencies",))
-FILE = obj({"purpose": {"type": "string", "enum": ["stage_form_file", "reimbursement_receipt", "reimbursement_payee_document"]},
+FILE = obj({"purpose": {"type": "string", "enum": ["stage_form_file", "reimbursement_receipt", "reimbursement_payee_document", "application_form_file"]},
+    "mime_types": {"type": "array", "minItems": 1, "maxItems": 4, "uniqueItems": True, "items": {"type": "string",
+        "enum": ["application/pdf", "image/jpeg", "image/png", "image/webp"]}},
     "max_files": {"type": "integer", "minimum": 1, "maximum": 5},
     "max_bytes_each": {"type": "integer", "minimum": 1, "maximum": 10485760}},
     ("purpose", "max_files", "max_bytes_each"))
+_AXIS = {"type": "array", "minItems": 1, "maxItems": 20, "items": obj({"id": _ID,
+    "label": {"type": "string", "minLength": 1, "maxLength": 200}}, ("id", "label"))}
+SCALE = obj({"min": {"type": "integer", "enum": [0, 1]}, "max": {"type": "integer", "minimum": 2, "maximum": 10},
+             "min_label": {"type": "string", "maxLength": 60}, "max_label": {"type": "string", "maxLength": 60}}, ("max",))
+GRID = obj({"rows": _AXIS, "columns": _AXIS, "require_each_row": {"type": "boolean"}}, ("rows", "columns"))
+CONSENT = obj({"statement": {"type": "string", "minLength": 1, "maxLength": 2000}}, ("statement",))
 ITINERARY = obj({"modes": {"type": "array", "minItems": 1, "maxItems": 5, "uniqueItems": True,
     "items": {"type": "string", "enum": ["rail", "air", "bus", "car", "other"]}}}, ("modes",))
 MONEY_VALUE = obj({"amount_minor": {"type": "integer", "minimum": 0, "maximum": 9007199254740991},
@@ -57,7 +65,9 @@ QUESTION = obj({
         "label": {"type": "string", "minLength": 1, "maxLength": 200}, "other": {"type": "boolean"}}, ("id", "label"))},
     "bounds": BOUNDS, "show_if": condition(), "profile_field_key": {"type": "string", "enum": list(PROFILE_FIELDS)},
     "visibility": {"type": "string", "enum": ["member", "server"]},
-    "sensitive": {"type": "boolean", "default": False}, "money": MONEY, "file": FILE, "itinerary": ITINERARY,
+    "sensitive": {"type": "boolean", "default": False}, "scale": SCALE, "grid": GRID, "consent": CONSENT,
+    "pattern": {"type": "string", "minLength": 1, "maxLength": 200}, "pattern_message": {"type": "string", "maxLength": 200},
+    "money": MONEY, "file": FILE, "itinerary": ITINERARY,
     "disclosure": obj({key: {"type": "boolean"} for key in ("organizer", "reviewer", "judge")},
                       ("organizer", "reviewer", "judge")),
 }, ("id", "label", "type", "required"))
@@ -67,7 +77,10 @@ FORM_V2_SCHEMA = obj({
     "questions": {"type": "array", "maxItems": 50, "items": QUESTION},
     "sections": {"type": "array", "maxItems": 20, "items": {"type": "object", "additionalProperties": False,
         "properties": {"id": {"type": "string"}, "before": {"type": "string"}, "heading": {"type": "string"},
-                       "help": {"type": "string"}}, "required": ["id", "before", "heading"]}},
+                       "help": {"type": "string"}, "kind": {"type": "string", "enum": ["heading", "description", "image"]},
+                       "body": {"type": "string", "maxLength": 5000}, "image_url": {"type": "string", "maxLength": 2048},
+                       "alt": {"type": "string", "maxLength": 200}, "page_break": {"type": "boolean"}},
+        "required": ["id", "before"]}},
     "event_context": obj({"event_id": {"type": "integer", "minimum": 1},
         "event_date_revision": {"type": "integer", "minimum": 1},
         "timezone_name": {"type": "string", "maxLength": 64}, "as_of_date": {"type": "string", "format": "date"}},

@@ -1,13 +1,13 @@
-# SpaceWorks backend catalogue: English, the source locale (phase 8 i18n).
-# Regenerate with: python manage.py makemessages -l en --no-obsolete --no-location
-#   --ignore=tests/* --ignore=staticfiles/* --ignore=scripts/*
-# An empty msgstr falls back to the English msgid. See docs/i18n.md.
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-07 01:15-0600\n"
+"POT-Creation-Date: 2026-11-15 04:27+0530\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -15,7 +15,6 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 msgid ""
 "\n"
@@ -8144,6 +8143,9 @@ msgstr ""
 msgid "Only failed deliveries may be retried."
 msgstr ""
 
+msgid "Only failed or stalled emails can be retried."
+msgstr ""
+
 msgid "Only full-deployment archives can be restored by Phase 5A."
 msgstr ""
 
@@ -12396,7 +12398,13 @@ msgstr ""
 msgid "This download link was already used."
 msgstr ""
 
+msgid "This email cannot be retried (no stored content)."
+msgstr ""
+
 msgid "This email has no stored content to retry."
+msgstr ""
+
+msgid "This email is still sending; only stalled sends can be retried."
 msgstr ""
 
 msgid "This endpoint does not accept request fields."
@@ -12610,6 +12618,11 @@ msgid "This never-used upload is being cleaned up."
 msgstr ""
 
 msgid "This notification module is disabled."
+msgstr ""
+
+#: apps/devices/services_adapter_sessions.py:136
+#: apps/devices/services_adapter_status.py:132
+msgid "This operation ID was already used."
 msgstr ""
 
 msgid "This operation requires a personal account."
@@ -15466,3 +15479,737 @@ msgstr ""
 #, python-format
 msgid "Your membership at %(name)s: %(what)s."
 msgstr ""
+
+msgid "This feature is turned off here."
+msgstr "This feature is turned off here."
+
+msgid "Your public profile is always available when you have a handle. It shows your name, avatar, chosen bio and published projects, and eligible public memberships. You can edit your bio and choose which projects to publish in your profile settings. Minors and restricted or suspended accounts show only their name and avatar."
+msgstr ""
+
+msgid "Your public profile is available"
+msgstr ""
+
+msgid "You already have a place at this event; buy for others only."
+msgstr ""
+
+msgid "A member ticket admits the buyer only."
+msgstr ""
+
+msgid "Someone"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"{buyer} has a ticket for you to {title} at {space}.\n"
+"Sign in or create your account with this email address, then claim your place here:\n"
+"{claim_url}\n"
+msgstr ""
+
+msgid "This is a reminder: the place is still waiting for you.\n"
+msgstr ""
+
+msgid "This order is closed."
+msgstr ""
+
+msgid "That seat cannot be changed."
+msgstr ""
+
+msgid "Only a paid order's seats can be claimed."
+msgstr ""
+
+msgid "Email quota or source admission refused."
+msgstr ""
+
+#: apps/accounts/staff_account_lifecycle.py:114
+msgid "A makerspace of this person is temporarily read-only."
+msgstr ""
+
+#: apps/accounts/admin.py:109
+msgid "A retired or merged account never signs in again."
+msgstr ""
+
+#: apps/managed_hosting/billing_notice_templates.py:12
+msgid "Choose a supported billing notice."
+msgstr ""
+
+#: apps/managed_hosting/billing.py:46 apps/managed_hosting/billing.py:50
+msgid "Choose authorized billing contacts for this space."
+msgstr ""
+
+#: apps/event_reimbursements/notices.py:53
+msgid "Claim decision: %(outcome)s. Sign in to review approved amounts and the reason."
+msgstr ""
+
+#: apps/managed_hosting/billing_notice_templates.py:18
+msgid "Enter bounded, non-empty billing wording."
+msgstr ""
+
+#: apps/payments/event_payouts/notices.py:31
+msgid "Event reimbursement update"
+msgstr ""
+
+#: apps/event_reimbursements/notices.py:56
+msgid "Event travel support update"
+msgstr ""
+
+#: apps/managed_hosting/billing_notices.py:92
+msgid "Hosting billing update"
+msgstr ""
+
+#: apps/managed_hosting/billing_notices.py:22
+msgid "Hosting invoice {number}: {amount} {currency}. Due: {due_on}. Sign in to review billing."
+msgstr ""
+
+#: apps/managed_hosting/billing_notices.py:21
+msgid "Hosting invoice {number}: {kind}"
+msgstr ""
+
+#: apps/organizations/services_governance.py:34
+msgid "Invite another governor before removing the last governor."
+msgstr ""
+
+#: apps/accounts/staff_account_services.py:43 apps/accounts/staff_account_services.py:55
+msgid "Machine scopes require the Machine Manager or Technician role."
+msgstr ""
+
+#: apps/integrations/notification_catalog_money.py:35
+msgid "Makerspace name."
+msgstr ""
+
+#: apps/accounts/security_alerts.py:37
+msgid "New sign-in to your Space Works account"
+msgstr ""
+
+#: apps/managed_hosting/billing.py:87
+msgid "Only an open invoice can be marked paid."
+msgstr ""
+
+#: apps/managed_hosting/billing.py:102
+msgid "Only an open invoice can be voided."
+msgstr ""
+
+#: apps/managed_hosting/billing_notice_templates.py:15
+msgid "Only subject and body may be customised."
+msgstr ""
+
+#: apps/payments/event_payouts/review_notices.py:40
+msgid "Payee details await review"
+msgstr ""
+
+#: apps/integrations/notification_catalog_money.py:34
+msgid "Private review navigation; contains no financial or payee details."
+msgstr ""
+
+#: apps/integrations/notification_catalog_money.py:36
+msgid "Reimbursement update"
+msgstr ""
+
+#: apps/organizations/services_governance.py:54
+msgid "Remove organization artwork through platform support before deletion."
+msgstr ""
+
+#: apps/accounts/admin.py:161
+msgid "Reset selected user passwords"
+msgstr ""
+
+#: apps/accounts/admin.py:247
+msgid "Restore selected users"
+msgstr ""
+
+#: apps/accounts/admin.py:188
+msgid "Restrict selected users"
+msgstr ""
+
+#: apps/event_reimbursements/queue_notices.py:31
+msgid "Sign in to review the current queue."
+msgstr ""
+
+#: apps/integrations/notification_catalog_money.py:37
+msgid "Sign in to review the current reimbursement work queue."
+msgstr ""
+
+#: apps/payments/event_payouts/review_notices.py:41
+msgid "Sign in to review the finance queue."
+msgstr ""
+
+#: apps/accounts/authority_summary_notices.py:25
+msgid "Sign in to review the staff authority change history."
+msgstr ""
+
+#: apps/managed_hosting/billing_notices.py:92
+msgid "Sign in to review your hosting invoice."
+msgstr ""
+
+#: apps/accounts/authority_summary_notices.py:24
+msgid "Staff authority changed"
+msgstr ""
+
+#: apps/accounts/staff_account_services.py:73
+msgid "Staff roles are granted to community members of this makerspace. Invite by email instead."
+msgstr ""
+
+#: apps/event_reimbursements/notices.py:48
+msgid "The organisers filed an expense claim for you. Sign in to see it and any offer that follows."
+msgstr ""
+
+#: apps/accounts/staff_invitation_acceptance.py:66
+msgid "This invitation was sent to a different email address. Sign in to that account."
+msgstr ""
+
+#: apps/organizations/services_governance.py:51
+msgid "This organization still has linked makerspaces or retained domain references."
+msgstr ""
+
+#: apps/accounts/staff_account_services.py:76
+msgid "This person already has a staff row here; change or restore it."
+msgstr ""
+
+#: apps/accounts/passkeys/assertion.py:102
+msgid "This sign-in expired. Start again."
+msgstr ""
+
+#: apps/event_reimbursements/queue_notices.py:30
+msgid "Travel support review queue"
+msgstr ""
+
+#: apps/event_reimbursements/notices.py:50
+msgid "Travel support: %(amount)s %(currency)s. Sign in to review your offer and acceptance deadline."
+msgstr ""
+
+#: apps/accounts/staff_invitation_acceptance.py:39
+msgid "Unable to accept this invitation. Check the link or ask for a new one."
+msgstr ""
+
+#: apps/managed_hosting/billing_notice_templates.py:24
+msgid "Use only the supported invoice placeholders."
+msgstr ""
+
+#: apps/accounts/staff_invitation_acceptance.py:158
+msgid "You already have a staff role here."
+msgstr ""
+
+#: apps/accounts/staff_role_notices.py:60
+msgid "You have a staff role at %(space)s"
+msgstr ""
+
+#: apps/accounts/staff_role_notices.py:61
+msgid "You were given the %(roles)s role at %(space)s. Open the staff console from your account. Staff screens need two-step sign-in: set it up within three days."
+msgstr ""
+
+#: apps/accounts/security_alerts.py:40
+msgid "Your Space Works account was locked"
+msgstr ""
+
+#: apps/accounts/authority_notices.py:12
+msgid "Your Space Works authority changed"
+msgstr ""
+
+#: apps/accounts/security_alerts.py:38
+msgid "Your Space Works password was changed"
+msgstr ""
+
+#: apps/accounts/authority_notices.py:13
+msgid "Your account access or staff authority changed. Sign in to review your account. If you did not expect this change, contact the platform operator."
+msgstr ""
+
+#: apps/integrations/notification_catalog_money.py:38 apps/payments/event_payouts/notices.py:31
+msgid "Your reimbursement record has an update. Sign in to review it."
+msgstr ""
+
+#: apps/event_reimbursements/notices.py:55
+msgid "Your travel support status has changed. Sign in to review the decision and current deadline."
+msgstr ""
+
+#: apps/accounts/security_alerts.py:39
+msgid "Your two-step sign-in changed"
+msgstr ""
+
+#: apps/managed_hosting/billing_notices.py:24
+msgid "due soon"
+msgstr ""
+
+#: apps/managed_hosting/billing_notices.py:23
+msgid "issued"
+msgstr ""
+
+#: apps/managed_hosting/billing_notices.py:24
+msgid "overdue"
+msgstr ""
+
+#: apps/managed_hosting/billing_notices.py:23
+msgid "paid"
+msgstr ""
+
+#: apps/managed_hosting/billing_notices.py:23
+msgid "voided"
+msgstr ""
+
+#: apps/event_reimbursements/queue_notices.py:63
+msgid "{count} items are awaiting review."
+msgstr ""
+
+#: apps/integrations/messaging/projections.py:118
+msgid "{makerspace.name}: a reimbursement record needs your attention. Sign in to review it."
+msgstr ""
+
+msgid "Account restoration summary"
+msgstr "Account restoration summary"
+
+msgid "Account restriction summary"
+msgstr "Account restriction summary"
+
+msgid "Award accepted"
+msgstr "Award accepted"
+
+msgid "Award reminder"
+msgstr "Award reminder"
+
+msgid "Choose a supported reimbursement reminder or review queue."
+msgstr "Choose a supported reimbursement reminder or review queue."
+
+msgid "Choose distinct authorized billing contacts for this space."
+msgstr "Choose distinct authorized billing contacts for this space."
+
+msgid "Choose event keys from this notification category."
+msgstr "Choose event keys from this notification category."
+
+msgid "Choose machines of this makerspace."
+msgstr "Choose machines of this makerspace."
+
+msgid "Choose only optional organization notice events with boolean values."
+msgstr "Choose only optional organization notice events with boolean values."
+
+msgid "Choose up to four distinct reminder offsets between one hour and thirty days."
+msgstr "Choose up to four distinct reminder offsets between one hour and thirty days."
+
+msgid "Claim appeal awaiting review"
+msgstr "Claim appeal awaiting review"
+
+msgid "Claim decision"
+msgstr "Claim decision"
+
+msgid "Claim reminder"
+msgstr "Claim reminder"
+
+msgid "Claim submitted for review"
+msgstr "Claim submitted for review"
+
+msgid "Claim window opened"
+msgstr "Claim window opened"
+
+msgid "Digest policy must be a boolean."
+msgstr "Digest policy must be a boolean."
+
+msgid "Event choices must be boolean values."
+msgstr "Event choices must be boolean values."
+
+msgid "Hosting billing is managed by the platform; authorized billing contacts receive these notices."
+msgstr "Hosting billing is managed by the platform; authorized billing contacts receive these notices."
+
+msgid "Invoice subjects must fit on one line without control characters."
+msgstr "Invoice subjects must fit on one line without control characters."
+
+msgid "More claim information needed"
+msgstr "More claim information needed"
+
+msgid "Only reminder offsets or queue digest policy may be edited."
+msgstr "Only reminder offsets or queue digest policy may be edited."
+
+msgid "Optional operational notice. Required security confirmations use fixed platform wording."
+msgstr "Optional operational notice. Required security confirmations use fixed platform wording."
+
+msgid "Organization authority changed"
+msgstr "Organization authority changed"
+
+msgid "Organization authority summary"
+msgstr "Organization authority summary"
+
+msgid "Payee details awaiting review"
+msgstr "Payee details awaiting review"
+
+msgid "Payee details need correction"
+msgstr "Payee details need correction"
+
+msgid "Payee details reminder"
+msgstr "Payee details reminder"
+
+msgid "Payee details submitted"
+msgstr "Payee details submitted"
+
+msgid "Payee details verified"
+msgstr "Payee details verified"
+
+msgid "Payout approved"
+msgstr "Payout approved"
+
+msgid "Payout cancelled"
+msgstr "Payout cancelled"
+
+msgid "Payout decision corrected"
+msgstr "Payout decision corrected"
+
+msgid "Payout held"
+msgstr "Payout held"
+
+msgid "Payout hold released"
+msgstr "Payout hold released"
+
+msgid "Payout payment corrected"
+msgstr "Payout payment corrected"
+
+msgid "Payout payment recorded"
+msgstr "Payout payment recorded"
+
+msgid "Platform billing: hosting invoice {number}: {amount} {currency}. Due: {due_on}. Open platform billing to review."
+msgstr "Platform billing: hosting invoice {number}: {amount} {currency}. Due: {due_on}. Open platform billing to review."
+
+msgid "Reimbursement awarded"
+msgstr "Reimbursement awarded"
+
+msgid "Reimbursement forfeited"
+msgstr "Reimbursement forfeited"
+
+msgid "Reimbursement requested"
+msgstr "Reimbursement requested"
+
+msgid "Reimbursement review queue"
+msgstr "Reimbursement review queue"
+
+msgid "Required for account security. Sent to verified media; legal suppression and revoked consent still apply."
+msgstr "Required for account security. Sent to verified media; legal suppression and revoked consent still apply."
+
+msgid "Review your account security"
+msgstr "Review your account security"
+
+msgid "Sign in to review the current staff authority and change history."
+msgstr "Sign in to review the current staff authority and change history."
+
+msgid "Sign in to review your organization's authority change history."
+msgstr "Sign in to review your organization's authority change history."
+
+msgid "Staff authority"
+msgstr "Staff authority"
+
+msgid "Staff authority update"
+msgstr "Staff authority update"
+
+msgid "Staff filed a claim"
+msgstr "Staff filed a claim"
+
+msgid "Staff role granted or restored"
+msgstr "Staff role granted or restored"
+
+msgid "Staff role or machine scope changed"
+msgstr "Staff role or machine scope changed"
+
+msgid "Staff role revoked summary"
+msgstr "Staff role revoked summary"
+
+msgid "Your account security or authority changed. Sign in to review your account. If you did not expect this change, contact the platform operator."
+msgstr "Your account security or authority changed. Sign in to review your account. If you did not expect this change, contact the platform operator."
+
+#: backend/apps/accounts/platform_notice_preferences.py:10
+msgid "Choose only optional authority notice events with boolean values."
+msgstr "Choose only optional authority notice events with boolean values."
+
+#: backend/apps/accounts/authority_notices.py:78
+msgid "Platform administrator authority granted"
+msgstr "Platform administrator authority granted"
+
+#: backend/apps/accounts/authority_notices.py:79
+msgid "Sign in to review your platform administrator authority."
+msgstr "Sign in to review your platform administrator authority."
+
+#: backend/apps/integrations/serializers_timing.py:14
+msgid "Optional G04/G05 policy keyed by event. Reminder offsets are signed seconds: negative before deadline, positive after payout creation (1 hour to 30 days, at most four). Queue digest applies only to email-only selections and needs notifications.digests."
+msgstr "Optional G04/G05 policy keyed by event. Reminder offsets are signed seconds: negative before deadline, positive after payout creation (1 hour to 30 days, at most four). Queue digest applies only to email-only selections and needs notifications.digests."
+
+#: backend/apps/integrations/notification_event_preferences.py:39
+msgid "Required for account security. Sent to your verified email address; legal suppression still applies."
+msgstr "Required for account security. Sent to your verified email address; legal suppression still applies."
+
+msgid "A record has been reviewed. Outcome: {{ outcome }}. Sign in to review it."
+msgstr "A record has been reviewed. Outcome: {{ outcome }}. Sign in to review it."
+
+msgid "An event record has an update. Sign in to review its current status and deadlines."
+msgstr "An event record has an update. Sign in to review its current status and deadlines."
+
+msgid "An operation needs attention. Sign in to review its status and reconciliation options. No work has been resent automatically."
+msgstr "An operation needs attention. Sign in to review its status and reconciliation options. No work has been resent automatically."
+
+msgid "Booking arrival reversed"
+msgstr "Booking arrival reversed"
+
+msgid "Choose a start time, end time and timezone."
+msgstr "Choose a start time, end time and timezone."
+
+msgid "Choose a valid timezone."
+msgstr "Choose a valid timezone."
+
+msgid "Choose different start and end times in HH:MM format."
+msgstr "Choose different start and end times in HH:MM format."
+
+msgid "Contribution completed"
+msgstr "Contribution completed"
+
+msgid "Contributor answers reopened"
+msgstr "Contributor answers reopened"
+
+msgid "Contributor application approved"
+msgstr "Contributor application approved"
+
+msgid "Contributor application reviewed"
+msgstr "Contributor application reviewed"
+
+msgid "Contributor application submitted"
+msgstr "Contributor application submitted"
+
+msgid "Contributor application withdrawn"
+msgstr "Contributor application withdrawn"
+
+msgid "Contributor assignment revoked"
+msgstr "Contributor assignment revoked"
+
+msgid "Contributor event cancelled"
+msgstr "Contributor event cancelled"
+
+msgid "Contributor invitation declined"
+msgstr "Contributor invitation declined"
+
+msgid "Contributor reconfirmation required"
+msgstr "Contributor reconfirmation required"
+
+msgid "Current deadline in the makerspace timezone."
+msgstr "Current deadline in the makerspace timezone."
+
+msgid "Deployment backup failed"
+msgstr "Deployment backup failed"
+
+msgid "Event RSVP due"
+msgstr "Event RSVP due"
+
+msgid "Event duty or mentor booking updated"
+msgstr "Event duty or mentor booking updated"
+
+msgid "Event results published"
+msgstr "Event results published"
+
+msgid "Evidence cleanup needs attention"
+msgstr "Evidence cleanup needs attention"
+
+msgid "Integration failure has continued for 24 hours"
+msgstr "Integration failure has continued for 24 hours"
+
+msgid "Judging assignment invalidated"
+msgstr "Judging assignment invalidated"
+
+msgid "Judging assignment received"
+msgstr "Judging assignment received"
+
+msgid "Loan problem reviewed"
+msgstr "Loan problem reviewed"
+
+msgid "Loan return deadline changed"
+msgstr "Loan return deadline changed"
+
+msgid "No deadline"
+msgstr "No deadline"
+
+msgid "Notification delivery needs attention"
+msgstr "Notification delivery needs attention"
+
+msgid "Notification fan-out stopped"
+msgstr "Notification fan-out stopped"
+
+msgid "Notification quota warning"
+msgstr "Notification quota warning"
+
+msgid "Operational summary without provider errors, object keys or personal data."
+msgstr "Operational summary without provider errors, object keys or personal data."
+
+msgid "Outcome code."
+msgstr "Outcome code."
+
+msgid "Previous deadline in the makerspace timezone."
+msgstr "Previous deadline in the makerspace timezone."
+
+msgid "Private outcome; sign in to review the record."
+msgstr "Private outcome; sign in to review the record."
+
+msgid "Private programme navigation. Never contains answers, scores or artifacts."
+msgstr "Private programme navigation. Never contains answers, scores or artifacts."
+
+msgid "Project amended"
+msgstr "Project amended"
+
+msgid "Project locked"
+msgstr "Project locked"
+
+msgid "Project submitted"
+msgstr "Project submitted"
+
+msgid "Review answers after an event date change"
+msgstr "Review answers after an event date change"
+
+msgid "Stage checklist milestone published"
+msgstr "Stage checklist milestone published"
+
+msgid "Stage form cancelled"
+msgstr "Stage form cancelled"
+
+msgid "Stage form deadline extended"
+msgstr "Stage form deadline extended"
+
+msgid "Stage form incomplete"
+msgstr "Stage form incomplete"
+
+msgid "Stage form opened"
+msgstr "Stage form opened"
+
+msgid "Stage form overdue"
+msgstr "Stage form overdue"
+
+msgid "Stage form reassigned"
+msgstr "Stage form reassigned"
+
+msgid "Stage form reminder"
+msgstr "Stage form reminder"
+
+msgid "Stage form reopened"
+msgstr "Stage form reopened"
+
+msgid "Stage form rescheduled"
+msgstr "Stage form rescheduled"
+
+msgid "Tenant import failed"
+msgstr "Tenant import failed"
+
+msgid "This space has used {threshold}% of {quota_key} for {period}. Sign in to review usage and limits."
+msgstr "This space has used {threshold}% of {quota_key} for {period}. Sign in to review usage and limits."
+
+msgid "Your gallery consent was withdrawn"
+msgstr "Your gallery consent was withdrawn"
+
+msgid "Your project was published in the gallery"
+msgstr "Your project was published in the gallery"
+
+msgid "Your return deadline changed from {{ old_due }} to {{ new_due }}. Sign in to review your loan."
+msgstr "Your return deadline changed from {{ old_due }} to {{ new_due }}. Sign in to review your loan."
+
+msgid "{makerspace.name}: a loan or booking record has an update. Sign in to review it."
+msgstr "{makerspace.name}: a loan or booking record has an update. Sign in to review it."
+
+msgid "{makerspace.name}: an event record has an update. Sign in to review it."
+msgstr "{makerspace.name}: an event record has an update. Sign in to review it."
+
+msgid "Judging deadline approaching"
+msgstr "Judging deadline approaching"
+
+msgid "People's choice voting opened"
+msgstr "People's choice voting opened"
+
+msgid "Project moved to the next stage"
+msgstr "Project moved to the next stage"
+
+msgid "Project shortlisted for a stage"
+msgstr "Project shortlisted for a stage"
+
+msgid "Project stage deadline approaching"
+msgstr "Project stage deadline approaching"
+
+msgid "Published finalists available"
+msgstr "Published finalists available"
+
+msgid "Stage shortlist decision available"
+msgstr "Stage shortlist decision available"
+
+msgid "Choose a cooldown from 1 to 24 hours and escalation from 24 to 168 hours."
+msgstr "Choose a cooldown from 1 to 24 hours and escalation from 24 to 168 hours."
+
+msgid "Choose a supported operational notice. Security wording cannot be customised."
+msgstr "Choose a supported operational notice. Security wording cannot be customised."
+
+msgid "Choose operational templates and failure alert timing only."
+msgstr "Choose operational templates and failure alert timing only."
+
+msgid "Enter bounded, non-empty operational wording."
+msgstr "Enter bounded, non-empty operational wording."
+
+msgid "Only the operational subject and plain-text body may be customised."
+msgstr "Only the operational subject and plain-text body may be customised."
+
+msgid "Optional {start: HH:MM, end: HH:MM, timezone: IANA name}. Empty clears. Inbox records immediately; optional push/SMS/WhatsApp wait until quiet hours end. Security confirmations never defer."
+msgstr "Optional {start: HH:MM, end: HH:MM, timezone: IANA name}. Empty clears. Inbox records immediately; optional push/SMS/WhatsApp wait until quiet hours end. Security confirmations never defer."
+
+msgid "Platform operational templates and bounded alert timing. Security confirmations cannot be customised."
+msgstr "Platform operational templates and bounded alert timing. Security confirmations cannot be customised."
+
+msgid "Quota warning fact."
+msgstr "Quota warning fact."
+
+msgid "Source and audience qualified programme descriptors, supported media, timing and unsupported-media reason."
+msgstr "Source and audience qualified programme descriptors, supported media, timing and unsupported-media reason."
+
+msgid "This space has used {{ threshold }}% of {{ quota_key }} for {{ period }}. Sign in to review usage and limits."
+msgstr "This space has used {{ threshold }}% of {{ quota_key }} for {{ period }}. Sign in to review usage and limits."
+
+msgid "Use a single line for the subject."
+msgstr "Use a single line for the subject."
+
+msgid "Use only the supported operational placeholders."
+msgstr "Use only the supported operational placeholders."
+
+msgid "Changes requested for your organization"
+msgstr "Changes requested for your organization"
+
+msgid "Choose bounded per-space summary recipients."
+msgstr "Choose bounded per-space summary recipients."
+
+msgid "New organization to review"
+msgstr "New organization to review"
+
+msgid "Platform governance notices use current authorized recipients and the independent platform sender."
+msgstr "Platform governance notices use current authorized recipients and the independent platform sender."
+
+msgid "Platform operational and governance templates, bounded failure timing and per-space optional summary recipients. Security confirmations and quota email defaults cannot be changed."
+msgstr "Platform operational and governance templates, bounded failure timing and per-space optional summary recipients. Security confirmations and quota email defaults cannot be changed."
+
+msgid "Reason: {reason}"
+msgstr "Reason: {reason}"
+
+msgid "Required email notices cannot be disabled."
+msgstr "Required email notices cannot be disabled."
+
+msgid "The organization \"{name}\" is waiting for review."
+msgstr "The organization \"{name}\" is waiting for review."
+
+msgid "Update on the organization \"{name}\": {subject}."
+msgstr "Update on the organization \"{name}\": {subject}."
+
+msgid "Your organization was approved"
+msgstr "Your organization was approved"
+
+msgid "Your organization was not approved"
+msgstr "Your organization was not approved"
+
+msgid "Your organization was reactivated"
+msgstr "Your organization was reactivated"
+
+msgid "Your organization was suspended"
+msgstr "Your organization was suspended"
+
+
+msgid "Operational failure alerted"
+msgstr "Operational failure alerted"
+
+msgid "Operational failure observed"
+msgstr "Operational failure observed"
+
+msgid "Operational failure opened"
+msgstr "Operational failure opened"
+
+msgid "Operational failure recovered"
+msgstr "Operational failure recovered"
+
+msgid "Operational quota warning"
+msgstr "Operational quota warning"

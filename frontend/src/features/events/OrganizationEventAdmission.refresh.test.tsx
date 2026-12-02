@@ -8,8 +8,11 @@ import type { PublicEventDetail } from "./eventTicketTypes";
 
 vi.mock("../members/MemberAuthPanel", () => ({ MemberAuthPanel: () => <p>Sign in form</p> }));
 // useChargesOn (#184 G5, 14992cc1) reads the tenant: a single space whose events/bookings/loans charge.
-vi.mock("../../lib/tenant", () => ({ useTenantPath: () => (path: string) => `/m/venue/${path}`,
-  useTenant: () => ({ mode: "single", bootstrap: { charges_tracked: { events: true, bookings: true, loans: true } } }) }));
+vi.mock("../../lib/tenant", async importOriginal => {
+  const tenant = () => ({ mode: "single", bootstrap: { charges_tracked: { events: true, bookings: true, loans: true } } });
+  return { ...await importOriginal<typeof import("../../lib/tenant")>(),
+    useTenant: tenant, useOptionalTenant: tenant, useTenantPath: () => (path: string) => `/m/venue/${path}` };
+});
 
 const event: PublicEventDetail = {
   title: "Workshop", description: "Workshop details", location: "Host venue",

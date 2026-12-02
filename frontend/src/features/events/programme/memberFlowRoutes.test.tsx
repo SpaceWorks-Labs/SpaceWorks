@@ -10,7 +10,10 @@ vi.mock('../hackathonAdmission/useAdmission', () => ({ useAdmission: () => ({ co
 vi.mock('../hackathonAdmission/HackathonApplicationPage', () => ({ HackathonApplicationPage: () => <p>Application and RSVP screen</p> }))
 vi.mock('../hackathonAdmission/TeamPage', () => ({ TeamPage: () => <p>My own team screen</p> }))
 vi.mock('./TeamJourney', () => ({ TeamJourney: ({ section }: { section: string }) => <p>{section} workflow</p> }))
-vi.mock('../../../lib/tenant', () => ({ useTenant: () => ({ slug: 'host', mode: 'central' }) }))
+vi.mock('../../../lib/tenant', async importOriginal => {
+  const tenant = () => ({ slug: 'host', mode: 'central' })
+  return { ...await importOriginal<typeof import('../../../lib/tenant')>(), useTenant: tenant, useOptionalTenant: tenant }
+})
 
 it('navigates from the real application route to the team and project screens', () => {
   render(<MemoryRouter initialEntries={[`/m/${fixture.context.makerspace.slug}/events/${fixture.context.event.public_token}/programme/application`]}><Routes>

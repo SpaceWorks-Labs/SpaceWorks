@@ -17,7 +17,8 @@ it.each([
     screen.getByRole("button", { name: "Retry" }).click();
     expect(refetch).toHaveBeenCalledTimes(1);
   } else {
-    expect(screen.getByText(detail)).toBeVisible();
+    const message = code === "not_found" ? "This item doesn't exist or you can't access it." : detail;
+    expect(screen.getByText(message)).toBeVisible();
     expect(screen.queryByRole("button", { name: /retry|try again/i })).toBeNull();
     expect(screen.queryByText(/couldn't load|try again/i)).toBeNull();
     expect(refetch).not.toHaveBeenCalled();

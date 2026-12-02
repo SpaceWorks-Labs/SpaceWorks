@@ -61,7 +61,7 @@ describe("my orders: outage versus refusal", () => {
     expect(await screen.findByRole("button", { name: "Retry" })).toBeVisible();
     detail = new StructuredApiError(404, { code: "not_found", detail: "No such order." });
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByText("No such order.")).toBeVisible();
+    expect(await screen.findByText("This item doesn't exist or you can't access it.")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     expect(screen.getByRole("link", { name: "My orders" })).toHaveAttribute("href", "/m/lab/member/orders");
   });

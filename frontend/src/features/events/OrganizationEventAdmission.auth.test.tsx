@@ -26,8 +26,11 @@ vi.mock("../members/MemberAuthPanel", () => ({
     <button onClick={() => { session.signedIn = true; onAuthenticated(); }}>Sign in</button>,
 }));
 // useChargesOn (#184 G5, 14992cc1) reads the tenant: a single space whose events/bookings/loans charge.
-vi.mock("../../lib/tenant", () => ({ useTenantPath: () => (path: string) => `/m/venue/${path}`,
-  useTenant: () => ({ mode: "single", bootstrap: { charges_tracked: { events: true, bookings: true, loans: true } } }) }));
+vi.mock("../../lib/tenant", async importOriginal => {
+  const tenant = () => ({ mode: "single", bootstrap: { charges_tracked: { events: true, bookings: true, loans: true } } });
+  return { ...await importOriginal<typeof import("../../lib/tenant")>(),
+    useTenant: tenant, useOptionalTenant: tenant, useTenantPath: () => (path: string) => `/m/venue/${path}` };
+});
 
 const anonymousEvent: PublicEventDetail = {
   title: "Workshop", description: "Workshop details", location: "Host venue",

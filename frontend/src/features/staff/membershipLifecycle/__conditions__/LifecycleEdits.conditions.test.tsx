@@ -44,7 +44,8 @@ describe("one member's record and titles (MemberLifecycleDetails)", () => {
     expect(screen.getByLabelText("Staff notes")).toHaveValue("Call first");
   });
   it("a record whose personal details are masked cannot be saved", async () => {
-    request.mockResolvedValue({ ...record, pii_masked: true });
+    // Only the record read is masked; title reads stay lists (a record object there crashed TitleChips, decision 1253).
+    request.mockImplementation(async (path: string) => String(path).endsWith("/record") ? { ...record, pii_masked: true } : []);
     show();
     await waitFor(() => expect(screen.getByRole("button", { name: "Save record" })).toBeDisabled());
   });

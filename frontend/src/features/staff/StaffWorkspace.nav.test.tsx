@@ -62,14 +62,23 @@ describe("StaffWorkspace shell contracts", () => {
     renderWorkspace(undefined, { isSuperadmin: true, user: user() });
     expect(screen.getAllByRole("button", { name: /Community Lab.*Super Admin/ })).toHaveLength(1);
   });
-  it("W20 no-workspace global routes have only global links and no unread/search/jobs", () => {
-    renderWorkspace("/admin/platform-dashboard", { isSuperadmin: true, activeMakerspace: undefined, selected: null });
+  it("W20 no-workspace global routes offer global commands without space-scoped queries or jobs", async () => {
+    const { client, props } = renderWorkspace("/admin/platform-dashboard", {
+      isSuperadmin: true, actions: [], activeMakerspace: undefined, selected: null,
+      user: user({ is_superuser: true, role: "superadmin", kind: "platform", makerspaces: [] }),
+    });
     expect(screen.getAllByText("Choose a space").length).toBeGreaterThan(0);
     expect(nav().getAllByRole("link").every(link => link.getAttribute("href")?.startsWith("/admin/"))).toBe(true);
     expect(nav().queryByRole("link", { name: "Items" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Search and commands" }));
+    const term = "Platform dashboard";
+    fireEvent.change(screen.getByRole("combobox", { name: "Search staff console" }), { target: { value: term } });
+    expect(screen.getByRole("option", { name: "Go to Platform dashboard" })).toBeInTheDocument();
+    // Wait for the debounced search term to reach the query before checking for network calls.
+    await waitFor(() => expect(client.getQueryState(["staff-search", props.user.username, 0, term])).toBeDefined());
     expect(screen.queryByTestId("jobs")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Search and commands" })).toBeNull();
     expect(unreadCalls()).toHaveLength(0);
+    expect(mocks.request.mock.calls.filter(([path]) => /^\/admin\/(?:search\?|makerspace\/)/.test(String(path)))).toHaveLength(0);
   });
   it("W27 clicking navigation persists the tab through setTab", () => {
     const { props } = renderWorkspace(); fireEvent.click(nav().getByRole("link", { name: "Requests" }));

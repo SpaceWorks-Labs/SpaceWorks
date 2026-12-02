@@ -90,7 +90,7 @@ describe("series pass page", () => {
   it("explains a refused space bootstrap (404) with no Retry", async () => {
     mocks.spaceError = new StructuredApiError(404, { code: "not_found", detail: "No such makerspace." });
     show();
-    expect(await screen.findByText("No such makerspace.")).toBeVisible();
+    expect(await screen.findByText("This item doesn't exist or you can't access it.")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     expect(screen.queryByText("Buy series passes from a makerspace's events page.")).toBeNull();
     expect(mocks.request).not.toHaveBeenCalled();

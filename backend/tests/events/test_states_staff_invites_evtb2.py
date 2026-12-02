@@ -69,7 +69,7 @@ def test_a_foreign_staff_invite_revoke_answers_exactly_like_a_missing_id(kind):
     real = foreign.post(reverse("admin-event-staff-invite-revoke", args=[invite.pk]), {}, format="json")
     missing = foreign.post(reverse("admin-event-staff-invite-revoke", args=[999999991]), {}, format="json")
     assert (real.status_code, real.data["code"]) == (missing.status_code, missing.data["code"]) == (404, "not_found")
-    assert str(real.data["detail"]) == str(missing.data["detail"]) == "No EventStaffGrantInvite matches the given query."
+    assert str(real.data["detail"]) == str(missing.data["detail"]) == "Not found."  # decision 1236: the handler rewrites the stock lookup-miss text to the bare body
     invite.refresh_from_db()
     assert invite.revoked_at is None
 

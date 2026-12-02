@@ -41,6 +41,6 @@ def test_stub_old_body_leaks_which_pass_type_ids_exist(monkeypatch):
 
     monkeypatch.setattr(views.EventPassTypeDetailView, "patch", old_patch)
     real, missing = _answers("evtb2-oracle-stub")
-    assert real == (404, "No EventSeries matches the given query.")
-    assert missing == (404, "No EventPassType matches the given query.")
-    assert real != missing
+    # decision 1236: the handler now rewrites the stock text, so the old lookup alone no longer tells the ids apart;
+    # the stub still reaches the foreign-series branch, and both answers are the bare body.
+    assert real == missing == (404, "Not found.")

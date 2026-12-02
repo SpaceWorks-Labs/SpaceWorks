@@ -62,6 +62,8 @@ def test_the_stock_lookup_is_the_stubbed_twin_that_tells_a_foreign_id_from_a_mis
 
     from django.shortcuts import get_object_or_404
     monkeypatch.setattr(importlib.import_module(module), "get_or_bare_404", get_object_or_404)
+    # decision 1236: the handler now rewrites the stock text too; switch that layer off so the twin still proves the lookup swap
+    monkeypatch.setattr("apps.hardware_requests.exceptions.bare_lookup_miss", lambda response: response)
     if call == "qr":
         home, _a, client, _p = world(False, slug="orb-twin-qr-home")
         foreign, _b, _c, fproduct = world(False, slug="orb-twin-qr-foreign")

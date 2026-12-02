@@ -6,7 +6,7 @@ from rest_framework.views import exception_handler
 from drf_spectacular.utils import extend_schema_serializer
 
 from apps.accounts.tenant_refusal import outsider_refusal
-from apps.hardware_requests.exception_codes import add_error_code
+from apps.hardware_requests.exception_codes import add_error_code, bare_lookup_miss
 
 from apps.bookings.exceptions import BookingConflict, BookingInvalidTransition
 from apps.accounts.services_claim import ClaimCodeError, ClaimCodeIneligible
@@ -250,7 +250,7 @@ def workflow_exception_handler(exc, context):
         from apps.managed_hosting.space_quotas import tell_managers
         tell_managers(exc)
     if response is not None:
-        return add_error_code(exc, outsider_refusal(response, context))
+        return add_error_code(exc, outsider_refusal(bare_lookup_miss(response), context))
 
     for exc_type, (status_code, code, default_detail) in _EXCEPTION_MAP.items():
         if isinstance(exc, exc_type):

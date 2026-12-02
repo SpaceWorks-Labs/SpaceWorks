@@ -111,10 +111,9 @@ def test_foreign_membership_id_is_identical_to_missing_with_recent_proof():
             response = client.patch(reverse("admin-organization-membership-detail",
                 kwargs={"pk": org.pk, "membership_id": pk}), {"status": "suspended"}, format="json")
         assert response.status_code == 404
-        # services_governance.update_membership uses Django get_object_or_404:
-        # both targets have the same model-specific DRF detail, not NotFound().
-        assert response.data == {
-            "detail": "No OrganizationMembership matches the given query.", "code": "not_found"}
+        # services_governance.update_membership uses Django get_object_or_404; decision 1236: the handler
+        # rewrites its model-specific text, so both targets get the bare NotFound() body.
+        assert response.data == {"detail": "Not found.", "code": "not_found"}
         assert response.data["detail"].code == "not_found"
         responses.append(response.data)
     assert responses[0] == responses[1]

@@ -111,6 +111,8 @@ def test_the_stock_lookup_is_the_stubbed_twin_that_tells_an_out_of_reach_row_fro
 
     from django.shortcuts import get_object_or_404
     monkeypatch.setattr(importlib.import_module(module), "get_or_bare_404", get_object_or_404)
+    # decision 1236: the handler now rewrites the stock text too; switch that layer off so the twin still proves the lookup swap
+    monkeypatch.setattr("apps.hardware_requests.exceptions.bare_lookup_miss", lambda response: response)
     space, printer_type, _lt, printer, _l, client, _user = lab(f"orb-twin-{call}")
     if call == "revoke":
         grant = MachineAccessGrant.objects.create(makerspace=space, member=_member(space, "orb-twin-grantee"), machine=printer)

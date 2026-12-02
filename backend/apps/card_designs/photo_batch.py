@@ -22,6 +22,7 @@ from .images import normalise
 from .models_cutout import CardPhotoBatch, CardPhotoBatchItem
 from . import photo_batch_intake
 from .photo_batch_intake import display_name, plan_uploads
+from .photo_batch_files import consume_file, discard_file  # noqa: F401  (re-exported; defined there)
 from .photo_names import HolderIndex
 from .storage import put_bytes, signed_url
 from .switches import cutout_on
@@ -183,30 +184,34 @@ def review(batch, space, event):
 
 def choose(batch, space, event, item_id, *, holder_id=None, decision=None, set_holder=False):
     """Pick the holder for an ambiguous or unmatched file, and/or replace / keep / skip. `set_holder` False = unchanged."""
-    if batch.state != CardPhotoBatch.State.DRAFT:
-        raise ValidationError({"detail": gettext("This batch is no longer open.")})
-    item = batch.items.filter(pk=item_id).first()
-    if item is None:
-        raise NotFound()
-    if set_holder:
-        if holder_id is None:
-            item.holder_id, item.has_photo, item.decision = None, False, "skip"
-        else:
-            person = next((p for p in roster.holders(batch, space, event) if p["id"] == holder_id), None)
-            if person is None:
-                raise ValidationError({"holder_id": gettext("That person is not part of this batch's cards.")})
-            if batch.items.exclude(pk=item.pk).filter(holder_id=holder_id).exists():
-                raise ValidationError({"holder_id": gettext("Another photo is already chosen for that person.")})
-            item.holder_id, item.has_photo, item.match_kind = holder_id, person["has_photo"], "manual"
-            item.decision = "keep" if person["has_photo"] else "apply"
-            item.error_code = "" if item.error_code == "duplicate_file" else item.error_code
-    if decision:
-        if decision in ("apply", "replace"):
-            if not item.holder_id or item.state == "failed":
-                raise ValidationError({"decision": gettext("Choose a person first.")})
-            decision = "replace" if item.has_photo else "apply"
-        item.decision = decision
-    item.save()
+    with transaction.atomic():
+        # Re-read batch and item FOR UPDATE: the batch must still be open and the full-row item save must not
+        # overwrite a concurrent choice made since the view loaded them.
+        batch = CardPhotoBatch.objects.select_for_update().get(pk=batch.pk)
+        if batch.state != CardPhotoBatch.State.DRAFT:
+            raise ValidationError({"detail": gettext("This batch is no longer open.")})
+        item = CardPhotoBatchItem.objects.select_for_update().filter(batch=batch, pk=item_id).first()
+        if item is None:
+            raise NotFound()
+        if set_holder:
+            if holder_id is None:
+                item.holder_id, item.has_photo, item.decision = None, False, "skip"
+            else:
+                person = next((p for p in roster.holders(batch, space, event) if p["id"] == holder_id), None)
+                if person is None:
+                    raise ValidationError({"holder_id": gettext("That person is not part of this batch's cards.")})
+                if batch.items.exclude(pk=item.pk).filter(holder_id=holder_id).exists():
+                    raise ValidationError({"holder_id": gettext("Another photo is already chosen for that person.")})
+                item.holder_id, item.has_photo, item.match_kind = holder_id, person["has_photo"], "manual"
+                item.decision = "keep" if person["has_photo"] else "apply"
+                item.error_code = "" if item.error_code == "duplicate_file" else item.error_code
+        if decision:
+            if decision in ("apply", "replace"):
+                if not item.holder_id or item.state == "failed":
+                    raise ValidationError({"decision": gettext("Choose a person first.")})
+                decision = "replace" if item.has_photo else "apply"
+            item.decision = decision
+        item.save()
     return item
 
 
@@ -235,11 +240,14 @@ def apply(actor, batch, space, remove_backgrounds=None):
 
 
 def cancel(actor, batch, space):
-    if batch.state != CardPhotoBatch.State.DRAFT:
+    # Conditional claim first (as purge_expired_batches does): a batch that went APPLYING after the caller read it
+    # keeps its photos and is not overwritten to CANCELLED; only the winner of the claim drops the objects and audits.
+    claimed = CardPhotoBatch.objects.filter(pk=batch.pk, state=CardPhotoBatch.State.DRAFT).update(
+        state=CardPhotoBatch.State.CANCELLED)
+    if not claimed:
         raise ValidationError({"detail": gettext("This batch is no longer open.")})
-    _drop_objects(batch)
     batch.state = CardPhotoBatch.State.CANCELLED
-    batch.save(update_fields=["state"])
+    _drop_objects(batch)
     audit.record(actor, "card_photo_batch.cancelled", makerspace=space, target=batch,
                  meta={"batch_id": batch.pk, "holder_kind": batch.kind})
 
@@ -262,35 +270,11 @@ def purge_expired_batches(limit=50):
     now = timezone.now()
     for batch in CardPhotoBatch.objects.filter(expires_at__lte=now).exclude(
             state=CardPhotoBatch.State.APPLYING).filter(items__file_key__gt="").distinct()[:limit]:
-        _drop_objects(batch)
         if batch.state == CardPhotoBatch.State.DRAFT:
-            CardPhotoBatch.objects.filter(pk=batch.pk).update(state=CardPhotoBatch.State.CANCELLED)
+            # Conditional claim first: a batch that went APPLYING after the read keeps its photos.
+            claimed = CardPhotoBatch.objects.filter(
+                pk=batch.pk, state=CardPhotoBatch.State.DRAFT).update(state=CardPhotoBatch.State.CANCELLED)
+            if not claimed:
+                continue
+        _drop_objects(batch)
     return 0
-
-
-def consume_file(key):
-    """Remove the temporary source before converting its debt into final bytes."""
-    from django.conf import settings
-    from apps.evidence import storage
-    from apps.object_storage import delete_all_versions
-    result = delete_all_versions(storage._client(), bucket=settings.AWS_STORAGE_BUCKET_NAME, key=key)
-    if not result.absence_confirmed:
-        raise storage.StorageUnavailable("Upload deletion was not confirmed.")
-
-
-def discard_file(key):
-    """Keep a permanent, promptly retryable receipt when deletion fails."""
-    from apps.makerspaces.models import StorageQuotaReservation
-    from apps.makerspaces.storage_reservation_cleanup import cleanup
-    receipt = StorageQuotaReservation.objects.filter(object_key=key).first()
-    if receipt is None:  # pre-reservation batches retain their existing cleanup
-        try:
-            consume_file(key)
-            return True
-        except Exception:
-            return False
-    try:
-        return cleanup(receipt.pk, cancel=True)
-    except Exception:
-        StorageQuotaReservation.objects.filter(pk=receipt.pk).update(expires_at=timezone.now())
-        return False

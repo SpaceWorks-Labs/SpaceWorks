@@ -37,10 +37,15 @@ def request_family(family):
         if is_bundled(family, weight):
             continue
         font, created = CardFont.objects.get_or_create(family=family, weight=weight)
-        if created or font.state == CardFont.State.FAILED:
-            if font.state == CardFont.State.FAILED:
-                CardFont.objects.filter(pk=font.pk).update(state=CardFont.State.PENDING, error="")
+        if created:
             pending.append(weight)
+        elif font.state == CardFont.State.FAILED:
+            # Compare-and-set: only the caller that flips FAILED -> PENDING queues it, and a
+            # row a concurrent fetch already moved to PENDING/READY is never clobbered.
+            if CardFont.objects.filter(pk=font.pk, state=CardFont.State.FAILED).update(
+                state=CardFont.State.PENDING, error=""
+            ):
+                pending.append(weight)
     if pending:
         from .tasks import fetch_card_font_task
         transaction.on_commit(lambda: _dispatch(fetch_card_font_task, family), robust=True)
@@ -90,6 +95,7 @@ def fetch_family(family):
     try:
         urls = _css(family, [row.weight for row in rows])
     except Exception:
+        logger.warning("card_font_fetch_failed", extra={"error_code": "catalogue_unreachable"})
         CardFont.objects.filter(pk__in=[row.pk for row in rows]).update(state=CardFont.State.FAILED,
                                                                       error="catalogue_unreachable")
         return 0

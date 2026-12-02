@@ -103,5 +103,12 @@ def build(key, domain, theme="light"):
     return TEMPLATES[key](domain, theme)
 
 
-def default_document(domain):
+def new_default_document(domain):
+    """The domain's default look as the builders draw it NOW (seeds a brand-new design)."""
     return build(DEFAULT_FOR_DOMAIN[domain], domain)
+
+
+def default_document(domain):
+    """The shipped fallback for a space that never published: the FROZEN pre-Canva document (see `legacy`)."""
+    from .legacy import legacy_document
+    return legacy_document(domain)

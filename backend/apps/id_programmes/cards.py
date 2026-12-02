@@ -4,7 +4,7 @@ Decisions: approve (numbered, expiry set), reject (private reason), revoke (priv
 reason), reinstate (keeps number and old expiry, Q8), renew (expiry from now). At most
 500 cards per decision. Reasons are encrypted on the row, never in audit meta.
 """
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 import json
 
 from django.db import transaction
@@ -79,7 +79,7 @@ class RevokeInstead(APIException):
     status_code = 409
     default_code = "revoke_instead"
     default_detail = {"code": "revoke_instead",
-                      "detail": "This card was issued. Revoke it instead; its record is kept."}
+                      "detail": gettext_lazy("This card was issued. Revoke it instead; its record is kept.")}
 
 
 @transaction.atomic

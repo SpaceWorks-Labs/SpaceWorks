@@ -8,7 +8,7 @@ Asking for the same target's design again (`resolution.get_or_create`) restores 
 """
 from django.db import transaction
 from django.utils import timezone
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 from rest_framework.exceptions import APIException, ValidationError
 
 from apps.audit import services as audit
@@ -20,7 +20,7 @@ class ArchiveInstead(APIException):
     status_code = 409
     default_code = "archive_instead"
     default_detail = {"code": "archive_instead",
-                      "detail": "This design was published to holders. Archive it instead of deleting it."}
+                      "detail": gettext_lazy("This design was published to holders. Archive it instead of deleting it.")}
 
 
 def is_override(design):

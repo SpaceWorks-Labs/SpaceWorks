@@ -89,3 +89,56 @@ def shadow_pad_mm(layer):
     if shadow:
         reach += max(abs(shadow["dx_mm"]), abs(shadow["dy_mm"])) + shadow["blur_mm"] * 1.5
     return round(reach, 2)
+
+
+# --- lines, arrowheads, dashes and corner accents (Canva elements; TS twin: studioMath lineGeometry & co) -----------------
+
+MIN_HEAD_MM = 2.0
+HEAD_PER_STROKE = 4.0  # an arrowhead is 4 x the stroke long (at least 2 mm)
+HEAD_HALF_WIDTH = 0.4  # of its length
+DASH_ON, DASH_OFF, DOT_OFF = 3.0, 2.0, 2.0  # in strokes; a dot is a zero-length dash with a round cap
+ACCENT_SHAPES = ("bracket", "ring")
+
+
+def head_length(stroke_mm):
+    return max(MIN_HEAD_MM, HEAD_PER_STROKE * stroke_mm)
+
+
+def line_geometry(width, height, stroke_mm, arrow=None):
+    """A horizontal line through the middle of its box, optionally with triangular heads (`arrow`: start | end | both).
+
+    -> {"line": (x1, y1, x2, y2), "heads": [[tip, base_a, base_b], ...]} in mm, top-left origin, 3 decimals. The shaft stops
+    at the base of each head so a thick stroke never pokes through the tip.
+    """
+    y, length = height / 2, head_length(stroke_mm)
+    start, end = (0.0, y), (width, y)
+    heads = []
+    if arrow in ("start", "both"):
+        heads.append([(0.0, y), (length, y - length * HEAD_HALF_WIDTH), (length, y + length * HEAD_HALF_WIDTH)])
+        start = (length * 0.8, y)
+    if arrow in ("end", "both"):
+        heads.append([(width, y), (width - length, y - length * HEAD_HALF_WIDTH), (width - length, y + length * HEAD_HALF_WIDTH)])
+        end = (width - length * 0.8, y)
+    rounded = lambda point: (round(point[0], 3), round(point[1], 3))
+    return {"line": (*rounded(start), *rounded(end)), "heads": [[rounded(point) for point in head] for head in heads]}
+
+
+def dash_pattern(dash, stroke_mm):
+    """-> (dash array in mm, cap): dashed = 3 on / 2 off with butt caps; dotted = round dots one stroke wide, 2 apart."""
+    if dash == "dashed":
+        return [round(DASH_ON * stroke_mm, 3), round(DASH_OFF * stroke_mm, 3)], "butt"
+    if dash == "dotted":
+        return [0.001, round(DOT_OFF * stroke_mm, 3)], "round"
+    return [], "butt"
+
+
+def bracket_points(width, height, stroke_mm):
+    """A corner bracket (top-left by default; flip_x / flip_y turn it) as an open polyline kept inside its box."""
+    half = round(stroke_mm / 2, 3)
+    return [(half, round(height, 3)), (half, half), (round(width, 3), half)]
+
+
+def ring_geometry(width, height, stroke_mm):
+    """A ring is an outlined circle whose OUTER edge fills the shorter side: (cx, cy, r) of the stroke centre line."""
+    side = min(width, height)
+    return round(width / 2, 3), round(height / 2, 3), round(max(0.01, side / 2 - stroke_mm / 2), 3)

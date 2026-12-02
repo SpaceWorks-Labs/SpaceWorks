@@ -140,3 +140,18 @@ def printed_slots(document):
             elif layer["kind"] == "signature_row":
                 found.update(layer["slots"])
     return sorted(found)
+
+
+def require_front_only(value):
+    """A certificate is one page: refuse `back_enabled` and anything placed on the back (layers, overlay, pattern, groups).
+
+    Run on the raw document at the write boundaries (design save, save as space template); a stored document is not
+    re-checked on read, and the renderer draws the front only, so old certificates print exactly as before. The back's
+    plain background colour is ignored: it is never drawn and the studio keeps an empty back for compatibility.
+    """
+    if not isinstance(value, dict):
+        return
+    back = value.get("back")
+    if value.get("back_enabled") or (isinstance(back, dict) and any(
+            back.get(key) for key in ("layers", "overlay", "pattern", "groups"))):
+        raise ValidationError({"parameters": gettext("A certificate is a single page: it has no back.")})

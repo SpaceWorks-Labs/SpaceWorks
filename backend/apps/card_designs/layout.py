@@ -4,7 +4,8 @@
 {version: 3, kind?: certificate, guides?, stock, page_width_mm?, page_height_mm? (custom only), back_enabled, mono,
  watermark: {kind: none|text|image, text, asset_id, opacity_pct 4-30, angle_deg -60..60, colour},
  front: Side, back: Side}
-Side {page_width_mm, page_height_mm, background, layers: [0..60]}   (z-order = list order)
+Side {page_width_mm, page_height_mm, background, layers: [0..60], overlay?, groups?, pattern?}   (z-order = list order)
+Canva-class keys (text_case, curve_deg, hollow, adjust, alt, arrow, dash, pattern ...) are optional and live in layout_canva.
 ```
 
 A document never carries an object key, a URL or a person's data: images are owned
@@ -18,6 +19,7 @@ from rest_framework.exceptions import ValidationError
 
 from . import stocks
 from .contrast import HEX, unreadable_layers
+from . import layout_canva as canva
 from . import layout_studio as studio
 from .layout_layers import normalize_layer
 
@@ -51,10 +53,12 @@ def _background(value):
     if kind == "image":
         from .layout_layers import asset_id
         studio.closed(value, {"kind", "asset_id", "fit", "zoom", "focal_x_pct", "focal_y_pct", "blur_mm", "dim_pct",
-                              "fallback"}, "background")
+                              "fallback", "adjust"}, "background")
         row = {"kind": "image", "asset_id": asset_id(value.get("asset_id")),
                "fallback": _colour(value.get("fallback", "#FFFFFF"), "background")}
         studio.background_image_extras(value, row)
+        if canva.adjust(value.get("adjust")):
+            row["adjust"] = canva.adjust(value["adjust"])
         return row
     raise ValidationError({"background": gettext("Choose a colour, gradient or image background.")})
 
@@ -82,7 +86,7 @@ def _watermark(value):
 
 def _side(value, width, height, stock, label, kind="card"):
     if not isinstance(value, dict) or set(value) - {"page_width_mm", "page_height_mm", "background", "layers",
-                                                    "overlay", "groups"}:
+                                                    "overlay", "groups", "pattern"}:
         raise ValidationError({label: gettext("Each side has a background and layers.")})
     layers = value.get("layers", [])
     if not isinstance(layers, list) or len(layers) > MAX_LAYERS:
@@ -95,9 +99,12 @@ def _side(value, width, height, stock, label, kind="card"):
               "layers": clean}
     if value.get("overlay") is not None:
         result["overlay"] = studio.overlay(value["overlay"])
+    if value.get("pattern") is not None:
+        result["pattern"] = canva.pattern(value["pattern"], width, height)
     rows = studio.groups(value.get("groups"), clean)
     if rows:
         result["groups"] = rows
+    canva.side_pattern_budget(result)
     return result
 
 

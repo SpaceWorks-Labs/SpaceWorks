@@ -3,6 +3,7 @@ from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
 from .serializers import CardDesignSerializer
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class BadgeFieldSerializer(serializers.Serializer):
@@ -33,7 +34,12 @@ class BadgeDesignsSerializer(serializers.Serializer):
 
 
 class BadgeRoleStartSerializer(serializers.Serializer):
-    restart = serializers.BooleanField(default=False, help_text="Replace the design with a fresh badge_v1 one.")
+    restart = serializers.BooleanField(default=False, help_text="Replace the design with a fresh one.")
+    engine = serializers.ChoiceField(
+        choices=("badge", "studio"), default="badge",
+        help_text="`badge` starts the structured badge designer (badge_v1, front only). `studio` starts the same Classic "
+                  "badge as an ordinary card-studio design: every studio tool, front and back, brand kit, templates "
+                  "and version history. Replacing a badge_v1 design with a studio one is allowed once, on purpose.")
 
 
 @extend_schema_serializer(component_name="CardBadgeDesignResult")
@@ -43,7 +49,7 @@ class BadgeDesignResultSerializer(serializers.Serializer):
 
 
 class BadgeImportRequestSerializer(serializers.Serializer):
-    file = serializers.JSONField(help_text="The parsed design file: {kind, version, settings}. Events files are accepted as-is.")
+    file = serializers.JSONField(help_text="The parsed design file: {kind, version, settings}. Events files are accepted as-is.", validators=[MaxItemsValidator(50)])
 
 
 class BadgeImportResultSerializer(serializers.Serializer):

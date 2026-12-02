@@ -32,8 +32,11 @@ def daily_cap(makerspace):
 
 def sent_today(makerspace):
     from apps.integrations.models import EmailLog
-    start = timezone.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    return EmailLog.objects.filter(makerspace=makerspace, source_kind=SOURCE_KIND, created_at__gte=start).count()
+    from apps.makerspaces.local_time import local_day_bounds, to_local
+    # decision 627: "today" is the space's local day (a 23 or 25 hour day across DST), never the UTC day.
+    start, end = local_day_bounds(makerspace, to_local(makerspace, timezone.now()).date())
+    return EmailLog.objects.filter(makerspace=makerspace, source_kind=SOURCE_KIND,
+                                   created_at__gte=start, created_at__lt=end).count()
 
 
 def blocked(makerspace):

@@ -10,7 +10,7 @@ import math
 import re
 
 MINIMUM_RATIO = 4.5
-HEX = re.compile(r"^#[0-9A-Fa-f]{6}$")
+HEX = re.compile(r"\A#[0-9A-Fa-f]{6}\Z")  # \Z, not $: a trailing newline is not a colour
 
 
 def rgb(value):

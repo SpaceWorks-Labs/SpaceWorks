@@ -96,8 +96,13 @@ def save(actor, row, data, *, scope, makerspace=None):
     `credentials_rotated`; clearing a group is `credentials_removed`.
     """
     events = []
-    old_pass_type_id = row.apple_pass_type_id
     with transaction.atomic():
+        # Write onto a FOR UPDATE re-read of this settings row, not the copy the view loaded before the lock.
+        # A first save passes an unsaved row (space_row/platform_row with create=True): nothing to re-read yet;
+        # the row's unique key (makerspace / platform pk=1) serialises two concurrent first saves.
+        if not row._state.adding:
+            row = type(row).objects.select_for_update().get(pk=row.pk)
+        old_pass_type_id = row.apple_pass_type_id
         for name, inputs, apply, clear in (("apple", APPLE_INPUTS, _apply_apple, row.clear_apple),
                                            ("google", GOOGLE_INPUTS, _apply_google, row.clear_google)):
             if data.get(f"clear_{name}"):

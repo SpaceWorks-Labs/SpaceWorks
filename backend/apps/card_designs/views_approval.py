@@ -11,7 +11,6 @@ overrides the space, so letting an organisation write it would let it loosen the
 own rule. Clearing a level (`required: null`) makes it inherit again.
 """
 from django.utils.translation import gettext
-from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
@@ -62,7 +61,8 @@ def _space(actor, makerspace_id):
     space = get_object_or_404(Makerspace, pk=makerspace_id)
     if not (rbac.can(actor, rbac.Action.APPROVE_CARD_DESIGNS, space.pk)
             or rbac.can(actor, rbac.Action.MANAGE_MEMBER_CARDS, space.pk)):
-        raise Http404
+        from apps.admin_api.permissions import deny_local
+        deny_local(actor, space.pk)  # 593(1): 403 with standing, 404 without
     return space
 
 

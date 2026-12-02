@@ -32,7 +32,7 @@ def snapshot(card):
     from . import tokens
     from .staff_card_roles import machine_scope_text, roles_text
     space = card.makerspace
-    values = {"space": _space_name(space), "issued_on": fmt_date(card.issued_at)}
+    values = {"space": _space_name(space), "issued_on": fmt_date(card.issued_at, makerspace=space)}
     organisation = owner_organization(space)
     values["organisation"] = organisation.name if organisation else ""
     membership = card.membership
@@ -45,7 +45,7 @@ def snapshot(card):
     values["roles"] = values["role"] = roles
     values["machine_scope"] = machine_scope_text(membership)
     values["valid_until"] = gettext("While staff access lasts")
-    values["member_since"] = fmt_date(membership.activated_at or membership.created_at, month_only=True)
+    values["member_since"] = fmt_date(membership.activated_at or membership.created_at, month_only=True, makerspace=space)
     live = tokens.live("staff_card", card)
     values["verify_url"] = tokens.short_url(live.token) if live else ""
     from .unit_chain import values as unit_values

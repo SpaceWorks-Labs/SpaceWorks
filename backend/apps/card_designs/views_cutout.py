@@ -94,7 +94,8 @@ class _StaffCutoutView(_CutoutBase):
         from .views_staff_photo import (EventCardStaffPhotoView, MemberCardStaffPhotoView)
         resolver = {"member_card": MemberCardStaffPhotoView, "event_card": EventCardStaffPhotoView}.get(self.kind)
         if resolver is not None:
-            return resolver().card(request, pk)
+            # Hand over the actor, not the request: the resolver only authorises by user.
+            return resolver().card_for(request.user, pk)
         from .staff_card_access import card_for  # a staff card: the managers of staff cards
         return card_for(request.user, pk)
 

@@ -3,6 +3,7 @@ from django.utils.translation import gettext
 from rest_framework import serializers
 
 from .serializers import CardDesignSerializer
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class TemplateRowSerializer(serializers.Serializer):
@@ -28,7 +29,7 @@ class TemplateCreateSerializer(serializers.Serializer):
     design_id = serializers.IntegerField(min_value=1, required=False,
                                          help_text="Save this card design as a template. Send this or `document`.")
     document = serializers.JSONField(required=False, help_text=(
-        "Save a certificate document (kind certificate, version 3, no images) as a template. Send this or `design_id`."))
+        "Save a certificate document (kind certificate, version 3, no images) as a template. Send this or `design_id`."), validators=[MaxItemsValidator(50)])
     name = serializers.CharField(max_length=80)
     description = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
 
@@ -41,11 +42,11 @@ class TemplateCreateSerializer(serializers.Serializer):
 class TemplateUpdateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=80, required=False)
     description = serializers.CharField(max_length=200, required=False, allow_blank=True)
-    document = serializers.JSONField(required=False)
+    document = serializers.JSONField(required=False, validators=[MaxItemsValidator(50)])
 
 
 class TemplateImportSerializer(serializers.Serializer):
-    file = serializers.JSONField(help_text='A template file: {"format": "spaceworks.card-template", "format_version": 1, ...}.')
+    file = serializers.JSONField(help_text='A template file: {"format": "spaceworks.card-template", "format_version": 1, ...}.', validators=[MaxItemsValidator(50)])
 
 
 class TemplateFileSerializer(serializers.Serializer):
@@ -60,7 +61,7 @@ class TemplateFileSerializer(serializers.Serializer):
 
 
 class TemplateApplySerializer(serializers.Serializer):
-    template = serializers.JSONField(help_text='A space template id, or "builtin:<key>" / "builtin:<key>:<theme>".')
+    template = serializers.JSONField(help_text='A space template id, or "builtin:<key>" / "builtin:<key>:<theme>".', validators=[MaxItemsValidator(100)])
     expected_revision = serializers.IntegerField(min_value=1)
     keep_fields = serializers.BooleanField(default=True)
     theme = serializers.ChoiceField(choices=("light", "dark"), default="light")

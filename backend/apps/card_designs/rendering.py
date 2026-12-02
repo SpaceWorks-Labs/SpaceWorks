@@ -43,6 +43,7 @@ def draw_side(canvas, document, side_name, context, *, origin=(0.0, 0.0), mirror
     """Draw one side with its bottom-left corner at `origin` (points)."""
     from .rendering_background import draw_background, draw_overlay, draw_preview_mark, draw_watermark
     from .rendering_layers import draw_layer
+    from .rendering_pattern import draw_side_pattern
     side = document[side_name]
     canvas.saveState()
     try:
@@ -53,6 +54,8 @@ def draw_side(canvas, document, side_name, context, *, origin=(0.0, 0.0), mirror
         canvas.clipPath(path, stroke=0, fill=0)
         draw_background(canvas, document, side, context)
         draw_overlay(canvas, document, side)
+        if side.get("pattern"):  # Canva-class side pattern: above the background and overlay, below the layers
+            draw_side_pattern(canvas, document, side, context)
         draw_watermark(canvas, document, side, context)
         hidden_groups = {group["id"] for group in side.get("groups", []) if group.get("hidden")}
         for index, layer in enumerate(side["layers"]):

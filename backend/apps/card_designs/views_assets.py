@@ -3,12 +3,14 @@ the card font library (list, prepare a family, and the font bytes the canvas loa
 from django.utils.translation import gettext
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from apps.hardware_requests.exceptions import ErrorSerializer
 
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
@@ -33,14 +35,16 @@ class CardAssetUploadView(APIView):
 
     @extend_schema(tags=TAGS, summary="Start an artwork upload (staging presign only)",
                    request=CardAssetPresignSerializer,
-                   responses={201: CardAssetUploadSerializer, **errors(400, 401, 403, 404, 503)})
+                   responses={201: CardAssetUploadSerializer, **errors(401, 403, 404, 503),
+                   400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+                   409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached.")})
     def post(self, request, pk):
         design = require_edit(request.user, design_for(request.user, pk))
         data = CardAssetPresignSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         try:
             payload = assets.presign(request.user, design.makerspace, data.validated_data["kind"],
-                                     data.validated_data["content_type"])
+                                     data.validated_data["content_type"], **({"size": data.validated_data.get("size")} if data.validated_data.get("size") is not None else {}))
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response(payload, status=status.HTTP_201_CREATED)
@@ -51,7 +55,9 @@ class CardAssetFinalizeView(APIView):
 
     @extend_schema(tags=TAGS, summary="Finish an artwork upload: checked, re-encoded, stored privately",
                    request=CardAssetFinalizeSerializer,
-                   responses={200: CardAssetSerializer, **errors(400, 401, 403, 404, 503)})
+                   responses={200: CardAssetSerializer, **errors(401, 403, 404, 503),
+                   400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+                   409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached.")})
     def post(self, request, pk):
         design = require_edit(request.user, design_for(request.user, pk))
         data = CardAssetFinalizeSerializer(data=request.data)

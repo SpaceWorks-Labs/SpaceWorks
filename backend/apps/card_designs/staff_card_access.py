@@ -1,9 +1,8 @@
 """Who may reach the staff-card routes, and the serialised shapes they return (O-B4 part 2).
 
-Cross-tenant and unauthorised both answer 404 (a space or card the actor cannot manage does not exist for
-them). The surface is gated by module `membership` + capability `membership.staff_cards` (typed 404 when off).
+A space or card outside the actor's reach answers 404; local staff with standing who cannot manage staff cards
+answer 403 after the module/capability gate (593(1), 673). The surface is gated by module `membership` + capability `membership.staff_cards` (typed 404 when off).
 """
-from django.http import Http404
 from django.shortcuts import get_object_or_404
 
 from apps.makerspaces.membership_features import require_membership_feature
@@ -19,13 +18,17 @@ from .staff_card_services import can_manage, eligible
 def space_for(actor, makerspace_id):
     space = get_object_or_404(Makerspace, pk=makerspace_id)
     if not can_manage(actor, space.pk):
-        raise Http404()
+        from apps.admin_api.permissions import deny_local
+        deny_local(actor, space.pk, before=lambda _id: require_membership_feature(space, "staff_cards"))
     require_membership_feature(space, "staff_cards")
     return space
 
 
 def card_for(actor, pk):
-    card = get_object_or_404(StaffCard.objects.select_related("makerspace", "membership__user"), pk=pk)
+    card = StaffCard.objects.select_related("makerspace", "membership__user").filter(pk=pk).first()
+    if card is None:
+        from django.http import Http404
+        raise Http404  # bare, like `deny_local`: a missing card id must read like another space's card id
     space_for(actor, card.makerspace_id)
     return card
 

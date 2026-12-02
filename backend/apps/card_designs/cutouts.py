@@ -1,8 +1,4 @@
-"""Card-photo cut-outs (decision 314(c)): queue, run, choose, discard, purge and the card-engine resolver.
-The original photo is never changed. A cut-out is a DERIVED private object (`card-cutouts/<space>/<uuid>`) linked to
-the holder's card, valid only while made from the card's current photo (`source_key`); a staff card's request is stored
-against the member card whose photo it shows. Switch off = 404; the limit `photo_cutout_jobs_monthly` refuses only the
-START of a new job; an opted-out member (`eraser_notice`) is never sent. Changes are audited by id and code only."""
+"""Private photo cutouts (314c), tied to source_key. Off retains jobs; opted-out photos are never sent."""
 import logging
 import uuid
 from io import BytesIO
@@ -136,7 +132,20 @@ def _claim(cutout_id):
         return row
 
 
-def _fail(row, code):
+def _live(cutout_id, *, locked=False):
+    rows = CardPhotoCutout.objects.select_for_update() if locked else CardPhotoCutout.objects
+    row = rows.filter(pk=cutout_id, state="running").first()
+    return row if row and cutout_on(row.makerspace, row.holder_kind) else None
+
+
+@transaction.atomic
+def _fail(row, code, *, retryable=False):
+    row = _live(row.pk, locked=True)
+    if row is None:
+        return None
+    if retryable and row.attempts < MAX_ATTEMPTS:
+        CardPhotoCutout.objects.filter(pk=row.pk).update(state="queued", error_code=code)
+        return BACKOFF_SECONDS[min(row.attempts - 1, len(BACKOFF_SECONDS) - 1)]
     row.state, row.error_code, row.finished_at = CardPhotoCutout.State.FAILED, code, timezone.now()
     row.save(update_fields=["state", "error_code", "finished_at", "updated_at"])
     _audit(row.requested_by, "card.photo_cutout_failed", row, row.holder_kind, {"error_code": code})
@@ -154,13 +163,8 @@ def _mime(data):
 
 def timed_out(cutout_id):
     """The attempt hit the task's soft time limit: requeue with backoff like a provider timeout, or give up."""
-    row = CardPhotoCutout.objects.filter(pk=cutout_id, state=CardPhotoCutout.State.RUNNING).first()
-    if row is None:
-        return None
-    if row.attempts < MAX_ATTEMPTS:
-        CardPhotoCutout.objects.filter(pk=row.pk).update(state="queued", error_code="provider_timeout")
-        return BACKOFF_SECONDS[min(row.attempts - 1, len(BACKOFF_SECONDS) - 1)]
-    return _fail(row, "provider_timeout")
+    row = _live(cutout_id)
+    return _fail(row, "provider_timeout", retryable=True) if row else None
 
 
 def run(cutout_id):
@@ -173,9 +177,8 @@ def run(cutout_id):
     row = _claim(cutout_id)
     if row is None:
         return None
-    kind = row.holder_kind
+    kind, space = row.holder_kind, row.makerspace
     card = getattr(row, kind)
-    space = row.makerspace
     assert_write_allowed(space.pk)
     data = spec_for(kind).photo_bytes(card) if row.source_key == _current_key(kind, card) else None
     config = provider.resolve(space)
@@ -184,13 +187,12 @@ def run(cutout_id):
     try:
         png, width, height = client.remove_background(config, data, _mime(data))
     except AdapterError as exc:
-        if exc.retryable and row.attempts < MAX_ATTEMPTS:
-            CardPhotoCutout.objects.filter(pk=row.pk).update(state="queued", error_code=exc.code)
-            return BACKOFF_SECONDS[min(row.attempts - 1, len(BACKOFF_SECONDS) - 1)]
-        return _fail(row, exc.code)
+        return _fail(row, exc.code, retryable=exc.retryable)
     key = f"card-cutouts/{space.pk}/{uuid.uuid4().hex}"
     charged = False  # M10: free only what was charged (a refusal at the cap charged nothing)
     try:
+        if _live(row.pk) is None:
+            return None
         add_storage(space, len(png))
         charged = True
         put_bytes(key, png, "image/png")
@@ -201,7 +203,7 @@ def run(cutout_id):
         logger.warning("cutout_store_failed")
         return _fail(row, "storage_unavailable")
     with transaction.atomic():
-        fresh = CardPhotoCutout.objects.select_for_update().filter(pk=row.pk).first()
+        fresh = _live(row.pk, locked=True)
         card = getattr(fresh, kind) if fresh else None
         if fresh is None or card is None or fresh.source_key != _current_key(kind, card):
             transaction.on_commit(lambda: (delete_quietly(key), free_storage(space, len(png))))
@@ -269,10 +271,7 @@ def release_deleted(instance, **_kwargs):
 
 
 def photo_variant_bytes(kind, card, variant="auto"):
-    """The card engine's photo resolver. `variant` is the photo layer's `variant`: "original" (-> None, use the
-    normal photo), "cutout" (the cut-out when one is ready for the current photo) or "auto" (the cut-out only when
-    the holder or staff chose "Use cut-out"). Returns PNG bytes with alpha, or None to fall back to the original.
-    Bytes are read from private storage on the server; the cut-out is never given a public URL."""
+    """Resolve a private cutout; absent or unselected variants fall back to the original."""
     if variant == "original":
         return None
     own = owner(kind, card)
@@ -288,12 +287,13 @@ def photo_variant_bytes(kind, card, variant="auto"):
 def resume_stuck(limit=50):
     """Sweep for broker loss: re-dispatch queued rows nobody is working and abandoned running ones."""
     from datetime import timedelta
-    from django.db.models import Q
+    from apps.makerspaces.scheduled_scope import live_space_ids
+    from .switches import PHOTO_CUTOUT, live_holder_q
     from .tasks import dispatch_cutout
     cutoff = timezone.now() - timedelta(seconds=STALE_AFTER_SECONDS)
-    ids = list(CardPhotoCutout.objects.filter(Q(state="queued", updated_at__lte=cutoff)
-                                              | Q(state="running", updated_at__lte=cutoff)).values_list(
-        "pk", flat=True)[:limit])
+    ids = list(CardPhotoCutout.objects.filter(live_holder_q(), programme_card__isnull=True,
+        makerspace_id__in=live_space_ids(PHOTO_CUTOUT), state__in=("queued", "running"),
+        updated_at__lte=cutoff).order_by("updated_at", "pk").values_list("pk", flat=True)[:limit])
     for cutout_id in ids:
         dispatch_cutout(cutout_id)
     return len(ids)

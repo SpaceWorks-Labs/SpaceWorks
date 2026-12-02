@@ -77,6 +77,11 @@ def save(actor, row, data, *, scope, makerspace=None):
     """Apply `provider_url`, `secret`, `clear` and (space only) `use_platform_provider`; audit each change."""
     events = []
     with transaction.atomic():
+        # Write onto a FOR UPDATE re-read of this settings row, not the copy the view loaded before the lock.
+        # A first save passes an unsaved row (space_row/platform_row with create=True): nothing to re-read yet;
+        # the row's unique key (makerspace / platform pk=1) serialises two concurrent first saves.
+        if not row._state.adding:
+            row = type(row).objects.select_for_update().get(pk=row.pk)
         if data.get("clear"):
             if row.complete:
                 events.append(("image_adapter.removed", None))

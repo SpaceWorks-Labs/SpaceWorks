@@ -36,7 +36,7 @@ class ProgrammeCardListView(APIView):
 
     @extend_schema(tags=TAGS, summary="Programme cards (status chip and search)", request=None,
                    parameters=[OpenApiParameter("status", str), OpenApiParameter("search", str)],
-                   responses={200: IdProgrammeCardSerializer(many=True), **errors(401, 404)})
+                   responses={200: IdProgrammeCardSerializer(many=True), **errors(401, 403, 404)})
     def get(self, request, pk):
         programme = programme_for(request.user, pk)
         rows = programme.cards.all()
@@ -71,7 +71,7 @@ class ProgrammeCardDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=TAGS, summary="Read a programme card", request=None,
-                   responses={200: IdProgrammeCardSerializer, **errors(401, 404)})
+                   responses={200: IdProgrammeCardSerializer, **errors(401, 403, 404)})
     def get(self, request, pk):
         return Response(IdProgrammeCardSerializer(card_for(request.user, pk), context={"request": request}).data)
 
@@ -190,7 +190,7 @@ class ProgrammeCardJobView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=TAGS, summary="My card jobs for this programme", request=None,
-                   responses={200: CardJobSerializer(many=True), **errors(401, 404)})
+                   responses={200: CardJobSerializer(many=True), **errors(401, 403, 404)})
     def get(self, request, pk):
         from apps.card_designs.jobs import my_jobs
         return Response(my_jobs(request.user, "id_programme", programme_for(request.user, pk).pk))

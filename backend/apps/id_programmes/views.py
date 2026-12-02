@@ -1,9 +1,9 @@
 """Staff routes for programmes: list/create per organisation, read/change/delete one,
 its design, its approval switch. Authority by action on the host space (`access`)."""
 from django.utils.translation import gettext
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -13,7 +13,7 @@ from apps.card_designs.serializers import CardDesignSerializer
 from apps.card_designs.serializers_openapi import ApprovalLevelRequestSerializer, ApprovalLevelSerializer
 
 from . import services
-from .access import MANAGE, programme_for, programmes_for
+from .access import MANAGE, VIEW, programme_for, programmes_for
 from .serializers import IdProgrammeCreateSerializer, IdProgrammeSerializer
 
 TAGS = ["ID programmes"]
@@ -25,9 +25,12 @@ class OrganizationProgrammeListView(APIView):
     @extend_schema(tags=TAGS, summary="Programmes this organisation runs (that you can see)", request=None,
                    description="Archived programmes are left out unless `archived=true`, which lists only them.",
                    parameters=[OpenApiParameter("archived", bool, required=False)],
-                   responses={200: IdProgrammeSerializer(many=True), **errors(401)})
+                   responses={200: IdProgrammeSerializer(many=True), **errors(401, 403)})
     def get(self, request, organization_id):
+        from apps.accounts import rbac
         from apps.card_designs.switches import programmes_on
+        if not rbac.makerspaces_for_action(request.user, VIEW):  # 593(2): no VIEW anywhere is 403, never an empty list
+            raise PermissionDenied()
         archived = request.query_params.get("archived") in ("1", "true")
         rows = [row for row in programmes_for(request.user).filter(organization_id=organization_id,
                                                                    archived_at__isnull=not archived)
@@ -44,8 +47,16 @@ class OrganizationProgrammeListView(APIView):
         from apps.organizations.models import Organization
         data = IdProgrammeCreateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        organization = get_object_or_404(Organization, pk=organization_id, is_active=True)
-        space = get_object_or_404(Makerspace, pk=data.validated_data["makerspace_id"])
+        organization = Organization.objects.filter(pk=organization_id, is_active=True).first()
+        space = Makerspace.objects.filter(pk=data.validated_data["makerspace_id"]).first()
+        if organization is None or space is None:
+            raise Http404  # bare, like the no-standing refusal below: a missing space must read like another space's
+        from apps.accounts import rbac
+        from apps.accounts.tenant_refusal import has_staff_standing
+        if not has_staff_standing(request.user, space.pk):
+            raise Http404
+        if not rbac.can(request.user, rbac.Action.MANAGE_ID_PROGRAMMES, space.pk):
+            raise PermissionDenied()
         if not programmes_on(space):
             raise Http404
         values = {"name": data.validated_data["name"], "preset": data.validated_data.get("preset", "")}
@@ -58,7 +69,7 @@ class ProgrammeDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=TAGS, summary="Read a programme", request=None,
-                   responses={200: IdProgrammeSerializer, **errors(401, 404)})
+                   responses={200: IdProgrammeSerializer, **errors(401, 403, 404)})
     def get(self, request, pk):
         return Response(IdProgrammeSerializer(programme_for(request.user, pk), context={"request": request}).data)
 

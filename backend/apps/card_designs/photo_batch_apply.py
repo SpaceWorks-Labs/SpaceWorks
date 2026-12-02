@@ -8,7 +8,7 @@ so a revoked staff member's batch stops. "Remove backgrounds after upload" then 
 """
 import logging
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
@@ -16,7 +16,7 @@ from apps.audit import services as audit
 
 from . import cutouts, photo_batch_holders as roster
 from .models_cutout import CardPhotoBatch, CardPhotoBatchItem
-from .photo_batch import ATTACH, _drop_objects, discard_file
+from .photo_batch import ATTACH, discard_file
 from .storage import get_bytes
 
 logger = logging.getLogger(__name__)
@@ -80,27 +80,63 @@ def _eraser_code(exc):
     return known.get(code, ("eraser_" + code)[:32])
 
 
-def _finish(batch):
+def _discard_after_commit(item_pk, key):
+    """Delete a staged photo only once the chunk's transaction has committed. The item keeps its ``file_key`` until
+    the object is really gone, so a rollback (or a failed delete) leaves the photo reachable for the retry instead
+    of marking the item ``photo_missing``."""
+    def run():
+        try:
+            if discard_file(key):
+                CardPhotoBatchItem.objects.filter(pk=item_pk, file_key=key).update(file_key="")
+        except Exception:
+            logger.exception("photo_batch_discard_failed", extra={"item_id": item_pk})
+    transaction.on_commit(run)
+
+
+def _drop_objects(batch, scheduled=frozenset()):
+    """Schedule the delete of every staged object still held, except those this chunk already scheduled."""
+    for item_pk, key in batch.items.exclude(file_key="").exclude(pk__in=scheduled).values_list("pk", "file_key"):
+        _discard_after_commit(item_pk, key)
+
+
+def _finish(batch, scheduled=frozenset()):
     items = batch.items.all()
     batch.applied_count = items.filter(state="applied").count()
     batch.failed_count = items.filter(state="failed").count()
     batch.skipped_count = items.filter(state="skipped").count()
     batch.state, batch.applied_at = CardPhotoBatch.State.DONE, timezone.now()
     batch.save()
-    _drop_objects(batch)
+    _drop_objects(batch, scheduled)
     audit.record(batch.created_by, "card_photo_batch.finished", makerspace=batch.makerspace, target=batch,
                  meta={"batch_id": batch.pk, "holder_kind": batch.kind, "applied": batch.applied_count,
                        "skipped": batch.skipped_count, "failed": batch.failed_count})
 
 
+CHUNK_IDLE_TIMEOUT = "120s"
+
+
 def apply_chunk(batch_id):
-    """-> True when more photos are waiting (the task re-queues itself)."""
+    """-> True when more photos are waiting (the task re-queues itself).
+
+    One chunk at a time per batch: the batch row is claimed FOR UPDATE with ``skip_locked`` (the same single-flight
+    claim ``expire_stalled`` takes), so a worker chunk and a stalled-batch sweep can never apply the same photo twice;
+    whoever loses the claim returns False and the winner re-queues itself. Inside the sweep's own transaction the
+    claim is re-entrant."""
     from apps.tenant_migration.gate_runtime import assert_write_allowed
-    batch = CardPhotoBatch.objects.select_related("makerspace", "created_by").filter(
-        pk=batch_id, state=CardPhotoBatch.State.APPLYING).first()
-    if batch is None:
-        return False
-    assert_write_allowed(batch.makerspace_id)
+    with transaction.atomic():
+        # Storage calls below run under the batch row lock; a hung one must not pin it (the sweeper resumes the batch).
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT set_config('idle_in_transaction_session_timeout', %s, true)", [CHUNK_IDLE_TIMEOUT])
+        batch = CardPhotoBatch.objects.select_for_update(skip_locked=True, of=("self",)).select_related(
+            "makerspace", "created_by").filter(pk=batch_id, state=CardPhotoBatch.State.APPLYING).first()
+        if batch is None:
+            return False
+        assert_write_allowed(batch.makerspace_id)
+        return _apply_locked(batch)
+
+
+def _apply_locked(batch):
+    """The chunk body; ``batch`` is the row apply_chunk holds FOR UPDATE."""
     try:
         space, event = roster.authorise(batch.created_by, batch.kind, batch.makerspace_id, batch.event_id)
     except Exception:  # authority lost since the batch was applied: nothing more is attached
@@ -108,13 +144,15 @@ def apply_chunk(batch_id):
         _finish(batch)
         return False
     pending = list(batch.items.filter(state="pending").order_by("position")[:CHUNK])
+    scheduled = set()
     for item in pending:
         if item.decision not in ATTACH or not item.holder_id:
             item.state = CardPhotoBatchItem.State.SKIPPED
             item.save(update_fields=["state"])
             continue
         try:
-            problem = _apply_item(batch, space, event, item)
+            with transaction.atomic():  # a savepoint: a failed photo rolls back its own rows, not the chunk
+                problem = _apply_item(batch, space, event, item)
         except Exception:
             logger.exception("photo_batch_item_failed")
             problem = "apply_failed"
@@ -122,12 +160,12 @@ def apply_chunk(batch_id):
         item.state = CardPhotoBatchItem.State.APPLIED if applied else CardPhotoBatchItem.State.FAILED
         item.error_code = problem
         item.save(update_fields=["state", "error_code"])
-        if item.file_key and applied and discard_file(item.file_key):
-            item.file_key = ""
-            item.save(update_fields=["file_key"])
+        if item.file_key and applied:
+            _discard_after_commit(item.pk, item.file_key)
+            scheduled.add(item.pk)
     more = batch.items.filter(state="pending").exists()
     if not more:
-        _finish(batch)
+        _finish(batch, scheduled)
     return more
 
 

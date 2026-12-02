@@ -20,8 +20,12 @@ from .tokens import SHAPE
 KIND_OF = {"member_card": "space", "programme_card": "organisation", "event_card": "event", "staff_card": "space"}
 
 
-def _count(makerspace_id):
-    day = timezone.localdate()
+def _count(makerspace_id, makerspace=None):
+    from apps.makerspaces.local_time import to_local
+    if makerspace is None:
+        from apps.makerspaces.models import Makerspace
+        makerspace = Makerspace.objects.only("timezone").get(pk=makerspace_id)
+    day = to_local(makerspace, timezone.now()).date()  # the space's own day, not the UTC day
     updated = CardVerifyCheckDay.objects.filter(makerspace_id=makerspace_id, day=day).update(count=F("count") + 1)
     if not updated:
         row, created = CardVerifyCheckDay.objects.get_or_create(makerspace_id=makerspace_id, day=day,
@@ -41,6 +45,10 @@ def _photo_url(card):
     from .storage import signed_url
     key = getattr(card, "photo_object_key", "")
     if not key:
+        return None
+    # A photo no staff member has accepted (pending or rejected) never reaches a public page; "none" is the
+    # pre-approval-era / approval-off state and "approved" is the reviewed one (SECURITY-REVIEW-JOIN F-3).
+    if getattr(card, "photo_review_state", "none") not in ("none", "approved"):
         return None
     try:
         return signed_url(key)
@@ -66,7 +74,7 @@ def check(token, request=None):
         raise NotFound()
     if row.retired_at is not None:
         standing = "revoked"
-    _count(row.makerspace_id)
+    _count(row.makerspace_id, row.makerspace)
     issuer = spec.issuer(card)
     result = {"status": standing, "valid": standing == "valid", "issuer": issuer, "label": None, "number": None,
               "valid_until": None, "holder": None, "note": "", "checked_at": timezone.now(),

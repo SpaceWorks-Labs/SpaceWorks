@@ -19,7 +19,7 @@ class OrganizationMemberCardDesignView(APIView):
     @extend_schema(tags=TAGS, summary="Read the organisation's default member-card design",
                    description="`null` until one is created. Needs member-card management in every space the "
                                "organisation owns; anyone else gets a 404.",
-                   request=None, responses={200: CardDesignSerializer(allow_null=True), **errors(401, 404)})
+                   request=None, responses={200: CardDesignSerializer(allow_null=True), **errors(401, 403, 404)})
     def get(self, request, organization_id):
         org_default.organization_for(request.user, organization_id)
         row = org_default.existing(organization_id)
@@ -29,7 +29,7 @@ class OrganizationMemberCardDesignView(APIView):
                    description="The default for the one member card in every space the organisation owns, "
                                "ahead of each space's own default. Edit, submit and publish it like any design.",
                    request=CardDesignCreateSerializer,
-                   responses={201: CardDesignSerializer, 200: CardDesignSerializer, **errors(400, 401, 404)})
+                   responses={201: CardDesignSerializer, 200: CardDesignSerializer, **errors(400, 401, 403, 404)})
     def post(self, request, organization_id):
         organization = org_default.organization_for(request.user, organization_id)
         data = CardDesignCreateSerializer(data=request.data)

@@ -11,7 +11,7 @@ not change the card in one of the spaces it reaches. Anyone else gets the unifor
 """
 from django.db import transaction
 from django.utils.translation import gettext
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.accounts import rbac
 from apps.audit import services as audit
@@ -45,7 +45,16 @@ def can_manage(actor, organization_id):
 def organization_for(actor, organization_id):
     from apps.organizations.models import Organization
     org = Organization.objects.filter(pk=organization_id).first()
-    if org is None or not can_manage(actor, organization_id):
+    if org is None:
+        raise NotFound()
+    if not can_manage(actor, organization_id):
+        # 593: staff standing in an owned space without manage_member_cards is 403; no standing stays 404.
+        from apps.accounts.tenant_refusal import has_staff_standing
+        owned = owned_space_ids(organization_id)
+        # Decision 1069: only a role holding NO manage_member_cards in any owned space is told 403; partial reach is 404.
+        if any(has_staff_standing(actor, space_id) for space_id in owned) and not any(
+                rbac.can(actor, rbac.Action.MANAGE_MEMBER_CARDS, space_id) for space_id in owned):
+            raise PermissionDenied()
         raise NotFound()
     return org
 

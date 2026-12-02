@@ -10,10 +10,11 @@ NOTE = "This card belongs to {{name}}. If found, please return it to {{space}}."
 
 
 def landscape(key, domain, width, height, theme):
-    _bg, ink, label, _a, _b = PALETTES[key][theme]
+    _bg, ink, label, accent, _b = PALETTES[key][theme]
     back = (Builder(f"back-{key}-{domain}").logo("Symbol", "symbol", 4, 4, 8, 8)
             .text("Eyebrow", "About this card", 14, 6, 44, 3.5, size=6, weight=600, colour=label, upper=True,
                   tracking=0.8)
+            .band("Accent pill", 4, 13.4, 12, 1.2, accent, 0.6)
             .text("Footer note", NOTE, 4, 16, 54, 14, size=7, colour=ink))
     if domain == "member_cards":
         back.label_value("Certifications", "certifications", 4, 33, 54, label_colour=label, value_colour=ink)
@@ -27,10 +28,11 @@ def landscape(key, domain, width, height, theme):
 
 
 def portrait(key, domain, width, height, theme):
-    _bg, ink, label, _a, _b = PALETTES[key][theme]
+    _bg, ink, label, accent, _b = PALETTES[key][theme]
     back = (Builder(f"back-{key}-portrait-{domain}").logo("Symbol", "symbol", 4, 4, 8, 8)
             .text("Eyebrow", "About this card", 14, 6, width - 18, 3.5, size=6, weight=600, colour=label, upper=True,
                   tracking=0.8)
+            .band("Accent pill", 4, 13.4, 12, 1.2, accent, 0.6)
             .text("Footer note", NOTE, 4, 16, width - 8, 16, size=7, colour=ink)
             .label_value("Certifications", "certifications", 4, 36, width - 8, label_colour=label, value_colour=ink))
     if domain == "member_cards":

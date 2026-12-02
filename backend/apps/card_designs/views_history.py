@@ -13,7 +13,8 @@ from . import calibration, designs, history, holder_samples
 from .authority import acted_for, design_for, require_edit
 from .serializers import CardDesignSerializer
 from .serializers_history import (CardDesignRestoreSerializer, CardDesignRevisionDetailSerializer,
-                                  CardDesignRevisionPageSerializer, CardHolderSampleSerializer)
+                                  CardDesignRevisionPageSerializer, CardHolderSampleSerializer,
+                                  CardHolderValuesSerializer)
 
 TAGS = ["Card designs"]
 
@@ -72,7 +73,7 @@ class CardDesignHolderListView(APIView):
 
     @extend_schema(tags=TAGS, summary="People with a live card this design prints (for \"Preview as\")",
                    description="The 30 newest live cards the design applies to. Names are masked for a "
-                               "superadmin without a PII window; ticket designs have none.", request=None,
+                               "superadmin without a PII window. A ticket design lists the event's confirmed registrations.", request=None,
                    responses={200: CardHolderSampleSerializer(many=True), **errors(401, 403, 404)})
     def get(self, request, pk):
         design = require_edit(request.user, design_for(request.user, pk))
@@ -81,6 +82,22 @@ class CardDesignHolderListView(APIView):
         serializer = CardHolderSampleSerializer(rows, many=True, context={"request": request,
                                                                           "makerspace_id": design.makerspace_id})
         return Response(serializer.data)
+
+
+class CardDesignHolderValuesView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(tags=TAGS, summary="One holder's printable values, to preview the design as them",
+                   description="Every printable merge tag for a person with a live card this design prints. The opt-in "
+                               "sensitive tags (blood group, emergency contact) are never returned. 404 when the person has "
+                               "no live card for this design (another space, programme or event); a superadmin needs an "
+                               "open PII window. Read-only: no state changes.", request=None,
+                   responses={200: CardHolderValuesSerializer, **errors(401, 403, 404)})
+    def get(self, request, pk, holder_id):
+        design = require_edit(request.user, design_for(request.user, pk))
+        data = holder_samples.values_row(request.user, design, holder_id)
+        return Response(CardHolderValuesSerializer(data, context={"request": request,
+                                                                  "makerspace_id": design.makerspace_id}).data)
 
 
 class CardDesignCalibrationView(APIView):

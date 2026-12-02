@@ -10,6 +10,7 @@ import logging
 import secrets
 
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
@@ -148,7 +149,7 @@ def refresh(kind, card):
         except Exception:
             logger.warning("wallet_pass_update_failed", extra={"pass_id": row.pk})
             continue
-        WalletPass.objects.filter(pk=row.pk).update(generation=row.generation + 1, last_updated_at=timezone.now(),
+        WalletPass.objects.filter(pk=row.pk).update(generation=F("generation") + 1, last_updated_at=timezone.now(),
                                                     content_digest=content_digest(content))
         if row.voided_at:
             audit.record(None, "wallet_pass.voided", makerspace=row.makerspace, target=row,

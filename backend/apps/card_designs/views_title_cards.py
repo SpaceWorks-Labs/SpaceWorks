@@ -50,14 +50,14 @@ class NumberSchemeWriteSerializer(serializers.Serializer):
     pattern = serializers.CharField(max_length=40, allow_blank=True)
 
 
-def _scheme_data(scheme, title_id=None):
+def _scheme_data(space, scheme, title_id=None):
     if scheme is None:
         return {"title_id": title_id, "prefix": "", "pattern": "", "draft_prefix": "", "draft_pattern": "",
                 "pending": False, "published_at": None, "preview": []}
     return {"title_id": scheme.title_id, "prefix": scheme.prefix, "pattern": scheme.pattern,
             "draft_prefix": scheme.draft_prefix, "draft_pattern": scheme.draft_pattern,
             "pending": (scheme.draft_prefix, scheme.draft_pattern) != (scheme.prefix, scheme.pattern),
-            "published_at": scheme.published_at, "preview": numbering.preview(scheme.draft_prefix, scheme.draft_pattern)}
+            "published_at": scheme.published_at, "preview": numbering.preview(space, scheme.draft_prefix, scheme.draft_pattern)}
 
 
 def _space(request, makerspace_id):
@@ -84,8 +84,8 @@ class CardNumberSchemeListView(APIView):
     def get(self, request, makerspace_id):
         space = _space(request, makerspace_id)
         rows = {row.title_id: row for row in CardNumberScheme.objects.filter(makerspace=space)}
-        return Response({"default": _scheme_data(rows.pop(None, None)),
-                         "titles": [_scheme_data(row) for row in rows.values()]})
+        return Response({"default": _scheme_data(space, rows.pop(None, None)),
+                         "titles": [_scheme_data(space, row) for row in rows.values()]})
 
     @extend_schema(tags=TAGS, summary="Set the space's draft card numbering",
                    description="The draft goes live when the space's default design is published (approved).",
@@ -117,4 +117,4 @@ def _write(request, space, title_id):
     scheme.save(update_fields=["draft_prefix", "draft_pattern", "updated_at"])
     audit.record(request.user, "card_number_scheme.updated", makerspace=space, target=scheme,
                  meta={"scheme_id": scheme.pk, "title_id": title_id})
-    return _scheme_data(scheme)
+    return _scheme_data(space, scheme)

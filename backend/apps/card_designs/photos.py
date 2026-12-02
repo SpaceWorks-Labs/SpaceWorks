@@ -102,23 +102,28 @@ def finalize(actor, kind, card, *, object_key, consent):
 
 def remove(actor, kind, card):
     from apps.makerspaces.limits_usage import free_storage
-    if not card.photo_object_key:
-        return card
-    key, size = card.photo_object_key, card.photo_size_bytes or 0
-    card.photo_object_key, card.photo_content_type, card.photo_size_bytes = "", "", None
-    card.photo_consent_at, card.photo_consent_version = None, ""
-    card.save(update_fields=["photo_object_key", "photo_content_type", "photo_size_bytes", "photo_consent_at",
-                             "photo_consent_version", "updated_at"])
-    from .cutouts import purge_for_card
-    purge_for_card(kind, card)  # D314c: the derived cut-out goes with its original
-    delete_quietly(key)
-    free_storage(card.makerspace, size)
-    if kind == "programme_card":
-        audit.record(actor, "id_programme.card_photo_removed", makerspace=card.makerspace, target=card,
-                     meta={"card_id": card.pk})
-    else:
-        audit.record(actor, "event_card.photo_removed", makerspace=card.makerspace, target=card,
-                     meta={"card_id": card.pk})
+    with transaction.atomic():
+        # Lock the holder row so two concurrent removes cannot both read the same key/size and
+        # both give the storage back (double decrement); the loser sees the cleared key and exits.
+        card = type(card).objects.select_for_update().get(pk=card.pk)
+        if not card.photo_object_key:
+            return card
+        key, size = card.photo_object_key, card.photo_size_bytes or 0
+        card.photo_object_key, card.photo_content_type, card.photo_size_bytes = "", "", None
+        card.photo_consent_at, card.photo_consent_version = None, ""
+        card.save(update_fields=["photo_object_key", "photo_content_type", "photo_size_bytes", "photo_consent_at",
+                                 "photo_consent_version", "updated_at"])
+        from .cutouts import purge_for_card
+        purge_for_card(kind, card)  # D314c: the derived cut-out goes with its original
+        # Bucket delete is an outbound call: run it after commit so the holder lock is not held across it.
+        transaction.on_commit(lambda: delete_quietly(key))
+        free_storage(card.makerspace, size)
+        if kind == "programme_card":
+            audit.record(actor, "id_programme.card_photo_removed", makerspace=card.makerspace, target=card,
+                         meta={"card_id": card.pk})
+        else:
+            audit.record(actor, "event_card.photo_removed", makerspace=card.makerspace, target=card,
+                         meta={"card_id": card.pk})
     return card
 
 

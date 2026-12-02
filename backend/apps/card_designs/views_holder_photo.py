@@ -45,7 +45,7 @@ class PhotoFinalizeSerializer(serializers.Serializer):
 
 
 class JobRefSerializer(serializers.Serializer):
-    job_id = serializers.IntegerField()
+    job_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
 
 
 class HolderPhotoAttachThrottle(ScopedRateThrottle):

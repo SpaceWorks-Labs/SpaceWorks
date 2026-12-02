@@ -7,7 +7,7 @@ and the response names them in `unplaced_fields`.
 from copy import deepcopy
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound, ValidationError
 
@@ -114,6 +114,8 @@ def create_from_document(actor, space, document, name, description=""):
     clean = normalize_document(document)
     if clean.get("kind") != "certificate":
         raise ValidationError({"document": gettext("Only a certificate design can be saved this way; save a card from its design.")})
+    from .layout_certificate import require_front_only
+    require_front_only(document)
     if asset_ids(clean):
         raise ValidationError({"document": gettext("Templates do not keep images. Remove them, save, then add them after applying.")})
     return _save(actor, space, name, description, clean, "", None, "card_template.created")
@@ -125,10 +127,18 @@ def _save(actor, space, name, description, document, domain_hint, source_design_
         raise ValidationError({"name": gettext("Name the template (up to 80 characters).")})
     if CardTemplate.objects.filter(makerspace=space, name__iexact=name).exists():
         raise ValidationError({"name": gettext("This space already has a template with that name.")})
-    row = CardTemplate.objects.create(makerspace=space, name=name, description=(description or "")[:200],
-                                      kind=document.get("kind", "card"), domain_hint=domain_hint or "",
-                                      stock=document["stock"], theme=stock_theme(document), document=document,
-                                      source_design_id=source_design_id)
+    try:
+        # The savepoint keeps the caller's transaction usable when uniq_card_template_name rejects the loser of two
+        # concurrent saves of the same name (the exists() check above cannot see an uncommitted twin).
+        with transaction.atomic():
+            row = CardTemplate.objects.create(makerspace=space, name=name, description=(description or "")[:200],
+                                              kind=document.get("kind", "card"), domain_hint=domain_hint or "",
+                                              stock=document["stock"], theme=stock_theme(document), document=document,
+                                              source_design_id=source_design_id)
+    except IntegrityError as exc:
+        if getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None) != "uniq_card_template_name":
+            raise
+        raise ValidationError({"name": gettext("This space already has a template with that name.")}) from exc
     _audit(actor, action, space, row, {"kind": row.kind, "stock": row.stock, "design_id": source_design_id})
     return row
 

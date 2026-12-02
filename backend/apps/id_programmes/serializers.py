@@ -7,6 +7,7 @@ from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
 from apps.admin_api.import_sources import ImportSourceSerializer
 
 from .models import IdProgramme, IdProgrammeCard
+from apps.core.input_bounds import MaxItemsValidator
 
 MASK = "••••"
 
@@ -26,6 +27,7 @@ class IdProgrammeSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "organization", "organization_slug", "makerspace", "slug", "next_sequence", "counts",
                             "can_manage", "archived_at",
                             "created_at", "updated_at")
+        extra_kwargs = {"description": {"max_length": 10000}, "form_schema": {"validators": [MaxItemsValidator(200)]}}
 
     def get_counts(self, obj) -> dict:
         from django.db.models import Count
@@ -39,7 +41,7 @@ class IdProgrammeSerializer(serializers.ModelSerializer):
 
 
 class IdProgrammeCreateSerializer(serializers.Serializer):
-    makerspace_id = serializers.IntegerField()
+    makerspace_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     name = serializers.CharField(min_length=2, max_length=80)
     preset = serializers.ChoiceField(choices=("", "students", "volunteers", "staff"), required=False, default="")
 
@@ -78,36 +80,36 @@ class IdProgrammeCardSerializer(PiiMaskingSerializerMixin, serializers.ModelSeri
 
 class IdProgrammeCardCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=120)
-    email = serializers.EmailField()
-    answers = serializers.DictField(child=serializers.CharField(allow_blank=True), required=False)
+    email = serializers.EmailField(max_length=254)
+    answers = serializers.DictField(child=serializers.CharField(allow_blank=True, max_length=10000), required=False, validators=[MaxItemsValidator(200)])
 
 
 class IdProgrammeCardEditSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=120, required=False)
-    answers = serializers.DictField(child=serializers.CharField(allow_blank=True), required=False)
+    answers = serializers.DictField(child=serializers.CharField(allow_blank=True, max_length=10000), required=False, validators=[MaxItemsValidator(200)])
 
 
 class DecisionSerializer(serializers.Serializer):
     action = serializers.ChoiceField(choices=("approve", "reject", "revoke", "reinstate", "renew"))
-    ids = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False, max_length=500)
+    ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), required=False, max_length=500)
     all = serializers.BooleanField(default=False)
     reason = serializers.CharField(max_length=300, required=False, allow_blank=True)
 
 
 class ImportPreviewSerializer(ImportSourceSerializer):
     upload_field = "content"
-    content = serializers.CharField(required=False, help_text="With source `file` (the default): the CSV file's "
+    content = serializers.CharField(required=False, max_length=2 * 1024 * 1024, help_text="With source `file` (the default): the CSV file's "
                                                               "text (UTF-8, up to 2 MB).")
 
 
 class ImportCommitSerializer(ImportPreviewSerializer):
-    mapping = serializers.DictField(child=serializers.IntegerField(allow_null=True))
+    mapping = serializers.DictField(child=serializers.IntegerField(allow_null=True, min_value=0, max_value=1000), validators=[MaxItemsValidator(200)])
     approve = serializers.BooleanField(default=False)
     dry_run = serializers.BooleanField(default=False)
 
 
 class JoinSerializer(serializers.Serializer):
-    answers = serializers.DictField(child=serializers.CharField(allow_blank=True), required=False)
+    answers = serializers.DictField(child=serializers.CharField(allow_blank=True, max_length=10000), required=False, validators=[MaxItemsValidator(200)])
     photo_object_key = serializers.CharField(max_length=300, required=False, allow_blank=True)
     photo_consent = serializers.BooleanField(default=False)
 

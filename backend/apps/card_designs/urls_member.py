@@ -1,6 +1,9 @@
 """Holder card routes under /api/v1/member/ (release 2 L3): "My cards"."""
 from django.urls import path
 
+from apps.accounts.views_profile_photo import ProfilePhotoContentView, ProfilePhotoView
+from apps.makerspaces.member_card_photo_review_views import MemberCardPhotoFromProfileView
+
 from .views_holder import MyCardDownloadView, MyCardEmailView, MyCardRotateLinkView, MyCardSettingsView, MyCardsView
 from .views_holder_face import MyCardFaceView, MyCardFontView
 from .views_holder_photo import (MyCardJobResultView, MyCardJobView, MyCardPhotoCleanupView, MyCardPhotoDecisionView,
@@ -12,6 +15,11 @@ _CARD = "cards/<str:kind>/<int:card_id>"
 
 urlpatterns = [
     path("cards", MyCardsView.as_view(), name="member-cards"),
+    # JOIN-D: the account-level profile photo, and copying it onto the caller's own member card.
+    path("profile-photo", ProfilePhotoView.as_view(), name="member-profile-photo"),
+    path("profile-photo/content", ProfilePhotoContentView.as_view(), name="member-profile-photo-content"),
+    path("makerspaces/<int:makerspace_id>/member-card/photo/from-profile", MemberCardPhotoFromProfileView.as_view(),
+         name="member-card-photo-from-profile"),
     path(f"{_CARD}/download", MyCardDownloadView.as_view(), name="member-card-download"),
     path(f"{_CARD}/face", MyCardFaceView.as_view(), name="member-card-face"),
     path(f"{_CARD}/fonts/<slug:family_slug>/<int:weight>", MyCardFontView.as_view(), name="member-card-font"),

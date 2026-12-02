@@ -40,8 +40,9 @@ def snapshot(card):
         "name": card.name, "number": card.id_number or "", "programme": programme.name,
         "plan": programme.name, "organisation": programme.organization.name,
         "space": (space.branding_config or {}).get("display_name") or space.name,
-        "valid_until": fmt_date(card.expires_at) if card.expires_at else "No expiry",
-        "issued_on": fmt_date(card.issued_at), "member_since": fmt_date(card.issued_at, month_only=True),
+        "valid_until": fmt_date(card.expires_at, makerspace=space) if card.expires_at else "No expiry",
+        "issued_on": fmt_date(card.issued_at, makerspace=space),
+        "member_since": fmt_date(card.issued_at, month_only=True, makerspace=space),
     }
     for key, value in answers(card).items():
         if key in placed:

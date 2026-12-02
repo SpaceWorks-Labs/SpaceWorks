@@ -28,7 +28,7 @@ class PhotoUploadSerializer(StagedUploadSerializer):
 
 
 class FontPrepareRequestSerializer(serializers.Serializer):
-    family = serializers.CharField()
+    family = serializers.CharField(max_length=100)
 
 
 class FontPrepareResultSerializer(serializers.Serializer):

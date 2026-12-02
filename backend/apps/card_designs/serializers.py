@@ -4,6 +4,7 @@ from rest_framework import serializers
 
 from .default_templates import LABELS as TEMPLATE_LABELS
 from .models import CardDesign, CardDesignApproval, CardJob
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class CardDesignApprovalSerializer(serializers.ModelSerializer):
@@ -99,14 +100,14 @@ class CardDesignSerializer(serializers.ModelSerializer):
 
 class CardDesignCreateSerializer(serializers.Serializer):
     domain = serializers.ChoiceField(choices=CardDesign.Domain.choices, default="member_cards")
-    plan_id = serializers.IntegerField(required=False, allow_null=True)
-    title_id = serializers.IntegerField(required=False, allow_null=True)
+    plan_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+    title_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     template = serializers.ChoiceField(choices=tuple(TEMPLATE_LABELS), required=False)
     theme = serializers.ChoiceField(choices=("light", "dark"), default="light")
 
 
 class CardDesignSaveSerializer(serializers.Serializer):
-    document = serializers.JSONField()
+    document = serializers.JSONField(validators=[MaxItemsValidator(50)])
     revision = serializers.IntegerField(min_value=1)
     name = serializers.CharField(max_length=80, required=False, allow_blank=True)
 
@@ -121,7 +122,7 @@ class CardDesignResetSerializer(serializers.Serializer):
 
 
 class CardDesignImportSerializer(serializers.Serializer):
-    file = serializers.JSONField(help_text="The parsed design file: {kind, version, document}.")
+    file = serializers.JSONField(help_text="The parsed design file: {kind, version, document}.", validators=[MaxItemsValidator(50)])
 
 
 class CardDesignImportResultSerializer(serializers.Serializer):
@@ -130,7 +131,7 @@ class CardDesignImportResultSerializer(serializers.Serializer):
 
 
 class CardPreviewSerializer(serializers.Serializer):
-    document = serializers.JSONField()
+    document = serializers.JSONField(validators=[MaxItemsValidator(50)])
     side = serializers.ChoiceField(choices=("front", "back"), default="front")
     format = serializers.ChoiceField(choices=("png", "pdf"), default="png")
     long_names = serializers.BooleanField(default=False)
@@ -150,6 +151,8 @@ class CardTemplateSerializer(serializers.Serializer):
 
 
 class CardAssetPresignSerializer(serializers.Serializer):
+    """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
+    size = serializers.IntegerField(required=False, min_value=1)
     kind = serializers.ChoiceField(choices=("background", "watermark", "image"))
     content_type = serializers.ChoiceField(choices=("image/png", "image/jpeg", "image/webp"))
 
@@ -193,9 +196,9 @@ EVENT_CARD_ROLES = ("attendee", "speaker", "mentor", "judge", "volunteer", "crew
 
 class CardJobCreateSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=("bulk_sheet", "bulk_per_person", "zip", "email"))
-    card_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False, max_length=1000)
+    card_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), required=False, max_length=1000)
     status = serializers.ChoiceField(choices=("active", "all"), default="active")
-    plan_id = serializers.IntegerField(required=False)
+    plan_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
     expiring_within_days = serializers.IntegerField(required=False, min_value=1, max_value=90)
     roles = serializers.ListField(child=serializers.ChoiceField(choices=EVENT_CARD_ROLES), required=False,
                                   max_length=7, help_text="Event cards only: print these roles.")
@@ -204,10 +207,10 @@ class CardJobCreateSerializer(serializers.Serializer):
     status_set = serializers.ChoiceField(
         choices=("confirmed", "attendees_without_crew", "crew", "role", "checked_in", "not_checked_in", "all"),
         required=False, help_text="Event cards only (E-B2): a ready-made audience; combines with roles and checked_in.")
-    filter = serializers.DictField(child=serializers.CharField(allow_blank=True), required=False,
+    filter = serializers.DictField(child=serializers.CharField(allow_blank=True, max_length=500), required=False,
                                    help_text="Member cards only: the member register filter (q, role, standing, plan, "
                                              "status, title, ...) instead of card_ids. Resolved server side in your "
-                                             "scope and frozen when the job is queued.")
+                                             "scope and frozen when the job is queued.", validators=[MaxItemsValidator(50)])
     paper = serializers.ChoiceField(choices=("a4", "letter", "per_card"), default="a4")
     order = serializers.ChoiceField(choices=("duplex", "fronts_then_backs"), default="duplex")
     crop_marks = serializers.BooleanField(default=True)

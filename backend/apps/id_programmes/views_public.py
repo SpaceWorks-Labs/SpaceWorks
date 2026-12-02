@@ -3,12 +3,14 @@
 Lists and pages are anonymous reads (noindex is set by the SPA); joining needs a
 signed-in active account and is throttled (`id_join` 10/min, photo uploads 12/hour).
 """
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
+
+from apps.hardware_requests.exceptions import ErrorSerializer
 
 from apps.apiclients.throttling import ClientTierRateThrottle
 from apps.evidence.responses import storage_unavailable_response
@@ -46,6 +48,8 @@ class PublicProgrammeListView(APIView):
     @extend_schema(tags=TAGS, summary="Open ID programmes of an organisation", parameters=PUBLIC_API_AUTH_PARAMETERS,
                    request=None, responses={200: PublicProgrammeSerializer(many=True), **errors(404)})
     def get(self, request, slug):
+        from apps.organizations.views_public import _public_organization
+        _public_organization(slug)  # unknown, hidden or non-public: the same typed 404 as every public organization route
         rows = [row for row in join.open_programmes(slug) if row.registration_open]
         return Response(PublicProgrammeSerializer(rows, many=True).data)
 
@@ -99,6 +103,12 @@ class PublicProgrammePrefillView(APIView):
         return response
 
 
+UPLOAD_ERRORS = {
+    400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+    409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
+}
+
+
 class PublicProgrammeJoinPhotoView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [ScopedRateThrottle]
@@ -107,12 +117,14 @@ class PublicProgrammeJoinPhotoView(APIView):
     @extend_schema(tags=TAGS, summary="Start a photo upload for a join request (staging presign only)",
                    parameters=PUBLIC_API_AUTH_PARAMETERS,
                    request=JoinPhotoRequestSerializer,
-                   responses={201: PhotoUploadSerializer, **errors(400, 401, 404, 429, 503)})
+                   responses={201: PhotoUploadSerializer, **errors(401, 404, 429, 503), **UPLOAD_ERRORS})
     def post(self, request, slug, programme_slug):
         programme = join.programme_by_slug(slug, programme_slug)
         join.require_joiner(request.user)
+        body = JoinPhotoRequestSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
         try:
-            payload = join.presign_photo(programme, str(request.data.get("content_type", "")))
+            payload = join.presign_photo(programme, body.validated_data["content_type"], **({"size": body.validated_data.get("size")} if body.validated_data.get("size") is not None else {}))
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response(payload, status=status.HTTP_201_CREATED)

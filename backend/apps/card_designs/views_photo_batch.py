@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
 from apps.openapi_errors import errors
+from .views_staff_photo import UPLOAD_ERRORS
 
 from . import photo_batch as service, photo_batch_holders as roster
 from .serializers_image_adapter import (BatchApplySerializer, BatchCreateSerializer, BatchFilesSerializer, BatchItemChoiceSerializer,
@@ -67,7 +68,7 @@ class PhotoBatchView(APIView):
                description="multipart/form-data, field `files` (repeat it). Up to 500 photos per batch, 8 MB each; "
                            "one zip and at most 600 MB of photos per request; a zip may hold at most 2000 entries "
                            "and 600 MB unpacked, with no nested archives.",
-               request={"multipart/form-data": BatchFilesSerializer}, responses={200: BatchSerializer, **_ERR})
+               request={"multipart/form-data": BatchFilesSerializer}, responses={200: BatchSerializer, **_ERR, **UPLOAD_ERRORS})
 class PhotoBatchFilesView(APIView):
     permission_classes = [IsAuthenticated]
     parser_classes = [MultiPartParser, FormParser]

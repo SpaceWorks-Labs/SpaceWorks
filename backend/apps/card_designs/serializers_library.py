@@ -1,6 +1,8 @@
 """OpenAPI shapes for the artwork library and the brand kit (decision 344(b))."""
 from rest_framework import serializers
 
+from .serializers_brand_kit import CardBrandKitEditableSerializer
+
 
 class CardLibraryAssetSerializer(serializers.Serializer):
     asset_id = serializers.UUIDField()
@@ -22,7 +24,7 @@ class CardBrandLogoSerializer(serializers.Serializer):
     label = serializers.CharField()
 
 
-class CardBrandKitSerializer(serializers.Serializer):
+class CardBrandKitSerializer(CardBrandKitEditableSerializer):
     colours = CardBrandColourSerializer(many=True)
     logos = CardBrandLogoSerializer(many=True)
     fonts = serializers.ListField(child=serializers.CharField(), help_text="The Card Studio font allow-list.")

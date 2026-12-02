@@ -6,7 +6,7 @@ row, so concurrent approvals never share a number.
 """
 from django.utils.translation import gettext
 import re
-from datetime import datetime, time, timedelta
+from datetime import timedelta
 
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -40,7 +40,10 @@ def formatted(prefix, year, sequence, pattern=PATTERN):
 
 def expiry_for(programme, issued_at):
     if programme.validity_mode == "fixed_date" and programme.valid_until:
-        return timezone.make_aware(datetime.combine(programme.valid_until, time.max), timezone.get_current_timezone())
+        # decision 627: the last valid day is a day on the SPACE's wall clock, never the process (UTC) clock.
+        from apps.makerspaces.local_time import local_day_bounds
+
+        return local_day_bounds(programme.makerspace, programme.valid_until)[1] - timedelta(microseconds=1)
     if programme.validity_mode == "days" and programme.validity_days:
         return issued_at + timedelta(days=programme.validity_days)
     return None
@@ -48,11 +51,16 @@ def expiry_for(programme, issued_at):
 
 def assign(programme, cards, now=None):
     """Number `cards` (approved now, oldest first); caller holds the programme row lock."""
+    # decision 627: the approval YEAR in the number is the space's local year, not the process (UTC) year, so a card
+    # approved 23:30 New York on 31 Dec still carries that year. Numbers already issued are skipped below, never rewritten.
+    from apps.makerspaces.local_time import to_local
+
     now = now or timezone.now()
+    year = to_local(programme.makerspace, now).year
     for card in sorted(cards, key=lambda row: (row.created_at, row.pk)):
         if card.id_number:
             continue
         card.sequence = programme.next_sequence
-        card.id_number = formatted(programme.id_prefix, now.year, card.sequence)
+        card.id_number = formatted(programme.id_prefix, year, card.sequence)
         programme.next_sequence += 1
     programme.save(update_fields=["next_sequence", "updated_at"])

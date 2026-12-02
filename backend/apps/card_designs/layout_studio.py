@@ -123,7 +123,7 @@ def spans(value, check_face):
     clean, joined = [], ""
     for item in value:
         closed(item, {"text", "font_family", "font_weight", "colour", "size_pt", "size_scale", "tracking_pt",
-                      "uppercase"}, "spans")
+                      "uppercase", "text_case"}, "spans")
         row = {"text": validate_text(item.get("text", ""))}
         for key in ("font_family", "font_weight"):
             if item.get(key) is not None:
@@ -140,6 +140,9 @@ def spans(value, check_face):
             row["tracking_pt"] = num(item["tracking_pt"], -2, 10, "spans")
         if item.get("uppercase") is not None:
             row["uppercase"] = flag(item["uppercase"], "spans")
+        if item.get("text_case") is not None:
+            from .layout_canva import case_value  # lazy: layout_canva imports this module
+            row["text_case"] = case_value(item["text_case"], "spans")
         clean.append(row)
         joined += row["text"]
     if len(joined) > MAX_TEXT:

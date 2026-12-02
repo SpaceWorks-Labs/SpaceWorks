@@ -22,6 +22,8 @@ TAGS = (
     "unit", "unit_code", "units", "level1", "level2", "level3", "level4", "roles", "machine_scope",
     # Card Studio: the holder's name split for two-weight names ("FATHIMA" light + "SHENZA" bold).
     "first_name", "last_name",
+    # EVENT-DESIGNS: live event fields a badge or ticket prints (ticket type, the seat in its order, the volunteer zone).
+    "ticket_type", "seat", "zone",
 )
 # Certificate designs (decision 315) add these; a card design may not place them. `recipient` is the certificate's
 # name for `name`; `serial` is the certificate number and `verify_url` the public verification page.
@@ -41,7 +43,7 @@ SAMPLE_SHORT = {
     "verify_url": "example.org/verify/c/…", "certifications": "Laser induction", "blood_group": "O+", "emergency_contact": "Arjun · 98765 43210",
     "email": "priya@example.com", "crew_kind": "Volunteer",
     "date": "14 Nov 2026", "time": "10:00 – 17:00", "venue": "Tinkerspace, Main Hall", "price": "INR 500",
-    "order": "ORD-1042",
+    "order": "ORD-1042", "ticket_type": "General admission", "seat": "1 of 2", "zone": "Main hall",
     "first_name": "Priya", "last_name": "Raman",
     "unit": "Kochi", "unit_code": "KOC", "units": "North / Kochi", "level1": "North", "level2": "Kochi",
     "level3": "", "level4": "", "roles": "Technician", "machine_scope": "Laser cutters",

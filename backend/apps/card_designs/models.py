@@ -1,5 +1,6 @@
 """Barrel for the card engine models (explicit re-exports, never `import *`)."""
 from .models_designs import CardDesign, CardDesignApproval, CardDesignAsset, CardDesignRevision
+from .models_brand_kit import CardBrandKit
 from .models_fonts import CardFont
 from .models_cutout import CardPhotoBatch, CardPhotoBatchItem, CardPhotoCutout, CardPhotoEraserOptOut
 from .models_holders import CardHolderExtras, CardPhotoRequest, CardVerifyCheckDay, CardVerifyToken
@@ -14,7 +15,7 @@ from .models_wallet_credentials import MakerspaceWalletCredentials, PlatformWall
 
 __all__ = [
     "CardApprovalSetting", "CardDesign", "CardDesignApproval", "CardDesignAsset", "CardDesignRevision",
-    "CardFont", "CardHolderExtras", "CardJob", "CardPhotoBatch", "CardPhotoBatchItem", "CardPhotoCutout", "CardPhotoEraserOptOut",
+    "CardBrandKit", "CardFont", "CardHolderExtras", "CardJob", "CardPhotoBatch", "CardPhotoBatchItem", "CardPhotoCutout", "CardPhotoEraserOptOut",
     "MakerspaceImageAdapter", "PlatformImageAdapter", "CardNumberCounter", "CardNumberScheme", "CardPhotoRequest", "CardTemplate", "CardVerifyCheckDay", "CardVerifyToken",
     "MakerspaceWalletCredentials", "PlatformWalletCredentials", "StaffCard", "StaffCardNumbering", "WalletDeviceRegistration", "WalletPass",
 ]

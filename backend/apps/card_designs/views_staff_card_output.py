@@ -33,7 +33,7 @@ TAGS = ["Staff ID cards"]
 def _settings(space):
     prefix, pattern = staff_card_numbering.current(space.pk)
     from . import numbering
-    return {"prefix": prefix, "pattern": pattern, "preview": numbering.preview(prefix, pattern),
+    return {"prefix": prefix, "pattern": pattern, "preview": numbering.preview(space, prefix, pattern),
             "auto_issue": feature_enabled(space, STAFF_CARDS_AUTO), "desk_print": feature_enabled(space, DESK_PRINT)}
 
 

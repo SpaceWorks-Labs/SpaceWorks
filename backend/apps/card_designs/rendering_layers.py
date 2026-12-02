@@ -43,15 +43,36 @@ def _text(canvas, document, side, index, layer, context, box):
     if document.get("mono"):
         under = mono(to_hex(colour_under(side, index, context.asset_colours)))
         colour = "#FFFFFF" if under == "#000000" else "#000000"
+    if layer.get("curve_deg"):  # one line on an arc: spans are flattened, translation and case applied first
+        _curved(canvas, layer, context, box, colour)
+        return
     if rendering_rich.is_rich(layer) or (layer.get("translations") and getattr(context, "locale", "") in layer["translations"]):
         rendering_rich.draw(canvas, document, layer, context, box, mono_colour=colour if document.get("mono") else None)
         return
     text = merge(layer["text"], context.values, allow_sensitive=context.allow_sensitive)
     if not text.strip():
         return
+    if layer.get("text_case"):  # text_case wins over the legacy `uppercase` flag, which draw() would apply again
+        from .text_case import apply_case
+        text, layer = apply_case(text, layer["text_case"]), {**layer, "uppercase": False}
     from .rendering_text import draw_compat, is_compat
     (draw_compat if is_compat(document) else draw)(canvas, text, layer, colour=colour, x=x, top=y + h, box_width=w,
                                                    box_height=h)
+
+
+def _curved(canvas, layer, context, box, colour):
+    from .layout_canva import effective_case
+    from .rendering_curved import draw_curved
+    from .text_case import apply_case
+    x, y, w, h = box
+    raw = (layer.get("translations") or {}).get(getattr(context, "locale", ""), layer["text"])
+    text = merge(raw, context.values, allow_sensitive=context.allow_sensitive)
+    if not text.strip():
+        return
+    mode = effective_case(layer)
+    if mode:
+        text, layer = apply_case(text, mode), {**layer, "uppercase": False}
+    draw_curved(canvas, text, layer, colour=colour, x=x, top=y + h, box_width=w, box_height=h)
 
 
 def _rounded(canvas, x, y, w, h, radius, *, fill=True, stroke=False):
@@ -148,6 +169,20 @@ def _barcode(canvas, document, side, index, layer, context, box):
     draw_barcode(canvas, layer, context, box)
 
 
+def _shape_layer(canvas, document, side, index, layer, context, box):
+    """A line with an arrowhead or a dash goes to `rendering_lines`; every other shape and band is unchanged."""
+    if layer.get("shape") == "line" and (layer.get("arrow") or layer.get("dash")):
+        from .rendering_lines import draw_line
+        return draw_line(canvas, document, side, index, layer, context, box)
+    from . import rendering_shapes
+    from .layout_canva import NEW_SHAPES
+    if layer.get("shape") in NEW_SHAPES and layer["shape"] not in getattr(rendering_shapes, "ACCENT_SHAPES", ()):
+        # `bracket` / `ring` validate already; until lane L2 draws them (and lists them in rendering_shapes.ACCENT_SHAPES)
+        # they print as the plain rectangle instead of crashing the render.
+        layer = {**layer, "shape": "rect"}
+    return _shape(canvas, document, side, index, layer, context, box)
+
+
 def _icon(canvas, document, side, index, layer, context, box):
     from .rendering_icons import draw_icon
     draw_icon(canvas, document, layer, box)
@@ -160,7 +195,7 @@ def _certificate(name):
     return drawer
 
 
-DRAWERS = {"text": _text, "data_field": _text, "shape": _shape, "band": _shape, "perforation": _perforation,
+DRAWERS = {"text": _text, "data_field": _text, "shape": _shape_layer, "band": _shape_layer, "perforation": _perforation,
            "barcode": _barcode, "image": _image, "logo": _logo, "photo": _photo, "desk_qr": _qr, "verify_qr": _qr,
            "checkin_qr": _qr, "certificate_id": _text, "icon": _icon, "signature": _certificate("draw_signature"),
            "signature_row": _certificate("draw_signature_row"), "seal": _certificate("draw_seal")}

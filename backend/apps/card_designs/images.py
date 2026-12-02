@@ -6,6 +6,7 @@ metadata block (GPS included). The mean colour feeds the contrast check.
 """
 from io import BytesIO
 
+from botocore.parsers import ResponseParserError
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
@@ -59,7 +60,7 @@ def read_public_image(key):
     try:
         body = _s3_client(settings.AWS_S3_ENDPOINT_URL).get_object(Bucket=settings.PUBLIC_IMAGE_BUCKET, Key=key)["Body"]
         data = body.read(MAX_PUBLIC_BYTES + 1)
-    except (BotoCoreError, ClientError, OSError):
+    except (BotoCoreError, ClientError, OSError, ResponseParserError):
         return None
     finally:
         if body is not None:

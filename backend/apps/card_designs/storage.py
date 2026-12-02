@@ -94,10 +94,14 @@ def signed_url(key, *, filename=None):
         raise StorageUnavailable from exc
 
 
-def presign_staging(final_key, content_type, max_bytes):
+from apps.makerspaces.storage_reservations import reserved_presign
+
+
+@reserved_presign(lambda max_bytes: max_bytes)
+def presign_staging(final_key, content_type, max_bytes, *, exact_bytes=None):
     from apps.private_uploads import presign
     try:
-        return presign(evidence_storage, final_key, content_type, max_bytes)
+        return presign(evidence_storage, final_key, content_type, max_bytes, exact_bytes=exact_bytes)
     except (BotoCoreError, ClientError) as exc:
         raise StorageUnavailable from exc
 

@@ -78,11 +78,12 @@ def validate(prefix, pattern):
     return prefix, pattern
 
 
-def preview(prefix, pattern, count=3):
-    """Three sample numbers for the settings screen."""
-    year = timezone.now().year
+def preview(makerspace, prefix, pattern, count=3):
+    """Three sample numbers for the settings screen; `{YYYY}`/`{YY}` use the space's local year, as `next_number` does."""
     if not pattern:
         return []
+    from apps.makerspaces.local_time import to_local
+    year = to_local(makerspace, timezone.now()).year
     return [render(pattern, prefix=prefix, seq=i + 1, member=i + 1, year=year, units=("NA",) * 4)
             for i in range(count)]
 

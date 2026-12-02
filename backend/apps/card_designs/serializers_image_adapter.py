@@ -59,7 +59,7 @@ class CutoutOptOutSerializer(serializers.Serializer):
 
 class BatchCreateSerializer(serializers.Serializer):
     kind = serializers.ChoiceField(choices=("member_card", "staff_card", "event_card"))
-    event_id = serializers.IntegerField(required=False, allow_null=True)
+    event_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     holders_consented = serializers.BooleanField()
     remove_backgrounds = serializers.BooleanField(required=False, default=False)
 
@@ -69,11 +69,11 @@ class BatchApplySerializer(serializers.Serializer):
 
 
 class BatchFilesSerializer(serializers.Serializer):
-    files = serializers.ListField(child=serializers.FileField(), allow_empty=False, max_length=50)
+    files = serializers.ListField(child=serializers.FileField(max_length=255), allow_empty=False, max_length=50)
 
 
 class BatchItemChoiceSerializer(serializers.Serializer):
-    holder_id = serializers.IntegerField(required=False, allow_null=True)
+    holder_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     decision = serializers.ChoiceField(choices=("apply", "replace", "keep", "skip"), required=False)
 
 

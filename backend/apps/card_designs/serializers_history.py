@@ -53,6 +53,13 @@ class CardHolderSampleSerializer(PiiMaskingSerializerMixin, serializers.Serializ
         return data
 
 
+class CardHolderValuesSerializer(CardHolderSampleSerializer):
+    """One holder's printable values for the live canvas. The sensitive opt-in tags (blood group, emergency contact) are never
+    present; a superadmin needs an open PII window (the request is refused without one)."""
+    values = serializers.DictField(child=serializers.CharField(allow_blank=True),
+                                   help_text="Merge tag -> the holder's value, for every printable tag this design may place.")
+
+
 class SheetPreviewRequestSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=("active", "all"), default="active")
     card_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False, max_length=1000)

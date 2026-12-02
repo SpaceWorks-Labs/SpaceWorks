@@ -50,6 +50,11 @@ def _document(settings, makerspace_id):
                              check_contrast=False, domain="event_card")
 
 
+def _studio_document(settings, makerspace_id):
+    """A badge made in the card studio: the compiled badge layers as an ordinary free canvas (front now, a back on request)."""
+    return without_source(_document(settings, makerspace_id))
+
+
 def _form_fields(event):
     """The registration questions a badge may print (newest form revision), then the Team and Role lines."""
     from apps.events.models import EventFormRevision
@@ -108,6 +113,8 @@ class EventBadgeDesignRoleView(APIView):
             raise NotFound()
         data = BadgeRoleStartSerializer(data=request.data)
         data.is_valid(raise_exception=True)
+        studio = data.validated_data["engine"] == "studio"
+        make = _studio_document if studio else _document
         defaults = badge_format.default_settings(event.title, _organisation_name(event))
         if role == ATTENDEE:
             row, created = resolution.get_or_create(event.makerspace, "event_card", actor=request.user, event=event)
@@ -116,11 +123,15 @@ class EventBadgeDesignRoleView(APIView):
             base = _event_designs(event).filter(card_role__isnull=True).first()
             seed = ((base.document.get("source") or {}).get("settings") if base else None) or defaults
             fresh = {**defaults, "badgeLabel": role.upper()}
+            # A studio badge has no settings to relabel: a role starts as a copy of the attendee design as it stands.
+            copy = base.document if studio and base is not None and not base.document.get("source") else None
             row, created = resolution_roles.get_or_create_variant(
-                event, role, document=_document({**seed, "badgeLabel": role.upper()}, event.makerspace_id),
+                event, role, document=copy or make({**seed, "badgeLabel": role.upper()}, event.makerspace_id),
                 actor=request.user)
         if data.validated_data["restart"] or (created and role == ATTENDEE):
-            row = designs.save(request.user, row, _document(fresh, event.makerspace_id), expected_revision=row.revision)
+            # `unlock`: replacing a structured badge with a studio design is the explicit act this request is.
+            row = designs.save(request.user, row, make(fresh, event.makerspace_id), expected_revision=row.revision,
+                               unlock=studio)
         row.refresh_from_db()
         return Response({"design": CardDesignSerializer(row, context={"request": request}).data, "created": created})
 

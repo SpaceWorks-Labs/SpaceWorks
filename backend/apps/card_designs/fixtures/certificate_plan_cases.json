@@ -590,18 +590,18 @@
        {
         "fill": "#FF7447",
         "group": null,
-        "h_mm": 210.0,
+        "h_mm": 188.0,
         "hidden": false,
         "id": "856c6f86-819e-504f-bcfb-b35d360cd746",
         "kind": "band",
         "locked": false,
         "name": "Ribbon",
         "opacity": 100.0,
-        "radius_mm": 0.0,
+        "radius_mm": 4.0,
         "rotation": 0.0,
-        "w_mm": 44.0,
-        "x_mm": 0.0,
-        "y_mm": 0.0
+        "w_mm": 30.0,
+        "x_mm": 10.0,
+        "y_mm": 11.0
        },
        {
         "group": null,
@@ -616,13 +616,13 @@
         "source": "symbol",
         "tile": false,
         "w_mm": 24.0,
-        "x_mm": 10.0,
+        "x_mm": 13.0,
         "y_mm": 16.0
        },
        {
         "fill": null,
         "group": null,
-        "h_mm": 32.0,
+        "h_mm": 28.0,
         "hidden": false,
         "id": "a770d886-73ef-541e-9398-cc71b1f20d6b",
         "kind": "seal",
@@ -642,9 +642,9 @@
         "stroke": "#142C2A",
         "stroke_mm": 0.6,
         "style": "ring",
-        "w_mm": 32.0,
-        "x_mm": 6.0,
-        "y_mm": 150.0
+        "w_mm": 28.0,
+        "x_mm": 11.0,
+        "y_mm": 152.0
        },
        {
         "align": "left",
@@ -1797,18 +1797,18 @@
        {
         "fill": "#FF7447",
         "group": null,
-        "h_mm": 210.0,
+        "h_mm": 188.0,
         "hidden": false,
         "id": "856c6f86-819e-504f-bcfb-b35d360cd746",
         "kind": "band",
         "locked": false,
         "name": "Ribbon",
         "opacity": 100.0,
-        "radius_mm": 0.0,
+        "radius_mm": 4.0,
         "rotation": 0.0,
-        "w_mm": 44.0,
-        "x_mm": 0.0,
-        "y_mm": 0.0
+        "w_mm": 30.0,
+        "x_mm": 10.0,
+        "y_mm": 11.0
        },
        {
         "group": null,
@@ -1823,13 +1823,13 @@
         "source": "symbol",
         "tile": false,
         "w_mm": 24.0,
-        "x_mm": 10.0,
+        "x_mm": 13.0,
         "y_mm": 16.0
        },
        {
         "fill": null,
         "group": null,
-        "h_mm": 32.0,
+        "h_mm": 28.0,
         "hidden": false,
         "id": "a770d886-73ef-541e-9398-cc71b1f20d6b",
         "kind": "seal",
@@ -1849,9 +1849,9 @@
         "stroke": "#142C2A",
         "stroke_mm": 0.6,
         "style": "ring",
-        "w_mm": 32.0,
-        "x_mm": 6.0,
-        "y_mm": 150.0
+        "w_mm": 28.0,
+        "x_mm": 11.0,
+        "y_mm": 152.0
        },
        {
         "align": "left",

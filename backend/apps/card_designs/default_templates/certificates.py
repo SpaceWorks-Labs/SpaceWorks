@@ -1,7 +1,7 @@
 """Three built-in certificate looks on the shared engine (decision 315, SPEC 12.3), A4 landscape, light and dark.
 
 * `cert_laurel`   - Classic landscape: cream paper, a teal double frame, a centred serif name and seal.
-* `cert_ribbon`   - Modern minimal: white paper, an orange ribbon down the left edge, left-aligned type.
+* `cert_ribbon`   - Modern minimal: white paper, an inset orange ribbon beside the left margin, left-aligned type.
 * `cert_spotlight`- Hackathon winner: a radial spotlight, huge background lettering, the name in two weights, the kind
   on a Citron highlight bar and a Citron star seal.
 
@@ -71,9 +71,9 @@ def laurel(theme):
 def ribbon(theme):
     tone = {**PALETTE[theme], "paper": WHITE if theme == "light" else INK}
     b = Builder("cert_ribbon")
-    b._add("band", "Ribbon", 0, 0, 44, H, fill=ORANGE, radius_mm=0)
-    b.logo("Space Works symbol", "symbol", 10, 16, 24, 22)
-    b._add("seal", "Seal", 6, 150, 32, 32, style="ring", fill=None, stroke=INK, stroke_mm=0.6, label="",
+    b._add("band", "Ribbon", 10, 11, 30, H - 22, fill=ORANGE, radius_mm=4)  # an inset ornament, clear of the trim
+    b.logo("Space Works symbol", "symbol", 13, 16, 24, 22)
+    b._add("seal", "Seal", 11, 152, 28, 28, style="ring", fill=None, stroke=INK, stroke_mm=0.6, label="",
            label_style={"font_family": "Outfit", "font_weight": 700, "font_size_pt": 9, "colour": INK},
            ring_text="SPACE WORKS CERTIFIED", ring_text_colour=INK)
     b.text("Kind", "Certificate - {{kind}}", 62, 30, 215, 8, size=12, weight=600, colour=tone["accent"], upper=True, tracking=3, valign="middle")

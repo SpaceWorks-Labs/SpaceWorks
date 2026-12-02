@@ -19,7 +19,7 @@ def draw_image_layer(canvas, document, side, index, layer, context, box):
     if data and needs_raster(layer):
         width_mm, height_mm = _size_mm(box)
         composed = compose(data, layer, width_mm, height_mm, kind_mask=layer.get("mask", "none"),
-                           grey=document.get("mono", False), keep_filter=False)
+                           grey=document.get("mono", False))
         if composed:
             draw_composed(canvas, composed, *box)
         return

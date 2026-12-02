@@ -41,14 +41,14 @@ def photo_key(programme):
     return f"card-photos/{programme.makerspace_id}/{uuid.uuid4().hex}"
 
 
-def presign_photo(programme, content_type):
+def presign_photo(programme, content_type, size=None):
     from apps.card_designs.storage import presign_staging
     if programme.photo_mode == "none":
         raise ValidationError({"detail": gettext("This programme does not take photos.")})
     if content_type not in ALLOWED:
         raise ValidationError({"content_type": gettext("Upload a PNG, JPEG or WebP photo.")})
     key = photo_key(programme)
-    return {"object_key": key, "content_type": content_type, **presign_staging(key, content_type, MAX_UPLOAD_BYTES)}
+    return {"object_key": key, "content_type": content_type, **presign_staging(key, content_type, MAX_UPLOAD_BYTES, **({"exact_bytes": size} if size is not None else {}))}
 
 
 @transaction.atomic

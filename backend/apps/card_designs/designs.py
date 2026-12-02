@@ -45,7 +45,8 @@ def validated(makerspace_id, document, *, check_contrast=True, domain=None):
     clean = normalize_document(upgraded, asset_colours=colours, check_contrast=check_contrast)
     from .badge_source import check_domain  # E-B1: badge_v1 and checkin_qr are event-card only
     check_domain(clean, domain)
-    return clean
+    from .layout_domains import front_only  # EVENT-DESIGNS: a ticket or pass has no back
+    return front_only(clean, domain)
 
 
 

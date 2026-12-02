@@ -5,7 +5,7 @@ Deleting is allowed only while no card was ever approved; otherwise archive it (
 219(h)): it is closed and hidden from active lists, and its cards keep verifying until
 revoked or expired (Q10).
 """
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 from django.db import transaction
 from django.db.models import Q
 from django.utils.text import slugify
@@ -107,7 +107,7 @@ class ArchiveInstead(APIException):
     status_code = 409
     default_code = "archive_instead"
     default_detail = {"code": "archive_instead",
-                      "detail": "Cards in this programme were approved. Archive it instead of deleting it."}
+                      "detail": gettext_lazy("Cards in this programme were approved. Archive it instead of deleting it.")}
 
 
 def was_used(programme):

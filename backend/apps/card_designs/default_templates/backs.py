@@ -14,6 +14,7 @@ def landscape(domain, width, height, *, accent=TEAL):
     back = (Builder(f"back-{domain}").logo("Symbol", "symbol", 4, 4, 8, 8)
             .text("Eyebrow", "About this card", 14, 6, 44, 3.5, size=6, weight=600, colour=accent, upper=True,
                   tracking=0.8)
+            .band("Accent pill", 4, 13.4, 12, 1.2, accent, 0.6)  # matches the front's accent, inside the margin
             .text("Footer note", NOTE, 4, 16, 54, 14, size=7, colour=INK))
     if domain == "member_cards":
         back.label_value("Certifications", "certifications", 4, 33, 54, label_colour=accent)
@@ -30,6 +31,7 @@ def portrait(domain, width, height, *, accent=TEAL):
     back = (Builder(f"back-portrait-{domain}").logo("Symbol", "symbol", 4, 4, 8, 8)
             .text("Eyebrow", "About this pass", 14, 6, width - 18, 3.5, size=6, weight=600, colour=accent, upper=True,
                   tracking=0.8)
+            .band("Accent pill", 4, 13.4, 12, 1.2, accent, 0.6)
             .text("Footer note", NOTE, 4, 16, width - 8, 16, size=7, colour=INK)
             .label_value("Event", "event", 4, 36, width - 8, label_colour=accent)
             .label_value("Organiser", "organisation", 4, 46, width - 8, label_colour=accent)

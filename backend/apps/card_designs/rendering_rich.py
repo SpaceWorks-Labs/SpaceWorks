@@ -8,9 +8,11 @@ import re
 
 from .data_fields import merge
 from .rendering_text import MIN_PT, ONE_LINE_FLOOR, draw_runs, runs, string_width, visual
+from .text_case import apply_case, span_case
 
+HOLLOW_PT = 0.8  # outline width of hollow letters with no `stroke`
 ASCENT, DESCENT = 0.9, 0.25  # of the line's largest size: the glyph box a highlight bar wraps
-RICH_KEYS = ("spans", "stroke", "shadow", "highlight", "underline")
+RICH_KEYS = ("spans", "stroke", "shadow", "highlight", "underline", "hollow")
 
 
 def is_rich(layer):
@@ -26,9 +28,7 @@ def resolve(layer, context):
     out = []
     for span in spans or [{"text": text}]:
         value = merge(span["text"], context.values, allow_sensitive=context.allow_sensitive)
-        upper = span.get("uppercase")
-        if layer.get("uppercase") if upper is None else upper:
-            value = value.upper()
+        value = apply_case(value, span_case(span, layer))
         size = span.get("size_pt") or layer["font_size_pt"] * span.get("size_scale", 1)
         tracking = span.get("tracking_pt")
         out.append({"text": value, "family": span.get("font_family") or layer["font_family"],
@@ -194,13 +194,25 @@ def draw(canvas, document, layer, context, box, mono_colour=None):
             span = spans[part["span"]]
             items = runs(visual(part["text"]), span["family"], span["weight"])
             size, left = span["size"] * result["scale"], x + part["x"]
+            hollow = layer.get("hollow")
+            line = (layer.get("stroke") or {}).get("width_pt", HOLLOW_PT) if hollow else 0
             if layer.get("shadow") and not mono:
                 offsets, each = _stamps(layer["shadow"])
                 canvas.setFillColor(HexColor(layer["shadow"]["colour"]))
                 canvas.setFillAlpha(alpha * each)
+                if hollow:
+                    canvas.setStrokeColor(HexColor(layer["shadow"]["colour"]), alpha=alpha * each)
+                    canvas.setLineWidth(line)
                 for ox, oy in offsets:
-                    draw_runs(canvas, items, left + ox, base + oy, size, span["tracking"])
+                    draw_runs(canvas, items, left + ox, base + oy, size, span["tracking"], stroke=bool(hollow))
                 canvas.setFillAlpha(alpha)
+            if hollow:  # letters unfilled: the outline alone, in the `stroke` colour or the span's colour
+                ink = (layer.get("stroke") or {}).get("colour") or span["colour"]
+                canvas.setStrokeColor(HexColor(mono_colour or ink), alpha=alpha)
+                canvas.setLineWidth(line)
+                canvas.setLineJoin(1)
+                draw_runs(canvas, items, left, base, size, span["tracking"], stroke=True)
+                continue
             if layer.get("stroke") and not mono:
                 canvas.setStrokeColor(HexColor(layer["stroke"]["colour"]))
                 canvas.setLineWidth(layer["stroke"]["width_pt"] * 2)

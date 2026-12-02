@@ -21,3 +21,5 @@ class CardDesignsConfig(AppConfig):
         from .models_cutout import CardPhotoBatchItem
         from .photo_batch import release_item_file
         post_delete.connect(release_item_file, sender=CardPhotoBatchItem, dispatch_uid="card_photo_batch_item_release")
+        from .join_photo import subscribe as subscribe_join_photo
+        subscribe_join_photo()

@@ -19,7 +19,8 @@ def needs_raster(layer):
     return bool(layer.get("outline") or layer.get("shadow") or layer.get("zoom", 1) != 1
                 or layer.get("focal_x_pct", 50) != 50 or layer.get("focal_y_pct", 50) != 50
                 or layer.get("flip_x") or layer.get("flip_y") or layer.get("fit") == "stretch"
-                or layer.get("mask", "none") != "none" or layer.get("shape") == "arch")
+                or layer.get("mask", "none") != "none" or layer.get("shape") == "arch"
+                or layer.get("adjust") or (layer.get("kind") == "image" and layer.get("filter", "none") != "none"))
 
 
 def _mask_image(kind, width_px, height_px, radius_px):
@@ -109,6 +110,9 @@ def compose(data, layer, width_mm, height_mm, *, kind_mask, grey=False, keep_fil
     canvas = Image.new("RGBA", (width_px + 2 * pad, height_px + 2 * pad), (0, 0, 0, 0))
     frame = Image.new("RGBA", (width_px, height_px), (0, 0, 0, 0))
     frame.paste(scaled, (round(left), round(top)))
+    if layer.get("adjust"):  # CSS-order brightness / contrast / saturate / blur on the framed image, before the mask
+        from .rendering_adjust import adjust_image
+        frame = adjust_image(frame, layer["adjust"], dpi=ppm * 25.4)
     if kind_mask != "none":
         radius = round(mask_radius(kind_mask, width_mm, height_mm, layer.get("radius_mm")) * ppm)
         mask = _mask_image(kind_mask, width_px, height_px, radius)
@@ -162,6 +166,9 @@ def blurred_background(data, background, width_mm, height_mm):
     page = Image.new("RGBA", (width_px, height_px), (0, 0, 0, 0))
     page.paste(image.resize((max(1, round(scaled_w)), max(1, round(scaled_h))), Image.LANCZOS),
                (round(left), round(top)))
+    if background.get("adjust"):
+        from .rendering_adjust import adjust_image
+        page = adjust_image(page, background["adjust"], dpi=ppm * 25.4)
     if background.get("blur_mm"):
         page = page.filter(ImageFilter.GaussianBlur(background["blur_mm"] * ppm))
     return page

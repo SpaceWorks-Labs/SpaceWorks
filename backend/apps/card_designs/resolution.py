@@ -19,9 +19,18 @@ def _published(queryset):
     return row
 
 
-def resolve(makerspace_id, domain, *, plan_id=None, title_id=None, programme_id=None, event_id=None,
-            ticket_type_id=None, organization_ids=()):
-    """-> (document, design or None). Never None: falls back to the shipped template."""
+def resolve(makerspace_id, domain, **target):
+    """-> (document, design or None). Never None: falls back to the shipped template.
+
+    A ticket or pass is front only at RENDER time too (EVENT-DESIGNS, decision 1002): whatever back an older stored or
+    published ticket document carries is not drawn, so every output (download, email, preview) prints one page."""
+    from .layout_domains import front_only
+    document, design = _resolve(makerspace_id, domain, **target)
+    return front_only(document, domain), design
+
+
+def _resolve(makerspace_id, domain, *, plan_id=None, title_id=None, programme_id=None, event_id=None,
+             ticket_type_id=None, organization_ids=()):
     # An archived override (decision 219(h)) no longer reaches holders: they fall through.
     # E-B1: role variants are reached only through resolution_roles.resolve_event_card.
     rows = CardDesign.objects.filter(makerspace_id=makerspace_id, domain=domain, archived_at__isnull=True,
@@ -74,8 +83,8 @@ def get_or_create(makerspace, domain, *, actor=None, template=None, theme="light
         existing = unarchive(actor, existing)
     if existing is not None:
         return existing, False
-    from .default_templates import build
-    document = build(template, domain, theme) if template else default_document(domain)
+    from .default_templates import build, new_default_document
+    document = build(template, domain, theme) if template else new_default_document(domain)
     try:
         with transaction.atomic():
             row = CardDesign.objects.create(makerspace=makerspace, domain=domain, document=document,

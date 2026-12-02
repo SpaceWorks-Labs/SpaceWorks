@@ -47,9 +47,9 @@ def _title(b, text, ink, x=5, w=52, y=4):
 def aurora(domain, theme):
     bg, ink, label, a1, a2 = PALETTES["aurora"][theme]
     on = ON_ACCENT["aurora"]
-    b = Builder("aurora").band("Aurora top", 0, 0, W, 10, a1).band("Aurora ribbon", 0, 10, W, 1.6, a2)
-    b.band("Aurora tail", 0, 11.6, 12, 0.9, "#FF7447")  # the short Workshop Orange tail under the ribbon
-    _title(b, "{{space}}", on, y=3.2, w=70)
+    b = Builder("aurora").band("Aurora panel", 3, 3, W - 6, 9, a1, 2.5).band("Aurora ribbon", 3, 13.2, 44, 1.4, a2, 0.7)
+    b.band("Aurora tail", 48.5, 13.2, 12, 1.4, "#FF7447", 0.7)  # the short Workshop Orange tail beside the ribbon
+    _title(b, "{{space}}", on, x=7, y=5.4, w=70)
     b.photo(5, 15, 18, 22).field("Name", "name", 26, 15, 32, 7.6, size=11, weight=700, colour=ink)
     _info(b, 26, 32, ink, label, y=24).qr(_code(domain), 63.3, 17, 19)
     return b.layers, bg
@@ -57,7 +57,7 @@ def aurora(domain, theme):
 
 def kasavu(domain, theme):
     bg, ink, label, gold, _two = PALETTES["kasavu"][theme]
-    b = Builder("kasavu").band("Gold top", 0, 0, W, 3, gold).band("Gold bottom", 0, H - 3, W, 3, gold)
+    b = Builder("kasavu").band("Gold top", W / 2 - 15, 2.2, 30, 1.2, gold, 0.6).band("Gold bottom", W / 2 - 15, H - 3.4, 30, 1.2, gold, 0.6)
     shape(b, "Frame", "rect", 3, 5, W - 6, H - 10, stroke=gold, mm=0.5)
     _title(b, "{{space}}", label, x=7, w=50, y=8).photo(7, 15, 17, 21, shape="square")
     b.field("Name", "name", 27, 15, 31, 7.6, size=11, weight=700, colour=ink)
@@ -70,8 +70,8 @@ def ribbon(domain, theme):
     bg, ink, label, red, soft = PALETTES["ribbon"][theme]
     b = Builder("ribbon").text("Space name", "{{space}}", 5, 4, 55, 4, size=7, weight=700, colour=label, upper=True,
                                tracking=0.6)
-    b.band("Ribbon", 0, 12, W, 11, red).field("Name", "name", 5, 13.4, 55, 8, size=13, weight=700, colour="#FFFFFF")
-    b.band("Ribbon tail", 0, 23, 9, 3, soft)
+    b.band("Ribbon", 3, 12, W - 6, 11, red, 2.5).field("Name", "name", 6, 13.4, 55, 8, size=13, weight=700, colour="#FFFFFF")
+    b.band("Ribbon tail", 3, 23.4, 9, 2.4, soft, 1)
     b.label_value("Number", "number", 5, 29, 26, label_colour=label, value_colour=ink, value_height=3.2)
     b.label_value("Valid until", "valid_until", 33, 29, 27, label_colour=label, value_colour=ink, value_height=3.2)
     b.label_value("Plan", "plan", 5, 40, 55, label_colour=label, value_colour=ink, value_height=3.2)
@@ -107,14 +107,14 @@ def midnight(domain, theme):
 
 def sunrise(domain, theme):
     bg, ink, label, orange, gold = PALETTES["sunrise"][theme]
-    b = Builder("sunrise").band("Horizon", 0, 40, W, 14, orange)
+    b = Builder("sunrise").band("Horizon", 3, 40, W - 6, 10.98, orange, 2.5)
     shape(b, "Sun", "ellipse", 56, 31, 14, 14, fill=gold)
     shape(b, "Small sun", "ellipse", 72, 36, 8, 8, fill=gold)
     _title(b, "{{space}}", label, x=5, w=52, y=4)
     b.photo(5, 10, 17, 21).field("Name", "name", 26, 9, 32, 7.6, size=11, weight=700, colour=ink)
     b.label_value("Number", "number", 26, 18, 30, label_colour=label, value_colour=ink, value_height=3.2)
     b.label_value("Valid until", "valid_until", 26, 26, 30, label_colour=label, value_colour=ink, value_height=3.2)
-    b.text("Footer", "{{plan}}", 5, 44, 52, 4, size=8, weight=700, colour=ON_ACCENT["sunrise"])
+    b.text("Footer", "{{plan}}", 6, 43.8, 50, 4, size=8, weight=700, colour=ON_ACCENT["sunrise"])
     b.qr(_code(domain), 63.3, 4, 19)
     return b.layers, bg
 
@@ -123,8 +123,8 @@ def standard_portrait(domain, theme):
     """The standard portrait CR80 (53.98 x 85.6 mm): band, photo, details and the desk QR at the foot."""
     bg, ink, label, teal, _lime = PALETTES["standard_portrait"][theme]
     pw = H
-    b = Builder("standard-portrait").band("Header band", 0, 0, pw, 13, teal)
-    b.text("Space name", "{{space}}", 4, 4, pw - 8, 5, size=8, weight=700, colour="#FFF4E8", upper=True, tracking=0.5,
+    b = Builder("standard-portrait").band("Header panel", 3, 3, pw - 6, 11, teal, 2.5)
+    b.text("Space name", "{{space}}", 5, 5.8, pw - 10, 5, size=8, weight=700, colour="#FFF4E8", upper=True, tracking=0.5,
            align="center")
     b.photo((pw - 20) / 2, 17, 20, 24).field("Name", "name", 4, 44, pw - 8, 8, size=12, weight=700, colour=ink,
                                              align="center")

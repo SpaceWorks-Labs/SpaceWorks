@@ -6,6 +6,8 @@ routes keep the space prefix.
 """
 from django.urls import path
 
+from apps.makerspaces.member_card_photo_review_views import MemberCardPhotoReviewView
+
 from apps.makerspaces.member_card_admin_views_l3 import (
     MemberCardDownloadView, MemberCardEmailView, MemberCardPhotoRequestView, MemberCardPresenceView,
     MemberCardSettingsView,
@@ -47,6 +49,7 @@ from .views_image_adapter import (PlatformImageAdapterTestView, PlatformImageAda
 from .views_photo_batch import (PhotoBatchApplyView, PhotoBatchCreateView, PhotoBatchFilesView, PhotoBatchItemView,
                                 PhotoBatchView)
 from .wallet.views_guest import GuestPassScanView
+from . import urls_studio
 
 _SPACE = "makerspaces/<int:makerspace_id>"
 _ORG = "organizations/<int:organization_id>"
@@ -78,6 +81,8 @@ urlpatterns = [
     path("member-cards/<int:pk>/download", MemberCardDownloadView.as_view(), name="admin-member-card-download"),
     path("member-cards/<int:pk>/email", MemberCardEmailView.as_view(), name="admin-member-card-email"),
     path("member-cards/<int:pk>/photo", MemberCardStaffPhotoView.as_view(), name="admin-member-card-photo"),
+    path("member-cards/<int:pk>/photo-review", MemberCardPhotoReviewView.as_view(),
+         name="admin-member-card-photo-review"),
     # Decision 314(c): the background-eraser adapter (provider settings, cut-outs) and the bulk photo upload.
     path("member-cards/<int:pk>/photo-cutout", MemberCardCutoutView.as_view(), name="admin-member-card-photo-cutout"),
     path("staff-cards/<int:pk>/photo-cutout", StaffCardCutoutView.as_view(), name="admin-staff-card-photo-cutout"),
@@ -162,3 +167,5 @@ urlpatterns = [
     path("card-jobs/<int:pk>/cancel", CardJobCancelView.as_view(), name="admin-card-job-cancel"),
     path("card-jobs/<int:pk>/result", CardJobResultView.as_view(), name="admin-card-job-result"),
 ]
+
+urlpatterns += urls_studio.urlpatterns  # Card Studio Canva lanes (L1 preview, L4 brand kit)

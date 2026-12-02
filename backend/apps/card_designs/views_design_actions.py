@@ -138,7 +138,8 @@ class CardDesignPreviewView(APIView):
         data = CardPreviewSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = data.validated_data
-        document = designs.validated(space.pk, values["document"], check_contrast=False)
+        from .layout_domains import front_only  # EVENT-DESIGNS: a ticket proof has no back, as a save would store it
+        document = front_only(designs.validated(space.pk, values["document"], check_contrast=False), design.domain)
         if values.get("holder_id"):
             from . import holder_samples
             kind, card = holder_samples.holder(request.user, design, values["holder_id"])

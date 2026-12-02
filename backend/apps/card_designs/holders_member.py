@@ -5,16 +5,26 @@ otherwise valid while a term is current (grace counts as valid, Q4) and expired 
 the last term has ended. A membership that has never had a term is open-ended and
 valid. A lapse never revokes (X26): verify derives Expired live from the terms.
 """
+from datetime import datetime
+
 from django.utils import timezone
 from django.utils.text import slugify
+
+from apps.makerspaces.local_time import to_local
 
 from .holders import HolderKind, register as register_kind
 
 
-def fmt_date(value, *, month_only=False):
+def fmt_date(value, *, month_only=False, makerspace=None):
+    """A printed card date. An instant prints as the SPACE's own calendar day when `makerspace` is given
+    (a card issued at 23:30 local is that evening's card, not the next UTC day's); a value without one is
+    already a local wall time or a plain date, which `.date()` reads without converting."""
     if not value:
         return ""
-    value = value.date() if hasattr(value, "date") and callable(value.date) else value
+    if makerspace is not None and isinstance(value, datetime):
+        value = to_local(makerspace, value).date()
+    else:
+        value = value.date() if hasattr(value, "date") and callable(value.date) else value
     return value.strftime("%b %Y") if month_only else f"{value.day} {value:%b %Y}"
 
 
@@ -68,7 +78,7 @@ def snapshot(card):
     from apps.makerspaces.membership_titles import primary_title
     membership = card.membership
     space = card.makerspace
-    values = {"space": _space_name(space), "issued_on": fmt_date(card.issued_at)}
+    values = {"space": _space_name(space), "issued_on": fmt_date(card.issued_at, makerspace=space)}
     organisation = owner_organization(space)
     values["organisation"] = organisation.name if organisation else ""
     if membership is None:
@@ -79,8 +89,8 @@ def snapshot(card):
         display_number(membership) if membership.member_number else str(card.card_number))
     state, term = term_state(membership)
     values["plan"] = term.plan.name if term else ""
-    values["valid_until"] = fmt_date(term.ends_at) if term else ("No end date" if state == "open" else "Expired")
-    values["member_since"] = fmt_date(membership.activated_at, month_only=True)
+    values["valid_until"] = fmt_date(term.ends_at, makerspace=space) if term else ("No end date" if state == "open" else "Expired")
+    values["member_since"] = fmt_date(membership.activated_at, month_only=True, makerspace=space)
     title = primary_title(membership)
     role = membership.assigned_role.name if membership.assigned_role_id else ""
     values["title"] = title.name if title else ""

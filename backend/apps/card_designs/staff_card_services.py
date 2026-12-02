@@ -138,7 +138,10 @@ def revoke(actor, card, *, reason="revoked"):
     return revoke_locked(actor, card, reason=reason)
 
 
+@transaction.atomic
 def record_print(actor, card):
+    # Reload under the row lock: two concurrent prints each add one, and each audit row carries its own count.
+    card = StaffCard.objects.select_for_update().get(pk=card.pk)
     card.print_count += 1
     card.last_printed_at = timezone.now()
     card.save(update_fields=["print_count", "last_printed_at", "updated_at"])

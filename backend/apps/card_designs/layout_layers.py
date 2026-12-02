@@ -7,6 +7,7 @@ from rest_framework.exceptions import ValidationError
 
 from . import stocks
 from .contrast import HEX
+from . import layout_canva as canva
 from . import layout_certificate as certificate
 from . import layout_studio as studio
 from . import studio_icons
@@ -20,25 +21,28 @@ COMMON = {"id", "kind", "name", "x_mm", "y_mm", "w_mm", "h_mm", "rotation", "opa
 TEXT = {"text", "field", "font_family", "font_weight", "font_size_pt", "align", "valign", "colour",
         "uppercase", "tracking_pt", "line_height", "shrink_to_fit",
         # Card Studio (decision 314): rich text, effects, translations.
-        "spans", "stroke", "shadow", "highlight", "underline", "translations", "decorative"}
+        "spans", "stroke", "shadow", "highlight", "underline", "translations", "decorative",
+        # Canva-class text (CARD-STUDIO-CANVA 2.0): case, curved line, hollow letters.
+        *canva.TEXT_KEYS}
 FRAME = {"zoom", "focal_x_pct", "focal_y_pct", "flip_x", "flip_y", "radius_mm", "outline", "shadow"}
 EXTRA = {
     "text": TEXT, "data_field": TEXT,
-    "image": {"asset_id", "fit", "mask"} | FRAME,
-    "logo": {"source", "tile"},
-    "photo": {"shape", "filter", "duotone_dark", "duotone_light", "variant"} | FRAME,
+    "image": {"asset_id", "fit", "mask"} | FRAME | canva.IMAGE_KEYS | canva.IMAGE_ONLY_KEYS,
+    "logo": {"source", "tile", "alt"} | canva.FLIP_KEYS,
+    "photo": {"shape", "filter", "duotone_dark", "duotone_light", "variant"} | FRAME | canva.IMAGE_KEYS,
     "desk_qr": set(), "verify_qr": set(), "checkin_qr": set(),
     "barcode": {"source", "show_text", "symbology"},
-    "shape": {"shape", "fill", "stroke", "stroke_mm", "radius_mm", "fill_gradient", "flip_x", "flip_y", "shadow"},
-    "band": {"fill", "radius_mm", "shadow"},
+    "shape": {"shape", "fill", "stroke", "stroke_mm", "radius_mm", "fill_gradient", "flip_x", "flip_y", "shadow",
+              "pattern"} | canva.LINE_KEYS,
+    "band": {"fill", "radius_mm", "shadow", "pattern", "fill_gradient"} | canva.FLIP_KEYS,
     "perforation": {"colour", "orientation"},
-    "icon": studio_icons.ICON_KEYS,  # decision 344(b): a key into the vendored icon library, never path data
+    "icon": studio_icons.ICON_KEYS | {"alt"},  # decision 344(b): a key into the vendored icon library, never path data
     **certificate.EXTRA,  # certificate documents only (decision 315)
 }
 LOGO_SOURCES = ("space", "organisation", "event", "symbol", *(f"sponsor_{n}" for n in range(1, 7)))
 PHOTO_FILTERS = ("none", "grey", "duotone")
 PHOTO_VARIANTS = ("original", "cutout", "auto")  # auto = the holder's own use-cut-out choice
-SHAPES = ("rect", "rounded", "circle", "ellipse", "arch", "line", *POLYGON_SHAPES)
+SHAPES = ("rect", "rounded", "circle", "ellipse", "arch", "line", *POLYGON_SHAPES, *canva.NEW_SHAPES)
 BARCODE_SOURCES = ("number", "desk")
 # Code128 at a 0.19 mm module: the 32-character desk code needs ~75 mm, a short number ~30 mm.
 BARCODE_MIN_WIDTH_MM = {"number": 30.0, "desk": 75.0}
@@ -186,6 +190,7 @@ def normalize_layer(value, width, height, stock, document_kind="card"):
         if kind == "text" and value.get("spans") is not None:
             row["spans"] = clean
         studio.text_extras(value, row)
+        canva.text_keys(value, row)
         if value.get("decorative"):  # background lettering: exempt from the 4.5:1 text check, never read aloud
             row["decorative"] = studio.flag(value["decorative"], "decorative")
     elif kind == "image":
@@ -194,6 +199,7 @@ def normalize_layer(value, width, height, stock, document_kind="card"):
         if row["fit"] not in studio.FITS:
             raise ValidationError({"layers": gettext("Images cover, contain or stretch their box.")})
         studio.frame(value, row)
+        canva.image_keys(value, row, filters=True)
     elif kind == "logo":
         row["source"] = value.get("source", "space")
         row["tile"] = _bool(value, "tile")
@@ -201,6 +207,8 @@ def normalize_layer(value, width, height, stock, document_kind="card"):
             raise ValidationError({"layers": gettext("Logos come from the space, organisation, event or symbol.")})
         if document_kind == "certificate" and row["source"] != "symbol":
             raise ValidationError({"layers": gettext("On a certificate, upload a logo as an image layer; only the Space Works symbol is a logo slot.")})
+        canva.alt(value, row)
+        canva.flips(value, row)
     elif kind == "photo":
         row["shape"] = value.get("shape", "rounded")
         if row["shape"] not in ("circle", "rounded", "square", "arch"):
@@ -211,6 +219,7 @@ def normalize_layer(value, width, height, stock, document_kind="card"):
         if value.get("variant", "original") != "original":
             row["variant"] = value["variant"]
         studio.frame(value, row, allow_mask=False)
+        canva.image_keys(value, row, filters=False)
     elif kind in QR_KINDS:
         minimum = stocks.qr_minimum_mm(stock)
         if min(row["w_mm"], row["h_mm"]) < minimum - 0.01 or row["opacity"] != 100 or row["rotation"] % 90:
@@ -234,10 +243,12 @@ def normalize_layer(value, width, height, stock, document_kind="card"):
             row["stroke_mm"] = _number(value.get("stroke_mm", 0.3), 0, 5, "stroke_mm")
         if value.get("shadow") is not None:
             row["shadow"] = studio.shadow(value["shadow"])
+        canva.shape_keys(kind, value, row)
         if row["fill"] is None and row.get("stroke") is None and "fill_gradient" not in row:
             raise ValidationError({"layers": gettext("A shape needs a fill or an outline.")})
     elif kind == "icon":
         studio_icons.normalize(value, row, _hex, studio.flag)
+        canva.alt(value, row)
     elif kind in certificate.CERTIFICATE_KINDS:
         certificate.normalize(kind, value, row, _text)
     elif kind == "perforation":

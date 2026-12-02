@@ -65,7 +65,8 @@ def draw_background_image(canvas, background, data, width, height):
     if not data:
         return
     plain = (background.get("fit", "cover") in ("cover", "contain") and not background.get("zoom")
-             and "focal_x_pct" not in background and "focal_y_pct" not in background and not background.get("blur_mm"))
+             and "focal_x_pct" not in background and "focal_y_pct" not in background and not background.get("blur_mm")
+             and not background.get("adjust"))
     if plain:
         draw_image(canvas, data, 0, 0, width, height, fit=background.get("fit", "cover"))
         return

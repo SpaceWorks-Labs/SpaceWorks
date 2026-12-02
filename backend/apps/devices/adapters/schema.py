@@ -2,7 +2,7 @@
 
 Supported keywords: type (object, array, string, integer, number, boolean, null or a list),
 properties, required, additionalProperties (bool), items, enum, minimum, maximum, minLength,
-maxLength, maxItems, minItems, format "uuid". The same dicts are exported as the published
+maxLength, maxItems, minItems, maxProperties, format "uuid". The same dicts are exported as the published
 ``docs/device-adapters/schemas/*.json`` files, so the docs and the runtime cannot drift.
 """
 import re
@@ -52,6 +52,8 @@ def errors(schema, value, path="$"):
                 out += errors(schema["items"], item, f"{path}[{index}]")
     elif isinstance(value, dict):
         props = schema.get("properties", {})
+        if len(value) > schema.get("maxProperties", 10 ** 6):
+            out.append(f"{path}: too many fields")
         for key in schema.get("required", ()):
             if key not in value:
                 out.append(f"{path}.{key}: required")

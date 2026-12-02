@@ -12,7 +12,7 @@ from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
 from apps.audit import services as audit
-from apps.devices.adapter_access import ACCESS_SWITCH, authorize_staff
+from apps.devices.adapter_access import ACCESS_SWITCH, authorize_staff, require_adapters
 from apps.devices.models import AdapterCredential
 from apps.devices.services_adapter_core import AdapterError, credential_digest
 from apps.devices.services_locks import lock_tenant
@@ -62,6 +62,10 @@ def set_credential(actor, makerspace_id, user_id, kind, secret, label=""):
 
 def disable_credential(actor, credential_id):
     from apps.accounts import rbac
+    from apps.admin_api.permissions import gate_local_action
+    # 593(1)/744: staff standing without manage_devices is 403 after the adapter gate; others keep the 404.
+    gate_local_action(actor, rbac.Action.MANAGE_DEVICES, AdapterCredential.objects.all(), pk=credential_id,
+                      before=lambda space_id: require_adapters(space_id, ACCESS_SWITCH))
     row = rbac.scope_by_action(actor, rbac.Action.MANAGE_DEVICES, AdapterCredential.objects.all()).filter(
         pk=credential_id).first()
     if row is None:
@@ -80,5 +84,5 @@ def disable_credential(actor, credential_id):
 
 def list_credentials(actor, makerspace_id, user_id=None):
     authorize_staff(actor, makerspace_id, child=ACCESS_SWITCH)
-    rows = AdapterCredential.objects.filter(makerspace_id=makerspace_id).order_by("-created_at")
+    rows = AdapterCredential.objects.filter(makerspace_id=makerspace_id).select_related("user").order_by("-created_at")
     return rows.filter(user_id=user_id) if user_id else rows[:200]

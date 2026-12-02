@@ -6,7 +6,7 @@ from unittest.mock import Mock
 import pytest
 from django.db import close_old_connections, connection, connections
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from apps.evidence.storage import StorageUnavailable
 from apps.machines.models import MachineDocument
 from apps.makerspaces import storage_reservations as reservations

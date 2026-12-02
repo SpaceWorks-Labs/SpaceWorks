@@ -1,5 +1,5 @@
 from tests.account_split.sweep_g2_helpers import service_manager
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from datetime import timedelta
 from threading import Barrier
 
@@ -86,11 +86,14 @@ def test_space_workflows_allow_only_contract_fields_and_audit():
             services.update_space(updated, actor=actor, **{field: value})
     deactivated = services.deactivate_space(updated, actor=actor)
     assert deactivated.is_active is False
-    assert list(AuditLog.objects.values_list('action', flat=True)) == [
+    # The superuser fixture itself audits account.platform_authority_granted; only the
+    # space workflow's own entries are under test.
+    space_audits = AuditLog.objects.exclude(action='account.platform_authority_granted')
+    assert list(space_audits.values_list('action', flat=True)) == [
         'booking.space_deactivated', 'booking.space_updated',
         'booking.space_created',
     ]
-    assert set(AuditLog.objects.values_list('target_type', flat=True)) == {
+    assert set(space_audits.values_list('target_type', flat=True)) == {
         'bookings.bookablespace'
     }
 
@@ -118,16 +121,19 @@ def test_public_booker_names_require_public_availability_in_service():
 def test_inactive_space_is_terminal_and_preserves_bookings():
     space, actor = make_space(), make_actor()
     existing = book(space)
+    # Decision 1124: a space with upcoming bookings cannot be deactivated, so this booking has already ended.
+    ended = timezone.now() - timedelta(days=2)
+    Booking.objects.filter(pk=existing.pk).update(starts_at=ended, ends_at=ended + timedelta(hours=1))
     services.deactivate_space(space, actor=actor)
     before = AuditLog.objects.count()
-    for operation in (
-        lambda: services.update_space(space, actor=actor, name='No'),
-        lambda: services.deactivate_space(space, actor=actor),
-        lambda: book(space),
+    for operation, code in (
+        (lambda: services.update_space(space, actor=actor, name='No'), 'space_inactive'),
+        (lambda: services.deactivate_space(space, actor=actor), 'space_already_inactive'),
+        (lambda: book(space), 'space_inactive'),
     ):
         with pytest.raises(BookingInvalidTransition) as caught:
             operation()
-        assert_error(caught.value, 'invalid_transition')
+        assert_error(caught.value, code)
     existing.refresh_from_db()
     assert existing.status == Booking.Status.CONFIRMED
     assert AuditLog.objects.count() == before
@@ -284,7 +290,7 @@ def test_lifecycle_transitions_audit_and_terminal_states_are_exact_conflicts():
         for operation in (services.cancel_booking, services.complete_booking, services.mark_no_show):
             with pytest.raises(BookingInvalidTransition) as caught:
                 operation(row, actor=actor)
-            assert_error(caught.value, 'invalid_transition')
+            assert_error(caught.value, 'booking_status_conflict')
     assert AuditLog.objects.count() == before
 
 

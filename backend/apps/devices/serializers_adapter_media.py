@@ -3,6 +3,7 @@ from rest_framework import serializers
 
 from apps.devices.serializers_identity import StrictSerializer
 from apps.devices.models import AdapterArtifact, AdapterConfigVersion, AdapterEvent
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class ArtifactSerializer(serializers.ModelSerializer):
@@ -41,7 +42,7 @@ class ConfigVersionSerializer(serializers.ModelSerializer):
 
 
 class ConfigPushSerializer(StrictSerializer):
-    config = serializers.DictField()
+    config = serializers.DictField(child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(500)])
 
 
 class TalkSerializer(StrictSerializer):

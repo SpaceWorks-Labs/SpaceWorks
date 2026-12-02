@@ -105,7 +105,7 @@ def test_pending_booking_approve_reject_endpoints_are_scoped_and_typed():
         format='json',
     )
     assert repeated.status_code == 409
-    assert repeated.data['code'] == 'invalid_transition'
+    assert repeated.data['code'] == 'booking_status_conflict'
     rejected.refresh_from_db()
     assert rejected.status == Booking.Status.REJECTED
     assert rejected.decision_reason == 'Resource unavailable'

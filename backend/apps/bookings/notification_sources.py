@@ -79,6 +79,8 @@ def broadcast_eligible(envelope):
 
 
 def register_notification_sources():
+    from .notification_outcomes import register as register_outcomes
+    register_outcomes()
     from .notification_guest_mail import register_guest_mailbox
     register_guest_mailbox()
     from .notifications import GRANT_SOURCE, LIFECYCLE_SOURCE

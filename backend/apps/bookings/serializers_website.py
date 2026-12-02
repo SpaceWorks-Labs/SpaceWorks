@@ -52,7 +52,7 @@ class BookingWebsiteReleaseInput(StrictInput):
 
 
 class BookingWebsiteAssetInput(StrictInput):
-    file = serializers.FileField()
+    file = serializers.FileField(max_length=255)
     alt_text = serializers.CharField(max_length=200)
     replace_id = serializers.IntegerField(min_value=1, required=False)
 

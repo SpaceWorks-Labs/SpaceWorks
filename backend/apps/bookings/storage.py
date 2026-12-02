@@ -6,6 +6,7 @@ import time
 import logging
 
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 
 from apps.bookings.models import BookableSpace
@@ -70,8 +71,8 @@ def delete_object(object_key):
         delete_all_versions(
             _client(), bucket=settings.PUBLIC_IMAGE_BUCKET, key=object_key
         )
-    except (BotoCoreError, ClientError):
-        logger.exception('Failed to delete space image object %s.', object_key)
+    except (BotoCoreError, ClientError, ResponseParserError):
+        logger.warning("booking_image_delete_failed", extra={"error_code": "storage_unavailable"})
         return False
     return True
 

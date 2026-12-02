@@ -16,6 +16,8 @@ class MachineDowntime(models.Model):
     class Kind(models.TextChoices):
         MAINTENANCE = "maintenance", "Maintenance"
         OFFLINE = "offline", "Offline"
+        # Lockout/tag-out (safety.tagout): a safety hold, released only by a signed-off audited call.
+        TAGOUT = "tagout", "Tagged out"
 
     makerspace = models.ForeignKey("makerspaces.Makerspace", on_delete=models.CASCADE, related_name="machine_downtimes")
     machine = models.ForeignKey("machines.Machine", on_delete=models.CASCADE, related_name="downtimes")

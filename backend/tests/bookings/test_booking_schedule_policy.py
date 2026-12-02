@@ -1,5 +1,5 @@
 from tests.bookings.staff_grant_helpers import service_manager
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone as dt_timezone
 from threading import Barrier
 

@@ -4,11 +4,13 @@ from decimal import Decimal
 
 from rest_framework import serializers
 
+from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.inventory.models import InventoryProduct
 
 from .consumable_profiles import EstimateBy, Kind, RECORDERS, Unit
 from .models import MachineConsumablePool
 from .models_consumable_profiles import MachineTypeConsumable, ServiceRequestConsumableUsage
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class ConsumableEntrySerializer(serializers.Serializer):
@@ -16,16 +18,19 @@ class ConsumableEntrySerializer(serializers.Serializer):
 
     key = serializers.RegexField(r"^[a-z][a-z0-9_]{0,49}$")
     quantity = serializers.DecimalField(max_digits=16, decimal_places=3, min_value=Decimal("0.001"))
-    attributes = serializers.DictField(child=serializers.CharField(max_length=100), required=False, default=dict)
+    attributes = serializers.DictField(child=serializers.CharField(max_length=100), required=False, default=dict,
+                                       validators=[MaxItemsValidator(50)])
 
 
 class ConsumableDefinitionSerializer(serializers.ModelSerializer):
     record_by = serializers.ListField(child=serializers.ChoiceField(choices=RECORDERS), min_length=1, max_length=3)
-    attributes = serializers.DictField(child=serializers.ListField(child=serializers.CharField(max_length=100)),
-                                       required=False)
-    consumable_pool = serializers.PrimaryKeyRelatedField(queryset=MachineConsumablePool.objects.all(),
+    attributes = serializers.DictField(child=serializers.ListField(child=serializers.CharField(max_length=100),
+                                                                   max_length=100),
+                                       required=False, validators=[MaxItemsValidator(50)])
+    # Missing and foreign ids both answer the canonical 404 (decision 733/1085; the foreign check is in `_stock`).
+    consumable_pool = ConcealedPrimaryKeyRelatedField(queryset=MachineConsumablePool.objects.all(),
                                                          required=False, allow_null=True)
-    product = serializers.PrimaryKeyRelatedField(queryset=InventoryProduct.objects.all(), required=False,
+    product = ConcealedPrimaryKeyRelatedField(queryset=InventoryProduct.objects.all(), required=False,
                                                  allow_null=True)
     consumable_pool_label = serializers.SerializerMethodField()
     product_name = serializers.SerializerMethodField()
@@ -99,7 +104,7 @@ class MachineTypeTemplateSerializer(serializers.Serializer):
     description = serializers.CharField(max_length=500, required=False, allow_blank=True, default="")
     category = serializers.CharField(max_length=50, required=False, allow_blank=True, default="")
     icon = serializers.CharField(max_length=50, required=False, allow_blank=True, default="")
-    spec = serializers.JSONField()
+    spec = serializers.JSONField(validators=[MaxItemsValidator(100)])
     is_builtin = serializers.BooleanField(read_only=True)
     customised = serializers.BooleanField(read_only=True)
     based_on = serializers.CharField(read_only=True)

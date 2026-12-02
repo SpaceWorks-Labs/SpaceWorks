@@ -170,7 +170,7 @@ def public(w):
     w.foreign_pair = (200, None)
     if name == "public-bookable-space-list":
         w.kwargs.pop("public_token")
-        w.check = lambda r: equals([(str(x["public_token"]), x["name"]) for x in r.data], [(str(w.room.public_token), w.room.name)])
+        w.check = lambda r: equals([(str(x["public_token"]), x["name"]) for x in r.data["results"]], [(str(w.room.public_token), w.room.name)])  # paginated list convention (pages of 24)
     elif name == "public-space-availability":
         w.body = window(w, moved=False)
         def occupied(r):

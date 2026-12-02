@@ -260,7 +260,7 @@ def test_audit_rollback_keeps_charge_and_absent_object_retry_releases_once(monke
 
 @pytest.mark.django_db(transaction=True)
 def test_two_stale_document_deletions_release_one_charge(monkeypatch, settings):
-    from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+    from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
     from threading import Barrier
     from django.db import close_old_connections, connection, connections
 

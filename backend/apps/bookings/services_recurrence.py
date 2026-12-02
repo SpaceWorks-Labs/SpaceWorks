@@ -25,6 +25,8 @@ def create_recurring_bookings(space, *, actor, starts_at, ends_at, count, interv
         # #183B: the route exists only for this switch, so off leaves no surface (404).
         from apps.makerspaces.guards import feature_off
         raise feature_off('bookings.recurring', gettext('Recurring bookings are disabled.'))
+    if not locked.is_active:  # 1190(4): refuse up front rather than 200 with every occurrence a conflict
+        raise BookingInvalidTransition(gettext('Inactive spaces cannot accept bookings.'), code='space_inactive')
     if type(count) is not int or not 2 <= count <= 52 or type(interval_weeks) is not int or not 1 <= interval_weeks <= 12:
         raise ValidationError({'count': gettext('Use 2–52 occurrences, spaced 1–12 weeks apart.')})
     if (count - 1) * interval_weeks > 52:

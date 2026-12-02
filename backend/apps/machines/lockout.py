@@ -14,7 +14,7 @@ unlock a day early near midnight.
 """
 
 from datetime import timedelta
-
+from django.utils.translation import gettext
 from rest_framework import status
 from rest_framework.exceptions import APIException
 
@@ -27,7 +27,7 @@ class MachineLockedOut(APIException):
     default_code = "machine_locked_out"
 
     def __init__(self, schedules):
-        super().__init__({"detail": "Overdue safety maintenance blocks this machine.",
+        super().__init__({"detail": gettext("Overdue safety maintenance blocks this machine."),
                           "code": "machine_locked_out", "schedule_ids": [row.pk for row in schedules]},
                          "machine_locked_out")
 
@@ -86,6 +86,8 @@ def blocking_schedules(machine, *, today=None):
 
 
 def require_not_locked_out(machine, *, today=None):
+    from .tagout import require_not_tagged_out
+    require_not_tagged_out(machine)  # safety.tagout: independent of the maintenance lockout switch
     schedules = blocking_schedules(machine, today=today)
     if schedules:
         raise MachineLockedOut(schedules)

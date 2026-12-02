@@ -23,6 +23,7 @@ from apps.makerspaces.guards import feature_off
 from apps.makerspaces.models import MakerspaceMembership
 from apps.payments.models import Payment
 from django.utils.translation import gettext
+from apps.core.input_bounds import MaxItemsValidator
 
 TAG = "Admin bookings"
 
@@ -44,7 +45,7 @@ class OrganizationBookingInputSerializer(serializers.Serializer):
     starts_at = serializers.DateTimeField()
     ends_at = serializers.DateTimeField()
     note = serializers.CharField(max_length=5000, allow_blank=True, required=False)
-    custom_answers = serializers.JSONField(required=False)
+    custom_answers = serializers.JSONField(required=False, validators=[MaxItemsValidator(200)])
 
 
 def _space(request, pk):

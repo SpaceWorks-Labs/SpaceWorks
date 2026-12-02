@@ -1,4 +1,5 @@
 """Staff-only QR resolve/arrival/correction, serialized with lifecycle services."""
+from django.utils.translation import gettext
 
 from uuid import UUID
 
@@ -55,7 +56,7 @@ def confirm_arrival(space, credential, *, actor):
         raise NotFound()
     now = timezone.now()
     if not arrival_eligible(booking, now=now):
-        raise BookingInvalidTransition("Arrival requires a confirmed booking from 30 minutes before start through end.")
+        raise BookingInvalidTransition(gettext("Arrival requires a confirmed booking from 30 minutes before start through end."), code="arrival_window_closed")
     if booking.arrived_at is not None:
         return booking
     booking.arrived_at = now
@@ -71,9 +72,11 @@ def reverse_arrival(booking, *, actor):
     locked.space = space
     require_arrival_access(actor, space)
     if locked.status not in ("confirmed", "completed") or locked.arrived_at is None:
-        raise BookingInvalidTransition("Only an active confirmed or completed arrival can be reversed.")
+        raise BookingInvalidTransition(gettext("Only an active confirmed or completed arrival can be reversed."), code="arrival_not_reversible")
     locked.arrived_at = None
     locked.save(update_fields=["arrived_at"])
     event = BookingCheckInEvent.objects.create(booking=locked, actor=actor, action="reversed")
     _audit(space, actor, "booking.arrival_reversed", event, {"booking_id": locked.pk})
+    from .notification_outcomes import notify
+    notify(locked, "arrival_reversed", event)
     return locked

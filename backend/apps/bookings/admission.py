@@ -26,10 +26,11 @@ def validate_admission(space, booking, *, now, actor, override_reason="", check_
 
     booking.space = space
     if not space.is_active:
-        raise BookingInvalidTransition("Inactive spaces cannot accept bookings.")
+        raise BookingInvalidTransition(gettext("Inactive spaces cannot accept bookings."), code="space_inactive")
     _refuse_machine_time_booking_off(space)
     _refuse_room_outage(space, booking)
     _refuse_machine_under_repair(space, booking)
+    _refuse_machine_tagged_out(space)
     if booking.member_id:
         # Reload account standing rather than trusting a caller's cached relation.
         booking.member = type(booking.member).objects.get(pk=booking.member_id)
@@ -90,9 +91,19 @@ def _refuse_machine_under_repair(space, booking):
         machine = Machine.objects.filter(pk=space.machine_id).only("id", "status", "is_active").first()  # current status, not a cached one
         if machine is not None and not machine.is_active:
             # Machines audit 0.12.0: a retired machine's time is not bookable.
-            raise BookingInvalidTransition("This machine is retired and cannot be booked.")
+            raise BookingInvalidTransition(gettext("This machine is retired and cannot be booked."), code="machine_retired")
         if machine is not None:
             refuse_if_under_repair(machine, booking.starts_at, booking.ends_at)
+
+
+def _refuse_machine_tagged_out(space):
+    """safety.tagout: a machine held out for safety takes no new booking until it is signed off."""
+    if space.machine_id:
+        from apps.machines.models import Machine
+        from apps.machines.tagout import require_not_tagged_out
+        machine = Machine.objects.select_related("makerspace").filter(pk=space.machine_id).first()
+        if machine is not None:
+            require_not_tagged_out(machine)
 
 
 def _require_machine_person(space, booking, now):

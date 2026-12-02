@@ -76,13 +76,20 @@ class PublicJobTypesView(APIView):
                                           many=True).data)
 
 
+UPLOAD_ERRORS = {
+    400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+    409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
+    503: OpenApiResponse(ErrorSerializer, description="Storage unavailable."),
+}
+
+
 class PublicJobUploadView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [MemberPrincipalRateThrottle]
     throttle_scope = "print_request_submit"
 
     @extend_schema(tags=["Public machine service"], summary="Stage a job file (checked against the type's formats)",
-                   request=JobUploadSerializer, responses={201: JobUploadResponseSerializer, **ERRORS})
+                   request=JobUploadSerializer, responses={201: JobUploadResponseSerializer, **ERRORS, **UPLOAD_ERRORS})
     def post(self, request, makerspace_slug):
         space = _space(makerspace_slug)
         payload = JobUploadSerializer(data=request.data)
@@ -91,7 +98,7 @@ class PublicJobUploadView(APIView):
         queue = job_intake.resolve_queue(space, data["queue_id"])
         job_intake.require_member_job_gate(space, request.user, queue.machine_type)
         upload, presigned, accepts = stage_job_file(queue, request.user, filename=data["filename"],
-                                                    content_type=data["content_type"], kind=data["kind"])
+                                                    content_type=data["content_type"], kind=data["kind"], **({"size": data.get("size")} if data.get("size") is not None else {}))
         return Response({"file_id": upload.pk, "upload": presigned, **accepts}, status=status.HTTP_201_CREATED)
 
 

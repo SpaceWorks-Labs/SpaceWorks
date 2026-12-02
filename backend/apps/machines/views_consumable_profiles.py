@@ -5,12 +5,12 @@ from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.audit.services import record
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.models import Makerspace
@@ -89,11 +89,13 @@ class TypeConsumableDetailView(APIView):
 def _manager_space(actor, makerspace_id, *, write=False):
     space = get_object_or_404(Makerspace, pk=makerspace_id)
     require_module(space, "machines")
-    if rbac.is_space_manager_identity(actor, space.pk):
-        return space
     if not write and rbac.can(actor, rbac.Action.MANAGE_MACHINES, space.pk):
         return space  # Machine Managers read the catalogue to re-apply a template to a type they manage
-    raise PermissionDenied() if write else NotFound()
+    if rbac.is_space_manager_identity(actor, space.pk):
+        return space
+    if write:
+        raise PermissionDenied()
+    deny_local(actor, space.pk)  # 593/733: staff standing without MANAGE_MACHINES is 403; a stranger keeps 404
 
 
 class TemplateListView(APIView):

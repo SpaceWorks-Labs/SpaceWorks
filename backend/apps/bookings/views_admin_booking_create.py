@@ -22,6 +22,7 @@ from apps.bookings.serializers_staff_booking import (
 from apps.bookings.views_admin_spaces import manageable_space
 from apps.hardware_requests.view_helpers import ERROR_401, ERROR_403, ERROR_404
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.models import MakerspaceMembership
 from apps.payments.models import Payment
 from apps.presence.guard import require_active_member
@@ -39,10 +40,12 @@ ERRORS = {
 def _members(actor, space):
     from .booking_authority import require
     require(actor, space, "manage_reservations")
-    return MakerspaceMembership.objects.select_related("user").filter(
+    rows = MakerspaceMembership.objects.select_related("user").filter(
         person_q("user__"), makerspace_id=space.makerspace_id, status="active", user__is_active=True,
         user__access_status=User.AccessStatus.ACTIVE, user__is_tenant_dump_stub=False,
     )
+    # Decision 963: booking on behalf is limited to the members inside a unit/grouping-limited staff member's scope.
+    return narrow_memberships(rows, actor, space.makerspace_id, rbac.Action.MANAGE_BOOKINGS)
 
 
 class StaffBookingCreateMixin:

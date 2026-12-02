@@ -98,7 +98,7 @@ def test_public_projection_and_event_venue(fake_storage):
     _attach(client_for(manager), space, "hall")
     public = APIClient().get(reverse("public-bookable-space-list", kwargs={"makerspace_slug": tenant.slug}))
     assert public.status_code == 200
-    photos = public.json()[0]["photos"]
+    photos = public.json()["results"][0]["photos"]  # paginated list convention
     assert len(photos) == 1 and set(photos[0]) == {"id", "url", "caption"}
     start = timezone.now() + timedelta(days=3)
     event = Event.objects.create(makerspace=tenant, title="Bootcamp", starts_at=start, ends_at=start + timedelta(hours=2),

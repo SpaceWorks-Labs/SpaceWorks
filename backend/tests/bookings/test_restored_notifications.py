@@ -82,6 +82,9 @@ def restored_logs(tenant):
     return EmailLog.objects.filter(makerspace=tenant, stream="bookings", event="restored").order_by("id")
 
 
+# Decision 613: canonical email is never sent inside an open transaction, so a test that
+# reaches the transport runs outside pytest's wrapping atomic block.
+@pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("status", ["pending", "confirmed"])
 def test_real_cancel_undo_dispatches_registered_private_safe_templates(
     monkeypatch, django_capture_on_commit_callbacks, status,
@@ -123,6 +126,7 @@ def test_real_cancel_undo_dispatches_registered_private_safe_templates(
         assert forbidden not in rendered
 
 
+@pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("gate", ["requester_toggle", "resource_toggle", "matrix", "email_module", "suppression", "personal", "staff_opt_out"])
 def test_restored_notifications_preserve_dispatch_gates(
     monkeypatch, django_capture_on_commit_callbacks, gate,
@@ -210,6 +214,7 @@ def enable_inbox(tenant):
     tenant.save(update_fields=["enabled_features"])
 
 
+@pytest.mark.django_db(transaction=True)
 def test_restored_email_uses_current_account_address_after_commit(monkeypatch, django_capture_on_commit_callbacks):
     tenant, actor, member, resource, booking, send, message = cancelled(monkeypatch)
     old_email = booking.email

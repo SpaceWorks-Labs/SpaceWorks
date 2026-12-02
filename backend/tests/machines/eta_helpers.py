@@ -2,7 +2,7 @@
 
 import threading
 import time
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone as dt_timezone
 from types import SimpleNamespace
 from uuid import uuid4

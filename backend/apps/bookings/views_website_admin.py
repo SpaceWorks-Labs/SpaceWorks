@@ -107,7 +107,7 @@ class BookingWebsiteAssetDetailView(StaffWebsiteBase):
                                   page__space=space, pk=asset_id)
         return image_response(asset)
 
-    @extend_schema(tags=["Booking website"], responses={204: None, **ERRORS})
+    @extend_schema(request=None, tags=["Booking website"], responses={204: None, **ERRORS})
     def delete(self, request, pk, asset_id):
         delete_asset(target_for(request, pk, "edit_details"), asset_id, actor=request.user)
         return Response(status=204)

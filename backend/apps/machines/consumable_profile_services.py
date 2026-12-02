@@ -31,14 +31,17 @@ def _drf(exc):
 
 def space_and_type(actor, makerspace_id, type_id, *, write=False):
     """The space and a type usable there (global or its own); 404 outside the actor's reach."""
+    from apps.admin_api.permissions import deny_local
     from .access import can_create_machine, can_see_machines
     space = get_object_or_404(Makerspace, pk=makerspace_id)
     require_module(space, "machines")
     owned = rbac.scope_verified_tenant(MachineType.objects.all(), space) | MachineType.objects.filter(
         makerspace__isnull=True)
     machine_type = owned.filter(pk=type_id).first()
-    if machine_type is None or not can_see_machines(actor, space.pk):
+    if machine_type is None:
         raise NotFound()
+    if not can_see_machines(actor, space.pk):
+        deny_local(actor, space.pk)  # 593/733: staff standing without machine authority is 403; a stranger keeps 404
     if not can_create_machine(actor, space.pk, machine_type):
         if write:
             raise PermissionDenied(gettext("Machine type is outside your management scope."))
@@ -54,9 +57,9 @@ def profile(space, machine_type, *, active_only=False):
 def _stock(space, data):
     pool, product = data.get("consumable_pool"), data.get("product")
     if pool is not None and pool.makerspace_id != space.pk:
-        raise ValidationError({"consumable_pool": gettext("That stock pool is not in this makerspace.")})
+        raise NotFound()  # 733/1085: a foreign id answers exactly as a missing one
     if product is not None and product.makerspace_id != space.pk:
-        raise ValidationError({"product": gettext("That inventory item is not in this makerspace.")})
+        raise NotFound()
     if pool is not None and product is not None:
         raise ValidationError({"consumable_pool": gettext("Link a stock pool or an inventory item, not both.")})
     try:
@@ -93,6 +96,7 @@ def create(actor, space, machine_type, data, *, template_key=""):
 
 @transaction.atomic
 def update(actor, row, data):
+    row = MachineTypeConsumable.objects.select_for_update().get(pk=row.pk)  # fix839: lock + fresh read
     merged = {key: getattr(row, key) for key in ("key", *EDITABLE)}
     merged.update({key: value for key, value in data.items() if key in EDITABLE})
     if "unit" in data and data["unit"] != row.unit and row.usage.exists():
@@ -101,7 +105,7 @@ def update(actor, row, data):
     changed = sorted(key for key in EDITABLE if key in data and getattr(row, key) != merged[key])
     for key in changed:
         setattr(row, key, merged[key])
-    row.save()
+    row.save(update_fields=[*changed, "updated_at"])
     audit.record(actor, "machine_type_consumable.updated", makerspace=row.makerspace, target=row.machine_type,
                  meta={"key": row.key, "fields": changed})
     return row

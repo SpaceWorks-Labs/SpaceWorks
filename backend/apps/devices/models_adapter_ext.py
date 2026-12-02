@@ -78,6 +78,7 @@ class AdapterAccessLog(models.Model):
     # Decision 321: a decision the adapter made OFFLINE from its signed cache, reconciled on reconnect.
     offline = models.BooleanField(default=False)
     operation_id = models.UUIDField(null=True, blank=True)
+    intent_sha256 = models.CharField(max_length=64, blank=True, default="", editable=False)
     created_at = models.DateTimeField(default=timezone.now)
 
     class Meta:

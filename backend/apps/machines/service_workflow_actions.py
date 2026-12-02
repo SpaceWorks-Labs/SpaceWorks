@@ -235,10 +235,9 @@ def create_reprint(service_request, actor):
     """Create an accepted child request that retains the original attachment root."""
     with transaction.atomic():
         _assert_request_write_allowed(service_request)
-        from apps.makerspaces.models import Makerspace
         from apps.tenant_migration.gate_runtime import assert_write_allowed
         assert_write_allowed(service_request.makerspace_id)
-        Makerspace.objects.select_for_update().get(pk=service_request.makerspace_id)
+        _require_module(service_request.makerspace_id, locked=True)
         original = _locked_request(service_request)
         lock_obligation_owner(original.member if original.member_id else original.requester)
         if original.status not in {MachineServiceRequest.Status.FAILED, MachineServiceRequest.Status.COMPLETED, MachineServiceRequest.Status.COLLECTED}:

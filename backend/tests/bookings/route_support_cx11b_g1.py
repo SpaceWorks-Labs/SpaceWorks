@@ -115,8 +115,16 @@ def success(w):
     response = send(w, w.client)
     assert response_pair(response) == (w.route.status, None), (w.route.id, getattr(response, "data", None))
     w.check(response)
-    assert list(AuditLog.objects.exclude(pk__in=before).order_by("pk").values_list("action", flat=True)) == list(w.route.audit)
+    assert recorded_actions(before, w.route.audit) == list(w.route.audit)
     return response
+
+
+def recorded_actions(before, expected):
+    """Audit actions since ``before``; a notification outbox intent (decision 605(c)) is an additive side effect."""
+    actions = list(AuditLog.objects.exclude(pk__in=before).order_by("pk").values_list("action", flat=True))
+    if "notification.intent_created" in expected:
+        return actions
+    return [action for action in actions if action != "notification.intent_created"]
 
 
 def refusal(w, key):

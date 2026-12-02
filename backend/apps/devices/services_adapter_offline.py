@@ -14,12 +14,14 @@ Rules (decision 321f):
 - offline decisions are reported on reconnect and become append-only ``AdapterAccessLog`` rows (``offline=True``).
 """
 import hashlib
+import json
 from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.devices.adapter_access import OFFLINE_SWITCH, adapter_device, binding_for
 from apps.devices.adapters.caps.access_authorize import REASONS
@@ -150,6 +152,15 @@ def reconcile(principal, body):
         for item in body["decisions"]:
             check(OFFLINE_DECISION, item, label="offline decision")
             binding = binding_for(device, item["binding_id"], "access.cache")
+            intent = {**item, "binding_id": str(binding.pk)}
+            intent.pop("operation_id")
+            digest = hashlib.sha256(json.dumps(intent, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+            prior = AdapterAccessLog.objects.filter(device=device, operation_id=item["operation_id"]).first()
+            if prior is not None:
+                if not prior.offline or prior.intent_sha256 != digest:
+                    raise AdapterError("operation_conflict", gettext("This operation ID was already used."), status_code=409)
+                results.append({"operation_id": item["operation_id"], "result": "duplicate"})
+                continue
             decided = datetime.fromtimestamp(item["decided_at"], tz=dt_timezone.utc)
             if decided > now + timedelta(seconds=MAX_FUTURE_SECONDS):
                 raise AdapterError("observed_in_future", "The decision time is in the future.")
@@ -167,10 +178,13 @@ def reconcile(principal, body):
                         makerspace=device.makerspace, device=device, binding=binding,
                         member=credential.user if credential else None, credential_type="nfc",
                         allowed=item["allowed"], reason=reason[:48], offline=True,
-                        operation_id=item["operation_id"], created_at=decided)
-            except IntegrityError:
-                results.append({"operation_id": item["operation_id"], "result": "duplicate"})
-                continue
+                        operation_id=item["operation_id"], intent_sha256=digest, created_at=decided)
+            except IntegrityError as exc:
+                # Device lock serializes reconciliation; any remaining uniqueness conflict
+                # is a different command, never an unconditional duplicate acknowledgement.
+                if getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None) != "adapter_access_offline_once":
+                    raise
+                raise AdapterError("operation_conflict", gettext("This operation ID was already used."), status_code=409) from exc
             flag = flag_for(binding, credential, decided, item["allowed"])
             if flag:
                 audit_adapter(device.makerspace, device, "devices.adapter_offline_decision_flagged", meta={

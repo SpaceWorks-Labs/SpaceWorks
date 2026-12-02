@@ -101,7 +101,7 @@ def test_staff_approval_rechecks_machine_scope_and_device_kind_is_checked_per_re
     manager = make_member("printer-unscoped-approver", case["space"], membership_role="machine_manager", role=User.Role.REQUESTER)
     case["client"].force_authenticate(manager)
     response = case["client"].post(reverse("devices:admin-printer-job-apply", args=[case["job"].pk]), {}, format="json")
-    assert response.status_code == 404
+    assert response.status_code == 403  # 593(1): same-space standing without the device action
     Device.objects.filter(pk=case["device"].pk).update(kind="generic")
     response = signed_post(case, reverse("devices:device-printer-job-result", args=[case["job"].pk]), result_payload(case))
     assert response.status_code == 403

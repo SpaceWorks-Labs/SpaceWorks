@@ -193,7 +193,9 @@ def deliver(delivery_id, *, now=None, post=None):
     except OutboundRefused:  # the name now resolves somewhere it may not go: refused before any connection
         code = "refused"
     except Exception:  # noqa: BLE001 - network failure is a retryable outcome, never an error to the caller
-        logger.info("adapter webhook push failed", exc_info=True)
+        logger.warning("adapter_webhook_push_failed", extra={
+            "delivery_id": delivery_id, "error_code": "delivery_failed",
+        })
         code = None
     return _record(delivery_id, now, code)
 

@@ -211,7 +211,12 @@ def test_recursive_leak_sweep_across_all_public_booking_payloads(monkeypatch):
     )
 
     assert listed.status_code == 200
-    assert all(set(row) == SPACE_FIELDS for row in listed.data)
+    # The list is DRF-paginated ({count, next, previous, results}, the repo-wide list convention).
+    # Every one of the three spaces must be on this single page, so the sweep below sees every item.
+    assert set(listed.data) == {'count', 'next', 'previous', 'results'}
+    assert listed.data['count'] == len(listed.data['results']) == 3
+    assert listed.data['next'] is None and listed.data['previous'] is None
+    assert all(set(row) == SPACE_FIELDS for row in listed.data['results'])
     assert hidden_payload.data['availability'] is None
     assert unnamed_payload.data['availability'][0]['booker_name'] is None
     assert named_payload.data['availability'][0]['booker_name'] == (

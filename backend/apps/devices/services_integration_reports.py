@@ -22,7 +22,7 @@ from apps.audit import services as audit
 from apps.devices.errors_integrations import IntegrationConflict
 from apps.devices.integration_access import device_binding, require_integrations
 from apps.devices.models import Device, DeviceCommand, PrinterJob
-from apps.devices.printer_access import locked_device
+from apps.devices.printer_access import locked_device, owned_job
 from apps.devices.services_printer_apply import apply_report
 from apps.devices.services_printer_events import record
 from apps.devices.services_printer_reports import claim_result
@@ -60,18 +60,49 @@ def report_job(principal, request_id, serializer):
     data = serializer.validated_data
     try:
         if data["event"] == "started":
-            job = _attach(principal, request_id, data["external_job_id"])
+            with transaction.atomic():
+                job, _attached = _attach(principal, request_id, data["external_job_id"])
+                _space, device = locked_device(principal)
+                job, _command = owned_job(device, job.pk)
+                _finish_effects(principal, request_id, data["event"], job)
         else:
             job = _terminal(principal, request_id, serializer)
     except Exception as exc:
         _audit_refused(principal, request_id, data["event"], getattr(exc, "default_code", "refused"))
         raise
-    _audit_applied(principal, request_id, data["event"], job)
-    # Lane L23: the same report opens or closes the machine's device session (inert
-    # unless `machines.sessions` is on; never raises into the report).
-    from apps.machines.sessions_device import on_agent_report
-    on_agent_report(job, data["event"])
     return job
+
+
+def _finish_effects(principal, request_id, event, job):
+    """Caller holds the device/command/job locks through application and completion.
+
+    The append-only integration audit is the durable completion receipt. A claim
+    or attachment without it remains recoverable; concurrent retries serialize.
+    """
+    from apps.audit.models import AuditLog
+    from apps.machines.sessions_device import _close, _open
+    from apps.machines.sessions_state import sessions_on
+
+    receipts = AuditLog.objects.filter(action="machine_service.agent_report_applied", makerspace_id=job.makerspace_id,
+        target_type=job._meta.label_lower, target_id=str(job.pk))
+    completed = set(receipts.values_list("meta__event", flat=True))
+    # Use the existing session services inside this durable boundary. The usual
+    # on_agent_report wrapper swallows failures, which cannot acknowledge pending
+    # work here: a failure must roll back application and leave the claim retryable.
+    sessions_enabled = job.service_request_id is not None and sessions_on(job.makerspace)
+    # A retained attachment may receive its terminal report before start recovery.
+    # Resolve the missing start history first, then close it in this transaction.
+    if "started" not in completed:
+        if sessions_enabled:
+            _open(job)
+        _audit_applied(principal, request_id, "started", job)
+        if completed & {"completed", "failed"} and sessions_enabled:
+            _close(job)
+    if event in completed or event == "started":
+        return
+    if sessions_enabled:
+        _close(job)
+    _audit_applied(principal, request_id, event, job)
 
 
 def _attach(principal, request_id, external_job_id):
@@ -88,7 +119,7 @@ def _attach(principal, request_id, external_job_id):
             live = PrinterJob.objects.filter(service_request=request, state__in=LIVE_STATES).first()
             if live is not None:
                 if live.device_id == device.pk and live.external_job_id == external_job_id:
-                    return live
+                    return live, False
                 raise IntegrationConflict(gettext("This job already has a different printer run."), code="job_conflict")
             if request.status != Status.IN_PROGRESS or request.assigned_machine_id != machine.pk:
                 raise IntegrationConflict(gettext("Staff must start this job on the device's machine first."),
@@ -102,7 +133,7 @@ def _attach(principal, request_id, external_job_id):
                 machine_id_snapshot=machine.pk, machine_name=machine.name, service_request_id_snapshot=request.pk,
                 service_request_name=f"Request {request.pk}", external_job_id=external_job_id)
             record(makerspace, device, "printer_job_created", job=job, command=command, outcome="agent_started")
-            return job
+            return job, True
     except IntegrityError as exc:
         raise IntegrationConflict(gettext("This run identity is already used."), code="job_conflict") from exc
 
@@ -116,9 +147,15 @@ def _terminal(principal, request_id, serializer):
     if job is None:
         raise IntegrationConflict(gettext("Report the start of this job first."), code="job_not_reported_started")
     job, _claimed = claim_result(principal, job.pk, serializer.result_payload(), hold=data["event"] == "failed")
-    if job.state == "reported":
-        return apply_report(principal, job.pk)
-    return job
+    # The immutable claim intentionally commits first. Application, session work
+    # and its completion receipt then share a separate recoverable transaction.
+    with transaction.atomic():
+        _space, device = locked_device(principal)
+        job, _command = owned_job(device, job.pk)
+        if job.state == "reported":
+            job = apply_report(principal, job.pk)
+        _finish_effects(principal, request_id, data["event"], job)
+        return job
 
 
 def _audit_applied(principal, request_id, event, job):

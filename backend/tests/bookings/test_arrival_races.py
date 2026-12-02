@@ -1,5 +1,5 @@
 """Every arrival/lifecycle race uses independent physical PG sessions."""
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from datetime import timedelta
 from threading import Barrier
 import pytest

@@ -37,6 +37,7 @@ def _first_free(locked, queue, candidate_scope):
     one is returned, so the caller's checks raise their usual typed refusal."""
     from apps.machines.booking_gate import live_bookings
     from apps.machines.lockout import blocking_schedules
+    from apps.machines.tagout import open_tagout
     person, skipped, first = locked.member_id or locked.requester_id, [], None
     while True:
         machine = Machine.objects.select_for_update(no_key=True, of=("self",)).select_related("makerspace", "machine_type").filter(
@@ -48,7 +49,7 @@ def _first_free(locked, queue, candidate_scope):
             return first
         first = first or machine
         booked = live_bookings(machine)
-        if not (blocking_schedules(machine) or _in_session(machine)
+        if not (blocking_schedules(machine) or open_tagout(machine) or _in_session(machine)
                 or (booked is not None and booked.exclude(member_id=person).exists())):
             return machine
         skipped.append(machine.pk)

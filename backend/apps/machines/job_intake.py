@@ -24,6 +24,8 @@ def require_member_job_gate(makerspace, user, machine_type):
     from apps.machines.public_intake_access import require_guest_job
     from apps.machines.views_public_service import require_public_machine_requester
     active = require_public_machine_requester(user, makerspace)  # `machines.job_requests` first (feature_off 404)
+    from apps.groupings.eligibility import require as require_eligible  # decision 977: Who can use machines (jobs too)
+    require_eligible(user, makerspace, "machine", f"machine_type:{machine_type.pk}", {"purpose": "machine"})
     require_guest_job(active, user, makerspace, machine_type)  # decision 223 (d)
     if not job_policy.accepts_jobs(makerspace, machine_type):
         raise ValidationError({"queue_id": gettext("This machine type is not taking job requests."), "code": "type_closed"})

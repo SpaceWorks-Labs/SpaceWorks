@@ -6,7 +6,13 @@ class BookingConflict(Exception):
 
 
 class BookingInvalidTransition(Exception):
-    pass
+    """A booking action the booking's state refuses. Answers 409; ``code`` is the typed reason the UI words."""
+    code = "invalid_transition"
+
+    def __init__(self, message="", code=None):
+        super().__init__(message)
+        if code:
+            self.code = code
 
 
 class MachineUnderRepair(BookingConflict, APIException):
@@ -36,3 +42,24 @@ class BookerNamesRequiresAvailability(APIException):
             'detail': self.default_detail,
             'code': self.default_code,
         }
+
+
+class SpaceHasLiveBookings(APIException):
+    """Flow audit (decision 1124): a space with pending/confirmed future bookings cannot be deactivated
+    or re-pointed at another machine; the response names the blocking bookings."""
+    status_code = 409
+    default_code = 'space_has_live_bookings'
+    default_detail = 'This space has upcoming bookings. Cancel or finish them first.'
+
+    def __init__(self, booking_ids, total):
+        self.detail = {'detail': self.default_detail, 'code': self.default_code,
+                       'booking_ids': list(booking_ids), 'count': total}
+
+
+class OrganizationHoursConflict(APIException):
+    """Decision 1136: an allowance edit that would strand held hours or orphan grants is a typed 409."""
+    status_code = 409
+    default_code = 'organization_hours_conflict'
+
+    def __init__(self, code, detail, **extra):
+        self.detail = {'detail': detail, 'code': code, **extra}

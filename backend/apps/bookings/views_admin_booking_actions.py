@@ -1,5 +1,5 @@
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -19,10 +19,16 @@ from apps.hardware_requests.view_helpers import (
     ERROR_401,
     ERROR_403,
     ERROR_404,
-    ERROR_409,
 )
+from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.payments.models import Payment
 
+
+BOOKING_409 = OpenApiResponse(ErrorSerializer, description=(
+    "Typed refusal; `code` is one of `booking_status_conflict`, `booking_ended`, `booking_not_ended`, "
+    "`space_inactive`, `arrival_recorded`, `arrival_window_closed`, `arrival_not_reversible`, "
+    "`reschedule_cutoff_passed`, `reschedule_before_cutoff`, `cancel_cutoff_passed`, `booking_terminal`, "
+    "`booking_space_mismatch`, or the generic `invalid_transition`."))
 
 SCOPED_ERROR_RESPONSES = {
     401: ERROR_401,
@@ -81,7 +87,7 @@ class BookingCancelView(_BookingActionView):
         responses={
             200: BookingAdminSerializer,
             **VALIDATED_ERROR_RESPONSES,
-            409: ERROR_409,
+            409: BOOKING_409,
         },
     )
     def post(self, request, pk, *args, **kwargs):
@@ -98,7 +104,7 @@ class BookingApproveView(_BookingActionView):
         responses={
             200: BookingAdminSerializer,
             **VALIDATED_ERROR_RESPONSES,
-            409: ERROR_409,
+            409: BOOKING_409,
         },
     )
     def post(self, request, pk, *args, **kwargs):
@@ -116,7 +122,7 @@ class BookingRejectView(_BookingActionView):
         responses={
             200: BookingAdminSerializer,
             **VALIDATED_ERROR_RESPONSES,
-            409: ERROR_409,
+            409: BOOKING_409,
         },
     )
     def post(self, request, pk, *args, **kwargs):
@@ -133,7 +139,7 @@ class BookingCompleteView(_BookingActionView):
         responses={
             200: BookingAdminSerializer,
             **VALIDATED_ERROR_RESPONSES,
-            409: ERROR_409,
+            409: BOOKING_409,
         },
     )
     def post(self, request, pk, *args, **kwargs):
@@ -150,7 +156,7 @@ class BookingNoShowView(_BookingActionView):
         responses={
             200: BookingAdminSerializer,
             **VALIDATED_ERROR_RESPONSES,
-            409: ERROR_409,
+            409: BOOKING_409,
         },
     )
     def post(self, request, pk, *args, **kwargs):

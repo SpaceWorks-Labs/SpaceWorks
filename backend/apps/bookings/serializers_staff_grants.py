@@ -31,7 +31,7 @@ class BookingStaffGrantPermissionsSerializer(serializers.Serializer):
 
 
 class BookingStaffGrantInviteInputSerializer(BookingStaffGrantPermissionsSerializer):
-    email = serializers.EmailField(required=False, allow_blank=True, default="")
+    email = serializers.EmailField(required=False, allow_blank=True, default="", max_length=254)
     send_email = serializers.BooleanField(default=False)
 
 

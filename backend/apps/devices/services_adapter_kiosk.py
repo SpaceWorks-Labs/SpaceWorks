@@ -53,6 +53,8 @@ def _space(makerspace_id):
 
 def _denial_code(exc):
     """The workflow's own refusal code for the access log (e.g. ``member_account_required``)."""
+    if not hasattr(exc, "get_codes"):  # the presence guard's refusals are plain Exceptions carrying a ``code``
+        return str(getattr(exc, "code", None) or "member_restricted")[:48]
     codes = exc.get_codes()
     if isinstance(codes, dict):
         codes = codes.get("code")
@@ -65,11 +67,12 @@ def _admit(makerspace, member):
 
     from apps.accounts.account_kind_guards import require_member_account
     from apps.hardware_requests import guest_lending
+    from apps.presence.guard import MemberPresenceRequired, PresenceRequired, WaiverAcceptanceRequired
     try:
         with transaction.atomic():
             require_member_account(member)
             guest_lending.admit_self_checkout(makerspace, member, taking=False)  # taking is re-checked at issue
-    except APIException as exc:
+    except (APIException, MemberPresenceRequired, WaiverAcceptanceRequired, PresenceRequired) as exc:
         return exc
     return None
 

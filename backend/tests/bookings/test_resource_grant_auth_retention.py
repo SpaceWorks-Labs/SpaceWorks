@@ -63,7 +63,8 @@ def test_sign_in_payload_refresh_and_mfa_use_live_booking_source():
     assert refreshed["user"]["booking_grants"] == []
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {refreshed['access']}")
-    assert client.get(reverse("admin-bookable-space-detail", args=[resource.pk])).status_code == 403
+    # Decisions 733/593(1): a revoked grantee holds no standing in the space, so the id is concealed (404), not 403.
+    assert client.get(reverse("admin-bookable-space-detail", args=[resource.pk])).status_code == 404
 
 
 @pytest.mark.parametrize("origin_scope", ["own", "other"])

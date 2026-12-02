@@ -1,4 +1,4 @@
-﻿from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+﻿from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from decimal import Decimal
 from threading import Barrier
 from types import SimpleNamespace
@@ -709,7 +709,8 @@ def test_usage_ledger_lists_entries_sums_detail_and_rejects_invalid_or_retired()
     assert len(response_rows(listed)) == 2
     assert Decimal(str(detail.data["usage_hours"])) == Decimal("3.75")
     assert invalid.status_code == 400
-    assert retired.status_code == 400
+    assert retired.status_code == 409  # decision 1136: typed machine_retired
+    assert retired.json()["code"] == "machine_retired"
 
 
 def test_retired_machine_is_offline_rejects_mutations_and_has_no_delete_route():
@@ -746,9 +747,8 @@ def test_retired_machine_is_offline_rejects_mutations_and_has_no_delete_route():
     assert detail.status_code == 200
     assert detail.data["is_active"] is False
     assert detail.data["status"] == "offline"
-    assert usage.status_code == 400
-    assert error.status_code == 400
-    assert status_response.status_code == 400
+    for refused in (usage, error, status_response):  # decision 1136(a): one typed 409 for every writer
+        assert refused.status_code == 409 and refused.data["code"] == "machine_retired"
     assert deleted.status_code == 405
 
 
@@ -908,13 +908,32 @@ def test_machine_type_is_immutable_on_patch():
         format="json",
     )
 
-    assert response.status_code == 200
+    # Decision 1131: sending the field is a typed 400 naming it, never silently ignored; nothing is applied.
+    assert response.status_code == 400
+    assert "machine_type_id" in response.json()
     machine.refresh_from_db()
     assert machine.machine_type == global_machine_type()  # unchanged
-    assert machine.name == "Renamed"  # other fields still editable
+    assert machine.name != "Renamed"  # the whole request is refused
+    ok = authenticated_client(manager).patch(
+        reverse("admin-machine-detail", kwargs={"pk": machine.id}), {"name": "Renamed"}, format="json")
+    assert ok.status_code == 200
     # Stage-4 P2: the PATCH response must carry request context so capability flags
     # reflect the actor (a manager can edit), matching the GET response.
-    assert response.data["can_edit"] is True
+    assert ok.data["can_edit"] is True
+
+
+def test_patching_a_retired_machine_is_a_typed_409_machine_retired():
+    # Decision 1131: like every other writer, a retired machine takes no edits until it is reactivated.
+    makerspace = enable_machines(make_space("machines-patch-retired"))
+    manager = make_member("machines-patch-retired-mgr", makerspace)
+    machine = make_machine(makerspace, machine_type=global_machine_type())
+    Machine.objects.filter(pk=machine.pk).update(is_active=False)
+    response = authenticated_client(manager).patch(
+        reverse("admin-machine-detail", kwargs={"pk": machine.id}), {"name": "Nope"}, format="json")
+    assert response.status_code == 409
+    assert response.json()["code"] == "machine_retired"
+    machine.refresh_from_db()
+    assert machine.name != "Nope"
 
 
 def test_publicity_toggle_requires_manage_machines_and_returns_public_preview():
@@ -990,14 +1009,8 @@ def test_publicity_scope_permission_and_module_checks_are_ordered():
         user=full_operator,
         access_level=MachineOperator.AccessLevel.FULL,
     )
-    own.enabled_modules = [name for name in own.enabled_modules if name != 'machines']
-    own.save(update_fields=['enabled_modules'])
-
-    manager_module = authenticated_client(manager).patch(
-        reverse('admin-machine-publicity', kwargs={'pk': own_machine.pk}),
-        {'is_public': True},
-        format='json',
-    )
+    # Decisions 673/593/1069: the module gate answers first (404) and only then the permission gate (403),
+    # so the operator's 403 is asserted while the module is on and the 404 once it is switched off.
     operator_permission = authenticated_client(full_operator).patch(
         reverse('admin-machine-publicity', kwargs={'pk': own_machine.pk}),
         {'is_public': True},
@@ -1008,6 +1021,19 @@ def test_publicity_scope_permission_and_module_checks_are_ordered():
         {'is_public': True},
         format='json',
     )
+    own.enabled_modules = [name for name in own.enabled_modules if name != 'machines']
+    own.save(update_fields=['enabled_modules'])
+    manager_module = authenticated_client(manager).patch(
+        reverse('admin-machine-publicity', kwargs={'pk': own_machine.pk}),
+        {'is_public': True},
+        format='json',
+    )
+    operator_module_off = authenticated_client(full_operator).patch(
+        reverse('admin-machine-publicity', kwargs={'pk': own_machine.pk}),
+        {'is_public': True},
+        format='json',
+    )
+    assert operator_module_off.status_code == 404
 
     assert manager_module.status_code == 404  # typed module_disabled (the module gate answers 404)
     assert operator_permission.status_code == 403
@@ -1037,7 +1063,7 @@ def test_remove_operator_rejected_on_retired_machine():
             kwargs={"pk": machine.id, "user_pk": operator.id},
         )
     )
-    assert removed.status_code == 400  # retired machines reject operator mutations
+    assert removed.status_code == 409  # decision 1136: retired machines reject operator mutations (machine_retired)
 
 
 def test_duplicate_custom_type_slug_returns_400_not_500():
@@ -1372,7 +1398,8 @@ def test_count_consumable_rejects_cross_makerspace_and_individual_products():
         format="json",
     )
 
-    assert cross_response.status_code == 400
+    # Decisions 733/1085: a foreign product id is concealed as the identical 404; a same-space individual product stays 400.
+    assert cross_response.status_code == 404
     assert individual_response.status_code == 400
     assert MachineConsumable.objects.count() == 0
 
@@ -1449,8 +1476,8 @@ def test_consumption_rejects_retired_machine_and_foreign_consumable():
     )
 
     assert foreign_response.status_code == 400
-    assert retired_response.status_code == 400
-    assert "retired" in str(retired_response.data).lower()
+    assert retired_response.status_code == 409  # decision 1136
+    assert retired_response.json()["code"] == "machine_retired"
 
 
 def test_count_consumption_decrements_availability_and_overdraw_is_400():

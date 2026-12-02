@@ -11,12 +11,12 @@ order (request -> scope), one audit row and one notice per edge.
 * a job waiting on the member keeps its place if they answer within 3 days (OQ-5).
 """
 
-from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
 
 from apps.machines import job_policy
+from apps.makerspaces.local_time import add_local_days
 from apps.machines.job_order import answered_anchor
 from apps.machines.models import MachineServiceRequest
 from apps.machines.service_errors import ServiceConsumptionInvalid, ServiceInvalidTransition
@@ -136,7 +136,7 @@ def send_quote(service_request, actor, *, estimated_minutes, quantity=None, pool
         was, now = locked.status, timezone.now()
         locked.status, locked.handled_by, locked.estimated_minutes = Status.QUOTED, actor, int(estimated_minutes)
         locked.quote_snapshot, locked.quote_digest = priced.to_snapshot(), priced.digest
-        locked.quoted_at, locked.quote_expires_at = now, now + timedelta(days=job_policy.QUOTE_VALID_DAYS)
+        locked.quoted_at, locked.quote_expires_at = now, add_local_days(locked.makerspace, now, job_policy.QUOTE_VALID_DAYS)
         locked.quote_reminded_at = locked.quote_approved_at = None
         locked.prepay = job_policy.prepay(locked.makerspace, priced_type(locked))
         if note:

@@ -14,7 +14,7 @@ never from the contact member's plan, and only the remainder is charged. This mo
 Concurrency: every writer locks the allowance row first (`lock_bank`), after the room, so two bookings of one
 organization serialise and the balance each reads is the balance it consumes from. Money is never computed here.
 """
-from datetime import datetime, timezone as dt_timezone
+from datetime import date, datetime, timezone as dt_timezone
 
 from django.db.models import Sum
 
@@ -43,8 +43,14 @@ def organization_of(booking):
     return link.organization if link is not None else None
 
 
-def period_key(period, at):
-    at = at.astimezone(dt_timezone.utc)
+def period_key(period, at, makerspace=None):
+    """The period of `at`: the TENANT's local month / year (decision 627: a boundary is the space's local midnight, never UTC's);
+    ``makerspace=None`` keeps the legacy UTC reading for tenant-less callers."""
+    if makerspace is None:
+        at = at.astimezone(dt_timezone.utc)
+    else:
+        from apps.makerspaces.local_time import to_local
+        at = to_local(makerspace, at)
     if period == OrganizationHoursAllowance.Period.MONTHLY:
         return f"{at:%Y-%m}"
     if period == OrganizationHoursAllowance.Period.YEARLY:
@@ -52,15 +58,23 @@ def period_key(period, at):
     return "all"
 
 
-def period_ends_at(period, at):
-    """ISO end of the period containing `at` (UTC), or '' for a pool that never resets."""
-    at = at.astimezone(dt_timezone.utc)
+def period_ends_at(period, at, makerspace=None):
+    """ISO end of the period containing `at` (the tenant's local midnight, UTC when no tenant is given), or '' for a pool that never resets."""
+    if makerspace is None:
+        local = at.astimezone(dt_timezone.utc)
+    else:
+        from apps.makerspaces.local_time import to_local
+        local = to_local(makerspace, at)
     if period == OrganizationHoursAllowance.Period.MONTHLY:
-        year, month = (at.year + 1, 1) if at.month == 12 else (at.year, at.month + 1)
+        year, month = (local.year + 1, 1) if local.month == 12 else (local.year, local.month + 1)
+    elif period == OrganizationHoursAllowance.Period.YEARLY:
+        year, month = local.year + 1, 1
+    else:
+        return ""
+    if makerspace is None:
         return datetime(year, month, 1, tzinfo=dt_timezone.utc).isoformat()
-    if period == OrganizationHoursAllowance.Period.YEARLY:
-        return datetime(at.year + 1, 1, 1, tzinfo=dt_timezone.utc).isoformat()
-    return ""
+    from apps.makerspaces.local_time import local_day_bounds
+    return local_day_bounds(makerspace, date(year, month, 1))[0].isoformat()
 
 
 def bank(makerspace, organization, *, lock=False):
@@ -106,7 +120,7 @@ def _row(allowance, organization, key, kind, at, *, held=0, cap=None):
         available = min(available, cap)
     return {"kind": kind, "term_id": None, "plan_name": organization.name, "source": SOURCE,
             "organization_id": organization.pk, "period_key": key,
-            "term_ends_at": period_ends_at(allowance.period, at), "allowance_minutes": pool,
+            "term_ends_at": period_ends_at(allowance.period, at, allowance.makerspace), "allowance_minutes": pool,
             "used_minutes": other, "available_minutes": available}
 
 
@@ -128,7 +142,7 @@ def quote_allowance(makerspace, space, organization, params):
         if previous is None:
             return None
         return _row(allowance, organization, previous.period_key, kind, starts_at, cap=-previous.minutes)
-    return _row(allowance, organization, period_key(allowance.period, starts_at), kind, starts_at)
+    return _row(allowance, organization, period_key(allowance.period, starts_at, allowance.makerspace), kind, starts_at)
 
 
 def consume(booking, *, actor=None):

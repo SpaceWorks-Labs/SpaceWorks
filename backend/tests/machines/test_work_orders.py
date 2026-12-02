@@ -53,12 +53,21 @@ def test_work_orders_are_switch_and_scope_gated_over_the_api():
     created = client.post(base, {"subject_type": "machine", "subject_id": w.machines[0].pk, "title": "Clean lens"},
                           format="json")
     assert created.status_code == 201, created.content
-    assert [row["id"] for row in client.get(base).json()] == [created.json()["id"]]
+    listed = client.get(base)
+    assert (listed.status_code, listed.json().get("code")) == (200, None)
+    body = listed.json()
+    # The list carries per-status `status_counts` on purpose (work-order queue tabs); everything else is exact.
+    assert body.pop("status_counts") == {"open": 1, "in_progress": 0, "on_hold": 0, "done": 0, "cancelled": 0}
+    assert body == {"count": 1, "next": None, "previous": None, "results": [created.json()]}
     member = make_user("wo-api-member", access_status="active")
     assert authenticated_client(member).get(base).status_code in (403, 404)
     w.space.enabled_features = [key for key in w.space.enabled_features if key != "machines.maintenance"]
     w.space.save(update_fields=["enabled_features"])
-    assert client.get(base).json() == []
+    hidden = client.get(base)
+    assert (hidden.status_code, hidden.json().get("code")) == (200, None)
+    hidden_body = hidden.json()
+    assert set(hidden_body.pop("status_counts")) == {"open", "in_progress", "on_hold", "done", "cancelled"}
+    assert hidden_body == {"count": 0, "next": None, "previous": None, "results": []}
     assert WorkOrder.objects.filter(makerspace=w.space).count() == 1  # data kept
 
 

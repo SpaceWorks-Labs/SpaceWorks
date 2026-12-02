@@ -87,7 +87,7 @@ def stage_upload(makerspace, data, actor, *, compatibility=False, legacy_presign
         raise ValidationError({"file": str(exc)}) from exc
     upload, presigned = create_staged_queue_file(
         queue, actor=actor, filename=data["filename"], content_type=content_type,
-        kind="model" if data["kind"] == "stl" else "screenshot",
+        kind="model" if data["kind"] == "stl" else "screenshot", **({"size": data.get("size")} if data.get("size") is not None else {}),
     )
     return {"file_id": upload.id, "upload": presigned}
 

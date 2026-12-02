@@ -3,7 +3,7 @@ from django.utils.translation import gettext
 from decimal import Decimal, InvalidOperation
 
 from django.db import IntegrityError, transaction
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
 from apps.audit.services import record
 from apps.inventory import availability
@@ -25,7 +25,8 @@ def _audit(machine, actor, action, meta):
 
 def _active(machine):
     if not machine.is_active:
-        raise ValidationError(gettext("Machine is retired."))
+        from apps.machines.service_errors import MachineRetired  # decision 1136
+        raise MachineRetired()
 
 
 def _decimal(value, field):
@@ -65,7 +66,7 @@ def link_consumable(
             raise ValidationError({"product_id": gettext("A product is required for count mode.")})
         product = InventoryProduct.objects.select_for_update().filter(pk=product.pk).first()
         if product is None or product.makerspace_id != machine.makerspace_id:
-            raise ValidationError({"product_id": gettext("Product must belong to this makerspace.")})
+            raise NotFound()  # 733/1085: foreign and missing ids answer identically
         if product.is_archived:
             raise ValidationError({"product_id": gettext("Archived products cannot be linked.")})
         if product.tracking_mode != TrackingMode.QUANTITY:

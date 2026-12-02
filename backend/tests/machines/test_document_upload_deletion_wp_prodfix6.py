@@ -238,7 +238,7 @@ def test_type_document_audit_rollback_keeps_debt_until_absent_object_retry(monke
 def test_two_stale_type_deletions_release_recorded_charge_once(monkeypatch, settings):
     from threading import Barrier
     from django.db import close_old_connections, connections
-    from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+    from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 
     w, row, debt, provider, audits, _, _ = attached(False, "type", None, monkeypatch, settings)
     batches = len(provider.batches)

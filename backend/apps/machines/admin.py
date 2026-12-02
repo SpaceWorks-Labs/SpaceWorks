@@ -46,6 +46,14 @@ class MachineTypeAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
         },
     }
 
+    def get_form(self, request, obj=None, **kwargs):
+        # CHECK machinetype_builtin_is_global: is_builtin is read-only here, so a row typed in through the
+        # admin is custom and must name its space; a blank one would reach the database as a 500.
+        form = super().get_form(request, obj, **kwargs)
+        if (obj is None or not obj.is_builtin) and "makerspace" in form.base_fields:
+            form.base_fields["makerspace"].required = True
+        return form
+
     # Built-in global types are load-bearing (printer auto-link resolves 3d_printer)
     # and are only restored by the seed migration — never let the admin delete them.
     def has_delete_permission(self, request, obj=None):

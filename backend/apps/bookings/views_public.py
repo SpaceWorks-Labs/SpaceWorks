@@ -6,6 +6,7 @@ from rest_framework import serializers, status
 from collections.abc import Mapping
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.generics import ListAPIView
 from rest_framework.views import APIView
 
 from apps.apiclients.throttling import ClientTierRateThrottle
@@ -43,14 +44,16 @@ PUBLIC_BOOKING_SUBMISSION_ERRORS = {
 }
 
 
-class PublicBookableSpaceListView(APIView):
+class PublicBookableSpaceListView(ListAPIView):
     authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = 'public_read'
+    serializer_class = PublicBookableSpaceSerializer
 
     @extend_schema(
         tags=['Public bookings'],
+        description='List published bookable spaces, in pages of 24.',
         auth=[],
         request=None,
         responses={
@@ -61,8 +64,9 @@ class PublicBookableSpaceListView(APIView):
     def get(self, request, makerspace_slug):
         makerspace = get_public_makerspace(makerspace_slug)
         require_module_for_servable(makerspace, 'bookings')
-        spaces = _public_spaces(makerspace).order_by('name', 'id').prefetch_related('photos')
-        return Response(PublicBookableSpaceSerializer(spaces, many=True).data)
+        spaces = _public_spaces(makerspace).select_related('makerspace').order_by('name', 'id').prefetch_related('photos')
+        page = self.paginate_queryset(spaces)
+        return self.get_paginated_response(self.get_serializer(page, many=True).data)
 
 
 class PublicSpaceAvailabilityView(APIView):

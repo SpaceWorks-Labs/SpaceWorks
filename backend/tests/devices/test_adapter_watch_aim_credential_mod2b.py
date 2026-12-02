@@ -167,8 +167,8 @@ def test_aim_refuses_signed_out_plain_member_and_other_tenant_and_the_switch_off
     url = reverse("devices:admin-adapter-aim", args=[case["pointer"]])
     body = {"pose": {"pan": 1}}
     refused(APIClient().post(url, body, format="json"), *SIGNED_OUT)
-    refused(authenticated_client(plain_member("aim-plain", case["space"])).post(url, body, format="json"), 404,
-            "not_found")
+    refused(authenticated_client(plain_member("aim-plain", case["space"])).post(url, body, format="json"), 403,
+            "permission_denied")  # 593(1): same-space standing without the action
     refused(other["client"].post(url, body, format="json"), *FOREIGN)
     off(case, "machines.integrations")
     refused(case["client"].post(url, body, format="json"), 404, "not_found")  # the binding is hidden while off

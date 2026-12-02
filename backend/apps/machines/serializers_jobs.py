@@ -13,6 +13,7 @@ from apps.machines.models import MachineServiceRequest
 from apps.machines.serializers_consumable_profiles import MemberReportableConsumableSerializer
 from apps.machines.serializers_sessions import MachineEventSummarySerializer
 from apps.machines.service_queue_eta_serializers import ServiceRequestEtaSerializer, counts_for, eta_for
+from apps.core.input_bounds import MaxItemsValidator, bounded_json_dict
 
 Status = MachineServiceRequest.Status
 # #141 member labels; "awaiting_payment" is a quote approved but not yet paid.
@@ -53,7 +54,7 @@ class JobSubmitSerializer(serializers.Serializer):
     queue_id = serializers.IntegerField(min_value=1)
     title = serializers.CharField(max_length=200, trim_whitespace=True)
     description = serializers.CharField(required=False, allow_blank=True, max_length=4000, default="")
-    source_link = serializers.URLField(required=False, allow_blank=True, default="")
+    source_link = serializers.URLField(required=False, allow_blank=True, default="", max_length=200)
     file_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), max_length=20)
     copies = serializers.IntegerField(min_value=1, max_value=999, default=1)
     needed_by = serializers.DateField(required=False, allow_null=True, default=None)
@@ -61,22 +62,24 @@ class JobSubmitSerializer(serializers.Serializer):
     material_note = serializers.CharField(required=False, allow_blank=True, max_length=200, default="")
     member_estimate_minutes = serializers.IntegerField(required=False, allow_null=True, min_value=1,
                                                        max_value=100000, default=None)
-    capability_payload = serializers.JSONField(required=False, default=None)
+    capability_payload = serializers.JSONField(required=False, default=None, validators=[MaxItemsValidator(100)])
     material = serializers.CharField(required=False, allow_blank=True, max_length=100, default="")
     color = serializers.CharField(required=False, allow_blank=True, max_length=100, default="")
     consumable_pool_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, default=None)
     estimated_filament_grams = serializers.DecimalField(required=False, allow_null=True, max_digits=10,
                                                         decimal_places=2, min_value=0, default=None)
-    preferred_settings = serializers.JSONField(required=False, default=None)
-    acknowledgements = serializers.DictField(child=serializers.BooleanField())
+    preferred_settings = serializers.JSONField(required=False, default=None, validators=[MaxItemsValidator(100)])
+    acknowledgements = serializers.DictField(child=serializers.BooleanField(), validators=[MaxItemsValidator(50)])
     # Decision 341: `[{key, quantity, attributes}]` for the type's member-estimated consumables.
-    consumable_estimates = serializers.ListField(child=serializers.DictField(), required=False, max_length=32,
+    consumable_estimates = serializers.ListField(child=bounded_json_dict(50), required=False, max_length=32,
                                                  default=list)
     event_id = serializers.IntegerField(min_value=1, required=False, allow_null=True, default=None,
                                         help_text="Optional: an event I may act for in this makerspace (decision 342).")
 
 
 class JobUploadSerializer(serializers.Serializer):
+    """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
+    size = serializers.IntegerField(required=False, min_value=1)
     queue_id = serializers.IntegerField(min_value=1)
     filename = serializers.CharField(max_length=240)
     content_type = serializers.CharField(max_length=128)

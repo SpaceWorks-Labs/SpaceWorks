@@ -21,6 +21,15 @@ from .serializers_public_machines import PublicMachineSerializer
 
 class MemberMachineSerializer(PublicMachineSerializer):
     id = serializers.IntegerField(read_only=True)
+    tagged_out = serializers.SerializerMethodField(help_text="True while a safety tag-out holds the machine (safety.tagout).")
+    tagged_out_since = serializers.SerializerMethodField()
+
+    def get_tagged_out(self, machine) -> bool:
+        return machine.pk in self.context.get("tagouts", {})
+
+    def get_tagged_out_since(self, machine) -> str | None:
+        since = self.context.get("tagouts", {}).get(machine.pk)
+        return since.isoformat() if since else None
 
 
 class MemberMachinePageSerializer(serializers.Serializer):
@@ -46,4 +55,6 @@ class MemberMachineListView(APIView):
         paginator = PageNumberPagination()
         paginator.page_size = 24
         page = paginator.paginate_queryset(rows, request, view=self)
-        return paginator.get_paginated_response(MemberMachineSerializer(page, many=True).data)
+        from .tagout import open_map
+        context = {"tagouts": open_map(membership.makerspace, [row.pk for row in page])}
+        return paginator.get_paginated_response(MemberMachineSerializer(page, many=True, context=context).data)

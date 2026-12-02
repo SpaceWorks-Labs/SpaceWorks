@@ -39,6 +39,14 @@ def _policy(field):
     ).values(field)[:1])
 
 
+def _tagged_out():
+    """safety.tagout: whether an open tag-out holds the machine (EXISTS on the machine SELECT, no extra query)."""
+    from django.db.models import Exists, OuterRef
+
+    from apps.machines.models import MachineDowntime
+    return Exists(MachineDowntime.objects.filter(machine_id=OuterRef("pk"), kind="tagout", ended_at__isnull=True))
+
+
 def _lockout_rows():
     """Maintenance lockout (machines D6) rides on the machine SELECT, so the budget holds."""
     from django.db.models import IntegerField, Value
@@ -93,12 +101,12 @@ class _TenantSnapshot:
         # (#142 OQ-11), so the four-query budget holds. So do maintenance lockout's schedules,
         # meter readings, grace days and the space's capability columns.
         rows = list(rbac.scope_verified_tenant(Machine.objects.all(), makerspace_id).annotate(
-            unattended=_policy("runs_unattended"), grace=_policy("grace_days"), lockout=_lockout_rows(),
+            unattended=_policy("runs_unattended"), grace=_policy("grace_days"), lockout=_lockout_rows(), tagged=_tagged_out(),
         ).values_list(
             "id", "machine_type_id", "is_active", "status", "service_buckets__id", "service_buckets__is_active",
             "machine_type__slug", "unattended", "makerspace__opening_hours", "makerspace__timezone",
             "grace", "lockout", "makerspace__lifecycle_state", "makerspace__enabled_modules",
-            "makerspace__enabled_features"))
+            "makerspace__enabled_features", "tagged"))
         machines = [row[:6] for row in rows]
         self.calendar = SimpleNamespace(opening_hours=rows[0][8], timezone=rows[0][9]) if rows else None
         locked = self._locked_out(rows, now)
@@ -144,7 +152,9 @@ class _TenantSnapshot:
         # The space's local date, as `lockout.blocking_schedules` uses (decision 220(d)).
         from apps.makerspaces.local_time import to_local
         today = to_local(SimpleNamespace(timezone=rows[0][9]), now).date()
-        return {row[0] for row in rows if locked_out(space, row[11], today, row[10])}
+        from apps.machines.tagout import tagout_active
+        tagout_on = tagout_active(space)  # safety.tagout: an open tag-out is down for the queue, like a lockout
+        return {row[0] for row in rows if locked_out(space, row[11], today, row[10]) or (tagout_on and row[15])}
 
     def _load_jobs(self, types):
         rows = rbac.scope_verified_tenant(MachineServiceRequest.objects.all(), self.makerspace_id)

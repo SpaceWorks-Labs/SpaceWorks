@@ -1,5 +1,5 @@
 from decimal import Decimal
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 
 import pytest
 from django.db import close_old_connections, connection, connections

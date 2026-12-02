@@ -61,6 +61,13 @@ class PublicPrinterPoolsView(APIView):
         return Response(PublicPrinterPoolSerializer(public_pools(makerspace), many=True).data)
 
 
+UPLOAD_ERRORS = {
+    400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+    409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
+    503: OpenApiResponse(ErrorSerializer, description="Storage unavailable."),
+}
+
+
 class PublicPrinterUploadView(APIView):
     permission_classes = [IsActiveRequester]
     throttle_classes = [ClientTierRateThrottle]
@@ -68,7 +75,7 @@ class PublicPrinterUploadView(APIView):
 
     @extend_schema(tags=["Public machine service"], request=PublicPrinterUploadSerializer,
                    responses={201: PublicPrinterSubmitResponseSerializer, 403: OpenApiResponse(ErrorSerializer),
-                              404: OpenApiResponse(ErrorSerializer, description="Public machine intake unavailable or module off.")})
+                              404: OpenApiResponse(ErrorSerializer, description="Public machine intake unavailable or module off."), **UPLOAD_ERRORS})
     def post(self, request, makerspace_slug):
         makerspace = get_public_makerspace(makerspace_slug)
         _require_printer_module(makerspace)

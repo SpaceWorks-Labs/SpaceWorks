@@ -1,4 +1,5 @@
 """Exact, zero-money cancellation undo under resource → booking locks."""
+from django.utils.translation import gettext
 
 from django.db import transaction
 from django.db.models import Exists, OuterRef
@@ -52,7 +53,7 @@ def restore_booking(booking, *, actor):
                           and charge_tracking_enabled(space.makerspace, "bookings")),
     )
     if locked.member_id is None:
-        raise BookingInvalidTransition("An active booking owner is required to restore a reservation.")
+        raise BookingInvalidTransition(gettext("An active booking owner is required to restore a reservation."), code="booking_owner_inactive")
     require_exact_restore(previous, admitted)
     locked.status = admitted
     validate_admission(space, locked, now=now, actor=actor)

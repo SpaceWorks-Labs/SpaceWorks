@@ -40,7 +40,9 @@ def test_discovery_pagination_consent_and_list_array_compatibility():
     filtered = w.public.get("/api/v1/discover/bookings/?kind=bench&location=north&q=lab")
     assert filtered.data["count"] == 1 and filtered.data["results"][0]["title"] == w.resource.name
     assert w.public.get("/api/v1/discover/bookings/?date_from=2030-01-01").status_code == 400
-    assert isinstance(w.public.get(f"/api/v1/public/{w.tenant.slug}/spaces/").data, list)
+    # The tenant list is DRF-paginated like every list endpoint (repo convention; schema "in pages of 24").
+    tenant_list = w.public.get(f"/api/v1/public/{w.tenant.slug}/spaces/").data
+    assert tenant_list["count"] == 27 and len(tenant_list["results"]) == 24 and tenant_list["next"]
     w.tenant.frontend_domain = "booking-directory.example.test"
     w.tenant.frontend_domain_status = Makerspace.DomainStatus.VERIFIED
     w.tenant.hidden_from_central_directory = True

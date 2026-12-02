@@ -6,7 +6,7 @@ from django.db import IntegrityError, connection, transaction
 from django.test import override_settings
 from django.utils import timezone
 
-from apps.makerspaces import limits
+from apps.makerspaces import limits, limits_core
 from apps.makerspaces import lifecycle
 from apps.makerspaces.models import DEFAULT_ENABLED_MODULES, Makerspace
 from apps.makerspaces.module_profiles import EVERYTHING, profile_modules
@@ -172,7 +172,8 @@ def test_module_migration_default_workflow_and_valid_disable():
     # Opt-in: installable rather than on by default.
     assert "machine_service" not in DEFAULT_ENABLED_MODULES
     assert "machine_service" in profile_modules(EVERYTHING)
-    assert MODULE_WORKFLOWS["machine_service"] == ["machine_service_requests"]
+    # `printing_requests` stays a workflow name of machine_service on purpose (module_registry_catalog).
+    assert MODULE_WORKFLOWS["machine_service"] == ["machine_service_requests", "printing_requests"]
     assert "machine_service" in bootstrap_payload(make_space("service-module-default"))["modules"]
     serializer = MakerspaceSerializer(
         makerspace,
@@ -192,20 +193,25 @@ def test_retired_printing_module_key_reads_as_machine_service():
     assert "machine_service" in makerspace.enabled_modules
     assert "printing" not in makerspace.enabled_modules
 
-    serializer = MakerspaceSerializer(
-        makerspace,
-        data={"enabled_modules": ["event_reimbursements"]},
-        partial=True,
-    )
-    assert not serializer.is_valid()
-    assert "enabled_modules" in serializer.errors
+    # `enabled_modules` is read-only on the serializer (installs go through the module endpoints), so the
+    # dependency rule is checked where it lives: the capability validator.
+    from django.core.exceptions import ValidationError
+
+    from apps.makerspaces.capability_validation import validate_capabilities
+
+    with pytest.raises(ValidationError) as refused:
+        validate_capabilities(["event_reimbursements"], [])
+    assert "enabled_modules" in refused.value.message_dict
 
 
 @override_settings(PLATFORM_DOMAIN_SUFFIX=".space-works.tech")
 def test_managed_service_limits_have_defaults_and_validate():
     makerspace = make_space("service-managed-limits")
-    assert limits.resource_limit(makerspace, "machine_service_open") == 100
-    assert limits.resource_limit(makerspace, "machine_service_submit") == 100
+    # Decision 328a: nothing is enforced by default; the built-in value is only the suggestion.
+    assert limits.resource_limit(makerspace, "machine_service_open") is None
+    assert limits.resource_limit(makerspace, "machine_service_submit") is None
+    assert limits_core.suggested_limit("machine_service_open") == 100
+    assert limits_core.suggested_limit("machine_service_submit") == 100
     values = {"machine_service_open": 1, "machine_service_submit": 2}
     assert limits.validate_resource_limit_overrides(values) == values
 

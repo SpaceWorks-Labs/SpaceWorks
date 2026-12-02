@@ -61,14 +61,33 @@ def _apply(pool, actor, *, kind, delta, service_request=None, usage_entry=None, 
     return row
 
 
+def clamp_reconcile_delta(pool, actor, delta, *, service_request):
+    """Flow audit (MACH): a completion/failure reconcile must never refuse, because the material is
+    already physically used or returned (decision 341). If staff emptied, corrected or retired the pool
+    while the job ran, an overrun is drawn only down to zero and a refund only up to the pool's initial
+    amount; the clipped remainder is audited so staff can correct it."""
+    delta = Decimal(delta)
+    lowest, highest = -pool.remaining_grams, pool.initial_grams - pool.remaining_grams
+    clamped = min(max(delta, lowest), highest)
+    if clamped != delta:
+        audit.record(actor, "machine_consumable_pool.reconcile_clamped", makerspace=pool.makerspace,
+                     target=service_request, meta={"pool_id": pool.pk, "requested_delta": str(delta),
+                                                   "applied_delta": str(clamped)})
+    return clamped
+
+
 def reserve_for_request(legacy, service_request, actor, *, pool, planned_grams=None, planned_quantity=None, machine):
     if planned_quantity is None:
-        row = legacy(service_request, actor, pool=pool, planned_grams=planned_grams, machine=machine)
-        row.metering_unit = MeteringUnit.WEIGHT
-        row.planned_quantity = row.planned_grams
-        row.reserved_quantity = row.reserved_grams
-        row.save(update_fields=["metering_unit", "planned_quantity", "reserved_quantity", "updated_at"])
-        return row
+        # fix839: one transaction with the request locked, so the mirrored columns cannot be written from
+        # a row a concurrent reconcile has already changed.
+        with transaction.atomic():
+            MachineServiceRequest.objects.select_for_update(of=("self",)).get(pk=service_request.pk)
+            row = legacy(service_request, actor, pool=pool, planned_grams=planned_grams, machine=machine)
+            row.metering_unit = MeteringUnit.WEIGHT
+            row.planned_quantity = row.planned_grams
+            row.reserved_quantity = row.reserved_grams
+            row.save(update_fields=["metering_unit", "planned_quantity", "reserved_quantity", "updated_at"])
+            return row
     with transaction.atomic():
         request = MachineServiceRequest.objects.select_for_update(of=("self",)).get(pk=service_request.pk)
         locked = pool.__class__.objects.select_for_update(of=("self",)).select_related("makerspace", "machine").get(pk=pool.pk)
@@ -114,12 +133,14 @@ def _is_generic_reservation(service_request):
 def reconcile_request(legacy, service_request, actor, *, actual_grams=None, actual_quantity=None, reason=""):
     if actual_quantity is None:
         if not _is_generic_reservation(service_request):
-            row = legacy(service_request, actor, actual_grams=actual_grams, reason=reason)
-            row.metering_unit = MeteringUnit.WEIGHT
-            row.actual_consumed_quantity = row.actual_consumed_grams
-            row.reserved_quantity = row.reserved_grams
-            row.save(update_fields=["metering_unit", "actual_consumed_quantity", "reserved_quantity", "updated_at"])
-            return row
+            with transaction.atomic():  # fix839: request locked across the legacy call and the mirror write
+                MachineServiceRequest.objects.select_for_update(of=("self",)).get(pk=service_request.pk)
+                row = legacy(service_request, actor, actual_grams=actual_grams, reason=reason)
+                row.metering_unit = MeteringUnit.WEIGHT
+                row.actual_consumed_quantity = row.actual_consumed_grams
+                row.reserved_quantity = row.reserved_grams
+                row.save(update_fields=["metering_unit", "actual_consumed_quantity", "reserved_quantity", "updated_at"])
+                return row
     with transaction.atomic():
         request = MachineServiceRequest.objects.select_for_update(of=("self",)).select_related("run_consumable_pool").get(pk=service_request.pk)
         if request.run_consumable_pool_id is None:
@@ -130,7 +151,7 @@ def reconcile_request(legacy, service_request, actor, *, actual_grams=None, actu
         if unit not in MeteringUnit.values:
             raise ValidationError({"metering_unit": gettext("Unsupported metering unit.")})
         reserved = request.reserved_quantity or Decimal("0")
-        delta = reserved - actual
+        delta = clamp_reconcile_delta(pool, actor, reserved - actual, service_request=request)
         if delta:
             _apply(pool, actor, kind=MachineConsumableAdjustment.Kind.RECONCILE, delta=delta,
                    service_request=request, reason=reason, metering_unit=unit)

@@ -8,6 +8,7 @@ audit history stay exactly as they were, so legitimate debt is preserved. A book
 be replaced at most once (`Booking.replaces` is one-to-one), which also makes a racing
 duplicate fail instead of creating two reservations.
 """
+from django.utils.translation import gettext
 
 from django.db import transaction
 from rest_framework.exceptions import NotFound
@@ -33,9 +34,9 @@ def replace_booking(original, *, space, member, starts_at, ends_at, actor, price
     require(actor, locked.space, "manage_reservations")
     require(actor, space, "manage_reservations")
     if locked.status not in REPLACEABLE:
-        raise BookingInvalidTransition("Only a rejected or cancelled booking can be replaced.")
+        raise BookingInvalidTransition(gettext("Only a rejected or cancelled booking can be replaced."), code="replacement_status_ineligible")
     if Booking.objects.filter(replaces_id=locked.pk).exists():
-        raise BookingInvalidTransition("This booking was already replaced.")
+        raise BookingInvalidTransition(gettext("This booking was already replaced."), code="booking_already_replaced")
     replacement = create_booking(
         space, starts_at=starts_at, ends_at=ends_at, member=member, actor=actor, note=note,
         price_confirmation=price_confirmation, replaces=locked,

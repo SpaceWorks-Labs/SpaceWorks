@@ -3,6 +3,7 @@
 BK-B staff edits/undo use ordinary saves, so these guards also protect that lane
 without replacing its admission, cancellation provenance or notification policy.
 """
+from django.utils.translation import gettext
 
 from datetime import timedelta
 from uuid import uuid4
@@ -19,7 +20,7 @@ def arrival_eligible(booking, *, now):
 
 def require_no_arrival(booking):
     if booking.arrived_at is not None:
-        raise BookingInvalidTransition("Reverse the recorded arrival first.")
+        raise BookingInvalidTransition(gettext("Reverse the recorded arrival first."), code="arrival_recorded")
 
 
 def prepare_booking_save(booking, kwargs):
@@ -39,16 +40,16 @@ def prepare_booking_save(booking, kwargs):
         old.space = booking.space
         require_no_arrival(old)
         if not member_can_cancel(old, now=now):
-            raise BookingInvalidTransition("The booking reschedule cutoff has passed.")
+            raise BookingInvalidTransition(gettext("The booking reschedule cutoff has passed."), code="reschedule_cutoff_passed")
         if booking.ends_at <= booking.starts_at or booking.starts_at <= now + timedelta(
             hours=booking.space.cancellation_cutoff_hours,
         ):
-            raise BookingInvalidTransition("New time must be after the reschedule cutoff.")
+            raise BookingInvalidTransition(gettext("New time must be after the reschedule cutoff."), code="reschedule_before_cutoff")
     if changed_status and booking.status in ("cancelled", "no_show"):
         require_no_arrival(old)
     if (changed_status and old.status in ("completed", "rejected", "no_show")
             and booking.status in ("pending", "confirmed")):
-        raise BookingInvalidTransition("Terminal bookings cannot be reopened.")
+        raise BookingInvalidTransition(gettext("Terminal bookings cannot be reopened."), code="booking_terminal")
     # A future BK-B exact restore must not resurrect source credentials/arrival.
     rotate = moved or (changed_status and (booking.status == "cancelled" or old.status == "cancelled"))
     if rotate:

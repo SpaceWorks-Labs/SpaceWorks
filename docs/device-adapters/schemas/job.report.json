@@ -102,7 +102,7 @@
           },
           "key": {
             "format": "code",
-            "maxLength": 50,
+            "maxLength": 48,
             "type": "string"
           },
           "quantity": {

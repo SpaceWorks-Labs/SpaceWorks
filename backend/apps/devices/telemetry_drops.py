@@ -14,9 +14,12 @@ logger = logging.getLogger(__name__)
 
 def record_drop(makerspace_id, count):
     from apps.devices.models import AdapterTelemetryDrop
+    from apps.makerspaces.local_time import to_local
+    from apps.makerspaces.models import Makerspace
 
     try:
-        day = timezone.now().date()
+        # Decision 627 rule 1: the counter row is the owning space's local day, never the UTC day.
+        day = to_local(Makerspace.objects.only("timezone").get(pk=makerspace_id), timezone.now()).date()
         AdapterTelemetryDrop.objects.get_or_create(makerspace_id=makerspace_id, day=day)
         AdapterTelemetryDrop.objects.filter(makerspace_id=makerspace_id, day=day).update(count=F("count") + int(count))
     except Exception:  # noqa: BLE001
@@ -26,7 +29,10 @@ def record_drop(makerspace_id, count):
 def dropped_since(makerspace_id, days):
     """Samples dropped in the last ``days`` days (today included)."""
     from apps.devices.models import AdapterTelemetryDrop
+    from apps.makerspaces.local_time import to_local
+    from apps.makerspaces.models import Makerspace
 
-    first = timezone.now().date() - timedelta(days=days - 1)
+    space = Makerspace.objects.only("timezone").get(pk=makerspace_id)
+    first = to_local(space, timezone.now()).date() - timedelta(days=days - 1)
     return int(AdapterTelemetryDrop.objects.filter(makerspace_id=makerspace_id, day__gte=first)
                .aggregate(n=Sum("count"))["n"] or 0)

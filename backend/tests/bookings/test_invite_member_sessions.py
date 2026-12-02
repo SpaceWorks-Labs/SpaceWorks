@@ -31,8 +31,9 @@ def test_real_member_login_can_redeem_without_existing_staff_authority():
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {login.data['access']}")
     staff_list = reverse("admin-booking-staff-invites", args=[resource.pk])
     revoke = reverse("admin-booking-staff-invite-revoke", args=[invite.pk])
-    assert client.get(staff_list).status_code == 403
-    assert client.post(revoke, {}, format="json").status_code == 403
+    # Decisions 733/593(1): an account with no standing in the space is concealed (uniform 404), not 403.
+    assert client.get(staff_list).status_code == 404
+    assert client.post(revoke, {}, format="json").status_code == 404
 
     route = reverse("booking-staff-invite-redeem")
     # Redeeming takes on staff authority, so it needs a session-bound recent proof.
@@ -52,6 +53,7 @@ def test_real_member_login_can_redeem_without_existing_staff_authority():
     listing = client.get(reverse("admin-accessible-booking-spaces"))
     assert listing.status_code == 200
     assert {row["id"] for row in listing.data["results"]} == {resource.pk}
+    # The redeemed grantee now has standing but no delegation authority: 403 (593(1)).
     assert client.get(staff_list).status_code == 403
     assert client.post(revoke, {}, format="json").status_code == 403
 

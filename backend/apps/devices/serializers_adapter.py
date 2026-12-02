@@ -7,6 +7,7 @@ from rest_framework import serializers
 from apps.devices.adapters.registry import CAPABILITIES
 from apps.devices.models import AdapterBinding, AdapterCommand, AdapterCredential, AdapterEvent, AdapterPose, AdapterWatch
 from apps.devices.serializers_identity import StrictSerializer
+from apps.core.input_bounds import MaxItemsValidator
 
 CAPABILITY_CHOICES = sorted(CAPABILITIES)
 TARGET_CHOICES = [value for value, _label in AdapterBinding.TargetType.choices]
@@ -64,7 +65,7 @@ class BindingSerializer(serializers.ModelSerializer):
 class CommandCreateSerializer(StrictSerializer):
     capability = serializers.ChoiceField(choices=CAPABILITY_CHOICES)
     command = serializers.CharField(max_length=32)
-    params = serializers.DictField(required=False, default=dict)
+    params = serializers.DictField(required=False, default=dict, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(100)])
 
 
 @extend_schema_serializer(component_name="AdapterCommand")
@@ -87,7 +88,7 @@ class EventSerializer(serializers.ModelSerializer):
 class PoseWriteSerializer(StrictSerializer):
     target_type = serializers.ChoiceField(choices=["storage_location", "item", "box"])
     target_id = serializers.CharField(max_length=64)
-    pose = serializers.DictField()
+    pose = serializers.DictField(child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(20)])
     note = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
 
 
@@ -104,7 +105,7 @@ class PoseKeySerializer(StrictSerializer):
 
 
 class AimSerializer(StrictSerializer):
-    pose = serializers.DictField()
+    pose = serializers.DictField(child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(20)])
 
 
 class JogSerializer(StrictSerializer):
@@ -130,10 +131,16 @@ class CredentialWriteSerializer(StrictSerializer):
 class CredentialSerializer(serializers.ModelSerializer):
     """Never carries the secret or its digest."""
 
+    # UX-PRO-FIX-2 K9: the holder's name travels with the row, so the screen no longer loads 500 members to label it.
+    user_name = serializers.SerializerMethodField()
+
     class Meta:
         model = AdapterCredential
-        fields = ("id", "user", "kind", "label", "locked_until", "last_used_at", "disabled_at", "created_at")
+        fields = ("id", "user", "user_name", "kind", "label", "locked_until", "last_used_at", "disabled_at", "created_at")
         read_only_fields = fields
+
+    def get_user_name(self, obj) -> str:
+        return obj.user.display_name or obj.user.username
 
 
 class WatchStartSerializer(StrictSerializer):

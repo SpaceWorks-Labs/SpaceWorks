@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.devices.adapter_access import adapter_device, declared
 from apps.devices.adapters.caps import events as events_cap
@@ -21,8 +22,15 @@ from apps.devices.services_adapter_core import MAX_ITEMS, AdapterError, check
 MIN_INTERVAL_SECONDS = 5
 MAX_FUTURE_SECONDS = 300
 STATUS_BODY = obj({"items": {"type": "array", "maxItems": MAX_ITEMS, "items": {"type": "object"}}}, ["items"])
+# Every typed event schema (docs/device-adapters/schemas/event.*.json) carries scalars (strings <= 300, numbers within
+# +-1e9, booleans); calibration.position's `pose` is the one object, so a value may also be an object (<= 20 keys).
+# Capability schemas still run on the data afterwards and bound each field exactly.
+EVENT_VALUE = {"type": ["string", "number", "boolean", "object"], "maxLength": 512, "minimum": -1000000000,
+               "maximum": 1000000000, "maxProperties": 20}
 EVENT_ITEM = obj({"operation_id": UUID, "binding_id": UUID, "type": {"type": "string", "maxLength": 48},
-                  "observed_at": EPOCH, "data": {"type": "object"}}, ["operation_id", "type", "observed_at", "data"])
+                  "observed_at": EPOCH,
+                  "data": {"type": "object", "maxProperties": 20, "additionalProperties": EVENT_VALUE}},
+                 ["operation_id", "type", "observed_at", "data"])
 EVENTS_BODY = obj({"events": {"type": "array", "maxItems": MAX_ITEMS, "items": {"type": "object"}}}, ["events"])
 
 
@@ -109,22 +117,30 @@ def ingest_events(principal, body):
                 if binding is None or (capability != "events" and capability not in binding.capabilities):
                     raise AdapterError("binding_unknown", "That binding does not serve this capability.",
                                        status_code=404)
-            if item["type"] == "detection.reported":
-                detect.admit(binding, item["data"])
             results.append({"operation_id": item["operation_id"],
                             "result": _append(device, binding, capability, item, now)})
     return {"results": results}
 
 
 def _append(device, binding, capability, item, now):
+    observed = _moment(item["observed_at"], now)
     try:
         with transaction.atomic():
             row = AdapterEvent.objects.create(
                 makerspace_id=device.makerspace_id, device=device, binding=binding, operation_id=item["operation_id"],
                 event_type=item["type"], capability=capability, data=item["data"],
-                observed_at=_moment(item["observed_at"], now), received_at=now)
-    except IntegrityError:
+                observed_at=observed, received_at=now)
+    except IntegrityError as exc:
+        if getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None) != "adapter_event_once":
+            raise
+        prior = AdapterEvent.objects.get(device=device, operation_id=item["operation_id"])
+        if (prior.binding_id, prior.event_type, prior.capability, prior.data, prior.observed_at) != (
+                binding.pk if binding else None, item["type"], capability, item["data"], observed):
+            raise AdapterError("operation_conflict", gettext("This operation ID was already used."),
+                               status_code=409) from exc
         return "duplicate"
+    if row.event_type == "detection.reported":
+        detect.admit(binding, row.data)
     handle(device, binding, row)
     if row.event_type == "sensor.reading":
         history.record_sensor(binding, row.data, row.observed_at)

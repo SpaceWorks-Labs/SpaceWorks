@@ -6,6 +6,8 @@ class MachinesConfig(AppConfig):
     name = "apps.machines"
 
     def ready(self):
+        from .authority_notices import register as register_authority_notices
+        register_authority_notices()
         from .notifications_p2_service import register
         from .notifications_p2_certifications import register as register_certifications
         from .notifications_p2_maintenance import register as register_maintenance

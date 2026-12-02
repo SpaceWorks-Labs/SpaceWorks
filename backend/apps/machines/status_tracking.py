@@ -8,7 +8,9 @@ from .models_tracking import MachineStatusEvent
 
 @transaction.atomic
 def change_status(machine, status, *, source, actor=None, extra_fields=(), reason="", expected_back_at=None):
-    previous = machine.status
+    # fix839: lock the machine row and read the stored status, not the caller's possibly stale copy, so two
+    # concurrent changes serialize and each sees the true previous status (the downtime ledger depends on it).
+    previous = type(machine).objects.select_for_update().values_list("status", flat=True).get(pk=machine.pk)
     machine.status = status
     machine.save(update_fields=["status", "updated_at", *extra_fields])
     if previous != status:

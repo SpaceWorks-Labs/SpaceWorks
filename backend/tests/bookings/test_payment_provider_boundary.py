@@ -14,9 +14,21 @@ from apps.payments.models import Payment
 from apps.payments.services import apply_webhook_event
 from tests.bookings.payment_ledger_helpers import create_booking
 from tests.payments.test_models import configured_settings
-from tests.return_helpers import settlement_details
+from tests.return_helpers import enable_online_rail, settlement_details
 
 pytestmark = pytest.mark.django_db
+
+
+def live_rail(makerspace):
+    """A charge raised while the online rail is genuinely on is stamped with its vendor.
+
+    Without the payments module and the bookings rail switches the debt is born `unclaimed`
+    (credentials alone stamp nothing), and neither the webhook nor the provider close finds it.
+    """
+    makerspace.enabled_modules = sorted({*makerspace.enabled_modules, "payments"})
+    makerspace.save(update_fields=["enabled_modules", "updated_at"])
+    enable_online_rail(makerspace, "bookings")
+    return configured_settings(makerspace)
 
 
 @pytest.mark.parametrize("failure", ["readiness", "scheduling", "checkout"])
@@ -52,7 +64,7 @@ def test_provider_close_failure_preserves_committed_cancellation(
     ledger_booking, monkeypatch, member_cancel, rail,
 ):
     makerspace, space, member, manager = ledger_booking
-    configured_settings(makerspace)
+    live_rail(makerspace)
     booking = create_booking(space, member)
     before_sequence = booking.calendar_sequence
     payment = Payment.objects.get(subject_id=booking.pk)
@@ -98,7 +110,7 @@ def test_cancellation_preserves_absent_or_terminal_debt(
         space.approval_mode = "approve"
         space.save(update_fields=["approval_mode"])
     if state == "paid_online":
-        configured_settings(makerspace)
+        live_rail(makerspace)
     booking = create_booking(space, member)
     payment = Payment.objects.filter(subject_id=booking.pk).first()
     if state == "canceled":

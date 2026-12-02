@@ -38,7 +38,8 @@ def test_restore_refuses_slot_taken_during_undo_window(
         with pytest.raises(ValidationError) as failure:
             services.restore_booking(w.row, actor=w.grantee)
 
-    assert failure.value.get_codes() == {"limit": "limit_reached"}
+    assert failure.value.get_codes() == {  # the typed limit body (CX7), as tests/bookings/test_j2_workflow.py pins it
+        "code": "limit_reached", "detail": "limit_reached", "limit": "limit_reached"}
     assert snapshot(w) == before
     assert limits._bookings(w.tenant) == 1
     replacement.refresh_from_db()

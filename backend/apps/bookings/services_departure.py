@@ -62,12 +62,12 @@ def record_departure(booking, *, actor, outcome, remark="", source=DepartureSour
         from apps.makerspaces.guards import require_module_locked
         require_module_locked(space.makerspace, "bookings")
         if locked.member_id is None or locked.member_id != getattr(actor, "pk", None):
-            raise BookingInvalidTransition("Only the booking owner can check out.")
+            raise BookingInvalidTransition(gettext("Only the booking owner can check out."), code="departure_owner_only")
     now = timezone.now()
     if locked.departed_at is not None:
-        raise BookingInvalidTransition("A departure is already recorded for this booking.")
+        raise BookingInvalidTransition(gettext("A departure is already recorded for this booking."), code="departure_recorded")
     if not can_depart(locked, now=now, source=source):
-        raise BookingInvalidTransition("Check-out is open from 30 minutes before the start of a confirmed booking.")
+        raise BookingInvalidTransition(gettext("Check-out is open from 30 minutes before the start of a confirmed booking."), code="departure_window_closed")
     event = BookingDepartureEvent.objects.create(
         makerspace=space.makerspace, booking=locked, actor=actor, outcome=outcome, remark=remark, source=source,
     )
@@ -98,4 +98,6 @@ def resolve_issue(issue, *, actor, note=""):
     audit.record(actor, "booking.issue_resolved", makerspace=locked.makerspace, target=locked.booking, meta={
         "issue_id": locked.pk, "booking_id": locked.booking_id, "outcome": locked.outcome,
     })
+    from .notification_outcomes import notify
+    notify(locked.booking, "issue_resolved", locked)
     return locked

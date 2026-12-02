@@ -33,9 +33,16 @@ class OpenMachineSerializer(serializers.Serializer):
     name = serializers.CharField()
 
 
+class TaggedOutMachineSerializer(serializers.Serializer):
+    machine_id = serializers.IntegerField()
+    since = serializers.DateTimeField()
+
+
 class MemberMachineAccessSerializer(serializers.Serializer):
     grants = MemberAccessGrantSerializer(many=True)
     open_machines = OpenMachineSerializer(many=True)
+    tagged_out_machines = TaggedOutMachineSerializer(
+        many=True, help_text="Machines among the above held out for safety (safety.tagout); empty while the capability is off.")
 
 
 class MemberMachineAccessView(APIView):
@@ -58,4 +65,8 @@ class MemberMachineAccessView(APIView):
                    "status": "live" if row.is_live(now) else "expired"} for row in rows]
         open_machines = Machine.objects.filter(makerspace=membership.makerspace, is_active=True, is_public=True,
                                                open_to_all_members=True).order_by("name", "pk")
-        return Response({"grants": grants, "open_machines": [{"id": m.pk, "name": m.name} for m in open_machines]})
+        from .tagout import open_map
+        ids = {row["machine_id"] for row in grants if row["machine_id"]} | {m.pk for m in open_machines}
+        held = open_map(membership.makerspace, sorted(ids))
+        return Response({"grants": grants, "open_machines": [{"id": m.pk, "name": m.name} for m in open_machines],
+                         "tagged_out_machines": [{"machine_id": mid, "since": since} for mid, since in sorted(held.items())]})

@@ -71,7 +71,7 @@ def _view(actor, req, row, intended):
 
 
 def read(actor, req, intended=None):
-    actor = require_request_actor(actor, req)
+    actor = require_request_actor(actor, req, before=lambda _space_id: require_module(req.makerspace, "bookings"))
     require_module(req.makerspace, "bookings")
     row = BookingLoanContext.objects.filter(request=req).first()
     result = _view(actor, req, row, intended)

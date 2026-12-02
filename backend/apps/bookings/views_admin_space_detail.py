@@ -1,11 +1,13 @@
 from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from apps.hardware_requests.exceptions import ErrorSerializer
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
@@ -37,7 +39,11 @@ from apps.payments.price_drop.preview import PREVIEW_PARAMETER, previewable
 
 SCOPED_ERROR_RESPONSES = {400: ERROR_400, 401: ERROR_401, 403: ERROR_403, 404: ERROR_404}
 VALIDATED_ERROR_RESPONSES = {400: ERROR_400, **SCOPED_ERROR_RESPONSES}
-IMAGE_ERROR_RESPONSES = {**VALIDATED_ERROR_RESPONSES, 503: ERROR_503}
+IMAGE_ERROR_RESPONSES = {
+    **VALIDATED_ERROR_RESPONSES, 503: ERROR_503,
+    400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+    409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
+}
 
 
 class _SpacePagination(PageNumberPagination):
@@ -174,7 +180,7 @@ class BookableSpaceImagePresignView(APIView):
         from apps.makerspaces.limits import check_upload_headroom
         check_upload_headroom(space.makerspace)  # #234: refuse before the upload when storage is full
         try:
-            upload = storage.presigned_upload(object_key, content_type)
+            upload = storage.presigned_upload(object_key, content_type, **({"exact_bytes": serializer.validated_data.get("size")} if serializer.validated_data.get("size") is not None else {}))
         except StorageUnavailable:
             return storage_unavailable_response()
         data = {'object_key': object_key, 'upload': upload}

@@ -10,7 +10,7 @@ def _name(user):
 
 
 class InductionLinkCreateSerializer(serializers.Serializer):
-    certification_type_id = serializers.IntegerField()
+    certification_type_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
 
 
 class InductionLinkSerializer(serializers.ModelSerializer):
@@ -37,8 +37,8 @@ class InductionOverviewSerializer(serializers.Serializer):
 
 
 class InductionGrantSerializer(serializers.Serializer):
-    user_ids = serializers.ListField(child=serializers.IntegerField(), allow_empty=False, max_length=500)
-    certification_type_ids = serializers.ListField(child=serializers.IntegerField(), required=False, allow_empty=False)
+    user_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), allow_empty=False, max_length=500)
+    certification_type_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), required=False, allow_empty=False, max_length=1000)
     expires_at = serializers.DateTimeField(required=False, allow_null=True)
 
 
@@ -56,20 +56,20 @@ class InductionGrantResponseSerializer(serializers.Serializer):
 
 
 class GuestGrantRevokeSerializer(serializers.Serializer):
-    notes = serializers.CharField(required=False, allow_blank=True, default="")
+    notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=2000)
 
 
 class SupervisedSessionOpenSerializer(serializers.Serializer):
-    event_id = serializers.IntegerField(required=False, allow_null=True)
+    event_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     note = serializers.CharField(required=False, allow_blank=True, max_length=300, default="")
 
 
 class SupervisedSuperviseeSerializer(serializers.Serializer):
-    user_id = serializers.IntegerField()
+    user_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
 
 
 class SupervisedUseStartSerializer(serializers.Serializer):
-    user_id = serializers.IntegerField()
+    user_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     note = serializers.CharField(required=False, allow_blank=True, max_length=300, default="")
 
 

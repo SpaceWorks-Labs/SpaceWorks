@@ -15,7 +15,7 @@ class BookableSpaceWriteSerializer(serializers.Serializer):
         default=BookableSpace.Kind.OTHER,
         required=False,
     )
-    description = serializers.CharField(allow_blank=True, default='', required=False)
+    description = serializers.CharField(allow_blank=True, default='', required=False, max_length=20000)
     capacity = serializers.IntegerField(default=0, min_value=0, required=False)
     location = serializers.CharField(
         allow_blank=True,

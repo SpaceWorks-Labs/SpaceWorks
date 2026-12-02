@@ -26,7 +26,8 @@ ERRORS = {code: OpenApiResponse(DeviceErrorSerializer, description=text) for cod
     (403, "Device revoked, key rotated, or tenant unavailable."),
     (404, "The `machines.integrations` switch (or the capability's child switch) is off, the device is not an "
           "adapter, or the target is not this adapter's own binding."),
-    (409, "A typed conflict (lease_mismatch, unsupported_target, session_closed, job_not_acknowledged...); "
+    (409, "A typed conflict (operation_conflict for changed event/usage replay, lease_mismatch, "
+          "unsupported_target, session_closed, job_not_acknowledged...); "
           "see docs/device-adapters/errors.md."),
     (410, "The lease expired (lease_expired) or the artifact is gone (artifact_expired)."),
     (413, "artifact_too_large, frame_too_large."), (423, "Tenant frozen for migration."),

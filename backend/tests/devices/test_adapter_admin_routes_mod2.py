@@ -67,7 +67,8 @@ def test_rotate_and_deliveries_refuse_plain_members_other_tenants_and_signed_out
     other = adapter_case("mod2-rot-roles-other")
     member = APIClient()
     member.force_authenticate(plain_member("mod2-plain", case["space"]))
-    for client, expected in ((member, (404, "not_found")), (other["client"], (404, "not_found")),
+    # 593(1): a plain member of the adapter's own space has standing but not the action -> 403; foreign stays 404.
+    for client, expected in ((member, (403, "permission_denied")), (other["client"], (404, "not_found")),
                              (APIClient(), (401, "not_authenticated"))):
         refused(_rotate(client, case), *expected)
         refused(_deliveries(client, case), *expected)
@@ -141,7 +142,8 @@ def test_jog_is_refused_for_plain_members_other_tenants_and_when_off():
     member = APIClient()
     member.force_authenticate(plain_member("mod2-jog-plain", case["space"]))
     url = reverse(JOG, args=[case["binding_id"]])
-    for client, expected in ((member, (404, "not_found")), (other["client"], (404, "not_found")),
+    # 593(1): same-space member without the action -> 403; foreign tenant stays 404.
+    for client, expected in ((member, (403, "permission_denied")), (other["client"], (404, "not_found")),
                              (APIClient(), (401, "not_authenticated"))):
         refused(client.post(url, {"dx": 1}, format="json"), *expected)
     _feature_off(case)

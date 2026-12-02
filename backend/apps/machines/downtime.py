@@ -24,6 +24,8 @@ def track(machine, previous, status, *, actor=None, reason="", expected_back_at=
     if previous == status or not _on(machine):
         return None
     open_row = MachineDowntime.objects.select_for_update().filter(machine=machine, ended_at__isnull=True).first()
+    if open_row is not None and open_row.kind == "tagout":
+        return open_row  # a safety tag-out is released only by `tagout.release`, never by a status change
     if open_row is not None and (status not in DOWN or open_row.kind != status):
         open_row.ended_at, open_row.ended_by = timezone.now(), actor
         open_row.save(update_fields=["ended_at", "ended_by"])

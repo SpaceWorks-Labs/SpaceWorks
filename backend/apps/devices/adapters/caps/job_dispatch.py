@@ -6,7 +6,7 @@ CONSUMPTION = obj({"machine_consumable_id": num(1, 2 ** 31, "integer"), "quantit
 # Decision 341: measured use by the machine type's profile key (e.g. "filament" in g, "sheet" in sheets).
 # Additive: `consumptions` by per-machine id keeps working unchanged.
 PROFILE_CONSUMPTION = obj({
-    "key": {"type": "string", "format": "code", "maxLength": 50},
+    "key": {"type": "string", "format": "code", "maxLength": 48},
     "quantity": num(0.001, 10 ** 9),
     "attributes": obj({name: text(100, minLength=1) for name in ("material", "colour", "thickness", "size")}),
 }, ["key", "quantity"])

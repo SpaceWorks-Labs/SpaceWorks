@@ -5,7 +5,7 @@ import pytest
 from botocore.exceptions import EndpointConnectionError
 from django.db import close_old_connections, connection, connections, transaction
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from apps.audit.models import AuditLog
 from apps.devices.models import AdapterArtifact
 from apps.makerspaces.models import Makerspace, StorageQuotaReservation as Reservation

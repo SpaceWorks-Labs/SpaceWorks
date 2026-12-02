@@ -93,7 +93,7 @@ class MemberBookingCancelView(APIView):
                    responses={200: MemberBookingSerializer, **ERRORS,
                               423: OpenApiResponse(ErrorSerializer, description='Tenant frozen for migration.'),
                               503: OpenApiResponse(ErrorSerializer, description='Tenant write gate unavailable.'),
-                              409: OpenApiResponse(ErrorSerializer, description='Cancellation cutoff or state conflict, '
+                              409: OpenApiResponse(ErrorSerializer, description='`cancel_cutoff_passed`, `cancel_owner_only`, `booking_status_conflict`, `booking_not_ended` or `arrival_recorded`, '
                                                    'or `booking_hosts_event`: the room is held for an event and the '
                                                    'cancel was not confirmed.')})
     def post(self, request, makerspace_slug, public_token):
@@ -112,7 +112,7 @@ class MemberBookingRescheduleView(APIView):
 
     @extend_schema(tags=['Member bookings'], request=BookingRescheduleSerializer,
                    responses={200: MemberBookingSerializer, **ERRORS,
-                              409: OpenApiResponse(ErrorSerializer, description='Cutoff, state or slot conflict.'),
+                              409: OpenApiResponse(ErrorSerializer, description='`reschedule_cutoff_passed`, `reschedule_before_cutoff`, `arrival_recorded`, `booking_terminal`, `member_revoked`, `reschedule_owner_only` or a slot conflict.'),
                               423: OpenApiResponse(ErrorSerializer, description='Tenant frozen.'),
                               503: OpenApiResponse(ErrorSerializer, description='Tenant gate unavailable.')})
     def post(self, request, makerspace_slug, public_token):

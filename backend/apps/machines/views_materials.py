@@ -9,9 +9,9 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts import rbac
+from apps.accounts import concealed_fields, rbac
 from apps.apiclients.throttling import ClientTierRateThrottle
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit.services import record
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module_for_servable, require_module
@@ -23,6 +23,7 @@ from .models import MachineType
 from .models_materials import MachineMaterial, validate_colours
 from .material_catalogue import catalogue
 from .intake import validate_intake_schema
+from apps.core.input_bounds import MaxItemsValidator
 
 ERRORS = {code: ErrorSerializer for code in (401, 403, 404, 423, 429, 503)}
 ERRORS[400] = {"type": "object", "additionalProperties": True}
@@ -34,8 +35,12 @@ def type_for(space, pk):
 
 
 def managed_space(actor, pk, feature="machines.material_catalogue"):
-    space = get_object_or_404(rbac.scope_by_action(actor, rbac.Action.MANAGE_MAKERSPACE,
-                               Makerspace.objects.all(), field="id"), pk=pk)
+    def modules(sid):
+        from apps.makerspaces.guards import require_feature
+        require_module(sid, "machines")
+        require_feature(sid, feature)
+    space = gate_local_action(actor, rbac.Action.MANAGE_MAKERSPACE, Makerspace.objects.all(), field="id",
+                              before=modules, pk=pk)  # 593: 403 after the module and feature gates
     require_module(space, "machines")
     if not feature_enabled(space, feature):
         from apps.makerspaces.guards import feature_off
@@ -46,18 +51,18 @@ def managed_space(actor, pk, feature="machines.material_catalogue"):
 
 
 class MaterialSerializer(serializers.ModelSerializer):
-    colours = serializers.JSONField(required=True, validators=[validate_colours])
+    colours = serializers.JSONField(required=True, validators=[MaxItemsValidator(100), validate_colours])
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         space = self.context.get("space")
         if space is None:
-            self.fields["machine_type"].queryset = MachineType.objects.none()
-            return
-        self.fields["machine_type"].queryset = (
-            rbac.scope_verified_tenant(MachineType.objects.all(), space) |
-            MachineType.objects.filter(makerspace__isnull=True)
-        )
+            queryset = MachineType.objects.none()
+        else:
+            queryset = (rbac.scope_verified_tenant(MachineType.objects.all(), space) |
+                        MachineType.objects.filter(makerspace__isnull=True))
+        # A foreign or missing id answers the same 404 (decision 733/1085), not a field-keyed 400.
+        self.fields["machine_type"] = concealed_fields.ConcealedPrimaryKeyRelatedField(queryset=queryset)
 
     def to_internal_value(self, data):
         from collections.abc import Mapping
@@ -92,7 +97,7 @@ class MaterialSerializer(serializers.ModelSerializer):
 
 
 class IntakeSerializer(serializers.Serializer):
-    intake_schema = serializers.JSONField()
+    intake_schema = serializers.JSONField(validators=[MaxItemsValidator(100)])
 
     def to_internal_value(self, data):
         from collections.abc import Mapping
@@ -152,10 +157,14 @@ class MaterialListView(generics.ListCreateAPIView):
     permission_classes = [IsActiveStaff]
     serializer_class = MaterialSerializer
 
+    def scoped_rows(self):
+        space = managed_space(self.request.user, self.kwargs["makerspace_id"])
+        return rbac.scope_by_action(self.request.user, rbac.Action.MANAGE_MAKERSPACE,
+                                    MachineMaterial.objects.all()).filter(makerspace=space)
+
     def get_queryset(self):
         space = managed_space(self.request.user, self.kwargs["makerspace_id"])
-        rows = rbac.scope_by_action(self.request.user, rbac.Action.MANAGE_MAKERSPACE,
-                                    MachineMaterial.objects.all()).filter(makerspace=space)
+        rows = self.scoped_rows()
         if value := self.request.query_params.get("machine_type_id"):
             try:
                 type_id = int(value)
@@ -190,6 +199,10 @@ class MaterialListView(generics.ListCreateAPIView):
 class MaterialDetailView(MaterialListView, generics.RetrieveUpdateDestroyAPIView):
     http_method_names = ["get", "patch", "delete", "head", "options"]
 
+    def get_queryset(self):
+        # The machine_type_id filter belongs to the list; a detail route is selected by its path alone.
+        return self.scoped_rows().order_by("name", "pk")
+
     @extend_schema(request=None, responses={200: MaterialSerializer, **ERRORS})
     def get(self, request, *args, **kwargs):
         return self.retrieve(request, *args, **kwargs)
@@ -204,6 +217,8 @@ class MaterialDetailView(MaterialListView, generics.RetrieveUpdateDestroyAPIView
 
     @transaction.atomic
     def perform_update(self, serializer):
+        # fix839: apply the validated changes to a locked, fresh row so a stale GET copy never overwrites other edits.
+        serializer.instance = type(serializer.instance).objects.select_for_update().get(pk=serializer.instance.pk)
         try:
             row = serializer.save()
         except IntegrityError as exc:

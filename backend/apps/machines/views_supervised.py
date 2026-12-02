@@ -46,8 +46,9 @@ class _Base(APIView):
 
 
 def _session(request, pk):
-    row = get_object_or_404(SupervisedSession.objects.select_related(
-        "makerspace", "machine__machine_type", "instructor"), pk=pk)
+    row = SupervisedSession.objects.select_related("makerspace", "machine__machine_type", "instructor").filter(pk=pk).first()
+    if row is None:
+        raise NotFound()  # bare, like the foreign-id refusal below: a missing id must not read differently (GAP-MACH2B)
     if row.instructor_id != request.user.pk and not access.can_manage_machine(request.user, row.machine):
         raise NotFound()
     supervised.require_supervised(row.makerspace)
@@ -85,8 +86,14 @@ class SupervisedSessionOpenView(_Base):
     @extend_schema(tags=TAGS, summary="Open a supervised session on a machine", request=SupervisedSessionOpenSerializer,
                    responses={201: SupervisedSessionSerializer, **CODES})
     def post(self, request, machine_id):
-        machine = get_object_or_404(servable_queryset(Machine.objects.select_related("makerspace", "machine_type").filter(
-            pk=machine_id, is_active=True), relation="makerspace"))
+        machine = servable_queryset(Machine.objects.select_related("makerspace", "machine_type").filter(
+            pk=machine_id, is_active=True), relation="makerspace").first()
+        from apps.makerspaces.models import MakerspaceMembership
+        # Members and managers of the machine's space only: a stranger gets the missing-machine answer (GAP-MACH2B).
+        if machine is None or not (MakerspaceMembership.objects.filter(
+                user=request.user, makerspace_id=machine.makerspace_id).exists()
+                or access.can_manage_machine(request.user, machine)):
+            raise NotFound()
         supervised.require_supervised(machine.makerspace)
         serializer = SupervisedSessionOpenSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -171,7 +178,9 @@ class SupervisedUseEndView(_Base):
     @extend_schema(tags=TAGS, summary="End a supervisee's use", request=SupervisedActionSerializer,
                    responses={200: SupervisedUseSerializer, **CODES})
     def post(self, request, pk):
-        use = get_object_or_404(SupervisedUse.objects.select_related("session__machine"), pk=pk)
+        use = SupervisedUse.objects.select_related("session__machine").filter(pk=pk).first()
+        if use is None:
+            raise NotFound()
         _session(request, use.session_id)
         SupervisedActionSerializer(data=request.data).is_valid(raise_exception=True)
         return Response(SupervisedUseSerializer(supervised.end_use(use, actor=request.user)).data)

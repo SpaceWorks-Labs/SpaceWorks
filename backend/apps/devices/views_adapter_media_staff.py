@@ -16,7 +16,7 @@ from apps.devices import services_adapter_config as config
 from apps.devices import services_adapter_detect as detect
 from apps.devices import services_adapter_history as history
 from apps.devices import services_adapter_media as media
-from apps.devices.adapter_access import DIAGNOSTICS_SWITCH, scoped_binding
+from apps.devices.adapter_access import DIAGNOSTICS_SWITCH, scoped_adapter, scoped_binding
 from apps.devices.openapi_adapter_staff import RESPONSES as DOC, page
 from apps.devices.serializers_adapter_media import (ArtifactSerializer, ConfigPushSerializer, ConfigVersionSerializer,
                                                     DetectionSerializer, OwnerDetectionSerializer, TalkSerializer)
@@ -97,6 +97,7 @@ class AdapterConfigVersionsView(APIView):
     @extend_schema(tags=[TAG], summary="Push a new config version (no secrets; 16 KiB; audited)",
                    request=ConfigPushSerializer, responses={201: ConfigVersionSerializer, **ERRORS})
     def post(self, request, pk):
+        scoped_adapter(request.user, pk, whole=True)  # authorize before validating (593/733)
         serializer = ConfigPushSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return Response(ConfigVersionSerializer(config.push(request.user, pk, serializer.validated_data["config"])).data,

@@ -1,11 +1,15 @@
 from decimal import Decimal
 
+from django.db.models import Q
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.inventory import public_image_storage
+from apps.core.input_bounds import MaxItemsValidator
 from apps.machines import services
+from apps.machines.public_detail_validation import validate_public_fields
 from apps.machines.models import (
     Machine,
     MachineDocument,
@@ -100,8 +104,9 @@ class MachineErrorLogSerializer(serializers.ModelSerializer):
 
 class MachineSerializer(serializers.ModelSerializer):
     machine_type = MachineTypeSerializer(read_only=True)
-    machine_type_id = serializers.PrimaryKeyRelatedField(
-        queryset=MachineType.objects.all(),
+    # A missing id answers the same 404 as a foreign one (decision 733/1085), not a field-keyed 400.
+    machine_type_id = ConcealedPrimaryKeyRelatedField(
+        queryset=MachineType.objects.none(),  # scoped per request in __init__ (fail closed)
         source='machine_type',
         write_only=True,
     )
@@ -159,6 +164,25 @@ class MachineSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
+        extra_kwargs = {
+            'notes': {'max_length': 10000},
+            'public_fields': {'validators': [MaxItemsValidator(2), validate_public_fields]},
+            'type_payload': {'validators': [MaxItemsValidator(200)]},
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # The view hands in the types selectable in the addressed makerspace; without it, the machine's own
+        # makerspace (an update); with neither nothing is selectable. Missing and foreign ids both answer 404.
+        queryset = self.context.get("machine_types")
+        if queryset is None:
+            view = self.context.get("view")
+            space_id = (getattr(self.context.get("makerspace"), "pk", None) or self.context.get("makerspace_id")
+                        or getattr(view, "kwargs", {}).get("makerspace_id")
+                        or getattr(self.instance, "makerspace_id", None))
+            queryset = MachineType.objects.none() if space_id is None else MachineType.objects.filter(
+                Q(makerspace_id=space_id) | Q(makerspace__isnull=True))
+        self.fields["machine_type_id"].queryset = queryset
 
     def get_usage_hours(self, obj) -> Decimal:
         if hasattr(obj, 'usage_total'):

@@ -8,7 +8,7 @@ organizers are always notified (`event_link_notices`).
 """
 
 from rest_framework.exceptions import APIException
-
+from django.utils.translation import gettext
 from apps.audit import services as audit
 
 CODE = "booking_hosts_event"
@@ -19,8 +19,8 @@ class BookingHostsEvent(APIException):
     default_code = CODE
 
     def __init__(self, label):
-        super().__init__({"detail": "This room is held for an event. Cancelling it removes the event's "
-                                    "room. Confirm to cancel anyway.", "code": CODE, "event": label})
+        super().__init__({"detail": gettext("This room is held for an event. Cancelling it removes the event's "
+                                    "room. Confirm to cancel anyway."), "code": CODE, "event": label})
 
 
 def hosted_event_label(actor, booking):

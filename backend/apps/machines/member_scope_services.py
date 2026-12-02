@@ -73,7 +73,7 @@ def validated_machine_ids(makerspace, machine_ids):
 
 
 @transaction.atomic
-def set_member_machine_scope(*, makerspace, membership, actor, machine_type_ids=None, machine_ids=None):
+def set_member_machine_scope(*, makerspace, membership, actor, machine_type_ids=None, machine_ids=None, notify=True):
     """Makerspace FOR NO KEY UPDATE, then membership FOR UPDATE OF self.
 
     Replace-only for each list given; a list left as ``None`` is kept as it is. The reach
@@ -112,8 +112,18 @@ def set_member_machine_scope(*, makerspace, membership, actor, machine_type_ids=
             for machine_id in machines_after
         ])
     if (types_before, machines_before) != (types_after, machines_after):
-        audit.record(actor, "staff.machine_scope_changed", makerspace=makerspace,
+        receipt = audit.record(actor, "staff.machine_scope_changed", makerspace=makerspace,
                      target=membership, meta={"membership_id": membership.pk,
                      "user_id": membership.user_id, "before": types_before, "after": types_after,
                      "machine_ids_before": machines_before, "machine_ids_after": machines_after})
+        if notify and membership.status == "active":
+            from apps.accounts.authority_notices import record as notice
+            removed_machines = Machine.objects.filter(pk__in=set(machines_before) - set(machines_after)).exclude(
+                machine_type_id__in=types_after).exists()
+            if set(types_before) - set(types_after) or removed_machines:
+                notice(actor, membership.user, "staff_role_changed", makerspace=makerspace,
+                       subject=membership, revision=receipt.event_uuid)
+            else:
+                from apps.accounts.staff_role_notices import notify_granted
+                notify_granted(membership, event="staff_role_changed")
     return types_after

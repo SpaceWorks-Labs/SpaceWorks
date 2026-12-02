@@ -4,7 +4,7 @@ from threading import Event
 import pytest
 from django.db import close_old_connections, connection, connections, transaction
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from apps.audit.models import AuditLog
 from apps.devices import services_adapter_artifacts as artifacts
 from apps.makerspaces.models import Makerspace

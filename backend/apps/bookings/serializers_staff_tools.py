@@ -2,6 +2,7 @@
 
 from django.utils.translation import gettext
 from rest_framework import serializers
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class StrictInputSerializer(serializers.Serializer):
@@ -13,7 +14,7 @@ class StrictInputSerializer(serializers.Serializer):
 
 class BookingDetailsInputSerializer(StrictInputSerializer):
     note = serializers.CharField(max_length=5000, allow_blank=True, required=False)
-    custom_answers = serializers.JSONField(allow_null=True, required=False)
+    custom_answers = serializers.JSONField(allow_null=True, required=False, validators=[MaxItemsValidator(200)])
 
     def validate(self, attrs):
         if not attrs:

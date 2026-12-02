@@ -51,7 +51,9 @@ def ice_servers(watch):
 def _live(watch):
     if watch.status != AdapterWatch.Status.ACTIVE or watch.expires_at <= timezone.now():
         if watch.status == AdapterWatch.Status.ACTIVE:
-            AdapterWatch.objects.filter(pk=watch.pk).update(status=AdapterWatch.Status.ENDED, ended_at=timezone.now())
+            # Only a watch that is STILL active and still past its expiry ends: a concurrent extension wins.
+            AdapterWatch.objects.filter(pk=watch.pk, status=AdapterWatch.Status.ACTIVE, expires_at__lte=timezone.now()
+                                        ).update(status=AdapterWatch.Status.ENDED, ended_at=timezone.now())
         raise AdapterError("watch_ended", "This watch session has ended.", status_code=409)
 
 

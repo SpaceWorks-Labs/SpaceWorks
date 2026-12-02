@@ -1,8 +1,8 @@
 """The machine-session workflow (lane L23, #158): start, stop, amend, assign, confirm.
 
 One authority for every source (member QR, staff, device). Locks: write fence ->
-machine (start) or session (every later step). A session is closed exactly once; what
-staff decide afterwards is an append-only amendment. Finishing a session ("final")
+tenant capacity (bounded starts) -> machine, or session (every later step). A session
+is closed exactly once; what staff decide afterwards is an append-only amendment. Finishing a session ("final")
 writes ONE `MachineUsageEntry` (source `session`, minutes) so usage, meters and reports
 keep seeing machine time, and raises its PENDING charge when it bills. A session stopped
 by the member or by staff is final at once; an auto-stopped (flagged) or unattributed
@@ -36,18 +36,48 @@ def _locked_session(session):
         "makerspace", "machine", "machine_type").get(pk=session.pk)
 
 
+class _SessionCapacityChanged(Exception):
+    """Retry only after rolling back the machine lock acquired without a capacity lock."""
 
 
 def start(machine, member, *, actor, source, digest=None, now=None):
     """Open a live session for `member` on `machine` (member QR or staff)."""
+    state.require_sessions(machine.makerspace)
+    if actor is None or actor == member:  # decision 977: Who can use machines; staff starting for a member bypass
+        from apps.groupings.eligibility import require as require_eligible
+        require_eligible(member, machine.makerspace, "machine", f"machine_type:{machine.machine_type_id}",
+                         {"purpose": "machine"})
+    now = now or timezone.now()
+    capacity_lock = False
+    while True:
+        try:
+            return _start_attempt(machine, member, actor=actor, source=source, digest=digest, now=now,
+                                  capacity_lock=capacity_lock)
+        except _SessionCapacityChanged:
+            # The attempt has unwound its atomic block, releasing its machine lock.
+            capacity_lock = True
+
+
+def _start_attempt(machine, member, *, actor, source, digest, now, capacity_lock):
     from apps.payments.pricing import verify_digest
     Machine, Session, _amendment, _usage = _models()
-    state.require_sessions(machine.makerspace)
-    now = now or timezone.now()
     with transaction.atomic():
         _fence(machine.makerspace_id)
+        from apps.managed_hosting.space_quotas import quota_limit
+        from apps.makerspaces.models import Makerspace
+        # Caller instances may predate a quota change. Read fresh, then re-read under
+        # the shared capacity lock before acquiring the machine lock when bounded.
+        makerspace = Makerspace.objects.get(pk=machine.makerspace_id)
+        capacity_lock = capacity_lock or quota_limit(makerspace, "machine_sessions_monthly") is not None
+        if capacity_lock:
+            makerspace = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
         machine = Machine.objects.select_for_update(no_key=True, of=("self",)).select_related(
             "makerspace", "machine_type").get(pk=machine.pk)
+        if capacity_lock:
+            machine.makerspace = makerspace
+        elif quota_limit(machine.makerspace, "machine_sessions_monthly") is not None:
+            # Never invert tenant -> machine ordering if a limit appeared mid-attempt.
+            raise _SessionCapacityChanged
         require_can_start(machine, member, now=now)
         from apps.managed_hosting.extra_quotas import check_extra_quota
         # Decision 284: refuses the START of a member/staff session; a DEVICE-reported session is a fact

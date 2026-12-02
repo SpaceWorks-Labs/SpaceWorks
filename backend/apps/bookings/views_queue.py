@@ -1,5 +1,6 @@
 """Cross-space Requests queue, booking Issues list/resolve, and staff/member departure records."""
 
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.exceptions import PermissionDenied
@@ -9,18 +10,22 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.admin_api.serializers_payment_summary import scoped_payment_context
 from apps.apiclients.throttling import MemberPrincipalRateThrottle
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.models import Makerspace
 from apps.payments.models import Payment
+
+from .queue_filters import queue_search, queue_status_counts, queue_window
 
 from . import booking_authority
 from .models import Booking
 from .models_departure import BookingIssue, DepartureSource
-from .serializers_admin import BookingAdminSerializer, BookingListResponseSerializer
+from .serializers_admin import BookingAdminSerializer
+from .serializers_admin_actions import BookingQueuePageSerializer
 from .serializers_arrival import BookingArrivalSerializer
 from .serializers_departure import (
     BookingIssueFilterSerializer, BookingIssuePageSerializer, BookingIssueSerializer,
@@ -64,20 +69,25 @@ class BookingQueueView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=["Admin bookings"], summary="Requests queue across every space this actor manages reservations for",
-                   parameters=[BookingQueueFilterSerializer], responses={200: BookingListResponseSerializer, **ERRORS})
+                   parameters=[BookingQueueFilterSerializer], responses={200: BookingQueuePageSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         spaces = _reservation_spaces(request.user, makerspace_id)
         filters = BookingQueueFilterSerializer(data=request.query_params)
         filters.is_valid(raise_exception=True)
         data = filters.validated_data
         rows = Booking.objects.filter(space__in=spaces).select_related("space__makerspace")
-        if data["status"] != "all":
-            rows = rows.filter(status=data["status"])
         if data.get("space"):
             rows = rows.filter(space_id=data["space"])
+        rows = queue_window(rows, makerspace_id, data.get("window"))
+        rows = queue_search(rows, data.get("q", ""), include_email=rbac.can(
+            request.user, rbac.Action.MANAGE_MEMBERS, makerspace_id))
+        counts = queue_status_counts(rows)
+        if data["status"] != "all":
+            rows = rows.filter(status=data["status"])
         rows = rows.order_by(data["ordering"], "id")
-        return _paged(self, request, rows, BookingAdminSerializer, context=lambda page: scoped_payment_context(
-            request.user, rbac.Action.MANAGE_BOOKINGS, Payment.SubjectType.BOOKING, [row.pk for row in page]))
+        return _paged(self, request, rows, BookingAdminSerializer, extra={"status_counts": counts},
+                      context=lambda page: scoped_payment_context(
+                          request.user, rbac.Action.MANAGE_BOOKINGS, Payment.SubjectType.BOOKING, [row.pk for row in page]))
 
 
 class BookingIssueListView(APIView):
@@ -103,10 +113,20 @@ class BookingIssueResolveView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=["Admin bookings"], summary="Resolve a booking issue", request=IssueResolveSerializer,
+                   description="Records one resolution and queues an optional private confirmation for the booking owner and current authorized room staff. Repeating a resolution creates no new notice. Resolution notes remain on the protected booking record.",
                    responses={200: BookingIssueSerializer, **ERRORS})
     def post(self, request, pk):
         visible = booking_authority.spaces_for(request.user, "manage_reservations")
-        issue = get_object_or_404(BookingIssue.objects.filter(booking__space__in=visible), pk=pk)
+        issue = BookingIssue.objects.select_related("booking__space").filter(pk=pk).first()
+        if issue is None:
+            raise Http404
+        if not visible.filter(pk=issue.booking.space_id).exists():
+            # 593(1)/733: staff standing in the issue's space without reservation authority is 403; no standing is 404.
+            def _module_first(_space_id):  # 673: the module's not_found answers before the 403 (pinned by the switch matrix)
+                if not module_enabled(issue.booking.space.makerspace, "bookings"):
+                    raise Http404
+
+            deny_local(request.user, issue.booking.space.makerspace_id, before=_module_first)
         body = IssueResolveSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         resolved = resolve_issue(issue, actor=request.user, note=body.validated_data["note"])

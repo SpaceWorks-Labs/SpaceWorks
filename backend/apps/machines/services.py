@@ -18,7 +18,8 @@ from apps.makerspaces.guards import require_module_locked
 
 def _retired(machine):
     if not machine.is_active:
-        raise ValidationError(gettext("Machine is retired."))
+        from apps.machines.service_errors import MachineRetired  # decision 1136: one typed 409 for every writer
+        raise MachineRetired()
 
 
 def _audit(machine, actor, action, meta=None):
@@ -127,6 +128,8 @@ def assign_operator(machine, actor, user, access_level):
         user=user,
         defaults={"access_level": access_level, "assigned_by": actor},
     )
+    from .authority_notices import changed
+    changed(machine, actor, user, existing_level, access_level)
     action = "machine.operator_assigned" if created else "machine.operator_updated"
     _audit(
         machine,
@@ -140,6 +143,8 @@ def assign_operator(machine, actor, user, access_level):
 @transaction.atomic
 def remove_operator(machine, actor, user):
     _retired(machine)
+    machine = Machine.objects.select_for_update().get(pk=machine.pk)
+    _retired(machine)
     row = MachineOperator.objects.filter(machine=machine, user=user).first()
     if row is None:
         return
@@ -152,6 +157,8 @@ def remove_operator(machine, actor, user):
         raise PermissionDenied()
     access_level = row.access_level
     row.delete()
+    from .authority_notices import changed
+    changed(machine, actor, user, access_level, None)
     _audit(
         machine,
         actor,
@@ -160,11 +167,31 @@ def remove_operator(machine, actor, user):
     )
 
 
+def _require_no_live_work(machine):
+    from django.utils import timezone
+    from apps.machines.models import MachineServiceRequest
+    from apps.machines.service_errors import MachineHasLiveWork
+    from apps.separability.registry import runtime_active
+    booking_ids = []
+    if runtime_active("bookings"):
+        from apps.bookings.models import Booking
+        booking_ids = list(Booking.objects.filter(
+            space__machine_id=machine.pk, status__in=(Booking.Status.PENDING, Booking.Status.CONFIRMED),
+            ends_at__gt=timezone.now()).order_by("starts_at", "pk").values_list("pk", flat=True)[:20])
+    request_ids = list(MachineServiceRequest.objects.filter(
+        assigned_machine_id=machine.pk, status=MachineServiceRequest.Status.ACCEPTED,
+    ).order_by("pk").values_list("pk", flat=True)[:20])
+    if booking_ids or request_ids:
+        raise MachineHasLiveWork(booking_ids, request_ids)
+
+
 @transaction.atomic
 def retire_machine(machine, actor):
     if not access.can_retire_machine(actor, machine):
         raise PermissionDenied()
     machine = Machine.objects.select_for_update().get(pk=machine.pk)
+    if machine.is_active:
+        _require_no_live_work(machine)  # decision 1124
     old_status = machine.status
     machine.is_active = False
     from .status_tracking import change_status

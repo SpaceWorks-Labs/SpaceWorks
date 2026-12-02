@@ -24,6 +24,7 @@ from apps.bookings.models import Booking
 from apps.bookings.models_feed import BookingCalendarFeed
 from apps.bookings.views_member import own_bookings
 from apps.makerspaces.lookup import get_public_makerspace
+from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.guards import require_module_for_servable, require_module_locked
 from apps.openapi_errors import errors
 from apps.presence.guard import require_active_account
@@ -84,9 +85,13 @@ class BookingFeedSettingsView(APIView):
     @extend_schema(tags=['Member bookings'], request=None,
                    responses={200: FeedIssuedSerializer, **errors(400, 401, 403, 404, 423, 503)})
     def post(self, request, makerspace_slug):
-        own_bookings(request, makerspace_slug)
+        rows = own_bookings(request, makerspace_slug)
         space = get_public_makerspace(makerspace_slug)
         _require_owner(request.user, space)
+        # A public space this account has no tie to (no membership, no booking) answers exactly as an
+        # unknown slug: issuing a feed there would be a write on a tenant the caller has no part in (733/1088).
+        if not (rows.exists() or MakerspaceMembership.objects.filter(makerspace=space, user=request.user).exists()):
+            raise NotFound()
         with tenant_write(space.pk):
             require_module_locked(space, 'bookings')
             # Serialize first issuance and rotations on the owning account; no nullable join.

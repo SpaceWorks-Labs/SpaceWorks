@@ -89,6 +89,9 @@ def test_every_historical_ledger_status_blocks_restore(monkeypatch, state):
         # verified-event settlement, receipt creation and cancellation transactions.
         source = SimpleNamespace(vendor="stripe", provider="raw", connected_account_id=None, application_fee_bps=0)
         monkeypatch.setattr("apps.payments.services.resolve_payment_source", lambda tenant: source)
+        # `payments` is opt-in: without the module a new debt is born `unclaimed` and the webhook cannot
+        # settle it (PROJECT-STATUS "payments is opt-in"). Declare the rail on, as a configured space would.
+        monkeypatch.setattr("apps.payments.availability.online_payments_enabled", lambda *args, **kwargs: True)
     w = world(monkeypatch, charged=True)
     payment = Payment.objects.get(makerspace=w.tenant, subject_type="booking", subject_id=w.row.pk)
     # Drive actual debt creation first. Provider/reconciliation terminal states remain

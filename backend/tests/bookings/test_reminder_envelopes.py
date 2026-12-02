@@ -17,6 +17,14 @@ from tests.bookings.bk_d_reminder_helpers import cancel, move
 pytestmark = pytest.mark.django_db(transaction=True)
 
 
+def refused_transport():
+    """A provider refusal that proves non-acceptance (HTTP 429); a bare exception is an
+    unknown outcome, which the canonical-acceptance rule holds instead of retrying."""
+    exc = RuntimeError("temporary transport failure")
+    exc.status_code = 429
+    return exc
+
+
 def queued(monkeypatch):
     monkeypatch.setattr("apps.bookings.notifications.notify_booking_status", lambda *args, **kwargs: None)
     world = fixture(monkeypatch)
@@ -98,7 +106,7 @@ def test_current_reminder_rechecks_source_and_privacy_every_delivery_path(monkey
     ensure_deliveries(envelope)
     target = envelope
     if phase == "retry":
-        send.side_effect = RuntimeError("temporary transport failure")
+        send.side_effect = refused_transport()
         deliver_envelope(envelope.pk)
         leg = envelope.deliveries.get(channel="email")
         assert leg.state == "retrying" and send.call_count == 1
@@ -158,7 +166,7 @@ def test_current_unchanged_reminder_survives_every_delivery_path(monkeypatch, ph
             lambda tenant, channel, at: due if at < due else None)
     ensure_deliveries(envelope)
     if phase == "retry":
-        send.side_effect = RuntimeError("temporary transport failure")
+        send.side_effect = refused_transport()
         deliver_envelope(envelope.pk)
         leg = envelope.deliveries.get(channel="email")
         assert leg.state == "retrying" and leg.attempt_count == 1

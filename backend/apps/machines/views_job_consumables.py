@@ -84,13 +84,13 @@ class MemberJobConsumablesView(APIView):
 
     @extend_schema(tags=["Public machine service"], summary="Report what your own job used",
                    description="Only consumables this machine type lets members report, once each.",
-                   request=ConsumableEntrySerializer(many=True), responses={200: JobConsumableUsageSerializer(many=True), **ERRORS})
+                   request=ConsumableEntrySerializer(many=True, max_length=100), responses={200: JobConsumableUsageSerializer(many=True), **ERRORS})
     def post(self, request, pk):
         from .views_service_cancel import _owned, _require_owner_session
         user = _require_owner_session(request)
         row = _owned(user, Q(pk=pk))
         require_module(row.makerspace, "machine_service")
-        payload = ConsumableEntrySerializer(data=request.data, many=True)
+        payload = ConsumableEntrySerializer(data=request.data, many=True, max_length=100)
         payload.is_valid(raise_exception=True)
         with transaction.atomic():
             locked = MachineServiceRequest.objects.select_for_update(no_key=True, of=("self",)).get(pk=row.pk)

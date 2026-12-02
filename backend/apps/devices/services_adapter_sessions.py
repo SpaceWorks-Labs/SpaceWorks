@@ -13,6 +13,7 @@ from datetime import datetime, timezone as dt_timezone
 
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound
 
 from apps.devices.adapter_access import ACCESS_SWITCH, adapter_device, binding_for, require_adapters
@@ -124,7 +125,16 @@ def log_usage(principal, body):
                     session_id_snapshot=body.get("session_id"), started_at=started, ended_at=ended,
                     active_minutes=body["active_minutes"], idle_minutes=body["idle_minutes"], outcome=body["outcome"],
                     error_code=body.get("error_code", ""), consumptions=body.get("consumptions", []))
-        except IntegrityError:
+        except IntegrityError as exc:
+            if getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None) != "adapter_usage_once":
+                raise
+            prior = AdapterUsageLog.objects.get(device=device, operation_id=body["operation_id"])
+            if (prior.binding_id, prior.session_id_snapshot, prior.started_at, prior.ended_at,
+                    prior.active_minutes, prior.idle_minutes, prior.outcome, prior.error_code, prior.consumptions) != (
+                    binding.pk, body.get("session_id"), started, ended, body["active_minutes"], body["idle_minutes"],
+                    body["outcome"], body.get("error_code", ""), body.get("consumptions", [])):
+                raise AdapterError("operation_conflict", gettext("This operation ID was already used."),
+                                   status_code=409) from exc
             return {"operation_id": body["operation_id"], "result": "duplicate"}
         audit_adapter(device.makerspace, device, "devices.adapter_usage_logged", meta={
             "binding_id": str(binding.pk), "usage_id": str(row.pk), "outcome": body["outcome"]})

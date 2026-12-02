@@ -5,7 +5,7 @@ from django.core.cache import cache
 
 from apps.devices.models import AdapterWatch
 from tests.devices.route_world_cx11b_g3 import BASE_KEYS, artifact, event, watch, world
-from tests.maintenance.route_support_cx11b_g3 import foreign_refusal, prove, send
+from tests.maintenance.route_support_cx11b_g3 import prove, send
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_devices, pytest.mark.area_machines]
 OPS = {"start": "video", "end": "video", "poll": "video", "signal": "video", "frame": "video",
@@ -81,7 +81,7 @@ def test_owner_route_effect_standing_and_switch(op, key, native, monkeypatch):
             else:
                 assert data["results"][0]["service_request_id"] == w.job.pk
     prove(w.space, w.objects, key, call, check, status=status, audits=audits,
-          outsiders=[(w.foreign, foreign_refusal(native)), (w.second, (404, "not_found"))])
+          outsiders=[(w.foreign, (404, "not_found")), (w.second, (404, "not_found"))])  # decision 1112: native conceals like the browser
 
 pytestmark = ([pytestmark] if not isinstance(pytestmark, list) else pytestmark) + [
     pytest.mark.usefixtures("cx11b_isolated_phase")]

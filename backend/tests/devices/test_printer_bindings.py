@@ -33,7 +33,7 @@ def test_machine_manager_type_assignment_does_not_grant_device_authority():
     case["client"].force_authenticate(actor)
     response = case["client"].patch(reverse("devices:admin-printer-binding-detail", args=[case["binding"].pk]),
                                    {"enabled": False}, format="json")
-    assert response.status_code == 404
+    assert response.status_code == 403  # 593(1): same-space standing without the device action
     case["binding"].refresh_from_db()
     assert case["binding"].enabled is True
 

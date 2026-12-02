@@ -8,6 +8,8 @@ range reads -- magic bytes and container structure, never a full parse -- before
 bound to the job. A file that fails never attaches.
 """
 
+from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.utils.translation import gettext
 from django.conf import settings
 from rest_framework.exceptions import ValidationError
@@ -42,7 +44,7 @@ def resolve(filename, content_type, groups):
     raise ValidationError({"file": gettext("This file type is not accepted for this machine."), "code": last})
 
 
-def stage_job_file(queue, actor, *, filename, content_type, kind):
+def stage_job_file(queue, actor, *, filename, content_type, kind, size=None):
     from apps.machines.service_storage import presigned_upload, service_object_key
     kind = ServiceRequestFile.Kind.SCREENSHOT if kind == "screenshot" else ServiceRequestFile.Kind.MODEL
     spec, cap, group = resolve(filename, content_type, groups_for(queue, kind))
@@ -53,7 +55,7 @@ def stage_job_file(queue, actor, *, filename, content_type, kind):
         file_policy_name=POLICY_NAME, file_policy_version=POLICY_VERSION,
     )
     try:
-        presigned = presigned_upload(upload.object_key, upload.content_type, cap)
+        presigned = presigned_upload(upload.object_key, upload.content_type, cap, **({"exact_bytes": size} if size is not None else {}))
     except Exception:
         upload.delete()
         raise
@@ -63,10 +65,16 @@ def stage_job_file(queue, actor, *, filename, content_type, kind):
 
 
 def _reader(file, size):
+    from apps.evidence.storage import StorageUnavailable
     from apps.machines.service_storage import _client
-    head = _client().head_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=file.object_key)
-    return S3RangeReader(_client(), bucket=settings.AWS_STORAGE_BUCKET_NAME, key=file.object_key, size=size,
-                         version_id=head.get("VersionId"), etag=head.get("ETag"))
+    try:
+        client = _client()
+        head = client.head_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=file.object_key)
+        return S3RangeReader(client, bucket=settings.AWS_STORAGE_BUCKET_NAME, key=file.object_key,
+                             **({"size": size} if size is not None else {}),
+                             version_id=head.get("VersionId"), etag=head.get("ETag"))
+    except (BotoCoreError, ClientError, ResponseParserError, OSError) as exc:
+        raise StorageUnavailable from exc
 
 
 def validate_job_object(file):

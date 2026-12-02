@@ -155,7 +155,9 @@ def _send_review(row, text):
 
 def notify_job_review(job, outcome):
     """NCA audit 0.12.0 (decision 312c): a terminal job report an adapter sent is held for staff review (auto-apply
-    off, or any failed report). Staff are told once per job; the member hears the outcome when staff apply it."""
+    off, or any failed report). Staff are told once per job; the member hears the outcome when staff apply it.
+    The event row's operation id is derived from the job, so two concurrent reports that both pass the exists() check
+    collide on adapter_event_once and the loser sends nothing."""
     from django.db import transaction
     from .models import AdapterBinding
     if AdapterEvent.objects.filter(device_id=job.device_id, event_type=JOB_REVIEW, data__job_id=str(job.pk)).exists():
@@ -165,7 +167,8 @@ def notify_job_review(job, outcome):
     try:
         with transaction.atomic():
             row = AdapterEvent.objects.create(
-                makerspace_id=job.makerspace_id, device_id=job.device_id, binding=binding, operation_id=uuid.uuid4(),
+                makerspace_id=job.makerspace_id, device_id=job.device_id, binding=binding,
+                operation_id=uuid.uuid5(uuid.NAMESPACE_URL, f"adapter-job-review:{job.pk}"),
                 event_type=JOB_REVIEW, capability="job.dispatch", observed_at=now, received_at=now,
                 data={"job_id": str(job.pk), "outcome": outcome})
     except IntegrityError:

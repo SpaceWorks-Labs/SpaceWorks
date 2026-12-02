@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
+from apps.devices.adapter_access import scoped_adapter
 from apps.devices import services_adapter_profile as profiles
 from apps.devices import services_adapter_webhook as push
 from apps.devices.openapi_adapter_staff import RESPONSES as DOC
@@ -38,6 +39,7 @@ class AdapterWebhookView(APIView):
     @extend_schema(tags=[TAG], summary="Create or change the push endpoint; the secret is returned once, on creation",
                    request=WebhookWriteSerializer, responses={200: DOC["webhook"], **ERRORS})
     def put(self, request, pk):
+        scoped_adapter(request.user, pk, whole=True)  # authorize before validating (593/733)
         hook, secret = push.set_webhook(request.user, pk, **_valid(WebhookWriteSerializer, request.data))
         return Response(_hook(hook, secret))
 

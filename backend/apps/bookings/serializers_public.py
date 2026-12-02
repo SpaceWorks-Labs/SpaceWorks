@@ -9,6 +9,7 @@ from rest_framework import serializers
 from apps.bookings import storage
 from apps.bookings.busy_overlay import PublicBusyBlockSerializer
 from apps.bookings.models import BookableSpace, Booking
+from apps.core.input_bounds import MaxItemsValidator
 
 
 PUBLIC_BOOKABLE_SPACE_FIELDS = (
@@ -24,6 +25,7 @@ PUBLIC_BOOKABLE_SPACE_FIELDS = (
     'custom_form',
     'show_public_availability',
     'show_public_booker_names',
+    'timezone',
 )
 
 
@@ -52,6 +54,8 @@ class PublicBookableSpaceSerializer(serializers.Serializer):
     custom_form = serializers.JSONField(allow_null=True, read_only=True)
     show_public_availability = serializers.BooleanField(read_only=True)
     show_public_booker_names = serializers.BooleanField(read_only=True)
+    timezone = serializers.CharField(source='makerspace.timezone', read_only=True,
+                                     help_text="The space's IANA time zone; booking times are read and written in it.")
 
     @extend_schema_field(serializers.CharField(allow_blank=True))
     def get_image_url(self, obj):
@@ -136,7 +140,7 @@ class PublicBookingInputSerializer(serializers.Serializer):
     custom_answers = serializers.JSONField(
         allow_null=True,
         required=False,
-        write_only=True,
+        write_only=True, validators=[MaxItemsValidator(200)],
     )
     event_id = serializers.IntegerField(
         min_value=1, required=False, allow_null=True, write_only=True,

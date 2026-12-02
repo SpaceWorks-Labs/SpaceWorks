@@ -74,7 +74,8 @@ def test_material_write_foreign_type_refused_and_builtin_intake_protected():
     client = APIClient()
     client.force_authenticate(actor)
     url = reverse("machine-materials", kwargs={"makerspace_id": space.pk})
-    assert client.post(url, {"machine_type": foreign.pk, "name": "Wood", "colours": ["Natural"]}, format="json").status_code == 400
+    # A foreign machine type answers the identical 404 a missing one gets (decisions 733/1084/1085; owner-approved 1108).
+    assert client.post(url, {"machine_type": foreign.pk, "name": "Wood", "colours": ["Natural"]}, format="json").status_code == 404
     url = reverse("machine-type-intake", kwargs={"makerspace_id": space.pk, "type_id": printer.pk})
     assert client.put(url, {"intake_schema": SCHEMA}, format="json").status_code == 400
 

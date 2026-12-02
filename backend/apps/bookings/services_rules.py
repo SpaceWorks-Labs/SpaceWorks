@@ -6,6 +6,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.audit import services as audit
+from apps.makerspaces.local_time import add_local_days
 from apps.bookings.exceptions import BookingInvalidTransition
 from apps.bookings.models import BookableSpace
 from apps.bookings.services_bookings import _locked_space
@@ -53,7 +54,7 @@ def enforce_booking_rules(space, starts_at, ends_at, now):
                 gettext('Booking must start at least {booking_lead_time_minutes} minutes from now.').format(booking_lead_time_minutes=space.booking_lead_time_minutes)
             )
         })
-    if starts_at > now + timedelta(days=space.max_booking_advance_days):
+    if starts_at > add_local_days(space.makerspace, now, space.max_booking_advance_days):
         raise serializers.ValidationError({
             'starts_at': (
                 gettext('Booking cannot start more than {max_booking_advance_days} days from now.').format(max_booking_advance_days=space.max_booking_advance_days)
@@ -77,7 +78,7 @@ def update_booking_rules(space, *, actor, **changes):
     # Booking rules belong to the bookings area: the built-in Booking Manager edits them.
     require_tenant(actor, locked.makerspace)
     if not locked.is_active:
-        raise BookingInvalidTransition('Inactive spaces cannot be updated.')
+        raise BookingInvalidTransition(gettext("Inactive spaces cannot be updated."), code="space_inactive")
 
     for field, value in changes.items():
         setattr(locked, field, value)

@@ -253,6 +253,6 @@ def test_booking_list_is_space_scoped_and_lifecycle_is_typed():
         format='json',
     )
     assert cancelled.data['status'] == Booking.Status.CANCELLED
-    assert conflict.status_code == 409 and conflict.data['code'] == 'invalid_transition'
+    assert conflict.status_code == 409 and conflict.data['code'] == 'booking_status_conflict'
 
 

@@ -4,6 +4,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
+from apps.devices.adapter_access import scoped_binding
 from apps.devices import services_adapter_credentials as creds
 from apps.devices import services_adapter_locate as locate
 from apps.devices import services_adapter_watch as watch
@@ -24,6 +25,12 @@ def _valid(serializer_class, data):
     return serializer.validated_data
 
 
+def _authorized(request, pk):
+    """Authorize before validating (593/733): a caller who may not manage the binding gets the 403/404 an empty body
+    would get, never a 400 that discloses the body schema."""
+    scoped_binding(request.user, pk)
+
+
 class AdapterPoseListView(APIView):
     permission_classes = [IsActiveStaff]
 
@@ -35,10 +42,12 @@ class AdapterPoseListView(APIView):
     @extend_schema(tags=[TAG], summary="Save the pose for a location, item or box", request=PoseWriteSerializer,
                    responses={200: PoseSerializer, **ERRORS})
     def put(self, request, pk):
+        _authorized(request, pk)
         return Response(PoseSerializer(locate.save_pose(request.user, pk, **_valid(PoseWriteSerializer, request.data))).data)
 
     @extend_schema(tags=[TAG], summary="Clear a saved pose", request=PoseKeySerializer, responses={204: None, **ERRORS})
     def delete(self, request, pk):
+        _authorized(request, pk)
         locate.clear_pose(request.user, pk, **_valid(PoseKeySerializer, request.data))
         return Response(status=204)
 
@@ -49,6 +58,7 @@ class AdapterAimView(APIView):
     @extend_schema(tags=[TAG], summary="Calibration: aim the pointer at a candidate pose", request=AimSerializer,
                    responses={201: CommandSerializer, **ERRORS})
     def post(self, request, pk):
+        _authorized(request, pk)
         return Response(CommandSerializer(locate.aim(request.user, pk, _valid(AimSerializer, request.data)["pose"])).data,
                         status=201)
 
@@ -153,6 +163,7 @@ class AdapterJobCreateView(APIView):
                    request=JobCreateSerializer, responses={201: DOC["job_created"], **ERRORS})
     def post(self, request, pk):
         from apps.devices import services_adapter_jobs as jobs
+        _authorized(request, pk)
         job = jobs.create_job(request.user, pk, _valid(JobCreateSerializer, request.data)["service_request_id"])
         return Response({"job_id": str(job.pk), "state": job.state}, status=201)
 

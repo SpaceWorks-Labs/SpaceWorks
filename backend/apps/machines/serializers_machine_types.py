@@ -2,6 +2,7 @@ from django.utils.translation import gettext
 from rest_framework import serializers
 
 from apps.machines.models import MachineType
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class MachineTypeSerializer(serializers.ModelSerializer):
@@ -41,12 +42,14 @@ class MachineTypeCreateSerializer(_CustomMachineTypeConfigSerializer):
     class Meta:
         model = MachineType
         fields = ['slug', 'name', 'icon', 'capability_config']
+        extra_kwargs = {"capability_config": {"validators": [MaxItemsValidator(100)]}}
 
 
 class MachineTypeUpdateSerializer(_CustomMachineTypeConfigSerializer):
     class Meta:
         model = MachineType
         fields = ['name', 'icon', 'capability_config']
+        extra_kwargs = {"capability_config": {"validators": [MaxItemsValidator(100)]}}
 
     def validate_name(self, value):
         duplicate = (

@@ -10,9 +10,10 @@ from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.accounts import rbac
+from apps.admin_api.permissions import gate_local_action
 from apps.audit import services as audit
 from apps.devices.errors_integrations import IntegrationConflict
-from apps.devices.integration_access import authorize_type_staff
+from apps.devices.integration_access import authorize_type_staff, require_integrations
 from apps.devices.models import MachineTypeIntegration, PrinterDeviceBinding
 from apps.devices.services_locks import lock_tenant
 from apps.machines.models import MachineType
@@ -28,6 +29,8 @@ def machine_type_for(actor, makerspace_id, type_id):
 
 
 def scoped_integration(actor, pk):
+    gate_local_action(actor, rbac.Action.MANAGE_DEVICES, MachineTypeIntegration.objects.all(), pk=pk,
+                      before=require_integrations)  # 593
     row = rbac.scope_by_action(actor, rbac.Action.MANAGE_DEVICES, MachineTypeIntegration.objects.all()) \
         .select_related("machine_type").filter(pk=pk).first()
     if row is None:

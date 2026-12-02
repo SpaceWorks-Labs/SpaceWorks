@@ -10,6 +10,8 @@ from .serializers_space_admin import BookableSpaceAdminSerializer
 
 
 class SpaceImagePresignRequestSerializer(serializers.Serializer):
+    """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
+    size = serializers.IntegerField(required=False, min_value=1)
     filename = serializers.CharField(max_length=255)
     content_type = serializers.CharField(max_length=100)
 
@@ -52,6 +54,11 @@ class BookingListResponseSerializer(serializers.Serializer):
     next = serializers.CharField(allow_null=True, required=False)
     previous = serializers.CharField(allow_null=True, required=False)
     results = BookingAdminSerializer(many=True)
+
+
+class BookingQueuePageSerializer(BookingListResponseSerializer):
+    """The cross-space queue page; `status_counts` counts every status under the other filters."""
+    status_counts = serializers.DictField(child=serializers.IntegerField())
 
 
 class BookingListFilterSerializer(serializers.Serializer):

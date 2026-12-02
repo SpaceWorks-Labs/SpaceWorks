@@ -1,4 +1,5 @@
 """Live pass authority and audited renders serialized with booking arrival."""
+from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework.exceptions import NotFound
 
@@ -49,14 +50,14 @@ def booking_pass(booking, *, actor, scanner=False):
     if scanner:
         require_arrival_access(actor, space)
         if locked.arrived_at is None:
-            raise BookingInvalidTransition("Record an active arrival before printing a staff pass.")
+            raise BookingInvalidTransition(gettext("Record an active arrival before printing a staff pass."), code="arrival_required_for_pass")
     else:
         require_active_account(actor, space.makerspace)
         if not rbac.scope_personal_bookings(actor, Booking.objects.filter(pk=locked.pk),
                                            makerspace_id=space.makerspace_id).exists():
             raise NotFound()
     if locked.status not in ("confirmed", "completed"):
-        raise BookingInvalidTransition("Only confirmed or completed bookings have printable passes.")
+        raise BookingInvalidTransition(gettext("Only confirmed or completed bookings have printable passes."), code="pass_status_ineligible")
     # No cached PDF or confirmation PNG: revalidate the stored template and
     # rebuild an answer-free snapshot after waiting for resource -> booking locks.
     payload = render_pass(space.pass_template, pass_values(locked))

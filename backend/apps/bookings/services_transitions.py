@@ -1,4 +1,5 @@
 """Audited booking lifecycle transitions behind the stable service barrel."""
+from django.utils.translation import gettext
 
 from django.db import transaction
 from django.utils import timezone
@@ -19,7 +20,8 @@ def _transition(booking, actor, new_status, action, event, *, require_ended=Fals
     allowed = (Booking.Status.PENDING, Booking.Status.CONFIRMED) if cancelling else (Booking.Status.CONFIRMED,)
     if locked.status not in allowed:
         raise BookingInvalidTransition(
-            f'Cannot transition booking from {locked.status} to {new_status}.'
+            gettext("Cannot transition booking from %(from)s to %(to)s.") % {"from": locked.status, "to": new_status},
+            code="booking_status_conflict",
         )
     if member_cancel:
         from apps.bookings.services_schedule import member_can_cancel
@@ -28,11 +30,11 @@ def _transition(booking, actor, new_status, action, event, *, require_ended=Fals
         locked.space = space
         require_module_locked(space.makerspace, 'bookings')
         if locked.member_id != getattr(actor, 'pk', None):
-            raise BookingInvalidTransition('Only the booking member may cancel it.')
+            raise BookingInvalidTransition(gettext("Only the booking member may cancel it."), code="cancel_owner_only")
         if not member_can_cancel(locked, now=timezone.now()):
-            raise BookingInvalidTransition('The booking cancellation cutoff has passed.')
+            raise BookingInvalidTransition(gettext("The booking cancellation cutoff has passed."), code="cancel_cutoff_passed")
     if require_ended and locked.ends_at > timezone.now():
-        raise BookingInvalidTransition('Booking has not ended yet.')
+        raise BookingInvalidTransition(gettext("Booking has not ended yet."), code="booking_not_ended")
     old_status = locked.status
     fields = ["status", "calendar_sequence", "calendar_updated_at"]
     if cancelling:

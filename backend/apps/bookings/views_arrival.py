@@ -26,6 +26,11 @@ class BookingScannerView(PrivateBookingView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [BookingScannerThrottle]
 
+    def dispatch(self, *args, **kwargs):
+        # Resolve the base dispatch at request time; the sensitive-data decorator
+        # must not retain a temporary inherited dispatch captured during import.
+        return super().dispatch(*args, **kwargs)
+
     def credential(self, request):
         serializer = BookingCredentialSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -54,6 +59,7 @@ class BookingArrivalConfirmView(BookingScannerView):
 
 class BookingArrivalReverseView(BookingScannerView):
     @extend_schema(tags=["Admin bookings"], request=EmptyActionSerializer,
+                   description="Reverses an arrival and records a private optional owner and scoped booking-staff confirmation. Normal arrival/departure scans remain audit-only (decision 605).",
                    responses={200: BookingArrivalSerializer, **ERRORS})
     def post(self, request, pk, booking_id):
         space = booking_authority.get_space(request.user, pk, "check_in")

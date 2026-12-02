@@ -34,6 +34,11 @@ class BookingQueueFilterSerializer(serializers.Serializer):
     space = serializers.IntegerField(min_value=1, required=False)
     ordering = serializers.ChoiceField(choices=("starts_at", "-starts_at", "created_at", "-created_at"),
                                        required=False, default="starts_at")
+    # DEEP-UX-4: time-window queues (space-local "today") and a search over the booking number or the
+    # linked member's account. Booker name, email and phone are encrypted at rest, so not searchable.
+    window = serializers.ChoiceField(choices=("upcoming", "today", "past"), required=False)
+    q = serializers.CharField(max_length=80, required=False, allow_blank=True, trim_whitespace=True)
+
 
 
 class BookingIssueSerializer(serializers.Serializer):

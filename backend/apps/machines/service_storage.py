@@ -59,7 +59,7 @@ def policy_for_file(file):
     return get_policy(file.file_policy_name, file.file_policy_version)
 
 
-def create_staged_file(service_request, *, actor, filename, content_type):
+def create_staged_file(service_request, *, actor, filename, content_type, size=None):
     if service_request.queue_id:
         queue = service_request.queue
         machine, policy, context_id = None, policy_for_queue(queue), f"queue-{queue.pk}"
@@ -80,7 +80,7 @@ def create_staged_file(service_request, *, actor, filename, content_type):
         file_policy_version=policy.version,
     )
     try:
-        presigned = presigned_upload(upload.object_key, upload.content_type, policy.max_bytes)
+        presigned = presigned_upload(upload.object_key, upload.content_type, policy.max_bytes, **({"exact_bytes": size} if size is not None else {}))
     except Exception:
         upload.delete()
         raise
@@ -91,7 +91,7 @@ def create_staged_file(service_request, *, actor, filename, content_type):
     return upload, presigned
 
 
-def create_staged_queue_file(queue, *, actor, filename, content_type, kind=ServiceRequestFile.Kind.MODEL):
+def create_staged_queue_file(queue, *, actor, filename, content_type, kind=ServiceRequestFile.Kind.MODEL, size=None):
     """Stage a public queued-service file before its request exists.
 
     Public printing uses this during the B4 compatibility period: the queue is
@@ -109,7 +109,7 @@ def create_staged_queue_file(queue, *, actor, filename, content_type, kind=Servi
         file_policy_version=policy.version,
     )
     try:
-        presigned = presigned_upload(upload.object_key, upload.content_type, policy.max_bytes)
+        presigned = presigned_upload(upload.object_key, upload.content_type, policy.max_bytes, **({"exact_bytes": size} if size is not None else {}))
     except Exception:
         upload.delete()
         raise
@@ -120,27 +120,15 @@ def create_staged_queue_file(queue, *, actor, filename, content_type, kind=Servi
     return upload, presigned
 
 
-def presigned_upload(object_key, content_type, max_bytes):
-    """Sign an upload to the STAGING key in both modes (Hard Rule): the final key is never client-writable.
+from apps.makerspaces.storage_reservations import reserved_presign
 
-    A POST presign used to sign the final key, so within its TTL the client could POST again and replace an object
-    that had already been validated and attached (M7). ``finalize_upload`` promotes staging exactly once.
-    """
+
+@reserved_presign(lambda max_bytes: max_bytes, public=False)
+def presigned_upload(object_key, content_type, max_bytes, *, exact_bytes=None):
+    from apps.private_uploads import presign as shared_presign
+    import sys
     try:
-        if settings.STORAGE_PRESIGN_METHOD == "put":
-            url = _public_client().generate_presigned_url(
-                "put_object", Params={
-                    "Bucket": settings.AWS_STORAGE_BUCKET_NAME,
-                    "Key": staging_key(object_key), "ContentType": content_type,
-                }, ExpiresIn=settings.EVIDENCE_URL_TTL_SECONDS,
-            )
-            return {"url": url, "method": "PUT", "headers": {"Content-Type": content_type}}
-        return _public_client().generate_presigned_post(
-            Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=staging_key(object_key),
-            Fields={"Content-Type": content_type},
-            Conditions=[{"Content-Type": content_type}, ["content-length-range", 1, max_bytes]],
-            ExpiresIn=settings.EVIDENCE_URL_TTL_SECONDS,
-        )
+        return shared_presign(sys.modules[__name__], object_key, content_type, max_bytes, exact_bytes=exact_bytes)
     except (BotoCoreError, ClientError) as exc:
         raise StorageUnavailable from exc
 
@@ -224,13 +212,9 @@ def finalize_upload(object_key, max_bytes):
     size = int(head["ContentLength"])
     if not 1 <= size <= max_bytes:
         return size
-    copy_source, extra = _pinned_source(source, head)
-    try:
-        _client().copy_object(
-            Bucket=settings.AWS_STORAGE_BUCKET_NAME, CopySource=copy_source, Key=object_key, **extra,
-        )
-    except (BotoCoreError, ClientError) as exc:
-        raise StorageUnavailable from exc
+    import sys
+    from apps.private_uploads import legacy_promote
+    legacy_promote(sys.modules[__name__], source, object_key, max_bytes)
     delete_object(source)
     final_size = object_size(object_key)
     if final_size is None or not 1 <= final_size <= max_bytes:

@@ -143,6 +143,10 @@ def create_booking(
         locked_space.custom_form, custom_answers
     )
     require_module_locked(locked_space.makerspace, 'bookings')
+    if not house and (actor is None or (member is not None and actor.pk == member.pk)):  # decision 977: Who can use
+        from apps.groupings.eligibility import require as require_eligible
+        require_eligible(member, locked_space.makerspace, 'booking', f'room:{locked_space.pk}',
+                         {'starts_at': starts_at, 'purpose': 'event'})
     limits.check_quota(locked_space.makerspace, 'bookings', adding=1)
     # Decision 221(d): serialise this member's term allowance BEFORE any quote reads it, so the
     # price verified/frozen below is the price the ledger row written after the save matches.
@@ -193,7 +197,7 @@ def _locked_booking(booking):
     space = _locked_space(booking.space_id)
     locked = Booking.objects.select_for_update().get(pk=booking.pk)
     if locked.space_id != space.pk:
-        raise BookingInvalidTransition('Booking no longer belongs to this space.')
+        raise BookingInvalidTransition(gettext("Booking no longer belongs to this space."), code="booking_space_mismatch")
     return space, locked
 
 
@@ -204,15 +208,16 @@ def approve_booking(booking, *, actor):
     require(actor, space, "manage_reservations")
     if locked.status != Booking.Status.PENDING:
         raise BookingInvalidTransition(
-            f'Cannot transition booking from {locked.status} to confirmed.'
+            gettext("Cannot transition booking from %(from)s to confirmed.") % {"from": locked.status},
+            code="booking_status_conflict",
         )
     if not space.is_active:
-        raise BookingInvalidTransition('Inactive spaces cannot approve bookings.')
+        raise BookingInvalidTransition(gettext("Inactive spaces cannot approve bookings."), code="space_inactive")
     from apps.bookings.services_schedule import enforce_opening_hours
 
     enforce_opening_hours(space, locked.starts_at, locked.ends_at)
     if locked.ends_at <= timezone.now():
-        raise BookingInvalidTransition('Ended bookings cannot be approved.')
+        raise BookingInvalidTransition(gettext("Ended bookings cannot be approved."), code="booking_ended")
     if _confirmed_overlap(
         space, locked.starts_at, locked.ends_at, exclude=locked.pk
     ):
@@ -250,7 +255,8 @@ def reject_booking(booking, *, actor, reason=""):
     require(actor, space, "manage_reservations")
     if locked.status != Booking.Status.PENDING:
         raise BookingInvalidTransition(
-            f'Cannot transition booking from {locked.status} to rejected.'
+            gettext("Cannot transition booking from %(from)s to rejected.") % {"from": locked.status},
+            code="booking_status_conflict",
         )
     locked.status = Booking.Status.REJECTED
     locked.decision_reason = reason

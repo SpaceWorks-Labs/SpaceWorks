@@ -64,11 +64,13 @@ def setup(w, monkeypatch):
 
 def equipment(w, tool):
     w.kwargs = {"makerspace_id": w.tenant.pk, "space_id": w.room.pk}
-    w.off["bookings"] = (404, "not_found")
+    # 593(1)/673: the module's 404 module_disabled answers before the authority refusal, on both routes.
     if w.route.name == "booking-equipment-request-products":
         w.off["loans.enabled"] = (404, "module_disabled")
         w.check = lambda r: equals(r.data["results"], [{"id": tool.pk, "name": tool.name, "event_only": False, "image_url": None}])
         return
+    # 593/673: standing is resolved first and the module's SurfaceOff 404 answers before the 403/404 authority refusal.
+    w.off["bookings"] = (404, "module_disabled")
     from apps.inventory.models_equipment_proposals import EquipmentKitTemplate, EquipmentKitVersion
     consumable = product(w, "G1 retained tape", consumable=True)
     templates = []

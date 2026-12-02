@@ -13,7 +13,7 @@ bridge, like a Fabman bridge: it sits next to the hardware, calls out to SpaceWo
 CNC controllers, shelf pointers, door controllers) live in their own repositories and speak only this
 contract. SpaceWorks stays the system of record: an adapter is never a user and never an audit actor.
 
-Status: built and shipped in 0.12.0 are the capability registry, JSON Schemas, models, signed routes, staff routes,
+Status: built and shipped in 1.0.0 are the capability registry, JSON Schemas, models, signed routes, staff routes,
 access, sessions, usage, controls, job dispatch and file fetch, shelf-pointer calibration, credentials, the kiosk, label
 delivery, camera watch with the WebRTC signaling relay, audio, artifacts, detections, telemetry history, diagnostics, the
 offline access cache, remote config, time sync and event notifications. **SpaceWorks core does not automate.** It stores,

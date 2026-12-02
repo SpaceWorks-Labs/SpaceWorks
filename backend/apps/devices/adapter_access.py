@@ -9,6 +9,7 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound, PermissionDenied
 
 from apps.accounts import rbac
+from apps.admin_api.permissions import gate_local_action
 from apps.devices.adapters.registry import CAPABILITIES
 from apps.devices.integration_access import FEATURE_KEY, REQUIRED_MODULES
 from apps.devices.models import AdapterBinding, AdapterProfile, Device
@@ -99,6 +100,8 @@ def scoped_adapter(actor, pk, *, whole=False):
     ``whole=True`` is for adapter-wide changes and reads (config push, the push webhook): they reach every target the
     adapter serves, so every machine binding must be inside the actor's machine scope (decision 336i, fails closed).
     """
+    gate_local_action(actor, rbac.Action.MANAGE_DEVICES, Device.objects.filter(kind=Device.Kind.ADAPTER), pk=pk,
+                      before=require_adapters)  # 593: 403 after the adapter module/feature gate
     device = rbac.scope_by_action(actor, rbac.Action.MANAGE_DEVICES, Device.objects.all()).filter(
         pk=pk, kind=Device.Kind.ADAPTER).first()
     if device is None:
@@ -138,6 +141,8 @@ def visible_rows(actor, device, queryset):
 
 
 def scoped_binding(actor, pk, child=None):
+    gate_local_action(actor, rbac.Action.MANAGE_DEVICES, AdapterBinding.objects.all(), pk=pk,
+                      before=lambda sid: require_adapters(sid, child))  # 593
     binding = rbac.scope_by_action(actor, rbac.Action.MANAGE_DEVICES, AdapterBinding.objects.all()).select_related(
         "device", "machine").filter(pk=pk).first()
     if binding is None:

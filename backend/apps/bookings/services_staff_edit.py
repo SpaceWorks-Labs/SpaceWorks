@@ -23,7 +23,7 @@ def edit_booking_details(booking, *, actor, **changes):
     booking_authority.require(actor, space, "manage_reservations")
     require_feature(space, "bookings.staff_tools")
     if locked.status not in ("pending", "confirmed"):
-        raise BookingInvalidTransition("Only pending or confirmed bookings can be edited.")
+        raise BookingInvalidTransition(gettext("Only pending or confirmed bookings can be edited."), code="booking_not_editable")
     require_no_arrival(locked)
     unknown = set(changes) - {"note", "custom_answers"}
     if unknown or not changes:
@@ -49,11 +49,13 @@ def move_locked_booking(space, locked, *, actor, starts_at, ends_at, now, price_
     """
     locked.space = space
     locked._arrival_clock = now
+    if locked.status in ("rejected", "cancelled", "completed", "no_show"):  # 1147/1190: the state decides before the cutoff
+        raise BookingInvalidTransition(gettext("Terminal bookings cannot be rescheduled."), code="booking_terminal")
     require_no_arrival(locked)
     if not member_can_cancel(locked, now=now):
-        raise BookingInvalidTransition("The booking reschedule cutoff has passed.")
+        raise BookingInvalidTransition(gettext("The booking reschedule cutoff has passed."), code="reschedule_cutoff_passed")
     if locked.member_id is None:
-        raise BookingInvalidTransition("An active booking owner is required to move a reservation.")
+        raise BookingInvalidTransition(gettext("An active booking owner is required to move a reservation."), code="booking_owner_inactive")
     old_start, old_end = locked.starts_at, locked.ends_at
     locked.starts_at, locked.ends_at = starts_at, ends_at
     validate_admission(space, locked, now=now, actor=actor, check_conflict=True)

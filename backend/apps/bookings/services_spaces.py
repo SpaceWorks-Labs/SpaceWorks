@@ -9,6 +9,7 @@ from rest_framework import serializers
 from apps.bookings.exceptions import (
     BookerNamesRequiresAvailability,
     BookingInvalidTransition,
+    SpaceHasLiveBookings,
 )
 from apps.bookings.models import BookableSpace
 from apps.forms_schema.validation import validate_form_schema
@@ -66,6 +67,19 @@ def _machine(makerspace, value, current_space_id=None):
     if taken.exists():
         raise serializers.ValidationError({'machine': gettext('This machine already has a bookable resource.')})
     return machine
+
+
+def require_no_live_bookings(space):
+    """Typed 409 naming the pending/confirmed bookings that have not ended yet."""
+    from django.utils import timezone
+    from apps.bookings.models import Booking
+    rows = Booking.objects.filter(
+        space=space, status__in=(Booking.Status.PENDING, Booking.Status.CONFIRMED),
+        ends_at__gt=timezone.now(),
+    )
+    total = rows.count()
+    if total:
+        raise SpaceHasLiveBookings(list(rows.order_by('starts_at', 'pk').values_list('pk', flat=True)[:20]), total)
 
 
 def _canonical_form(value):
@@ -171,7 +185,7 @@ def update_space(space, *, actor, audit_service, **changes):
         from rest_framework.exceptions import PermissionDenied
         raise PermissionDenied(gettext("Resource grants allow descriptive fields only."))
     if not locked.is_active:
-        raise BookingInvalidTransition('Inactive spaces cannot be updated.')
+        raise BookingInvalidTransition(gettext("Inactive spaces cannot be updated."), code="space_inactive")
     unknown = set(changes) - SPACE_FIELDS
     if unknown:
         raise serializers.ValidationError(
@@ -185,6 +199,9 @@ def update_space(space, *, actor, audit_service, **changes):
         changes['machine'] = _machine(locked.makerspace, changes['machine'], locked.pk)
         if changes['machine'] is not None:
             changes['machine_type'] = changes['machine'].machine_type
+    if any(field in changes and getattr(changes[field], 'pk', None) != getattr(locked, f'{field}_id')
+           for field in ('machine', 'machine_type')):
+        require_no_live_bookings(locked)  # decision 1124: bookings must not silently move machine
     for field, value in changes.items():
         setattr(locked, field, value)
     _validate_public_visibility(locked)
@@ -217,7 +234,8 @@ def deactivate_space(space, *, actor, audit_service):
     from .booking_authority import require
     require(actor, locked, None)
     if not locked.is_active:
-        raise BookingInvalidTransition('Space is already inactive.')
+        raise BookingInvalidTransition(gettext("Space is already inactive."), code="space_already_inactive")
+    require_no_live_bookings(locked)  # decision 1124
     locked.is_active = False
     locked.save(update_fields=['is_active', 'updated_at'])
     _audit(

@@ -33,16 +33,18 @@ class LogUsageSerializer(serializers.Serializer):
 
 
 class AssignOperatorSerializer(serializers.Serializer):
-    user_id = serializers.IntegerField()
+    user_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     access_level = serializers.CharField(max_length=16)
 
 
 class LogErrorSerializer(serializers.Serializer):
     severity = serializers.CharField(max_length=16)
-    message = serializers.CharField()
+    message = serializers.CharField(max_length=2000)
 
 
 class DocumentPresignSerializer(serializers.Serializer):
+    """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
+    size = serializers.IntegerField(required=False, min_value=1)
     filename = serializers.CharField(max_length=255)
     content_type = serializers.CharField(max_length=100)
 

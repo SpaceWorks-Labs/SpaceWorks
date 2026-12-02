@@ -145,7 +145,8 @@ def reconcile_request(service_request, actor, *, actual_grams, reason=""):
         return request
     actual = _grams(actual_grams, "actual_grams")
     pool = _locked_pool(request.run_consumable_pool)
-    delta = request.reserved_grams - actual
+    from apps.machines.service_metering import clamp_reconcile_delta
+    delta = clamp_reconcile_delta(pool, actor, request.reserved_grams - actual, service_request=request)
     if delta:
         _apply(pool, actor, kind=MachineConsumableAdjustment.Kind.RECONCILE, delta=delta, service_request=request, reason=reason)
     request.actual_consumed_grams = actual

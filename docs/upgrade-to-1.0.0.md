@@ -1,6 +1,6 @@
-# Upgrade to SpaceWorks 0.12.0
+# Upgrade to SpaceWorks 1.0.0
 
-This guide covers updating to 0.12.0 from a published 0.9.2 or 0.9.3 installation, and from a local build of the unpublished 0.11.0 candidate. There is no published 0.10 or 0.11 release. Use the published immutable 0.12.0 release tag once it exists; a dev branch or an unpublished candidate is not an installable release identifier.
+This guide covers updating to 1.0.0 from a published 0.9.2 or 0.9.3 installation, and from a local build of the unpublished 0.11.0 candidate. There is no published 0.10 or 0.11 release. Use the published immutable 1.0.0 release tag once it exists; a dev branch or an unpublished candidate is not an installable release identifier.
 
 ## Before updating
 
@@ -15,7 +15,7 @@ This guide covers updating to 0.12.0 from a published 0.9.2 or 0.9.3 installatio
 Use **Update to the latest release** in the installer, or run the installed updater with the exact published immutable suffix:
 
 ```bash
-bash scripts/update.sh --version 0.12.0-main.<run>.<sha>
+bash scripts/update.sh --version 1.0.0-main.<run>.<sha>
 ```
 
 Replace the placeholders with the actual published tag. Keep the documented cloud or Helm procedure for that deployment shape. The standard wrapper preserves fork overrides while migrating the upstream repository and default images from SpaceWorks-HQ to SpaceWorks-Labs.
@@ -24,11 +24,11 @@ The updater backs up the active database, stops local application writers, runs 
 
 ## From 0.9.2 or 0.9.3
 
-Every change prepared for the 0.11.0 candidate arrives in this update. Read [Upgrade to the 0.11.0 candidate](upgrade-to-0.11.0.md#review-changed-behavior-and-settings) for the changed behaviour and settings: the separate Inventory page, light mode default, public-stat settings, account-owned histories, Shop return window, independent credential switches, QR revocation, asset-unit generation, card templates, the retired Check-In integration, backup compatibility seams and the server-only control plane. Then review the 0.12.0 changes below.
+Every change prepared for the 0.11.0 candidate arrives in this update. Read [Upgrade to the 0.11.0 candidate](upgrade-to-0.11.0.md#review-changed-behavior-and-settings) for the changed behaviour and settings: the separate Inventory page, light mode default, public-stat settings, account-owned histories, Shop return window, independent credential switches, QR revocation, asset-unit generation, card templates, the retired Check-In integration, backup compatibility seams and the server-only control plane. Then review the 1.0.0 changes below.
 
 ## From a 0.11.0 candidate build
 
-A candidate build was never a published tag, so the updater cannot select it as the installed release. Treat it as a source build: back up, then update to the published 0.12.0 tag. Only the migrations listed below are new relative to the candidate tree.
+A candidate build was never a published tag, so the updater cannot select it as the installed release. Treat it as a source build: back up, then update to the published 1.0.0 tag. Only the migrations listed below are new relative to the candidate tree.
 
 ## Review changed behavior and settings
 
@@ -56,6 +56,17 @@ A candidate build was never a published tag, so the updater cannot select it as 
 - **Profiles.** Minors' profiles are visible only within their own spaces, platform-wide profile reads and username checks are throttled, and a handle release cooldown only blocks changing the handle. The member data export now includes the profile.
 - **Eraser, certificates and templates.** `CERTIFICATE_SHARED_RENDERER` stays off by default and is pinned per certificate.
 - **Sign-in guards.** Removing the last passkey, phone or social sign-in is refused; a linked identity provider's slug and issuer are locked. See [Sign-in methods](guide/sign-in-methods.md).
+- **Money owed is recorded without the Payments module.** Existing spaces keep their `charges.*` switches; a space with Payments off now records and settles debts by hand (a settlement receipt is required) instead of recording nothing. A debt with no gateway is stamped unclaimed and claimed by the first checkout that reaches a provider.
+- **Notification settings.** Quiet hours and per-event choices are per member and empty after the upgrade. The failure-alert cooldown (default 6 hours) and escalation (default 24 hours), operational wording and quota-summary recipients are platform operator settings in `/control/`; no environment variable sets them. Security mail is always sent.
+- **Daily counters change day.** Guest-pass and machine-service-submission daily limits now reset at local midnight in each space's timezone. A space far from UTC will see its counters reset at a different hour.
+- **Input size limits (API clients).** Every writable API field is now bounded by its database column or stored data, and over-long input is refused with `400`. Third-party API clients that sent very large values before may now be rejected: JSON/dict child values over 50,000 characters, member-import strings over 100,000, editable descriptions over 20,000, maintenance summaries over 10,000, `asset_qr_payloads` over 2,000, re-authentication passwords over 4,096, the backup-recovery `acknowledgement` over 1,000. Normal use is unaffected; check any bulk import or integration that posts large free text.
+- **Switched-off answers.** Clients that matched the Shop's `shop_closed` or `feature_off` bodies must match `module_disabled` / `feature_disabled` (`404`); staff of a space whose module is off get that `404` instead of `403`.
+- **Fixed-date ID cards expire at the end of the space's day.** A programme with a fixed last-valid date now ends at the last moment of that date in the space's timezone (it used to be the last moment in UTC). New approvals and renewals use the new rule; cards already issued keep their stored expiry until they are renewed, so a space far from UTC may see an older card end hours earlier or later than the date on the programme.
+- **Report windows.** Reports and exports count days in each space's timezone, and a rolling window ending mid-day includes that day; totals can differ by a day at the edges from earlier builds.
+- **Events refusals.** Events routes now answer `403 permission_denied` to event-addressed staff without standing, and an internal `500 events_admission_required` if code ever reaches personal data outside its admission.
+- **Superadmin two-step sign-in is optional.** It no longer blocks `/control/` for a superadmin who has not enrolled. Platform `mfa_enabled` defaults on. To change the install-time choices later, run `python manage.py set_login_methods --mfa on|off --providers google,apple,github,clerk`.
+- **GitHub sign-in is off until configured.** A new provider flag defaults on, but sign-in shows only when the platform GitHub client ID and secret are set in the console. It never signs staff in.
+- **Control-plane web access.** Rerun the installer and choose option 6, or run `bash scripts/control-plane-settings.sh`, to turn the opt-in `/control/` route and SSH-tunnel listener on or off; a failed change restores `.env`.
 - **Native apps** are distributed through GitHub Releases only.
 - **Front page.** `HUB_LANDING_ENABLED` defaults to on. A space that wants its own home at `/` sets it to `False` (`bash scripts/apply-settings.sh --landing off`).
 - **Device adapters, the background eraser and bulk photo upload** are off until their switches are on. If you put your own reverse proxy in front, allow 25 MB (or 220 MB for a zip) on the bulk photo route; see [Remove card photo backgrounds](how-to/background-eraser.md).
@@ -67,29 +78,30 @@ New relative to the 0.11.0 candidate tree (the state at the 0.11.0 notes commit)
 
 | App | Migrations | Notes |
 | --- | --- | --- |
-| `accounts` | `0058` to `0060` (3 migrations, from `0058_oidc_attempt_next_path`) | OIDC next path, staff invitation machine ids, the requested username on an email challenge. |
+| `accounts` | `0058` to `0065` (8 migrations, from `0058_oidc_attempt_next_path`) | OIDC next path, staff invitation machine ids, the requested username on an email challenge, web session activity days, device-grant passkey sign-in, restricted-member device grants, security alert delivery, optional notice events. |
 | `analytics` | `0002` to `0003` (2 migrations, from `0002_telemetry_config`) | Web telemetry configuration; Grafana connection. |
 | `audit` | `0011_venue_fee_payment_index` | **0011 is non-atomic** (`CREATE INDEX CONCURRENTLY`); existing audit rows are not rewritten. |
 | `bookings` | `0024` to `0031` (8 migrations, from `0024_loan_context`) | Loan and consumable-plan context, booking replacement, included hours, house bookings, organization link, three-decimal money, organization hours bank. |
 | `boxes` | `0013_qrcode_external_source` | External QR source. |
 | `card_designs` | `0004` to `0013` (10 migrations, from `0004_card_design_archived_at`) | Archived designs, Outfit font family, wallet credentials, event badge roles, staff cards, background eraser results, saved templates, eraser notice version and member opt-outs. |
-| `devices` | `0006` to `0013` (8 migrations, from `0006_device_adapter_api`) | Device Adapter API: models, jobs, kiosk, media, artifacts and offline data; telemetry and detection tables; shelf checks (`0012`); database triggers that make adapter logs append-only (`0013`). |
+| `devices` | `0006` to `0014` (9 migrations, from `0006_device_adapter_api`) | Device Adapter API: models, jobs, kiosk, media, artifacts and offline data; telemetry and detection tables; shelf checks (`0012`); database triggers that make adapter logs append-only (`0013`). |
 | `event_reimbursements` | `0009` to `0010` (2 migrations, from `0009_staff_claims`) | Staff claims; required stage ceiling. |
 | `events` | `0085` to `0101` (17 migrations, from `0085_loan_context`) | Loan context, event-booking decision and its guard, machine booking link, equipment, staff invite limits, crew and teams, series and check-in lists, search, external venue, card roles and badge prints, machine use linked to an event (`0100`, `0101`). |
 | `hosting_requests` | `0004_requested_kind` | Requested kind. |
 | `id_programmes` | `0003_programme_archived_at` | Archived programmes. |
-| `integrations` | `0052` to `0055` (4 migrations, from `0052_firebase_web_config`) | Firebase web config, platform credential switch, webhook secret, platform legal pages. |
+| `integrations` | `0052` to `0060` (9 migrations, from `0052_firebase_web_config`) | Firebase web config, platform credential switch, webhook secret, platform legal pages, authority email stream, money-notice timing, operator notice settings (wording and failure-alert timing), one email delivery per canonical identity. |
 | `inventory` | `0018` to `0022` (5 migrations, from `0018_equipment_proposals`) | Kits and proposals, snapshot guards, consumable use receipts, event-only products, three-decimal money. |
 | `machines` | `0034` to `0043` (10 migrations, from `0034_builtin_cnc_router_name`) | 0034 restores the built-in "CNC Router" name only where it was left as "Cnc Router"; 0036-0038 supervised sessions and membership machine scope; 0039-0040 machine access grants (0040 is a data step that converts certifications and is not undone by an image rollback); 0041-0042 consumable profiles and their seed from existing consumables (`0042` is a data step); 0043 per-type booking defaults, training notes and documents. |
 | `maintenance` | `0007` to `0012` (6 migrations, from `0007_issue_report_return_line`) | Repair issue from a return line, machine sessions, incident register, three-decimal money. |
-| `makerspaces` | `0134` to `0154` (21 migrations, from `0134_loan_context_generations`) | Loan-context generations, guest passes, minors and volunteers, Fundraising role, member units, space kind, email sender verification, the global account profile (0152) and the merge of per-space profiles (0153). |
-| `managed_hosting` | `0002` to `0006` (5 migrations, from `0002_hosting_switch`) | Hosting switch, throttle rate, hosting type, platform default limits (`0006`). |
-| `notifications` | `0012_browser_firebase_registration` | Browser Firebase registrations. |
+| `makerspaces` | `0134` to `0158` (25 migrations, from `0134_loan_context_generations`) | Loan-context generations, guest passes, minors and volunteers, Fundraising role, member units, space kind, email sender verification, the global account profile (0152), the merge of per-space profiles (0153), storage quota reservations (0155), the Fundraising role (0156), guest-pass issuing intent (0157) and append-only guardian consent (0158). |
+| `managed_hosting` | `0002` to `0007` (6 migrations, from `0002_hosting_switch`) | Hosting switch, throttle rate, hosting type, platform default limits (`0006`), billing notice configuration (`0007`). |
+| `notifications` | `0012` to `0014` (3 migrations, from `0012_browser_firebase_registration`) | Browser Firebase registrations, per-event choices (`0013`) and personal quiet hours (`0014`). |
+| `operations` | `0018_stock_ledger_append_only` | Stock ledger rows cannot be changed or deleted. |
 | `organizations` | `0009_review_status` | Review status. |
 | `payments` | `0046` to `0051` (6 migrations, from `0046_guest_pass_subject`) | Guest pass subject, donations, loan labels, three-decimal money, financial-year receipt series. |
 | `presence` | `0004` to `0006` (3 migrations, from `0004_display_screen`) | Display screens, account-level presence, display panel settings and Anthias players (`0006`). |
 | `procurement` | `0011_money_three_decimals` | Three-decimal money. |
-| `shop` | `0003` to `0006` (4 migrations, from `0003_shop_event_offer`) | Event offers, three-decimal money, order idempotency key. |
+| `shop` | `0003` to `0008` (6 migrations, from `0003_shop_event_offer`) | Event offers, three-decimal money, order idempotency key, order request fingerprint (`0007`), stock movement delete guard (`0008`). |
 
 `makerspaces.0152`, `machines.0039` and `machines.0040` were revised during the release work. A database that applied an earlier source build of this branch should be restored from backup or rebuilt rather than moved forward over those migrations.
 
@@ -124,6 +136,8 @@ None is required. All are optional and have working defaults; the full list with
 | `WEB_TELEMETRY_MIXPANEL_TOKEN` | empty (off) | Public Mixpanel project token. See [app setup](web-telemetry-providers.md#mixpanel-product-setup) and the canonical [design-system rule 8.3](https://github.com/SpaceWorks-Labs/SpaceWorks-Design-System/blob/main/docs/product-rules.md). |
 | `WEB_TELEMETRY_MIXPANEL_API_HOST` | `https://api.mixpanel.com` | Exact HTTPS collection origin; use `https://api-eu.mixpanel.com` for an EU project. |
 | `WEB_TELEMETRY_MIXPANEL_SDK_HOST` | `https://cdn.mxpnl.com` | Exact HTTPS SDK origin with anonymous CORS (or a cross-origin mirror). Same-origin mirrors are refused. Used only with a token. |
+| `SETUP_MFA_ENABLED` | unset (on) | First `setup_instance` run only: `y` or `n` for platform two-step sign-in. Later runs ignore it. |
+| `SETUP_SOCIAL_PROVIDERS` | unset (all on) | First run only: comma list of `google,apple,github,clerk`, or `none`. Guided setup defaults to `google`. |
 | `REDIS_IMAGE_TAG`, `REDIS_MAXMEMORY` | `7.4.11-alpine`, `512mb` | Bundled Redis (host settings in `.env`). |
 
 Operators coming from 0.9.2 or 0.9.3 also have every variable added for the 0.11.0 candidate (see its upgrade guide).
@@ -136,7 +150,7 @@ Operators coming from 0.9.2 or 0.9.3 also have every variable added for the 0.11
 4. If you run your own reverse proxy, allow 25 MB (220 MB for a zip) on the bulk card photo route, set `TRUSTED_PROXY_COUNT` to the number of proxies, and check the new rate limits against your integrations.
 5. Review machine types, Anthias players and published printer queues as described above, then work through the checks below.
 
-**If you created your own reporting objects in the analytics schemas.** The 0.12.0 money migrations change the type of money columns, which rewrites those tables. Before the first change they lock every view and materialized view that depends on an affected column, and refuse by name to continue if any of your materialized views holds data. Drop or empty those first (`REFRESH MATERIALIZED VIEW ... WITH NO DATA`), and recreate or refresh them after the update. Do not run `REFRESH MATERIALIZED VIEW` on your own views while the update is migrating: a refresh that waited behind the rewrite can see the rewritten table as empty, and store an empty result. SpaceWorks itself never refreshes materialized views.
+**If you created your own reporting objects in the analytics schemas.** The 1.0.0 money migrations change the type of money columns, which rewrites those tables. Before the first change they lock every view and materialized view that depends on an affected column, and refuse by name to continue if any of your materialized views holds data. Drop or empty those first (`REFRESH MATERIALIZED VIEW ... WITH NO DATA`), and recreate or refresh them after the update. Do not run `REFRESH MATERIALIZED VIEW` on your own views while the update is migrating: a refresh that waited behind the rewrite can see the rewritten table as empty, and store an empty result. SpaceWorks itself never refreshes materialized views.
 
 ## Verify before reopening
 

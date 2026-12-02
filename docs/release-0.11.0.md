@@ -1,6 +1,6 @@
 # SpaceWorks 0.11.0
 
-> **Superseded.** The 0.11.0 candidate was never published; its changes ship in 0.12.0. This notes is kept as history — use the [0.12.0 notes](release-0.12.0.md).
+> **Superseded.** The 0.11.0 candidate was never published; its changes ship in 1.0.0. This notes is kept as history — use the [1.0.0 notes](release-1.0.0.md).
 
 SpaceWorks 0.11.0 brings a separate Inventory page, clearer account histories, delegated public-stat settings and expanded staff workflows.
 

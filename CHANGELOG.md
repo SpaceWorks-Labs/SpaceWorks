@@ -15,13 +15,13 @@ carries the design rule each change introduced.
 
 - Tooling: `@playwright/test` 1.65.0 and `@axe-core/playwright` 4.14.0 are pinned devDependencies again, and `./scripts/dev.sh e2e` installs the matching Chromium build before it runs. The dev stack now carries dev-only event credential keys (an RSVP no longer answers 503 on it), and `seed_e2e` gives its box a QR label so the handover wizard can scan it.
 
-## 0.12.0
+## 1.0.0
 
-0.12.0 is the first published release after 0.9.3. The 0.11.0 candidate below was never published;
-its changes ship in 0.12.0 and its section is kept as history. Notes: [release](docs/release-0.12.0.md),
-[upgrade](docs/upgrade-to-0.12.0.md), [security verification](docs/security-summary-0.12.0.md).
+1.0.0 (developed as 0.12.0) is the first published release after 0.9.3. The 0.11.0 candidate below was never published;
+its changes ship in 1.0.0 and its section is kept as history. Notes: [release](docs/release-1.0.0.md),
+[upgrade](docs/upgrade-to-1.0.0.md), [security verification](docs/security-summary-0.12.0.md).
 
-**Images.** 0.12.0 publishes exactly two images, `spaceworks-backend` and `spaceworks-frontend` (amd64 and arm64).
+**Images.** 1.0.0 publishes exactly two images, `spaceworks-backend` and `spaceworks-frontend` (amd64 and arm64).
 The all-in-one image is retired and `ghcr.io/spaceworks-labs/spaceworks-allinone` has been removed from the
 registry (no installation used it). A single-box install must move to standard containers before updating —
 [switch steps](docs/update-recovery.md#moving-off-a-single-box-install); setup and update refuse the old choice.
@@ -29,7 +29,7 @@ registry (no installation used it). A single-box install must move to standard c
 - **Printing folded into Machine service** — the separate `printing` module is retired; Machine service handles
   service requests for every machine type and the 3D print queue is one of them. `makerspaces.0154` keeps Machine
   service on wherever printing was on; a stored, restored or posted `printing` key reads as `machine_service`; the
-  `print` limit, printer reports and print notifications moved with it ([upgrade](docs/upgrade-to-0.12.0.md)).
+  `print` limit, printer reports and print notifications moved with it ([upgrade](docs/upgrade-to-1.0.0.md)).
 - **Machine consumable profiles and "Add a machine type"** — per-machine-type consumables with units, required flags,
   estimate and record sources, per-unit prices through the machine charge seam, stock links with the existing low-stock
   alerts, data templates for common machines, adapter `job.report` `profile_consumptions` and a `machine-consumables`
@@ -57,6 +57,17 @@ registry (no installation used it). A single-box install must move to standard c
   pinned outbound transport, display secrets out of logs, adapter recording deletion, staging-key presigns, per-space
   machine access grants, PIN budgets, `card_qr` needs the member PIN, append-only adapter logs (`devices.0013`),
   deployment-wide rate limits (`THROTTLE_DEPLOYMENT_*`). See the [security summary](docs/security-summary-0.12.0.md).
+- **Notifications everywhere** — hosting invoices to space managers, `card_issued` for staff-issued cards, refund approval announced only after the provider accepts, no self-notification of a maker-checker action, mandatory security mail with no opt-out, per-member quiet hours and event choices, failure alerts with an operator-set cooldown and escalation, quota warnings at 80% and 100%, operator-editable operational wording ([notes](docs/release-1.0.0.md#notifications-refusals-and-money-tracking)).
+- **Consistent refusals and Retry** — staff without the action get 403, no-standing callers 404, disallowed state changes `409 invalid_transition`, storage outages `503 storage_unavailable`; Retry is offered only after a 5xx, a 429 or no response.
+- **Events runtime fence** — every events route, native view and task is admitted per tenant, event and subject before any personal data is decrypted (`500 events_admission_required` otherwise).
+- **Charge tracking without the payments rail** — `charges.*` switches record money owed with no Payments module or provider keys; offline settlement needs an append-only receipt; Online payments only adds card checkout.
+- **Space-local daily counters** — guest-pass and machine-service-submission daily limits reset at local midnight in the space's timezone.
+- **A switched-off module answers before "no permission"** — a person with standing in a space who asks for a feature the space has switched off now gets the "switched off" answer (`404 module_disabled` / `feature_disabled`), not `403`; the `403` only follows when the feature is on. The Shop's switched-off answers use the same two codes (the old `shop_closed` / `feature_off` bodies are gone from the staff and member routes).
+- **Timezone-correct notices, reports and counters** — report date filters, report windows, volunteer hours, certificate share cards, achievements, loan throughput, device reports, the join funnel, card printing and the filament trend now use the space's own calendar day or month; a rolling window that ends mid-day counts that day. Evidence reports keep one UTC accounting day.
+- **Input limits on forms and the API** — every writable field now has a size limit taken from its database column or the data it stores (JSON values 50,000 characters, member-import fields 100,000, descriptions 20,000, maintenance summaries 10,000, asset QR payloads 2,000, re-authentication passwords 4,096). Over-long input is refused with a normal `400` that names the field.
+- **Fixes** — a quarantined backup can be acknowledged again (the acknowledgement text was longer than its field), printer binding detail pages no longer fail with a server error, imported volunteer shift entries keep their description, and three race conditions (staff card print counts, trial reminders, browser alerts) are closed.
+- **Sign-in and install** — optional superadmin two-step sign-in, install-time two-step and provider choices (`set_login_methods`), member sign-in with GitHub, installer option 6 for control-plane web access with rollback, and area-based setup questions.
+- **Help centre** — 136 in-app articles, including refusal and Retry rules, charge tracking, notification timing, travel support and installer choices.
 - **Redis** — Redis stays the default (bundled or external; "no Redis" cron mode remains an opt-in). The bundled image is pinned (`REDIS_IMAGE_TAG`), has
   append-only persistence on a new `redis_data` volume (empty after upgrade) and a memory cap; the API survives a Redis
   outage and single-use security checks fail closed. See [Redis](docs/architecture/redis.md).
@@ -112,10 +123,10 @@ registry (no installation used it). A single-box install must move to standard c
 - **Security** — the web telemetry settings endpoint requires an active account; revoking a person's
   authentication also ends their personal access tokens and disconnects OAuth app connections.
 - **Translations** — i18n catalogue and message fixes.
-- **Migrations** — new since the 0.11.0 candidate: see the [upgrade guide](docs/upgrade-to-0.12.0.md#new-migrations).
+- **Migrations** — new since the 0.11.0 candidate: see the [upgrade guide](docs/upgrade-to-1.0.0.md#new-migrations).
   `audit.0011` builds an index concurrently in a non-atomic migration.
 
-## 0.11.0 (candidate, not published — folded into 0.12.0)
+## 0.11.0 (candidate, not published — folded into 1.0.0)
 
 - **Makerspace home and Inventory** — a separate overview and Inventory page, shared uploaded logo,
   and the existing banner on both the home and directory card. Light mode is the default;

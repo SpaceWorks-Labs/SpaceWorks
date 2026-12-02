@@ -3,6 +3,7 @@
 from django.utils.translation import gettext
 from rest_framework import serializers
 from apps.forms_schema.serializers import FormEditorDocumentField
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class ClosedSerializer(serializers.Serializer):
@@ -109,7 +110,7 @@ class FormPutInput(CommandSerializer, FormSelector):
 
 class FormValidationInput(FormSelector):
     schema = FormEditorDocumentField(allow_null=True)
-    sample_answers = serializers.DictField(required=False, default=dict)
+    sample_answers = serializers.DictField(required=False, default=dict, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(200)])
 
 
 class FormSerializer(serializers.Serializer):

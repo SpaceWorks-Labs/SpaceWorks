@@ -57,7 +57,7 @@ def _entry(publication, snapshot_id, *, selection_revision=1):
 
 def publish(event_id, *, actor, data):
     values = validated(GalleryPublishInput, data)
-    with mutation(event_id, actor, permission=None, gallery=True) as (event, _):
+    with mutation(event_id, actor, permission=None, gallery=True, capability_command="submissions.gallery_workflow.publish") as (event, _):
         def run():
             if GalleryPublication.objects.filter(event=event).exists():
                 raise ProgrammeError("gallery_already_published", gettext("The initial gallery was already published. Use an explicit amendment."))
@@ -75,7 +75,7 @@ def publish(event_id, *, actor, data):
 
 def hide(event_id, entry_id, *, actor, data):
     values = validated(GalleryHideInput, data)
-    with mutation(event_id, actor, permission=None, gallery=True) as (event, _):
+    with mutation(event_id, actor, permission=None, gallery=True, capability_command="submissions.gallery_workflow.hide") as (event, _):
         def run():
             entry = owned(GalleryEntry, event_id, entry_id, expected=values["expected_version"])
             if not values["hidden"]:
@@ -92,7 +92,7 @@ def hide(event_id, entry_id, *, actor, data):
 def amend(event_id, *, actor, data):
     """Explicit manager route; never silently expand the initial one-shot selection."""
     values = validated(GalleryAmendInput, data)
-    with mutation(event_id, actor, permission=None, gallery=True) as (event, _):
+    with mutation(event_id, actor, permission=None, gallery=True, capability_command="submissions.gallery_workflow.amend") as (event, _):
         def run():
             publication = GalleryPublication.objects.select_for_update().filter(event=event).first()
             if not publication:
@@ -120,7 +120,7 @@ def amend(event_id, *, actor, data):
 
 def correct_result(event_id, *, actor, data):
     values = validated(GalleryResultCorrectionInput, data)
-    with mutation(event_id, actor, permission=None, gallery=True) as (event, _):
+    with mutation(event_id, actor, permission=None, gallery=True, capability_command="submissions.gallery_workflow.correct_result") as (event, _):
         def run():
             publication = GalleryPublication.objects.select_for_update().filter(event=event).first()
             if publication is None:

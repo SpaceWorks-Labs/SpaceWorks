@@ -118,7 +118,9 @@ def save_form(event, *, actor, key, data):
     reference = execute_command(event=event, actor=actor, command=f"form:{key}", payload=data,
                            expected_version=data["expected_version"], operation_id=data["operation_id"],
                            execute=apply, permission=_permission(key),
-                           authorize=lambda locked, held: resolve_form(locked, actor=held, key=key, selector=selector, locked=True))
+                           authorize=lambda fresh, live: resolve_form(fresh, actor=live, key=key, selector=selector),
+                           authorize_locked=lambda locked, held: resolve_form(locked, actor=held, key=key, selector=selector, locked=True),
+                           capability_command="programme.forms.save_form", capability_context={"form_key": key})
     revision = EventFormRevision.objects.get(pk=reference["revision_id"], event=event, form_key=key)
     return {"event_id": event.pk, "version": reference["version"], "form_key": key, "schema": revision.schema}
 

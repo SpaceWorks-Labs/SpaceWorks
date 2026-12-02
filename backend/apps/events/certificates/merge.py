@@ -76,8 +76,12 @@ def _place(*, event_id, member_id, award_id, result_revision_id):
 
 
 def issuance_merge(*, event_id, kind, member_id, subject_kind, subject_id, award_id=None,
-                   result_revision_id=None):
-    """Frozen labels for one certificate. Called once, inside the issuance transaction."""
+                   result_revision_id=None, makerspace=None, issued_at=None):
+    """Frozen labels for one certificate. Called once, inside the issuance transaction.
+
+    ``issue_date`` is frozen here too, in the space's zone, so a reproduced render prints the
+    same date forever; rows issued before it existed keep the stored-UTC date (see merge_values).
+    """
     if subject_kind == "role_assignment":
         from apps.events.contributions.models_roles import EventRoleAssignment
         role_key = EventRoleAssignment.objects.filter(pk=subject_id, event_id=event_id).values_list(
@@ -99,7 +103,14 @@ def issuance_merge(*, event_id, kind, member_id, subject_kind, subject_id, award
         award = f"Finalist · {prize}" if prize else "Finalist"
     else:
         award = prize
-    return {"kind": kind_label(kind), "award": award, "role": role, "place": place}
+    return {"kind": kind_label(kind), "award": award, "role": role, "place": place,
+            "issue_date": issue_date_label(makerspace, issued_at)}
+
+
+def issue_date_label(makerspace, issued_at):
+    """The printed issue date: the day it was issued on the space's own clock (decision 627)."""
+    from apps.makerspaces.local_time import to_local
+    return to_local(makerspace, issued_at).strftime("%d %B %Y")
 
 
 def sample_merge(kind):
@@ -127,7 +138,8 @@ def merge_values(certificate):
     return {"name": certificate.recipient_name, "event": certificate.event_title,
             "eventDate": certificate.event_starts_at.astimezone(zone).strftime("%d %B %Y"),
             "organisation": certificate.issuer_name,
-            "issueDate": certificate.issued_at.strftime("%d %B %Y"),
+            # Rows frozen before issue_date existed reproduce their original UTC date byte for byte.
+            "issueDate": merge.get("issue_date") or certificate.issued_at.strftime("%d %B %Y"),
             "certificate_id": str(certificate.serial),
             "kind": merge.get("kind", ""), "award": merge.get("award", ""),
             "role": merge.get("role", ""), "place": merge.get("place", ""),

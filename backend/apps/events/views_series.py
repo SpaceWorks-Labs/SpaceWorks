@@ -167,8 +167,9 @@ class _Action(APIView):
     operation = None
 
     def execute(self, request, pk):
+        series = manageable_series(request.user, pk, PUBLISH_SCHEDULE)  # authorize before validating the body (1169)
         EmptyActionSerializer(data=request.data).is_valid(raise_exception=True)
-        result = self.operation(manageable_series(request.user, pk, PUBLISH_SCHEDULE), actor=request.user)
+        result = self.operation(series, actor=request.user)
         if isinstance(result, tuple):
             series, value = result
             created = value if isinstance(value, list) else ()

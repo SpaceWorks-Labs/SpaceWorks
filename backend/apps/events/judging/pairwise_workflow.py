@@ -130,9 +130,8 @@ def _record(event, round, cursor, previous, current, outcome, notes):
 
 
 def _run(event_id, round_id, actor, values, suffix, body):
-    with mutation(event_id, actor, permission="judge", account_ids=(actor.pk,)) as (event, locks):
+    with mutation(event_id, actor, permission="judge", account_ids=(actor.pk,), gate=require_pairwise, capability_command="judging.pairwise_workflow._run", capability_context={'round_id': round_id}) as (event, locks):
         def run():
-            require_pairwise(event)
             round = _round(event, round_id)
             cursor = _cursor(event, round, actor_judge(actor, event_id), values["expected_version"])
             return body(event, round, cursor, locks)

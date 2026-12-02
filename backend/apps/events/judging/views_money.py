@@ -4,7 +4,7 @@ the command receipt and the audit; nothing here moves money."""
 from rest_framework.response import Response
 
 from . import deposits, team_charges
-from .api_common import PrivateView, paginated, schema
+from .api_common import MONEY, PrivateView, paginated, schema
 from .serializers import CommandInput
 from .serializers_money import DepositSettlementRead, MissingTeamChargeRead, TeamChargeRead
 
@@ -17,6 +17,8 @@ class MissingTeamCharges(PrivateView):
 
 
 class TeamChargeRaise(PrivateView):
+    command_permission = "manage_hackathon"
+
     @schema(request=CommandInput, response=TeamChargeRead,
             description="Raise the team's missing charge on its leader now (idempotent; expected_version 0). "
                         "404 when the team owes no charge.")
@@ -35,6 +37,8 @@ class DepositSettlement(PrivateView):
 
 
 class DepositSettle(PrivateView):
+    command_permission = MONEY
+
     @schema(request=CommandInput, response=DepositSettlementRead,
             description="G10: staff approve the settlement batch once, after the event (expected_version = the "
                         "options version). Attendees get refund DUE cases staff still approve; no-shows keep the "

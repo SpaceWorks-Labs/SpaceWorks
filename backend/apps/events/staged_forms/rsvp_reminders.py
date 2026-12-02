@@ -9,7 +9,7 @@ from apps.integrations.notify import NotificationResult
 from apps.operations.reminder_types import ReminderSource, ReminderSubject, ReminderMessage
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.servability import is_servable
-from apps.notifications.inbox import eligible_owner
+from apps.integrations.recipients_owners import eligible_owner
 from .command_values import canonical_utc, rsvp_identity as identity
 from .reminder_discovery import undiscovered
 from django.db.models import Value, CharField

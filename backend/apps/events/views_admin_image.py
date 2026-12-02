@@ -146,7 +146,7 @@ class EventImageView(APIView):
         event = services_images.update_image(event, request.user, object_key)
         return self._response(request, event)
 
-    @extend_schema(
+    @extend_schema(request=None,
         tags=["Admin events"],
         summary="Clear an event image",
         responses={

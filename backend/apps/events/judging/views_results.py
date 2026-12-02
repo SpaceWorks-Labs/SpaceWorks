@@ -12,6 +12,8 @@ from .serializers_read import PreviewInput, PreviewRead, ResultRead
 
 
 class ResultsPreview(PrivateView):
+    command_permission = None  # the Event Manager previews results
+
     @schema(response=PreviewRead)
     def get(self, request, pk):
         event = admin_event(request, pk, None)
@@ -25,6 +27,8 @@ class ResultsPreview(PrivateView):
 
 
 class ResultState(PrivateView):
+    command_permission = None  # finalize, publish and correct are Event Manager commands
+
     def get(self, request, pk):
         event = admin_event(request, pk, None)
         result = EventResultRevision.objects.filter(event=event).order_by("-version").first()

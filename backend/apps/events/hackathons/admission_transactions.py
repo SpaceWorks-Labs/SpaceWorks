@@ -6,13 +6,14 @@ from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from django.apps import apps
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from apps.audit import services as audit
 from apps.events import event_authority
 from apps.events.contracts.providers import LockedContext
 from apps.events.models import Event
 from apps.events.registration_access import require_registration_access
-from apps.makerspaces.platform import feature_enabled
+from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.tenant_migration.gate_runtime import boundary_tenant_write
 from .admission_errors import fail
 from .admission_models import HackathonConfig
@@ -87,13 +88,30 @@ def lock_accounts(integration, event, accounts):
 
 
 @contextmanager
-def command(*, event_id, actor, data, action, permission=None, owner=False, account_ids=(), configuration=False, normalized_body=None):
+def command(*, event_id, actor, data, action, permission=None, owner=False, account_ids=(), configuration=False,
+            normalized_body=None, gate=None, capability_command="hackathons.admission_transactions.command", capability_context=None):
     integration = ports()
     event = get_object_or_404(Event, pk=event_id)
     if owner:
         require_member(actor)
     else:
         event = event_authority.get_event(actor, event_id, permission)
+    from apps.makerspaces.guards import require_module
+    if owner and not module_enabled(event.makerspace, "events"):
+        # Standing first (decisions 625/494): an account with no standing in the event's space must get
+        # the same 404 as a missing event, never a typed module_disabled that proves the event exists.
+        from apps.makerspaces.models import MakerspaceMembership
+        if not (MakerspaceMembership.objects.filter(user=actor, makerspace=event.makerspace, status="active").exists()
+                or event_authority.visible_events(actor, Event.objects.filter(pk=event.pk)).exists()):
+            raise Http404("No Event matches the given query.")  # exactly what a missing event raises above (625/648)
+    # The module switch then answers before any owner metadata (context gate, registration access) can.
+    require_module(event.makerspace, "events")
+    if owner:
+        owner_standing(event, actor, action, data, replay=replay_receipt(event_id, actor, action, data))
+    if not admission_enabled(event.makerspace):
+        fail("not_found", gettext("Not found."), status=404)
+    if gate is not None:
+        gate(event)
     tenants, accounts = integration.event_scopes(event_id=event_id, account_ids=tuple(sorted(set((*account_ids, actor.pk)))))
     tenants, accounts = tuple(sorted(set(tenants))), tuple(sorted(set(accounts)))
     if event.makerspace_id not in tenants or actor.pk not in accounts:
@@ -106,8 +124,23 @@ def command(*, event_id, actor, data, action, permission=None, owner=False, acco
     digest = hashed(data if normalized_body is None else normalized_body)
     from apps.events.services_write_boundary import write_boundary
     from apps.events.programme_locks import current_locks
+    def revalidate(fresh):
+        from apps.events.services_preflight import fresh_actor
+        live = fresh_actor(actor)
+        if owner:
+            require_member(live)
+        else:
+            event_authority.require(live, fresh, permission)
+        if owner:
+            owner_standing(fresh, live, action, data, replay=replay_receipt(event_id, live, action, data))
+        if not admission_enabled(fresh.makerspace):
+            fail("not_found", gettext("Not found."), status=404)
+        if gate is not None:
+            gate(fresh)
+
     with ExitStack() as stack:
-        stack.enter_context(write_boundary(event, actor=actor, tenant_ids=tenants, account_ids=accounts))
+        stack.enter_context(write_boundary(event, actor=actor, tenant_ids=tenants, account_ids=accounts,
+            command=capability_command, capability_context=capability_context, revalidate=revalidate))
         held = current_locks(event_id)
         tenants, accounts = held.tenant_ids, held.account_ids
         locked = Event.objects.select_related("makerspace").get(pk=event_id)
@@ -119,10 +152,14 @@ def command(*, event_id, actor, data, action, permission=None, owner=False, acco
                 fail("account_inactive", gettext("An active account is required."), status=403)
         if owner:
             require_member(actor)
+            owner_standing(locked, actor, action, data, replay=replay_receipt(event_id, actor, action, data))
             integration.context_gate(event=locked, actor=actor)
             require_registration_access(locked, actor)
         else:
             event_authority.require(actor, locked, permission)
+        # Recheck the live switch under the event boundary before config or receipt DML.
+        if gate is not None:
+            gate(locked)
         created_config = False
         if configuration:
             if not admission_enabled(locked.makerspace):
@@ -145,6 +182,75 @@ def command(*, event_id, actor, data, action, permission=None, owner=False, acco
             LockedContext(event_id=event_id, tenant_ids=tenants, account_ids=accounts),
             receipt, receipt.response_reference, created_config, input_digest)
         yield ctx
+
+
+def replay_receipt(event_id, actor, action, data):
+    """CENSUS-D02-9 (decision 590): an owner TEAM command whose operation already has
+    this actor's receipt is answered by the receipt lookup under the event lock (same
+    digest replays, another digest is 409 idempotency_conflict), never by the team
+    standing that the first command itself may have removed (cancel, leave)."""
+    if not action.startswith("teams.") or not data.get("operation_id"):
+        return False
+    receipt = apps.get_model("events", "EventCommandReceipt").objects.filter(
+        event_id=event_id, actor_id=actor.pk, operation_uuid=data["operation_id"]).first()
+    if receipt is None:
+        return False
+    digest = hashlib.sha256(json.dumps({"action": action, "body": data}, sort_keys=True,
+                                     separators=(",", ":"), default=str).encode()).hexdigest()
+    if digest not in {receipt.request_sha256, (receipt.response_reference or {}).get("input_sha256")}:
+        fail("idempotency_conflict", gettext("This operation was already used for different input."))
+    return True
+
+
+def owner_standing(event, actor, action, data, *, replay=False):
+    """Resolve addressed owner metadata after the actor-scoped replay lookup.
+
+    ``replay`` skips only the team-object standing; event context gates still run.
+    """
+    from .admission_models import HackathonApplication
+    from .team_models import HackathonTeam, HackathonTeamInvite
+    from .team_workflow import require_leader
+    from .team_invitations import digest
+    from django.utils import timezone
+    import hmac
+    verb, _, target = action.partition(":")
+    if verb in {"application.date_review", "application.repair_consent", "application.withdraw"}:
+        get_object_or_404(HackathonApplication, event=event, member=actor)
+    elif verb.startswith("teams.") and target and replay:
+        pass
+    elif verb.startswith("teams.") and target:
+        team = get_object_or_404(HackathonTeam, event=event, pk=target)
+        if verb in {"teams.edit", "teams.invite", "teams.decline", "teams.lock", "teams.handover", "teams.remove", "teams.cancel"}:
+            # Preserve the standing member's leader_required refusal; strangers have no object standing.
+            if not team.memberships.filter(member=actor, state="active").exists():
+                fail("not_found", gettext("Not found."), status=404)
+            if verb in {"teams.handover", "teams.remove"}:
+                from .team_lifecycle import require_moderation
+                require_moderation(event)
+            require_leader(team, actor)
+        elif verb in {"teams.leave", "teams.comment"}:
+            get_object_or_404(team.memberships, member=actor, state="active")
+        elif verb == "teams.accept":
+            if "request_id" in data:
+                if not team.memberships.filter(member=actor, state="active").exists():
+                    fail("not_found", gettext("Not found."), status=404)
+                require_leader(team, actor)
+                get_object_or_404(team.memberships, pk=data["request_id"])
+            else:
+                invitation = get_object_or_404(HackathonTeamInvite, team=team,
+                    token_digest=digest(data["token"], purpose="token"))
+                redeemed = invitation.redeemed_by_id == actor.pk and team.memberships.filter(member=actor, state="active").exists()
+                if invitation.revoked_at or invitation.expires_at <= timezone.now() or (invitation.redeemed_at and not redeemed):
+                    fail("not_found", gettext("Not found."), status=404)
+                if invitation.email_digest and (not actor.email_verified_at or not actor.email or not hmac.compare_digest(
+                        invitation.email_digest, digest(actor.email.strip().lower(), purpose="email"))):
+                    fail("not_found", gettext("Not found."), status=404)
+        elif verb != "teams.request":
+            raise RuntimeError("Undeclared owner team command.")
+    elif target:
+        raise RuntimeError("Undeclared owner command.")
+    ports().context_gate(event=event, actor=actor)
+    require_registration_access(event, actor)
 
 
 def assert_locked(locks, event_id):

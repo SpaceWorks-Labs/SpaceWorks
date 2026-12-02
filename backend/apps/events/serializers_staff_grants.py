@@ -33,7 +33,7 @@ class StaffGrantUpdateSerializer(StaffGrantPermissionsSerializer):
 
 
 class StaffGrantInviteInputSerializer(StaffGrantPermissionsSerializer):
-    email = serializers.EmailField(required=False, allow_blank=True, default="")
+    email = serializers.EmailField(required=False, allow_blank=True, default="", max_length=254)
     send_email = serializers.BooleanField(default=False)
     role_label = serializers.ChoiceField(choices=RoleLabel.choices, allow_blank=True, default="")
     # Decision 221(i): omitted, a limited co-organizer's invite inherits their own limit; wider is refused.

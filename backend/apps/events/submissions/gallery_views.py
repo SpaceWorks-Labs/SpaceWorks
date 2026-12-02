@@ -18,6 +18,8 @@ from .gallery_serializers import (
 
 
 class GalleryPublish(PrivateView):
+    command_permission = None  # the Event Manager runs the gallery (gallery_workflow)
+
     @schema(request=GalleryPublishInput, response=GalleryPublishRead)
     def post(self, request, pk):
         return Response(workflow.publish(pk, actor=request.user, data=request.data))
@@ -37,18 +39,24 @@ class AdminGallery(PrivateView):
 
 
 class GalleryHide(PrivateView):
+    command_permission = None  # the Event Manager runs the gallery (gallery_workflow)
+
     @schema(request=GalleryHideInput, response=GalleryPublishRead)
     def post(self, request, pk, entry_id):
         return Response(workflow.hide(pk, entry_id, actor=request.user, data=request.data))
 
 
 class GalleryAmend(PrivateView):
+    command_permission = None  # the Event Manager runs the gallery (gallery_workflow)
+
     @schema(request=GalleryAmendInput, response=GalleryPublishRead)
     def post(self, request, pk):
         return Response(workflow.amend(pk, actor=request.user, data=request.data))
 
 
 class GalleryCorrectResult(PrivateView):
+    command_permission = None  # the Event Manager runs the gallery (gallery_workflow)
+
     @schema(request=GalleryResultCorrectionInput, response=GalleryPublishRead)
     def post(self, request, pk):
         return Response(workflow.correct_result(pk, actor=request.user, data=request.data))

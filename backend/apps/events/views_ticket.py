@@ -69,7 +69,7 @@ class MemberEventTicketView(APIView):
         registration = _owned_registration(request.user, makerspace_id, pk)
         data = MemberEventTicketSerializer({
             "registration_id": registration.pk, "status": registration.status,
-            "event": registration.event, "ticket_png_available": _png_available(registration),
+            "event": registration.event, "ticket_type_id": registration.ticket_type_id, "ticket_png_available": _png_available(registration),
         }).data
         attendance = registration.check_in_events.order_by("-recorded_at", "-pk").first() if registration.status == "attended" else None
         data["attended_at"] = attendance.attended_at.isoformat() if attendance else None
@@ -97,13 +97,18 @@ class MemberEventTicketPngView(APIView):
             raise NotFound()
         event = registration.event
         when = timezone.localtime(event.starts_at, ZoneInfo(event.timezone_name)).strftime("%d %b %Y %H:%M %Z")
-        if registration.credential_mode == "v2":
-            from .credentials.workflow import owner_payload
-            payload = owner_payload(registration, actor=request.user)
-        else:
-            payload = str(registration.checkin_token)
-        png = render_confirmation_png(qr_value=payload, title=event.title,
-                                      lines=(registration.name, when, event.location, registration.status))
+        from .member_ticket_read import owner_ticket_read
+
+        def project():
+            # Decision 591(g): the credential payload and the private name are read in one owner admission.
+            if registration.credential_mode == "v2":
+                from .credentials.workflow import owner_payload
+                payload = owner_payload(registration, actor=request.user)
+            else:
+                payload = str(registration.checkin_token)
+            return render_confirmation_png(qr_value=payload, title=event.title,
+                                           lines=(registration.name, when, event.location, registration.status))
+        png = owner_ticket_read(registration, actor=request.user, project=project)
         record(request.user, "event.ticket_downloaded", makerspace=event.makerspace, target=registration)
         response = HttpResponse(png, content_type="image/png")
         response["Cache-Control"] = "private, no-store"

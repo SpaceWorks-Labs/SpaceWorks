@@ -2,6 +2,7 @@
 from django.utils.translation import gettext
 from rest_framework import serializers
 from .serializers_requirements import ProjectRequirementsSerializer
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class ClosedSerializer(serializers.Serializer):
@@ -44,7 +45,7 @@ class ProjectPatchSerializer(CommandSerializer):
     tech_tags = serializers.ListField(child=serializers.CharField(max_length=50), max_length=30, required=False)
     ai_declaration = DeclarationSerializer(required=False)
     reuse_declaration = DeclarationSerializer(required=False)
-    form_answers = serializers.DictField(required=False)
+    form_answers = serializers.DictField(required=False, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(200)])
     track_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), max_length=30, required=False)
     prize_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), max_length=30, required=False)
     asset_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), max_length=100, required=False)
@@ -55,7 +56,7 @@ class ProjectPatchSerializer(CommandSerializer):
 
 class AmendSerializer(CommandSerializer):
     reason = serializers.CharField(max_length=1000)
-    patch = serializers.DictField()
+    patch = serializers.DictField(child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(100)])
     stage_id = serializers.IntegerField(min_value=1, required=False,
                                         help_text="The stage to amend; omitted means the project's furthest stage.")
 

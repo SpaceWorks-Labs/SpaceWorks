@@ -17,7 +17,7 @@ class StageFileCreateView(PrivateView):
     @extend_schema(tags=["Event stage files"], parameters=KEY, request=StageFileCreateCommand,
                    responses={201: StageFileCreatedSerializer, **ERRORS})
     def post(self, request, makerspace_id, pk, stage_form_id):
-        member_event(request, pk, makerspace_id)
+        member_event(request, pk, makerspace_id, action=f"stage_file.create:{stage_form_id}")
         return Response(upload_workflow.create(event_id=pk, stage_form_id=stage_form_id,
             actor=request.user, data=body(request, StageFileCreateCommand)), status=201)
 
@@ -25,7 +25,8 @@ class StageFileCreateView(PrivateView):
 class StageFileDetailView(PrivateView):
     @extend_schema(tags=["Event stage files"], responses={200: StageFileSerializer, **ERRORS})
     def get(self, request, makerspace_id, pk, stage_form_id, asset_id):
-        event = member_event(request, pk, makerspace_id)
+        event = member_event(request, pk, makerspace_id,
+            action=f"stage_file.complete:{asset_id}", stage_form_id=stage_form_id)
         row = get_object_or_404(StageFormAsset, pk=asset_id, event=event, owner_member=request.user,
                                assignment__stage_form_id=stage_form_id)
         return Response(project(row))
@@ -33,7 +34,8 @@ class StageFileDetailView(PrivateView):
     @extend_schema(tags=["Event stage files"], parameters=KEY, request=StageCommand,
                    responses={200: StageFileCommandResult, **ERRORS})
     def delete(self, request, makerspace_id, pk, stage_form_id, asset_id):
-        member_event(request, pk, makerspace_id)
+        member_event(request, pk, makerspace_id,
+            action=f"stage_file.delete:{asset_id}", stage_form_id=stage_form_id)
         return Response(upload_workflow.delete(event_id=pk, stage_form_id=stage_form_id, asset_id=asset_id,
             actor=request.user, data=body(request, StageCommand)))
 
@@ -42,7 +44,8 @@ class StageFileCompleteView(PrivateView):
     @extend_schema(tags=["Event stage files"], parameters=KEY, request=StageFileCompleteCommand,
                    responses={202: StageFileCommandResult, **ERRORS})
     def post(self, request, makerspace_id, pk, stage_form_id, asset_id):
-        member_event(request, pk, makerspace_id)
+        member_event(request, pk, makerspace_id,
+            action=f"stage_file.complete:{asset_id}", stage_form_id=stage_form_id)
         return Response(upload_workflow.complete(event_id=pk, stage_form_id=stage_form_id, asset_id=asset_id,
             actor=request.user, data=body(request, StageFileCompleteCommand)), status=202)
 

@@ -5,6 +5,7 @@ The temporary binding below is internal process state, never browser input.
 """
 from django.utils.translation import gettext
 from contextvars import ContextVar
+from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass, field
 from uuid import UUID
@@ -20,6 +21,27 @@ from apps.events.hackathons.api_context import form_descriptor
 from apps.forms_schema.submission import validate_submission
 
 _binding = ContextVar("validated_event_save_binding", default=None)
+_admission = ContextVar("event_form_owning_admission", default=None)
+
+
+@contextmanager
+def owning_admission(*, revalidate=None, **context):
+    """Carry the owner's live predicate through provider adapters into preparation."""
+    token = _admission.set((revalidate, context))
+    try:
+        yield
+    finally:
+        _admission.reset(token)
+
+
+def source_admission(event):
+    """Repeat the outer command's complete live admission at independent engines."""
+    predicate, context = _admission.get() or (None, {})
+    if predicate is not None:
+        predicate(event)
+    from apps.events.inline_forms import require_preparation_gates
+    require_preparation_gates(event, context.get("inline_forms") or {})
+    return context
 
 
 @dataclass(frozen=True)
@@ -62,6 +84,19 @@ def prepare(*, actor_id, subject, schema, payload, submit=True, previous_answers
         from apps.events.answer_derivations.subjects import resolve_subject
         reopening = subject.kind.value == "application" and resolve_subject(subject).state in (
             "rejected", "declined", "expired", "withdrawn")
+    from apps.makerspaces.guards import require_module
+    require_module(event.makerspace, "events")
+    from apps.events.services_capabilities import admit_capabilities
+    context = source_admission(event)
+    def revalidate(fresh):
+        require_member(actor_id)
+        if subject.subject_id:
+            require_owner(actor_id, subject)
+        source_admission(fresh)
+    admit_capabilities(event, "programme.prepared_forms.prepare", revalidate=revalidate,
+                       context={**context, "subject": subject})
+    if callable(previous_answers):
+        previous_answers = previous_answers()  # a mapped read, only after the admission above
     original = form_descriptor(event, schema or [])
     if not isinstance(payload, dict):
         raise ValidationError({"code": "invalid_form_payload", "fields": {"form": [gettext("Use an object.")]}})

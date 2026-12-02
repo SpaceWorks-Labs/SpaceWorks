@@ -17,8 +17,6 @@ from apps.audit.services import record
 from apps.events import event_authority
 from apps.events.contracts.providers import LockedContext
 from apps.events.models import Event
-from apps.makerspaces.guards import require_module_locked
-from apps.tenant_migration.gate_runtime import boundary_tenant_write
 from .errors import ProgrammeError, require_version
 from .ports import runtime
 
@@ -32,7 +30,8 @@ def digest(value):
 
 
 @contextmanager
-def mutation(event_id, actor, *, permission="manage_hackathon", account_ids=(), gallery=False, owner=False):
+def mutation(event_id, actor, *, permission="manage_hackathon", account_ids=(), gallery=False, owner=False, gate=None,
+             capability_command="judging.boundary.mutation", capability_context=None):
     # Visibility precedes a maintenance refusal so foreign event IDs disclose nothing.
     if owner:
         active_member(actor)
@@ -41,12 +40,26 @@ def mutation(event_id, actor, *, permission="manage_hackathon", account_ids=(), 
             raise Http404
     else:
         event = event_authority.get_event(actor, event_id, permission)
+    if gate is not None:
+        gate(event)
     runtime().require_programme(event, gallery=gallery)
     from apps.events.services_write_boundary import write_boundary
     from apps.events.programme_locks import current_locks
     # Shared preparation and the complete source/account declaration precede
     # Event, authority, configuration, roster and D's workflow children.
-    with write_boundary(event, actor=actor, account_ids=account_ids):
+    def revalidate(fresh):
+        from apps.events.services_preflight import fresh_actor
+        live = fresh_actor(actor)
+        if owner:
+            active_member(live)
+        else:
+            event_authority.require(live, fresh, permission)
+        if gate is not None:
+            gate(fresh)
+        runtime().require_programme(fresh, gallery=gallery)
+
+    with write_boundary(event, actor=actor, account_ids=account_ids,
+                        command=capability_command, capability_context=capability_context, revalidate=revalidate):
         event = Event.objects.select_related("makerspace").get(pk=event_id)
         fresh_actor = runtime().lock_authority(actor_id=actor.pk, event=event)
         if fresh_actor is None or fresh_actor.pk != actor.pk:
@@ -55,6 +68,8 @@ def mutation(event_id, actor, *, permission="manage_hackathon", account_ids=(), 
             active_member(fresh_actor)
         else:
             event_authority.require(fresh_actor, event, permission)
+        if gate is not None:
+            gate(event)
         runtime().require_programme(event, gallery=gallery)
         locks = current_locks(event.pk)
         token = _locks.set(locks)
@@ -73,6 +88,8 @@ def assert_locked(locks):
 
 def active_member(actor):
     from apps.accounts.account_kind_guards import require_member_account
+    from apps.events.services_preflight import fresh_actor
+    actor = fresh_actor(actor)
     require_member_account(actor)
     if not event_authority._active(actor):
         from rest_framework.exceptions import PermissionDenied

@@ -15,6 +15,7 @@ from .subjects import require_subject, require_read
 from .locked import certificate_command, save_operational
 
 logger = logging.getLogger(__name__)
+_OPERATIONAL = ("status", "object_key", "size_bytes", "sha256", "rendered_at", "revoked_at", "revocation_reason")
 
 
 def _eligible(row, prepared):
@@ -34,7 +35,9 @@ def render_certificate(certificate):
         return row
     rendered = False
     try:
-        payload = facade.render_certificate_pdf(row)
+        from .render_admission import render_read
+        with render_read(row):
+            payload = facade.render_certificate_pdf(row)
         rendered = True
         size, digest = facade.store_immutable_pdf(row.object_key, payload)
         return _activate(row.pk, size, digest, render_token=row.render_token)
@@ -43,7 +46,10 @@ def render_certificate(certificate):
             _fail_render(row.pk, render_token=row.render_token)
         except Exception:
             logger.warning("event_certificate_failure_deferred", extra={"certificate_id": row.pk})
+        from apps.encryption.events_admission import EventsAdmissionRequired
         from rest_framework.exceptions import APIException, ValidationError
+        if isinstance(exc, EventsAdmissionRequired):
+            raise  # a fence violation is never a storage fault
         if isinstance(exc, (EventInvalidTransition, CertificateStorageUnavailable)):
             raise
         # A layout refusal from rendering is the caller's to see. After the PDF exists,
@@ -105,7 +111,7 @@ def download_url(certificate, *, actor=None):
     require_read(certificate, actor)
     if certificate.status in ("pending", "failed"):
         certificate = render_certificate(certificate)
-    certificate.refresh_from_db()
+    certificate.refresh_from_db(fields=_OPERATIONAL)  # never the encrypted holder fields: no admission here
     require_read(certificate, actor)
     if certificate.status != "active":
         raise EventInvalidTransition("Only active certificates can be downloaded.")

@@ -52,30 +52,44 @@ def fill_seat(seat, *, member, actor, **values):
 def find_claim(token):
     seat = (EventOrderSeat.objects.select_related("order__buyer", "event__makerspace", "line__ticket_type")
             .filter(claim_token_digest=token_digest(token), status=EventOrderSeat.Status.UNCLAIMED,
-                    order__status=EventOrder.Status.PAID).first() if token and len(str(token)) <= 128 else None)
-    if seat is None or not seat.attendee_email:
+                    order__status=EventOrder.Status.PAID).exclude(attendee_email="").first() if token and len(str(token)) <= 128 else None)
+    if seat is None:
         raise OrderRefused("claim_invalid", gettext("This claim link is not valid any more."))
     return seat
 
 
+def require_claim_standing(seat, user, *, claim_token_digest=None, buyer_owned=False):
+    """Only metadata establishes bearer/buyer standing; addresses remain private."""
+    import secrets
+    if not (seat.status == EventOrderSeat.Status.UNCLAIMED and seat.order.status == EventOrder.Status.PAID
+            and (buyer_owned and seat.order.buyer_id == user.pk
+                 or claim_token_digest and secrets.compare_digest(seat.claim_token_digest, claim_token_digest))):
+        raise OrderRefused("claim_invalid", gettext("This claim link is not valid any more."))
+
+
 def require_claimant(seat, user):
     email = (user.email or "").strip().lower()
-    if not email or email != seat.attendee_email.strip().lower() or not getattr(user, "email_verified_at", None):
+    if not email or not getattr(user, "email_verified_at", None) or email != seat.attendee_email.strip().lower():
         raise OrderRefused("claim_email_mismatch",
                            gettext("Sign in with the verified email address this ticket was sent to."))
 
 
 def claim(token, *, user, values=None):
     seat = find_claim(token)
-    require_claimant(seat, user)
-    return _claim(seat.event, member=user, actor=user, seat_id=seat.pk, values=values or {})
+    return _claim(seat.event, member=user, actor=user, seat_id=seat.pk, values=values or {},
+                  claim_token_digest=token_digest(token))
 
 
 @event_write
-def _claim(event, *, member, actor, seat_id, values):
+def _claim(event, *, member, actor, seat_id, values, claim_token_digest=None, buyer_owned=False):
     from .feature_gates import require_feature
     require_feature(event, "events.orders")
-    seat = EventOrderSeat.objects.get(pk=seat_id, event=event)
+    seat = EventOrderSeat.objects.select_for_update().select_related("order").get(pk=seat_id, event=event)
+    require_claim_standing(seat, actor, claim_token_digest=claim_token_digest, buyer_owned=buyer_owned)
+    from .registration_access import require_registration_access
+    require_registration_access(event, actor)
+    if not buyer_owned:  # the emailed-address check is for claim-link holders; the buyer's standing is the order (1207)
+        require_claimant(seat, actor)
     return fill_seat(seat, member=member, actor=actor, **values)
 
 
@@ -83,6 +97,6 @@ def claim_own_seat(order, seat_id, *, member, values=None):
     """The buyer claims their own seat after paying (an event with a form or waiver)."""
     seat = EventOrderSeat.objects.select_related("order").filter(pk=seat_id, order=order, order__buyer=member).first()
     if seat is None:
-        raise OrderRefused("claim_invalid", gettext("That seat is not yours to claim."))
-    require_claimant(seat, member)
-    return _claim(seat.event, member=member, actor=member, seat_id=seat.pk, values=values or {})
+        from rest_framework.exceptions import NotFound
+        raise NotFound()
+    return _claim(seat.event, member=member, actor=member, seat_id=seat.pk, values=values or {}, buyer_owned=True)

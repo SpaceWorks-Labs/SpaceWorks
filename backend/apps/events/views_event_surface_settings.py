@@ -17,6 +17,7 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import ErrorSerializer
 
 from . import report_switches
+from apps.core.input_bounds import MaxItemsValidator
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404, 423)}
 
@@ -90,7 +91,7 @@ class ReportSwitchesSerializer(serializers.Serializer):
 
 
 class ReportSwitchesInput(serializers.Serializer):
-    switches = serializers.DictField(child=serializers.BooleanField(), allow_empty=False)
+    switches = serializers.DictField(child=serializers.BooleanField(), allow_empty=False, validators=[MaxItemsValidator(len(report_switches.KEYS))])
 
     def validate_switches(self, value):
         unknown = sorted(set(value) - set(report_switches.KEYS))

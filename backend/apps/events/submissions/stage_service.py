@@ -40,8 +40,8 @@ def replace(*, actor, event_id, data):
     digest = canonical_digest({"stages": json.loads(json.dumps(data, cls=DjangoJSONEncoder)), "event": event_id})
     with port.locked(actor=actor, event_id=event_id, team_id=None, action="stage_edit") as ctx:
         replay = port.receipt(event_id=event_id, actor_id=actor.pk, operation_id=str(data["operation_id"]), digest=digest)
-        if replay is not None:
-            return replay
+        if replay is not None:  # The receipt keeps references only; the answer is rebuilt from the live plan.
+            return projection(ctx.event, stages_for(ctx.event.pk))
         from apps.events.hackathons.admission_models import HackathonConfig
         config = HackathonConfig.objects.select_for_update().get(event=ctx.event)
         stored = list(SubmissionStage.objects.select_for_update().filter(event=ctx.event).order_by("position"))

@@ -110,7 +110,7 @@ def test_desk_requires_event_authority(monkeypatch):
     from apps.events import event_authority
     data, event, _other, url = _desk_setup("event-desk-auth")
     monkeypatch.setattr(event_authority, "can", lambda *args, **kwargs: False)
-    assert authenticated_client(data.actor).get(url).status_code == 404
+    assert authenticated_client(data.actor).get(url).status_code == 403  # 593(1): standing in the space, no event authority
 
 
 def test_desk_requires_issue_authority(monkeypatch):

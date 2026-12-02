@@ -38,7 +38,29 @@ def schema_context(response):
 
 def prepare(*, response, actor, data, operation_id, outer_operation_id=None, slot=None, subject=None, draft=False):
     require(response.owner_member_id == actor.pk, "not_found", status=404)
+    from apps.events.services_preflight import fresh_actor
+    from apps.presence.guard import require_active_principal
+    from apps.makerspaces.guards import require_module
+    from apps.events.models import Event
+    event = Event.objects.select_related("makerspace").get(pk=response.event_id)
+    require_active_principal(fresh_actor(actor), event.makerspace)
+    from apps.events.services_capabilities import admit_capabilities
+    from apps.events.programme.prepared_forms import source_admission
+    from .transactions import owner_admission, owner_subject
+    def revalidate(fresh):
+        live = fresh_actor(actor)
+        require_active_principal(live, fresh.makerspace)
+        if response.pk is not None:
+            owner_subject(fresh, live, f"stage_response.read:{response.pk}")
+            owner_admission(fresh, live, virtual=True)
+        return source_admission(fresh)
+    context = revalidate(event)
+    require_module(event.makerspace, "events")
     subject = subject or StageResponseSubject(event_id=response.event_id, owner_member_id=actor.pk, subject_id=response.pk)
+    require(isinstance(subject, StageResponseSubject) and subject.event_id == event.pk
+        and subject.owner_member_id == actor.pk and subject.subject_id == response.pk, "invalid_subject", status=404)
+    admit_capabilities(event, "staged_forms.response_workflow.prepare", revalidate=revalidate, actor=actor,
+                       context={**context, "subject": subject})
     schema = schema_context(response)
     require_stage_schema(schema, derivations=data.get("derivations", {}))
     if draft:

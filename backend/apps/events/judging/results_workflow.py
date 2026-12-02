@@ -29,7 +29,7 @@ def preview(event_id, *, actor, round_ids):
 
 def finalize(event_id, *, actor, data, correction=False):
     values = validated(ResultsInput, data)
-    with mutation(event_id, actor, permission=None) as (event, _):
+    with mutation(event_id, actor, permission=None, capability_command="judging.results_workflow.finalize", capability_context={'data': data}) as (event, _):
         def run():
             previous = EventResultRevision.objects.filter(event=event).order_by("-version").first()
             version = previous.version if previous else 0
@@ -115,7 +115,7 @@ def _awards(event, selections, calculations, rounds=()):
 
 def publish(event_id, *, actor, data):
     values = validated(PublishResultInput, data)
-    with mutation(event_id, actor, permission=None) as (event, locks):
+    with mutation(event_id, actor, permission=None, capability_command="judging.results_workflow.publish", capability_context={'data': data}) as (event, locks):
         def run():
             result = EventResultRevision.objects.filter(event=event, pk=values["result_revision_id"]).first()
             if not result:

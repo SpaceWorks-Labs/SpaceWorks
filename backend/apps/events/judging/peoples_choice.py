@@ -99,7 +99,7 @@ def _changes(event, row, values):
 
 def update(event_id, *, actor, data):
     values = validated(PeoplesChoiceConfigInput, data, partial=True)
-    with mutation(event_id, actor, gallery=True) as (event, _):
+    with mutation(event_id, actor, gallery=True, capability_command="judging.peoples_choice.update", capability_context={'data': data}) as (event, _):
         require_capability(event, PEOPLES_CHOICE)
 
         def run():

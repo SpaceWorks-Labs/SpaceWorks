@@ -71,7 +71,7 @@ def standings(event_id, *, actor):
 
 def publish(event_id, *, actor, data):
     values = validated(CommandInput, data)
-    with mutation(event_id, actor, gallery=True) as (event, _):
+    with mutation(event_id, actor, gallery=True, capability_command="judging.peoples_choice_results.publish", capability_context={'data': data}) as (event, _):
         require_capability(event, PEOPLES_CHOICE)
 
         def run():

@@ -12,6 +12,7 @@ from apps.events.credentials.views import CredentialCommandSerializer, ERRORS
 from apps.events.serializers_certificate_templates import CertificateParametersSerializer
 from apps.events.serializers_staff_tools import StrictSerializer
 from apps.events.profile_photos.views import private
+from apps.makerspaces.guards import require_feature
 from apps.makerspaces.models import Makerspace
 from . import library
 from .library_models import EventCertificateLibraryTemplate as Template, EventCertificateLibraryRevision as Revision
@@ -73,6 +74,13 @@ def space_for(request, makerspace_id):
     return space
 
 
+def designer_space(request, makerspace_id):
+    """The tenant library write gate, decided BEFORE any body is validated (decision 1169)."""
+    space = space_for(request, makerspace_id)
+    require_feature(space, "events.certificate_designer")
+    return space
+
+
 class LibraryListView(APIView):
     permission_classes = [IsActiveStaff]
 
@@ -104,6 +112,10 @@ class LibraryDetailView(APIView):
     @extend_schema(tags=["Event certificate library"], request=LibraryWriteSerializer,
                    responses={200: LibrarySaveResultSerializer, **ERRORS})
     def patch(self, request, makerspace_id, template_id):
+        # Refusal order: outside space / feature off / missing object are 404s decided BEFORE body validation.
+        space = space_for(request, makerspace_id)
+        require_feature(space, "events.certificate_designer")
+        get_object_or_404(Template, makerspace=space, pk=template_id)
         serializer = LibraryWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return private(Response(library.save(makerspace_id, actor=request.user, template_id=template_id, **serializer.validated_data)))
@@ -138,6 +150,7 @@ class LibraryCopyView(APIView):
     @extend_schema(tags=["Event certificate library"], request=CopyLibrarySerializer,
                    responses={200: LibraryRevisionSerializer, **ERRORS})
     def post(self, request, makerspace_id, template_id):
+        designer_space(request, makerspace_id)
         serializer = CopyLibrarySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         row = library.copy_to_event(makerspace_id, actor=request.user, template_id=template_id, **serializer.validated_data)
@@ -151,6 +164,7 @@ class LibraryCaptureView(APIView):
                    responses={201: LibrarySaveResultSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         from .library_capture import capture
+        designer_space(request, makerspace_id)
         serializer = CaptureLibrarySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return private(Response(capture(makerspace_id, actor=request.user, **serializer.validated_data), status=201))

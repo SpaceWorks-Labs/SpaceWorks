@@ -9,21 +9,31 @@ from django.utils import timezone
 
 from apps.events.judging.ports import PublicLink, Snapshot
 from apps.events.submissions import gallery_projection as gallery
+from apps.events.submissions.gallery_models import GalleryEntry
+from tests.events.route_helpers_cx11a_a2 import staff_world
+from tests.events.test_gallery_routes_cx11a_a2 import gallery as published_gallery
+
+pytestmark = [pytest.mark.django_db, pytest.mark.area_events]
 
 
 def live(monkeypatch):
-    snapshot = Snapshot(id=101, event_id=42, team_id=21, member_ids=(17,), track_ids=(7,), prize_ids=(),
+    _, _, _, rows = staff_world(False)
+    publication, stored, _, _ = published_gallery(rows)
+    snapshot = Snapshot(id=stored.snapshot_id, event_id=stored.event_id, team_id=rows["team"].pk,
+        member_ids=(rows["membership"].user_id,), track_ids=(7,), prize_ids=(),
         title="Frozen sensor", description="Public project", content_sha256="a" * 64, eligible=True, current=True,
         metadata_public=True, public_asset_ids=(201,), public_links=(PublicLink(id=211, kind="repo", url="https://github.com/example/project"),),
         expires_at=timezone.now() + timedelta(days=1))
-    consent = SimpleNamespace(version=4, metadata_public=True, metadata_generation=1, snapshot_id=101,
+    consent = SimpleNamespace(version=4, metadata_public=True, metadata_generation=1, snapshot_id=stored.snapshot_id,
         items=Mock())
     item = SimpleNamespace(asset_id=201, link_id=None, generation=1)
     link_choice = SimpleNamespace(asset_id=None, link_id=211, generation=1)
     consent.items.filter.return_value = [item, link_choice]
-    entry = SimpleNamespace(pk=1, public_id="11111111-2222-4333-8444-555555555555", event_id=42,
-        publication=SimpleNamespace(active=True),
-        event=SimpleNamespace(public_token="11111111-2222-4333-8444-555555555550"), snapshot_id=101,
+    class Entry(SimpleNamespace):
+        objects = GalleryEntry.objects
+    entry = Entry(pk=stored.pk, public_id="11111111-2222-4333-8444-555555555555", event_id=stored.event_id,
+        publication=publication,
+        event=rows["event"], snapshot_id=stored.snapshot_id,
         title="Frozen sensor", description="Public project", metadata_generation=1, hidden_at=None,
         assets=Mock(), links=Mock())
     entry.assets.all.return_value = [SimpleNamespace(asset_id=201, public_id="11111111-2222-4333-8444-555555555557", consent_generation=1)]
@@ -36,7 +46,7 @@ def live(monkeypatch):
     model = Mock()
     def first(**filters):
         matches = consent.metadata_public and consent.metadata_generation == filters.get("metadata_generation", 1)
-        return Mock(first=Mock(return_value=consent if matches else None))
+        return Mock(first=Mock(return_value=consent if matches else None), exists=Mock(return_value=matches))
     model.objects.filter.side_effect = first
     monkeypatch.setattr(gallery, "GalleryConsent", model)
     monkeypatch.setattr(gallery, "runtime", lambda: ports)

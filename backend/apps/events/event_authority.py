@@ -1,6 +1,7 @@
 """The single event authority API; event credentials never widen tenant RBAC."""
 
 from django.db.models import F, Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import PermissionDenied
 
@@ -85,10 +86,27 @@ def can(actor, event, permission, *, track_id=None, team_id=None):
     return rows.exists()
 
 
+def refuse(actor, event):
+    """403 for a caller with standing on this event, 404 for one without (decisions 593(1), 733, 1204).
+
+    Standing is STAFF standing in the space, organization-derived authority, or a live event/series grant; a plain
+    member, a borrower or another space's manager gets the NotFound a missing id gets, so the event id is no oracle.
+    """
+    from apps.accounts.tenant_refusal import has_staff_standing
+    if has_staff_standing(actor, event.makerspace_id) or can(actor, event, VIEW):
+        raise PermissionDenied()
+    raise Http404
+
+
 def require(actor, event, permission, **scope):
     require_module(event.makerspace, "events")
     if not can(actor, event, permission, **scope):
-        raise PermissionDenied()
+        refuse(actor, event)
+    # R26-3: inside events strict scope, the passing check also admits private reads.
+    from apps.encryption.events_admission import strict_active
+    if strict_active():
+        from .services_capabilities import authority_read
+        authority_read(actor, event, permission, **scope)
 
 
 def permissions_for(actor, event, *, track_id=None):
@@ -107,7 +125,8 @@ def require_tenant(actor, makerspace):
     """Tenant collection/configuration surfaces never accept a resource grant."""
     require_module(makerspace, "events")
     if not rbac.can(actor, rbac.Action.MANAGE_EVENTS, makerspace.pk):
-        raise PermissionDenied()
+        from apps.admin_api.permissions import deny_local
+        deny_local(actor, makerspace.pk)  # 403 with staff standing, 404 without (733, 1204)
 
 
 def events_for(actor, permission, queryset):

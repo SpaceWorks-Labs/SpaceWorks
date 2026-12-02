@@ -11,6 +11,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from django.conf import settings
 
 from .errors import CredentialKeyUnavailable
+from apps.encryption.events_admission import EventsAdmissionRequired, require_admitted
 
 PAYLOAD = re.compile(r"^SWEC2\.([A-Za-z0-9_-]{43})$")
 DOMAIN = b"event-registration:v2"
@@ -47,6 +48,7 @@ def token_digest(event_id, payload):
 
 
 def prepare(event_id, registration_id, generation):
+    require_admitted(event_id=event_id)
     payload = "SWEC2." + secrets.token_urlsafe(32)
     version = getattr(settings, "EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION", None)
     keys = getattr(settings, "EVENT_REGISTRATION_CREDENTIAL_KEYS", {})
@@ -59,6 +61,15 @@ def prepare(event_id, registration_id, generation):
 
 
 def unwrap(credential, event_id):
+    require_admitted(event_id=event_id)
+    from apps.encryption.events_admission_rows import require_instance
+    from apps.encryption.registry import fields_for
+    from apps.events.models import EventRegistration
+
+    registration = EventRegistration.objects.select_related("event").filter(pk=credential.registration_id).first()
+    if registration is None or registration.event_id != event_id:
+        raise EventsAdmissionRequired()
+    require_instance(registration, next(iter(fields_for(EventRegistration))))
     keys = getattr(settings, "EVENT_REGISTRATION_CREDENTIAL_KEYS", {})
     try:
         value = bytes(credential.token_ciphertext)

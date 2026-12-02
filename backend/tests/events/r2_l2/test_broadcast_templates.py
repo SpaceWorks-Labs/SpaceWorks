@@ -2,7 +2,7 @@
 
 import pytest as _legacy_pytest
 
-_legacy_pytest.skip('Not in release 0.12.0: apps.events.registration_access.EventRegistration', allow_module_level=True)
+_legacy_pytest.skip('Not in release 1.0.0: apps.events.registration_access.EventRegistration', allow_module_level=True)
 
 from types import SimpleNamespace
 from uuid import uuid4

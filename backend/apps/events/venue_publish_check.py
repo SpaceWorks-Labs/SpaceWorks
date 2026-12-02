@@ -10,7 +10,7 @@
 """
 
 from rest_framework.exceptions import APIException
-
+from django.utils.translation import gettext
 from .audience_default import needs_fallback
 from .venue_state import venue_state
 
@@ -20,8 +20,8 @@ class VenueBlocked(APIException):
     default_code = "venue_booking_blocked"
 
     def __init__(self, state):
-        super().__init__({"detail": "The room booking for this event is not usable. Replace it or "
-                                    "publish without a room.", "code": self.default_code,
+        super().__init__({"detail": gettext("The room booking for this event is not usable. Replace it or "
+                                    "publish without a room."), "code": self.default_code,
                           "venue": state})
 
 

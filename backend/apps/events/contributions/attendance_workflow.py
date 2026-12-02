@@ -101,4 +101,4 @@ def command(*, actor, event_id, signup_id, payload, action, staff=False):
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
         action=f"shift.{action}", feature="events.volunteering",
         permission="manage_volunteers" if staff or verification else False,
-        authorize=authorize, account_ids=(row.member_id,), mutate=mutate)
+        authorize=authorize, account_ids=(row.member_id,), mutate=mutate, capability_command="contributions.attendance_workflow.command")

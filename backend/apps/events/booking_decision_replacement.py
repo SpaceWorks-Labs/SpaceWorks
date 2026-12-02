@@ -18,7 +18,9 @@ from rest_framework.exceptions import NotFound
 
 from apps.audit.services import record
 from .booking_decision_access import authorized_booking, authorized_event
+from . import event_permissions
 from .booking_decision_service import DecisionConflict
+from .runtime_admission import standing_read
 from .models_booking_decision import EventBookingDecision
 
 #: A chain longer than this is refused rather than walked without bound.
@@ -70,9 +72,12 @@ def replace_linked(actor, maker, event_id, *, expected_booking_id, space_id, mem
         raise NotFound()
     membership = get_object_or_404(_members(actor, space), user_id=member_id)
     require_active_member(membership.user, maker)
-    replacement = replace_booking(current, space=space, member=membership.user, starts_at=starts_at,
-                                  ends_at=ends_at, actor=actor, price_confirmation=price_confirmation,
-                                  note=note)
+    # The booking's own validation reads its tenant-encrypted fields before any event boundary of its own exists;
+    # hold the same live read admission the authority check above established (never wider than the event's tenant).
+    with standing_read(actor, event, event_permissions.VIEW):
+        replacement = replace_booking(current, space=space, member=membership.user, starts_at=starts_at,
+                                      ends_at=ends_at, actor=actor, price_confirmation=price_confirmation,
+                                      note=note)
     # IDs live on the booking-owned audit row; the event row names only the operation.
     record(actor, "event.booking_decision_replaced", makerspace=maker, target=event,
            meta={"domain": "booking", "operation": "replaced"})

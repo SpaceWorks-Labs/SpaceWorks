@@ -121,7 +121,11 @@ class CrewSignupView(ProgrammeView):
     throttle_classes = [ProgrammeCommandThrottle]
 
     def event(self, pk):
-        event = get_object_or_404(Event.objects.select_related("makerspace"), pk=pk, status="published")
+        # One body for a missing id and a foreign one (decisions 733, 1169): never "No Event matches".
+        event = Event.objects.select_related("makerspace").filter(pk=pk, status="published").first()
+        if event is None:
+            from apps.events.hackathons.admission_errors import fail
+            fail("not_found", gettext("Not found."), status=404)
         crew_workflow.require_feature(event)
         return event
 
@@ -158,7 +162,10 @@ class CrewWithdrawView(CrewSignupView):
     @extend_schema(tags=TAGS, request=None, responses={200: CrewSignupStateSerializer, **ERRORS})
     def post(self, request, pk):
         event = self.event(pk)
-        crew = get_object_or_404(EventCrewMember, event=event, member=request.user, state__in=LIVE)
+        crew = EventCrewMember.objects.filter(event=event, member=request.user, state__in=LIVE).first()
+        if crew is None:
+            from apps.events.hackathons.admission_errors import fail
+            fail("not_found", gettext("Not found."), status=404)
         crew_workflow.end(event, actor=request.user, crew_id=crew.pk, own=True)
         return Response(self.state(request, event))
 

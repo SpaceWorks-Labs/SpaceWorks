@@ -69,6 +69,14 @@ def cancel_event_locked(*, event, actor, locks):
 
 def admit(*, actor, event_id, assignment_id, payload):
     initial = get_object_or_404(EventRoleAssignment, event_id=event_id, pk=assignment_id)
+    from .role_workflow import _feature
+
+    def authorize(event):
+        from apps.events.registration_access import require_registration_access
+        from apps.makerspaces.guards import require_feature
+        require_feature(event.makerspace, "events.ticket_types")
+        role = get_object_or_404(EventRoleAssignment.objects.select_related("member"), event=event, pk=assignment_id)
+        require_registration_access(event, role.member)
 
     def mutate(event, locks):
         from .models_admission import EventContributorAdmission
@@ -98,4 +106,5 @@ def admit(*, actor, event_id, assignment_id, payload):
             capacity_policy=request.capacity_policy, actor=actor)
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
-        action="contributor.admit", feature=None, permission=None, account_ids=(initial.member_id,), mutate=mutate, status=201)
+        action="contributor.admit", feature=_feature(initial.role), permission=None, authorize=authorize,
+        account_ids=(initial.member_id,), mutate=mutate, status=201, capability_command="contributions.admission_adapter.admit")

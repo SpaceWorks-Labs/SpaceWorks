@@ -42,12 +42,8 @@ def current_page(target):
 def _fresh_actor(actor):
     """Authority is decided on the current account row, never the request's cached
     instance: a deactivated or suspended actor must not reach upload bytes."""
-    from rest_framework.exceptions import PermissionDenied
-    from apps.accounts.models import User
-    fresh = User.objects.filter(pk=actor.pk).first() if actor is not None else None
-    if not event_authority._active(fresh):
-        raise PermissionDenied()
-    return fresh
+    from .services_preflight import fresh_actor
+    return fresh_actor(actor)
 
 
 def _declared_scope(target, actor):
@@ -87,6 +83,32 @@ def prepared_page_write(callback):
         if in_domain_transaction():
             raise RuntimeError("Prepare website assets before domain transactions.")
         actor = _fresh_actor(actor)
+        # Authorize before either key context or the page-id sequence allocation.
+        from .feature_gates import require_feature
+        target = type(target).objects.select_related("makerspace").get(pk=target.pk)
+        event_authority.require(actor, target, VIEW)
+        require_feature(target, "events.website")
+        if not (event_authority.can(actor, target, EDIT_DETAILS)
+                or event_authority.can(actor, target, PUBLISH_SCHEDULE)):
+            from rest_framework.exceptions import PermissionDenied
+            raise PermissionDenied()
+        if callback.__name__ == "upload_asset":
+            event_authority.require(actor, target, EDIT_DETAILS)
+        elif callback.__name__ == "save_content":
+            require_content_authority(target, actor, kwargs["data"])
+        from apps.events.services_capabilities import admit_capabilities
+        def revalidate(fresh):
+            live = _fresh_actor(actor)
+            event_authority.require(live, fresh, VIEW)
+            if not (event_authority.can(live, fresh, EDIT_DETAILS)
+                    or event_authority.can(live, fresh, PUBLISH_SCHEDULE)):
+                from rest_framework.exceptions import PermissionDenied
+                raise PermissionDenied()
+            if callback.__name__ == "upload_asset":
+                event_authority.require(live, fresh, EDIT_DETAILS)
+            elif callback.__name__ == "save_content":
+                require_content_authority(fresh, live, kwargs["data"])
+        target = admit_capabilities(target, "website_preparation.wrapped", actor=actor, revalidate=revalidate)
         event_ids, tenants, _accounts = _declared_scope(target, actor)
         with ExitStack() as stack:
             from apps.encryption.preparation import prepare_tenants
@@ -100,7 +122,42 @@ def prepared_page_write(callback):
                 return callback(target, actor=actor, **kwargs)
             finally:
                 _prepared.reset(token)
-    return wrapped
+    from apps.encryption.events_admission import strict_entry
+    return strict_entry(wrapped)
+
+
+def require_content_authority(target, actor, data):
+    """Compare the same public page fields as the locked Pages callback."""
+    from copy import deepcopy
+    from .serializers_website import WebsiteContentInput
+    from .website_projection import project
+    from .website_content import PAGE_FIELDS, SECTION_FIELDS, SECTION_DETAIL_DEFAULTS
+    serializer = WebsiteContentInput(data=data)
+    serializer.is_valid(raise_exception=True)
+    normalized, before = deepcopy(serializer.validated_data), project(target)
+    if "section_order" in data and "EDITORIAL" not in data["section_order"]:
+        normalized["section_order"].remove("EDITORIAL")
+        normalized["section_order"].insert(before["section_order"].index("EDITORIAL"), "EDITORIAL")
+    if "section_enabled" in data and "EDITORIAL" not in data["section_enabled"]:
+        normalized["section_enabled"]["EDITORIAL"] = before["section_enabled"].get("EDITORIAL", True)
+    previous = {row["slug"]: row for row in before["sections"]}
+    for row in normalized["sections"]:
+        for key, default in SECTION_DETAIL_DEFAULTS.items():
+            row.setdefault(key, previous.get(row["slug"], {}).get(key, default))
+    fields = (*SECTION_FIELDS, "asset_id")
+    if ([{key: row[key] for key in fields} for row in before["sections"]] != normalized["sections"]
+            or any(normalized[key] != before[key] for key in PAGE_FIELDS if key in normalized)):
+        event_authority.require(actor, target, EDIT_DETAILS)
+    fields = ("slug", "title", "body", "starts_at", "ends_at", "track", "room", "speakers", "visibility")
+    if ([{key: row[key] for key in fields} for row in normalized["sessions"]]
+            != [{key: row[key] for key in fields} for row in before["sessions"]]):
+        if not event_authority.can(actor, target, PUBLISH_SCHEDULE):
+            raise ValidationError(gettext("Schedule changes require publish_schedule."))
+    by_slug = {row["slug"]: row["session_id"] for row in before["sessions"]}
+    if not event_authority.can(actor, target, PUBLISH_SCHEDULE) and any(
+            row.get("session_id") is not None and str(row["session_id"]) != by_slug.get(row["slug"])
+            for row in normalized["sessions"]):
+        raise ValidationError({"session_id": gettext("Changing session identity requires publish_schedule.")})
 
 
 def prepared_page_id():

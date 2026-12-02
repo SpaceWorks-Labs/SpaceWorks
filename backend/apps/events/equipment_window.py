@@ -41,9 +41,12 @@ def planning_event(actor, makerspace_id, event_id, permission=event_permissions.
     # Module switches answer first: with Events off the authority check below fails closed to a bare 404.
     require_module(event.makerspace, "events")
     require_module(event.makerspace, "request_workflow")
-    if (event.status in {Event.Status.CANCELLED, Event.Status.COMPLETED}
-            or not event_authority.can(actor, event, permission)):
+    if event.status in {Event.Status.CANCELLED, Event.Status.COMPLETED}:
         raise NotFound()
+    if not event_authority.can(actor, event, permission):
+        # 593(1): standing without the event authority is 403 (the loans switch answers first, 673); no standing is 404.
+        from apps.admin_api.permissions import deny_local
+        deny_local(actor, event.makerspace_id, before=lambda _id: require_feature(event.makerspace, "loans.enabled"))
     require_feature(event.makerspace, "loans.enabled")
     return event
 
@@ -84,7 +87,11 @@ def window_rows(actor, event, product_ids):
 
 
 def set_return_hours(actor, event, hours):
-    with write_boundary(event, actor=actor):
+    event = planning_event(actor, event.makerspace_id, event.pk, event_permissions.EDIT_DETAILS)
+    context = {"actor": actor}
+    with write_boundary(event, actor=actor, command="equipment_window.set_return_hours", capability_context=context,
+            revalidate=lambda fresh: planning_event(context["actor"], fresh.makerspace_id, fresh.pk,
+                                                   event_permissions.EDIT_DETAILS)) as actor:
         locked = Event.objects.select_for_update(of=("self",)).get(pk=event.pk)
         if locked.equipment_return_hours == hours:
             return locked
@@ -130,6 +137,7 @@ def _error_code(exc):
 def plan_for_participants(actor, event, *, operation_id, requested_for, lines, participants, dry_run):
     """One pending request per participant (own borrower, own request); partial success is reported per row."""
     from apps.hardware_requests.contextual_equipment_service import ProposalConflict, create_pending
+    event = planning_event(actor, event.makerspace_id, event.pk)
     ids = [line["product_id"] for person in participants for line in (person["lines"] or lines)]
     _rows, figures, counts = window_rows(actor, event, ids)
     result = {"dry_run": dry_run, "totals": _totals(lines, participants, figures, counts), "results": []}
@@ -142,6 +150,9 @@ def plan_for_participants(actor, event, *, operation_id, requested_for, lines, p
     # The tenant key is minted before any savepoint: preparing one inside a transaction is refused, and every
     # per-person savepoint below would otherwise turn the whole plan into a 503.
     from apps.encryption.tenant_preparation import prepare_tenant_key, tenant_key_context
+    from apps.events.services_capabilities import admit_capabilities
+    admit_capabilities(event, "equipment_window.plan_for_participants",
+        revalidate=lambda fresh: planning_event(actor, fresh.makerspace_id, fresh.pk))
     with tenant_key_context(prepare_tenant_key(event.makerspace_id)):
         for person in participants:
             reg_id = person["registration_id"]

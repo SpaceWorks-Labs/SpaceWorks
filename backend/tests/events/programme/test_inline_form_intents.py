@@ -3,7 +3,7 @@
 G/R must additionally run canonical registration/application rollback/replay tests
 after integrating their stage rows and outer EventCommandReceipt bridge.
 """
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from dataclasses import replace
 from datetime import timedelta
 from types import SimpleNamespace

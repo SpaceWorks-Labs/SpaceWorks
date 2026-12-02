@@ -9,8 +9,12 @@ from apps.events.event_permissions import MANAGE_REGISTRATIONS
 from apps.events.models import EventRegistration
 from apps.events.serializers_admin import EventEligibleMemberSerializer
 from apps.events.views_admin_event_detail import _manageable_event
+from apps.makerspaces.member_unit_scope import narrow_memberships, narrow_user_queryset
 from apps.makerspaces.models import MakerspaceMembership
 from .registration_view_errors import REGISTRATION_ACTION_ERRORS
+
+
+_SCOPE_ACTION = 'manage_events'
 
 
 class EventEligibleMemberListView(APIView):
@@ -43,6 +47,7 @@ class EventEligibleMemberListView(APIView):
         from .organization_audience import AUDIENCE, eligible_event_accounts
         if event.registration_audience == AUDIENCE:
             accounts = eligible_event_accounts(event).exclude(pk__in=registered).order_by("display_name", "pk")
+            accounts = narrow_user_queryset(accounts, request.user, event.makerspace_id, "pk", _SCOPE_ACTION)
             return Response(EventEligibleMemberSerializer([
                 {"member_id": user.pk, "display_name": user.display_name or user.username}
                 for user in accounts
@@ -53,6 +58,8 @@ class EventEligibleMemberListView(APIView):
         ).exclude(user_id__in=registered).order_by(
             'user__display_name', 'user__username'
         )
+        # Decision 963: a unit/grouping-limited events manager is offered only members inside their scope.
+        memberships = narrow_memberships(memberships, request.user, event.makerspace_id, _SCOPE_ACTION)
         return Response(
             EventEligibleMemberSerializer(
                 [

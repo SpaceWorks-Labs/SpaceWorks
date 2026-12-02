@@ -72,13 +72,16 @@ def cancel_member_registration_locked(ctx, member_id):
 
 
 def leave(*, event_id, team_id, actor, data, cancel=False):
-    with command(event_id=event_id, actor=actor, data=data, action=f"teams.{'cancel' if cancel else 'leave'}:{team_id}", owner=True) as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action=f"teams.{'cancel' if cancel else 'leave'}:{team_id}", owner=True,
+                 gate=require_moderation if data.get("cancel_registration") and not cancel else None, capability_command="hackathons.team_lifecycle.leave") as ctx:
         team = get_object_or_404(HackathonTeam.objects.select_for_update(), pk=team_id, event=ctx.event)
+        if ctx.reference:
+            # CENSUS-D02-9: the first command removed this standing; the receipt replays it.
+            team._replay_summary = ctx.reference.get("payload")
+            return team
         member = get_object_or_404(HackathonTeamMember, team=team, member=actor, state="active")
         if cancel:
             require_leader(team, actor)
-        if ctx.reference:
-            return team
         check_version(team, data["expected_version"])
         require_forming(ctx.config, team)
         if ports().has_submission(team_id=team.pk):
@@ -108,12 +111,15 @@ def leave(*, event_id, team_id, actor, data, cancel=False):
             record(ctx, "team_disbanded", team, reason_code=data.get("reason_code", "empty_team"))
         from .team_notifications import emit_team_locked
         emit_team_locked(team=team, kind="team_disbanded" if team.state == "disbanded" else "team_membership_updated", member_ids=notified)
-        ctx.finish("team", team.pk)
+        payload = {"id": team.pk, "event_id": team.event_id, "version": team.version,
+                   "state": team.state, "allowed_actions": []}
+        ctx.finish("team", team.pk, payload=payload)
+        team._replay_summary = payload
         return team
 
 
 def lock(*, event_id, team_id, actor, data):
-    with command(event_id=event_id, actor=actor, data=data, action=f"teams.lock:{team_id}", owner=True) as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action=f"teams.lock:{team_id}", owner=True, capability_command="hackathons.team_lifecycle.lock") as ctx:
         team = get_object_or_404(HackathonTeam.objects.select_for_update(), event=ctx.event, pk=team_id)
         require_leader(team, actor)
         if ctx.reference:
@@ -135,12 +141,14 @@ def lock(*, event_id, team_id, actor, data):
 
 def transfer_leadership(*, event_id, team_id, actor, data):
     """The leader hands the team to another ACTIVE member; nobody outside the roster can lead."""
-    with command(event_id=event_id, actor=actor, data=data, action=f"teams.handover:{team_id}", owner=True) as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action=f"teams.handover:{team_id}", owner=True,
+                 gate=require_moderation, capability_command="hackathons.team_lifecycle.transfer_leadership") as ctx:
         require_moderation(ctx.event)
         team = get_object_or_404(HackathonTeam.objects.select_for_update(), pk=team_id, event=ctx.event)
-        require_leader(team, actor)
         if ctx.reference:
+            # CENSUS-D02-9: the first command removed this actor's leadership; the receipt replays it (as cancel/leave).
             return team
+        require_leader(team, actor)
         check_version(team, data["expected_version"])
         if team.state == "disbanded":
             fail("not_found", gettext("Not found."), status=404)
@@ -158,7 +166,8 @@ def transfer_leadership(*, event_id, team_id, actor, data):
 
 def remove_member(*, event_id, team_id, actor, data):
     """The leader removes a member while the roster is open. The leader cannot be removed (hand over first)."""
-    with command(event_id=event_id, actor=actor, data=data, action=f"teams.remove:{team_id}", owner=True) as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action=f"teams.remove:{team_id}", owner=True,
+                 gate=require_moderation, capability_command="hackathons.team_lifecycle.remove_member") as ctx:
         require_moderation(ctx.event)
         team = get_object_or_404(HackathonTeam.objects.select_for_update(), pk=team_id, event=ctx.event)
         require_leader(team, actor)

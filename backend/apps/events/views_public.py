@@ -102,6 +102,22 @@ class PublicEventListView(APIView):
         }).data)
 
 
+def project_registration(registration, *, request):
+    """R26-3: the member's own registration (private answers) is projected inside its own
+    fresh, owner-bound read admission - never the registration command's grant."""
+    from .answer_derivations.subjects import binding_for
+    from .contracts.subjects import SubjectKind
+    from .registration_access import require_registration_access
+    from .services_write_boundary import read_boundary
+
+    def standing(fresh):
+        require_registration_access(fresh, request.user)
+        get_object_or_404(EventRegistration.objects.only("pk"), pk=registration.pk, event=fresh, member=request.user)
+    with read_boundary(registration.event, actor=request.user, command="views_public.project_registration",
+                       revalidate=standing, context={"subject": binding_for(registration, SubjectKind.REGISTRATION)}):
+        return PublicEventRegistrationResponseSerializer(registration).data
+
+
 class PublicEventRegistrationView(APIView):
     permission_classes = [IsAuthenticated]
     throttle_classes = [ClientTierRateThrottle]
@@ -159,7 +175,4 @@ class PublicEventRegistrationView(APIView):
                 {'status': exc.fresh_status},
                 status=status.HTTP_201_CREATED,
             )
-        return Response(
-            PublicEventRegistrationResponseSerializer(registration).data,
-            status=status.HTTP_201_CREATED,
-        )
+        return Response(project_registration(registration, request=request), status=status.HTTP_201_CREATED)

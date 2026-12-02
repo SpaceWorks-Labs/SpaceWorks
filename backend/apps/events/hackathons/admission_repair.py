@@ -9,7 +9,7 @@ from .admission_transactions import command, record
 
 
 def repair_host_consent(*, event_id, actor, data):
-    with command(event_id=event_id, actor=actor, data=data, action="application.repair_consent", owner=True) as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action="application.repair_consent", owner=True, capability_command="hackathons.admission_repair.repair_host_consent") as ctx:
         app = get_object_or_404(HackathonApplication.objects.select_for_update(), event=ctx.event, member=actor)
         if ctx.reference:
             return app

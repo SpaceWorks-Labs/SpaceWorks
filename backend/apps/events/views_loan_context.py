@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 from apps.hardware_requests.loan_context_access import request_for_path, safe_id
 from apps.hardware_requests.view_helpers import PUBLIC_ERROR_RESPONSES
 from apps.hardware_requests.openapi_loan_context import LoanContextSchema
-from .loan_context_services import mutate, read
+from .loan_context_services import authorize, mutate, read
 from .serializers_loan_context import ContextCAS, EventContextPut, SafeInteger
 from django.utils.translation import gettext
 
@@ -53,12 +53,16 @@ class EventLoanContextView(APIView):
 
     @extend_schema(request=EventContextPut, auth=[{"jwtAuth": []}], responses={**PUBLIC_ERROR_RESPONSES, 200: EventContextResponse})
     def put(self, request, **kwargs):
+        req = self._request(**kwargs)
+        authorize(request.user, req)  # authorize before validating the body (1169)
         data = EventContextPut(data=request.data)
         data.is_valid(raise_exception=True)
-        return Response(mutate(request.user, self._request(**kwargs), data.validated_data))
+        return Response(mutate(request.user, req, data.validated_data))
 
     @extend_schema(parameters=[OpenApiParameter("intended_event_id", int, required=False)], request=ContextCAS, auth=[{"jwtAuth": []}], responses={**PUBLIC_ERROR_RESPONSES, 200: EventContextResponse})
     def delete(self, request, **kwargs):
+        req = self._request(**kwargs)
+        authorize(request.user, req)  # authorize before validating the body (1169)
         data = ContextCAS(data=request.data)
         data.is_valid(raise_exception=True)
-        return Response(mutate(request.user, self._request(**kwargs), data.validated_data, delete=True, intended=_intended(request)))
+        return Response(mutate(request.user, req, data.validated_data, delete=True, intended=_intended(request)))

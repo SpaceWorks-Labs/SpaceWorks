@@ -1,5 +1,6 @@
 from django.utils.translation import gettext
 from rest_framework import serializers
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class StrictSerializer(serializers.Serializer):
@@ -26,13 +27,13 @@ class WindowSerializer(StrictSerializer):
 
 
 class RoleInputSerializer(CommandSerializer):
-    form = serializers.DictField()
-    answers = serializers.DictField()
-    derivations = serializers.DictField(default=dict)
-    save_choices = serializers.DictField(child=serializers.BooleanField(), default=dict)
-    saved_detail_versions = serializers.DictField(child=serializers.IntegerField(min_value=0), default=dict)
-    coc = serializers.DictField(required=False)
-    optional_consents = serializers.DictField(required=False)
+    form = serializers.DictField(child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(100)])
+    answers = serializers.DictField(child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(200)])
+    derivations = serializers.DictField(default=dict, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(200)])
+    save_choices = serializers.DictField(child=serializers.BooleanField(), default=dict, validators=[MaxItemsValidator(200)])
+    saved_detail_versions = serializers.DictField(child=serializers.IntegerField(min_value=0), default=dict, validators=[MaxItemsValidator(200)])
+    coc = serializers.DictField(required=False, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
+    optional_consents = serializers.DictField(required=False, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
     event_date_revision = serializers.IntegerField(min_value=1)
     availability = WindowSerializer(many=True, max_length=50, required=False)
     skills = serializers.ListField(child=serializers.SlugField(max_length=40), max_length=50, required=False)
@@ -81,6 +82,8 @@ class RoleSerializer(AggregateSerializer):
     save_intent = serializers.JSONField(allow_null=True)
     entitlement_active = serializers.BooleanField(required=False)
     imported_inert = serializers.BooleanField(required=False)
+    member_id = serializers.IntegerField(required=False, help_text="Staff role list only.")
+    member_name = serializers.CharField(required=False, help_text="Staff role list only: the contributor's display name.")
 
 
 class PostingSerializer(AggregateSerializer):

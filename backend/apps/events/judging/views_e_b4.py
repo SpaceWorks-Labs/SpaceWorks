@@ -63,6 +63,8 @@ class ScoresExport(PrivateView):
 
 
 class ResultsUnpublish(PrivateView):
+    command_permission = None  # the Event Manager withdraws results
+
     @schema(request=CommandInput, response=ResultEnvelope,
             description="Withdraw the published results (expected_version is the published result's version). "
                         "Unsent announcements are cancelled; 409 not_published or results_in_use once prizes "

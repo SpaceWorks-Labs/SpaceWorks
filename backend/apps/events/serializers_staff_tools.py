@@ -1,5 +1,6 @@
 from django.utils.translation import gettext
 from rest_framework import serializers
+from apps.core.input_bounds import MaxItemsValidator
 
 from apps.events.feedback_templates import FEEDBACK_TEMPLATES
 
@@ -22,7 +23,8 @@ from .serializers_registration_form import RegistrationFormInput
 
 
 class RegistrationAnswersSerializer(RegistrationFormInput, StrictSerializer):
-    custom_answers = serializers.JSONField(allow_null=True, required=False)
+    retain_operation_id = True
+    custom_answers = serializers.JSONField(allow_null=True, required=False, validators=[MaxItemsValidator(200)])
 
 
 class FeedbackTemplateSerializer(StrictSerializer):

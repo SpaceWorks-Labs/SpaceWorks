@@ -3,6 +3,7 @@ from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
 from . import commands
+from .role_workflow import _feature
 from .errors import ProgrammeError, check_version
 from .models_roles import EventRoleAssignment
 from .models_shifts import EventShift
@@ -33,8 +34,8 @@ def override(*, actor, event_id, assignment_id, payload):
             actor=actor, kind=payload["kind"], reference_id=payload["reference_id"], reason=payload["reason"])
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
-        action="role.requirement_override", feature=None, permission="manage_volunteers" if initial.role == "volunteer" else "manage_team",
-        account_ids=(initial.member_id,), mutate=mutate, status=201)
+        action="role.requirement_override", feature=_feature(initial.role), permission="manage_volunteers" if initial.role == "volunteer" else "manage_team",
+        account_ids=(initial.member_id,), mutate=mutate, status=201, capability_command="contributions.requirements_workflow.override")
 
 
 class RequirementCompletionSerializer(CommandSerializer):
@@ -58,6 +59,6 @@ def complete(*, actor, event_id, assignment_id, payload):
             posting=role.posting, requirements_sha256=commands.digest(requirements),
             kind=payload["kind"], reference_id=payload["reference_id"], verified_by=actor)
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
-        action="role.requirement_completed", feature=None,
+        action="role.requirement_completed", feature=_feature(initial.role),
         permission="manage_volunteers" if initial.role == "volunteer" else "manage_team",
-        account_ids=(initial.member_id,), mutate=mutate, status=201)
+        account_ids=(initial.member_id,), mutate=mutate, status=201, capability_command="contributions.requirements_workflow.complete")

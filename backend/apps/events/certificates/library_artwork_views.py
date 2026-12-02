@@ -9,6 +9,7 @@ from apps.events.serializers_staff_tools import StrictSerializer
 from apps.events.profile_photos.views import private
 from apps.events.throttles import CertificateArtworkThrottle
 from .library_artwork import reserve, finalize
+from .library_views import designer_space
 
 
 class LibraryArtworkReserveView(APIView):
@@ -18,9 +19,11 @@ class LibraryArtworkReserveView(APIView):
     @extend_schema(tags=["Event certificate library"], request=CertificateArtworkPresignSerializer,
                    responses={201: CertificateArtworkUploadSerializer, **ERRORS})
     def post(self, request, makerspace_id, template_id):
+        designer_space(request, makerspace_id)  # authorize before validating the body (1169)
         serializer = CertificateArtworkPresignSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        values = serializer.validated_data
+        values = dict(serializer.validated_data)
+        values.pop("purpose", None)  # defaulted by the shared serializer; the event-level view drops it the same way
         row, url = reserve(makerspace_id, template_id, actor=request.user, **values)
         return private(Response({"id": row.pk, "upload_url": url, "headers": {
             "Content-Type": values["content_type"]}}, status=201))
@@ -33,6 +36,7 @@ class LibraryArtworkFinalizeView(APIView):
     @extend_schema(tags=["Event certificate library"], request=StrictSerializer,
                    responses={200: CertificateArtworkSerializer, **ERRORS})
     def post(self, request, makerspace_id, template_id, artwork_id):
+        designer_space(request, makerspace_id)  # authorize before validating the body (1169)
         serializer = StrictSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         row = finalize(makerspace_id, template_id, artwork_id, actor=request.user)

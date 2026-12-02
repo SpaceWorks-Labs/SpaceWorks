@@ -28,7 +28,8 @@ class ProgrammeReceipts:
 
     def store_receipt(self, *, event_id, actor_id, operation_id, digest, result):
         allowed = {"id", "asset_id", "event_id", "version", "generation", "state", "snapshot_id",
-                   "triage", "sponsor_consents_revoked", "allowed_actions"}
+                   "triage", "sponsor_consents_revoked", "allowed_actions", "stage_id", "updated",
+                   "restored_assignments", "skipped_assignments"}
         self.model().objects.create(event_id=event_id, actor_id=actor_id, operation_uuid=operation_id,
             request_sha256=digest, response_reference={k: v for k, v in result.items() if k in allowed})
 

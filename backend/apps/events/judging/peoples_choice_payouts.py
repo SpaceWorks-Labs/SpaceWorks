@@ -15,6 +15,7 @@ from rest_framework.exceptions import ValidationError
 from apps.audit.services import record
 from . import payouts
 from .boundary import command, mutation
+from .prize_access import recorder_owner
 from .errors import ProgrammeError
 from .models_payouts import HackathonPrizePayout
 from .models_peoples_choice import PeoplesChoiceStanding
@@ -33,6 +34,10 @@ def payable(event_id, *, actor):
         raise Http404
     require_live(event)
     payouts.require_recorder(actor, event)
+    # The rows below carry decrypted winning-team titles: read them under the live money-authority admission,
+    # as payouts.listing does for the judged-prize list (R26-3).
+    from .prize_access import admit_finance_read
+    admit_finance_read(event, actor, lambda fresh: payouts.require_recorder(actor, fresh))
     result = result_for(event)
     if result is None or result.prize_id is None:
         return []
@@ -44,8 +49,8 @@ def payable(event_id, *, actor):
 
 def record_payout(event_id, *, actor, data):
     values = validated(PeoplesChoicePayoutInput, data)
-    # owner=True, as in L21b: the authority is RECORD_PAYMENT or MANAGE_EVENTS in the space, checked next.
-    with mutation(event_id, actor, owner=True, gallery=True) as (event, _):
+    with mutation(event_id, actor, owner=True, gallery=True, gate=lambda event: recorder_owner(event, actor, standing_id=values["standing_id"]),
+                  capability_command="judging.peoples_choice_payouts.record_payout", capability_context={'data': data}) as (event, _):
         require_live(event)
         payouts.require_recorder(actor, event)
 

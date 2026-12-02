@@ -41,7 +41,7 @@ def validate_design(document, stock, *, event_id=None):
 def save_design(event_id, *, actor, document, stock, operation_id, expected_version):
     result = validate_design(document, stock, event_id=event_id)
     digest = hashlib.sha256(json.dumps(["badge_design", result, stock, expected_version], sort_keys=True).encode()).hexdigest()
-    with event_command(event_id, actor=actor, permission=EDIT_DETAILS) as (event, actor):
+    with event_command(event_id, actor=actor, permission=EDIT_DETAILS, command="certificates.badge_designs.save_design") as (event, actor):
         previous = EventCredentialCommand.objects.filter(event=event, operation_id=operation_id).first()
         if previous:
             if previous.actor_id != actor.pk or previous.request_sha256 != digest:

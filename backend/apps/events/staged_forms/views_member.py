@@ -17,6 +17,20 @@ from apps.payments.event_payouts.errors import require
 KEY = [OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True)]
 
 
+def owner_read(event, actor, response, project):
+    """Decision 591(g): the owner's stage answers are projected inside their own fresh read
+    admission - the owner still holds this response and the account is live - never unadmitted."""
+    from apps.events.services_write_boundary import read_boundary
+    from .http import require_active_principal
+
+    def standing(fresh):
+        require_active_principal(actor, fresh.makerspace)
+        get_object_or_404(StageFormResponse.objects.only("pk"), pk=response.pk, event=fresh, owner_member=actor)
+    with read_boundary(event, actor=actor, command="staged_forms.views_member.owner_read", revalidate=standing,
+                       context={"owner_member_id": actor.pk, "read_subject": ("stage_response", response.pk, actor.pk)}):
+        return project()
+
+
 class StageFormListView(PrivateView):
     @extend_schema(tags=["Event stage forms"], responses={200: result.AssignmentPage, **s.ERRORS})
     def get(self, request, makerspace_id, pk):
@@ -35,7 +49,8 @@ class StageFormContextView(PrivateView):
         definition = get_object_or_404(EventStageForm, pk=stage_form_id, event=event)
         row = StageFormAssignment.objects.filter(stage_form=definition, owner_member=request.user).first()
         if row:
-            return Response({**detail(actor=request.user, response=row.response, owner=True), "schema": schema_context(row.response)})
+            return Response(owner_read(event, request.user, row.response, lambda: {
+                **detail(actor=request.user, response=row.response, owner=True), "schema": schema_context(row.response)}))
         subject = resolve_participant(event=event, owner_id=request.user.pk)
         creation = request.query_params.get("creation_operation_id")
         if creation:
@@ -60,7 +75,7 @@ class StageDraftView(PrivateView):
     @extend_schema(tags=["Event stage forms"], parameters=KEY, request=s.StageDraftCommand,
                    responses={201: result.StageMutationResult, **s.ERRORS})
     def post(self, request, makerspace_id, pk, stage_form_id):
-        event = member_event(request, pk, makerspace_id)
+        event = member_event(request, pk, makerspace_id, action=f"stage.draft:{stage_form_id}")
         data = body(request, s.StageDraftCommand)
         with command(event_id=event.pk, actor=request.user, data=data, action=f"stage.draft:{stage_form_id}",
                      owner=True, virtual=bool(data.get("creation_operation_id"))) as ctx:
@@ -84,9 +99,9 @@ class StageDraftView(PrivateView):
 class StageResponseView(PrivateView):
     @extend_schema(tags=["Event stage forms"], responses={200: s.StageOwnerResponseSerializer, **s.ERRORS})
     def get(self, request, makerspace_id, pk, response_id):
-        event = member_event(request, pk, makerspace_id)
+        event = member_event(request, pk, makerspace_id, action=f"stage_response.read:{response_id}")
         response = get_object_or_404(StageFormResponse, pk=response_id, event=event, owner_member=request.user)
-        return Response(detail(actor=request.user, response=response, owner=True))
+        return Response(owner_read(event, request.user, response, lambda: detail(actor=request.user, response=response, owner=True)))
 
     @extend_schema(tags=["Event stage forms"], parameters=KEY, request=s.StageResponseCommand,
                    responses={200: result.StageMutationResult, **s.ERRORS})
@@ -102,7 +117,7 @@ class StageResponseSubmitView(PrivateView):
 
 
 def save_response(request, makerspace_id, pk, response_id, *, submit):
-    event = member_event(request, pk, makerspace_id)
+    event = member_event(request, pk, makerspace_id, action=f"stage_response.read:{response_id}")
     data = body(request, s.StageResponseCommand)
     replay = replay_before_prepare(event=event, actor=request.user, data=data,
         action=f"stage_response.{'submit' if submit else 'draft'}:{response_id}")

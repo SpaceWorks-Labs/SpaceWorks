@@ -91,6 +91,8 @@ def charge(event, *, actor):
     if EventBookingDecision.objects.filter(event_id=event.pk).exists():
         raise OrderRefused("venue_owned_by_booking", gettext("The booking owns this venue charge."))
     require_feature(event, "events.venue_fees")
+    if event.status == "cancelled":  # EVT-GAP-B: a cancelled event never bills its host (the retry job would charge it later)
+        raise OrderRefused("venue_fee_event_cancelled", gettext("This event was cancelled, so its venue fee is not charged."))
     fee = EventVenueFee.objects.select_for_update().filter(event=event).first()
     if fee is None or fee.status != EventVenueFee.Status.CONFIGURED:
         raise OrderRefused("venue_fee_charged", gettext("There is no venue fee waiting to be charged."))

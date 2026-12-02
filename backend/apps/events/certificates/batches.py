@@ -1,3 +1,4 @@
+from apps.events.services_preflight import fresh_actor
 from django.utils.translation import gettext
 import hashlib
 import json
@@ -9,6 +10,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 from apps.audit.services import record
 from apps.events.credentials.boundary import advance, event_command, require_version
 from apps.events.credentials.errors import ProgrammeConflict
+from apps.events.exceptions import EventInvalidTransition
 from .issuance import create_for_subject_locked
 from .models import CertificateIssueBatch, CertificateIssueBatchItem, EventCertificatePublicationPolicy
 from .subjects import require_subject
@@ -22,9 +24,12 @@ def preview(event, *, actor, subjects):
     from apps.events import event_authority
     event_authority.require(actor, event, None)
     eligible = []
-    prepared = prepare_issuance(event.pk, subjects, for_issue=False)
+    from apps.events.services_capabilities import admit_capabilities
+    admit_capabilities(event, "certificates.batches.preview", actor=actor,
+        revalidate=lambda fresh: event_authority.require(fresh_actor(actor), fresh, None))
+    prepared = prepare_issuance(event.pk, subjects, for_issue=False, actor=actor)
     with event_command(event.pk, actor=actor, account_ids=prepared.account_ids,
-                       revalidate=prepared.revalidate) as (event, _actor):
+                       revalidate=prepared.revalidate, command="certificates.batches.preview") as (event, _actor):
         for item in subjects:
             require_subject(event, **item, prepared=prepared.recipient(item["subject_kind"], item["subject_id"]))
             eligible.append(item)
@@ -35,7 +40,7 @@ def preview(event, *, actor, subjects):
 def enqueue(event_id, *, actor, operation_id, expected_version, subjects, publish_event_details,
             all_attended=False, confirmed_count=None):
     from apps.events import event_authority
-    event_authority.get_event(actor, event_id, None)
+    event = event_authority.get_event(actor, event_id, None)
     if (not isinstance(subjects, list) or not (0 if all_attended else 1) <= len(subjects) <= MAX_BATCH
             or type(publish_event_details) is not bool):
         raise ValidationError({"subjects": gettext("Choose 1–10000 certificate subjects.")})
@@ -45,9 +50,12 @@ def enqueue(event_id, *, actor, operation_id, expected_version, subjects, publis
     digest = hashlib.sha256(json.dumps([encoded, expected_version, publish_event_details, all_attended, confirmed_count]).encode()).hexdigest()
     if all_attended:
         subjects = attended_subjects(event_id)
-    prepared = prepare_issuance(event_id, subjects, for_issue=False)
+    from apps.events.services_capabilities import admit_capabilities
+    admit_capabilities(event, "certificates.batches.enqueue", actor=actor,
+        revalidate=lambda fresh: event_authority.require(fresh_actor(actor), fresh, None))
+    prepared = prepare_issuance(event_id, subjects, for_issue=False, actor=actor)
     with event_command(event_id, actor=actor, account_ids=prepared.account_ids,
-                       revalidate=prepared.revalidate) as (event, actor):
+                       revalidate=prepared.revalidate, command="certificates.batches.enqueue") as (event, actor):
         previous = CertificateIssueBatch.objects.filter(event=event, operation_id=operation_id).first()
         if previous:
             if previous.request_sha256 != digest or previous.actor_id != actor.pk:
@@ -81,14 +89,21 @@ def enqueue(event_id, *, actor, operation_id, expected_version, subjects, publis
 def run_chunk(batch_id):
     identity = CertificateIssueBatch.objects.select_related("actor").get(pk=batch_id)
     # Live full-manager authority is required again after queue delay or revocation.
-    if identity.actor is None:
-        raise NotFound()
+    from django.http import Http404
+    from apps.events.event_authority import _active
+    if not _active(identity.actor):
+        raise Http404
+    from apps.events import event_authority
+    event_authority.get_event(identity.actor, identity.event_id, None)
+    from apps.events.services_capabilities import admit_capabilities
+    admit_capabilities(event_authority.get_event(identity.actor, identity.event_id, None), "certificates.batches.run_chunk",
+        actor=identity.actor, revalidate=lambda fresh: event_authority.require(fresh_actor(identity.actor), fresh, None))
     candidates = list(identity.items.filter(state="queued").order_by("pk")[:CHUNK_SIZE])
     preparations = {}
     for item in candidates:
         try:
             preparations[item.pk] = prepare_issuance(identity.event_id,
-                [{"subject_kind": item.subject_kind, "subject_id": item.subject_id, "kind": item.kind}])
+                [{"subject_kind": item.subject_kind, "subject_id": item.subject_id, "kind": item.kind}], actor=identity.actor)
         except NotFound:
             preparations[item.pk] = None
     accounts = {pk for prep in preparations.values() if prep for pk in prep.account_ids}
@@ -99,7 +114,7 @@ def run_chunk(batch_id):
                 prep.revalidate(event)
 
     with event_command(identity.event_id, actor=identity.actor, account_ids=accounts,
-                       revalidate=revalidate) as (event, actor):
+                       revalidate=revalidate, command="certificates.batches.run_chunk") as (event, actor):
         batch = CertificateIssueBatch.objects.select_for_update().get(pk=batch_id)
         if batch.state == "completed":
             return batch
@@ -117,7 +132,7 @@ def run_chunk(batch_id):
                     award_id=item.award_id, result_revision_id=item.result_revision_id, actor=actor,
                     public_verification_enabled=batch.public_verification_enabled, prepared=prepared)
                 item.state = "completed"
-            except (ProgrammeConflict, NotFound):
+            except (ProgrammeConflict, NotFound, EventInvalidTransition):  # a cancelled event fails the item, not the worker
                 item.state, item.error_code = "failed", "certificate_ineligible"
             item.save(update_fields=("certificate", "state", "error_code"))
             record(actor, "event.certificate_batch_item_processed", makerspace=event.makerspace,

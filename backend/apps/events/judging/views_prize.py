@@ -7,8 +7,8 @@ from apps.accounts.reauthentication import require_recent_reauth
 from apps.payments.payout_session import require_full_session
 
 from . import prize_claims, prize_outcomes, prize_reads, prize_shares
-from .api_common import MemberView, PrivateView, paginated, schema
-from .prize_access import finance_event, read_key
+from .api_common import MONEY, MemberView, PrivateView, paginated, schema
+from .prize_access import admit_finance_read, finance_event, read_key
 from .serializers import CommandInput
 from .serializers_prize import (
     AwardSplitRead, PrizeClaimInput, ClaimRead, ForfeitInput, FulfilInput, MyPrizeRead, OutcomeRead, PrizePoolRead,
@@ -17,6 +17,8 @@ from .serializers_prize import (
 
 
 class AdminPrizeSplit(PrivateView):
+    command_permission = MONEY
+
     @schema(request=SplitInput, response=AwardSplitRead,
             description="Staff record a split the team agreed (every share confirmed). events.prize_claims. "
                         "409 payout_exists once a payout stands.")
@@ -25,6 +27,8 @@ class AdminPrizeSplit(PrivateView):
 
 
 class PrizeFulfil(PrivateView):
+    command_permission = MONEY
+
     @schema(request=FulfilInput, response=OutcomeRead, status=201,
             description="A non-cash prize handed over or shipped, or a sponsor_direct prize the sponsor paid. "
                         "Never a ledger entry.")
@@ -33,6 +37,8 @@ class PrizeFulfil(PrivateView):
 
 
 class PrizeForfeit(PrivateView):
+    command_permission = MONEY
+
     @schema(request=ForfeitInput, response=OutcomeRead, status=201,
             description="After the claim window: an unpaid prize or share is forfeited. No ledger effect.")
     def post(self, request, pk, award_id):
@@ -47,6 +53,8 @@ class PrizeOutcomes(PrivateView):
 
 
 class PrizeRecoveryResolve(PrivateView):
+    command_permission = MONEY
+
     @schema(request=RecoveryResolveInput, response=OutcomeRead, status=201,
             description="Close a recovery: 'repaid' writes a ledger receipt (prize_recovery); 'waived' needs a note.")
     def post(self, request, pk, outcome_id):
@@ -61,11 +69,14 @@ class PrizeClaims(PrivateView):
     def get(self, request, pk):
         require_full_session(request)  # 224(c): payee details are payee money, session-only (decision 296 review)
         event = finance_event(request.user, pk)
+        admit_finance_read(event, request.user, lambda fresh: finance_event(request.user, fresh.pk))
         with read_key(event.makerspace_id):
             return paginated(request, prize_reads.staff_claims(event), StaffClaimRow)
 
 
 class PrizeClaimVerify(PrivateView):
+    command_permission = MONEY
+
     @schema(request=CommandInput, response=ClaimRead, description="Finance confirms a winner's payee details.")
     def post(self, request, pk, share_id):
         return Response(prize_claims.verify(pk, share_id, actor=request.user, data=request.data))
@@ -133,8 +144,7 @@ class MyPrizes(MemberView):
     def get(self, request, makerspace_id):
         from .boundary import active_member
         active_member(request.user)
-        with read_key(makerspace_id):
-            return paginated(request, prize_reads.my_prizes(request.user, makerspace_id), MyPrizeRead)
+        return paginated(request, prize_reads.my_prizes(request.user, makerspace_id), MyPrizeRead)
 
 
 class PublicPrizes(PrivateView):

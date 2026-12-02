@@ -8,6 +8,8 @@ class TicketEventSerializer(TicketPublicFieldsSerializer):
 
 class ProgrammeTicketSerializer(MemberEventTicketSerializer):
     event = TicketEventSerializer(read_only=True)
+    ticket_type_id = serializers.IntegerField(allow_null=True, read_only=True,
+                                              help_text="The ticket type this registration holds; null for a free or untyped one.")
     attended_at = serializers.DateTimeField(allow_null=True, read_only=True)
     credential_mode = serializers.ChoiceField(choices=("legacy", "v2", "inert"), read_only=True)
     # L1 (G3, X1): released by `online_delivery` -- the join link to confirmed registrants

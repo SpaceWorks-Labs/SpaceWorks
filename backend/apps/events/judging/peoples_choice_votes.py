@@ -75,9 +75,17 @@ def ballot(event, *, actor):
     return ballot_projection(event, actor)
 
 
+def voter_standing(event, actor):
+    public_gallery_event(event)
+    config = config_for(event)
+    if config and config.audience == "attendees" and not attended(event, actor.pk):
+        raise ProgrammeError("attendees_only", MESSAGES["attendees_only"], status=403)
+
+
 def cast(event_id, *, actor, data):
     values = validated(PeoplesChoiceVoteInput, data)
-    with mutation(event_id, actor, owner=True, gallery=True) as (event, _):
+    with mutation(event_id, actor, owner=True, gallery=True, gate=lambda event: voter_standing(event, actor),
+                  capability_command="judging.peoples_choice_votes.cast", capability_context={'data': data}) as (event, _):
         require_capability(event, PEOPLES_CHOICE)
         public_gallery_event(event)
 

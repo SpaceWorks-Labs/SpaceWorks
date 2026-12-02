@@ -53,7 +53,7 @@ def save_profile(*, actor, event_id, assignment_id, payload):
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
         action="mentor.profile", feature="events.mentoring", permission=False,
-        authorize=authorize, account_ids=(initial.member_id,), mutate=mutate)
+        authorize=authorize, account_ids=(initial.member_id,), mutate=mutate, capability_command="mentoring.configuration_workflow.save_profile")
 
 
 def save_help_type(*, actor, event_id, payload, type_id=None):
@@ -79,7 +79,7 @@ def save_help_type(*, actor, event_id, payload, type_id=None):
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
         action="help.category", feature="events.mentoring", permission="manage_team", mutate=mutate,
-        status=200 if type_id else 201)
+        status=200 if type_id else 201, capability_command="mentoring.configuration_workflow.save_help_type")
 
 
 def conflict(*, actor, event_id, payload):
@@ -106,7 +106,7 @@ def conflict(*, actor, event_id, payload):
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
         action="mentor.conflict", feature="events.mentoring", permission="mentor_queue",
-        authorize=authorize, account_ids=(initial.member_id,), mutate=mutate)
+        authorize=authorize, account_ids=(initial.member_id,), mutate=mutate, capability_command="mentoring.configuration_workflow.conflict")
 
 
 def mute(*, actor, event_id, payload):
@@ -120,7 +120,7 @@ def mute(*, actor, event_id, payload):
         return commands.changed(row, muted_until=timezone.now() + timedelta(minutes=payload["minutes"]) if payload["minutes"] else None)
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
-        action="mentor.attention.mute", feature="events.mentor_rounds", permission="mentor_queue", mutate=mutate)
+        action="mentor.attention.mute", feature="events.mentor_rounds", permission="mentor_queue", mutate=mutate, capability_command="mentoring.configuration_workflow.mute")
 
 
 def nominate(*, actor, event_id, round_id, payload):
@@ -135,4 +135,4 @@ def nominate(*, actor, event_id, round_id, payload):
         return commands.new_row(MentorNomination, event, mentor=mentor, round=round, team_id=payload["team_id"])
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
-        action="mentor.nominate", feature="events.mentor_rounds", permission="mentor_queue", mutate=mutate, status=201)
+        action="mentor.nominate", feature="events.mentor_rounds", permission="mentor_queue", mutate=mutate, status=201, capability_command="mentoring.configuration_workflow.nominate")

@@ -38,6 +38,7 @@ class CertificatePublicationView(APIView):
     @extend_schema(tags=["Event certificates"], request=PublicationSerializer,
                    responses={200: PublicationResultSerializer, **ERRORS})
     def post(self, request, pk):
+        event_authority.get_event(request.user, pk, None)  # authorize before validating the body (1169)
         serializer = PublicationSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return private(Response(set_policy(pk, actor=request.user, **serializer.validated_data)))

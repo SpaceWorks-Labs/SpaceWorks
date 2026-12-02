@@ -25,6 +25,7 @@ from apps.operations.cancellation_restore import (
 from apps.payments.availability import charge_tracking_enabled
 from apps.payments.models import Payment
 from .services_write_boundary import event_write
+from .services_registration_receipts import registration_receipt
 from .hackathons.admission_bridge import require_ordinary_transition
 
 RESTORABLE = (EventRegistration.Status.REGISTERED, EventRegistration.Status.WAITLISTED,
@@ -89,7 +90,8 @@ from .services_registration_preparation import ordinary_form, canonical_answers,
 
 @ordinary_form
 @event_write(permission="manage_registrations")
-def edit_registration_answers(registration, *, actor, custom_answers=None, form_payload=None):
+@registration_receipt
+def edit_registration_answers(registration, *, actor, custom_answers=None, form_payload=None, operation_id=None):
     from apps.events import services
     event, locked = _lock(registration, actor)
     require_ordinary_transition(locked)

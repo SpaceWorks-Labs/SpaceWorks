@@ -1,5 +1,5 @@
 """Two real connections serialize the last stage-file reservation on Event."""
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Barrier
 import pytest
 from django.db import close_old_connections, connection, connections

@@ -27,9 +27,9 @@ def apply_membership_off_fallback(event):
     if not needs_fallback(event):
         return False
     if not feature_enabled(event.makerspace, "events.account_registration"):
-        raise ValidationError({"registration_audience": gettext(
+        raise ValidationError({"registration_audience": [gettext(
             "Membership is off, so nobody can register for a members-only event. "
-            "Turn on account registration for events or choose another audience."),
+            "Turn on account registration for events or choose another audience.")],
             "code": CODE})
     event.registration_audience = "accounts"
     return True

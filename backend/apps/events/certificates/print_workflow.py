@@ -1,5 +1,6 @@
-"""Reserve → prepare outside locks → bind → render → reauthorize publication."""
+"""Reserve -> prepare outside locks -> bind -> render -> reauthorize publication."""
 
+from apps.events.services_preflight import fresh_actor
 from django.utils.translation import gettext
 from datetime import timedelta
 import hashlib
@@ -43,10 +44,13 @@ def create(event_id, *, actor, operation_id, expected_version, registration_ids,
         raise ValidationError({"registration_ids": gettext("Choose 1–200 unique registrations.")})
     digest = hashlib.sha256(json.dumps([sorted(registration_ids), expected_version, template_revision,
                                        stock, include_photo]).encode()).hexdigest()
+    from apps.events.services_capabilities import admit_capabilities
+    admit_capabilities(event_authority.get_event(actor, event_id, CHECK_IN), "certificates.print_workflow.create", actor=actor,
+        revalidate=lambda fresh: event_authority.require(fresh_actor(actor), fresh, CHECK_IN))
     scope = prepare_scope(event_id, registration_ids)
     credentials = {pk: prepare_issue(event_id, pk) for pk in registration_ids}
     with event_command(event_id, actor=actor, permission=CHECK_IN, account_ids=scope.account_ids,
-            tenant_ids=scope.tenant_ids, revalidate=scope.revalidate) as (event, actor):
+            tenant_ids=scope.tenant_ids, revalidate=scope.revalidate, command="certificates.print_workflow.create") as (event, actor):
         previous = BadgePrintJob.objects.filter(event=event, operation_id=operation_id).first()
         if previous:
             if previous.request_sha256 != digest or previous.actor_id != actor.pk:
@@ -91,7 +95,9 @@ def create(event_id, *, actor, operation_id, expected_version, registration_ids,
 
 def prepare_resources(job, *, actor):
     from .print_logo import prepare_logo
-    require_job(job, actor)
+    # Admitted authority check; the photo reads below still run outside any transaction.
+    with print_command(job, actor=actor) as (_event, live, scope):
+        require_job(job, live, prepared_scope=scope)
     prepare_logo(job, actor)
     prepared = []
     if job.include_photo:
@@ -144,6 +150,7 @@ def require_prepared_photo(job, registration_id, presentation_id, version, photo
 
 
 def snapshots(job):
+    from apps.makerspaces.local_time import to_local
     from apps.events.contributions.crew_reads import crew_labels
     result = []
     qrs = list(job.resources.filter(kind="qr").select_related("registration"))
@@ -155,7 +162,7 @@ def snapshots(job):
         result.append(BadgeSnapshot(registration_id=registration.pk, event_id=job.event_id,
             member_id=registration.member_id, authorized_fields=(("name", registration.name),
                 ("event", job.event.title), ("eventDate", job.event.starts_at.strftime("%d %B %Y")),
-                ("organisation", job.event.makerspace.name), ("issueDate", job.created_at.strftime("%d %B %Y")),
+                ("organisation", job.event.makerspace.name), ("issueDate", to_local(job.event.makerspace, job.created_at).strftime("%d %B %Y")),
                 ("crewRole", crew.get(registration.pk, ""))), template_revision=str(job.template_revision_id),
             stock=job.stock, logo_artwork_revision=str(logo.pk) if logo else None, credential_generation=qr.credential_generation,
             credential_render_handle=qr.pk, presentation_id=photo.presentation_id if photo else None,

@@ -1,6 +1,6 @@
 """Capacity updates fence shared accounts before any promotion takes more locks."""
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Barrier, local
 
 import pytest

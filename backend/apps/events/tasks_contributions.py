@@ -28,11 +28,11 @@ def _attempt(callback, counts, **kwargs):
 
 def maintain_tenant(space, counts):
     from .contributions.models_notices import EventContributorNotice
-    from .contributions.notifications import deliver_one as contribution
+    from .contributions.notifications import deliver_one as contribution, candidates as contribution_candidates
     from .mentoring.help_expiry import expire
     from .mentoring.models_queue import EventHelpRequest
     from .mentoring.models_rounds import MentorNotificationIntent
-    from .mentoring.notifications import deliver_one as help_notice, escalate
+    from .mentoring.notifications import deliver_one as help_notice, escalate, candidates as help_candidates
 
     now = timezone.now()
     # Expiry removes authority even after a feature is disabled. The domain
@@ -43,8 +43,9 @@ def maintain_tenant(space, counts):
         _attempt(expire, counts, event_id=event_id, limit=100)
         if feature_enabled(space, "events.mentoring"):
             _attempt(escalate, counts, event_id=event_id)
-    for model, callback in ((EventContributorNotice, contribution), (MentorNotificationIntent, help_notice)):
-        rows = model.objects.filter(makerspace=space, delivered_at__isnull=True,
+    for model, callback, candidates in ((EventContributorNotice, contribution, contribution_candidates),
+                                      (MentorNotificationIntent, help_notice, help_candidates)):
+        rows = candidates(model.objects.filter(makerspace=space)).filter(delivered_at__isnull=True,
             available_at__lte=now, attempts__lt=15).order_by("available_at", "pk")
         for notice_id in bounded.items(list(rows.values_list("pk", flat=True)[:batch(100)])):
             _attempt(callback, counts, **{"notice_id" if model is EventContributorNotice else "intent_id": notice_id})

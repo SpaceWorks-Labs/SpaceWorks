@@ -6,7 +6,8 @@ from .print_preview import BadgePreviewView
 
 from .seed_views import SeedCatalogueView, SeedInstallView, SeedPreviewView
 from .signatory_views import SignatoryCandidatesView, SignatoryDetailView, SignatoryListView, SignatoryPolicyView
-from .issue_views import IssuedCertificatePngView, IssuedCertificatesView, IssuePlanView, IssueSampleView
+from .issue_views import (IssuedCertificatePngView, IssuedCertificatesView, IssuePlanView, IssueRecipientValuesView,
+                          IssueSampleView)
 
 urlpatterns = [
     path("events/<int:pk>/design-seeds/", SeedCatalogueView.as_view(), name="events-programme-admin-design-seeds"),
@@ -27,6 +28,7 @@ urlpatterns = [
     # r2-idcards-best C7/C10: plan and sample an issue, list what was issued, PNG of one certificate.
     path("events/<int:pk>/certificates/issue-plan/", IssuePlanView.as_view(), name="events-programme-admin-certificate-issue-plan"),
     path("events/<int:pk>/certificates/issue-plan/sample.pdf", IssueSampleView.as_view(), name="events-programme-admin-certificate-issue-sample"),
+    path("events/<int:pk>/certificates/issue-plan/values/", IssueRecipientValuesView.as_view(), name="events-programme-admin-certificate-issue-values"),
     path("events/<int:pk>/certificates/issued/", IssuedCertificatesView.as_view(), name="events-programme-admin-certificates-issued"),
     path("events/<int:pk>/certificates/<int:certificate_id>/png/", IssuedCertificatePngView.as_view(), name="events-programme-admin-certificate-png"),
     path("events/<int:pk>/badges/designs/", BadgeDesignView.as_view(), name="events-programme-admin-badge-design"),

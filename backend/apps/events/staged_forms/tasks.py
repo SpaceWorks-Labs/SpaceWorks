@@ -24,6 +24,8 @@ logger = logging.getLogger(__name__)
 
 def reconcile_event(event_id, *, limit=100):
     seed = Event.objects.get(pk=event_id)
+    from apps.makerspaces.guards import require_module
+    require_module(seed.makerspace, "events")
     cursor = StageReconcileCursor.objects.filter(event=seed).first()
     after = cursor.last_owner_id if cursor else 0
     owners = set(EventRegistration.objects.filter(event=seed, member_id__gt=after).order_by("member_id").values_list("member_id", flat=True).distinct()[:limit])
@@ -38,6 +40,8 @@ def reconcile_event(event_id, *, limit=100):
     owners.update(job.actor_id for job in jobs if job.actor_id)
     owners = tuple(sorted(owners))
     from .transactions import prepared_keys
+    from apps.events.services_capabilities import admit_capabilities
+    admit_capabilities(seed, "staged_forms.tasks.reconcile_event")
     with boundary_tenant_write(seed.makerspace_id), prepared_keys(seed.makerspace_id), transaction.atomic(), fences(
         tenant_ids=(seed.makerspace_id,), account_ids=owners,
     ):

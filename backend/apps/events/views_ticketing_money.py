@@ -6,9 +6,10 @@ These decide what buyers and outside organisers owe or are owed, so they need
 organiser's event grant.
 """
 
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -135,8 +136,13 @@ class EventPassTypeDetailView(APIView):
                    responses={200: PassTypeStaffSerializer, **ERRORS})
     def patch(self, request, pk):
         from .passes import save_pass_type
-        row = get_object_or_404(EventPassType.objects.select_related("series__makerspace"), pk=pk)
-        series = money_event(request.user, row.series_id, series=True)
+        # A missing id and a foreign pass type must answer byte-identically: both bare NotFound, so the
+        # Django 404 text ("No EventPassType matches" vs "No EventSeries matches") cannot reveal existence.
+        try:
+            row = get_object_or_404(EventPassType.objects.select_related("series__makerspace"), pk=pk)
+            series = money_event(request.user, row.series_id, series=True)
+        except Http404:
+            raise NotFound()
         body = PassTypeStaffSerializer(row, data=request.data, partial=True)
         body.is_valid(raise_exception=True)
         row = save_pass_type(series, actor=request.user, pass_type=row, **body.validated_data)

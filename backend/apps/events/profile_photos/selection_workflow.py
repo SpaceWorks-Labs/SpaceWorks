@@ -75,6 +75,16 @@ def select(event_id, *, actor, operation_id, expected_version, profile_id, membe
     previous_selection = (previous.selected_profile_id, previous.selected_membership_id) if previous else (None, None)
 
     def revalidate(event):
+        from apps.accounts.models import User
+        require_owner_event(event, User.objects.get(pk=actor.pk))
+        # Only the requested source must remain eligible. An unavailable previous
+        # source must still be clearable or replaceable under the declared fences.
+        if profile_id is not None:
+            requested = MemberProfile.objects.select_related(
+                "membership__user", "membership__makerspace",
+            ).filter(pk=profile_id, membership_id=membership_id, membership__user_id=actor.pk).first()
+            if not requested or not source_live(requested, actor.pk):
+                raise NotFound()
         actual = tuple(MemberProfile.objects.filter(pk__in=profile_ids).order_by("pk").values_list(
             "pk", "membership_id", "membership__makerspace_id", "membership__user_id"))
         current = EventMemberPresentation.objects.filter(event=event, member=actor).first()
@@ -82,7 +92,7 @@ def select(event_id, *, actor, operation_id, expected_version, profile_id, membe
         if actual != sources or selection != previous_selection:
             raise ProgrammeConflict(gettext("Photo selection changed. Reload the choices."), code="photo_source_changed")
 
-    with event_command(event_id, tenant_ids=tenant_ids, account_ids=(actor.pk,), revalidate=revalidate) as (event, _):
+    with event_command(event_id, tenant_ids=tenant_ids, account_ids=(actor.pk,), revalidate=revalidate, command="profile_photos.selection_workflow.select") as (event, _):
         from apps.accounts.models import User
         actor = User.objects.get(pk=actor.pk)
         require_owner_event(event, actor)

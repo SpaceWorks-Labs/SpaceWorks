@@ -70,7 +70,7 @@ class SignatoryDetailView(SignatoryListView):
     # Collection GET/POST accept no slot. Never dispatch those inherited handlers here.
     http_method_names = ["delete"]
 
-    @extend_schema(tags=TAGS, responses={200: CertificateSignatoryStateSerializer, **ERRORS,
+    @extend_schema(request=None, tags=TAGS, responses={200: CertificateSignatoryStateSerializer, **ERRORS,
                    405: OpenApiResponse(ERRORS[404], description="method_not_allowed; Allow: DELETE.")},
                    description="Remove a signatory. 409 signatory_in_use while a current design prints them. "
                                "DELETE only; other methods return typed 405 method_not_allowed with Allow: DELETE.")

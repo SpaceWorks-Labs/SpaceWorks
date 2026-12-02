@@ -63,6 +63,22 @@ class CertificatePlannedSubjectSerializer(StrictSerializer):
     result_revision_id = serializers.IntegerField(min_value=1, allow_null=True, required=False, default=None)
 
 
+class CertificateRecipientValuesSerializer(_Masked):
+    """The studio's merge-tag values for one planned recipient (what their certificate would print; nothing else)."""
+    masked_fields = ("recipient", "first_name", "last_name")
+    values = serializers.DictField(child=serializers.CharField(allow_blank=True))
+
+    def to_representation(self, instance):
+        data = serializers.Serializer.to_representation(self, instance)
+        from apps.accounts.pii_presentation import mask_data, pii_visible
+        from apps.accounts.platform_authority import is_platform_superadmin
+        viewer = getattr(self.context.get("request"), "user", None)
+        if is_platform_superadmin(viewer) and not pii_visible(viewer, self.context.get("makerspace_id")):
+            if mask_data(data["values"], self.masked_fields):
+                data["pii_masked"] = True
+        return data
+
+
 class CertificatePlannedRowSerializer(_Masked):
     masked_fields = ("name",)
     subject_kind = serializers.CharField()

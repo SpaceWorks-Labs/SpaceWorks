@@ -15,6 +15,8 @@ from apps.tenant_migration.gate_runtime import assert_write_allowed
 from .broadcasts import PLACEHOLDERS, authorize
 from .models import Event, EventSeries
 from .models_broadcasts import EventBroadcast
+from .services_write_boundary import write_boundary
+from .services_preflight import fresh_actor
 
 
 def locked_event(event, actor=None):
@@ -36,10 +38,12 @@ def locked_event(event, actor=None):
     return event
 
 
-@transaction.atomic
 def compose(event, actor, **values):
-    event = locked_event(event, actor)
-    return compose_locked(event, event._broadcast_actor, values)
+    def standing(fresh):
+        authorize(EventBroadcast(event=fresh, makerspace=fresh.makerspace), fresh_actor(actor))
+    with write_boundary(event, actor=actor, command="programme.broadcast_preview.create_composer", revalidate=standing):
+        event = locked_event(event, actor)
+        return compose_locked(event, event._broadcast_actor, values)
 
 
 def compose_locked(event, actor, values):
@@ -74,8 +78,15 @@ def validate_audience(campaign):
         raise ValidationError(gettext("Choose valid registration and attendance filters."))
 
 
-@transaction.atomic
 def change(campaign, actor, action):
+    def standing(fresh):
+        current = EventBroadcast.objects.get(pk=campaign.pk, event=fresh, makerspace_id=fresh.makerspace_id)
+        authorize(current, fresh_actor(actor))
+    with write_boundary(campaign.event, actor=actor, command="programme.broadcast_preview.campaign_command", revalidate=standing):
+        return change_admitted(campaign, actor, action)
+
+
+def change_admitted(campaign, actor, action):
     event = locked_event(campaign.event, actor)
     actor = event._broadcast_actor
     campaign = EventBroadcast.objects.select_for_update().get(pk=campaign.pk, event=event)

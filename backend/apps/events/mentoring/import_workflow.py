@@ -22,7 +22,7 @@ def preview(*, actor, event_id, payload):
             expires_at=timezone.now() + timedelta(minutes=15), practice_run_id=payload.get("practice_run_id"))
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
-        action="teams.import_preview", feature="events.mentoring", permission="manage_team", mutate=mutate, status=201)
+        action="teams.import_preview", feature="events.mentoring", permission="manage_team", mutate=mutate, status=201, capability_command="mentoring.import_workflow.preview")
 
 
 def commit(*, actor, event_id, payload):
@@ -44,4 +44,4 @@ def commit(*, actor, event_id, payload):
         return commands.changed(row, committed_at=timezone.now())
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
-        action="teams.import_commit", feature="events.mentoring", permission="manage_team", mutate=mutate)
+        action="teams.import_commit", feature="events.mentoring", permission="manage_team", mutate=mutate, capability_command="mentoring.import_workflow.commit")

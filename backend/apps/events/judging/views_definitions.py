@@ -20,6 +20,7 @@ from .serializers_read import AssignmentPlanRead, PrizeRead, RoundRead, TrackRea
 
 
 class DefinitionList(PrivateView):
+    command_permission = "manage_hackathon"
     kind = "tracks"
     model = HackathonTrack
     output = TrackRead
@@ -112,6 +113,7 @@ class RoundDetail(DefinitionDetail):
 
 
 class RoundAction(PrivateView):
+    command_permission = "manage_hackathon"
     action = "open"
 
     def post(self, request, pk, round_id):
@@ -131,9 +133,12 @@ class RoundClose(RoundAction):
 @extend_schema_view(post=schema(request=FinalizeRoundInput, response=ResultEnvelope))
 class RoundFinalize(RoundAction):
     action = "finalize"
+    command_permission = None  # the Event Manager finalizes (round_workflow.transition)
 
 
 class RoundAssign(PrivateView):
+    command_permission = "manage_hackathon"
+
     @schema(request=AssignInput, response=AssignmentPlanRead,
             description="Balanced deterministic plan; dry_run returns pairs, deficits, before/after loads and a plan_fingerprint "
                         "without writes; send the fingerprint back to apply exactly that plan (409 plan_changed otherwise). "

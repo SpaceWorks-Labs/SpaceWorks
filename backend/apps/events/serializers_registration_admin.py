@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from apps.core.input_bounds import MaxItemsValidator
 from apps.events.models import EventRegistration
 from apps.admin_api.serializers_payment_summary import PaymentSummaryMixin
 from django.utils import timezone
@@ -79,11 +80,12 @@ class EventStaffRegistrationSerializer(RegistrationFormInput):
     rather than free text.
     """
 
+    retain_operation_id = True
     member_id = serializers.IntegerField(min_value=1)
     invite_code = serializers.CharField(max_length=128, required=False, write_only=True)
     ticket_type_id = serializers.IntegerField(min_value=1, required=False)
     promo_code = serializers.CharField(max_length=128, required=False, write_only=True)
-    custom_answers = serializers.JSONField(required=False, allow_null=True)
+    custom_answers = serializers.JSONField(required=False, allow_null=True, validators=[MaxItemsValidator(200)])
     # Used only when the account carries no number of its own. A registration must have
     # a contact number, so without this a member who never entered one could not be
     # registered by anybody — a dead end the person at the desk can simply ask about.
@@ -91,7 +93,7 @@ class EventStaffRegistrationSerializer(RegistrationFormInput):
     # Same fallback shape, for the same reason: `EventRegistration.email` is non-blank,
     # and a walk-in may have been created with a name and nothing else. Without this,
     # exactly the members this program made registrable could never be registered.
-    email = serializers.EmailField(required=False, allow_blank=True, default='')
+    email = serializers.EmailField(required=False, allow_blank=True, default='', max_length=254)
 
 
 class EventEligibleMemberSerializer(serializers.Serializer):

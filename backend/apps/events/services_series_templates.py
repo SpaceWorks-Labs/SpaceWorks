@@ -201,12 +201,26 @@ def extend_series(series, *, actor=None):
     return locked, created
 
 
+def _require_room(event, capacity):
+    """FLOW-EVENTS: a series template must not shrink an occurrence below its registrations or held seats."""
+    from .capacity import CONFIRMED_STATUSES, held_seats
+    from .exceptions import CapacityConflict
+    taken = event.registrations.filter(status__in=CONFIRMED_STATUSES).count() + held_seats(event)
+    if taken > capacity:
+        raise CapacityConflict("Capacity cannot be below confirmed occupancy and seats held by orders.")
+
+
 def _apply_template(series, event, changed_fields, *, actor=None):
     old_audience = event.registration_audience
     was_blocked = event.organization_admission_blocked
     overrides = set(event.series_override_fields or [])
     applied = []
+    if "capacity" in changed_fields and "capacity" not in overrides and series.capacity > 0:
+        _require_room(event, series.capacity)
     for field in changed_fields & TEMPLATE_FIELDS:
+        if (field == "registration_requires_approval" and event.status != event.Status.DRAFT
+                and getattr(series, field) != event.registration_requires_approval):
+            continue  # FLOW-EVENTS (1135): `update_event` refuses this on a live event, so the template skips it too
         if field not in overrides:
             setattr(event, field, getattr(series, field))
             applied.append(field)
@@ -223,6 +237,19 @@ def _apply_template(series, event, changed_fields, *, actor=None):
             if _may_promote(event, timezone.now()):
                 # The caller holds the occurrence and audience-source locks until commit.
                 promote_automatically(event, actor)
+        if "capacity" in applied and not was_blocked:
+            # FLOW-EVENTS: a capacity raise through the template fills the waitlist, as `update_event` does.
+            from .capacity import CONFIRMED_STATUSES
+            from .hackathons.admission_bridge import requires_admission
+            from .services_core import _may_promote
+            from .services_registration_state import promote_automatically
+            confirmed = event.registrations.filter(status__in=CONFIRMED_STATUSES).count()
+            if _may_promote(event, timezone.now()) and (not event.capacity or event.capacity > confirmed) and (
+                    requires_admission(event.pk) or not event.registration_requires_approval):
+                promote_automatically(event, actor, None if event.capacity == 0 else event.capacity - confirmed)
+        if "payment_amount" in applied:
+            from apps.payments.price_drop.triggers import after_event_price  # 1135: same refund hook as a single edit
+            after_event_price(actor, event)
         if "registration_audience" in applied:
             from .organization_audience import candidate_ids
             audit.record(actor, "event.audience_updated", makerspace=event.makerspace, target=event,

@@ -1,6 +1,6 @@
 """Exact cancellation compensation, exercised through the real locked workflows."""
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from datetime import timedelta
 from decimal import Decimal
 from threading import Barrier

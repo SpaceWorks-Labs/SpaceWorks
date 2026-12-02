@@ -67,7 +67,14 @@ def read(event_id, *, actor):
 
 def update(event_id, *, actor, data):
     values = validated(OptionsInput, data, partial=True)
-    with mutation(event_id, actor) as (event, _):
+    def gate(event):
+        from .feature import ENTRY_FEES, PAID_TEAMS, enabled
+        from .deposits import DEPOSITS
+        # Nonzero fee input needs its live capability even on an identical replay.
+        for key, feature in (("entry_fee", ENTRY_FEES), ("team_fee", PAID_TEAMS), ("deposit_amount", DEPOSITS)):
+            if values.get(key) and not enabled(event.makerspace, feature):
+                raise ProgrammeError("feature_disabled", gettext("Switch this fee on for the space first."), status=403)
+    with mutation(event_id, actor, gate=gate, capability_command="judging.options.update", capability_context={'data': data}) as (event, _):
         def run():
             row = HackathonProgrammeOptions.objects.select_for_update().filter(event=event).first()
             if (row.version if row else 0) != values["expected_version"]:
@@ -75,13 +82,8 @@ def update(event_id, *, actor, data):
             if row is None:
                 row = HackathonProgrammeOptions(event=event, version=0)
             changes = {key: values[key] for key in FIELDS if key in values and values[key] != getattr(row, key)}
-            from .feature import ENTRY_FEES, PAID_TEAMS, enabled
-            from .deposits import DEPOSITS
             if "deposit_amount" in changes and row.deposits_settled_at is not None:
                 raise ProgrammeError("already_settled", gettext("Deposits for this event were already settled."))
-            for key, feature in (("entry_fee", ENTRY_FEES), ("team_fee", PAID_TEAMS), ("deposit_amount", DEPOSITS)):
-                if changes.get(key) and not enabled(event.makerspace, feature):
-                    raise ProgrammeError("feature_disabled", gettext("Switch this fee on for the space first."), status=403)
             if "entry_fee_stage" in changes:  # S17: a stage of this event.
                 from apps.events.submissions.models_stages import SubmissionStage
                 if changes["entry_fee_stage"] > max(1, SubmissionStage.objects.filter(event=event).count()):
@@ -101,7 +103,7 @@ def send_results_email(event_id, *, actor, data):
     """One time per announced result: create the results notice even when the switch is off."""
     from .serializers import CommandInput
     values = validated(CommandInput, data)
-    with mutation(event_id, actor, permission=None) as (event, _):
+    with mutation(event_id, actor, permission=None, capability_command="judging.options.send_results_email", capability_context={'data': data}) as (event, _):
         def run():
             result = _current_result(event)
             if result is None:

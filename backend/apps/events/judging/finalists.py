@@ -100,7 +100,7 @@ def preview(event_id, *, actor, params):
 
 def apply(event_id, *, actor, data):
     values = validated(FinalistApplyInput, data)
-    with mutation(event_id, actor) as (event, _):
+    with mutation(event_id, actor, capability_command="judging.finalists.apply", capability_context={'data': data}) as (event, _):
         from .feature import require_capability
         require_capability(event, "events.finalists")
 
@@ -126,7 +126,7 @@ def apply(event_id, *, actor, data):
 
 def publish(event_id, *, actor, data):
     values = validated(FinalistPublishInput, data)
-    with mutation(event_id, actor, permission=None) as (event, _):
+    with mutation(event_id, actor, permission=None, capability_command="judging.finalists.publish", capability_context={'data': data}) as (event, _):
         from .feature import require_capability
         require_capability(event, "events.finalists")
 

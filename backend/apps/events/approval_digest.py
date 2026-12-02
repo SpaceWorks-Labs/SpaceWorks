@@ -13,6 +13,7 @@ import logging
 from datetime import timedelta
 
 from celery import shared_task
+from django.db import transaction
 from django.db.models import Count
 from django.utils import timezone
 
@@ -75,21 +76,46 @@ def send_for_space(space, now=None):
     now = now or timezone.now()
     if not (module_enabled(space, "events") and feature_enabled(space, FEATURE)):
         return 0
-    events = waiting(space, now)
-    if not events:
-        return 0
+    from apps.makerspaces.models import Makerspace
+    from apps.integrations.models_contract import NotificationEnvelope
+    with transaction.atomic():
+        # A short lock only re-reads the switches and the plan; it is released before any admission work (613).
+        space = Makerspace.objects.select_for_update().get(pk=space.pk)
+        if not (module_enabled(space, "events") and feature_enabled(space, FEATURE)):
+            return 0
+        events = waiting(space, now)
+        if not events:
+            return 0
+        recipients = list(_recipients(space, events))
     window = window_start(now).isoformat()
-    sent = 0
-    for user, audience, rows in _recipients(space, events):
-        emit(makerspace=space, recipient=user, feature="events", stream="events", event=EVENT,
-             audience=audience, dedup_key=f"ev:approval-digest:{space.pk}:{user.pk}:{window}",
-             source_kind=SOURCE, source_id=str(space.pk), revision=window[:64],
-             context={"window": window, "event_ids": [row["event_id"] for row in rows]},
-             rendered=lambda: _render(space, rows))
-        sent += 1
-    if sent:
+    sent = created = 0
+    from .models import Event
+    from .notice_admission import run_admitted
+    for user, audience, rows in recipients:
+        sent += 1  # Preserve the public result: eligible recipients in this window.
+        dedup_key = f"ev:approval-digest:{space.pk}:{user.pk}:{window}"
+        if NotificationEnvelope.objects.filter(dedup_key=dedup_key).exists():
+            continue
+        event = Event.objects.filter(pk=rows[0]["event_id"]).first()
+        if event is None:
+            logger.info("event_approval_digest_event_gone", extra={"makerspace_id": space.pk})
+            continue
+
+        def deliver(user=user, audience=audience, rows=rows, dedup_key=dedup_key):
+            with transaction.atomic():
+                emit(makerspace=space, recipient=user, feature="events", stream="events", event=EVENT,
+                     audience=audience, dedup_key=dedup_key,
+                     source_kind=SOURCE, source_id=str(space.pk), revision=window[:64],
+                     context={"window": window, "event_ids": [row["event_id"] for row in rows]},
+                     rendered=lambda: _render(space, rows))
+            return True
+        # The envelope is a mapped row: in the task's strict scope it needs a live admission (583).
+        # run_admitted answers None when it refused, so only digests really created are counted.
+        if run_admitted(event, deliver):
+            created += 1
+    if created:
         record(None, "event.approval_digest_sent", makerspace=space, target=space,
-               meta={"recipients": sent, "waiting": sum(row["count"] for row in events), "window": window})
+               meta={"recipients": created, "waiting": sum(row["count"] for row in events), "window": window})
     return sent
 
 

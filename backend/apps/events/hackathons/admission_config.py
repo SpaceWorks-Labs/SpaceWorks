@@ -20,7 +20,7 @@ def largest_active_team(event):
 
 
 def update(*, event_id, actor, data):
-    with command(event_id=event_id, actor=actor, data=data, action="config.edit", configuration=True) as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action="config.edit", configuration=True, capability_command="hackathons.admission_config.update") as ctx:
         config = ctx.config
         if ctx.reference:
             return config

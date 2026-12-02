@@ -76,6 +76,9 @@ def prepare_derivations(
     is bound to its creation operation; insertion rechecks its real member/event.
     The loader is owner-only and returns DOB from an exact vault version.
     """
+    from apps.encryption.events_admission import require_admitted
+    # R26 finding 1: the DOB preparation entry is never reachable unadmitted.
+    require_admitted(event_id=getattr(subject, "event_id", None))
     require_preparation_boundary()
     if derivations is None or derivations == {}:
         return None  # Ordinary forms and no-vault-save remain available.

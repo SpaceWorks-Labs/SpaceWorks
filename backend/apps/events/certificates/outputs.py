@@ -69,7 +69,8 @@ def share_image(row, *, status=None):
         top += 11
     # A revoked certificate no longer vouches for anyone, so it never names its holder (as verify).
     if getattr(row, "holder_name_public", False) and (status or row.status) == "active":
-        lines.append((row.recipient_name, (12, top, 150, 14), 26, COLOURS["cream"], 700, "Outfit"))
+        from .verification import public_holder_name
+        lines.append((public_holder_name(row), (12, top, 150, 14), 26, COLOURS["cream"], 700, "Outfit"))
         top += 16
     lines.append((row.event_title, (12, top, 150, 10), 15, COLOURS["cream"], 500, "Outfit"))
     lines.append((merge_date(row), (12, top + 11, 150, 7), 11, COLOURS["cream"], 400, "Outfit"))

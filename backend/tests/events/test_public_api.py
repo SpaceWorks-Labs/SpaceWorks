@@ -112,7 +112,7 @@ def test_list_filters_by_tenant_slug_or_code_and_orders_without_n_plus_one(
     make_event(space, 'Cancelled', status=Event.Status.CANCELLED)
     make_event(other, 'Other tenant')
 
-    # Eight, not two, and each addition is a CONSTANT one, not an N+1:
+    # Nine, not two, and each addition is a CONSTANT one, not an N+1:
     #   +1 since Phase 5A -- the deployment recovery gate is first in MIDDLEWARE and resolves
     #      its mode from the database before any request is served, deliberately uncached
     #      because a TTL would leave a just-quarantined deployment serving traffic;
@@ -122,7 +122,14 @@ def test_list_filters_by_tenant_slug_or_code_and_orders_without_n_plus_one(
     # of events -- asserted below rather than only claimed here.
     #   +1 for the merged ticket catalogue prefetch (including empty catalogues).
     #   +3 for live ticket, promo and membership capabilities, resolved once per host.
-    with django_assert_num_queries(8):
+    #   +2 since the managed-hosting integration -- the host-mode admission (`apps.operations.cloud_runtime.admit`,
+    #      called by the recovery-gate middleware) proves the database is not managed-bound with a `to_regclass`
+    #      probe and an `EXISTS` read; both are deliberately uncached ("Uncached managed admission"), so a bound
+    #      database can never serve host-mode traffic through a stale answer. This is the genuinely new required read.
+    # The first request of a cold process also pays one cached throttle-rate read (`managed_hosting.throttle_rates`);
+    # warm it here so the measured count never depends on cache warmth (the gate docstring warns about exactly that).
+    APIClient().get(list_url(space.slug))
+    with django_assert_num_queries(9):
         response = APIClient().get(list_url(space.slug))
 
     assert response.status_code == 200
@@ -139,7 +146,7 @@ def test_list_filters_by_tenant_slug_or_code_and_orders_without_n_plus_one(
     # number nobody re-derives is how an N+1 gets absorbed into it later.
     make_event(space, 'Fourth', starts_at=same_start + timedelta(hours=2))
     make_event(space, 'Fifth', starts_at=same_start + timedelta(hours=3))
-    with django_assert_num_queries(8):
+    with django_assert_num_queries(9):
         grown = APIClient().get(list_url(space.slug))
     assert grown.status_code == 200
     assert len(grown.data) == 5
@@ -224,8 +231,10 @@ def test_registration_by_list_token_returns_status_only_and_waitlists_when_full(
     )
 
     assert registered.status_code == waitlisted.status_code == 201
-    assert registered.data == {'status': EventRegistration.Status.REGISTERED}
-    assert waitlisted.data == {'status': EventRegistration.Status.WAITLISTED}
+    assert set(registered.data) == set(waitlisted.data) == {'status', 'registration_id'}
+    assert registered.data['status'] == EventRegistration.Status.REGISTERED
+    assert waitlisted.data['status'] == EventRegistration.Status.WAITLISTED
+    assert registered.data['registration_id'] == event.registrations.get(status='registered').pk
 
 
 def test_honeypot_precedes_submission_validation_and_blank_value_proceeds():
@@ -343,7 +352,7 @@ def test_cancelled_email_reregisters_and_active_duplicate_matches_generic_respon
 
     cancelled.refresh_from_db()
     assert reactivated.status_code == 201
-    assert reactivated.data == {'status': EventRegistration.Status.REGISTERED}
+    assert reactivated.data == {'status': EventRegistration.Status.REGISTERED, 'registration_id': cancelled.pk}
     assert cancelled.status == EventRegistration.Status.REGISTERED
     assert cancelled.created_at > original_created_at
     assert event.registrations.filter(email='guest@example.com').count() == 1
@@ -354,10 +363,9 @@ def test_cancelled_email_reregisters_and_active_duplicate_matches_generic_respon
         action='event.registration_created',
     ).values_list('meta', flat=True)
     assert duplicate.status_code == fresh.status_code == 201
-    assert duplicate.data == fresh.data == {
-        'status': EventRegistration.Status.REGISTERED,
-    }
-    assert set(duplicate.data) == {'status'}
+    assert duplicate.data['status'] == fresh.data['status'] == EventRegistration.Status.REGISTERED
+    assert set(duplicate.data) == set(fresh.data) == {'status', 'registration_id'}
+    assert duplicate.data['registration_id'] == cancelled.pk
     assert 'guest@example.com' not in str(duplicate.data).lower()
 
 
@@ -384,9 +392,9 @@ def test_duplicate_on_full_event_reports_the_existing_confirmed_status():
     )
 
     assert duplicate.status_code == fresh.status_code == 201
-    assert fresh.data == {'status': EventRegistration.Status.WAITLISTED}
-    assert duplicate.data == {'status': EventRegistration.Status.REGISTERED}
-    assert set(duplicate.data) == {'status'}
+    assert fresh.data['status'] == EventRegistration.Status.WAITLISTED
+    assert duplicate.data['status'] == EventRegistration.Status.REGISTERED
+    assert set(duplicate.data) == {'status', 'registration_id'}
     assert 'guest@example.com' not in str(duplicate.data).lower()
 
 

@@ -1,4 +1,4 @@
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from uuid import uuid4
 from django.db import close_old_connections, connection, connections
 import pytest

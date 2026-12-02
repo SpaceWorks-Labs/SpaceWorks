@@ -47,15 +47,26 @@ def resolve(event, payload, *, actor, prepared_scope=None):
 def confirm(event_id, payload, *, actor, operation_id, credential_generation):
     """G's attendance command dispatches here for SWEC2; existing attendance remains sole writer."""
     from apps.events.services_checkin import mark_attended_locked
+    from apps.events.services_preflight import fresh_actor
+    from apps.events.services_write_boundary import read_boundary
 
-    digest = token_digest(event_id, payload)
-    identity = EventRegistrationCredential.objects.filter(token_digest=digest,
-        registration__event_id=event_id).values_list("registration_id", flat=True).first() if digest else None
-    if identity is None:
-        raise NotFound()
-    scope = registrations(event_id, [identity], prepare_names=True)
+    # R26 finding 4: metadata-only scoped CHECK_IN standing, then the complete
+    # fresh module/source admission, BEFORE the credential key is used or any
+    # registration name is prepared. Only that admission's grant covers both.
+    target = event_authority.get_event(fresh_actor(actor), event_id, CHECK_IN)
+
+    def standing(fresh):
+        event_authority.require(fresh_actor(actor), fresh, CHECK_IN)
+
+    with read_boundary(target, actor=actor, command="credentials.resolution.confirm", revalidate=standing):
+        digest = token_digest(event_id, payload)
+        identity = EventRegistrationCredential.objects.filter(token_digest=digest,
+            registration__event_id=event_id).values_list("registration_id", flat=True).first() if digest else None
+        if identity is None:
+            raise NotFound()
+        scope = registrations(event_id, [identity], prepare_names=True)
     with event_command(event_id, actor=actor, permission=CHECK_IN, account_ids=scope.account_ids,
-                       revalidate=scope.revalidate) as (event, actor):
+                       revalidate=scope.revalidate, command="credentials.resolution.confirm") as (event, actor):
         result = resolve(event, payload, actor=actor, prepared_scope=scope)
         if result["credential_generation"] != credential_generation:
             raise ProgrammeConflict(gettext("This badge was replaced."), code="credential_changed")

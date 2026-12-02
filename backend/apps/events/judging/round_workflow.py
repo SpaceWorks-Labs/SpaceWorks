@@ -21,7 +21,7 @@ from .serializers import AssignInput, CommandInput, FinalizeRoundInput, validate
 def transition(event_id, round_id, *, actor, action, data):
     schema = FinalizeRoundInput if action == "finalize" else CommandInput
     values = validated(schema, data)
-    with mutation(event_id, actor, permission=None if action == "finalize" else "manage_hackathon") as (event, _):
+    with mutation(event_id, actor, permission=None if action == "finalize" else "manage_hackathon", capability_command="judging.round_workflow.transition", capability_context={'round_id': round_id, 'data': data}) as (event, _):
         def run():
             round = owned(JudgingRound, event_id, round_id, expected=values["expected_version"])
             if round.mode == "pairwise":
@@ -86,7 +86,7 @@ def _open(round, event):
 
 def assign(event_id, round_id, *, actor, data):
     values = validated(AssignInput, data)
-    with mutation(event_id, actor) as (event, _):
+    with mutation(event_id, actor, capability_command="judging.round_workflow.assign", capability_context={'round_id': round_id, 'data': data}) as (event, _):
         def run():
             round = owned(JudgingRound, event_id, round_id, expected=values["expected_version"])
             if round.state != "open":

@@ -17,7 +17,9 @@ from django.http import Http404
 from django.utils import timezone
 
 from apps.audit.services import record
+from apps.makerspaces.local_time import to_local
 from .boundary import command, mutation
+from .prize_access import recorder_owner
 from .errors import ProgrammeError
 from .models_payouts import HackathonPrizePayout
 from .models_prize_money import HackathonPrizeOutcome, HackathonPrizeShare
@@ -35,7 +37,7 @@ def _award(event, award_id):
 def _row(event, award, kind, actor, **values):
     return HackathonPrizeOutcome.objects.create(makerspace=event.makerspace, event=event, award=award, kind=kind,
                                                 recorded_by=actor, happened_on=values.pop("happened_on", None)
-                                                or timezone.localdate(), **values)
+                                                or to_local(event.makerspace, timezone.now()).date(), **values)
 
 
 def _settled(award):
@@ -49,7 +51,8 @@ def fulfil(event_id, award_id, *, actor, data):
     """G5/G8: record a non-cash prize handed over or shipped, or a sponsor's direct payment."""
     from .payouts import require_recorder
     values = validated(FulfilInput, data)
-    with mutation(event_id, actor, owner=True) as (event, _):
+    with mutation(event_id, actor, owner=True, gate=lambda event: recorder_owner(event, actor, award_id=award_id),
+                  capability_command="judging.prize_outcomes.fulfil", capability_context={'data': data}) as (event, _):
         require_recorder(actor, event)
 
         def run():
@@ -68,6 +71,12 @@ def fulfil(event_id, award_id, *, actor, data):
             else:
                 record(actor, "event.prize.fulfilled", makerspace=event.makerspace, target=row,
                        meta={"event_id": event.pk, "award_id": award.pk, "outcome_id": row.pk})
+                # Decision 628: the winner (the team leader, as for a forfeit) is told once, on this transition only.
+                from .payouts import _leader
+                from .ports import runtime
+                from .prize_notices import prize_step_notice
+                prize_step_notice(event, _leader(runtime().snapshot(award.submission_snapshot_id)),
+                                  "prize_fulfilled", row.pk)
             return projection(row)
         return command(event, actor, values, path=f"prize-awards/{award_id}/fulfil", run=run)
 
@@ -77,11 +86,18 @@ def forfeit(event_id, award_id, *, actor, data):
     from .payouts import require_recorder
     from .prize_claims import claim_deadline
     from .prize_access import read_key
-    from .prize_claims import clear_locked, runtime_event
+    from .prize_claims import clear_locked
+    from .prize_access import event_for_money
     values = validated(ForfeitInput, data)
-    with read_key(runtime_event(event_id).makerspace_id), mutation(event_id, actor, owner=True) as (event, _):
-        require_recorder(actor, event)
-
+    def gate(event):
+        from .prize_shares import require_claims
+        recorder_owner(event, actor, award_id=award_id, share_id=values.get("share_id"))
+        require_claims(event)
+    event = event_for_money(actor, event_id)
+    gate(event)
+    from apps.events.services_capabilities import admit_capabilities
+    admit_capabilities(event, "judging.prize_outcomes.forfeit", revalidate=gate, context={"data": data})
+    with read_key(event.makerspace_id), mutation(event_id, actor, owner=True, gate=gate, capability_command="judging.prize_outcomes.forfeit", capability_context={'data': data}) as (event, _):
         def run():
             award = _award(event, award_id)
             deadline = claim_deadline(event)
@@ -153,7 +169,8 @@ def resolve_recovery(event_id, outcome_id, *, actor, data):
     """G16: record that the money came back (a ledger receipt) or waive it, with a note."""
     from .payouts import require_recorder
     values = validated(RecoveryResolveInput, data)
-    with mutation(event_id, actor, owner=True) as (event, _):
+    with mutation(event_id, actor, owner=True, gate=lambda event: recorder_owner(event, actor, outcome_id=outcome_id),
+                  capability_command="judging.prize_outcomes.resolve_recovery", capability_context={'data': data}) as (event, _):
         require_recorder(actor, event)
 
         def run():

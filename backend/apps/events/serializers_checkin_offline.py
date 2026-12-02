@@ -14,9 +14,15 @@ class OfflineCheckInOperationSerializer(serializers.Serializer):
 
 class OfflineCheckInSyncRequestSerializer(serializers.Serializer):
     lease_token = serializers.CharField(max_length=8192)
-    operations = OfflineCheckInOperationSerializer(many=True, allow_empty=False)
-    badge_receipts = BadgeReceiptSerializer(many=True, required=False, help_text="Badges printed while offline "
+    operations = OfflineCheckInOperationSerializer(many=True, required=False, max_length=200)
+    badge_receipts = BadgeReceiptSerializer(many=True, required=False, max_length=200, help_text="Badges printed while offline "
                                             "(`events.badge_desk_print`); at most 200, recorded when they sync.")
+
+    def validate(self, attrs):
+        if not attrs.get("operations") and not attrs.get("badge_receipts"):
+            raise serializers.ValidationError({"operations": [gettext("Send at least one operation or badge receipt.")]})
+        attrs.setdefault("operations", [])
+        return attrs
 
     def validate_operations(self, value):
         if len(value) > 200:

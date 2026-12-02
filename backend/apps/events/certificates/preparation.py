@@ -112,10 +112,33 @@ def selected_template(event, kind=None):
     return rows.filter(certificate_kind="").first()
 
 
-def prepare_issuance(event_id, subjects, *, for_issue=True):
+def prepare_issuance(event_id, subjects, *, for_issue=True, actor=None, revalidate=None):
     if in_domain_transaction():
         raise RuntimeError("Prepare certificate recipients outside domain transactions.")
     event = Event.objects.select_related("makerspace").get(pk=event_id)
+    from apps.makerspaces.guards import require_module
+    from apps.events.services_capabilities import admit_capabilities
+    def admission(fresh):
+        if actor is not None:
+            from apps.events import event_authority
+            from apps.events.services_preflight import fresh_actor
+            event_authority.require(fresh_actor(actor), fresh, None)
+        if revalidate is not None:
+            revalidate(fresh)
+        # Actor-less use is internal issuance, scoped to persisted recipient rows.
+        # Recipient-owned commands always supply their complete source predicate.
+        for item in subjects:
+            if not subject_model(item["subject_kind"]).objects.filter(
+                    pk=item["subject_id"], event=fresh, member_id__isnull=False).exists():
+                raise NotFound()
+    event = admit_capabilities(event, "certificates.preparation.prepare_issuance", actor=actor, revalidate=admission)
+    require_module(event.makerspace, "events")
+    sources = []
+    for kind, pk in sorted({(item["subject_kind"], item["subject_id"]) for item in subjects}):
+        source = subject_model(kind).objects.filter(pk=pk, event_id=event_id).first()
+        if source is None or not source.member_id:
+            raise NotFound()
+        sources.append((kind, pk, source))
     template = selected_template(event)
     variants = []
     for kind in sorted({item.get("kind") or "attendance" for item in subjects}):
@@ -123,10 +146,7 @@ def prepare_issuance(event_id, subjects, *, for_issue=True):
         variants.append((kind, chosen.pk if chosen else None, deepcopy(issuance_layout(chosen))))
     active = get_or_create_active_dek(event.makerspace_id) if for_issue and settings.PII_ENCRYPTION_ENABLED else None
     recipients = []
-    for kind, pk in sorted({(item["subject_kind"], item["subject_id"]) for item in subjects}):
-        source = subject_model(kind).objects.filter(pk=pk, event_id=event_id).first()
-        if source is None or not source.member_id:
-            raise NotFound()
+    for kind, pk, source in sources:
         if kind == "registration":
             raw, name = source.__dict__["name"], source.name
         else:

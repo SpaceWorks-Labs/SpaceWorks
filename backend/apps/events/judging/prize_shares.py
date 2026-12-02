@@ -18,6 +18,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.audit.services import record
 from .boundary import command, mutation
+from .prize_access import recorder_owner
 from .errors import ProgrammeError
 from .models_prize_money import HackathonPrizeShare
 from .ports import runtime
@@ -80,11 +81,37 @@ def _replace(event, award, rows, *, actor, confirmed_for):
     return made
 
 
+def winning_owner(event, award_id, actor):
+    """Authorize published, sealed membership and live leadership using metadata only."""
+    from types import SimpleNamespace
+    from apps.events.submissions.models_projects import SubmissionSnapshot
+    from .models_results import EventAward, ResultPublicationState
+    result_id = ResultPublicationState.objects.filter(event=event).values_list(
+        "current_announcement__result_id", flat=True).first()
+    award = EventAward.objects.filter(pk=award_id, result_id=result_id, result__event=event).first() if result_id else None
+    if award is None:
+        raise Http404
+    snapshot = SubmissionSnapshot.objects.filter(pk=award.submission_snapshot_id,
+        submission__event=event).values("sealed_member_ids", "submission__team_id").first()
+    if snapshot is None or actor.pk not in snapshot["sealed_member_ids"]:
+        raise Http404
+    subject = SimpleNamespace(member_ids=snapshot["sealed_member_ids"], team_id=snapshot["submission__team_id"])
+    if leader_of(subject) != actor.pk:
+        raise ProgrammeError("leader_required", gettext("Only the team leader proposes the split."), status=403)
+    return award
+
+
+def share_owner(event, share_id, actor):
+    if not HackathonPrizeShare.objects.filter(event=event, pk=share_id, member=actor).exists():
+        raise Http404
+
+
 def propose(event_id, award_id, *, actor, data):
     """The winning team's leader proposes the split (member route)."""
     from .payouts import _published_award
     values = validated(SplitInput, data)
-    with mutation(event_id, actor, owner=True) as (event, _):
+    with mutation(event_id, actor, owner=True, gate=lambda event: winning_owner(event, award_id, actor),
+                  capability_command="judging.prize_shares.propose", capability_context={'data': data}) as (event, _):
         require_claims(event)
 
         def run():
@@ -110,7 +137,8 @@ def record_split(event_id, award_id, *, actor, data):
     """Staff record a split the team agreed in person: every share is confirmed at once."""
     from .payouts import _published_award, require_recorder
     values = validated(SplitInput, data)
-    with mutation(event_id, actor, owner=True) as (event, _):
+    with mutation(event_id, actor, owner=True, gate=lambda event: recorder_owner(event, actor, award_id=award_id),
+                  capability_command="judging.prize_shares.record_split", capability_context={'data': data}) as (event, _):
         require_recorder(actor, event)
         require_claims(event)
 
@@ -129,7 +157,8 @@ def record_split(event_id, award_id, *, actor, data):
 def respond(event_id, share_id, *, actor, data, accept):
     """A member confirms or declines their proposed share."""
     values = validated(ShareRespondInput, data)
-    with mutation(event_id, actor, owner=True) as (event, _):
+    with mutation(event_id, actor, owner=True, gate=lambda event: share_owner(event, share_id, actor),
+                  capability_command="judging.prize_shares.respond", capability_context={'data': data}) as (event, _):
         require_claims(event)
 
         def run():

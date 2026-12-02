@@ -5,7 +5,7 @@ from apps.events.models import EventCategory, EventInvite, EventPromoCode, Event
 
 
 class InviteInputSerializer(serializers.Serializer):
-    email = serializers.EmailField(required=False, allow_blank=True, write_only=True)
+    email = serializers.EmailField(required=False, allow_blank=True, write_only=True, max_length=254)
     max_uses = serializers.IntegerField(min_value=1, default=1, required=False)
     expires_at = serializers.DateTimeField(allow_null=True, required=False)
 

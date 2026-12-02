@@ -46,9 +46,9 @@ class MyStageReviewSubmitView(ReviewerView):
     @extend_schema(tags=TAGS, request=StageReviewInput, responses={200: ReviewerAssignmentSerializer, **ERRORS},
                    summary="Submit my scores for one assignment, or recuse")
     def post(self, request, pk, stage_id, assignment_id):
-        self.stage(pk, stage_id)
+        admission_stage_review.authorize_panel(request.user, self.stage(pk, stage_id))  # before the body (733, 1204)
         data = StageReviewInput(data=request.data)
         data.is_valid(raise_exception=True)
         row = admission_stage_review.submit(actor=request.user, stage_id=stage_id, assignment_id=assignment_id,
                                             data=data.validated_data)
-        return Response(admission_stage_review.project_assignment(row))
+        return Response(admission_stage_review.project_for(request.user, row))  # answers are private reads

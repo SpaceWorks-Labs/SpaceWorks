@@ -26,6 +26,25 @@ FEATURE_SOURCES = {
 }
 
 
+def attendance_admission(event, *, actor, source, lease=None, session_id=None, station_version=None, source_revalidate=None):
+    """A sync retains its verified lease and live addressed source at both boundaries."""
+    if source in FEATURE_SOURCES and lease is not None:
+        from .badge_prints import offline_receipt_admission
+        offline_receipt_admission(event, actor=actor, lease=lease, source=source,
+                                  session_id=session_id, station_version=station_version)
+    elif actor is not None:
+        from .event_authority import require
+        from .services_preflight import fresh_actor
+        require(fresh_actor(actor), event, "check_in")
+    if source_revalidate is not None:
+        source_revalidate(event)
+    if source == EventCheckInEvent.Source.VENUE_STATION:
+        from apps.transaction_guards import in_domain_transaction
+        credential = credential_for_event(event, lock=in_domain_transaction(), enabled=True)
+        if credential is None or credential.version != station_version:
+            raise PermissionDenied(gettext("Invalid station session."))
+
+
 def _boundary():
     from apps.events import services
 
@@ -50,17 +69,19 @@ def mark_attended_with_event(
     attended_at=None,
     session_id=None,
     station_version=None,
+    lease=None,
+    source_revalidate=None,
 ):
     services = _boundary()
     event = services._locked_event(registration.event_id)
     locked = _lock_registration(event, registration.pk)
     return mark_attended_locked(event, locked, actor=actor, source=source,
         operation_id=operation_id, attended_at=attended_at, session_id=session_id,
-        station_version=station_version)
+        station_version=station_version, lease=lease, source_revalidate=source_revalidate)
 
 
 def mark_attended_locked(event, locked, *, actor, source=EventCheckInEvent.Source.ONLINE,
-                         operation_id=None, attended_at=None, session_id=None, station_version=None):
+                         operation_id=None, attended_at=None, session_id=None, station_version=None, lease=None, source_revalidate=None):
     """Sole attendance writer, reusing scanner-owned locked/prepared registration."""
     from .programme_locks import current_locks, assert_lock_context
     context = current_locks(event.pk)
@@ -68,6 +89,8 @@ def mark_attended_locked(event, locked, *, actor, source=EventCheckInEvent.Sourc
     if locked.event_id != event.pk or locked.member_id and locked.member_id not in context.account_ids:
         raise EventInvalidTransition("Registration scope changed.")
     services = _boundary()
+    attendance_admission(event, actor=actor, source=source, lease=lease,
+                         session_id=session_id, station_version=station_version, source_revalidate=source_revalidate)
     if actor is not None:
         from .event_authority import require
         require(actor, event, "check_in")

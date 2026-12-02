@@ -2,6 +2,7 @@
 from django.utils.translation import gettext
 from rest_framework import serializers
 from .admission_inputs import CommandInput, LiteralBoolean
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class ConfigInput(CommandInput):
@@ -9,7 +10,7 @@ class ConfigInput(CommandInput):
     review_mode = serializers.ChoiceField(choices=["auto", "rolling", "batch"], required=False)
     application_opens_at = serializers.DateTimeField(allow_null=True, required=False)
     application_closes_at = serializers.DateTimeField(allow_null=True, required=False)
-    application_form = serializers.JSONField(required=False)
+    application_form = serializers.JSONField(required=False, validators=[MaxItemsValidator(50)])
     team_mode = serializers.ChoiceField(choices=["solo", "individual_then_team", "team_together"], required=False)
     finder_enabled = LiteralBoolean(required=False)
     team_min = serializers.IntegerField(min_value=1, max_value=100, required=False)
@@ -18,7 +19,7 @@ class ConfigInput(CommandInput):
     team_eligibility = serializers.ChoiceField(choices=["offered", "confirmed"], required=False)
     review_count = serializers.IntegerField(min_value=1, max_value=20, required=False)
     blind_review = LiteralBoolean(required=False)
-    review_rubric = serializers.DictField(required=False)
+    review_rubric = serializers.DictField(required=False, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
     review_round_closed = LiteralBoolean(required=False)
     rsvp_days = serializers.IntegerField(min_value=1, max_value=30, required=False)
     offer_capacity = serializers.IntegerField(min_value=0, allow_null=True, required=False)
@@ -31,7 +32,7 @@ class ConfigInput(CommandInput):
     upload_policy_version = serializers.IntegerField(min_value=1, required=False)
     storage_budget_bytes = serializers.IntegerField(min_value=1, allow_null=True, required=False)
     coc_body = serializers.CharField(max_length=50000, required=False)
-    optional_mlh_schema = serializers.DictField(required=False)
+    optional_mlh_schema = serializers.DictField(required=False, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
 
 
 def validate_rubric(rubric):

@@ -115,7 +115,7 @@ def _attach_artwork(event, artwork_id, metadata, actor):
     return row
 
 
-def preview_context(event, *, actor, parameters, artwork_id=None, certificate_kind="", sample_name=""):
+def preview_context(event, *, actor, parameters, artwork_id=None, certificate_kind="", sample_name="", recipient=None):
     from types import SimpleNamespace
     from apps.events.certificate_templates import issuance_layout
     from .certificates.merge import sample_merge
@@ -128,7 +128,10 @@ def preview_context(event, *, actor, parameters, artwork_id=None, certificate_ki
     snapshot["merge"] = sample_merge(certificate_kind or "attendance")
     preview_signatures(event, snapshot)
     audit.record(actor, "event.certificate_template_previewed", makerspace=event.makerspace,
-                 target=event, meta={"revision_id": None, "certificate_kind": certificate_kind})
+                 target=event, meta={"revision_id": None, "certificate_kind": certificate_kind, "recipient": bool(recipient)})
+    if recipient:  # the draft drawn for one planned recipient: same authority and eligibility as the sample render
+        from .certificates.issue_plan import sample_context
+        return sample_context(event, actor=actor, subject=dict(recipient), layout=snapshot)
     return SimpleNamespace(layout_snapshot=snapshot, recipient_name=sample_name or "Sample attendee",
                            kind=certificate_kind or "attendance", award_id=None,
                            event_title=event.title, issuer_name=event.makerspace.name,

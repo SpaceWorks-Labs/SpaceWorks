@@ -92,8 +92,8 @@ def apply(*, actor, event_id, stage_id, values):
     digest = canonical_digest({"apply": stage_id, **{k: str(v) for k, v in values.items()}})
     with port.locked(actor=actor, event_id=event_id, team_id=None, action="stage_shortlist") as ctx:
         replay = port.receipt(event_id=event_id, actor_id=actor.pk, operation_id=str(values["operation_id"]), digest=digest)
-        if replay is not None:
-            return replay
+        if replay is not None:  # References only are stored; rebuild the answer from the live shortlist.
+            return projection(ctx.event, _stage(ctx.event, stage_id))
         stage = _stage(ctx.event, stage_id, lock=True)
         if StageShortlistAnnouncement.objects.filter(shortlist__stage=stage).exists():
             raise SubmissionError("shortlist_published", 409)
@@ -124,8 +124,8 @@ def publish(*, actor, event_id, stage_id, values):
     with port.locked(actor=actor, event_id=event_id, team_id=None, action="stage_shortlist") as ctx:
         event_authority.require(actor, ctx.event, None)  # Publishing is the full event manager's, like finalists.
         replay = port.receipt(event_id=event_id, actor_id=actor.pk, operation_id=str(values["operation_id"]), digest=digest)
-        if replay is not None:
-            return replay
+        if replay is not None:  # References only are stored; rebuild the answer from the live shortlist.
+            return projection(ctx.event, _stage(ctx.event, stage_id))
         stage = _stage(ctx.event, stage_id, lock=True)
         current = stage.shortlists.order_by("-pk").first()
         if current is None or current.pk != values["shortlist_id"]:

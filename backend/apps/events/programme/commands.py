@@ -56,8 +56,8 @@ def receipt_model():
 
 
 def execute_command(*, event, actor, command, payload, expected_version, operation_id,
-                    execute, permission=None, version_getter=None, authorize=None,
-                    account_ids=(), tenant_ids=()):
+                    execute, permission=None, version_getter=None, authorize=None, authorize_locked=None,
+                    account_ids=(), tenant_ids=(), capability_command="programme.commands.execute_command", capability_context=None):
     """Callback performs domain mutation/audit and returns a non-PII receipt.
 
     Receipt lookup precedes CAS but follows fresh authority checks. A retry cannot
@@ -65,11 +65,21 @@ def execute_command(*, event, actor, command, payload, expected_version, operati
     Domain callbacks must not perform storage/provider/network I/O under locks.
     """
     event_authority.require(actor, event, permission)
+    if authorize is not None:
+        authorize(event, actor)
     from apps.events.services_write_boundary import write_boundary
-    with write_boundary(event, actor=actor, account_ids=account_ids, tenant_ids=tenant_ids):
+    def revalidate(fresh):
+        from apps.events.services_preflight import fresh_actor
+        live = fresh_actor(actor)
+        event_authority.require(live, fresh, permission)
+        if authorize is not None:
+            authorize(fresh, live)
+
+    with write_boundary(event, actor=actor, account_ids=account_ids, tenant_ids=tenant_ids,
+                        command=capability_command, capability_context=capability_context, revalidate=revalidate):
         return _execute_fenced(event=event, actor=actor, command=command, payload=payload,
             expected_version=expected_version, operation_id=operation_id, execute=execute,
-            permission=permission, version_getter=version_getter, authorize=authorize)
+            permission=permission, version_getter=version_getter, authorize=authorize_locked or authorize)
 
 
 def _execute_fenced(*, event, actor, command, payload, expected_version, operation_id,

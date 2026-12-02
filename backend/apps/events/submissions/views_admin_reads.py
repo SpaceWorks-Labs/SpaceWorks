@@ -2,7 +2,8 @@
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
-from apps.events.hackathons.api_base import AdminView, paginated
+from apps.events import event_authority
+from apps.events.hackathons.api_base import AdminView, paginated, require_hackathon
 from apps.events.submissions.ports import boundary
 from apps.events.submissions.models_projects import HackathonSubmission
 from apps.events.submissions.views_projects import ERRORS
@@ -60,6 +61,8 @@ class OrganizerProjectListView(AdminView):
 
     @extend_schema(tags=["Event submissions"], responses={200: OrganizerProjectPageSerializer, **ERRORS})
     def get(self, request, pk):
+        event = event_authority.get_event(request.user, pk, self.permission)
+        require_hackathon(event)
         with boundary().locked(actor=request.user, event_id=pk, team_id=None, action="admin_read"):
             rows = HackathonSubmission.objects.filter(event_id=pk).select_related("team").order_by("pk")
             return paginated(request, rows, project)
@@ -71,6 +74,8 @@ class OrganizerProjectDetailView(AdminView):
     @extend_schema(tags=["Event submissions"], responses={200: OrganizerProjectSerializer, **ERRORS})
     def get(self, request, pk, submission_id):
         from rest_framework.response import Response
+        event = event_authority.get_event(request.user, pk, self.permission)
+        require_hackathon(event)
         with boundary().locked(actor=request.user, event_id=pk, team_id=None, action="admin_read"):
             return Response(project(get_object_or_404(HackathonSubmission.objects.select_related("team"),
                 event_id=pk, pk=submission_id)))

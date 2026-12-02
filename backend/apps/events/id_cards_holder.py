@@ -82,7 +82,8 @@ def snapshot(card):
             "event": event.title, "plan": card.get_role_display(), "role": card.get_role_display(),
             "team": team, "track": track, "space": (space.branding_config or {}).get("display_name") or space.name,
             "organisation": organisers[0].organization.name if organisers else "",
-            "valid_until": fmt_date(card.valid_until), "issued_on": fmt_date(card.issued_at),
+            "valid_until": fmt_date(card.valid_until, makerspace=space),
+            "issued_on": fmt_date(card.issued_at, makerspace=space),
             "verify_url": tokens.short_url(live.token) if live else ""}
 
 

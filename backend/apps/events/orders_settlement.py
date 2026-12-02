@@ -28,9 +28,10 @@ logger = logging.getLogger(__name__)
 SETTLED = ("paid_online", "paid_offline", "waived")
 
 
-def order_payment(order):
+def order_payment(order, *, locked=False):
     from apps.payments.models import Payment
-    return Payment.objects.filter(makerspace_id=order.makerspace_id, subject_type=Payment.SubjectType.EVENT_ORDER,
+    rows = Payment.objects.select_for_update() if locked else Payment.objects
+    return rows.filter(makerspace_id=order.makerspace_id, subject_type=Payment.SubjectType.EVENT_ORDER,
                                   subject_id=order.pk).first()
 
 
@@ -44,7 +45,7 @@ def settle_paid_order(order_id):
     return _settle_event(order.event, actor=order.buyer, order_id=order.pk)
 
 
-@event_write
+@event_write(paid_settlement=True)
 def _settle_event(event, *, actor, order_id):
     order = EventOrder.objects.select_for_update().filter(pk=order_id, event=event).first()
     return settle_locked(order, actor=actor) if order is not None else None
@@ -79,7 +80,7 @@ def settle_locked(order, *, actor):
     order = EventOrder.objects.select_for_update().get(pk=order.pk)
     if order.status != EventOrder.Status.PENDING:
         return order
-    payment = order_payment(order)
+    payment = order_payment(order, locked=True)
     if order.total > 0 and (payment is None or payment.status not in SETTLED):
         return order
     hold, live = _hold_live(order)

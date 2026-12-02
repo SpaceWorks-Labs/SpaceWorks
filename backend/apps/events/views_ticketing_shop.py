@@ -53,6 +53,7 @@ class ShopAddonSerializer(serializers.Serializer):
     description = serializers.CharField(allow_blank=True)
     kind = serializers.CharField()
     amount = MoneyField(max_digits=13, decimal_places=3)
+    currency = serializers.CharField()
     per_order_limit = serializers.IntegerField()
     sold_out = serializers.BooleanField()
     variants = ShopVariantSerializer(many=True)
@@ -97,12 +98,14 @@ def _addons(event):
     from .addons import remaining
     if not feature_enabled(event.makerspace, "events.addons"):
         return []
+    from apps.payments.pricing.rates import RateCard
+    currency = RateCard(event.makerspace, "events").currency
     rows = []
     for addon in event.addons.filter(is_active=True).prefetch_related("variants").order_by("pk"):
         variants = [{"id": v.pk, "label": v.label, "sold_out": remaining(addon, v) == 0}
                     for v in addon.variants.all() if v.is_active]
         rows.append({"id": addon.pk, "name": addon.name, "description": addon.description, "kind": addon.kind,
-                     "amount": addon.amount, "per_order_limit": addon.per_order_limit,
+                     "amount": addon.amount, "currency": currency, "per_order_limit": addon.per_order_limit,
                      "sold_out": all(v["sold_out"] for v in variants) if variants else remaining(addon) == 0,
                      "variants": variants})
     return rows

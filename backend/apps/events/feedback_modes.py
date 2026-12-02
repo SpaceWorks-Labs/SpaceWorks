@@ -49,6 +49,32 @@ def record_anonymous_change(actor, event, survey, was_anonymous):
                      meta={})
 
 
+def submit_member_feedback_admitted(event, *, actor, answers, registration=None):
+    """Identified feedback without a certificate (both switches off), admitted before it writes.
+
+    The answers are tenant-encrypted private events data, so the write is admitted by the events write boundary
+    first, exactly like the anonymous path (decisions 583, 1169); the survey rules re-run under the locks below.
+    """
+    from apps.events.exceptions import FeedbackIneligible
+    from apps.events.models import EventRegistration
+    from .services_write_boundary import write_boundary
+    rows = EventRegistration.objects.filter(event=event, member=actor, status=EventRegistration.Status.ATTENDED)
+    if registration is not None:
+        rows = rows.filter(pk=registration.pk)
+    subject = rows.first()
+    if subject is None:
+        raise FeedbackIneligible()
+    tenants = tuple(v for v in (subject.registered_via_makerspace_id, subject.payment_via_makerspace_id) if v)
+
+    def revalidate(fresh):
+        if not EventRegistration.objects.filter(pk=subject.pk, event=fresh, member=actor,
+                                                status=EventRegistration.Status.ATTENDED).exists():
+            raise FeedbackIneligible()
+    with write_boundary(event, actor=actor, tenant_ids=tenants, revalidate=revalidate,
+                        command="services_feedback.submit_identified_feedback"):
+        return submit_member_feedback(event, actor=actor, answers=answers, registration=registration)
+
+
 @transaction.atomic
 def submit_member_feedback(event, *, actor, answers, registration=None):
     """Identified feedback without a certificate (both switches off)."""
@@ -97,7 +123,7 @@ def submit(event, survey, *, user, data, registration=None):
     if not user.is_authenticated:
         raise NotAuthenticated()
     if mode == "identified":
-        return submit_member_feedback(event, actor=user, answers=data["answers"], registration=registration)
+        return submit_member_feedback_admitted(event, actor=user, answers=data["answers"], registration=registration)
     if "email" not in data:
         raise ValidationError({"email": gettext("This field is required.")})
     return submit_identified_feedback(event, actor=user, email=data["email"], answers=data["answers"],

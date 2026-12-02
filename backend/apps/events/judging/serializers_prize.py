@@ -11,6 +11,7 @@ from apps.payments.event_payouts.serializers_responses import PayeeTemplate
 from .serializers import ClosedSerializer, CommandInput
 
 from apps.payments.money import MONEY  # noqa: E402
+from apps.core.input_bounds import MaxItemsValidator
 METHODS = ("cash", "upi", "bank_transfer", "card", "cheque", "online", "other")
 
 
@@ -30,7 +31,7 @@ class ShareRespondInput(CommandInput):
 class PrizeClaimInput(CommandInput):
     country = serializers.RegexField(r"^[A-Z]{2}$")
     method = serializers.ChoiceField(choices=("bank_transfer", "upi", "paypal", "wise", "cash", "cheque", "other"))
-    details = serializers.DictField(child=serializers.CharField(max_length=200, allow_blank=True))
+    details = serializers.DictField(child=serializers.CharField(max_length=200, allow_blank=True), validators=[MaxItemsValidator(50)])
     pan = serializers.CharField(max_length=12, allow_blank=True, required=False,
                                 help_text="Optional Indian PAN for prize tax (#181). Encrypted; only ever shown masked.")
 

@@ -1,5 +1,5 @@
 from tests.account_split.sweep_g2_helpers import staff_user
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from datetime import date, datetime, time, timedelta, timezone as dt_timezone
 from threading import Barrier
 from types import SimpleNamespace

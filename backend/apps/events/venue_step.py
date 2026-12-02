@@ -26,6 +26,9 @@ from rest_framework.exceptions import APIException
 from apps.audit.services import record
 from apps.bookings.exceptions import BookingConflict, BookingInvalidTransition
 
+from .event_permissions import VIEW
+from .runtime_admission import standing_read
+
 MODES = ("request", "book", "house", "link")
 
 
@@ -36,7 +39,7 @@ def _code(exc):
     if isinstance(exc, BookingConflict):
         return "room_unavailable"
     if isinstance(exc, BookingInvalidTransition):
-        return "room_invalid"
+        return exc.code if exc.code != "invalid_transition" else "room_invalid"
     if isinstance(exc, Http404):
         return "not_found"
     return getattr(exc, "default_code", "room_step_failed")
@@ -81,7 +84,10 @@ def _link_new(actor, maker, event, booking):
     from apps.separability.booking_decision_intent import canonical_intent
     from .models_booking_decision import EventBookingDecision
     from .services_write_boundary import write_boundary
-    with write_boundary(event, actor=actor):
+    from . import event_authority
+    from .services_preflight import fresh_actor
+    with write_boundary(event, actor=actor, command="venue_step._link_new",
+            revalidate=lambda fresh: event_authority.require(fresh_actor(actor), fresh, None)):
         EventBookingDecision.objects.create(
             makerspace=maker, event=event, booking=booking, creator=actor, operation_id=uuid4(),
             intent=canonical_intent(makerspace_id=maker.pk, event_id=event.pk, booking_id=booking.pk,
@@ -124,7 +130,9 @@ def run_room_step(actor, maker, event, room):
         if room["mode"] == "link":
             result["booking_id"] = _link_existing(actor, maker, event, room)
         else:
-            created = _booking_for(actor, maker, event, room)
+            # Booking validation reads tenant-encrypted fields before the event boundary of `_link_new`: admit that read live.
+            with standing_read(actor, event, VIEW):
+                created = _booking_for(actor, maker, event, room)
             _link_new(actor, maker, event, created)
             result["booking_id"], result["booking_status"] = created.pk, created.status
     except (APIException, BookingConflict, BookingInvalidTransition, DjangoValidationError, Http404) as exc:

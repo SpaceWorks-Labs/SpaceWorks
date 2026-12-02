@@ -22,7 +22,7 @@ def invitation_token(team_id, actor_id, operation_id):
 
 
 def invite(*, event_id, team_id, actor, data):
-    with command(event_id=event_id, actor=actor, data=data, action=f"teams.invite:{team_id}", owner=True) as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action=f"teams.invite:{team_id}", owner=True, capability_command="hackathons.team_invitations.invite") as ctx:
         team = get_object_or_404(HackathonTeam.objects.select_for_update(), event=ctx.event, pk=team_id)
         require_leader(team, actor)
         if not data.get("revoke_only"):
@@ -62,7 +62,7 @@ def invite(*, event_id, team_id, actor, data):
 
 
 def join_request(*, event_id, team_id, actor, data):
-    with command(event_id=event_id, actor=actor, data=data, action=f"teams.request:{team_id}", owner=True) as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action=f"teams.request:{team_id}", owner=True, capability_command="hackathons.team_invitations.join_request") as ctx:
         team = get_object_or_404(HackathonTeam.objects.select_for_update(), event=ctx.event, pk=team_id)
         if ctx.reference:
             return team
@@ -87,7 +87,7 @@ def join_request(*, event_id, team_id, actor, data):
 
 def decline(*, event_id, team_id, actor, data):
     """The leader says no to one join request; the requester is told and may ask another team."""
-    with command(event_id=event_id, actor=actor, data=data, action=f"teams.decline:{team_id}", owner=True) as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action=f"teams.decline:{team_id}", owner=True, capability_command="hackathons.team_invitations.decline") as ctx:
         team = get_object_or_404(HackathonTeam.objects.select_for_update(), event=ctx.event, pk=team_id)
         require_leader(team, actor)
         if ctx.reference:
@@ -106,7 +106,7 @@ def decline(*, event_id, team_id, actor, data):
 
 
 def accept(*, event_id, team_id, actor, data):
-    with command(event_id=event_id, actor=actor, data=data, action=f"teams.accept:{team_id}", owner=True) as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action=f"teams.accept:{team_id}", owner=True, capability_command="hackathons.team_invitations.accept") as ctx:
         team = get_object_or_404(HackathonTeam.objects.select_for_update(), event=ctx.event, pk=team_id)
         if ctx.reference:
             if not team.memberships.filter(member=actor, state="active").exists():

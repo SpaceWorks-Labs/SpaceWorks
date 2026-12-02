@@ -81,7 +81,7 @@ def _validate(stage):
 
 
 def create(*, event_id, actor, data):
-    with command(event_id=event_id, actor=actor, data=data, action="stage.create", permission=None) as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action="stage.create", permission=None, gate=require_feature, capability_command="hackathons.admission_stages.create") as ctx:
         require_feature(ctx.event)
         if ctx.reference:
             return get_object_or_404(AdmissionStage, pk=ctx.reference["id"], event=ctx.event)
@@ -100,7 +100,8 @@ def create(*, event_id, actor, data):
 
 
 def update(*, event_id, stage_id, actor, data):
-    with command(event_id=event_id, actor=actor, data=data, action=f"stage.update:{stage_id}", permission=None) as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action=f"stage.update:{stage_id}", permission=None,
+                 gate=require_feature, capability_command="hackathons.admission_stages.update") as ctx:
         require_feature(ctx.event)
         stage = get_object_or_404(AdmissionStage.objects.select_for_update(), pk=stage_id, event=ctx.event)
         if ctx.reference:
@@ -132,7 +133,7 @@ def set_panel(*, event_id, stage_id, actor, data):
     from apps.accounts.staff_identity import person_q
     reviewer_ids = sorted(set(data["reviewer_ids"]))
     with command(event_id=event_id, actor=actor, data=data, action=f"stage.panel:{stage_id}",
-                 permission="review_applications", account_ids=tuple(reviewer_ids)) as ctx:
+                 permission="review_applications", account_ids=tuple(reviewer_ids), gate=require_feature, capability_command="hackathons.admission_stages.set_panel") as ctx:
         require_feature(ctx.event)
         stage = get_object_or_404(AdmissionStage.objects.select_for_update(), pk=stage_id, event=ctx.event)
         if ctx.reference:

@@ -76,7 +76,7 @@ def test_hidden_old_event_cannot_be_overwritten_or_used_as_revision_oracle(monke
 
 @pytest.mark.django_db(transaction=True)
 def test_event_lock_contention_rolls_back_without_context_write():
-    from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+    from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
     from django.db import connection, transaction, close_old_connections
     space, req, product, event, api, url = setup_context()
     empty = api.get(url)

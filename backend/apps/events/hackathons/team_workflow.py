@@ -62,7 +62,7 @@ def activate_locked(ctx, team, member, application):
 
 
 def create(*, event_id, actor, data):
-    with command(event_id=event_id, actor=actor, data=data, action="teams.create", owner=True) as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action="teams.create", owner=True, capability_command="hackathons.team_workflow.create") as ctx:
         if ctx.reference:
             return get_object_or_404(HackathonTeam, pk=ctx.reference["id"], event=ctx.event)
         check_version(None, data["expected_version"])
@@ -92,7 +92,7 @@ def require_available_name(event, key, exclude=None):
 
 
 def update(*, event_id, team_id, actor, data):
-    with command(event_id=event_id, actor=actor, data=data, action=f"teams.edit:{team_id}", owner=True) as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action=f"teams.edit:{team_id}", owner=True, capability_command="hackathons.team_workflow.update") as ctx:
         team = get_object_or_404(HackathonTeam.objects.select_for_update(), event=ctx.event, pk=team_id)
         require_leader(team, actor)
         if ctx.reference:

@@ -55,16 +55,33 @@ def body(request, serializer_class):
     return value.validated_data
 
 
-def member_event(request, pk, makerspace_id):
-    from apps.accounts.claim_sessions import claim_context
+def authorized_body(request, pk, permission, serializer_class):
+    """Authorize on the event, then validate the command body: a caller without standing is refused
+    (403 with staff standing, 404 without) before any body is read (decision 1169)."""
+    staff_event(request, pk, permission)
+    return body(request, serializer_class)
+
+
+def member_event(request, pk, makerspace_id, *, action=None, stage_form_id=None):
+    from apps.accounts.claim_sessions import claim_context, carry_claim_context
+    from apps.accounts.models import User
+    from apps.accounts.native_session import is_native_session
     from apps.makerspaces.models import MakerspaceMembership
+    original = request.user
+    request.user = carry_claim_context(original, User.objects.get(pk=original.pk))
+    request.user.native_device_session = is_native_session(original)
     require_member_account(request.user)
     event = get_object_or_404(Event.objects.select_related("makerspace"), pk=pk, makerspace_id=makerspace_id)
-    require_module(event.makerspace, "events")
+    from apps.events.member_standing import require_event_standing
+    require_event_standing(request.user, event)  # no standing: the 404 an absent id gets, before any sub-object (1204)
     require_active_principal(request.user, event.makerspace)
     require(claim_context(request.user) is None, "full_session_required", status=403)
     require(not MakerspaceMembership.objects.filter(user=request.user, makerspace=event.makerspace).exclude(status="active").exists(),
             "account_restricted", status=403)
+    if action is not None:
+        from .transactions import owner_subject
+        owner_subject(event, request.user, action, stage_form_id=stage_form_id)
+    require_module(event.makerspace, "events")
     assert_write_allowed(event.makerspace_id)
     return event
 

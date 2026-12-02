@@ -20,7 +20,7 @@ from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import APIException, NotFound
-
+from django.utils.translation import gettext
 from apps.audit.services import record
 from apps.hardware_requests.loan_context_access import safe_id
 from .booking_decision_replacement import replaceable, reservation_chain
@@ -29,6 +29,8 @@ from .machine_link_access import (
     require_organizer_certification,
 )
 from .models_machine_booking_link import EventMachineBookingLink
+from . import event_permissions
+from .runtime_admission import standing_read
 from .services_write_boundary import write_boundary
 
 #: An event lists and admits at most this many workshop machine links.
@@ -41,14 +43,20 @@ class WorkshopMachineConflict(APIException):
     default_code = "workshop_machine_conflict"
 
     def __init__(self, code):
-        super().__init__({"detail": "Workshop machine link cannot be applied.", "code": code})
+        super().__init__({"detail": gettext("Workshop machine link cannot be applied."), "code": code})
 
 
 def link_machine_booking(actor, maker, event_id, *, booking_id, override_reason=""):
     """Return `(link, replayed)`. Linking the same booking to the same event again replays."""
     event = authorized_workshop_event(actor, maker, event_id)
     authorized_machine_booking(actor, maker, booking_id)
-    with write_boundary(event, actor=actor):
+    def revalidate(fresh):
+        from apps.bookings.admission import require_feature
+        authorized_workshop_event(actor, fresh.makerspace, fresh.pk)
+        selected = authorized_machine_booking(actor, fresh.makerspace, booking_id)
+        require_feature(selected.space, FEATURE)
+
+    with write_boundary(event, actor=actor, command="machine_booking_links.link_machine_booking", revalidate=revalidate):
         from apps.bookings.admission import _refuse_machine_under_repair, require_feature
         from apps.bookings.models import Booking
         from apps.bookings.services_bookings import _require_certification
@@ -99,7 +107,8 @@ def unlink_machine_booking(actor, maker, event_id, link_id):
     fact of the link are untouched; only the one-way `unlinked_at` marker is set. A second
     unlink of the same link is a replay (`False`)."""
     event = authorized_workshop_event(actor, maker, event_id)
-    with write_boundary(event, actor=actor):
+    with write_boundary(event, actor=actor, command="machine_booking_links.unlink_machine_booking",
+            revalidate=lambda fresh: authorized_workshop_event(actor, fresh.makerspace, fresh.pk)):
         link = EventMachineBookingLink.objects.select_for_update(of=("self",)).filter(
             makerspace_id=maker.pk, event_id=event.pk, pk=safe_id(link_id)).first()
         if link is None:
@@ -145,9 +154,12 @@ def replace_machine_link(actor, maker, event_id, link_id, *, expected_booking_id
     require_organizer_certification(event, space, actor, override_reason)
     membership = get_object_or_404(_members(actor, space), user_id=member_id)
     require_active_member(membership.user, maker)
-    replacement = replace_booking(current, space=space, member=membership.user, starts_at=starts_at,
-                                  ends_at=ends_at, actor=actor, price_confirmation=price_confirmation,
-                                  note=note, certification_override_reason=override_reason)
+    # The booking's own validation reads tenant-encrypted fields before any event boundary of its own exists; hold the
+    # same live read admission the authority check above established (never wider than the event's tenant).
+    with standing_read(actor, event, event_permissions.VIEW):
+        replacement = replace_booking(current, space=space, member=membership.user, starts_at=starts_at,
+                                      ends_at=ends_at, actor=actor, price_confirmation=price_confirmation,
+                                      note=note, certification_override_reason=override_reason)
     record(actor, "event.workshop_machine_replaced", makerspace=maker, target=event,
            meta={"domain": "booking", "operation": "workshop_machine_replaced"})
     return replacement

@@ -6,6 +6,7 @@ from apps.events.certificate_artwork_storage import MAX_BYTES
 from apps.events.certificate_templates import normalize_certificate_template
 from apps.operations.printable_serializers import PrintInputSerializer, PositionedElementSerializer
 from .certificates.serializers_layout import CertificateLayerSerializer
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class CertificateParametersSerializer(PrintInputSerializer):
@@ -22,6 +23,8 @@ class CertificateParametersSerializer(PrintInputSerializer):
     "document with kind `certificate` (CARD-STUDIO-SPEC-0.12.0.md section 12).")})
 class CertificateParametersField(serializers.Field):
     """The closed v1/v2 layout, or a Studio v3 certificate document (validated by `normalize_certificate_template`)."""
+
+    default_validators = [MaxItemsValidator(50)]
 
     def to_internal_value(self, data):
         if isinstance(data, dict) and data.get("version") == 3:
@@ -50,14 +53,34 @@ class CertificateTemplateWriteSerializer(PrintInputSerializer):
         return normalize_certificate_template(value)
 
 
+class CertificatePreviewRecipientSerializer(PrintInputSerializer):
+    subject_kind = serializers.ChoiceField(choices=("registration", "role_assignment"))
+    subject_id = serializers.IntegerField(min_value=1)
+    kind = serializers.ChoiceField(choices=KIND_CHOICES[1:])
+    award_id = serializers.IntegerField(min_value=1, allow_null=True, required=False, default=None)
+    result_revision_id = serializers.IntegerField(min_value=1, allow_null=True, required=False, default=None)
+
+
 class CertificatePreviewSerializer(CertificateTemplateWriteSerializer):
     sample_name = serializers.CharField(max_length=120, required=False, allow_blank=True, default="",
                                         help_text="Sample recipient name for this preview only; never stored.")
+    recipient = CertificatePreviewRecipientSerializer(required=False, allow_null=True, default=None, help_text=(
+        "A planned recipient (from the issue plan) to draw the draft for instead of the sample; same authority as the "
+        "sample render, never stored."))
+    format = serializers.ChoiceField(choices=("pdf", "png"), required=False, default="pdf")
+    bleed_mm = serializers.FloatField(min_value=0, max_value=5, required=False, default=0,
+                                      help_text="Mirror bleed around the page, 0 to 5 mm (print-ready export).")
+    crop_marks = serializers.BooleanField(required=False, default=False, help_text="Crop marks in a 7 mm slug (PDF only).")
 
 
 class CertificateTemplateCommandSerializer(CertificateTemplateWriteSerializer):
     operation_id = serializers.UUIDField()
     expected_version = serializers.IntegerField(min_value=0)
+
+
+class CertificateRevisionRefSerializer(serializers.Serializer):
+    id = serializers.IntegerField()
+    created_at = serializers.DateTimeField()
 
 
 class CertificateTemplateRevisionSerializer(serializers.Serializer):
@@ -70,6 +93,8 @@ class CertificateTemplateRevisionSerializer(serializers.Serializer):
     uses_default = serializers.BooleanField(required=False, help_text="True when this kind has no design of its own.")
     own_designs = serializers.ListField(child=serializers.CharField(), required=False,
                                         help_text="Certificate kinds that have a design of their own.")
+    revisions = CertificateRevisionRefSerializer(many=True, required=False, help_text=(
+        "The last 20 saved revisions of this kind (newest first), for the studio's version history."))
 
 
 class CertificateTemplateCommandResultSerializer(CertificateTemplateRevisionSerializer):

@@ -101,7 +101,7 @@ def assign(*, actor, event_id, payload, proposed=False):
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
         action="mentor.propose" if proposed else "mentor.assign", feature="events.mentoring", permission="manage_team", mutate=mutate,
-        account_ids=mentors, authority_ids=mentors, status=201)
+        account_ids=mentors, authority_ids=mentors, status=201, capability_command="mentoring.assignment_workflow.assign")
 
 
 def transition(*, actor, event_id, assignment_id, payload, action):
@@ -127,7 +127,7 @@ def transition(*, actor, event_id, assignment_id, payload, action):
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
         action=f"mentor.assignment.{action}", feature="events.mentoring", permission="manage_team", mutate=mutate,
-        account_ids=(initial.mentor_assignment.member_id,), authority_ids=(initial.mentor_assignment.member_id,))
+        account_ids=(initial.mentor_assignment.member_id,), authority_ids=(initial.mentor_assignment.member_id,), capability_command="mentoring.assignment_workflow.transition")
 
 
 def end_role_locked(*, assignment, actor, event):

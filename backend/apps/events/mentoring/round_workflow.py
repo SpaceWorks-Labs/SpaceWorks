@@ -40,7 +40,7 @@ def transition(*, actor, event_id, round_id, payload, action):
         return commands.changed(row, state="closed" if action == "close" else "skipped")
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
-        action=f"round.{action}", feature="events.mentor_rounds", permission="manage_team", mutate=mutate)
+        action=f"round.{action}", feature="events.mentor_rounds", permission="manage_team", mutate=mutate, capability_command="mentoring.round_workflow.transition")
 
 
 def visit(*, actor, event_id, round_id, team_id, payload, action):
@@ -120,4 +120,4 @@ def visit(*, actor, event_id, round_id, team_id, payload, action):
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
         action=f"round.visit.{action}", feature="events.mentor_rounds", permission="mentor_queue",
-        authorize=authorize, mutate=mutate, status=201 if action == "submit" else 200)
+        authorize=authorize, mutate=mutate, status=201 if action == "submit" else 200, capability_command="mentoring.round_workflow.visit")

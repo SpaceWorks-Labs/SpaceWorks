@@ -20,8 +20,8 @@ from apps.makerspaces.models import MakerspaceWaiver
 
 class EventCollaboratorReplaceSerializer(serializers.Serializer):
     slugs = serializers.ListField(
-        child=serializers.SlugField(),
-        allow_empty=True,
+        child=serializers.SlugField(max_length=50),
+        allow_empty=True, max_length=100,
     )
 
 

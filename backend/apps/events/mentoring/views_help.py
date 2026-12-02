@@ -12,10 +12,27 @@ from .serializers import (HelpCreateSerializer, HelpSerializer, CommentInputSeri
                           ResolveInputSerializer, ReopenInputSerializer, AssignHelpSerializer)
 
 
+def collection_standing(event, actor):
+    """Private collections prove metadata standing before ProgrammeView's gates."""
+    from apps.events import organizer_authority, series_authority
+    from apps.events.models import EventRegistration
+    from .views_member_topics import _participant
+    if event.is_public:
+        return
+    if (EventRegistration.objects.filter(event=event, member=actor,
+            status__in=("registered", "attended")).exists()
+            or ports().teams.own_ids(actor_id=actor.pk, event_id=event.pk)
+            or organizer_authority.can_manage_event(actor, event)
+            or event.series_id and series_authority.can_manage_series(actor, event.series)):
+        return
+    _participant(event, actor)
+
+
 class HelpCollectionView(ProgrammeView):
     @extend_schema(responses={200: page_schema("MemberHelpPage", HelpSerializer), **ERRORS})
     def get(self, request, pk, makerspace_id=None):
-        event = self.event(request, pk, makerspace_id)
+        event = self.event(request, pk, makerspace_id,
+            standing=lambda event: collection_standing(event, request.user))
         rows = EventHelpRequest.objects.filter(event=event, practice_run_id__isnull=True).select_related("type").order_by("-priority", "created_at", "pk")
         if not self.admin:
             ids = ports().teams.own_ids(actor_id=request.user.pk, event_id=pk)
@@ -32,9 +49,23 @@ class HelpCollectionView(ProgrammeView):
 
     @extend_schema(request=HelpCreateSerializer, responses={201: HelpSerializer, **ERRORS})
     def post(self, request, pk, makerspace_id=None):
-        event = self.event(request, pk, makerspace_id)
+        # Staff authority and live switches precede even malformed input (517).
+        # Members need the parsed team id to prove standing before the switches.
+        event = self.event(request, pk) if self.admin else None
+        if not self.admin:
+            self.gate(request, pk, makerspace_id)  # no standing: 404 before the body (1204)
+        payload = self.input(request, HelpCreateSerializer)
+        def standing(event):
+            team_id = payload.get("team_id")
+            if team_id is not None:
+                ports().teams.require_member(actor_id=request.user.pk, event_id=event.pk, team_id=team_id)
+            else:
+                from .help_workflow import attendee_standing
+                attendee_standing(request.user, event)
+        if event is None:
+            event = self.event(request, pk, makerspace_id, standing=standing)
         result = help_workflow.create(actor=request.user, event_id=pk,
-            payload=self.input(request, HelpCreateSerializer), mentor_origin=self.admin)
+            payload=payload, mentor_origin=self.admin)
         return Response(projections.help_request(result.row, actor=request.user, event=event,
             member=not self.admin), status=result.status)
 
@@ -44,9 +75,36 @@ class AdminHelpCollectionView(HelpCollectionView):
     permission_classes = [IsActiveStaff]
 
 
+def _asker_standing(actor, event, help_id):
+    row = get_object_or_404(EventHelpRequest, pk=help_id, event=event)
+    if row.team_id is None:
+        get_object_or_404(EventHelpRequest, pk=row.pk, raised_by=actor)
+    else:
+        ports().teams.require_member(actor_id=actor.pk, event_id=event.pk, team_id=row.team_id)
+    return row
+
+
+def help_read(*, actor, event, help_id, project):
+    """Decision 591(g): the asker's help request and comments (private text) are projected
+    inside their own fresh read admission - the asker's or team member's live standing, the
+    mentoring switch - never a command's revoked grant. Staff reads keep their authority."""
+    from apps.events.services_write_boundary import read_boundary
+
+    def standing(fresh):
+        help_workflow._detail_access(actor, fresh, _asker_standing(actor, fresh, help_id), member_surface=True)
+    with read_boundary(event, actor=actor, command="mentoring.views_help.help_read", revalidate=standing,
+                       context={"read_subject": ("help_request", help_id, actor.pk)}):
+        return project()
+
+
 class HelpDetailView(ProgrammeView):
+    def read(self, request, event, help_id, project):
+        return project() if self.admin else help_read(actor=request.user, event=event, help_id=help_id, project=project)
+
     def target(self, request, pk, help_id, makerspace_id=None):
-        event = self.event(request, pk, makerspace_id)
+        def standing(event):
+            _asker_standing(request.user, event, help_id)
+        event = self.event(request, pk, makerspace_id, standing=standing)
         row = get_object_or_404(EventHelpRequest, pk=help_id, event=event)
         help_workflow._detail_access(request.user, event, row, member_surface=not self.admin)
         return event, row
@@ -54,8 +112,8 @@ class HelpDetailView(ProgrammeView):
     @extend_schema(responses={200: HelpSerializer, **ERRORS})
     def get(self, request, pk, help_id, makerspace_id=None):
         event, row = self.target(request, pk, help_id, makerspace_id)
-        return Response(projections.help_request(row, actor=request.user, event=event,
-            detail=True, member=not self.admin))
+        return Response(self.read(request, event, help_id, lambda: projections.help_request(
+            row, actor=request.user, event=event, detail=True, member=not self.admin)))
 
 
 class AdminHelpDetailView(HelpDetailView):
@@ -66,15 +124,16 @@ class AdminHelpDetailView(HelpDetailView):
 class HelpCommentsView(HelpDetailView):
     @extend_schema(responses={200: page_schema("HelpCommentPage", CommentSerializer), **ERRORS})
     def get(self, request, pk, help_id, makerspace_id=None):
-        _, row = self.target(request, pk, help_id, makerspace_id)
-        return paginated(request, row.comments.select_related("request").order_by("created_at", "pk"), projections.comment)
+        event, row = self.target(request, pk, help_id, makerspace_id)
+        return self.read(request, event, help_id, lambda: paginated(
+            request, row.comments.select_related("request").order_by("created_at", "pk"), projections.comment))
 
     @extend_schema(request=CommentInputSerializer, responses={201: CommentSerializer, **ERRORS})
     def post(self, request, pk, help_id, makerspace_id=None):
-        self.target(request, pk, help_id, makerspace_id)
+        event, _ = self.target(request, pk, help_id, makerspace_id)
         result = help_workflow.comment(actor=request.user, event_id=pk, help_id=help_id,
             payload=self.input(request, CommentInputSerializer), member_surface=not self.admin)
-        return Response(projections.comment(result.row), status=result.status)
+        return Response(self.read(request, event, help_id, lambda: projections.comment(result.row)), status=result.status)
 
 
 class AdminHelpCommentsView(HelpCommentsView):
@@ -82,12 +141,13 @@ class AdminHelpCommentsView(HelpCommentsView):
     permission_classes = [IsActiveStaff]
 
 
-class HelpCommandView(ProgrammeView):
+class HelpCommandView(HelpDetailView):
+    http_method_names = ["post", "options"]
     action = "cancel"
     serializer = CommandSerializer
 
     def execute(self, request, pk, help_id, makerspace_id=None):
-        event = self.event(request, pk, makerspace_id)
+        event = self.event(request, pk) if self.admin else self.target(request, pk, help_id, makerspace_id)[0]
         result = help_workflow.command(actor=request.user, event_id=pk, help_id=help_id,
             payload=self.input(request, self.serializer), action=self.action, member_surface=not self.admin)
         data = projections.help_request(result.row, actor=request.user, event=event, member=not self.admin)

@@ -15,7 +15,7 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces import website_assets
 
 from . import event_authority
-from .event_permissions import VIEW, EDIT_DETAILS
+from .event_permissions import VIEW, EDIT_DETAILS, PUBLISH_SCHEDULE
 from .models import EventSeries
 from .models_website import EventPage
 from .serializers_website import (
@@ -79,9 +79,9 @@ class EventWebsiteView(StaffWebsiteBase):
 class EventWebsiteReleaseView(StaffWebsiteBase):
     @extend_schema(tags=["Event website"], request=WebsiteReleaseInput, responses={200: WebsiteSerializer, **ERRORS})
     def post(self, request, pk, series=False):
+        target = target_for(request, pk, series, PUBLISH_SCHEDULE)  # authorize before validating the body (1169)
         data = WebsiteReleaseInput(data=request.data)
         data.is_valid(raise_exception=True)
-        target = target_for(request, pk, series)
         set_release(target, actor=request.user, **data.validated_data)
         return Response(payload(request, target))
 
@@ -89,9 +89,10 @@ class EventWebsiteReleaseView(StaffWebsiteBase):
 class EventWebsiteDelayView(StaffWebsiteBase):
     @extend_schema(tags=["Event website"], request=WebsiteDelayInput, responses={200: WebsiteSerializer, **ERRORS})
     def post(self, request, pk, slug, series=False):
+        target = target_for(request, pk, series, PUBLISH_SCHEDULE)  # authorize before validating the body (1169)
         data = WebsiteDelayInput(data=request.data)
         data.is_valid(raise_exception=True)
-        target = set_delay(target_for(request, pk, series), slug, actor=request.user,
+        target = set_delay(target, slug, actor=request.user,
                            minutes=data.validated_data["delay_minutes"],
                            revision=data.validated_data.get("revision"), session_id=data.validated_data.get("session_id"))
         return Response(payload(request, target))
@@ -126,7 +127,7 @@ class EventWebsiteAssetDetailView(StaffWebsiteBase):
         asset = get_object_or_404(page.assets if page else EventPage.objects.none(), pk=asset_id)
         return image_response(asset)
 
-    @extend_schema(tags=["Event website"], responses={204: None, **ERRORS})
+    @extend_schema(request=None, tags=["Event website"], responses={204: None, **ERRORS})
     def delete(self, request, pk, asset_id, series=False):
         delete_asset(target_for(request, pk, series, EDIT_DETAILS), asset_id, actor=request.user)
         return Response(status=204)

@@ -35,8 +35,23 @@ def project(verification_id, request=None):
             "status": "valid" if valid else "revoked", "issuer": row.issuer_name, "kind": row.kind,
             "kind_title": kind_title(row.kind), "award": frozen_merge(row).get("award", ""),
             # A revoked certificate no longer vouches for anyone, so it never names its holder.
-            "recipient_name": row.recipient_name if row.holder_name_public and valid else None,
+            "recipient_name": public_holder_name(row) if row.holder_name_public and valid else None,
             "status_note": note, "serial": row.serial, "sha256": row.sha256}
+
+
+def public_holder_name(row):
+    """Decision 591(g): the holder's name is shown publicly only because they opted in; it
+    is read inside its own fresh read admission whose standing is exactly that choice on a
+    still-active certificate (and the events module), never unadmitted."""
+    from apps.events.services_write_boundary import read_boundary
+
+    def standing(fresh):
+        if not EventAttendanceCertificate.objects.filter(pk=row.pk, event=fresh, holder_name_public=True,
+                status="active").exists() or not is_servable(fresh.makerspace):
+            raise NotFound()
+    with read_boundary(row.event, actor=None, command="certificates.verification.public_holder_name",
+                       revalidate=standing):
+        return row.recipient_name
 
 
 def verified_row(verification_id, request=None):

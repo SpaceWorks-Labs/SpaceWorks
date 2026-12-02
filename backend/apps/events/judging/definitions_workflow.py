@@ -16,7 +16,7 @@ def save_definition(event_id, *, actor, kind, data, object_id=None):
     model, serializer = {"tracks": (HackathonTrack, TrackInput), "prizes": (HackathonPrize, PrizeInput),
                          "judging-rounds": (JudgingRound, RoundInput)}[kind]
     values = validated(serializer, data, partial=object_id is not None)
-    with mutation(event_id, actor) as (event, _):
+    with mutation(event_id, actor, capability_command="judging.definitions_workflow.save_definition", capability_context={'kind': kind, 'object_id': object_id, 'data': data}) as (event, _):
         def run():
             payload = {key: value for key, value in values.items() if key not in ("operation_id", "expected_version")}
             criteria = payload.pop("criteria", None) if model is JudgingRound else None
@@ -37,6 +37,7 @@ def save_definition(event_id, *, actor, kind, data, object_id=None):
                 require_pairwise(event, hide=False)
             if model is HackathonPrize:
                 _guard_prize_money(event, row, payload)
+                _guard_prize_awards(row, payload)
             for key, value in payload.items():
                 setattr(row, key, value)
             if model is JudgingRound:
@@ -74,6 +75,26 @@ def _guard_prize_money(event, row, payload):
         from .models_payouts import HackathonPrizePayout
         if HackathonPrizePayout.objects.filter(prize=row).exists():
             raise ProgrammeError("prize_locked", gettext("A payout exists for this prize, so its amount and kind are fixed."))
+
+
+def _guard_prize_awards(row, payload):
+    """FLOW-EVENTS: once a result awards this prize its slot count and track are fixed (409 prize_locked).
+
+    A published award is history. Lowering `award_count` below an awarded rank, or moving the prize to a
+    track the winning project is not in, would leave the announced result contradicting its own prize.
+    """
+    if not row.pk:
+        return
+    from django.db.models import Max
+    from .errors import ProgrammeError
+    from .models_results import EventAward
+    awards = EventAward.objects.filter(prize=row)
+    if not awards.exists():
+        return
+    lowered = "award_count" in payload and payload["award_count"] < (awards.aggregate(top=Max("rank"))["top"] or 0)
+    moved = "track_id" in payload and payload["track_id"] != row.track_id
+    if lowered or moved:
+        raise ProgrammeError("prize_locked", gettext("A result already awards this prize, so its award slots and track are fixed."))
 
 
 def _validate_round(row, criteria, options):

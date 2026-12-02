@@ -1,6 +1,6 @@
 """L6 G28: two buyers racing for the last seats in two sessions never oversell."""
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Barrier
 
 import pytest

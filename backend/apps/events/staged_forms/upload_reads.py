@@ -1,6 +1,5 @@
 """Selected-revision disclosure and private byte reads reauthorize every chunk."""
 from datetime import timedelta
-import json
 from django.utils import timezone
 from django.http import HttpResponse, StreamingHttpResponse
 from apps.accounts import rbac
@@ -10,12 +9,17 @@ from apps.forms_schema.sensitive_policy import permitted_questions
 from apps.makerspaces.private_upload_transport import ObjectLocator, resolve_range, stream_private, PrivateTransportError
 from apps.payments.event_payouts.errors import require
 from .upload_models import StageFormAsset
-from .response_models import StageFormResponse
 from .http import member_event
 
 
 def reference_matches(asset, reference):
     return reference == {"asset_id": asset.pk, "generation": asset.generation, "sha256": asset.sha256}
+
+
+def inaccessible_file(finance, organizer):
+    require(finance, "finance_required", status=403)
+    require(organizer, "permission_denied", status=403)
+    require(False, "not_found", status=404)
 
 
 def project_references(*, response, selected, question, references, owner=False, finance=False):
@@ -39,7 +43,49 @@ def authorize(request, *, event_id, asset_id, makerspace_id=None, stage_form_id=
     from apps.makerspaces.guards import require_module
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     from apps.presence.guard import require_active_principal
+    if not staff:
+        member_event(request, event_id, makerspace_id,
+            action=f"stage_file.complete:{asset_id}", stage_form_id=stage_form_id)
+    else:
+        from apps.events.models import Event
+        from apps.events.services_preflight import fresh_actor
+        from apps.accounts.native_session import is_native_session
+        actor = fresh_actor(request.user)
+        actor.native_device_session = is_native_session(request.user)
+        event = event_authority.visible_events(actor, Event.objects.select_related("makerspace")).filter(pk=event_id).first()
+        require(event is not None, "not_found", status=404)
+        finance = rbac.can(actor, rbac.Action.VIEW_FINANCE, event.makerspace_id)
+        organizer = rbac.can(actor, rbac.Action.VIEW_AUDIT, event.makerspace_id) and (
+            rbac.can(actor, rbac.Action.MANAGE_EVENTS, event.makerspace_id)
+            or event_authority.can(actor, event, "manage_registrations"))
+        require(finance or organizer, "permission_denied", status=403)
+        request.user = actor
+        # A missing opaque ID has the same refusal as a file outside the caller's
+        # disclosure path. Only authorization metadata is read before this policy.
+        metadata = StageFormAsset.objects.filter(pk=asset_id, event_id=event_id).values(
+            "question_id", "form_revision__schema", "assignment__stage_form__current_revision__schema").first()
+        if metadata is None:
+            inaccessible_file(finance, organizer)
+        schema = metadata["form_revision__schema"]
+        live = metadata["assignment__stage_form__current_revision__schema"]
+        question = next((q for q in schema["questions"] if q["id"] == metadata["question_id"]), {})
+        current = next((q for q in live["questions"] if q["id"] == metadata["question_id"]), {})
+        viewer = "finance" if question.get("sensitive") or current.get("sensitive") else "organizer"
+        if viewer == "finance":
+            require(finance, "finance_required", status=403)
+        else:
+            require(organizer, "permission_denied", status=403)
+        allowed = {q["id"] for q in permitted_questions(schema, viewer=viewer, current_schema=live)}
+        if metadata["question_id"] not in allowed:
+            # A withdrawn disclosure answers like a missing ID before any module or
+            # event-authority check can reveal the switch state.
+            inaccessible_file(finance, organizer)
+        if viewer == "organizer":
+            event_authority.require(request.user, event, "manage_registrations")
+            require(rbac.can(request.user, rbac.Action.VIEW_AUDIT, event.makerspace_id), "audit_required", status=403)
     asset = StageFormAsset.objects.select_related("event__makerspace", "assignment__stage_form").get(pk=asset_id, event_id=event_id)
+    if not staff:
+        require(asset.owner_member_id == request.user.pk and asset.assignment.stage_form_id == stage_form_id, "not_found", status=404)
     require_module(asset.event.makerspace, "events")
     assert_write_allowed(asset.event.makerspace_id)
     require_active_principal(request.user, asset.event.makerspace)
@@ -51,26 +97,11 @@ def authorize(request, *, event_id, asset_id, makerspace_id=None, stage_form_id=
             revision = int(raw)
         except (KeyError, ValueError, TypeError):
             require(False, "selected_revision_required", status=400)
-        response = StageFormResponse.objects.get(pk=asset.response_id, event_id=event_id, assignment_id=asset.assignment_id)
-        selected = response.submitted_revisions.get(revision=revision)
-        schema = selected.form_revision.schema
-        live = response.assignment.stage_form.current_revision.schema
-        question = next((q for q in schema["questions"] if q["id"] == asset.question_id), {})
-        current = next((q for q in live["questions"] if q["id"] == asset.question_id), {})
-        viewer = "finance" if question.get("sensitive") or current.get("sensitive") else "organizer"
-        if viewer == "finance":
-            require(rbac.can(request.user, rbac.Action.VIEW_FINANCE, asset.event.makerspace_id), "finance_required", status=403)
-        else:
-            event_authority.require(request.user, asset.event, "manage_registrations")
-            require(rbac.can(request.user, rbac.Action.VIEW_AUDIT, asset.event.makerspace_id), "audit_required", status=403)
-        allowed = {q["id"] for q in permitted_questions(schema, viewer=viewer, current_schema=live)}
-        snapshot = json.loads(selected.answers_snapshot)
+        from .upload_snapshot import selected_snapshot
+        selected, snapshot = selected_snapshot(actor, event, asset, revision)
         require(asset.question_id in allowed and selected.form_revision_id == asset.form_revision_id and any(
             answer["id"] == asset.question_id and answer["type"] == "file" and any(reference_matches(asset, ref)
             for ref in answer["value"]) for answer in snapshot["answers"]), "not_found", status=404)
-    else:
-        member_event(request, event_id, makerspace_id)
-        require(asset.owner_member_id == request.user.pk and asset.assignment.stage_form_id == stage_form_id, "not_found", status=404)
     require(asset.expired_at is None and (asset.expires_at is None or timezone.now() < asset.expires_at)
             and asset.state not in ("expired", "deleting", "deleted"), "stage_file_expired", status=410)
     require(asset.state in ("ready", "attached") and asset.scan_status in ("clean", "skipped"), "stage_file_unavailable")

@@ -87,7 +87,11 @@ def grant_command(event_id, *, actor, data, subject):
     runtime().require_subject_owner(actor_id=actor.pk, subject=subject)
     _asset(event_id, actor.pk, values["asset_id"])
     _sponsor(event_id, values["sponsor_id"])
-    with mutation(event_id, actor, owner=True, account_ids=(actor.pk,)) as (event, locks):
+    def gate(event):
+        runtime().require_subject_owner(actor_id=actor.pk, subject=subject)
+        _asset(event.pk, actor.pk, values["asset_id"])
+        _sponsor(event.pk, values["sponsor_id"])
+    with mutation(event_id, actor, owner=True, gate=gate, account_ids=(actor.pk,), capability_command="judging.sponsor_consent_workflow.grant_command", capability_context={'data': data}) as (event, locks):
         def run():
             prior = ParticipantSponsorResumeConsent.objects.filter(event=event, member=actor,
                 sponsor_id=values["sponsor_id"], participant_asset_id=values["asset_id"], purpose=values["purpose"]).first()
@@ -127,9 +131,10 @@ def _revoke_locked(row, actor, reason_code):
 def revoke_command(event_id, consent_id, *, actor, data):
     values = validated(CommandInput, data)
     active_member(actor)
-    if not ParticipantSponsorResumeConsent.objects.filter(pk=consent_id, event_id=event_id, member=actor).exists():
-        raise Http404
-    with mutation(event_id, actor, owner=True, account_ids=(actor.pk,)) as (event, locks):
+    def gate(event):
+        if not ParticipantSponsorResumeConsent.objects.filter(pk=consent_id, event=event, member=actor).exists():
+            raise Http404
+    with mutation(event_id, actor, owner=True, gate=gate, account_ids=(actor.pk,), capability_command="judging.sponsor_consent_workflow.revoke_command", capability_context={'data': data}) as (event, locks):
         def run():
             row = owned(ParticipantSponsorResumeConsent, event_id, consent_id, expected=values["expected_version"])
             revoke(consent_id=row.pk, actor_id=actor.pk, locks=locks)

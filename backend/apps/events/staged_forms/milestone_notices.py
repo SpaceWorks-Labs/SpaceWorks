@@ -5,7 +5,7 @@ from apps.integrations.notification_outbox import emit
 from apps.integrations.notification_sources import NotificationSource
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.servability import is_servable
-from apps.notifications.inbox import eligible_owner
+from apps.integrations.recipients_owners import eligible_owner
 from .milestone_models import EventStageMilestone
 from apps.integrations.fanout_jobs import deferred_fanout
 
@@ -13,8 +13,6 @@ from apps.integrations.fanout_jobs import deferred_fanout
 @deferred_fanout()
 def enqueue_locked(marker):
     space = marker.event.makerspace
-    if not module_enabled(space, "notifications"):
-        return None
     return emit(makerspace=space, recipient=User.objects.get(pk=marker.member_id), feature="events", stream="events",
         event="stage_form.shortlisted", audience="member", dedup_key=f"stage-shortlist:{marker.pk}:{marker.version}",
         source_kind="event.stage_milestone", source_id=str(marker.pk), revision=str(marker.version), subject=marker,

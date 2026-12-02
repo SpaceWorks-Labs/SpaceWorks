@@ -55,11 +55,12 @@ def create_for_subject_locked(event, *, subject_kind, subject_id, kind="attendan
     if signatures:
         row.layout_snapshot["signatures"] = signatures
     from .merge import issuance_merge
-    row.layout_snapshot["merge"] = issuance_merge(
-        event_id=event.pk, kind=kind, member_id=subject.member_id, subject_kind=subject_kind,
-        subject_id=subject_id, award_id=award_id, result_revision_id=result_revision_id)
     # auto_now_add is populated only at save; preflight uses the same issuance date.
     row.issued_at = timezone.now()
+    row.layout_snapshot["merge"] = issuance_merge(
+        event_id=event.pk, kind=kind, member_id=subject.member_id, subject_kind=subject_kind,
+        subject_id=subject_id, award_id=award_id, result_revision_id=result_revision_id,
+        makerspace=event.makerspace, issued_at=row.issued_at)
     row.object_key = f"event-certificates/{event.makerspace_id}/{row.serial}.pdf"
     facade.validate_certificate_layout(row)
     save_prepared(row, recipient)
@@ -76,9 +77,10 @@ def create_pending(response):
     if response.registration_id is None:
         raise EventInvalidTransition("Attendance is required before certificate creation.")
     prepared = prepare_issuance(response.registration.event_id,
-        [{"subject_kind": "registration", "subject_id": response.registration_id}])
+        [{"subject_kind": "registration", "subject_id": response.registration_id}],
+        revalidate=lambda fresh: require_response(fresh, response))
     with event_command(response.registration.event_id, account_ids=prepared.account_ids,
-                       revalidate=prepared.revalidate) as (event, _):
+                       revalidate=prepared.revalidate, command="certificates.issuance.create_pending") as (event, _):
         return create_pending_locked(event, response, prepared=prepared)
 
 
@@ -92,11 +94,13 @@ def create_pending_locked(event, response, *, prepared, actor=None):
 
 def reissue(registration, *, actor):
     from apps.events import event_authority
+    from apps.events.services_preflight import fresh_actor
+    actor = fresh_actor(actor)
     event_authority.get_event(actor, registration.event_id, None)
     prepared = prepare_issuance(registration.event_id,
-        [{"subject_kind": "registration", "subject_id": registration.pk}])
+        [{"subject_kind": "registration", "subject_id": registration.pk}], actor=actor)
     with event_command(registration.event_id, actor=actor, account_ids=prepared.account_ids,
-                       revalidate=prepared.revalidate) as (event, actor):
+                       revalidate=prepared.revalidate, command="certificates.issuance.reissue") as (event, actor):
         if registration.attendance_certificates.filter(kind="attendance").exclude(status="revoked").exists():
             raise EventInvalidTransition("A live certificate already exists.")
         # Bulk reissue does not fabricate or require a feedback response.
@@ -107,12 +111,14 @@ def reissue(registration, *, actor):
 def reissue_certificate(certificate, *, actor):
     """Legacy HTTP adapter preserves the typed subject/kind/award of the old issuance."""
     from apps.events import event_authority
+    from apps.events.services_preflight import fresh_actor
+    actor = fresh_actor(actor)
     event_authority.get_event(actor, certificate.event_id, None)
     subject_kind = "registration" if certificate.registration_id else "role_assignment"
     prepared = prepare_issuance(certificate.event_id, [{"subject_kind": subject_kind,
-        "subject_id": certificate.registration_id or certificate.role_assignment_id, "kind": certificate.kind}])
+        "subject_id": certificate.registration_id or certificate.role_assignment_id, "kind": certificate.kind}], actor=actor)
     with event_command(certificate.event_id, actor=actor, account_ids=prepared.account_ids,
-                       revalidate=prepared.revalidate) as (event, actor):
+                       revalidate=prepared.revalidate, command="certificates.issuance.reissue_certificate") as (event, actor):
         row = EventAttendanceCertificate.objects.select_for_update().get(pk=certificate.pk, event=event)
         subject_kind = "registration" if row.registration_id else "role_assignment"
         subject_id = row.registration_id or row.role_assignment_id
@@ -126,3 +132,11 @@ def reissue_certificate(certificate, *, actor):
         record(actor, "event.certificate_reissued", makerspace=event.makerspace, target=result,
             meta={"source_certificate_id": row.pk, "revision": result.revision})
         return result
+
+
+def require_response(event, response):
+    """Internal issuance is tied to a persisted feedback response and recipient."""
+    from apps.events.models_feedback import EventFeedbackResponse
+    from django.shortcuts import get_object_or_404
+    return get_object_or_404(EventFeedbackResponse, pk=response.pk,
+        registration_id=response.registration_id, registration__event=event)

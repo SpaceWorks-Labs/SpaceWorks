@@ -63,7 +63,7 @@ def submissions(actor, event, sponsor_id):
 
 
 def resume_download(actor, event, sponsor_id, asset_id, request):
-    def authorize():
+    def check():
         tracks = track_scope(actor, event, sponsor_id)
         asset = runtime().participant_asset(asset_id)
         if asset.event_id != event.pk or not any(s.event_id == event.pk and s.current and s.eligible
@@ -72,6 +72,19 @@ def resume_download(actor, event, sponsor_id, asset_id, request):
             raise Http404
         require_effective_for_asset(event_id=event.pk, member_id=asset.member_id, sponsor_id=sponsor_id,
                                     asset_id=asset_id, purpose="recruiting")
+
+    def authorize(inside=None):
+        # Also run by every streamed chunk, which holds no request grant: each check admits itself, bound to
+        # this event, before reading the sealed snapshots (R26-3; the grant ends with the check). ``inside``
+        # runs under that same admission, so the reader's own consent re-check (which reads the sealed
+        # snapshots again) is admitted too instead of running after the grant has ended.
+        from apps.encryption.events_admission import grant_scope
+        from apps.events.services_capabilities import admit_capabilities
+        with grant_scope():
+            admit_capabilities(event, "services_capabilities.authority_read", actor=actor,
+                               revalidate=lambda fresh: track_scope(actor, fresh, sponsor_id))
+            check()
+            return inside() if inside else None
     authorize()
     return runtime().stream_asset(asset_id=asset_id, snapshot_id=None, actor_id=actor.pk,
                                    purpose=ReadPurpose.SPONSOR_RESUME, request=request, reauthorize=authorize)

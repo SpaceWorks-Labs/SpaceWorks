@@ -30,8 +30,8 @@ def _studio_document(value):
     from apps.card_designs.layout import normalize_document
     if value.get("kind") != "certificate":
         raise ValidationError({"parameters": gettext("A version 3 certificate design has kind certificate.")})
-    if value.get("back_enabled"):
-        raise ValidationError({"parameters": gettext("A certificate is a single page.")})
+    from apps.card_designs.layout_certificate import require_front_only
+    require_front_only(value)
     imaged = any((value.get(side) or {}).get("background", {}).get("kind") == "image" for side in ("front", "back"))
     return normalize_document(value, check_contrast=not imaged)
 

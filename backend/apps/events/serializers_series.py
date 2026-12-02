@@ -24,9 +24,9 @@ class EventSeriesWriteSerializer(serializers.Serializer):
         return super().to_internal_value(data)
 
     registration_audience = serializers.ChoiceField(choices=("members", "accounts", "invite", "participating_organizations"), required=False)
-    ticket_types = TicketInputSerializer(many=True, required=False, write_only=True)
+    ticket_types = TicketInputSerializer(many=True, required=False, write_only=True, max_length=100)
     title = serializers.CharField(max_length=200)
-    description = serializers.CharField(allow_blank=True, default="", required=False)
+    description = serializers.CharField(allow_blank=True, default="", required=False, max_length=20000)
     location = serializers.CharField(allow_blank=True, default="", max_length=255, required=False)
     venue_address = serializers.CharField(allow_blank=True, max_length=ADDRESS_MAX, required=False)
     venue_map_url = serializers.CharField(allow_blank=True, max_length=500, required=False,

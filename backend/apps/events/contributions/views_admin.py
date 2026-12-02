@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from .api_common import AdminView, paginated, page_schema
 from .models_roles import EventRoleAssignment, EventRolePosting
 from .models_shifts import EventShift, EventShiftSignup
-from . import projections, management_workflow, role_workflow, shift_workflow, attendance_workflow
+from . import projections, management_workflow, role_queue, role_workflow, shift_workflow, attendance_workflow
 from .serializers import (RoleSerializer, AdminPostingSerializer, ShiftSerializer, SignupSerializer, AdminShiftSerializer,
                           CommandSerializer, HoursAdjustSerializer, ERRORS)
 from .serializers_management import (AdminRoleSerializer, PostingWriteSerializer, ShiftWriteSerializer,
@@ -15,10 +15,13 @@ class RolesView(AdminView):
     permission = "manage_team"
     feature = None
 
-    @extend_schema(responses={200: page_schema("AdminEventRolesPage", RoleSerializer), **ERRORS})
+    @extend_schema(parameters=role_queue.PARAMETERS, responses={200: role_queue.page_schema(RoleSerializer), **ERRORS})
     def get(self, request, pk):
         self.event(request, pk)
-        return paginated(request, EventRoleAssignment.objects.filter(event_id=pk).order_by("pk"), projections.role)
+        rows, counts = role_queue.filtered(request, EventRoleAssignment.objects.filter(event_id=pk).select_related("member").order_by("pk"))
+        response = paginated(request, rows, role_queue.staff_role)
+        response.data["state_counts"] = counts
+        return response
 
     @extend_schema(request=AdminRoleSerializer, responses={201: RoleSerializer, **ERRORS})
     def post(self, request, pk):

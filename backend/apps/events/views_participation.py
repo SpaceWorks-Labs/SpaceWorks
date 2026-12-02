@@ -43,7 +43,9 @@ class ParticipationSettingsView(ProgrammeView):
         event = event_authority.get_event(request.user, pk, None)
         data = ParticipationSettingsSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        with write_boundary(event, actor=request.user):
+        from .services_preflight import fresh_actor
+        with write_boundary(event, actor=request.user, command="views_participation.patch",
+                revalidate=lambda fresh: event_authority.require(fresh_actor(request.user), fresh, None)):
             event_authority.require(request.user, Event.objects.get(pk=pk), None)
             row, _ = EventParticipationSettings.objects.select_for_update().get_or_create(
                 event=event, defaults={"makerspace": event.makerspace})
@@ -99,7 +101,18 @@ class AttendanceMemberView(ProgrammeView):
         attendance_confirmation.require_feature(reply.event)
         return reply
 
-    def project(self, reply):
+    def project(self, reply, *, actor):
+        from .services_write_boundary import read_boundary
+        from .services_preflight import fresh_actor
+
+        def standing(fresh):
+            live = fresh_actor(actor)
+            get_object_or_404(EventAttendanceReply, pk=reply.pk, event=fresh, registration__member=live)
+        with read_boundary(reply.event, actor=actor, command="views_participation.AttendanceMemberView.project",
+                           revalidate=standing, context={"owner_member_id": actor.pk}):
+            return self.project_admitted(reply)
+
+    def project_admitted(self, reply):
         event = reply.event
         return {"event_id": event.pk, "event_title": event.title, "starts_at": event.starts_at,
                 "registration_id": reply.registration_id, "answer": reply.answer or None, "note": reply.note,
@@ -108,7 +121,7 @@ class AttendanceMemberView(ProgrammeView):
 
     @extend_schema(tags=TAGS, request=None, responses={200: OwnAttendanceSerializer, **ERRORS})
     def get(self, request, pk):
-        return Response(self.project(self.own(request, pk)))
+        return Response(self.project(self.own(request, pk), actor=request.user))
 
     @extend_schema(tags=TAGS, request=AttendanceReplyInput, responses={200: OwnAttendanceSerializer, **ERRORS},
                    summary="Answer \"Are you still coming?\" with an optional note to the organisers")
@@ -117,7 +130,7 @@ class AttendanceMemberView(ProgrammeView):
         data = AttendanceReplyInput(data=request.data)
         data.is_valid(raise_exception=True)
         attendance_confirmation.reply(reply.registration, actor=request.user, **data.validated_data)
-        return Response(self.project(self.own(request, pk)))
+        return Response(self.project(self.own(request, pk), actor=request.user))
 
 
 class RegistrationReacceptView(ProgrammeView):

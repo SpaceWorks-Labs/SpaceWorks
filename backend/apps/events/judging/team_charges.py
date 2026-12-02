@@ -33,7 +33,7 @@ def projection(team_id, payment):
 
 def raise_now(event_id, team_id, *, actor, data):
     values = validated(CommandInput, data)
-    with mutation(event_id, actor) as (event, _):
+    with mutation(event_id, actor, capability_command="judging.team_charges.raise_now", capability_context={'data': data}) as (event, _):
         _require(event)
 
         def run():

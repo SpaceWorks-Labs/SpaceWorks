@@ -111,7 +111,9 @@ def test_each_permission_allows_its_operations_and_denies_every_other(held, requ
         event.ends_at = timezone.now() + timedelta(hours=1)
         event.save(update_fields=["starts_at", "ends_at"])
         if method == "post":
-            lease = issue_roster(event, actor=user, kind="staff")
+            # Issuing a roster itself needs check_in: only the check_in grantee leases as itself; for every other
+            # grant the manager leases, and the grantee's sync must still be refused.
+            lease = issue_roster(event, actor=user if held == "check_in" else manager, kind="staff")
             data = {"lease_token": lease["lease_token"], "operations": [{
                 "operation_id": str(uuid4()), "checkin_token": str(registration.checkin_token),
                 "reported_occurred_at": timezone.now().isoformat(),

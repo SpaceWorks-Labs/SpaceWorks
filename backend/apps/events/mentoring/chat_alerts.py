@@ -92,12 +92,26 @@ def set_routes(event, actor, destination_ids):
     from apps.events.services_write_boundary import write_boundary
     from apps.events.models_r2_l2 import MentorAlertRoute
     from apps.integrations.models_destinations import NotificationDestination
+    from apps.events import event_authority
+    from apps.events.contributions.ports import ports
+    event_authority.get_event(actor, event.pk, "manage_team")
+    ports().require_event_feature(event_id=event.pk, feature="events.mentoring")
+    from apps.makerspaces.platform import feature_enabled
+    from rest_framework.exceptions import NotFound
+    if not feature_enabled(event.makerspace, FEATURE):
+        raise NotFound()
     wanted = sorted(set(destination_ids))
     rooms = set(NotificationDestination.objects.filter(
         pk__in=wanted, makerspace_id=event.makerspace_id, channel__in=ROOM_CHANNELS).values_list("pk", flat=True))
     if set(wanted) - rooms:
         raise ValidationError({"destination_ids": gettext("Choose chat rooms of this makerspace.")})
-    with write_boundary(event, actor=actor):
+    def revalidate(fresh):
+        event_authority.get_event(actor, fresh.pk, "manage_team")
+        ports().require_event_feature(event_id=fresh.pk, feature="events.mentoring")
+        if not feature_enabled(fresh.makerspace, FEATURE):
+            raise NotFound()
+
+    with write_boundary(event, actor=actor, command="mentoring.chat_alerts.set_routes", revalidate=revalidate):
         MentorAlertRoute.objects.filter(event=event).exclude(destination_id__in=wanted).delete()
         for pk in wanted:
             MentorAlertRoute.objects.get_or_create(event=event, destination_id=pk, defaults={

@@ -23,6 +23,7 @@ from apps.events.event_permissions import EDIT_DETAILS
 from apps.events.models_certificate_templates import EventCertificateArtwork, EventCertificateTemplateRevision
 from apps.events import certificate_artwork_storage as storage
 from apps.makerspaces import limits
+from apps.makerspaces.models import Makerspace
 from apps.makerspaces.guards import require_module_locked
 from apps.makerspaces.guards import require_feature_locked
 from apps.tenant_migration.gate_runtime import boundary_tenant_write
@@ -34,6 +35,10 @@ from . import print_storage
 
 @contextmanager
 def tenant_command(makerspace_id, actor):
+    # A makerspace id with no row has no write-fence row either, and the fence fails closed with a 503
+    # (pii_write_fenced) -- an existence oracle next to the 404 an existing foreign space gets. Refuse it first.
+    if not Makerspace.objects.filter(pk=makerspace_id).exists():
+        raise NotFound()
     with boundary_tenant_write(makerspace_id), transaction.atomic(), fences(
             tenant_ids=(makerspace_id,), account_ids=(actor.pk,)):
         actor = User.objects.get(pk=actor.pk)
@@ -93,8 +98,15 @@ def save(makerspace_id, *, actor, operation_id, expected_version, name, paramete
 
 def copy_to_event(makerspace_id, *, actor, template_id, revision_id, event_id, operation_id, expected_version):
     from apps.events.services_certificate_templates import save_template
+    from apps.events.feature_gates import require_feature
+    event = event_authority.get_event(actor, event_id, EDIT_DETAILS)
+    if event.makerspace_id != makerspace_id:
+        raise NotFound()
+    event_authority.require_tenant(actor, event.makerspace)
+    require_feature(event, "events.certificate_designer")
     digest = hashlib.sha256(json.dumps(["library_copy", makerspace_id, template_id, revision_id, expected_version]).encode()).hexdigest()
-    with event_command(event_id, actor=actor, permission=EDIT_DETAILS) as (event, actor):
+    with event_command(event_id, actor=actor, permission=EDIT_DETAILS,
+            revalidate=lambda fresh: require_feature(fresh, "events.certificate_designer"), command="certificates.library.copy_to_event") as (event, actor):
         if event.makerspace_id != makerspace_id:
             raise NotFound()
         event_authority.require_tenant(actor, event.makerspace)
@@ -119,7 +131,10 @@ def copy_to_event(makerspace_id, *, actor, template_id, revision_id, event_id, o
     mapping, logo = {}, None
     for source in sources:
         payload = storage.read_artwork(source.object_key, source.version_id, source.sha256)
-        with event_command(event_id, actor=actor, permission=EDIT_DETAILS) as (event, actor):
+        require_feature(type(event).objects.select_related("makerspace").get(pk=event_id),
+                        "events.certificate_designer")
+        with event_command(event_id, actor=actor, permission=EDIT_DETAILS,
+                revalidate=lambda fresh: require_feature(fresh, "events.certificate_designer"), command="certificates.library.copy_to_event") as (event, actor):
             if event.makerspace_id != makerspace_id:
                 raise NotFound()
             limits.add_storage(event.makerspace, len(payload))
@@ -127,7 +142,10 @@ def copy_to_event(makerspace_id, *, actor, template_id, revision_id, event_id, o
                 object_key=f"events/certificate-artwork/{makerspace_id}/{uuid4()}.png")
             record(actor, "event.certificate_library_copy_reserved", makerspace=event.makerspace, target=target)
         print_storage.put(target.object_key, payload, "image/png")
-        with event_command(event_id, actor=actor, permission=EDIT_DETAILS) as (event, actor):
+        require_feature(type(event).objects.select_related("makerspace").get(pk=event_id),
+                        "events.certificate_designer")
+        with event_command(event_id, actor=actor, permission=EDIT_DETAILS,
+                revalidate=lambda fresh: require_feature(fresh, "events.certificate_designer"), command="certificates.library.copy_to_event") as (event, actor):
             target.sha256, target.promoted_at = source.sha256, timezone.now()
             target.save(update_fields=("sha256", "promoted_at"))
             record(actor, "event.certificate_library_artwork_copied", makerspace=event.makerspace, target=target)
@@ -135,7 +153,8 @@ def copy_to_event(makerspace_id, *, actor, template_id, revision_id, event_id, o
         if source.pk == revision.artwork_id:
             logo = target.pk
     remap(parameters, mapping)
-    with event_command(event_id, actor=actor, permission=EDIT_DETAILS) as (event, actor):
+    with event_command(event_id, actor=actor, permission=EDIT_DETAILS,
+            revalidate=lambda fresh: require_feature(fresh, "events.certificate_designer"), command="certificates.library.copy_to_event") as (event, actor):
         if event.makerspace_id != makerspace_id:
             raise NotFound()
         event_authority.require_tenant(actor, event.makerspace)

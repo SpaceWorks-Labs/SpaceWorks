@@ -9,6 +9,7 @@ from django.db import IntegrityError, transaction
 
 from apps.audit import services as audit
 from apps.makerspaces.community_policy import volunteer_on
+from apps.makerspaces.local_time import to_local
 from apps.makerspaces.models import MakerspaceMembership, VolunteerHourEntry
 from apps.makerspaces.platform import feature_enabled, module_enabled
 
@@ -39,7 +40,8 @@ def import_verified_hours(actor, makerspace):
                 with transaction.atomic():
                     VolunteerHourEntry.objects.create(
                         makerspace=makerspace, member=signup.member, minutes=min(hours.minutes, 1440),
-                        worked_on=signup.shift.starts_at.date(), description=signup.shift.task[:200],
+                        worked_on=to_local(makerspace, signup.shift.starts_at).date(),  # the space's own day
+                        description=signup.shift.task[:200],
                         source=VolunteerHourEntry.Source.EVENT_SHIFT, source_ref=hours.pk, submitted_by=actor)
             except IntegrityError:
                 continue  # already imported by a concurrent run

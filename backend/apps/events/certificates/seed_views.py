@@ -73,6 +73,7 @@ class SeedInstallView(APIView):
     @extend_schema(tags=["Event certificates"], request=SeedInstallSerializer,
                    responses={201: SeedInstalledSerializer, **ERRORS})
     def post(self, request, pk):
+        event_authority.get_event(request.user, pk, EDIT_DETAILS)  # authorize before validating the body (1169)
         serializer = SeedInstallSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         values = serializer.validated_data

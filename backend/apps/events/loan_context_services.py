@@ -87,9 +87,16 @@ def _view(actor, req, row, intended):
     return {"active": False, "revision": row.revision if row else 0, "can_write": can_write}
 
 
-def read(actor, req, intended=None):
-    actor = require_request_actor(actor, req)
+def authorize(actor, req):
+    """The caller's standing on the request and the events gate, shared by reads and by the write views
+    so a body is never validated for a caller who may not write (decision 1169)."""
+    actor = require_request_actor(actor, req, before=lambda _space_id: require_module(req.makerspace, "events"))
     require_module(req.makerspace, "events")
+    return actor
+
+
+def read(actor, req, intended=None):
+    actor = authorize(actor, req)
     row = EventLoanContext.objects.filter(request=req).first()
     result = _view(actor, req, row, intended)
     if req.status not in {"draft", "pending_approval", "accepted", "issued", "partially_returned"}:

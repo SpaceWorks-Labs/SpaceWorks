@@ -1,5 +1,8 @@
 """Holder routes (C7-C9) and the public share image (C8)."""
+from zoneinfo import ZoneInfo
+
 from django.http import HttpResponse
+from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.exceptions import NotFound
@@ -124,7 +127,8 @@ class PublicShareCardView(APIView):
                                                    kwargs={"verification_id": row.serial}))
         title = f"{kind_title(row.kind)} · {row.event_title}"
         card = PublicCard(title=title, description=f"Issued by {row.issuer_name}. Check it on Space Works.",
-                          url=verification_url(row), image_url=image, date=row.event_starts_at.date().isoformat(),
+                          url=verification_url(row), image_url=image,
+                          date=timezone.localtime(row.event_starts_at, ZoneInfo(row.event_timezone_name)).date().isoformat(),
                           location="", availability="", audience_label="", revision=f"{row.pk}:{row.status}",
                           makerspace_name=row.issuer_name, image_alt=title)
         response = share_response(card)

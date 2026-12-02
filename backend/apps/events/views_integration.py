@@ -82,7 +82,10 @@ class IntegrationEventParticipantsView(EventIntegrationReadView):
         event = self.event(request, pk)
         # This GET appends a disclosure audit. Hold the source fence so a capture
         # cannot freeze tenant history between projection and audit insertion.
-        with boundary_tenant_write(event.makerspace_id):
+        from .services_write_boundary import read_boundary
+        with boundary_tenant_write(event.makerspace_id), read_boundary(
+                event, actor=None, command="views_integration.IntegrationEventParticipantsView.get",
+                revalidate=lambda fresh: None):
             attendance = ATTENDANCE_READ in request.api_client.scopes
             rows = EventRegistration.objects.filter(event=event).select_related("event")
             if attendance:

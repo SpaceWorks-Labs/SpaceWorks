@@ -8,7 +8,7 @@ from rest_framework.response import Response
 
 from apps.payments.payout_session import require_full_session
 from . import finalists, options, payouts, progress
-from .api_common import ERRORS, PrivateView, admin_event, paginated, schema
+from .api_common import ERRORS, MONEY, PrivateView, admin_event, paginated, schema
 from .models_finalists import FinalistAdvance
 from .serializers import CommandInput, ResultEnvelope
 from .serializers_l21b import (
@@ -46,6 +46,8 @@ class FinalistList(PrivateView):
 
 
 class FinalistApply(PrivateView):
+    command_permission = "manage_hackathon"
+
     @schema(request=FinalistApplyInput, response=FinalistPreviewRead,
             description="Advance the previewed finalists into a draft round, under the event lock; "
                         "409 plan_changed when the preview is stale.")
@@ -55,6 +57,8 @@ class FinalistApply(PrivateView):
 
 
 class FinalistPublish(PrivateView):
+    command_permission = None  # the Event Manager publishes finalists
+
     @schema(request=FinalistPublishInput, response=ResultEnvelope,
             description="Publish the round's current finalists once; the finalists email follows the event switch.")
     def post(self, request, pk):
@@ -70,6 +74,8 @@ class RoundProgress(PrivateView):
 
 
 class NextProject(PrivateView):
+    command_permission = "judge"
+
     @schema(request=CommandInput, response=NextProjectRead,
             description="The judge's started project, else the eligible project with the fewest reviews "
                         "(expected_version is not checked; judges send 0). "
@@ -83,6 +89,7 @@ class NextProject(PrivateView):
                                  description="Email switches (off for new events), refund on disqualification, "
                                              "and the entry and team fees (each behind its capability)."))
 class ProgrammeOptions(PrivateView):
+    command_permission = "manage_hackathon"
     http_method_names = ["get", "patch", "head", "options"]
 
     def get(self, request, pk):
@@ -93,6 +100,8 @@ class ProgrammeOptions(PrivateView):
 
 
 class ResultsSendEmail(PrivateView):
+    command_permission = None  # the Event Manager sends the results email
+
     @schema(request=CommandInput, response=OptionsRead,
             description="Send the results email once for the published results, even with the switch off; "
                         "expected_version is the published result's version. 409 already_sent.")
@@ -105,6 +114,7 @@ class ResultsSendEmail(PrivateView):
                                 description="Record a prize payout by hand (record_payment or the Event Manager); "
                                             "writes one L5 ledger expense. Never moves money."))
 class PrizePayouts(PrivateView):
+    command_permission = MONEY
     def get(self, request, pk):
         require_full_session(request)  # 224(c): prize payouts are payee money, session-only
         rows, awards = payouts.listing(pk, actor=request.user)
@@ -115,6 +125,8 @@ class PrizePayouts(PrivateView):
 
 
 class PrizePayoutReverse(PrivateView):
+    command_permission = MONEY
+
     @schema(request=PayoutReverseInput, response=PayoutRead,
             description="Append a reversal row and void the payout's ledger expense.")
     def post(self, request, pk, payout_id):

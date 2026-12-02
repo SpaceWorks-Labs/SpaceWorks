@@ -17,6 +17,7 @@ PAYOUT_SOURCE = "events.prize_payout"
 @deferred_fanout()
 def payout_recorded_notice(payout):
     from django.db import transaction
+    from apps.events.notice_admission import run_admitted
     from apps.accounts.models import User
     from apps.integrations.recipients_owners import eligible_owner
     event = payout.event
@@ -34,7 +35,7 @@ def payout_recorded_notice(payout):
                                  "(%(prize)s).") % {"title": event.title, "amount": _paid_text(payout),
                                                     "prize": payout.prize.name},
                  "html": "", "link": local_link(event.makerspace, "member", "events/history")})
-    transaction.on_commit(send)
+    transaction.on_commit(lambda: run_admitted(event, send))
 
 
 def _paid_text(payout):

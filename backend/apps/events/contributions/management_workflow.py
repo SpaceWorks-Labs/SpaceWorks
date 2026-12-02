@@ -74,7 +74,7 @@ def save_posting(*, actor, event_id, payload, posting_id=None):
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
         action="posting.save", feature="events.mentoring" if role == "mentor" else "events.volunteering",
         permission="manage_volunteers" if role == "volunteer" else "manage_team", mutate=mutate,
-        account_ids=account_ids, status=200 if posting_id else 201)
+        account_ids=account_ids, status=200 if posting_id else 201, capability_command="contributions.management_workflow.save_posting")
 
 
 def _zero(payload):
@@ -126,13 +126,23 @@ def save_shift(*, actor, event_id, payload, shift_id=None):
             row.version += 1
         _valid(row)
         row.save()
+        if shift_id and row.kind == "volunteer":
+            # FLOW-EVENTS: raising capacity (or making it unlimited) frees places; the FIFO waitlist fills them now,
+            # as a withdrawal does, instead of staying stranded until someone happens to withdraw.
+            from .shift_workflow import promote_locked
+            promote_locked(shift=row, actor=actor, event=event, locks=locks)
         return row
 
     kind = payload.get("kind") or (get_object_or_404(EventShift, pk=shift_id, event_id=event_id).kind if shift_id else "volunteer")
+    waiting, issuers = (), ()
+    if shift_id and kind == "volunteer":
+        from .shift_workflow import transition_scope  # every account promote_locked may approve must be fenced up front
+        waiting, issuers = transition_scope(event_id=event_id, shift_ids=(shift_id,))
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
         action="shift.save", feature="events.mentoring" if kind == "office_hours" else "events.volunteering",
         permission="manage_team" if kind == "office_hours" else "manage_volunteers",
-        mutate=mutate, status=200 if shift_id else 201)
+        account_ids=waiting, authority_ids=issuers,
+        mutate=mutate, status=200 if shift_id else 201, capability_command="contributions.management_workflow.save_shift")
 
 
 def save_role(*, actor, event_id, payload, assignment_id=None):
@@ -168,4 +178,4 @@ def save_role(*, actor, event_id, payload, assignment_id=None):
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
         action="role.save", feature=None, permission="manage_team", mutate=mutate,
         account_ids=(get_object_or_404(EventRoleAssignment, event_id=event_id, pk=assignment_id).member_id,)
-            if assignment_id else (payload["member_id"],), status=200 if assignment_id else 201)
+            if assignment_id else (payload["member_id"],), status=200 if assignment_id else 201, capability_command="contributions.management_workflow.save_role")

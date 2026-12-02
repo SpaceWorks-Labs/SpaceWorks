@@ -48,4 +48,4 @@ def save(*, actor, event_id, payload, round_id=None):
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
         action="round.save", feature="events.mentor_rounds", permission="manage_team", mutate=mutate,
-        status=200 if round_id else 201)
+        status=200 if round_id else 201, capability_command="mentoring.round_management.save")

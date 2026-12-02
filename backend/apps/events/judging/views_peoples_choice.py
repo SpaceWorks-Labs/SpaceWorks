@@ -12,7 +12,7 @@ from . import peoples_choice_ballots as ballots
 from . import peoples_choice_payouts as pc_payouts
 from . import peoples_choice_results as results
 from . import peoples_choice_votes as votes
-from .api_common import MemberView, PrivateView, schema
+from .api_common import MONEY, MemberView, PrivateView, schema
 from .serializers import CommandInput
 from .serializers_l21b import PayoutRead
 from .serializers_peoples_choice import (
@@ -29,6 +29,7 @@ from apps.events.submissions.gallery_views import PublicGalleryBase
                                              "checked-in attendees only), the voting window, an optional prize and "
                                              "the voting-open email (off by default). Final once published."))
 class PeoplesChoiceSettings(PrivateView):
+    command_permission = "manage_hackathon"
     http_method_names = ["get", "patch", "head", "options"]
 
     def get(self, request, pk):
@@ -46,6 +47,8 @@ class PeoplesChoiceStandings(PrivateView):
 
 
 class PeoplesChoicePublish(PrivateView):
+    command_permission = "manage_hackathon"
+
     @schema(request=CommandInput, response=PeoplesChoiceStandingsRead,
             description="Publish once, after voting closes; expected_version is the settings version. "
                         "Freezes the count, names the joint winners and ends voting. 409 already_published.")
@@ -66,6 +69,8 @@ class PeoplesChoiceVotes(PrivateView):
 
 
 class PeoplesChoiceVoteVoid(PrivateView):
+    command_permission = "manage_hackathon"
+
     @schema(request=PeoplesChoiceVoidInput, response=PeoplesChoiceVoteRowRead,
             description="Void one ballot with a reason; the row stays, so that person cannot vote again.")
     def post(self, request, pk, handle):
@@ -79,6 +84,8 @@ class PeoplesChoiceVoteVoid(PrivateView):
                                 description="Record a People's choice prize payout by hand (record_payment or the "
                                             "Event Manager); one L5 ledger expense. Reverse it on the L21b route."))
 class PeoplesChoicePayouts(PrivateView):
+    command_permission = MONEY
+
     def get(self, request, pk):
         require_full_session(request)  # 224(c): prize payouts are payee money, session-only
         return Response({"winners": pc_payouts.payable(pk, actor=request.user)})
@@ -97,6 +104,7 @@ class MemberPeoplesChoice(MemberView):
 
 class MemberPeoplesChoiceVote(MemberView):
     throttle_scope = "peoples_choice_vote"
+    standing_gate = False  # an unaffiliated account may vote (486 / #181 S3): no event standing to require
 
     @schema(request=PeoplesChoiceVoteInput, response=PeoplesChoiceBallotRead,
             description="Cast or change your one vote (expected_version is your ballot's version, 0 at first). "

@@ -7,9 +7,13 @@ from .transactions import command
 from .trigger_service import resolve_participant
 
 
-def shortlist(*, event_id, actor, data):
+def shortlist_permission(event_id):
     hackathon = HackathonConfig.objects.filter(event_id=event_id, enabled=True).exists()
-    permission = "review_applications" if hackathon else "manage_registrations"
+    return "review_applications" if hackathon else "manage_registrations"
+
+
+def shortlist(*, event_id, actor, data):
+    permission = shortlist_permission(event_id)
     owners = tuple(sorted(set(data["participant_ids"])))
     require(0 < len(owners) <= 100, "invalid_participant_selection", status=400)
     with command(event_id=event_id, actor=actor, data=data, action="stage.shortlist", permission=permission,

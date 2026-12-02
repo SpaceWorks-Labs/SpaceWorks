@@ -14,6 +14,7 @@ from .serializers_ticketing_public import EventTicketingPublicSerializer
 from .serializers_registration_form import RegistrationFormInput
 from apps.inventory import public_image_storage
 from .serializers_website import PublicWebsiteSerializer
+from apps.core.input_bounds import MaxItemsValidator, bounded_json_dict
 
 
 PUBLIC_EVENT_FIELDS = (
@@ -203,14 +204,14 @@ class PublicEventRegistrationInputSerializer(
     host_waiver_version = serializers.CharField(max_length=64, required=False, allow_null=True, write_only=True)
     host_waiver_accepted = serializers.BooleanField(required=False, default=False, write_only=True)
     phone = serializers.CharField(max_length=64, required=False, allow_blank=True, write_only=True)
-    email = serializers.EmailField(required=False, allow_blank=True, write_only=True)
+    email = serializers.EmailField(required=False, allow_blank=True, write_only=True, max_length=254)
     invite_code = serializers.CharField(max_length=128, required=False, write_only=True)
     ticket_type_id = serializers.IntegerField(min_value=1, required=False, write_only=True)
     promo_code = serializers.CharField(max_length=128, required=False, write_only=True)
     # Application-stage forms and the travel-support request answered with the signup.
     # Both are validated by their owners before the registration transaction.
-    stage_forms = serializers.ListField(child=serializers.DictField(), max_length=50, required=False, write_only=True)
-    reimbursement_request = serializers.DictField(required=False, write_only=True)
+    stage_forms = serializers.ListField(child=bounded_json_dict(200), max_length=50, required=False, write_only=True)
+    reimbursement_request = serializers.DictField(required=False, write_only=True, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(100)])
 
     def validate(self, attrs):
         inline = {key: attrs.pop(key) for key in ("stage_forms", "reimbursement_request") if key in attrs}
@@ -228,6 +229,8 @@ class PublicEventRegistrationInputSerializer(
 
 
 class PublicEventRegistrationResponseSerializer(serializers.Serializer):
+    registration_id = serializers.IntegerField(source="pk", read_only=True,
+                                               help_text="The caller's own registration, so a client can open its ticket.")
     save_intent = serializers.SerializerMethodField()
 
     def to_representation(self, instance):

@@ -3,13 +3,10 @@ from contextlib import contextmanager
 from copy import deepcopy
 from uuid import uuid4
 import pytest
-from django.db import transaction
 from apps.accounts.saved_details import subject_binding
 from apps.accounts.saved_details.errors import SavedDetailsError
 from apps.accounts.saved_details.models import SavedDetailUpdateIntent
 from apps.events.models import Event, EventRegistration, EventCommandReceipt
-from apps.events.contracts.providers import LockedContext
-from apps.events.programme_locks import fences
 from apps.events.staged_forms import prefill_provider
 from apps.events.staged_forms.inline_submission import prepare_inline, validate_conflicts, bind_locked
 from apps.events.staged_forms.response_models import StageFormAssignment, StageFormResponseRevision
@@ -21,9 +18,14 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 @contextmanager
 def outer(env):
-    with transaction.atomic(), fences(tenant_ids=(env.space.pk,), account_ids=(env.owner.pk,)):
+    from apps.events import event_authority
+    from apps.events.services_write_boundary import write_boundary
+    from apps.events.programme_locks import current_locks
+    with write_boundary(env.event, actor=env.manager, account_ids=(env.owner.pk,),
+            command="staged_forms.transactions.command",
+            revalidate=lambda fresh: event_authority.require(env.manager, fresh, "edit_details")):
         event = Event.objects.select_for_update().get(pk=env.event.pk)
-        yield event, LockedContext(event_id=event.pk, tenant_ids=(env.space.pk,), account_ids=(env.owner.pk,))
+        yield event, current_locks(event.pk)
 
 
 def test_virtual_children_bind_and_reverse_order_is_stable(stage_env):

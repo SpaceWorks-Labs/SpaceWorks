@@ -89,18 +89,23 @@ class AssignmentDetail(PrivateView):
 
 
 class AssignmentScore(PrivateView):
+    command_permission = "judge"
+
     @schema(request=ScoreInput, response=ResultEnvelope)
     def post(self, request, pk, assignment_id):
         return Response(score(pk, assignment_id, actor=request.user, data=request.data))
 
 
 class AssignmentRank(PrivateView):
+    command_permission = "judge"
+
     @schema(request=RankInput, response=ResultEnvelope)
     def post(self, request, pk, assignment_id):
         return Response(rank(pk, assignment_id, actor=request.user, data=request.data))
 
 
 class AssignmentReason(PrivateView):
+    command_permission = "judge"
     action = "recuse"
 
     def post(self, request, pk, assignment_id):

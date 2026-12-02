@@ -19,7 +19,7 @@ class EventWriteSerializer(EventPublicSurfaceInput, serializers.Serializer):
     category_id = serializers.IntegerField(min_value=1, allow_null=True, required=False)
     tags = serializers.ListField(child=serializers.CharField(max_length=50), max_length=20, required=False)
     title = serializers.CharField(max_length=200)
-    description = serializers.CharField(allow_blank=True, default='', required=False)
+    description = serializers.CharField(allow_blank=True, default='', required=False, max_length=20000)
     starts_at = serializers.DateTimeField()
     ends_at = serializers.DateTimeField()
     timezone_name = serializers.CharField(max_length=64, required=False)
@@ -70,7 +70,7 @@ class EventWriteSerializer(EventPublicSurfaceInput, serializers.Serializer):
             'image_key',
         ))),
         required=False,
-        write_only=True,
+        write_only=True, max_length=50,
     )
 
     def to_internal_value(self, data):
@@ -128,7 +128,7 @@ class EventCreateSerializer(EventWriteSerializer):
         help_text="Selected audience organizations, chosen from the organization directory.",
     )
     collaborator_slugs = serializers.ListField(
-        child=serializers.SlugField(), max_length=50, required=False,
+        child=serializers.SlugField(max_length=100), max_length=50, required=False,
         help_text="Partner makerspaces to invite; each must accept before its members can register.",
     )
     host_makerspace_id = serializers.IntegerField(

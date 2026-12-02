@@ -164,9 +164,19 @@ def scan(event, *, actor, list_id, registration_id=None, token=None, operation_i
     row = get_object_or_404(EventCheckInList.objects.select_for_update(), pk=list_id, event=event)
     if row.archived_at:
         fail("list_archived", gettext("An archived list is read-only."))
-    replay = EventCheckInListScan.objects.filter(checkin_list=row, operation_id=operation_id).first()
-    if replay is not None:
-        return replay, eligibility(row, replay.registration, override=override)
+    from .models_commands import EventCommandReceipt
+    from .programme.commands import fingerprint
+    digest = fingerprint({"command": "checkin_lists.scan", "list_id": row.pk,
+                          "registration_id": registration_id, "token": token, "override": override})
+    receipt = EventCommandReceipt.objects.filter(event=event, actor=actor, operation_uuid=operation_id).first()
+    if receipt is not None:
+        if receipt.request_sha256 != digest:
+            fail("idempotency_conflict", gettext("This operation ID was already used."))
+        reference = receipt.response_reference
+        replay = get_object_or_404(EventCheckInListScan, pk=reference["scan_id"], checkin_list=row)
+        return replay, (reference["allowed"], reference["used"], None)
+    if EventCheckInListScan.objects.filter(checkin_list=row, operation_id=operation_id).exists():
+        fail("idempotency_conflict", gettext("This operation ID was already used."))
     lookup = {"pk": registration_id} if registration_id else {"checkin_token": token}
     registration = get_object_or_404(EventRegistration.objects.select_for_update(), event=event, **lookup)
     if registration.member_id:  # consent that lapsed after registration stops collection too (decision 291)
@@ -182,6 +192,8 @@ def scan(event, *, actor, list_id, registration_id=None, token=None, operation_i
     if registration.status == "waitlisted":
         audit.record(actor, "event.checkin_list.override", makerspace=event.makerspace, target=scan_row,
                      meta={"event_id": event.pk, "list_id": row.pk, "registration_id": registration.pk})
+    EventCommandReceipt.objects.create(event=event, actor=actor, operation_uuid=operation_id,
+        request_sha256=digest, response_reference={"scan_id": scan_row.pk, "allowed": allowed, "used": taken + 1})
     return scan_row, (allowed, taken + 1, None)
 
 

@@ -54,10 +54,22 @@ def _evidence(snapshot, event):
     if not links:
         return "no_repository", None
     for link in links:
+        integrity_event(event.pk)
         evidence = check_github(repo_url=link.url, kickoff=kickoff(event), enabled=True, http=GitHubHttp())
         if evidence is not None:
             return "flagged", evidence
     return "clear", None
+
+
+def integrity_event(event_id):
+    """Read live switches again after I/O and under the persistence locks."""
+    from apps.events.models import Event
+    from apps.makerspaces.guards import require_feature, require_module
+    event = Event.objects.select_related("makerspace").get(pk=event_id)
+    require_module(event.makerspace, "events")
+    require_feature(event.makerspace, "events.hackathons")
+    require_feature(event.makerspace, FEATURE)
+    return event
 
 
 def run_check(check, now=None):
@@ -68,14 +80,34 @@ def run_check(check, now=None):
     from .integrity import record_flag_locked
     from .pii import prepare_documents
     now = now or timezone.now()
+    current = SubmissionIntegrityCheck.objects.get(pk=check.pk)
+    if current.state != "pending" or current.next_attempt_at > now:
+        return current.state
     snapshot, event = check.snapshot, check.event
+    from apps.events.models import Event
+    event = Event.objects.select_related("makerspace").get(pk=event.pk)
+    from .boundary_runtime import ProgrammeBoundary
+    ProgrammeBoundary().preflight(actor=None, event_id=event.pk, team_id=snapshot.submission.team_id,
+                                  action="asset_worker")
+    from apps.makerspaces.guards import require_feature
+    require_feature(event.makerspace, FEATURE)
     try:
         state, evidence = _evidence(snapshot, event)
     except SubmissionError as exc:
         logger.warning("submission_integrity_check_failed", extra={"check_id": check.pk, "code": str(exc)})
         state, evidence = "unavailable", None
-    with prepare_documents(event.pk), write_boundary(event):
+    from apps.makerspaces.guards import SurfaceOff
+    try:
+        event = integrity_event(event.pk)
+    except SurfaceOff:
+        return None
+    from apps.events.services_capabilities import admit_capabilities
+    admit_capabilities(event, "submissions.integrity_jobs.run_check", revalidate=lambda fresh: integrity_event(fresh.pk))
+    with prepare_documents(event.pk), write_boundary(event, command="submissions.integrity_jobs.run_check"):
+        event = integrity_event(event.pk)
         row = SubmissionIntegrityCheck.objects.select_for_update().get(pk=check.pk)
+        if row.state != "pending" or row.next_attempt_at > now:
+            return row.state
         row.attempts += 1
         row.checked_at = now
         if state == "unavailable" and row.attempts < MAX_ATTEMPTS:
@@ -90,6 +122,8 @@ def run_check(check, now=None):
 
 def sweep_space(space, now=None):
     from apps.events.models_r2_l2 import SubmissionIntegrityCheck
+    from apps.makerspaces.models import Makerspace
+    space = Makerspace.objects.get(pk=space.pk)
     now = now or timezone.now()
     if not (feature_enabled(space, FEATURE) and feature_enabled(space, "events.hackathons")):
         return 0
@@ -98,11 +132,19 @@ def sweep_space(space, now=None):
            .select_related("snapshot", "event__hackathon_config", "event__makerspace").order_by("next_attempt_at", "pk")[:BATCH])
     done = 0
     for check in due:
+        from apps.makerspaces.guards import SurfaceOff
         try:
-            run_check(check, now)
-            done += 1
+            integrity_event(check.event_id)
+        except SurfaceOff:
+            return done
+        try:
+            if run_check(check, now) is not None:
+                done += 1
         except Exception:
             logger.exception("submission_integrity_check_crashed", extra={"check_id": check.pk})
+    space = Makerspace.objects.get(pk=space.pk)
+    if not (feature_enabled(space, FEATURE) and feature_enabled(space, "events.hackathons")):
+        return done
     from .stage_integrity import sweep_after_deadline  # #180 S14: the per-stage push signal.
     return done + sweep_after_deadline(space, now)
 

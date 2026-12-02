@@ -1,5 +1,7 @@
 """Source-backed judging notices recheck assignments and released results."""
 
+from contextlib import contextmanager
+
 from django.utils.translation import gettext
 from apps.accounts.staff_identity import person_q
 from apps.accounts.models import User
@@ -14,8 +16,31 @@ SOURCE = "events.judging"
 STAGE_KINDS = ("stage_shortlisted", "stage_not_shortlisted", "stage_deadline_reminder", "stage_promoted", "judge_reminder")
 
 
+@contextmanager
+def admitted_notice(row):
+    """The registered read admission for this immutable notice's event and programme."""
+    from django.http import Http404
+    from apps.events.services_write_boundary import read_boundary
+    def standing(fresh):
+        if not JudgingNotice.objects.filter(pk=row.pk, event=fresh, kind=row.kind,
+                source_id=row.source_id, revision=row.revision).exists():
+            raise Http404
+        runtime().require_programme(fresh)
+    with read_boundary(row.event, actor=None, command="judging.provider_notices.recipients", revalidate=standing) as event:
+        row.event = event
+        yield row
+
+
 def recipients(row):
+    with admitted_notice(row):
+        return admitted_recipients(row)
+
+
+def admitted_recipients(row):
     runtime().require_programme(row.event)
+    if row.kind in ("gallery_published", "gallery_withdrawn"):
+        from apps.integrations.notification_gallery_recipients import recipients as gallery_recipients
+        return gallery_recipients(row) if row.event.status in ("published", "completed") else ()
     if row.event.status != "published":
         return ()
     if row.kind in ("judge_assigned", "assignment_invalidated"):
@@ -93,13 +118,18 @@ def render(envelope):
 
 def deliver(notice_id):
     row = JudgingNotice.objects.select_related("event__makerspace").get(pk=notice_id)
-    for user in User.objects.filter(person_q(), pk__in=recipients(row), is_active=True, access_status="active",
-                                    is_tenant_dump_stub=False).order_by("pk"):
-        emit(makerspace=row.event.makerspace, recipient=user, feature="events", stream="events",
-            event=row.kind, audience="member", dedup_key=f"event-judging:{row.pk}:{row.revision}:{user.pk}",
-            source_kind=SOURCE, source_id=str(row.pk), revision=str(row.revision), subject=row.event,
-            context={"event_id": row.event_id}, rendered={})
+    # The envelope's mapped fields are read and written inside the same admission that chose the
+    # recipients (decision 583): the grant ends with this block, so nothing is emitted outside it.
+    with admitted_notice(row):
+        for user in User.objects.filter(person_q(), pk__in=admitted_recipients(row), is_active=True,
+                                        access_status="active", is_tenant_dump_stub=False).order_by("pk"):
+            emit(makerspace=row.event.makerspace, recipient=user, feature="events", stream="events",
+                event=row.kind, audience="member", dedup_key=f"event-judging:{row.pk}:{row.revision}:{user.pk}",
+                source_kind="events.gallery" if row.kind in ("gallery_published", "gallery_withdrawn") else SOURCE,
+                source_id=str(row.pk), revision=str(row.revision), subject=row.event,
+                context={"event_id": row.event_id}, rendered={})
 
 
 def register():
     register_source(SOURCE, NotificationSource(eligible, render))
+    register_source("events.gallery", NotificationSource(eligible, render))

@@ -51,7 +51,7 @@ def validate_definition(row, event, actor):
 
 def configure(*, event_id, actor, data, stage_form_id=None):
     with command(event_id=event_id, actor=actor, data=data, action=f"stage.configure:{stage_form_id or 'new'}",
-                 permission="edit_details", reimbursement=False) as ctx:
+                 permission="edit_details") as ctx:
         if ctx.replay:
             return ctx.replay
         row = (EventStageForm.objects.select_for_update().get(pk=stage_form_id, event=ctx.event)
@@ -79,7 +79,7 @@ def configure(*, event_id, actor, data, stage_form_id=None):
 
 def transition(*, event_id, actor, data, stage_form_id, publish):
     with command(event_id=event_id, actor=actor, data=data, action=f"stage.{'publish' if publish else 'retire'}:{stage_form_id}",
-                 permission="edit_details", reimbursement=False) as ctx:
+                 permission="edit_details") as ctx:
         if ctx.replay:
             return ctx.replay
         row = EventStageForm.objects.select_for_update().get(pk=stage_form_id, event=ctx.event)

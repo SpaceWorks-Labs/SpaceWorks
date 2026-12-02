@@ -3,8 +3,10 @@ import json
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.core.input_bounds import bounded_json_dict
 from apps.events.feedback_validation import validate_feedback_schema
 from apps.events.models import EventAttendanceCertificate
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class FeedbackSurveyWriteSerializer(serializers.Serializer):
@@ -15,7 +17,7 @@ class FeedbackSurveyWriteSerializer(serializers.Serializer):
         max_length=2_000,
         required=False,
     )
-    questions = serializers.JSONField()
+    questions = serializers.JSONField(validators=[MaxItemsValidator(100)])
     certificate_enabled = serializers.BooleanField(default=False, required=False)
     anonymous = serializers.BooleanField(required=False, help_text=(
         "Collect answers with no link to the person (certificates off and events.anonymous_feedback on). "
@@ -109,8 +111,8 @@ class FeedbackFormSerializer(serializers.Serializer):
 
 
 class FeedbackSubmissionSerializer(serializers.Serializer):
-    answers = serializers.DictField(required=False, default=dict)
-    email = serializers.EmailField(required=False)
+    answers = bounded_json_dict(200, required=False, default=dict)
+    email = serializers.EmailField(required=False, max_length=254)
 
 
 class FeedbackSubmissionResponseSerializer(serializers.Serializer):

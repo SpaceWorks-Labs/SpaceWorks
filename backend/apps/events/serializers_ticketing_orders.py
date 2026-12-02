@@ -8,6 +8,7 @@ from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
 from apps.payments.pricing.serializers import PricingQuoteSerializer
 
 from .models import EventOrder, EventOrderLine, EventOrderSeat
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class OrderTicketItemSerializer(serializers.Serializer):
@@ -24,15 +25,15 @@ class OrderAddonItemSerializer(serializers.Serializer):
 
 
 class OrderRequestSerializer(serializers.Serializer):
-    tickets = OrderTicketItemSerializer(many=True, required=False, default=list,
+    tickets = OrderTicketItemSerializer(many=True, required=False, default=list, max_length=50,
                                         help_text="Empty only for an add-on-only order by a confirmed "
                                                   "registration on an approval event (events.accepted_addons).")
-    addons = OrderAddonItemSerializer(many=True, required=False, default=list)
+    addons = OrderAddonItemSerializer(many=True, required=False, default=list, max_length=50)
     promo_code = serializers.CharField(max_length=128, required=False, allow_blank=True, write_only=True)
     access_codes = serializers.ListField(child=serializers.CharField(max_length=128), required=False,
                                          default=list, max_length=5, write_only=True)
     buyer_attends = serializers.BooleanField(default=True)
-    attendees = serializers.ListField(child=serializers.EmailField(), required=False, default=list, max_length=50,
+    attendees = serializers.ListField(child=serializers.EmailField(max_length=254), required=False, default=list, max_length=50,
                                       help_text="Emails for the other seats, in order. More can be added later.")
     digest = serializers.CharField(max_length=64, required=False, allow_blank=True,
                                    help_text="The quote digest shown; a moved price answers 409 price_changed.")
@@ -118,14 +119,14 @@ class OrderPlacedSerializer(serializers.Serializer):
 
 
 class AttendeeAssignmentSerializer(serializers.Serializer):
-    assignments = serializers.DictField(child=serializers.EmailField(allow_blank=True),
-                                        help_text="Seat id -> attendee email (blank clears it).")
+    assignments = serializers.DictField(child=serializers.EmailField(allow_blank=True, max_length=254),
+                                        help_text="Seat id -> attendee email (blank clears it).", validators=[MaxItemsValidator(500)])
 
 
 class TicketClaimInputSerializer(serializers.Serializer):
-    custom_answers = serializers.JSONField(required=False)
-    form_payload = serializers.JSONField(required=False)
-    host_waiver_id = serializers.IntegerField(required=False)
+    custom_answers = serializers.JSONField(required=False, validators=[MaxItemsValidator(200)])
+    form_payload = serializers.JSONField(required=False, validators=[MaxItemsValidator(200)])
+    host_waiver_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
     host_waiver_version = serializers.CharField(required=False, max_length=64)
     host_waiver_accepted = serializers.BooleanField(required=False)
 

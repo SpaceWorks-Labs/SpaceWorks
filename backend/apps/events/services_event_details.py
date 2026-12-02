@@ -177,6 +177,11 @@ def update_event(event, *, actor, inherit_fields=(), **changes):
     ).count()
     if locked.capacity > 0 and confirmed > locked.capacity:
         raise CapacityConflict("Capacity cannot be below confirmed occupancy.")
+    if "capacity" in changes and locked.capacity > 0:
+        # FLOW-EVENTS: seats sold but not yet registrations (paid unclaimed, live checkout holds) are owed too.
+        from .capacity import held_seats
+        if confirmed + held_seats(locked) > locked.capacity:
+            raise CapacityConflict("Capacity cannot be below confirmed occupancy and seats held by orders.")
     if (
         locked.status == Event.Status.PUBLISHED
         and old_ends_at < now <= locked.ends_at

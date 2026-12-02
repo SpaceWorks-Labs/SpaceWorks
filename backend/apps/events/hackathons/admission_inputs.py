@@ -3,6 +3,7 @@ from django.utils.translation import gettext
 from dataclasses import dataclass, field
 from rest_framework import serializers
 from .admission_errors import fail
+from apps.core.input_bounds import MaxItemsValidator, bounded_json_dict
 
 
 class StrictSerializer(serializers.Serializer):
@@ -38,11 +39,11 @@ class OptionalConsents(StrictSerializer):
 
 
 class ApplicationInput(CommandInput):
-    form = serializers.JSONField(required=False)
-    answers = serializers.DictField(required=False)
-    derivations = serializers.DictField(required=False)
-    save_choices = serializers.DictField(child=LiteralBoolean(), required=False)
-    saved_detail_versions = serializers.DictField(child=serializers.IntegerField(min_value=0), required=False)
+    form = serializers.JSONField(required=False, validators=[MaxItemsValidator(100)])
+    answers = serializers.DictField(required=False, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(200)])
+    derivations = serializers.DictField(required=False, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(200)])
+    save_choices = serializers.DictField(child=LiteralBoolean(), required=False, validators=[MaxItemsValidator(200)])
+    saved_detail_versions = serializers.DictField(child=serializers.IntegerField(min_value=0), required=False, validators=[MaxItemsValidator(200)])
     event_date_revision = serializers.IntegerField(min_value=1, required=False)
     coc = CocInput(required=False)
     optional_consents = OptionalConsents(required=False)
@@ -54,8 +55,8 @@ class ApplicationInput(CommandInput):
     host_waiver_id = serializers.IntegerField(min_value=1, allow_null=True, required=False)
     host_waiver_version = serializers.CharField(max_length=64, allow_blank=False, allow_null=True, required=False)
     host_waiver_accepted = LiteralBoolean(required=False)
-    stage_forms = serializers.ListField(child=serializers.DictField(), max_length=50, required=False)
-    reimbursement_request = serializers.DictField(required=False)
+    stage_forms = serializers.ListField(child=bounded_json_dict(200), max_length=50, required=False)
+    reimbursement_request = serializers.DictField(required=False, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(100)])
 
     def to_internal_value(self, data):
         if isinstance(data, dict) and "custom_answers" in data:

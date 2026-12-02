@@ -40,10 +40,9 @@ class PresentationView(APIView):
     @extend_schema(tags=["Event presentation"], responses={200: PresentationSerializer, **ERRORS})
     def get(self, request, makerspace_id, pk):
         event = owner_event(request, makerspace_id, pk)
+        # Decision 1169 (FIX-W6-A): the body carries the names PresentationSerializer declares and PATCH returns.
         result = project_owner(EventMemberPresentation.objects.filter(event=event, member=request.user).first())
-        result["selected_profile"] = result.pop("profile_id")
-        result["selected_membership"] = result.pop("membership_id")
-        return private(Response(result))
+        return private(Response(PresentationSerializer(result).data))
 
     @extend_schema(tags=["Event presentation"], request=PresentationWriteSerializer,
                    responses={200: PresentationSerializer, **ERRORS})

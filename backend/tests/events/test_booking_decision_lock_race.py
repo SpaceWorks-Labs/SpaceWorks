@@ -1,5 +1,5 @@
 """Real PostgreSQL maker/event inversion regression for admitted runtime."""
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from datetime import timedelta
 from threading import Event as ThreadEvent
 from uuid import uuid4

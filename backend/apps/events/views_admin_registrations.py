@@ -77,6 +77,9 @@ class EventRegistrationListView(APIView):
             EventRegistration.objects.filter(event=event).select_related('ticket_type').order_by('created_at', 'id')
         )
         queryset = _filtered_registrations(queryset, request.query_params)
+        # Decision 963: a unit/grouping-limited events manager reads only the registrations of in-scope members.
+        from apps.makerspaces.member_unit_scope import narrow_user_queryset
+        queryset = narrow_user_queryset(queryset, request.user, event.makerspace_id, 'member_id', 'manage_events')
         paginator = _RegistrationPagination()
         page = paginator.paginate_queryset(queryset, request, view=self)
         from .organization_audience import annotate_roster_eligibility
@@ -123,6 +126,8 @@ class EventRegistrationListView(APIView):
         event = _manageable_event(request.user, pk, MANAGE_REGISTRATIONS)
         serializer = EventStaffRegistrationSerializer(data=request.data, context={"event": event})
         serializer.is_valid(raise_exception=True)
+        from apps.makerspaces.member_unit_scope import require_user_in_scope
+        require_user_in_scope(request.user, event.makerspace_id, serializer.validated_data["member_id"], 'manage_events')
         if event.registration_audience != "members":
             account = get_object_or_404(User.objects.filter(
                 person_q(), is_active=True, access_status=User.AccessStatus.ACTIVE), pk=serializer.validated_data["member_id"])
@@ -151,6 +156,7 @@ class EventRegistrationListView(APIView):
             form_payload=serializer.validated_data.get('form_payload'),
             actor=request.user,
             staff_registration=True,
+            operation_id=serializer.validated_data.get("operation_id"),
         )
         context = scoped_payment_context(
             request.user,

@@ -6,6 +6,7 @@ the form discloses to reviewers (identity stripped when the stage is blind).
 """
 from django.utils.translation import gettext
 import json
+from contextlib import contextmanager
 
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -29,6 +30,19 @@ def _active(actor):
 
 def on_panel(actor, stage):
     return AdmissionStageReviewer.objects.filter(stage=stage, reviewer=actor, removed_at__isnull=True).exists()
+
+
+def authorize_panel(actor, stage):
+    """Refuse a non-panel caller BEFORE the body is read: 403 with staff standing in the space, 404 without.
+
+    Decisions 593(1), 733, 1204. A caller the service would hide anyway (inactive, space off, module off) falls
+    through to ``require_panel``'s own 404, so the module gate still answers first (673).
+    """
+    event = stage.event
+    if (_active(actor) and is_servable(event.makerspace) and module_enabled(event.makerspace, "events")
+            and not on_panel(actor, stage)):
+        from apps.admin_api.permissions import deny_local
+        deny_local(actor, event.makerspace_id)
 
 
 def require_panel(actor, stage, *, open_only=True):
@@ -83,17 +97,53 @@ def project_assignment(assignment):
             "allowed_actions": ["submit", "recuse"] if assignment.state == "assigned" else []}
 
 
+@contextmanager
+def panel_read(actor, stage):
+    """Hold a live private-read admission for the stage's event while the applicant answers are projected.
+
+    The answers are private reads and the panel check alone publishes no admission, so a legitimate reviewer hit
+    500 events_admission_required (the 1044 shape). The standing re-checks panel membership on the fresh actor and
+    stage, so it fails closed; a covered or non-strict scope just yields.
+    """
+    from apps.encryption.events_admission import effective_grant, grant_scope, strict_active
+    from apps.events.runtime_admission import _admitting
+    from apps.events.services_capabilities import admit_capabilities
+    from apps.events.services_preflight import fresh_actor
+    event = stage.event
+    grant = effective_grant() if strict_active() else None
+    covered = grant is not None and grant.scope.active and grant.lease.active and event.pk in grant.events
+    if not strict_active() or covered or _admitting.get():
+        yield
+        return
+
+    def standing(_fresh_event):
+        require_panel(fresh_actor(actor), AdmissionStage.objects.select_related("event__makerspace").get(pk=stage.pk),
+                      open_only=False)
+    with grant_scope():
+        admit_capabilities(event, "services_capabilities.authority_read", actor=actor, revalidate=standing)
+        yield
+
+
+def project_for(actor, assignment):
+    with panel_read(actor, assignment.stage):
+        return project_assignment(assignment)
+
+
 def assignments_for(actor, stage):
     require_panel(actor, stage, open_only=False)
     rows = AdmissionStageAssignment.objects.filter(stage=stage, reviewer=actor).select_related(
         "stage", "application").order_by("assigned_at", "pk")
-    return [project_assignment(row) for row in rows]
+    with panel_read(actor, stage):
+        return [project_assignment(row) for row in rows]
 
 
 def submit(*, actor, stage_id, assignment_id, data):
     from apps.events.services_write_boundary import write_boundary
     initial = get_object_or_404(AdmissionStage.objects.select_related("event__makerspace"), pk=stage_id)
-    with write_boundary(initial.event, actor=actor):
+    get_object_or_404(AdmissionStageAssignment, pk=assignment_id, stage=initial, reviewer=actor)
+    require_panel(actor, initial)
+    with write_boundary(initial.event, actor=actor, command="hackathons.admission_stage_review.submit",
+            revalidate=lambda fresh: require_panel(actor, AdmissionStage.objects.select_related("event__makerspace").get(pk=stage_id))):
         stage = AdmissionStage.objects.select_for_update().select_related("event__makerspace").get(pk=stage_id)
         require_panel(actor, stage)
         row = get_object_or_404(AdmissionStageAssignment.objects.select_for_update(), pk=assignment_id,

@@ -15,26 +15,39 @@ from .gallery_models import GalleryConsent, GalleryConsentItem, GalleryConsentRe
 from .gallery_serializers import GalleryGrantInput, GalleryWithdrawInput
 
 
-def team_snapshot(event_id, team_id, actor, *, snapshot_id=None, leader=False):
+def team_identity(event_id, team_id, actor, *, snapshot_id=None, leader=False):
+    """Authorize with scoped metadata; never project an encrypted private document."""
+    from .models_projects import HackathonSubmission, SubmissionSnapshot
+    from .models_stages import SubmissionStageEntry
+    from .stage_runtime import last_stage_id
+    from apps.events.judging.provider_values import ProgrammeValues, PROJECT_STATES
     active_member(actor)
-    if snapshot_id:
-        snapshot = runtime().snapshot(snapshot_id)
-    else:
-        stored = GalleryConsent.objects.filter(event_id=event_id, team_id=team_id).first()
-        if stored:
-            snapshot = runtime().snapshot(stored.snapshot_id)
-        else:
-            from .stage_judging import stage_snapshots  # #178: consent is given for the final-stage work.
-            from .stage_runtime import last_stage_id
-            snapshot = next((s for s in stage_snapshots(event_id, last_stage_id(event_id))
-                             if s.team_id == team_id and s.current), None)
-    if snapshot is None or snapshot.event_id != event_id or snapshot.team_id != team_id:
+    if snapshot_id is None:
+        snapshot_id = GalleryConsent.objects.filter(event_id=event_id, team_id=team_id).values_list(
+            "snapshot_id", flat=True).first()
+        if snapshot_id is None:
+            projects = HackathonSubmission.objects.filter(event_id=event_id, team_id=team_id)
+            stage_id = last_stage_id(event_id)
+            snapshot_id = (SubmissionStageEntry.objects.filter(submission__in=projects, stage_id=stage_id)
+                .values_list("current_snapshot_id", flat=True).first() if stage_id else
+                projects.values_list("current_snapshot_id", flat=True).first())
+    row = SubmissionSnapshot.objects.select_related("submission").only(
+        "pk", "submission_id", "sealed_member_ids", "submission__event_id", "submission__team_id",
+        "submission__state", "submission__triage", "submission__current_snapshot_id").filter(
+            pk=snapshot_id, submission__event_id=event_id, submission__team_id=team_id).first()
+    if row is None:
         raise Http404
     runtime().require_team_member(event_id=event_id, team_id=team_id, member_id=actor.pk,
-                                  sealed_member_ids=snapshot.member_ids, leader=leader)
-    if leader and (not snapshot.eligible or not snapshot.current):
+                                  sealed_member_ids=tuple(row.sealed_member_ids), leader=leader)
+    current, triage, _ = ProgrammeValues._stage_state(row, row.submission)
+    if leader and (not current or row.submission.state not in PROJECT_STATES or triage != "eligible"):
         raise Http404
-    return snapshot
+    return row.pk
+
+
+def team_snapshot(event_id, team_id, actor, *, snapshot_id=None, leader=False):
+    pk = team_identity(event_id, team_id, actor, snapshot_id=snapshot_id, leader=leader)
+    return runtime().snapshot(pk)
 
 
 def selection(row):
@@ -45,7 +58,7 @@ def selection(row):
 
 
 def project_owner(event_id, team_id, *, actor):
-    team_snapshot(event_id, team_id, actor)
+    team_identity(event_id, team_id, actor)
     row = GalleryConsent.objects.filter(event_id=event_id, team_id=team_id).first()
     return {"team_id": team_id, "version": row.version if row else 0, **selection(row),
             "publication_state": "published" if GalleryPublication.objects.filter(event_id=event_id).exists() else "unpublished"}
@@ -58,8 +71,9 @@ def _record(row, actor, action, scope):
 
 def grant(event_id, team_id, *, actor, data):
     values = validated(GalleryGrantInput, data)
-    team_snapshot(event_id, team_id, actor, snapshot_id=values["snapshot_id"], leader=True)
-    with mutation(event_id, actor, owner=True) as (event, locks):
+    team_identity(event_id, team_id, actor, snapshot_id=values["snapshot_id"], leader=True)
+    with mutation(event_id, actor, owner=True, capability_command="submissions.gallery_consent_workflow.grant",
+                  gate=lambda fresh: team_identity(fresh.pk, team_id, actor, snapshot_id=values["snapshot_id"], leader=True)) as (event, locks):
         def run():
             runtime().lock_team(event_id=event_id, team_id=team_id, locks=locks)
             snapshot = team_snapshot(event_id, team_id, actor, snapshot_id=values["snapshot_id"], leader=True)
@@ -100,11 +114,12 @@ def grant(event_id, team_id, *, actor, data):
 
 def withdraw(event_id, team_id, *, actor, data):
     values = validated(GalleryWithdrawInput, data)
-    team_snapshot(event_id, team_id, actor)
-    with mutation(event_id, actor, owner=True) as (event, locks):
+    team_identity(event_id, team_id, actor)
+    with mutation(event_id, actor, owner=True, capability_command="submissions.gallery_consent_workflow.withdraw",
+                  gate=lambda fresh: team_identity(fresh.pk, team_id, actor)) as (event, locks):
         def run():
             runtime().lock_team(event_id=event_id, team_id=team_id, locks=locks)
-            snapshot = team_snapshot(event_id, team_id, actor)
+            team_identity(event_id, team_id, actor)
             row = GalleryConsent.objects.select_for_update().filter(event=event, team_id=team_id).first()
             if not row:
                 raise Http404

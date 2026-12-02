@@ -16,7 +16,7 @@ def validate_event_audience(event):
         raise NotFound(gettext("Category not found."))
     key = {"accounts": "events.account_registration", "invite": "events.invites", "participating_organizations": "events.organization_audience"}.get(event.registration_audience)
     if key and not feature_enabled(event.makerspace, key):
-        raise ValidationError({"registration_audience": gettext("Enable this event audience feature first.")})
+        raise ValidationError({"registration_audience": [gettext("Enable this event audience feature first.")]})
 
 
 def require_registration_access(event, member, *, staff=False, collaborative=False, via=None):
@@ -29,12 +29,20 @@ def require_registration_access(event, member, *, staff=False, collaborative=Fal
             raise MemberPresenceRequired()
         return
     validate_event_audience(event)
+    if not staff:  # decision 977: the space's Who-can-use rule for events, default and per-event override
+        from apps.groupings.eligibility import require as require_eligible
+        require_eligible(member, event.makerspace, "event", f"event:{event.pk}", {
+            "starts_at": getattr(event, "starts_at", None), "purpose": "event",
+            "invited": event.registration_audience == "invite"})
+    from apps.encryption.events_admission import outside_fence
     from apps.makerspaces.minors_guard import require_minor_clearance  # decision 223 (k)
-    require_minor_clearance(member, event.makerspace, "event")  # the host space decides
+    with outside_fence():  # the audience gate precedes any events admission; the profile is not an events row
+        require_minor_clearance(member, event.makerspace, "event")  # the host space decides
     if collaborative:
         require_active_member(member, via or event.makerspace)
     elif event.registration_audience == "members":
-        if not module_enabled(event.makerspace, "membership"):
+        if not (module_enabled(event.makerspace, "membership")
+                and module_enabled(event.makerspace, "member_accounts")):
             raise MemberPresenceRequired()
         if staff:
             require_active_account(member, event.makerspace)

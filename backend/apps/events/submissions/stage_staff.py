@@ -15,6 +15,11 @@ def _stage(event, stage_id):
     return stage
 
 
+def _extension_result(row):
+    return {"id": row.pk, "stage_id": row.stage_id, "team_id": row.team_id, "team_name": row.team.name,
+            "until": row.until, "reason": row.reason, "created_at": row.created_at}
+
+
 def extend(*, actor, event_id, stage_id, values):
     """Give one team a later deadline for one stage. Append-only; the latest ``until`` wins."""
     from apps.events.hackathons.team_models import HackathonTeam
@@ -23,8 +28,8 @@ def extend(*, actor, event_id, stage_id, values):
                                "reason": values["reason"]})
     with port.locked(actor=actor, event_id=event_id, team_id=None, action="stage_extension") as ctx:
         replay = port.receipt(event_id=event_id, actor_id=actor.pk, operation_id=str(values["operation_id"]), digest=digest)
-        if replay is not None:
-            return replay
+        if replay is not None:  # Only the row id is stored; the answer is rebuilt from that row.
+            return _extension_result(StageExtension.objects.select_related("team").get(pk=replay["id"]))
         stage = _stage(ctx.event, stage_id)
         team = HackathonTeam.objects.filter(event=ctx.event, pk=values["team_id"]).first()
         if team is None:
@@ -35,8 +40,7 @@ def extend(*, actor, event_id, stage_id, values):
                                             created_by=actor)
         record(actor, "event.submission_stage.extension_granted", makerspace=ctx.event.makerspace, target=row,
                meta={"event_id": ctx.event.pk, "stage_id": stage.pk, "team_id": team.pk, "until": values["until"].isoformat()})
-        result = {"id": row.pk, "stage_id": stage.pk, "team_id": team.pk, "team_name": team.name, "until": row.until,
-                  "reason": row.reason, "created_at": row.created_at}
+        result = _extension_result(row)
         port.store_receipt(event_id=event_id, actor_id=actor.pk, operation_id=str(values["operation_id"]), digest=digest,
                            result=result)
         return result

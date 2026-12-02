@@ -37,7 +37,7 @@ def active_member(actor):
 
 
 def run(*, actor, event_id, operation_id, payload, action, feature, permission,
-        mutate, authorize=None, account_ids=(), authority_ids=(), status=200):
+        mutate, authorize=None, account_ids=(), authority_ids=(), status=200, capability_command="contributions.commands.run" ):
     """authorize runs again on replay; mutate must contain no external I/O.
 
     G owns EventCommandReceipt and the combined fence adapter. This package never
@@ -45,6 +45,8 @@ def run(*, actor, event_id, operation_id, payload, action, feature, permission,
     """
     adapter = ports()
     event = get_object_or_404(Event.objects.select_related("makerspace"), pk=event_id)
+    from apps.accounts.claim_sessions import carry_claim_context
+    actor = carry_claim_context(actor, User.objects.filter(pk=actor.pk).first()) if actor is not None else None
     if not event_authority._active(actor):
         raise ProgrammeError("account_inactive", gettext("An active account is required."), status=403)
     # Avoid exposing gate/key readiness to a caller without local authority.
@@ -60,7 +62,19 @@ def run(*, actor, event_id, operation_id, payload, action, feature, permission,
     accounts = tuple(sorted({actor.pk, *account_ids, *authority_ids}))
     from apps.events.services_write_boundary import write_boundary
     from apps.events.programme_locks import current_locks
-    with write_boundary(event, actor=actor, account_ids=accounts):
+    def revalidate(fresh):
+        from apps.events.services_preflight import fresh_actor
+        live = fresh_actor(actor)
+        if permission is not False:
+            event_authority.require(live, fresh, permission)
+        if authorize:
+            authorize(fresh)
+        if feature:
+            require_feature(fresh.makerspace, feature)
+            adapter.require_event_feature(event_id=fresh.pk, feature=feature)
+
+    with write_boundary(event, actor=actor, account_ids=accounts,
+                        command=capability_command, capability_context={"feature": feature}, revalidate=revalidate):
         with transaction.atomic():
             event = Event.objects.get(pk=event_id)
             event.makerspace = require_module_locked(event.makerspace_id, "events")

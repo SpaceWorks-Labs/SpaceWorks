@@ -25,7 +25,7 @@ def set_policy(event_id, *, actor, operation_id, expected_version, enabled, cert
             raise ProgrammeConflict(gettext("Certificate ownership changed."), code="subject_changed")
 
     with event_command(event_id, actor=actor, account_ids=[pk for _, pk in subjects if pk],
-                       revalidate=revalidate) as (event, actor):
+                       revalidate=revalidate, command="certificates.publication.set_policy") as (event, actor):
         receipt = EventCredentialCommand.objects.filter(event=event, operation_id=operation_id).first()
         if receipt:
             if receipt.actor_id != actor.pk or receipt.request_sha256 != digest:

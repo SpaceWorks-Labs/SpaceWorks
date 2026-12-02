@@ -2,11 +2,10 @@
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
-from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.hardware_requests.view_helpers import PUBLIC_ERROR_RESPONSES
 from apps.makerspaces.guards import require_module
 
@@ -71,7 +70,7 @@ def _event(request, makerspace_id, event_id, permission):
     event = get_object_or_404(Event.objects.select_related("makerspace"), pk=event_id, makerspace_id=makerspace_id)
     require_module(event.makerspace, "machines")
     if not event_authority.can(request.user, event, permission):
-        raise NotFound()
+        deny_local(request.user, event.makerspace_id)  # 593(1): standing without the authority is 403, a stranger 404
     return event
 
 

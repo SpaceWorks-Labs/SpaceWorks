@@ -49,6 +49,9 @@ def correct_attendance(registration, *, actor):
             certificate,
             {"reason": certificate.revocation_reason, "revision": certificate.revision},
         )
+        # Decision 628: each holder is told their certificate was withdrawn (default on, fail-safe).
+        from .certificates.lifecycle import _notify_owner
+        _notify_owner(certificate, "certificate_revoked")
     services._audit(
         event,
         actor,

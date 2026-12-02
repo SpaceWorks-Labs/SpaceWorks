@@ -91,7 +91,7 @@ def preview(*, event, stage, seed=None, strategy=None):
 
 def apply(*, event_id, stage_id, actor, data):
     with command(event_id=event_id, actor=actor, data=data, action=f"stage.assign:{stage_id}",
-                 permission="review_applications") as ctx:
+                 permission="review_applications", gate=require_feature, capability_command="hackathons.admission_stage_assign.apply") as ctx:
         require_feature(ctx.event)
         stage = get_object_or_404(AdmissionStage.objects.select_for_update(), pk=stage_id, event=ctx.event)
         if ctx.reference:

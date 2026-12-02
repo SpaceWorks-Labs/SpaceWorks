@@ -28,7 +28,7 @@ MAX_SAFE = 9007199254740991
 class DecisionInput(serializers.Serializer):
     def to_internal_value(self, data):
         if not hasattr(data, "keys") or set(data.keys()) - set(self.fields):
-            raise serializers.ValidationError(gettext("Unexpected decision fields."))
+            raise serializers.ValidationError({"non_field_errors": [gettext("Unexpected decision fields.")]})  # a bare string detail 500s in is_valid
         return super().to_internal_value(data)
 
     operation_id = serializers.UUIDField()
@@ -167,9 +167,10 @@ class EventBookingDecisionView(APIView):
 
     @extend_schema(request=DecisionInput, auth=[{"jwtAuth": []}], responses={200: DecisionOutput, 201: DecisionOutput, **PUBLIC_ERROR_RESPONSES, 423: OpenApiResponse(ErrorSerializer, description="Tenant write fence is closed.")})
     def post(self, request, makerspace_id, event_id):
+        maker = _maker(makerspace_id)
+        authorized_event(request.user, maker, event_id)  # authorize before validating the body (1169)
         body = DecisionInput(data=request.data)
         body.is_valid(raise_exception=True)
-        maker = _maker(makerspace_id)
         data = body.validated_data
         row, replayed = create_decision(request.user, maker, event_id,
             booking_id=data["existing_booking_id"], operation_id=data["operation_id"],

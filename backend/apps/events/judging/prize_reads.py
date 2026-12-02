@@ -9,6 +9,7 @@
   tax recorded, owed and recovered. A sponsor_direct prize is counted, never as money the space paid.
 """
 
+from contextlib import contextmanager
 from decimal import Decimal
 
 from django.db.models import Sum
@@ -50,33 +51,54 @@ def my_prizes(actor, makerspace_id):
             continue
         if not current_awards(event).filter(pk=award.pk).exists():
             continue  # only the published result counts
-        from .payout_split import lineage_shares
-        from .prize_lineage import standing_payouts
-        share = lineage_shares(award).filter(member=actor).first()
-        payout = standing_payouts(award).filter(recipient=actor).first()
-        claim = HackathonPrizeClaim.objects.filter(share=share).first() if share else None
-        is_leader = leader_of(runtime().snapshot(award.submission_snapshot_id)) == actor.pk
-        actions = []
-        if payout is None and award.prize.kind == "cash" and award.prize.funding == "space":
-            if share is None and is_leader and not lineage_shares(award).exists():
-                actions += ["propose_split", "claim"]
-            if share is not None and share.state == "proposed":
-                actions += ["confirm_share", "decline_share"]
-            if share is not None and share.state == "confirmed":
-                actions += ["claim"] + (["remove_claim"] if claim and claim.submitted_at and not claim.cleared_at else [])
-            deadline = claim_deadline(event)
-            if deadline is not None and timezone.now() > deadline:
-                actions = [a for a in actions if a not in ("claim", "propose_split")]  # the window has closed
-        rows.append({"award_id": award.pk, "event_id": event.pk, "event_title": event.title,
-                     "prize_name": award.prize_name, "rank": award.rank, "kind": award.prize.kind,
-                     "value_text": award.prize.value_text, "status": award_status(award),
-                     "currency": currency(event.makerspace),
-                     "my_share": _share(share), "my_payout": _payout(payout),
-                     "claim": claim_projection(claim) if claim else None, "claim_deadline": claim_deadline(event),
-                     "is_leader": is_leader, "allowed_actions": actions,
-                     "tax_id_requested": tax_settings(event.makerspace).prize_tds_enabled,
-                     "payee_templates": template_descriptors(makerspace_id) if "claim" in actions else []})
+        with owner_award_read(event, actor=actor, award=award):
+            from .payout_split import lineage_shares
+            from .prize_lineage import standing_payouts
+            share = lineage_shares(award).filter(member=actor).first()
+            payout = standing_payouts(award).filter(recipient=actor).first()
+            claim = HackathonPrizeClaim.objects.filter(share=share).first() if share else None
+            is_leader = leader_of(runtime().snapshot(award.submission_snapshot_id)) == actor.pk
+            actions = []
+            if payout is None and award.prize.kind == "cash" and award.prize.funding == "space":
+                if share is None and is_leader and not lineage_shares(award).exists():
+                    actions += ["propose_split", "claim"]
+                if share is not None and share.state == "proposed":
+                    actions += ["confirm_share", "decline_share"]
+                if share is not None and share.state == "confirmed":
+                    actions += ["claim"] + (["remove_claim"] if claim and claim.submitted_at and not claim.cleared_at else [])
+                deadline = claim_deadline(event)
+                if deadline is not None and timezone.now() > deadline:
+                    actions = [a for a in actions if a not in ("claim", "propose_split")]  # the window has closed
+            rows.append({"award_id": award.pk, "event_id": event.pk, "event_title": event.title,
+                         "prize_name": award.prize_name, "rank": award.rank, "kind": award.prize.kind,
+                         "value_text": award.prize.value_text, "status": award_status(award),
+                         "currency": currency(event.makerspace),
+                         "my_share": _share(share), "my_payout": _payout(payout),
+                         "claim": claim_projection(claim) if claim else None, "claim_deadline": claim_deadline(event),
+                         "is_leader": is_leader, "allowed_actions": actions,
+                         "tax_id_requested": tax_settings(event.makerspace).prize_tds_enabled,
+                         "payee_templates": template_descriptors(makerspace_id) if "claim" in actions else []})
     return rows
+
+
+@contextmanager
+def owner_award_read(event, *, actor, award):
+    from apps.events.models import SubmissionSnapshot
+    from apps.events.services_preflight import fresh_actor
+    from apps.events.services_write_boundary import read_boundary
+    from apps.makerspaces.servability import is_servable
+    from .prize_access import read_key
+
+    def standing(fresh):
+        live = fresh_actor(actor)
+        if (not is_servable(fresh.makerspace) or not current_awards(fresh).filter(pk=award.pk).exists()
+                or not SubmissionSnapshot.objects.filter(pk=award.submission_snapshot_id,
+                    submission__event=fresh, sealed_member_ids__contains=[live.pk]).exists()):
+            raise Http404
+    with read_boundary(event, actor=actor, command="judging.prize_reads.owner_award_read",
+            revalidate=standing, context={"owner_member_id": actor.pk}):
+        with read_key(event.makerspace_id):
+            yield
 
 
 def _share(share):

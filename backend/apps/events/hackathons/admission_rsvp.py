@@ -38,9 +38,20 @@ def end_group_locked(ctx, applications, state, *, reason_code):
 
 def rsvp(*, event_id, actor, data, application_id=None):
     staff = application_id is not None
+
+    def gate(event):
+        if data["decision"] != "accept":
+            return
+        from apps.events.registration_access import require_registration_access
+        rows = HackathonApplication.objects.filter(event=event)
+        app = get_object_or_404(rows, pk=application_id) if staff else get_object_or_404(rows, member=actor)
+        subjects = rows.filter(cohort_id=app.cohort_id) if app.cohort_id else rows.filter(pk=app.pk)
+        for subject in subjects.select_related("member"):
+            require_registration_access(event, subject.member)
+
     with command(event_id=event_id, actor=actor, data=data,
                  action=f"application.staff_rsvp:{application_id}" if staff else "application.rsvp",
-                 permission="review_applications", owner=not staff) as ctx:
+                 permission="review_applications", owner=not staff, gate=gate, capability_command="hackathons.admission_rsvp.rsvp") as ctx:
         rows = HackathonApplication.objects.filter(event=ctx.event)
         app = get_object_or_404(rows, pk=application_id) if staff else get_object_or_404(rows, member=actor)
         if ctx.reference:
@@ -101,7 +112,7 @@ def rsvp(*, event_id, actor, data, application_id=None):
 
 
 def withdraw(*, event_id, actor, data):
-    with command(event_id=event_id, actor=actor, data=data, action="application.withdraw", owner=True) as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action="application.withdraw", owner=True, capability_command="hackathons.admission_rsvp.withdraw") as ctx:
         app = get_object_or_404(HackathonApplication, event=ctx.event, member=actor)
         if ctx.reference:
             return app
@@ -127,7 +138,7 @@ def withdraw(*, event_id, actor, data):
 
 def extend_rsvp(*, event_id, application_id, actor, data):
     with command(event_id=event_id, actor=actor, data=data, action=f"application.extend_rsvp:{application_id}",
-                 permission="review_applications") as ctx:
+                 permission="review_applications", capability_command="hackathons.admission_rsvp.extend_rsvp") as ctx:
         app = get_object_or_404(HackathonApplication, event=ctx.event, pk=application_id)
         if ctx.reference:
             return app

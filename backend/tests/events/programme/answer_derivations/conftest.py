@@ -17,6 +17,8 @@ from apps.events.contracts.subjects import SubjectKind
 from apps.events.models_event import Event
 from apps.makerspaces.models import Makerspace
 from tests.encryption.conftest import enabled_encryption
+from tests.events.admitted_setup_r41_cx11a import admitted
+from tests.accounts.account_factories import make_staff
 
 
 @pytest.fixture
@@ -24,11 +26,17 @@ def age_world():
     owner = User.objects.create_user(username=f"dob-owner-{uuid4().hex[:8]}")
     foreign = User.objects.create_user(username=f"dob-foreign-{uuid4().hex[:8]}")
     space = Makerspace.objects.create(name="Source DOB Space", slug=f"source-dob-{uuid4().hex[:8]}")
+    space.enabled_modules = sorted(set(space.enabled_modules) | {"events"})
+    space.save(update_fields=["enabled_modules"])
+    manager = make_staff(space, username="dob-setup-manager", access_status="active")
     event = Event.objects.create(
         makerspace=space, title="Derived ages", starts_at=datetime(2026, 12, 1, tzinfo=UTC),
         ends_at=datetime(2026, 12, 2, tzinfo=UTC), timezone_name="UTC", event_date_revision=7,
     )
-    with enabled_encryption():
+    # Direct engine integration tests have a real staff admission for setup and
+    # custody; subject-owner checks inside the engine remain independently tested.
+    with enabled_encryption(), admitted(event, manager, command="services_capabilities.authority_read",
+            permission="manage_registrations", context={"member": owner}):
         get_or_create_active_dek(space.pk)
         yield owner, foreign, space, event
 

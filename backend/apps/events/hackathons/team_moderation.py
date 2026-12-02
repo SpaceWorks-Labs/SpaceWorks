@@ -11,6 +11,7 @@ from .admission_errors import check_version, fail
 from .admission_ports import ports
 from .admission_transactions import assert_locked, command, record as ctx_record
 from .team_models import HackathonTeam, HackathonTeamException, HackathonTeamMember
+from .team_lifecycle import require_moderation
 
 
 def grant_exception_locked(*, team_id, actor, rule, member_id, reason_code, locks):
@@ -32,7 +33,7 @@ def grant_exception_locked(*, team_id, actor, rule, member_id, reason_code, lock
 
 
 def reopen(*, event_id, team_id, actor, data):
-    with command(event_id=event_id, actor=actor, data=data, action=f"teams.reopen:{team_id}", permission="manage_hackathon") as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action=f"teams.reopen:{team_id}", permission="manage_hackathon", capability_command="hackathons.team_moderation.reopen") as ctx:
         team = get_object_or_404(HackathonTeam.objects.select_for_update(), pk=team_id, event=ctx.event)
         if ctx.reference:
             return team
@@ -60,7 +61,6 @@ UNDO_WINDOW = timedelta(minutes=5)
 
 
 def _staff_team(ctx, team_id):
-    from .team_lifecycle import require_moderation
     require_moderation(ctx.event)
     return get_object_or_404(HackathonTeam.objects.select_for_update(), pk=team_id, event=ctx.event)
 
@@ -68,7 +68,8 @@ def _staff_team(ctx, team_id):
 def rename(*, event_id, team_id, actor, data):
     """Organiser rename: bypasses the leader and the forming rule, never the unique-name rule."""
     from .team_workflow import normalized_name, require_available_name
-    with command(event_id=event_id, actor=actor, data=data, action=f"teams.staff_rename:{team_id}", permission="manage_team") as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action=f"teams.staff_rename:{team_id}", permission="manage_team",
+                 gate=require_moderation, capability_command="hackathons.team_moderation.rename") as ctx:
         team = _staff_team(ctx, team_id)
         if ctx.reference:
             return team
@@ -88,7 +89,8 @@ def move_member(*, event_id, team_id, actor, data):
     """Move one active member to another open team of the same event; honours the max and any sealed cohort."""
     from .admission_cohorts import invalidate_locked
     from .team_lifecycle import elect_leader_locked
-    with command(event_id=event_id, actor=actor, data=data, action=f"teams.staff_move:{team_id}", permission="manage_team") as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action=f"teams.staff_move:{team_id}", permission="manage_team",
+                 gate=require_moderation, capability_command="hackathons.team_moderation.move_member") as ctx:
         source = _staff_team(ctx, team_id)
         if ctx.reference:
             return source
@@ -119,7 +121,8 @@ def move_member(*, event_id, team_id, actor, data):
 def delete(*, event_id, team_id, actor, data):
     """Soft delete with a five-minute undo: the roster is released and remembered in a snapshot."""
     from .admission_cohorts import invalidate_locked
-    with command(event_id=event_id, actor=actor, data=data, action=f"teams.staff_delete:{team_id}", permission="manage_team") as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action=f"teams.staff_delete:{team_id}", permission="manage_team",
+                 gate=require_moderation, capability_command="hackathons.team_moderation.delete") as ctx:
         team = _staff_team(ctx, team_id)
         if ctx.reference:
             return team
@@ -150,7 +153,8 @@ def delete(*, event_id, team_id, actor, data):
 def restore(*, event_id, team_id, actor, data):
     """Undo a delete inside the window; refuses if the name or any member has been taken meanwhile."""
     from .team_workflow import require_available_name
-    with command(event_id=event_id, actor=actor, data=data, action=f"teams.staff_restore:{team_id}", permission="manage_team") as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action=f"teams.staff_restore:{team_id}", permission="manage_team",
+                 gate=require_moderation, capability_command="hackathons.team_moderation.restore") as ctx:
         team = _staff_team(ctx, team_id)
         if ctx.reference:
             return team

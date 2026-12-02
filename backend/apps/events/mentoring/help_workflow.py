@@ -28,6 +28,16 @@ def _team(actor, event, team_id):
     ports().teams.require_eligible(event_id=event.pk, team_id=team_id, at=timezone.now())
 
 
+def attendee_standing(actor, event):
+    """Conceal ordinary-event drop-in targets before disclosing live switches."""
+    from django.http import Http404
+    from apps.events.models import EventRegistration
+    commands.active_member(actor)
+    if not EventRegistration.objects.filter(event=event, member=actor,
+            status__in=("registered", "attended")).exists():
+        raise Http404
+
+
 def _attendee(actor, event):
     """A drop-in asker (#128 C-36, E2-f): a confirmed registrant of an event without teams."""
     from apps.events.models import EventRegistration
@@ -101,7 +111,7 @@ def create(*, actor, event_id, payload, mentor_origin=False):
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
         action=("help.raise_mentor" if mentor_origin else "help.raise_drop_in" if drop_in else "help.raise_team"),
         feature="events.mentoring",
-        permission="mentor_queue" if mentor_origin else False, authorize=authorize, mutate=mutate, status=201)
+        permission="mentor_queue" if mentor_origin else False, authorize=authorize, mutate=mutate, status=201, capability_command="mentoring.help_workflow.create")
 
 
 def _detail_access(actor, event, row, *, member_surface=False):
@@ -201,7 +211,7 @@ def command(*, actor, event_id, help_id, payload, action, member_surface=False):
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
         action=f"help.{action}", feature="events.mentoring", permission=False if member_surface else "mentor_queue",
         authorize=authorize, mutate=mutate, account_ids=(target.member_id,) if target else (),
-        authority_ids=(target.member_id,) if target else ())
+        authority_ids=(target.member_id,) if target else (), capability_command="mentoring.help_workflow.command")
 
 
 def comment(*, actor, event_id, help_id, payload, member_surface=False):
@@ -225,4 +235,4 @@ def comment(*, actor, event_id, help_id, payload, member_surface=False):
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
         action="help.comment", feature="events.mentoring", permission=False if member_surface else "mentor_queue",
-        authorize=authorize, mutate=mutate, status=201)
+        authorize=authorize, mutate=mutate, status=201, capability_command="mentoring.help_workflow.comment")

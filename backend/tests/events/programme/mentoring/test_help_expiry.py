@@ -58,7 +58,7 @@ def test_renew_preserves_generation_and_terminal_expiry_never_reopens(settings):
 
 @pytest.mark.django_db(transaction=True)
 def test_expiry_racing_an_old_heartbeat_cannot_revive_the_claim(settings):
-    from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+    from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
     from django.db import close_old_connections
     _, event, users, mentors, _, team, _ = setup_help(settings)
     row = claim(event, mentors, help_workflow.create(actor=users[0], event_id=event.pk, payload=help_payload(team.pk)).row)

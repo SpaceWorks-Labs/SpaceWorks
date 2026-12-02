@@ -3,6 +3,7 @@ from django.utils.translation import gettext
 from rest_framework import serializers
 
 from .admission_inputs import CommandInput, LiteralBoolean, StrictSerializer
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class CriterionSerializer(StrictSerializer):
@@ -46,7 +47,7 @@ class ApplyInput(CommandInput):
 
 
 class StageReviewInput(StrictSerializer):
-    scores = serializers.DictField(child=serializers.IntegerField(min_value=1, max_value=5), required=False)
+    scores = serializers.DictField(child=serializers.IntegerField(min_value=1, max_value=5), required=False, validators=[MaxItemsValidator(100)])
     notes = serializers.CharField(max_length=5000, allow_blank=True, required=False, default="")
     recusal_code = serializers.ChoiceField(choices=["self", "team", "affiliation", "declared"], required=False)
 
@@ -130,7 +131,7 @@ class ReviewerAssignmentSerializer(serializers.Serializer):
     stage_id = serializers.IntegerField()
     state = serializers.CharField()
     application = serializers.DictField()
-    scores = serializers.DictField(allow_null=True)
+    scores = serializers.DictField(allow_null=True, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(100)])
     allowed_actions = serializers.ListField(child=serializers.CharField())
 
 

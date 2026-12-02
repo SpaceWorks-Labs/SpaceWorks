@@ -100,6 +100,9 @@ def admin_read_purpose(*, request, event_id, asset_id):
         except Http404:
             continue
         return ReadPurpose.JUDGE_SUBMISSION, snapshot_id
+    # 593: staff standing in the event's space without organizer or judge authority is 403; no standing is 404.
+    from apps.admin_api.permissions import deny_local
+    deny_local(actor, event.makerspace_id)
     raise Http404
 
 

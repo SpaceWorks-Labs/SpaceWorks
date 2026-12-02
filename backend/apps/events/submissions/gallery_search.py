@@ -20,13 +20,16 @@ PARAMS = frozenset({"q", "sort", "awards", "page"})
 def published_awards(event):
     """``{snapshot_id: [{prize, rank}]}`` for the announced result's public awards, else ``{}``."""
     from .gallery_models import GalleryConsent
-    from apps.events.judging.ports import runtime
+    from .gallery_projection import result_snapshot
     state = ResultPublicationState.objects.filter(event=event).select_related("current_announcement__result").first()
     if state is None or not state.current_announcement_id:
         return {}
     badges = {}
     for award in state.current_announcement.result.awards.filter(public_requested=True).order_by("prize_id", "rank"):
-        snapshot = runtime().snapshot(award.submission_snapshot_id)
+        if not GalleryConsent.objects.filter(event=event, snapshot_id=award.submission_snapshot_id,
+                                             metadata_public=True).exists():
+            continue
+        snapshot = result_snapshot(event, award.submission_snapshot_id, state.current_announcement_id)
         if (snapshot.current and snapshot.eligible and snapshot.event_id == event.pk and GalleryConsent.objects.filter(
                 event=event, snapshot_id=snapshot.id, metadata_public=True).exists()):
             badges.setdefault(snapshot.id, []).append({"prize": award.prize_name, "rank": award.rank})

@@ -34,6 +34,9 @@ class CredentialRotateView(APIView):
     @extend_schema(tags=["Event credentials"], request=CredentialCommandSerializer,
                    responses={200: CommandResultSerializer, **ERRORS})
     def post(self, request, pk, registration_id):
+        from apps.events import event_authority
+        from apps.events.event_permissions import CHECK_IN
+        event_authority.get_event(request.user, pk, CHECK_IN)  # authorize before validating the body (1169)
         serializer = CredentialCommandSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         result = command(pk, registration_id, actor=request.user, action=self.action, **serializer.validated_data)

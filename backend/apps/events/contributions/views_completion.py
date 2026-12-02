@@ -56,7 +56,8 @@ class RoleDeclineView(ProgrammeView):
 
     @extend_schema(request=RoleReasonSerializer, responses={200: RoleSerializer, **ERRORS})
     def post(self, request, pk, assignment_id, makerspace_id):
-        self.event(request, pk, makerspace_id)
+        self.event(request, pk, makerspace_id, standing=lambda event: get_object_or_404(
+            EventRoleAssignment, event=event, pk=assignment_id, member=request.user))
         result = role_workflow.transition(actor=request.user, event_id=pk, assignment_id=assignment_id,
             payload=self.input(request, RoleReasonSerializer), action="decline")
         return Response(projections.role(result.row, owner=True))
@@ -67,9 +68,14 @@ class RoleOwnerExportView(ProgrammeView):
 
     @extend_schema(responses={200: OpenApiTypes.OBJECT, **ERRORS})
     def get(self, request, pk, assignment_id, makerspace_id):
-        self.event(request, pk, makerspace_id)
+        self.event(request, pk, makerspace_id, standing=lambda event: get_object_or_404(
+            EventRoleAssignment, event=event, pk=assignment_id, member=request.user))
         from apps.events.mentoring.import_export import export_role_owner
         row = get_object_or_404(EventRoleAssignment, event_id=pk, pk=assignment_id, member=request.user)
+        feature = role_workflow._feature(row.role)
+        if feature:
+            from .ports import ports
+            ports().require_event_feature(event_id=pk, feature=feature)
         return Response(export_role_owner(actor=request.user, row=row))
 
 

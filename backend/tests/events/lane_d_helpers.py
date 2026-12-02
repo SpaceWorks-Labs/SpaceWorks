@@ -49,3 +49,16 @@ def smtp(monkeypatch):
     monkeypatch.setattr(EmailMultiAlternatives, "send", send)
     monkeypatch.setattr("apps.integrations.email.makerspace_mail_connection", lambda space: (None, "staff@example.test"))
     return send
+
+
+def invite(event, actor, emails):
+    """bulk_invites as a request runs it: the view's authority check publishes a read admission.
+
+    A direct service call has no request holder, so setup enters the same live admission
+    (fresh actor, MANAGE_INVITATIONS, events module) rather than reading unadmitted.
+    """
+    from apps.events.event_permissions import MANAGE_INVITATIONS
+    from apps.events.services_bulk_invites import bulk_invites
+    from tests.events.admitted_setup_r41_cx11a import admitted
+    with admitted(event, actor, command="services_capabilities.authority_read", permission=MANAGE_INVITATIONS):
+        return bulk_invites(event, actor, emails)

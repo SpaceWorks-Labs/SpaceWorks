@@ -25,6 +25,7 @@ from apps.forms_schema.validation import validate_answers
 from apps.makerspaces.guards import require_module_locked
 from apps.events.services_calendar import calendar_registration_changed
 from .services_write_boundary import event_write
+from .services_registration_receipts import registration_receipt
 from .services_registration_preparation import ordinary_form
 from .services_registration_preparation import canonical_answers, attach_answers
 from .inline_forms import bind_registration_locked, registration_inline
@@ -33,13 +34,14 @@ from .inline_forms import bind_registration_locked, registration_inline
 @ordinary_form
 @registration_inline
 @event_write
+@registration_receipt
 def register(
     event, *, member=None, name=None, email=None, phone=None,
     custom_answers=None, actor=None, staff_registration=False,
     via_makerspace=None, collaborative=False,
     invite_code=None, ticket_type_id=None, promo_code=None,
     host_waiver_id=None, host_waiver_version=None, host_waiver_accepted=False, repair_duplicate=False, form_payload=None,
-    inline_forms=None,
+    inline_forms=None, operation_id=None,
 ):
     """Register someone for an event.
 

@@ -11,6 +11,7 @@ from apps.accounts.authentication import SpaceWorksJWTAuthentication
 from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.view_helpers import PUBLIC_ERROR_RESPONSES
+from .booking_decision_access import authorized_event
 from .booking_decision_replacement import replace_linked
 from .views_booking_decision import MAX_SAFE, _maker
 
@@ -18,7 +19,7 @@ from .views_booking_decision import MAX_SAFE, _maker
 class ReplacementInput(serializers.Serializer):
     def to_internal_value(self, data):
         if not hasattr(data, "keys") or set(data.keys()) - set(self.fields):
-            raise serializers.ValidationError(gettext("Unexpected fields."))
+            raise serializers.ValidationError({"non_field_errors": [gettext("Unexpected fields.")]})  # a bare string detail 500s in is_valid
         return super().to_internal_value(data)
 
     expected_booking_id = serializers.IntegerField(
@@ -59,13 +60,15 @@ class EventBookingReplacementView(APIView):
                    423: OpenApiResponse(ErrorSerializer, description="Tenant write fence is closed.")},
     )
     def post(self, request, makerspace_id, event_id):
+        maker = _maker(makerspace_id)
+        authorized_event(request.user, maker, event_id)  # authorize before validating the body (1169)
         body = ReplacementInput(data=request.data)
         body.is_valid(raise_exception=True)
         data = body.validated_data
         if data["ends_at"] <= data["starts_at"]:
             raise serializers.ValidationError({"ends_at": gettext("End time must be after start time.")})
         booking = replace_linked(
-            request.user, _maker(makerspace_id), event_id,
+            request.user, maker, event_id,
             expected_booking_id=data["expected_booking_id"], space_id=data["space_id"],
             member_id=data["member_id"], starts_at=data["starts_at"], ends_at=data["ends_at"],
             price_confirmation=data["price_confirmation"], note=data.get("note", ""),

@@ -16,7 +16,8 @@ from apps.makerspaces.guards import require_module_locked
 
 from .feature_gates import require_feature
 from .capacity import CONFIRMED_STATUSES
-from .models import EventCategory, EventRegistration, EventTicketType
+from .models import Event, EventCategory, EventRegistration, EventTicketType
+from .services_write_boundary import event_write
 
 TICKET_FIELDS = ("name", "amount", "audience", "capacity", "sales_start_at", "sales_end_at", "is_active",
                  "tier_group", "tier_rank", "pricing_mode", "min_amount", "seats_per_ticket", "is_hidden",
@@ -40,9 +41,19 @@ def _locked_ticket(ticket):
     return event, EventTicketType.objects.select_for_update().get(pk=ticket.pk, event=event)
 
 
-@transaction.atomic
 def update_ticket(ticket, *, actor, **values):
+    """Public entry; the boundary needs the Event as its target, so the ticket rides as a keyword."""
+    return _update_ticket(Event.objects.get(pk=ticket.event_id), ticket=ticket, actor=actor, values=values)
+
+
+@event_write
+def _update_ticket(event, *, ticket, actor, values):
     from .services import _validate
+    from .programme_locks import lock_admission_sources
+    # Promotion fences every participant; acquire the same complete account set `update_event` does.
+    lock_admission_sources(event,
+                           [*EventRegistration.objects.filter(event_id=ticket.event_id).values_list("member_id", flat=True),
+                            getattr(actor, "pk", None)], include_authority=True)
     event, row = _locked_ticket(ticket)
     used = EventRegistration.objects.filter(ticket_type=row)
     from .models import EventOrderLine
@@ -52,8 +63,10 @@ def update_ticket(ticket, *, actor, **values):
         raise ReferencedConflict(gettext("Price and audience are fixed once people registered with this ticket. "
                                  "Deactivate it and create a new ticket type instead."), "ticket_type_referenced")
     capacity = values.get("capacity", row.capacity)
-    if "capacity" in changed and capacity and capacity < used.filter(status__in=CONFIRMED_STATUSES).count():
-        raise ValidationError({"capacity": gettext("Capacity cannot be lower than the registered and attended seats on this ticket.")})
+    if "capacity" in changed and capacity:
+        from .capacity import held_seats  # FLOW-EVENTS: sold-but-unclaimed and live-hold seats are owed too
+        if capacity < used.filter(status__in=CONFIRMED_STATUSES).count() + held_seats(event, row):
+            raise ValidationError({"capacity": gettext("Capacity cannot be lower than the registered and attended seats on this ticket.")})
     for field in changed:
         setattr(row, field, values[field])
     _validate(row)
@@ -65,7 +78,25 @@ def update_ticket(ticket, *, actor, **values):
     if "amount" in changed:
         from apps.payments.price_drop.triggers import after_ticket_price
         after_ticket_price(actor, event, row)
+    if {"capacity", "is_active"} & set(changed):
+        _promote_waitlist(event, actor)
     return row
+
+
+def _promote_waitlist(event, actor):
+    """A capacity or activation change may free seats: promote the waitlist FIFO, as `update_event` does.
+
+    Same gate and count as `update_event`; the per-registration check inside the promotion still
+    refuses anyone whose own ticket (or the event) has no room, so other tickets stay untouched.
+    """
+    from .hackathons.admission_bridge import requires_admission
+    from .services_core import _may_promote
+    from .services_registration_state import promote_automatically
+    from django.utils import timezone
+    confirmed = EventRegistration.objects.filter(event=event, status__in=CONFIRMED_STATUSES).count()
+    if (_may_promote(event, timezone.now()) and (event.capacity == 0 or event.capacity > confirmed)
+            and (requires_admission(event.pk) or not event.registration_requires_approval)):
+        promote_automatically(event, actor, None if event.capacity == 0 else event.capacity - confirmed)
 
 
 def _price_drop(event, row, changed, values):

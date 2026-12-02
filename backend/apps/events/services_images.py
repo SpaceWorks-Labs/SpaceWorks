@@ -41,7 +41,7 @@ def update_image(event, actor, object_key):
         event_id=locked.pk,
     ):
         raise ValidationError({"object_key": gettext("This image is already in use.")})
-    limits.charge_upload(locked.makerspace, new_size or 0)
+    limits.charge_upload(locked.makerspace, new_size or 0, object_key=object_key)
     if old_key:
         public_image_storage.release_public_image_on_commit(
             locked.makerspace, old_key

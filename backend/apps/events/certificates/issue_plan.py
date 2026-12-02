@@ -1,6 +1,7 @@
 """Who would receive which certificate (C10): candidates from attendance, published results and
 roles, each checked by the same eligibility service issuance uses, with skip reasons. Nothing is
 written; staff confirm the returned subjects through the existing batch command."""
+from django.utils import timezone
 from django.utils.translation import gettext
 from django.http import Http404
 from rest_framework.exceptions import APIException, NotFound, ValidationError
@@ -89,10 +90,10 @@ def plan(event, *, actor, groups):
     subjects = candidates(event, groups)
     if not subjects:
         return {"event_version": event.version, "recipients": [], "skipped": [], "counts": {}}
-    prepared = prepare_issuance(event.pk, subjects, for_issue=False)
+    prepared = prepare_issuance(event.pk, subjects, for_issue=False, actor=actor)
     recipients, skipped = [], []
     with event_command(event.pk, actor=actor, account_ids=prepared.account_ids,
-                       revalidate=prepared.revalidate) as (locked, _actor):
+                       revalidate=prepared.revalidate, command="certificates.issue_plan.plan") as (locked, _actor):
         for item in subjects:
             person = prepared.recipient(item["subject_kind"], item["subject_id"])
             row = {**item, "award_id": item.get("award_id"), "result_revision_id": item.get("result_revision_id"),
@@ -109,7 +110,8 @@ def plan(event, *, actor, groups):
             row["award"] = issuance_merge(event_id=locked.pk, kind=item["kind"], member_id=subject.member_id,
                                           subject_kind=item["subject_kind"], subject_id=item["subject_id"],
                                           award_id=item.get("award_id"),
-                                          result_revision_id=item.get("result_revision_id"))["award"]
+                                          result_revision_id=item.get("result_revision_id"),
+                                          makerspace=locked.makerspace, issued_at=timezone.now())["award"]
             recipients.append(row)
         version = locked.version
     counts = {}
@@ -118,8 +120,24 @@ def plan(event, *, actor, groups):
     return {"event_version": version, "recipients": recipients, "skipped": skipped, "counts": counts}
 
 
-def sample_context(event, *, actor, subject):
-    """A not-stored render of one planned recipient with the design their kind would use."""
+STUDIO_TAGS = ("recipient", "event", "event_date", "issue_date", "organisation", "role", "kind", "award", "place", "hours",
+               "achievement")
+
+
+def recipient_values(event, *, actor, subject):
+    """The merge-tag values one planned recipient's certificate prints, for the studio canvas ("preview with a real
+    recipient"). Same authority and eligibility as the sample render; never serial, contact details or anything a
+    certificate does not print. The date is the space's own clock (decision 627)."""
+    from .shared_render import values_for
+    values = values_for(sample_context(event, actor=actor, subject=subject))
+    result = {tag: values.get(tag, "") for tag in STUDIO_TAGS}
+    first, _, last = result["recipient"].partition(" ")
+    return {**result, "first_name": first, "last_name": last}
+
+
+def sample_context(event, *, actor, subject, layout=None):
+    """A not-stored render of one planned recipient with the design their kind would use (or with `layout`, a draft's
+    issuance snapshot, when the studio previews an unsaved design)."""
     from types import SimpleNamespace
     from django.utils import timezone
     from apps.events import event_authority
@@ -128,17 +146,19 @@ def sample_context(event, *, actor, subject):
     from .signatories import preview_signatures
     event_authority.require(actor, event, None)
     kind = subject["kind"]
-    prepared = prepare_issuance(event.pk, [subject], for_issue=False)
+    prepared = prepare_issuance(event.pk, [subject], for_issue=False, actor=actor)
     try:
         person = prepared.recipient(subject["subject_kind"], subject["subject_id"])
     except APIException as exc:
         raise NotFound() from exc
-    snapshot = issuance_layout(selected_template(event, kind))
+    now = timezone.now()
+    snapshot = layout if layout is not None else issuance_layout(selected_template(event, kind))
     snapshot["merge"] = issuance_merge(event_id=event.pk, kind=kind, member_id=person.member_id,
                                        subject_kind=subject["subject_kind"], subject_id=subject["subject_id"],
-                                       award_id=subject.get("award_id"), result_revision_id=subject.get("result_revision_id"))
+                                       award_id=subject.get("award_id"), result_revision_id=subject.get("result_revision_id"),
+                                       makerspace=event.makerspace, issued_at=now)
     preview_signatures(event, snapshot)
     return SimpleNamespace(layout_snapshot=snapshot, recipient_name=person.name, kind=kind, award_id=None,
                            event_title=event.title, issuer_name=event.makerspace.name,
                            event_timezone_name=event.timezone_name, event_starts_at=event.starts_at,
-                           event_ends_at=event.ends_at, issued_at=timezone.now(), serial="PREVIEW", revision=0)
+                           event_ends_at=event.ends_at, issued_at=now, serial="PREVIEW", revision=0)

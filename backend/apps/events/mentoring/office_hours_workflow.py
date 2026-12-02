@@ -95,7 +95,7 @@ def book(*, actor, event_id, slot_id, payload):
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
         action="office_hours.book", feature="events.mentoring", permission=False,
-        authorize=authorize, mutate=mutate, account_ids=(mentor_id,), authority_ids=(mentor_id,), status=201)
+        authorize=authorize, mutate=mutate, account_ids=(mentor_id,), authority_ids=(mentor_id,), status=201, capability_command="mentoring.office_hours_workflow.book")
 
 
 def cancel(*, actor, event_id, booking_id, payload):
@@ -120,4 +120,4 @@ def cancel(*, actor, event_id, booking_id, payload):
         return cancel_locked(actor=actor, event=event, booking_id=row.pk, locks=locks, reason_code="team_cancelled")
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
-        action="office_hours.cancel", feature="events.mentoring", permission=False, authorize=authorize, mutate=mutate)
+        action="office_hours.cancel", feature="events.mentoring", permission=False, authorize=authorize, mutate=mutate, capability_command="mentoring.office_hours_workflow.cancel")

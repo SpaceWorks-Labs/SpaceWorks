@@ -7,18 +7,21 @@ from apps.events import event_authority
 from . import review_workflow
 from .admission_models import HackathonApplication
 from .api_base import AdminView, ProgrammeCommandThrottle, paginated
-from .api_schema import ERRORS, ReviewSerializer, paginated_schema
+from .api_schema import ERRORS, ReviewSerializer
 from .api_schema_staff import AssignmentResultSerializer, ReviewApplicationSerializer
 from .review_models import ApplicationReviewAssignment, ApplicationDecision
 from .review_projection import project_application, project_assignment, project_review_result, require_current_assignment
 from .admission_errors import ProgrammeError
+from .application_queue import STATE_PARAMETER, queue_page_schema, requested_states, state_counts
 from .serializers_commands import ReviewAssignInput, ReviewInput
 
 
 class ApplicationListView(AdminView):
-    @extend_schema(tags=["Event programme review"], request=None, responses={200: paginated_schema("ProgrammeApplicationPage", ReviewApplicationSerializer), **ERRORS})
+    @extend_schema(tags=["Event programme review"], request=None, parameters=[STATE_PARAMETER],
+                   responses={200: queue_page_schema(ReviewApplicationSerializer), **ERRORS})
     def get(self, request, pk):
         event, config = self.admin_target(request, pk)
+        states = requested_states(request)
         rows = HackathonApplication.objects.filter(event=event).exclude(state="draft").order_by("submitted_at", "pk")
         if not event_authority.can(request.user, event, None):
             assignments = ApplicationReviewAssignment.objects.filter(event=event, reviewer=request.user).exclude(state="recused")
@@ -45,7 +48,10 @@ class ApplicationListView(AdminView):
                     Q(application=app) | Q(cohort_id=app.cohort_id, cohort_id__isnull=False)).first()
                 result["draft_batch_id"] = draft.batch_id if draft else None
             return result
-        return paginated(request, rows, project)
+        counts = state_counts(rows)
+        response = paginated(request, rows.filter(state__in=states) if states else rows, project)
+        response.data["state_counts"] = counts
+        return response
 
 
 class ReviewAssignView(AdminView):

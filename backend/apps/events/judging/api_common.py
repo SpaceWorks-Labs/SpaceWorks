@@ -50,15 +50,34 @@ def paginated(request, rows, serializer=None, **extra):
     return response
 
 
+SKIP = object()   # no pre-authorization: the view authorizes elsewhere (member routes, reads, other modules)
+MONEY = object()  # record_payment or the Event Manager, as `prize_access.event_for_money`
+
+
 class PrivateView(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = "public_read"
+    #: Decision 1169: authorize before reading the command. A staff write view names the event permission its workflow
+    #: demands (`None` = Event Manager only, `MONEY` = money recorder); a caller without it is refused 403 (staff
+    #: standing) or 404 (none) before the Idempotency-Key and the body are validated. Opt-in: the default is SKIP.
+    command_permission = SKIP
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
         if request.method in ("POST", "PATCH", "PUT", "DELETE"):
+            self.authorize_command(request, kwargs)
             self.validate_command_header(request)
+
+    def authorize_command(self, request, kwargs):
+        permission = self.command_permission
+        if permission is SKIP or "pk" not in kwargs:
+            return
+        if permission is MONEY:
+            from .prize_access import event_for_money
+            event_for_money(request.user, kwargs["pk"])
+        else:
+            event_authority.get_event(request.user, kwargs["pk"], permission)
 
     @staticmethod
     def validate_command_header(request):
@@ -81,6 +100,19 @@ class PrivateView(APIView):
 
 class MemberView(PrivateView):
     permission_classes = [IsAuthenticated]
+
+    #: False for a command any active account may issue (the People's choice vote, decision 486 / #181 S3).
+    standing_gate = True
+
+    def authorize_command(self, request, kwargs):
+        """A caller with no standing on this event gets a bare 404 before the header and body (decision 1204)."""
+        if self.standing_gate and "pk" in kwargs and "makerspace_id" in kwargs:
+            from apps.events.member_standing import require_event_standing
+            event = Event.objects.select_related("makerspace").filter(
+                pk=kwargs["pk"], makerspace_id=kwargs["makerspace_id"]).first()
+            if event is None:
+                raise Http404
+            require_event_standing(request.user, event)
 
     def event(self, request, pk, makerspace_id):
         active_member(request.user)

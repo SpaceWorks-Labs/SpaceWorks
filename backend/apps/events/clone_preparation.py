@@ -29,9 +29,17 @@ def prepare(event, actor):
     if in_domain_transaction():
         raise RuntimeError("Prepare clone resources before domain transactions.")
     event = Event.objects.select_related("makerspace", "series").get(pk=event.pk)
+    from .services_preflight import fresh_actor
+    actor = fresh_actor(actor)
     event_authority.require(actor, event, EDIT_DETAILS)
     event_authority.require_tenant(actor, event.makerspace)
     from apps.tenant_migration.gate_runtime import boundary_tenant_write
+    from apps.events.services_capabilities import admit_capabilities
+    def revalidate(fresh):
+        live = fresh_actor(actor)
+        event_authority.require(live, fresh, EDIT_DETAILS)
+        event_authority.require_tenant(live, fresh.makerspace)
+    event = admit_capabilities(event, "clone_preparation.prepare", actor=actor, revalidate=revalidate)
     copies = AssetCopies()
     try:
         with ExitStack() as stack:

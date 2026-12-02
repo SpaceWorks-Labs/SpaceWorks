@@ -2,7 +2,7 @@
 
 from django.utils import timezone
 from rest_framework.exceptions import APIException
-
+from django.utils.translation import gettext
 from apps.audit import services as audit
 from apps.makerspaces.models import MakerspaceMembership, MakerspaceWaiver
 from apps.makerspaces.waiver_state import current_acceptance
@@ -13,7 +13,7 @@ class HostWaiverRequired(APIException):
     default_code = "host_waiver_required"
 
     def __init__(self):
-        super().__init__({"code": self.default_code, "detail": "The participant must accept the current host waiver by self-registering.",
+        super().__init__({"code": self.default_code, "detail": gettext("The participant must accept the current host waiver by self-registering."),
                           "host_waiver": "The current host waiver must be accepted."})
 
 

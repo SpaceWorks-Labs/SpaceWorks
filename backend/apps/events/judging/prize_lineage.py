@@ -13,11 +13,12 @@ the amount. Nothing here moves money.
 from .models_payouts import HackathonPrizePayout
 from .models_prize_money import HackathonPrizeOutcome
 from .models_results import EventAward
-from .ports import runtime
 
 
 def _team(award):
-    return runtime().snapshot(award.submission_snapshot_id).team_id
+    from apps.events.submissions.models_projects import SubmissionSnapshot
+    return SubmissionSnapshot.objects.filter(pk=award.submission_snapshot_id).values_list(
+        "submission__team_id", flat=True).get()
 
 
 def lineage_ids(award):

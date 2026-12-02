@@ -32,6 +32,38 @@ def _category(request, makerspace_id, pk):
     return get_object_or_404(rows.filter(makerspace=space), pk=pk)
 
 
+def _prepared(request, pk):
+    """A previewed ticket save prepares its credential material before the rollback transaction (L24).
+
+    Modelled on `views_admin_event_detail._prepared`: only for a ticket the caller may manage
+    (anything else 404s here, before any preparation), then the same admission the save runs.
+    """
+    from contextlib import contextmanager
+    from apps.encryption.events_admission import grant_scope
+    from .credentials.preparation import prepare_event_credentials
+    from .event_permissions import VIEW
+    from .runtime_admission import standing_read
+    from .services_capabilities import admit_capabilities
+    from .services_preflight import preflight
+    ticket = _ticket(request, pk)
+    serializer = TicketPatchSerializer(data=request.data, partial=True)
+    serializer.is_valid(raise_exception=True)
+    values = dict(serializer.validated_data)
+    event = ticket.event
+    call = {"event": event, "ticket": ticket, "actor": request.user, "values": values}
+    preflight(ticketing_edit._update_ticket, call, event)
+    # The admission is only a gate: its grant must not outlive it.
+    with grant_scope():
+        admit_capabilities(event, "views_ticketing_edit._prepared",
+                           revalidate=lambda fresh: preflight(ticketing_edit._update_ticket, call, fresh))
+
+    @contextmanager
+    def prepared():
+        with standing_read(request.user, event, VIEW), prepare_event_credentials([event.pk]):
+            yield
+    return prepared()
+
+
 class EventTicketDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
@@ -41,7 +73,7 @@ class EventTicketDetailView(APIView):
                                "(409 ticket_type_referenced), except that with `charges.price_drop_refunds` on a "
                                "fixed price may be LOWERED, which opens a refund case per paid seat for an event not "
                                "yet held. Capacity cannot drop below live registrations. Audited.")
-    @previewable
+    @previewable(prepare=lambda view, request, pk, *args, **kwargs: _prepared(request, pk))
     def patch(self, request, pk):
         ticket = _ticket(request, pk)
         values = TicketPatchSerializer(data=request.data, partial=True)

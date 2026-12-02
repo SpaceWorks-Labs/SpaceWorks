@@ -75,11 +75,12 @@ def offer_transfer(registration, *, actor, to_email):
 
 def send_offer(transfer, token):
     from apps.operations.notifications_p2 import direct_mail_unless_routed
+    from apps.makerspaces.local_time import to_local
     event, space = transfer.registration.event, transfer.makerspace
     sender = transfer.from_member.display_name or transfer.from_member.get_full_name() or "Someone"
     text = (f"{sender} wants to pass their ticket for {event.title} at {space.name} to you.\n"
             f"Sign in or create your account with this email address, then accept it here:\n"
-            f"{accept_url(token)}\nThe offer ends on {timezone.localtime(transfer.expires_at):%d %b %Y}.\n")
+            f"{accept_url(token)}\nThe offer ends on {to_local(space, transfer.expires_at):%d %b %Y}.\n")
     direct_mail_unless_routed(space=space, source_kind="events.ticket_transfer", row=transfer,
                               revision=transfer.token_digest[:16], event="ticket_transfer_received", owner=None,
                               to_email=transfer.to_email, subject=gettext('A ticket to {title} for you').format(title=event.title), text=text,
@@ -98,18 +99,31 @@ def find_offer(token):
 
 def accept(token, *, user):
     transfer = find_offer(token)
+    # The valid bearer establishes link standing. Check metadata prerequisites
+    # before reading the encrypted recipient address or consulting its broker.
+    event = transfer.registration.event
+    from apps.makerspaces.platform import module_enabled
+    from apps.presence.guard import MemberPresenceRequired
+    if event.registration_audience == "members" and not all(
+            module_enabled(event.makerspace, key) for key in ("membership", "member_accounts")):
+        raise MemberPresenceRequired()
+    return _accept(transfer.registration, member=user, actor=user, transfer_id=transfer.pk,
+                   transfer_token_digest=token_digest(token))
+
+
+def require_recipient(transfer, user):
     email = (user.email or "").strip().lower()
-    if email != transfer.to_email or not getattr(user, "email_verified_at", None):
+    if not email or not getattr(user, "email_verified_at", None) or email != transfer.to_email:
         raise OrderRefused("claim_email_mismatch", gettext("Sign in with the verified email address the ticket was sent to."))
-    return _accept(transfer.registration, member=user, actor=user, transfer_id=transfer.pk)
 
 
 @event_write
-def _accept(registration, *, member, actor, transfer_id):
+def _accept(registration, *, member, actor, transfer_id, transfer_token_digest):
     from .registration_access import require_registration_access
     transfer = EventTicketTransfer.objects.select_for_update().get(pk=transfer_id, registration_id=registration.pk)
     row = EventRegistration.objects.select_for_update().select_related("event__makerspace").get(pk=registration.pk)
-    if transfer.status != "pending" or row.member_id != transfer.from_member_id:
+    if (transfer.status != "pending" or row.member_id != transfer.from_member_id
+            or transfer.token_digest != transfer_token_digest or transfer.expires_at <= timezone.now()):
         raise OrderRefused("claim_invalid", gettext("This transfer is no longer open."))
     require_transfers(row)
     event = row.event
@@ -117,6 +131,7 @@ def _accept(registration, *, member, actor, transfer_id):
                                                              "attended")).exists():
         raise OrderRefused("already_registered", gettext("You already have a place at this event."))
     require_registration_access(event, member)
+    require_recipient(transfer, actor)
     _move(row, member)
     rotate_credentials(event, row, actor=actor)
     transfer.status, transfer.accepted_by, transfer.decided_at = "accepted", member, timezone.now()

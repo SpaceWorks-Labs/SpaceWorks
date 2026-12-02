@@ -56,6 +56,8 @@ class SponsorResumeDownload(PrivateView):
 
 
 class SponsorWinnerProposal(PrivateView):
+    command_permission = "view_sponsor_track"
+
     @schema(request=SponsorProposalInput, response=ResultEnvelope, status=201)
     def post(self, request, pk, sponsor_id, prize_id):
         from django.http import Http404
@@ -63,7 +65,8 @@ class SponsorWinnerProposal(PrivateView):
         from .models_definitions import HackathonPrize
         from .results_workflow import propose_winner_locked
         values = validated(SponsorProposalInput, request.data)
-        with mutation(pk, request.user, permission="view_sponsor_track") as (event, locks):
+        with mutation(pk, request.user, permission="view_sponsor_track",
+                      capability_command="judging.views_sponsors.post") as (event, locks):
             def run():
                 prize = owned(HackathonPrize, pk, prize_id, expected=values["expected_version"])
                 if prize.sponsor_id != sponsor_id:

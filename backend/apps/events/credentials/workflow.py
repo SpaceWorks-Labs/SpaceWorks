@@ -1,5 +1,6 @@
 """Only writer of event credential generations; cancellation adapters call revoke_locked."""
 
+from apps.events.services_preflight import fresh_actor
 from django.utils.translation import gettext
 import hashlib
 import json
@@ -22,6 +23,7 @@ from .models import EventCredentialCommand, EventRegistrationCredential
 from .scopes import registrations
 from apps.encryption.account_write_fence import assert_account_fence_held
 from apps.transaction_guards import in_domain_transaction
+from apps.encryption.events_admission import require_admitted
 
 ELIGIBLE = ("registered", "attended")
 
@@ -67,6 +69,7 @@ class PreparedCredential:
 
 
 def prepare_issue(event_id, registration_id):
+    require_admitted(event_id=event_id)
     if in_domain_transaction():
         raise RuntimeError("Prepare credentials before the event transaction.")
     generation = (EventRegistrationCredential.objects.filter(registration_id=registration_id)
@@ -105,11 +108,15 @@ def issue_locked(event, registration, *, actor=None, rotate=False, prepared=None
 def command(event_id, registration_id, *, actor, operation_id, expected_version, action):
     from apps.events import event_authority
     event_authority.get_event(actor, event_id, CHECK_IN)
+    from apps.events.models import Event
+    from apps.events.services_capabilities import admit_capabilities
+    admit_capabilities(Event.objects.get(pk=event_id), "credentials.workflow.command", actor=actor,
+        revalidate=lambda fresh: event_authority.require(fresh_actor(actor), fresh, CHECK_IN))
     digest = hashlib.sha256(json.dumps([registration_id, action, expected_version]).encode()).hexdigest()
     scope = registrations(event_id, [registration_id], prepare_names=True)
     prepared = prepare_issue(event_id, registration_id) if action == "rotate" else None
     with event_command(event_id, actor=actor, permission=CHECK_IN, account_ids=scope.account_ids,
-                       revalidate=scope.revalidate) as (event, actor):
+                       revalidate=scope.revalidate, command="credentials.workflow.command") as (event, actor):
         receipt = EventCredentialCommand.objects.filter(event=event, operation_id=operation_id).first()
         if receipt:
             if receipt.request_sha256 != digest or receipt.actor_id != actor.pk:
@@ -154,7 +161,7 @@ def expire(event_id):
         credentials__revoked_at__isnull=True, credentials__expires_at__lte=timezone.now()
     ).values_list("pk", flat=True).distinct())
     scope = registrations(event_id, affected)
-    with event_command(event_id, account_ids=scope.account_ids, revalidate=scope.revalidate) as (event, _):
+    with event_command(event_id, account_ids=scope.account_ids, revalidate=scope.revalidate, command="credentials.workflow.expire") as (event, _):
         rows = EventRegistration.objects.filter(
             event=event, pk__in=affected, credentials__revoked_at__isnull=True,
             credentials__expires_at__lte=timezone.now(),

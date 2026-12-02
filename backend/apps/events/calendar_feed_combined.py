@@ -102,6 +102,7 @@ def _term_end_components(space, user):
     from icalendar import Event as ICalEvent
 
     from apps.makerspaces.models import MembershipTerm
+    from apps.makerspaces.local_time import to_local
     from apps.makerspaces.platform import module_enabled
 
     if not module_enabled(space, "membership"):
@@ -116,7 +117,8 @@ def _term_end_components(space, user):
         component = ICalEvent()
         component.add("uid", f"term-end-{term.pk}@spaceworks")
         component.add("dtstamp", timezone.now())
-        day = timezone.localtime(term.ends_at, timezone.get_default_timezone()).date()
+        # Decision 627: the all-day "membership ends" date is the space-local calendar day, not the server's.
+        day = to_local(space, term.ends_at).date()
         component.add("dtstart", day)
         component.add("dtend", day + timedelta(days=1))
         component.add("summary", gettext("Membership ends"))

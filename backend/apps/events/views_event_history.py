@@ -68,6 +68,11 @@ class StaffMemberEventHistoryView(APIView):
                 or rbac.can(request.user, rbac.Action.MANAGE_MEMBERS, makerspace.pk)):
             raise PermissionDenied()
         require_module(makerspace, "events")
+        from apps.makerspaces.member_unit_scope import require_user_in_scope
+        # Decision 963: a unit/grouping-limited viewer gets a 404 for a person outside their scope.
+        require_user_in_scope(request.user, makerspace.pk, user_id, rbac.Action.MANAGE_MEMBERS
+                              if rbac.can(request.user, rbac.Action.MANAGE_MEMBERS, makerspace.pk)
+                              else rbac.Action.MANAGE_EVENTS)
         from apps.accounts.models import User
         user = User.objects.filter(pk=user_id).first()
         if user is None or not (MakerspaceMembership.objects.filter(makerspace=makerspace, user=user).exists()

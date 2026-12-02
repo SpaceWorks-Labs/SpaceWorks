@@ -1,6 +1,7 @@
 from django.utils.translation import gettext
 from rest_framework import serializers
 from .serializers import CommandSerializer, StrictSerializer
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class PostingWriteSerializer(CommandSerializer):
@@ -14,8 +15,8 @@ class PostingWriteSerializer(CommandSerializer):
     opens_at = serializers.DateTimeField(required=False)
     closes_at = serializers.DateTimeField(required=False)
     permission_preset = serializers.ListField(child=serializers.CharField(max_length=40), max_length=20, required=False)
-    form_schema = serializers.DictField(required=False)
-    requirements = serializers.DictField(required=False)
+    form_schema = serializers.DictField(required=False, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
+    requirements = serializers.DictField(required=False, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
     state = serializers.ChoiceField(choices=["draft", "open", "closed"], required=False)
 
 
@@ -32,7 +33,7 @@ class ShiftWriteSerializer(CommandSerializer):
     grace_minutes = serializers.IntegerField(min_value=0, max_value=60, required=False)
     waitlist_enabled = serializers.BooleanField(required=False)
     approval_required = serializers.BooleanField(required=False)
-    requirements = serializers.DictField(required=False)
+    requirements = serializers.DictField(required=False, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
     permission_preset = serializers.ListField(child=serializers.CharField(max_length=40), max_length=20, required=False)
     state = serializers.ChoiceField(choices=["open", "closed"], required=False)
     cancel_bookings = serializers.BooleanField(required=False)

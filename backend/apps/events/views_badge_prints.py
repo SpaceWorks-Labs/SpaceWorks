@@ -65,7 +65,7 @@ class EventBadgeReceiptsView(APIView):
     @extend_schema(
         tags=TAGS, summary="Report badges printed at a desk (idempotent by operation_id, at most 200)",
         description="Append-only. Audited as `event_badge.printed` (count, method, stock, role; no names).",
-        request=BadgeReceiptBatchSerializer, responses={200: BadgeReceiptResultSerializer, **errors(400, 401, 403, 404)})
+        request=BadgeReceiptBatchSerializer, responses={200: BadgeReceiptResultSerializer, **errors(400, 401, 403, 404, 409)})
     def post(self, request, pk):
         event = desk_event(request.user, pk)
         data = BadgeReceiptBatchSerializer(data=request.data)

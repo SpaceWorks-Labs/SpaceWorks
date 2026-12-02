@@ -93,8 +93,9 @@ class EventStaffListExport(PrivateView):
         with tenant_write(event.makerspace_id):
             record(request.user, "event.export.csv", makerspace=event.makerspace, target=event,
                    meta={"event_id": event.pk, "list": spec.key, "filters": sorted(params)})
-        response = StreamingCsvResponse(_lines(columns_for(spec, event), rows(event, params)),
-                                        content_type="text/csv; charset=utf-8")
+        from .staff_list_stream import admitted_batches
+        lines = admitted_batches(event, request.user, spec.permission, _lines(columns_for(spec, event), rows(event, params)))
+        response = StreamingCsvResponse(lines, content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = f'attachment; filename="event-{event.pk}-{spec.key}.csv"'
         return response
 

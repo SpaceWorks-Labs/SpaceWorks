@@ -93,7 +93,7 @@ def apply(*, actor, event_id, shift_id, payload):
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
         action="shift.apply", feature="events.volunteering", permission=False, authorize=authorize,
-        account_ids=(actor.pk,), authority_ids=(issuer_id,) if issuer_id else (), mutate=mutate, status=201)
+        account_ids=(actor.pk,), authority_ids=(issuer_id,) if issuer_id else (), mutate=mutate, status=201, capability_command="contributions.shift_workflow.apply")
 
 
 def promote_locked(*, shift, actor, event, locks):
@@ -151,7 +151,7 @@ def transition(*, actor, event_id, signup_id, payload, action, staff=False):
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"], payload=payload,
         action=f"shift.{action}", feature="events.volunteering", permission=False if own else "manage_volunteers",
-        authorize=authorize, account_ids=account_ids, authority_ids=issuer_ids, mutate=mutate)
+        authorize=authorize, account_ids=account_ids, authority_ids=issuer_ids, mutate=mutate, capability_command="contributions.shift_workflow.transition")
 
 
 def withdraw_assignment_locked(*, assignment, actor, event, locks, allow_active=False, reason_code="role_withdrawn"):

@@ -54,7 +54,7 @@ def seat_share(seat):
 
 def policy_share(order, share, *, cancelled_at):
     """`share` under the event's refund policy band, less the policy fee."""
-    from apps.payments.refund_policy import area_policy
+    from apps.payments.refund_policy import area_policy, _space_currency
     from .orders_settlement import order_payment
     payment = order_payment(order)
     policy = area_policy(payment, "events") if payment is not None else None
@@ -67,8 +67,12 @@ def policy_share(order, share, *, cancelled_at):
         band, gross = "partial", share * Decimal(policy.partial_percent) / 100
     else:
         band, gross = "none", Decimal("0")
-    due = quantize_money(max(gross - Decimal(policy.cancellation_fee), Decimal("0")), order.currency, ROUND_DOWN)
-    return due, {"rule": "policy", "band": band, "minutes_before_start": minutes, "share": str(share)}
+    fee_currency = _space_currency(order.makerspace)
+    fee = Decimal(policy.cancellation_fee) if fee_currency == order.currency else Decimal("0")
+    due = quantize_money(max(gross - fee, Decimal("0")), order.currency, ROUND_DOWN)
+    return due, {"rule": "policy", "band": band, "minutes_before_start": minutes, "share": str(share),
+                 "cancellation_fee": str(policy.cancellation_fee), "fee_currency": fee_currency,
+                 "fee_applied": str(fee)}
 
 
 def seat_cancelled(registration, *, actor):

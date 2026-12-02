@@ -1,5 +1,6 @@
 """S7: a final-stage custom choice field marked public becomes a gallery filter (``field.<key>=<choice>``)."""
 from django.utils.translation import gettext
+from django.http import Http404
 from rest_framework.exceptions import ValidationError
 
 from .models_stages import SubmissionStage
@@ -32,10 +33,14 @@ def filter_by_fields(event, rows, params):
     for key, value in wanted.items():
         if key not in allowed or value not in allowed[key]:
             raise ValidationError({f"field.{key}": gettext("Use a public choice field and one of its choices.")})
-    from apps.events.judging.ports import runtime
+    from .gallery_projection import live_entry
     keep = []
     for row in rows:
-        answers = {a[0]: a[3] for a in runtime().snapshot(row.snapshot_id).answers if a[4] == "public"}
+        try:
+            snapshot, _ = live_entry(row)
+        except Http404:
+            continue
+        answers = {a[0]: a[3] for a in snapshot.answers if a[4] == "public"}
         if all(answers.get(key) == value for key, value in wanted.items()):
             keep.append(row.pk)
     return rows.filter(pk__in=keep)

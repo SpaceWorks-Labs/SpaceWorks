@@ -73,7 +73,6 @@ def test_detail_delete_enforces_role_and_tenant_before_writing(world, actor_kind
     space, event, staff, url = world
     row = _seed(event, staff)
     before = EventCertificateSignatory.objects.filter(pk=row.pk).values().get()
-    audits = AuditLog.objects.count()
     from tests.fixed_roles.helpers import staff_account
     if actor_kind == "other_tenant":
         actor = make_staff(make_space("cx2-signatories-other"))
@@ -81,6 +80,9 @@ def test_detail_delete_enforces_role_and_tenant_before_writing(world, actor_kind
         actor = make_member(space)
     else:
         actor = staff_account(space, "cx2-signatories-role", actor_kind)
+    # Taken after the actor exists: creating the account writes its own setup audit rows, which are not the
+    # refused delete's writes (the assertion is that the DELETE itself wrote none).
+    audits = AuditLog.objects.count()
     response = client_for(actor).delete(url)
     assert (response.status_code, response.data["code"]) == expected, response.data
     assert EventCertificateSignatory.objects.filter(pk=row.pk).values().get() == before

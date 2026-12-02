@@ -21,7 +21,7 @@ TAGS = ["Admin event series"]
 
 
 class SeriesInviteInput(serializers.Serializer):
-    emails = serializers.ListField(child=serializers.EmailField(), min_length=1, max_length=series_invites.MAX_BATCH,
+    emails = serializers.ListField(child=serializers.EmailField(max_length=254), min_length=1, max_length=series_invites.MAX_BATCH,
                                    write_only=True)
     expires_at = serializers.DateTimeField(allow_null=True, required=False)
 

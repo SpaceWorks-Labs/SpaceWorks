@@ -42,7 +42,7 @@ def _live(rows, now):
 def add(series, *, actor, emails, expires_at=None):
     """Allow each email on the series. Returns (rows, skipped) where skipped were already live."""
     from apps.managed_hosting.extra_quotas import check_extra_quota
-    payload = serializers.ListField(child=serializers.EmailField(), min_length=1,
+    payload = serializers.ListField(child=serializers.EmailField(max_length=254), min_length=1,
                                     max_length=MAX_BATCH).run_validation(emails)
     payload = list(dict.fromkeys(email.strip().lower() for email in payload))
     series = _locked_series(series.pk)

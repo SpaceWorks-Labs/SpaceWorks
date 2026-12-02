@@ -15,6 +15,12 @@ HELPER_PERMISSIONS = {
 }
 
 
+def _results_published(event):
+    from apps.events.judging.models_results import ResultPublicationState
+    return ResultPublicationState.objects.filter(
+        event_id=event.pk, current_announcement__isnull=False).exists()
+
+
 def _candidates(*, at=None, discovery=False):
     at = at or timezone.now()
     from apps.makerspaces.servability import servable_q
@@ -100,7 +106,13 @@ def active_entitlements(*, at=None, scope_grants=None, event_id=None, series_id=
             event = source.event
             role_kind = source.role_assignment.role if source.source_kind == "role" else "volunteer"
             feature = {"volunteer": "events.volunteering", "mentor": "events.mentoring"}.get(role_kind, "events.hackathons")
-            if event.status != "published" or event.ends_at <= (at or timezone.now()) or not feature_enabled(event.makerspace, feature):
+            if role_kind == "judge":
+                # Judging outlives the event's end (decision 1187): it lapses only on cancel/unpublish
+                # or once results are published; it grants nothing outside the judge permission.
+                closed = event.status not in ("published", "completed") or _results_published(event)
+            else:
+                closed = event.status != "published" or event.ends_at <= (at or timezone.now())
+            if closed or not feature_enabled(event.makerspace, feature):
                 return False
         if source.source_kind == "role":
             from .sources import ROLE_PERMISSIONS

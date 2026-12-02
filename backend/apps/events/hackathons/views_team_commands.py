@@ -10,6 +10,8 @@ from .team_projection import project_team
 
 
 def summary(team):
+    if getattr(team, "_replay_summary", None) is not None:
+        return team._replay_summary
     return {"id": team.pk, "event_id": team.event_id, "version": team.version,
             "state": team.state, "allowed_actions": []}
 

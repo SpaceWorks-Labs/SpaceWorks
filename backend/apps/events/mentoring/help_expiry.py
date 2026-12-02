@@ -55,7 +55,7 @@ def expire(*, event_id, limit=100):
     adapter = ports()
     seed = Event.objects.get(pk=event_id)
     adapter.prepare_private_write(makerspace_id=seed.makerspace_id)
-    with write_boundary(seed):
+    with write_boundary(seed, command="mentoring.help_expiry.expire"):
         with transaction.atomic():
             event = Event.objects.select_for_update().get(pk=event_id)
             event.makerspace = require_module_locked(event.makerspace_id, "events")

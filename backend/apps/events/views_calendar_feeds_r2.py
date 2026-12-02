@@ -53,6 +53,20 @@ def _in_good_standing(user, space):
         raise PermissionDenied(gettext("An active account in good standing is required."))
 
 
+def _require_personal_surface(user, space):
+    """The personal-surface rule of `notifications.access.personal_space`: an active membership, rows written to
+    the person here, or effective staff actions. Anyone else gets the unavailable-calendar 404."""
+    from apps.accounts import rbac
+    from apps.makerspaces.member_activity_service import active_membership
+    from apps.notifications.models_inbox import NotificationInboxRow
+
+    if (active_membership(user, space.pk) is not None
+            or rbac.scope_personal_notifications(user, NotificationInboxRow.objects.all()).filter(makerspace=space).exists()
+            or rbac.effective_actions(user, space.pk)):
+        return
+    raise NotFound({"detail": gettext("This calendar is not available here."), "code": "feature_disabled"})
+
+
 def _space(makerspace_id, kind):
     from apps.makerspaces.models import Makerspace
     from apps.makerspaces.servability import servable_queryset
@@ -71,6 +85,7 @@ class PersonalFeedSettingsView(APIView):
     def get(self, request, makerspace_id, kind):
         space = _space(makerspace_id, kind)
         _in_good_standing(request.user, space)
+        _require_personal_surface(request.user, space)
         return Response(PersonalFeedStateSerializer(tokens.feed_state(space, request.user, kind)).data)
 
     @extend_schema(tags=["Member events"], summary="Create or rotate my shift or combined calendar link",
@@ -80,6 +95,7 @@ class PersonalFeedSettingsView(APIView):
     def post(self, request, makerspace_id, kind):
         space = _space(makerspace_id, kind)
         _in_good_standing(request.user, space)
+        _require_personal_surface(request.user, space)
         with tenant_write(space.pk):
             row, raw = tokens.issue_or_rotate(space, request.user, kind)
         path = reverse(ROUTES[kind], kwargs={"makerspace_slug": space.slug, "raw_token": raw})

@@ -95,7 +95,7 @@ def campaign_command(campaign, actor, command, payload, execute):
         payload={"campaign_id": campaign.pk, **payload}, expected_version=payload["expected_version"],
         operation_id=payload["operation_id"], permission=MANAGE_REGISTRATIONS,
         version_getter=lambda event: locked_campaign(event).version,
-        execute=lambda event, locked_actor: execute(locked_campaign(event), locked_actor))
+        execute=lambda event, locked_actor: execute(locked_campaign(event), locked_actor), capability_command="programme.broadcast_preview.campaign_command")
     authorize(EventBroadcast.objects.get(pk=campaign.pk, event_id=campaign.event_id), actor)
     return response
 
@@ -106,7 +106,7 @@ def create_composer(event, actor, values, operation_id):
         return {"campaign_id": row.pk}
     response = execute_command(event=event, actor=actor, command="broadcast.create",
         payload=values, expected_version=0, operation_id=operation_id,
-        permission=MANAGE_REGISTRATIONS, version_getter=lambda event: 0, execute=create)
+        permission=MANAGE_REGISTRATIONS, version_getter=lambda event: 0, execute=create, capability_command="programme.broadcast_preview.create_composer")
     campaign = EventBroadcast.objects.get(pk=response["campaign_id"], event=event)
     authorize(campaign, actor)
     return campaign

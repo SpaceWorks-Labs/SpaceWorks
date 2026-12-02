@@ -1,7 +1,7 @@
 """Hack-money: the prize steps that told nobody now tell the winner.
 
 `prize_split_proposed` (confirm your share), `prize_claim_verified` (your payee details were accepted),
-`prize_forfeited` and `prize_recovery_opened`. One personal source, delivered through the existing outbox:
+`prize_forfeited`, `prize_fulfilled` (decision 628) and `prize_recovery_opened`. One personal source, delivered through the existing outbox:
 translated in the recipient's language, preferences and quiet hours respected, fanned out by Celery
 (`deferred_fanout`). Rows are re-read at delivery only for "is the space still live"; the text is rendered
 at emit time from ids captured at decision time, so a later correction cannot drop it.
@@ -23,6 +23,9 @@ KINDS = {
     "prize_forfeited": (gettext_noop("A prize for %(title)s was marked forfeited"),
                         gettext_noop("The claim window for your prize at %(title)s has closed, so the organisers "
                                 "marked it forfeited. Contact them if you think this is a mistake.")),
+    "prize_fulfilled": (gettext_noop("Your prize for %(title)s was handed over"),
+                        gettext_noop("The organisers of %(title)s recorded your prize as handed over. "
+                                "Contact them if you have not received it.")),
     "prize_recovery_opened": (gettext_noop("A prize payment for %(title)s needs attention"),
                               gettext_noop("The result of %(title)s changed after your prize was paid, so the "
                                       "organisers opened a recovery for it. They will contact you.")),
@@ -32,6 +35,7 @@ KINDS = {
 @deferred_fanout()
 def send_prize_step(event, recipient_id, kind, ref_id):
     from django.db import transaction
+    from apps.events.notice_admission import run_admitted
     from apps.accounts.models import User
     from apps.integrations.recipients_owners import eligible_owner
     if recipient_id is None or not eligible_owner(event.makerspace, recipient_id):
@@ -49,7 +53,7 @@ def send_prize_step(event, recipient_id, kind, ref_id):
              rendered=lambda: {"subject": gettext(subject) % {"title": event.title},
                                "text": gettext(text) % {"title": event.title}, "html": "",
                                "link": local_link(event.makerspace, "member", "events/history")})
-    transaction.on_commit(send)
+    transaction.on_commit(lambda: run_admitted(event, send))
 
 
 def prize_step_notice(event, recipient_id, kind, ref_id):

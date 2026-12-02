@@ -2,6 +2,7 @@
 from django.utils.translation import gettext
 from rest_framework import serializers
 from .admission_inputs import CommandInput, LiteralBoolean, StrictSerializer
+from apps.core.input_bounds import MaxItemsValidator, bounded_json_dict
 
 
 class RsvpInput(CommandInput):
@@ -54,12 +55,12 @@ class BatchInput(CommandInput):
 
 
 class ReviewAssignInput(CommandInput):
-    subjects = serializers.ListField(child=serializers.DictField(), min_length=1, max_length=200)
+    subjects = serializers.ListField(child=bounded_json_dict(50), min_length=1, max_length=200)
     reviewer_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), min_length=1, max_length=200)
 
 
 class ReviewInput(CommandInput):
-    scores = serializers.DictField(child=serializers.IntegerField(min_value=1, max_value=5), required=False)
+    scores = serializers.DictField(child=serializers.IntegerField(min_value=1, max_value=5), required=False, validators=[MaxItemsValidator(100)])
     notes = serializers.CharField(max_length=5000, allow_blank=True, required=False, default="")
     recusal_code = serializers.ChoiceField(choices=["self", "team", "affiliation", "declared"], required=False)
 

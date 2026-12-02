@@ -118,7 +118,7 @@ def _judge_names(judges):
 
 def next_project(event_id, round_id, *, actor, data):
     values = validated(CommandInput, data)
-    with mutation(event_id, actor, permission="judge", account_ids=(actor.pk,)) as (event, _):
+    with mutation(event_id, actor, permission="judge", account_ids=(actor.pk,), capability_command="judging.progress.next_project", capability_context={'round_id': round_id, 'data': data}) as (event, _):
         def run():
             round = owned(JudgingRound, event_id, round_id)  # Judges never read round versions; send 0.
             round.event = event

@@ -40,16 +40,17 @@ def _linked(event):
 
 
 def staff_desk(actor, makerspace_id, event_id):
-    """(event, groups, summary) for one event; 404 unless both authorities hold."""
+    """(event, groups, summary) for one event; both authorities are needed (403 with standing, 404 without, 593(1))."""
     event = get_object_or_404(Event.objects.select_related("makerspace"), pk=event_id, makerspace_id=makerspace_id)
     space = event.makerspace
     require_module(space, "events")  # switches answer before the authority check
     require_module(space, "request_workflow")
-    if not event_authority.can(actor, event, event_permissions.VIEW):
-        raise NotFound()
+    from apps.admin_api.permissions import deny_local
+    if not event_authority.can(actor, event, event_permissions.VIEW):  # 593(1): 403 with standing, 404 without
+        deny_local(actor, space.pk, before=lambda _id: require_feature(space, "loans.enabled"))
     require_feature(space, "loans.enabled")
     if not rbac.can(actor, rbac.Action.ISSUE_REQUEST, space.pk):
-        raise NotFound()
+        deny_local(actor, space.pk)
     # Reviewed requests only: the desk drives the reviewed issue/return endpoints.
     rows = rbac.scope_by_action(actor, rbac.Action.ISSUE_REQUEST, request_queryset()).filter(
         makerspace_id=space.pk, pk__in=_linked(event), public_tool_loan__isnull=True,

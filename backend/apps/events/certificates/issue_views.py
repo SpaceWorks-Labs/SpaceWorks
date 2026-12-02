@@ -16,7 +16,7 @@ from apps.events.throttles import CredentialRenderThrottle
 from . import holder, issue_plan
 from .merge import frozen_merge, kind_title
 from .output_serializers import (CertificateIssuePlanRequestSerializer, CertificateIssuePlanSerializer, IssuedCertificatePageSerializer,
-                                 CertificatePlannedSubjectSerializer)
+                                 CertificatePlannedSubjectSerializer, CertificateRecipientValuesSerializer)
 from .output_views import png_response
 
 TAGS = ["Event certificates"]
@@ -101,3 +101,21 @@ class IssueSampleView(APIView):
         serializer.is_valid(raise_exception=True)
         context = issue_plan.sample_context(event, actor=request.user, subject=dict(serializer.validated_data))
         return private(HttpResponse(render_certificate_pdf(context), content_type="application/pdf"))
+
+
+class IssueRecipientValuesView(APIView):
+    permission_classes = [IsActiveStaff]
+    throttle_classes = [CredentialRenderThrottle]
+
+    @extend_schema(tags=TAGS, request=CertificatePlannedSubjectSerializer,
+                   responses={200: CertificateRecipientValuesSerializer, **ERRORS},
+                   description="The merge-tag values one planned recipient's certificate prints (recipient, event, dates in the "
+                               "space's timezone, award...), so the studio can draw the design for a real recipient. Same event "
+                               "authority and eligibility as the sample render; names are masked for a superadmin without a PII "
+                               "window. Nothing is stored.")
+    def post(self, request, pk):
+        event = event_authority.get_event(request.user, pk, None)
+        serializer = CertificatePlannedSubjectSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        values = issue_plan.recipient_values(event, actor=request.user, subject=dict(serializer.validated_data))
+        return private(Response(CertificateRecipientValuesSerializer({"values": values}, context=_context(request, event)).data))

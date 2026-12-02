@@ -103,7 +103,9 @@ class MyTicketView(APIView):
         from .id_cards_tickets import render_ticket
         registration = get_object_or_404(EventRegistration.objects.select_related("event__makerspace"), pk=pk,
                                          member=request.user, status__in=("registered", "attended"))
-        filename, data, content_type = render_ticket(registration, fmt=request.query_params.get("format", "pdf"))
+        from .member_ticket_read import owner_ticket_read
+        filename, data, content_type = owner_ticket_read(registration, actor=request.user,
+            project=lambda: render_ticket(registration, fmt=request.query_params.get("format", "pdf")))
         response = HttpResponse(data, content_type=content_type)
         response["Content-Disposition"] = f'inline; filename="{filename}"'
         response["Cache-Control"] = "private, no-store"

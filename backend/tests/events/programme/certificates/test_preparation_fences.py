@@ -1,6 +1,6 @@
 """Real PostgreSQL preparation and affected-owner regressions (EV2-B)."""
 import time
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from queue import Queue
 
 import pytest

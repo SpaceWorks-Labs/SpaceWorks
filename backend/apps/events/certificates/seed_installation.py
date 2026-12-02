@@ -47,7 +47,7 @@ def install_to_event(event_id, *, actor, seed_id, theme, kind, stock=None, expec
                 raise ProgrammeConflict(gettext("Seed installation operation was already used."), code="operation_conflict")
             return model.objects.get(event=event, pk=receipt.result["id"])
 
-    with event_command(event_id, actor=actor, permission=EDIT_DETAILS) as (event, actor):
+    with event_command(event_id, actor=actor, permission=EDIT_DETAILS, command="certificates.seed_installation.install_to_event") as (event, actor):
         result = previous(event)
         if result:
             return result
@@ -61,7 +61,7 @@ def install_to_event(event_id, *, actor, seed_id, theme, kind, stock=None, expec
                                   height_mm=document["page_height_mm"])
         digest = sha256(payload).hexdigest()
         resource_id = uuid5(operation, resource["id"])
-        with event_command(event_id, actor=actor, permission=EDIT_DETAILS) as (event, actor):
+        with event_command(event_id, actor=actor, permission=EDIT_DETAILS, command="certificates.seed_installation.install_to_event") as (event, actor):
             result = previous(event)
             if result:
                 return result
@@ -76,7 +76,7 @@ def install_to_event(event_id, *, actor, seed_id, theme, kind, stock=None, expec
         # Ownership precedes I/O. A failed write remains quota- and purge-owned.
         # The conditional writer verifies the elected bytes on replay.
         print_storage.put(row.object_key, payload, "image/png")
-        with event_command(event_id, actor=actor, permission=EDIT_DETAILS) as (event, actor):
+        with event_command(event_id, actor=actor, permission=EDIT_DETAILS, command="certificates.seed_installation.install_to_event") as (event, actor):
             row = EventCertificateArtwork.objects.select_for_update().get(pk=row.pk, event=event)
             if not row.promoted_at:
                 row.sha256, row.promoted_at = digest, timezone.now()
@@ -89,7 +89,7 @@ def install_to_event(event_id, *, actor, seed_id, theme, kind, stock=None, expec
     for layer in document["layers"]:
         if layer["type"] == "image":
             layer["resource_id"] = mapping[layer["resource_id"]]
-    with event_command(event_id, actor=actor, permission=EDIT_DETAILS) as (event, actor):
+    with event_command(event_id, actor=actor, permission=EDIT_DETAILS, command="certificates.seed_installation.install_to_event") as (event, actor):
         result = previous(event)
         if result:
             return result

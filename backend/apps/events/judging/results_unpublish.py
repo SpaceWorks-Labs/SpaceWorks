@@ -31,7 +31,7 @@ LIVE = {"accepted", "sent", "delivered", "read", "retrying", "held"}
 
 def unpublish(event_id, *, actor, data):
     values = validated(CommandInput, data)
-    with mutation(event_id, actor, permission=None) as (event, _):
+    with mutation(event_id, actor, permission=None, capability_command="judging.results_unpublish.unpublish", capability_context={'data': data}) as (event, _):
         def run():
             state = ResultPublicationState.objects.select_for_update(of=("self",)).select_related(
                 "current_announcement__result").filter(event=event).first()

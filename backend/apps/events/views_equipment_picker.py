@@ -28,9 +28,12 @@ class EventEquipmentProductsView(APIView):
                                   pk=event_id, makerspace_id=makerspace_id)
         require_module(event.makerspace, "events")  # switches answer before the authority check
         require_module(event.makerspace, "request_workflow")
-        if (event.status in {Event.Status.CANCELLED, Event.Status.COMPLETED}
-                or not event_authority.can(request.user, event, event_permissions.MANAGE_REGISTRATIONS)):
+        if event.status in {Event.Status.CANCELLED, Event.Status.COMPLETED}:
             raise NotFound()
+        if not event_authority.can(request.user, event, event_permissions.MANAGE_REGISTRATIONS):
+            from apps.admin_api.permissions import deny_local  # 593(1): 403 with standing; the loans switch first (673)
+            deny_local(request.user, event.makerspace_id,
+                       before=lambda _id: require_feature(event.makerspace, "loans.enabled"))
         require_feature(event.makerspace, "loans.enabled")
         # Organizers who may also view inventory see the availability owner's stored count.
         return product_page(request, event.makerspace, availability=rbac.can(
@@ -51,7 +54,9 @@ class EventEquipmentKitsView(APIView):
         event = get_object_or_404(Event.objects.select_related("makerspace"),
                                   pk=event_id, makerspace_id=makerspace_id)
         require_module(event.makerspace, "events")
-        if (event.status in {Event.Status.CANCELLED, Event.Status.COMPLETED}
-                or not event_authority.can(request.user, event, event_permissions.MANAGE_REGISTRATIONS)):
+        if event.status in {Event.Status.CANCELLED, Event.Status.COMPLETED}:
             raise NotFound()
+        if not event_authority.can(request.user, event, event_permissions.MANAGE_REGISTRATIONS):
+            from apps.admin_api.permissions import deny_local  # 593(1): 403 with standing, 404 without
+            deny_local(request.user, event.makerspace_id)
         return kit_page(request, event.makerspace)

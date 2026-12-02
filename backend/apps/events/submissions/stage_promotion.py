@@ -35,8 +35,9 @@ def promote_next(*, actor, event_id, stage_id, values):
     digest = canonical_digest({"promote": stage_id, "withdrawn": values["withdrawn_submission_id"]})
     with port.locked(actor=actor, event_id=event_id, team_id=None, action="stage_shortlist") as ctx:
         replay = port.receipt(event_id=event_id, actor_id=actor.pk, operation_id=str(values["operation_id"]), digest=digest)
-        if replay is not None:
-            return replay
+        if replay is not None:  # References only are stored; rebuild the answer from the live shortlist.
+            from .stage_shortlists import _stage, projection
+            return projection(ctx.event, _stage(ctx.event, stage_id))
         stage = SubmissionStage.objects.select_for_update().filter(event=ctx.event, pk=stage_id, shortlist_after=True).first()
         current = published_shortlist(stage) if stage else None
         if current is None:

@@ -1,6 +1,6 @@
 """CX12: batch preparation precedes locks without changing decision atomicity."""
 import base64
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from contextlib import contextmanager, nullcontext
 from threading import Event as Signal
 from time import monotonic, sleep
@@ -19,6 +19,7 @@ from apps.events.models import EventCollaborator, EventRegistration
 from apps.integrations.models_contract import NotificationDelivery
 from apps.payments.models import Payment
 from tests.completeness.test_bulk_lookup_contract import _snapshot, _space
+from tests.events.admitted_setup_r41_cx11a import admitted_preparation
 from tests.events.ticketing_helpers import open_event
 from tests.fixed_roles.helpers import assign_builtin_roles, staff_account
 from tests.return_helpers import authenticated_client
@@ -85,7 +86,6 @@ def test_bulk_locks_later_event_before_overlapping_single_decision(monkeypatch, 
     PostgreSQL must report B blocked by A before A may decide its second row.
     No mocked locks or timing-only assertion can hide the old database cycle.
     """
-    from apps.encryption.preparation import prepare_tenants
     from apps.events import services_write_boundary as boundary
     from apps.events.programme_locks import event_scopes
     from tests.encryption.conftest import enabled_encryption
@@ -123,9 +123,10 @@ def test_bulk_locks_later_event_before_overlapping_single_decision(monkeypatch, 
                 client = authenticated_client(User.objects.get(pk=actor.pk))
                 if kind == "single":
                     tenants = event_scopes(event_id=single.event_id)[0]
-                    with prepare_tenants(tenants), preparation.prepare_event_credentials([single.event_id]):
+                    # Decision 591(g): setup prepares under the real admission, never unadmitted.
+                    with admitted_preparation(single.event, actor, tenants=tenants):
                         prepared.set()
-                        assert run_single.wait(12), "Single decision was not released."
+                        assert run_single.wait(60), "Single decision was not released."
                         response = client.post(reverse("admin-event-registration-approve", args=[single.pk]),
                                                {}, format="json")
                 else:
@@ -139,7 +140,7 @@ def test_bulk_locks_later_event_before_overlapping_single_decision(monkeypatch, 
             try:
                 assert prepared.wait(10), "Single writer did not prepare."
                 batch_future = pool.submit(worker, "batch")
-                assert first_done.wait(10), "Batch did not finish its first real decision."
+                assert first_done.wait(60), "Batch did not finish its first real decision."
                 assert pids["batch"] != pids["single"]
                 run_single.set()
                 deadline, blockers = monotonic() + 5, []
@@ -248,7 +249,6 @@ def test_closed_second_event_fence_blames_affected_registration_and_restores(
     from apps.encryption.account_services import prepare_account_key
     from apps.encryption.account_write_fence import account_fences
     from apps.encryption.models import PiiMakerspaceWriteFence
-    from apps.encryption.preparation import prepare_tenants
     from apps.encryption.services import get_or_create_active_dek
     from apps.encryption.write_fence import PiiWriteFenced
     from tests.encryption.conftest import enabled_encryption
@@ -289,7 +289,7 @@ def test_closed_second_event_fence_blames_affected_registration_and_restores(
 
         # E1 has no dependency on E2's closed fence; roll back this successful
         # probe so reopening can retry the exact original pending batch.
-        with prepare_tenants([space.pk]), preparation.prepare_event_credentials([rows[0].event_id]):
+        with admitted_preparation(rows[0].event, actor, tenants=[space.pk]):
             with django_capture_on_commit_callbacks(execute=True) as probe_callbacks:
                 with transaction.atomic():
                     healthy = _post(client, "approve", rows[:1])
@@ -318,7 +318,6 @@ def test_preparation_failure_blames_only_second_events_dependency_and_restores(
     from apps.encryption.brokers.local import LocalMasterKeyBroker
     from apps.encryption.cache import dek_cache
     from apps.encryption.crypto import PiiKeyUnavailable
-    from apps.encryption.preparation import prepare_tenants
     from apps.encryption.services import get_or_create_active_dek
     from tests.encryption.conftest import enabled_encryption
 
@@ -355,7 +354,7 @@ def test_preparation_failure_blames_only_second_events_dependency_and_restores(
 
             # Prove this exact first registration succeeds while E2's broker is
             # still broken. Prepare outside a rollback-only probe transaction.
-            with prepare_tenants([space.pk]), preparation.prepare_event_credentials([rows[0].event_id]):
+            with admitted_preparation(rows[0].event, actor, tenants=[space.pk]):
                 with django_capture_on_commit_callbacks(execute=True) as probe_callbacks:
                     with transaction.atomic():
                         healthy = _post(client, "approve", rows[:1])

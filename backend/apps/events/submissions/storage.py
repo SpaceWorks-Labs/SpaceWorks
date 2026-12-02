@@ -14,6 +14,7 @@ from .errors import SubmissionError
 
 SINGLE_LIMIT = 25 * 1024 ** 2
 DEFAULT_PART = 16 * 1024 ** 2
+SOURCE_CHANGED_CODES = frozenset({"PreconditionFailed", "412", "NoSuchKey", "NoSuchVersion", "404", "NotFound"})
 
 
 @dataclass(frozen=True)
@@ -133,7 +134,12 @@ class EventAssetStorage:
         except SubmissionError:
             raise
         except Exception as exc:
-            raise SubmissionError("upload_source_changed", 409) from exc
+            # Only a provider answer that says the pinned source is gone or no longer matches is a changed source.
+            # Timeouts, connection loss, 5xx and malformed replies are an outage: typed 503, retryable (571).
+            code = str(((getattr(exc, "response", None) or {}).get("Error") or {}).get("Code", ""))
+            if code in SOURCE_CHANGED_CODES:
+                raise SubmissionError("upload_source_changed", 409) from exc
+            raise SubmissionError("storage_unavailable", 503) from exc
 
     def digest(self, obj):
         digest = hashlib.sha256()

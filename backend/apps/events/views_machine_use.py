@@ -79,7 +79,8 @@ class AdminMachineUseOptionsView(APIView):
         require_module(space, "machines")
         if not any(rbac.can(request.user, action, space.pk)
                    for action in (rbac.Action.MANAGE_MACHINES, rbac.Action.MANAGE_BOOKINGS)):
-            raise NotFound()
+            from apps.admin_api.permissions import deny_local
+            deny_local(request.user, space.pk)  # module gate above ran first (673); 403 with standing, 404 without
         return Response(_options(linkable_events(space).order_by("starts_at", "id")))
 
 
@@ -117,7 +118,12 @@ class AdminMachineUseEventView(APIView):
         require_module(space, "machines")
         subject = _subject(space, kind, pk)
         if not services.may_manage(request.user, subject):
-            raise NotFound()
+            from apps.accounts import rbac
+            from apps.admin_api.permissions import deny_local
+            if any(rbac.can(request.user, action, space.pk)
+                   for action in (rbac.Action.MANAGE_MACHINES, rbac.Action.MANAGE_BOOKINGS)):
+                raise NotFound()  # 1069: holds the base action but out of machine reach -> 404
+            deny_local(request.user, space.pk)  # module gate ran first (673); 403 with standing, 404 without (593)
         return space, subject
 
     @extend_schema(tags=TAGS, summary="The event a session or job is logged for", responses={

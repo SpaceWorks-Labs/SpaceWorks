@@ -62,6 +62,7 @@ class PairwiseState(PrivateView):
 
 
 class PairwiseCommand(PrivateView):
+    command_permission = "judge"
     handler = staticmethod(next_project)
 
     def post(self, request, pk, round_id):

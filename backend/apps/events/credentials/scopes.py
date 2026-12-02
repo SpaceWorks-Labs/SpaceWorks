@@ -37,6 +37,9 @@ class RegistrationScope:
 
 
 def registrations(event_id, ids, *, prepare_names=False):
+    if prepare_names:
+        from apps.encryption.events_admission import require_admitted
+        require_admitted(event_id=event_id)  # R26 finding 4: names only under an admitted grant
     if prepare_names and in_domain_transaction():
         raise RuntimeError("Prepare recipient names outside the event transaction.")
     rows = list(EventRegistration.objects.filter(event_id=event_id, pk__in=ids).order_by("pk"))

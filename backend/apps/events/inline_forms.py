@@ -54,10 +54,26 @@ def base_save_forms(prepared_form):
     return {"base": check} if check else None
 
 
+def require_preparation_gates(event, inline):
+    """Check every supplied child before any base/child can prepare a key."""
+    if inline.get("reimbursement_request") is not None:
+        require(_reimbursements_live(event), "reimbursement_unavailable")
+        from apps.event_reimbursements.config_models import ReimbursementProgramme
+        require(ReimbursementProgramme.objects.filter(event=event).exists(), "reimbursement_unavailable")
+
+
 def prepare(*, event, actor, operation_id, inline, base_forms=None):
     """Validate both blocks outside any transaction; returns an in-process value only."""
     if not inline:
         return EMPTY
+    from apps.events.programme.prepared_forms import source_admission
+    def revalidate(fresh):
+        source_admission(fresh)
+        require_preparation_gates(fresh, inline)
+    revalidate(event)
+    from apps.events.services_capabilities import admit_capabilities
+    admit_capabilities(event, "inline_forms.prepare",
+        revalidate=revalidate, context={"inline_forms": inline})
     require(not connection.in_atomic_block, "prepare_outside_transaction")
     if not isinstance(operation_id, UUID):
         raise PayoutError("operation_required", status=400)
@@ -121,8 +137,11 @@ def registration_inline(function):
             return function(*args, **kwargs)
         blocks = {key: inline[key] for key in INLINE_KEYS if key in inline}
         from .services_registration_preparation import _prepared
-        prepared = prepare(event=values["event"], actor=member, operation_id=inline.get("operation_id"), inline=blocks,
-                           base_forms=base_save_forms(_prepared.get()))
+        from .services_preflight import preflight
+        from .programme.prepared_forms import owning_admission
+        with owning_admission(revalidate=lambda fresh: preflight(function, values, fresh), **values):
+            prepared = prepare(event=values["event"], actor=member, operation_id=inline.get("operation_id"), inline=blocks,
+                               base_forms=base_save_forms(_prepared.get()))
         token = _registration_inline.set(prepared)
         try:
             return function(*args, **kwargs)

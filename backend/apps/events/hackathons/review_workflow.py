@@ -73,7 +73,7 @@ def assign_locked(ctx, subjects, reviewers):
 
 def assign(*, event_id, actor, data):
     with command(event_id=event_id, actor=actor, data=data, action="reviews.assign", permission="review_applications",
-                 account_ids=tuple(data["reviewer_ids"])) as ctx:
+                 account_ids=tuple(data["reviewer_ids"]), capability_command="hackathons.review_workflow.assign") as ctx:
         if ctx.reference:
             return {"missing_coverage": ctx.reference.get("missing_coverage", [])}
         check_version(ctx.config, data["expected_version"])
@@ -101,7 +101,7 @@ def assign(*, event_id, actor, data):
 
 
 def submit(*, event_id, review_id, actor, data):
-    with command(event_id=event_id, actor=actor, data=data, action=f"reviews.submit:{review_id}", permission="review_applications") as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action=f"reviews.submit:{review_id}", permission="review_applications", capability_command="hackathons.review_workflow.submit") as ctx:
         assignment = get_object_or_404(ApplicationReviewAssignment.objects.select_for_update(), pk=review_id, event=ctx.event, reviewer=actor)
         if ctx.reference:
             return assignment

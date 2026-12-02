@@ -24,6 +24,25 @@ def role(row, *, detail=False, owner=False, actor=None):
     return data
 
 
+def owner_role(row, *, actor):
+    """Decision 591(g): the owner's detailed role projection (private answers) runs inside
+    its own fresh read admission, bound to the owner as its subject - never a command's
+    grant, which is revoked before commit."""
+    from django.shortcuts import get_object_or_404
+    from apps.events.models import Event
+    from apps.events.services_preflight import fresh_actor
+    from apps.events.services_write_boundary import read_boundary
+    from .commands import active_member
+    from .role_workflow import _feature
+
+    def standing(fresh):
+        active_member(fresh_actor(actor))
+        get_object_or_404(EventRoleAssignment.objects.only("pk"), pk=row.pk, event=fresh, member_id=actor.pk)
+    with read_boundary(Event.objects.get(pk=row.event_id), actor=actor, command="contributions.projections.owner_role",
+                       revalidate=standing, context={"subject": subject_for(row), "feature": _feature(row.role)}):
+        return role(row, detail=True, owner=True, actor=actor)
+
+
 def posting(row, *, actor=None, detail=False, public=False):
     data = {**envelope(row), "role": row.role, "title": row.title, "description": row.description}
     if detail and actor:

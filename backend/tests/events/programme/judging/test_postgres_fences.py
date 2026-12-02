@@ -4,7 +4,7 @@ Run with G's isolated PostgreSQL runner after programme migrations/registries.
 Each worker has its own connection; this is one pytest process/database.
 """
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from contextlib import contextmanager
 from threading import Event as Signal
 from uuid import uuid4

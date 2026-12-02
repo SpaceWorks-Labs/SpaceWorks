@@ -39,7 +39,7 @@ def _open(round):
 
 def score(event_id, assignment_id, *, actor, data):
     values = validated(ScoreInput, data)
-    with mutation(event_id, actor, permission="judge", account_ids=(actor.pk,)) as (event, locks):
+    with mutation(event_id, actor, permission="judge", account_ids=(actor.pk,), capability_command="judging.scoring_workflow.score", capability_context={'data': data}) as (event, locks):
         def run():
             round, assignment = _locked_assignment(event_id, assignment_id, values["expected_version"])
             round.event = event
@@ -75,7 +75,7 @@ def score(event_id, assignment_id, *, actor, data):
 
 def rank(event_id, assignment_id, *, actor, data):
     values = validated(RankInput, data)
-    with mutation(event_id, actor, permission="judge") as (event, _):
+    with mutation(event_id, actor, permission="judge", capability_command="judging.scoring_workflow.rank", capability_context={'data': data}) as (event, _):
         def run():
             round, assignment = _locked_assignment(event_id, assignment_id, values["expected_version"])
             round.event = event
@@ -114,7 +114,7 @@ def recuse_or_skip(event_id, assignment_id, *, actor, action, data):
     if action not in ("recuse", "skip"):
         raise ValueError("Unknown judging action.")
     values = validated(ReasonInput, data)
-    with mutation(event_id, actor, permission="judge", account_ids=(actor.pk,)) as (event, locks):
+    with mutation(event_id, actor, permission="judge", account_ids=(actor.pk,), capability_command="judging.scoring_workflow.recuse_or_skip", capability_context={'data': data}) as (event, locks):
         def run():
             round, assignment = _locked_assignment(event_id, assignment_id, values["expected_version"])
             return withdraw_locked(event, actor, round, assignment, action=action, text=values["reason"], locks=locks)

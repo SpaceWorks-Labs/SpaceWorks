@@ -28,6 +28,29 @@ def scan_options():
 @contextmanager
 def locked_asset(seed, *, runtime=True):
     event_seed = Event.objects.get(pk=seed.event_id)
+    if runtime:
+        from apps.accounts.models import User
+        from apps.accounts.account_kind_guards import require_member_account
+        from apps.presence.guard import require_active_principal
+        from apps.makerspaces.guards import require_module
+        actor = User.objects.get(pk=seed.owner_member_id)
+        require_member_account(actor)
+        require_active_principal(actor, event_seed.makerspace)
+        from apps.makerspaces.models import MakerspaceMembership
+        require(not MakerspaceMembership.objects.filter(user=actor, makerspace=event_seed.makerspace)
+            .exclude(status="active").exists(), "account_restricted", status=403)
+        require_module(event_seed.makerspace, "events")
+        from apps.events.services_capabilities import admit_capabilities
+        def revalidate(fresh):
+            from django.shortcuts import get_object_or_404
+            live = User.objects.get(pk=seed.owner_member_id)
+            require_member_account(live)
+            require_active_principal(live, fresh.makerspace)
+            require(not MakerspaceMembership.objects.filter(user=live, makerspace=fresh.makerspace)
+                .exclude(status="active").exists(), "account_restricted", status=403)
+            current = get_object_or_404(StageFormAsset, pk=seed.pk, event=fresh, owner_member=live)
+            editable(current.assignment, actor=live)
+        admit_capabilities(event_seed, "staged_forms.upload_jobs.locked_asset", revalidate=revalidate)
     from .transactions import prepared_keys
     keys = prepared_keys(event_seed.makerspace_id) if runtime else nullcontext()
     with boundary_tenant_write(event_seed.makerspace_id), keys, transaction.atomic(), fences(

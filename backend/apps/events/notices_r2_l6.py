@@ -10,7 +10,6 @@ transfer recipient -- get a direct email that names nobody else's details and ca
 only their own single-use link (`orders_attendees.send_invite`, `transfers.send_offer`).
 """
 
-from django.utils import timezone
 
 from apps.integrations.notification_links import local_link
 from apps.integrations.notification_outbox import emit
@@ -23,6 +22,7 @@ DIRECT_EVENTS = ("ticket_claim_invite", "ticket_transfer_received")
 
 
 def _copy(order, event_name, extra):
+    from apps.makerspaces.local_time import to_local
     title = order.series.title if order.series_id else order.event.title
     amount = f"{order.currency.upper()} {order.total}"
     if event_name == "order_confirmed":
@@ -39,7 +39,7 @@ def _copy(order, event_name, extra):
         return (f"Your ticket for {title} changed", f"Your ticket type change for {title} is done.")
     if event_name == "pass_occurrence_cancelled":
         event = extra.get("event")
-        when = timezone.localtime(event.starts_at).strftime("%d %b %Y") if event else "one date"
+        when = to_local(order.makerspace, event.starts_at).strftime("%d %b %Y") if event else "one date"
         due = extra.get("due")
         tail = (f" A refund of {order.currency.upper()} {due.amount} is waiting for staff approval." if due else "")
         return (f"An occurrence of {title} was cancelled",

@@ -18,6 +18,7 @@ from rest_framework.exceptions import PermissionDenied
 from . import event_permissions
 from .equipment_desk import member_equipment, staff_desk
 from .equipment_window import planning_event, set_return_hours
+from .runtime_admission import standing_read
 from django.utils.translation import gettext
 
 NOT_FOUND = OpenApiResponse(description="Event, module, feature or authority unavailable.")
@@ -56,7 +57,7 @@ class EventEquipmentDeskSerializer(serializers.Serializer):
 class EventReturnWindowInput(serializers.Serializer):
     def to_internal_value(self, data):
         if not hasattr(data, "keys") or set(data.keys()) - set(self.fields):
-            raise serializers.ValidationError(gettext("Unexpected fields."))
+            raise serializers.ValidationError({"non_field_errors": [gettext("Unexpected fields.")]})  # a bare string detail 500s in is_valid
         return super().to_internal_value(data)
 
     equipment_return_hours = serializers.IntegerField(
@@ -75,10 +76,12 @@ class EventEquipmentDeskView(APIView):
                    "out (issued or partially returned, soonest due first) and recently closed. Requires "
                    "event view authority AND issue_request; issue/return use the normal request endpoints.")
     def get(self, request, makerspace_id, event_id):
-        _event, groups, summary = staff_desk(request.user, makerspace_id, event_id)
+        event, groups, summary = staff_desk(request.user, makerspace_id, event_id)
         data = {"summary": EventEquipmentDeskSummary(summary).data}
-        for key, rows in groups.items():
-            data[key] = AdminRequestSerializer(rows, many=True, context={"request": request}).data
+        # The rows carry tenant-encrypted requester fields; read them under the live event view admission (R26-3).
+        with standing_read(request.user, event, event_permissions.VIEW):
+            for key, rows in groups.items():
+                data[key] = AdminRequestSerializer(rows, many=True, context={"request": request}).data
         return Response(data)
 
     @extend_schema(tags=["Admin events"], request=EventReturnWindowInput, auth=[{"jwtAuth": []}], responses={
@@ -90,10 +93,10 @@ class EventEquipmentDeskView(APIView):
     def patch(self, request, makerspace_id, event_id):
         if getattr(request, "api_client", None) or getattr(request, "person_credential", None):
             raise PermissionDenied(gettext("This endpoint requires a staff session."))
+        event = planning_event(request.user, makerspace_id, event_id, event_permissions.EDIT_DETAILS)  # gate before the body
         body = EventReturnWindowInput(data=request.data)
         body.is_valid(raise_exception=True)
         hours = body.validated_data["equipment_return_hours"] or None
-        event = planning_event(request.user, makerspace_id, event_id, event_permissions.EDIT_DETAILS)
         updated = set_return_hours(request.user, event, hours)
         return Response({"equipment_return_hours": updated.equipment_return_hours})
 

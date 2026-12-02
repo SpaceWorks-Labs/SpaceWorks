@@ -17,7 +17,7 @@ class BadgeReceiptSerializer(serializers.Serializer):
 
 
 class BadgeReceiptBatchSerializer(serializers.Serializer):
-    receipts = BadgeReceiptSerializer(many=True, allow_empty=False)
+    receipts = BadgeReceiptSerializer(many=True, allow_empty=False, max_length=200)  # validate_receipts caps at 200
 
     def validate_receipts(self, value):
         if len(value) > 200:

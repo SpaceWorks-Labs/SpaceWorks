@@ -1,6 +1,7 @@
 from django.utils.translation import gettext
 from rest_framework import serializers
 from apps.events.contributions.serializers import AggregateSerializer, CommandSerializer, StrictSerializer
+from apps.core.input_bounds import MaxItemsValidator, bounded_json_dict
 
 
 class ZoneSerializer(StrictSerializer):
@@ -82,7 +83,7 @@ class ManualAssignmentSerializer(StrictSerializer):
 class AssignmentInputSerializer(CommandSerializer):
     team_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), min_length=1, max_length=500)
     mode = serializers.ChoiceField(choices=["manual", "round_robin", "skill_match"])
-    skill_weights = serializers.DictField(child=serializers.IntegerField(min_value=1, max_value=100), default=dict)
+    skill_weights = serializers.DictField(child=serializers.IntegerField(min_value=1, max_value=100), default=dict, validators=[MaxItemsValidator(200)])
     manual = ManualAssignmentSerializer(many=True, max_length=500, default=list)
 
     def validate(self, attrs):
@@ -127,13 +128,13 @@ class RoundWriteSerializer(CommandSerializer):
     label = serializers.CharField(max_length=100, required=False)
     opens_at = serializers.DateTimeField(required=False)
     closes_at = serializers.DateTimeField(required=False)
-    form_schema = serializers.DictField(required=False)
+    form_schema = serializers.DictField(required=False, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
     note_keys = serializers.ListField(child=serializers.CharField(max_length=80), max_length=50, required=False)
     rating_keys = serializers.ListField(child=serializers.CharField(max_length=80), max_length=50, required=False)
     allow_fresh_eyes_override = serializers.BooleanField(required=False)
     allow_conflict_override = serializers.BooleanField(required=False)
     practice_run_id = serializers.UUIDField(required=False, allow_null=True)
-    help_trigger_rules = serializers.ListField(child=serializers.DictField(), max_length=10, required=False)
+    help_trigger_rules = serializers.ListField(child=bounded_json_dict(50), max_length=10, required=False)
 
 
 class RoundSerializer(AggregateSerializer):
@@ -163,7 +164,7 @@ class LeaseInputSerializer(CommandSerializer):
 
 
 class RoundSubmitSerializer(LeaseInputSerializer):
-    answers = serializers.DictField()
+    answers = serializers.DictField(child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(200)])
     away = serializers.BooleanField(default=False)
     override_reason = serializers.CharField(max_length=2000, required=False)
     nominate = serializers.BooleanField(default=False)

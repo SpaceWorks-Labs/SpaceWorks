@@ -26,10 +26,21 @@ def _feature(role):
 def apply(*, actor, event_id, posting_id, payload):
     commands.active_member(actor)
     posting = get_object_or_404(EventRolePosting, pk=posting_id, event_id=event_id)
+    ports().require_role_audience(actor_id=actor.pk, event_id=event_id, posting_id=posting_id)
+    if posting.role == "volunteer":  # decision 977: Who can volunteer (default and per-posting override)
+        from .volunteer_eligibility import require_volunteer_eligibility
+        require_volunteer_eligibility(actor, posting.event.makerspace, posting.pk)
     subject = AnswerSubject(event_id=event_id, owner_member_id=actor.pk,
         kind=SubjectKind.ROLE_ASSIGNMENT, creation_operation_id=payload["operation_id"])
-    prepared = ports().forms.prepare(actor_id=actor.pk, subject=subject,
-        schema=posting.form_schema, payload=payload, submit=False, previous_answers="{}")
+    from apps.events.services_capabilities import admit_capabilities
+    admit_capabilities(posting.event, "contributions.role_workflow.apply",
+        context={"feature": _feature(posting.role)}, revalidate=lambda fresh: ports().require_role_audience(
+            actor_id=actor.pk, event_id=fresh.pk, posting_id=posting_id))
+    from apps.events.programme.prepared_forms import owning_admission
+    with owning_admission(posting_id=posting_id, revalidate=lambda fresh: ports().require_role_audience(
+            actor_id=actor.pk, event_id=fresh.pk, posting_id=posting_id)):
+        prepared = ports().forms.prepare(actor_id=actor.pk, subject=subject,
+            schema=posting.form_schema, payload=payload, submit=False, previous_answers="{}")
 
     def authorize(event):
         ports().require_role_audience(actor_id=actor.pk, event_id=event.pk, posting_id=posting_id)
@@ -53,18 +64,29 @@ def apply(*, actor, event_id, posting_id, payload):
 
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"],
         payload=payload, action="role.apply", feature=_feature(posting.role), permission=False,
-        authorize=authorize, account_ids=(actor.pk,), mutate=mutate, status=201)
+        authorize=authorize, account_ids=(actor.pk,), mutate=mutate, status=201, capability_command="contributions.role_workflow.apply")
 
 
 def edit(*, actor, event_id, assignment_id, payload, submit=False):
     row = commands.owned(EventRoleAssignment, event_id=event_id, pk=assignment_id, actor=actor)
-    prepared = ports().forms.prepare(actor_id=actor.pk, subject=subject_for(row),
-        schema=row.posting.form_schema if row.posting_id else {}, payload=payload, submit=submit or row.state == "applied",
-        previous_answers=row.answers)
-
     def authorize(event):
-        commands.owned(EventRoleAssignment, event_id=event.pk, pk=assignment_id, actor=actor)
-        ports().require_role_audience(actor_id=actor.pk, event_id=event.pk, posting_id=row.posting_id)
+        from django.http import Http404
+        from apps.events.services_preflight import fresh_actor
+        from apps.makerspaces.servability import is_servable
+        current = commands.owned(EventRoleAssignment, event_id=event.pk, pk=assignment_id, actor=fresh_actor(actor))
+        if not is_servable(event.makerspace):
+            raise Http404
+        if current.posting_id:
+            ports().require_role_audience(actor_id=actor.pk, event_id=event.pk, posting_id=current.posting_id)
+
+    from apps.events.services_capabilities import admit_capabilities
+    admit_capabilities(row.event, "contributions.role_workflow.edit",
+        context={"feature": _feature(row.role)}, revalidate=authorize)
+    from apps.events.programme.prepared_forms import owning_admission
+    with owning_admission(posting_id=row.posting_id, revalidate=authorize):
+        prepared = ports().forms.prepare(actor_id=actor.pk, subject=subject_for(row),
+            schema=row.posting.form_schema if row.posting_id else {}, payload=payload, submit=submit or row.state == "applied",
+            previous_answers=row.answers)
 
     def mutate(event, locks):
         posting = EventRolePosting.objects.select_for_update().get(pk=row.posting_id, event=event) if row.posting_id else None
@@ -97,7 +119,7 @@ def edit(*, actor, event_id, assignment_id, payload, submit=False):
         payload=payload, action="role.submit" if submit else "role.edit", feature=_feature(row.role),
         permission=False, authorize=authorize, account_ids=(actor.pk,), mutate=mutate,
         authority_ids=(row.posting.permission_issuer_id,) if submit and row.posting_id
-            and row.posting.permission_issuer_id else ())
+            and row.posting.permission_issuer_id else (), capability_command="contributions.role_workflow.edit")
 
 
 def transition(*, actor, event_id, assignment_id, payload, action):
@@ -162,7 +184,7 @@ def transition(*, actor, event_id, assignment_id, payload, action):
     return commands.run(actor=actor, event_id=event_id, operation_id=payload["operation_id"],
         payload=payload, action=f"role.{action}", feature=_feature(row.role),
         permission=False if own else "manage_volunteers" if row.role == "volunteer" else "manage_team", authorize=authorize,
-        account_ids=(row.member_id, *affected_accounts), authority_ids=issuer_ids, mutate=mutate)
+        account_ids=(row.member_id, *affected_accounts), authority_ids=issuer_ids, mutate=mutate, capability_command="contributions.role_workflow.transition")
 
 
 def sync_entitlement_locked(*, assignment_id, locks, actor_id=None):

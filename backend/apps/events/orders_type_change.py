@@ -68,14 +68,14 @@ def change_type(registration, *, actor, ticket_type_id, digest=None):
                 detail={"from_ticket_type_id": row.ticket_type_id, "ticket_type_id": ticket.pk,
                         "difference": str(difference)})
     quote = verify_digest(Quote(domain="events", currency=currency, lines=(item,), mode="paid"), digest)
-    if difference > 0:
+    if quote.total > 0:
         order = EventOrder.objects.create(
             makerspace=event.makerspace, event=event, buyer=actor, kind=EventOrder.Kind.TYPE_CHANGE,
             currency=currency, subtotal=quote.subtotal, total=quote.total, digest=quote.digest,
             pricing_snapshot=quote.to_snapshot(), source_registration=row, target_ticket_type=ticket)
         EventOrderLine.objects.create(order=order, kind=EventOrderLine.Kind.TYPE_CHANGE, ticket_type=ticket,
-                                      label=f"Change to {ticket.name}", quantity=1, unit_amount=difference,
-                                      line_total=difference)
+                                      label=f"Change to {ticket.name}", quantity=1, unit_amount=quote.lines[0].unit_amount,
+                                      line_total=quote.lines[0].net)
         record(actor, "event.order_created", makerspace=event.makerspace, target=order,
                meta={"order_id": order.pk, "kind": "type_change", "registration_id": row.pk,
                      "total": str(order.total)})

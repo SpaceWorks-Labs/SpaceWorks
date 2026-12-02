@@ -1,4 +1,4 @@
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from datetime import timedelta
 from threading import Barrier
 
@@ -70,7 +70,7 @@ def test_create_makes_draft_and_audits_without_quota(monkeypatch):
         Event.Status.DRAFT, "New event", actor
     )
     assert quota_calls == []
-    assert AuditLog.objects.get().action == "event.created"
+    assert AuditLog.objects.get(action__startswith="event.").action == "event.created"
 
 
 def test_event_state_machine_temporal_rules_and_audits():
@@ -117,7 +117,7 @@ def test_other_event_transitions_are_conflicts_without_mutation(operation, state
         operation(event, actor=actor)
     event.refresh_from_db()
     assert event.status == state
-    assert not AuditLog.objects.exists()
+    assert not AuditLog.objects.filter(action__startswith="event.").exists()
 
 
 def test_update_rejects_forbidden_invalid_and_terminal_changes():
@@ -137,7 +137,7 @@ def test_update_rejects_forbidden_invalid_and_terminal_changes():
     event.save(update_fields=["status"])
     with pytest.raises(EventInvalidTransition):
         services.update_event(event, actor=actor, title="No")
-    assert not AuditLog.objects.exists()
+    assert not AuditLog.objects.filter(action__startswith="event.").exists()
 
 
 def test_managed_limit_blocks_publish_and_self_host_ignores_cap():

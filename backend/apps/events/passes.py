@@ -132,7 +132,7 @@ def place_pass_order(series, *, member, actor, pass_type_id, digest=None):
     return order, payment
 
 
-@event_write
+@event_write(paid_settlement=True)
 def settle_pass_order(series, *, actor, order_id):
     from .orders_settlement import settle_locked
     order = EventOrder.objects.select_for_update().filter(pk=order_id, series=series).first()

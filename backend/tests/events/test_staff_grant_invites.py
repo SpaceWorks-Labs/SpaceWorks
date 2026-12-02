@@ -1,5 +1,5 @@
 from tests.account_split_g2_helpers import grant_organization_action
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from dataclasses import replace
 from datetime import timedelta
 from threading import Barrier, Event as ThreadEvent

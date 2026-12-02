@@ -1,5 +1,5 @@
 """Whole-cohort admission/reopening uses the real registration and money seams."""
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Barrier
 
 import pytest

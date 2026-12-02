@@ -15,7 +15,7 @@ def date_changed_locked(*, event, actor, locks):
 
 
 def review_date(*, event_id, actor, data):
-    with command(event_id=event_id, actor=actor, data=data, action="application.date_review", owner=True) as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action="application.date_review", owner=True, capability_command="hackathons.admission_dates.review_date") as ctx:
         app = get_object_or_404(HackathonApplication.objects.select_for_update(), event=ctx.event, member=actor)
         if ctx.reference:
             return app

@@ -1,6 +1,6 @@
 """Actual row writers race ordinary registration, including reciprocal venues."""
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Barrier, Event as Signal
 
 import pytest

@@ -5,7 +5,7 @@ from apps.integrations.notification_outbox import emit
 from apps.integrations.notification_sources import NotificationSource
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.servability import is_servable
-from apps.notifications.inbox import eligible_owner
+from apps.integrations.recipients_owners import eligible_owner
 from .response_models import StageFormAssignment
 from .command_values import canonical_utc
 from .trigger_service import participation_live
@@ -15,8 +15,6 @@ from apps.integrations.fanout_jobs import deferred_fanout
 @deferred_fanout()
 def enqueue_locked(assignment, kind, *, identity=None):
     space = assignment.event.makerspace
-    if not module_enabled(space, "notifications"):
-        return None
     recipient = User.objects.filter(pk=assignment.owner_member_id).first()
     if recipient is None:
         return None
@@ -56,8 +54,6 @@ NOTICE_SOURCE = NotificationSource(eligible)
 
 @deferred_fanout()
 def enqueue_warning_locked(subject, definition_ids, action):
-    if not module_enabled(subject.event.makerspace, "notifications"):
-        return
     recipient = User.objects.get(pk=subject.owner_member_id)
     for pk in definition_ids:
         emit(makerspace=subject.event.makerspace, recipient=recipient, feature="events", stream="events",

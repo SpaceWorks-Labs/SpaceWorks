@@ -5,11 +5,11 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
 
-from .models import EventPassType, EventRegistration, EventSeries
+from .models import Event, EventPassType, EventRegistration, EventSeries
 from .serializers_ticketing_orders import (
     ClaimPreviewSerializer, ClaimResultSerializer, OrderPlacedSerializer, OrderSerializer, TicketClaimInputSerializer,
 )
-from .views_ticketing_orders import ERRORS, MemberOrderView
+from .views_ticketing_orders import ERRORS, MemberOrderView, project_order
 
 
 def _first_name(user):
@@ -21,13 +21,21 @@ class TicketClaimView(MemberOrderView):
                    responses={200: ClaimPreviewSerializer, **ERRORS})
     def get(self, request, token):
         from .orders_claims import find_claim
+        from .services_write_boundary import read_boundary
         seat = find_claim(token)
-        email = (request.user.email or "").strip().lower()
-        return Response({"event_id": seat.event_id, "makerspace_id": seat.event.makerspace_id,
-                         "event_title": seat.event.title, "starts_at": seat.event.starts_at,
-                         "ticket_type": seat.line.ticket_type.name if seat.line.ticket_type_id else seat.line.label,
-                         "from_name": _first_name(seat.order.buyer),
-                         "email_matches": bool(email) and email == seat.attendee_email.strip().lower()})
+        def revalidate(fresh):
+            nonlocal seat
+            seat = find_claim(token)
+            get_object_or_404(Event, pk=fresh.pk, order_seats__pk=seat.pk, makerspace_id=fresh.makerspace_id)
+            self.space(fresh.makerspace_id)
+        with read_boundary(seat.event, actor=request.user,
+                           command="views_ticketing_claims.TicketClaimView.get", revalidate=revalidate):
+            email = (request.user.email or "").strip().lower()
+            return Response({"event_id": seat.event_id, "makerspace_id": seat.event.makerspace_id,
+                             "event_title": seat.event.title, "starts_at": seat.event.starts_at,
+                             "ticket_type": seat.line.ticket_type.name if seat.line.ticket_type_id else seat.line.label,
+                             "from_name": _first_name(seat.order.buyer),
+                             "email_matches": bool(email) and email == seat.attendee_email.strip().lower()})
 
     @extend_schema(tags=["Member events"], summary="Claim the seat: it becomes my registration",
                    request=TicketClaimInputSerializer, responses={201: ClaimResultSerializer, **ERRORS})
@@ -41,7 +49,7 @@ class TicketClaimView(MemberOrderView):
 
 
 class TransferInputSerializer(serializers.Serializer):
-    email = serializers.EmailField()
+    email = serializers.EmailField(max_length=254)
 
 
 class TransferResultSerializer(serializers.Serializer):
@@ -55,8 +63,11 @@ class TicketTransferOfferView(MemberOrderView):
                    request=TransferInputSerializer, responses={201: TransferResultSerializer, **ERRORS})
     def post(self, request, makerspace_id, pk):
         from .transfers import offer_transfer
-        space = self.space(makerspace_id)
-        registration = get_object_or_404(EventRegistration, pk=pk, member=request.user, event__makerspace=space)
+        from apps.makerspaces.models import Makerspace
+        from apps.makerspaces.servability import servable_queryset
+        registration = get_object_or_404(EventRegistration, pk=pk, member=request.user,
+            event__makerspace_id=makerspace_id, event__makerspace__in=servable_queryset(Makerspace.objects.all()))
+        self.space(makerspace_id)
         body = TransferInputSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         transfer = offer_transfer(registration, actor=request.user, to_email=body.validated_data["email"])
@@ -68,13 +79,22 @@ class TicketTransferAcceptView(MemberOrderView):
                    responses={200: ClaimPreviewSerializer, **ERRORS})
     def get(self, request, token):
         from .transfers import find_offer
+        from .services_write_boundary import read_boundary
         transfer = find_offer(token)
-        event, registration = transfer.registration.event, transfer.registration
-        email = (request.user.email or "").strip().lower()
-        return Response({"event_id": event.pk, "makerspace_id": event.makerspace_id, "event_title": event.title,
-                         "starts_at": event.starts_at,
-                         "ticket_type": registration.ticket_type.name if registration.ticket_type_id else "",
-                         "from_name": _first_name(transfer.from_member), "email_matches": email == transfer.to_email})
+        def revalidate(fresh):
+            nonlocal transfer
+            transfer = find_offer(token)
+            get_object_or_404(Event, pk=fresh.pk, registrations__transfers__pk=transfer.pk,
+                              makerspace_id=fresh.makerspace_id)
+            self.space(fresh.makerspace_id)
+        with read_boundary(transfer.registration.event, actor=request.user,
+                           command="views_ticketing_claims.TicketTransferAcceptView.get", revalidate=revalidate) as event:
+            registration = transfer.registration
+            email = (request.user.email or "").strip().lower()
+            return Response({"event_id": event.pk, "makerspace_id": event.makerspace_id, "event_title": event.title,
+                             "starts_at": event.starts_at,
+                             "ticket_type": registration.ticket_type.name if registration.ticket_type_id else "",
+                             "from_name": _first_name(transfer.from_member), "email_matches": email == transfer.to_email})
 
     @extend_schema(tags=["Member events"], summary="Accept the ticket: the registration becomes mine",
                    request=None, responses={201: ClaimResultSerializer, **ERRORS})
@@ -102,21 +122,31 @@ class TicketTypeChangeView(MemberOrderView):
                    request=TypeChangeInputSerializer, responses={200: TypeChangeResultSerializer, **ERRORS})
     def post(self, request, makerspace_id, pk):
         from .orders_type_change import change_type
-        space = self.space(makerspace_id)
-        registration = get_object_or_404(EventRegistration, pk=pk, member=request.user, event__makerspace=space)
+        from apps.makerspaces.models import Makerspace
+        from apps.makerspaces.servability import servable_queryset
+        registration = get_object_or_404(EventRegistration, pk=pk, member=request.user,
+            event__makerspace_id=makerspace_id, event__makerspace__in=servable_queryset(Makerspace.objects.all()))
+        self.space(makerspace_id)
         body = TypeChangeInputSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         result = change_type(registration, actor=request.user, ticket_type_id=body.validated_data["ticket_type_id"],
                              digest=body.validated_data.get("digest") or None)
-        order = OrderSerializer(result["order"], context={"request": request}).data if result["order"] else None
+        order = project_order(result["order"], request=request) if result["order"] else None
         return Response({"status": result["status"], "registration_id": registration.pk, "order": order,
                          "checkout_url": order["checkout_url"] if order else ""})
 
 
 class PassTypeSerializer(serializers.ModelSerializer):
+    currency = serializers.SerializerMethodField()
+
     class Meta:
         model = EventPassType
-        fields = ("id", "name", "amount", "capacity", "occurrence_refund_amount", "sales_end_at", "is_active")
+        fields = ("id", "name", "amount", "currency", "capacity", "occurrence_refund_amount", "sales_end_at",
+                  "is_active")
+
+    def get_currency(self, obj) -> str:
+        from .serializers_ticketing_staff import space_currency
+        return space_currency(obj)
 
 
 class PassBuySerializer(serializers.Serializer):
@@ -148,5 +178,5 @@ class MemberSeriesPassView(MemberOrderView):
                                            pass_type_id=body.validated_data["pass_type_id"],
                                            digest=body.validated_data.get("digest") or None)
         order.refresh_from_db()
-        data = OrderSerializer(order, context={"request": request}).data
+        data = project_order(order, request=request)
         return Response({"order": data, "checkout_url": data["checkout_url"]}, status=201)

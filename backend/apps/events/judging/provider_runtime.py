@@ -1,10 +1,8 @@
 """Installed D runtime composed from the canonical A/B/C/E boundaries."""
 
 from django.http import Http404
-from django.utils import timezone
 
 from apps.accounts.models import User
-from apps.events import event_authority
 from apps.events.programme_locks import fences, assert_lock_context, lock_authority
 from apps.events.contracts.providers import ReadPurpose
 from apps.events.hackathons.admission_transactions import require_programme
@@ -63,6 +61,9 @@ class JudgingProviders(ProgrammeValues, ProgrammeSubjects):
             reader = EventAssetReader(policy=EntryPolicy(), bucket=adapters.storage.bucket)
         class Reader:
             def authorize_read(self, **kwargs):
+                if purpose == ReadPurpose.SPONSOR_RESUME:
+                    # The reader re-checks consent against sealed snapshots: run it under the same admission.
+                    return reauthorize(lambda: reader.authorize_read(**kwargs))
                 reauthorize()
                 return reader.authorize_read(**kwargs)
         return download_response(request=request, reader=Reader(), storage_reader=adapters.storage_reader,
@@ -93,8 +94,13 @@ class JudgingProviders(ProgrammeValues, ProgrammeSubjects):
         from django.db.models import Count
         # Explicit production nominations only. No identity or private note crosses D.
         rows = MentorNomination.objects.filter(event_id=event_id, round__practice_run_id=None,
-            round__event_id=event_id).values("team_id").annotate(n=Count("mentor_id", distinct=True)).order_by("team_id")
-        return tuple({"team_id": row["team_id"], "nominations": row["n"]} for row in rows)
+            round__event_id=event_id).values("team_id").annotate(
+                fresh=Count("mentor__member_id", distinct=True), total=Count("pk")).order_by("team_id")
+        # Repeat nominations are subsequent nominations by the same mentor. No
+        # final-rating/top-two source is installed; absence is not a judging score.
+        return tuple({"team_id": row["team_id"], "fresh_nominations": row["fresh"],
+            "repeat_nominations": row["total"] - row["fresh"], "final_rating_count": 0,
+            "final_rating_mean": None, "top_two_picks": 0} for row in rows)
 
     def notify_intent(self, notice_id):
         from .provider_notices import deliver

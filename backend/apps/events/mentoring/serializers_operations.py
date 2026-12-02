@@ -62,7 +62,7 @@ class ImportPreviewSerializer(CommandSerializer):
 
 
 class ImportUploadSerializer(CommandSerializer):
-    file = serializers.FileField()
+    file = serializers.FileField(max_length=255)
     practice_run_id = serializers.UUIDField(allow_null=True, required=False)
 
 

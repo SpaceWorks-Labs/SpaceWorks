@@ -10,11 +10,16 @@ from apps.events.services_certificate_templates import save_template
 
 def save_command(event_id, *, actor, operation_id, expected_version, parameters, artwork_id=None,
                  certificate_kind=""):
+    from apps.events import event_authority
+    from apps.events.feature_gates import require_feature
+    event = event_authority.get_event(actor, event_id, EDIT_DETAILS)
+    require_feature(event, "events.certificate_designer")
     request = ["certificate_design", expected_version, parameters, artwork_id]
     if certificate_kind:  # The default design keeps its earlier receipt digest.
         request.append(certificate_kind)
     digest = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
-    with event_command(event_id, actor=actor, permission=EDIT_DETAILS) as (event, actor):
+    with event_command(event_id, actor=actor, permission=EDIT_DETAILS,
+            revalidate=lambda fresh: require_feature(fresh, "events.certificate_designer"), command="certificates.template_commands.save_command") as (event, actor):
         receipt = EventCredentialCommand.objects.filter(event=event, operation_id=operation_id).first()
         if receipt:
             if receipt.actor_id != actor.pk or receipt.request_sha256 != digest:

@@ -14,8 +14,10 @@ def require_member_space(actor, makerspace_id):
     from apps.events.judging.boundary import active_member
     from apps.makerspaces.models import Makerspace
     from apps.makerspaces.platform import module_enabled
+    from apps.makerspaces.servability import servable_queryset
     active_member(actor)
-    space = Makerspace.objects.filter(pk=makerspace_id).first()
+    # An archived or hidden space answers exactly like a missing id (the bare NotFound below).
+    space = servable_queryset(Makerspace.objects.filter(pk=makerspace_id)).first()
     if space is None or not module_enabled(space, "events"):
         raise NotFound()
     return space

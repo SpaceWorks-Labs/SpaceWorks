@@ -40,6 +40,7 @@ class BulkIssueView(APIView):
 
     @extend_schema(tags=["Event certificates"], request=BulkIssueSerializer, responses={202: BatchSerializer, **ERRORS})
     def post(self, request, pk):
+        event_authority.get_event(request.user, pk, None)  # authorize before validating the body (1169)
         serializer = BulkIssueSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         values = dict(serializer.validated_data)
@@ -62,9 +63,9 @@ class PrintCreateView(APIView):
 
     @extend_schema(tags=["Event credentials"], request=PrintCreateSerializer, responses={202: PrintAcceptedSerializer, **ERRORS})
     def post(self, request, pk):
+        event_authority.get_event(request.user, pk, CHECK_IN)  # authorize before validating the body (1169)
         serializer = PrintCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        event_authority.get_event(request.user, pk, CHECK_IN)
         job = print_workflow.create(pk, actor=request.user, **serializer.validated_data)
         job = print_workflow.render(job, actor=request.user)
         return private(Response({"job_id": job.pk, "state": job.state,
@@ -147,6 +148,7 @@ class BadgeDesignView(APIView):
                    responses={201: BadgeDesignResultSerializer, **ERRORS},
                    description="Import/save a person-free design. Typed photo/QR slots only; no real data or external URLs.")
     def post(self, request, pk):
+        event_authority.get_event(request.user, pk, EDIT_DETAILS)  # authorize before validating the body (1169)
         serializer = BadgeDesignSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         row = save_design(pk, actor=request.user, **serializer.validated_data)
@@ -160,6 +162,7 @@ class CertificateRevokeView(APIView):
                    responses={200: CommandResultSerializer, **ERRORS})
     def post(self, request, pk, certificate_id):
         from .commands import change_certificate
+        event_authority.get_event(request.user, pk, None)  # authorize before validating the body (1169)
         serializer = CertificateActionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         result = change_certificate(pk, certificate_id, actor=request.user, action="revoke", **serializer.validated_data)
@@ -171,6 +174,7 @@ class CertificateReissueView(CertificateRevokeView):
                    responses={200: CommandResultSerializer, **ERRORS})
     def post(self, request, pk, certificate_id):
         from .commands import change_certificate
+        event_authority.get_event(request.user, pk, None)  # authorize before validating the body (1169)
         serializer = CertificateActionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         return private(Response(change_certificate(pk, certificate_id, actor=request.user,

@@ -7,9 +7,10 @@ already use, re-checked by `event_authority`) and shows the venue state without 
 identity, price or any write action.
 """
 
+from django.http import Http404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -76,7 +77,9 @@ class EventVenuePanelView(APIView):
         from .booking_decision_access import authorized_event
         try:
             can_manage = bookings_apply(event) and bool(authorized_event(request.user, event.makerspace, event.pk))
-        except NotFound:
+        except (NotFound, Http404, PermissionDenied):
+            # `authorized_event` ends in `deny_local` (593/733): Http404 without staff standing, PermissionDenied with it.
+            # Either way this viewer simply may not use the manage panel; the panel itself stays readable.
             can_manage = False
         return Response({
             "event_id": event.pk, "event_status": event.status,

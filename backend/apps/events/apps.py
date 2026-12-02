@@ -52,3 +52,5 @@ class EventsConfig(AppConfig):
             # L21b: leader-pays team charges follow the cohort and team lifecycle.
             from .hackathons.team_payments import connect_signals as connect_team_payment_signals
             connect_team_payment_signals()
+            from .runtime_registry import install as install_admission_fence
+            install_admission_fence()

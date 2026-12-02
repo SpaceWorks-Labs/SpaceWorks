@@ -67,4 +67,4 @@ def save_publishing(event, *, actor, data):
 
     return execute_command(event=event, actor=actor, command="publishing", payload=data,
                            expected_version=data["expected_version"], operation_id=data["operation_id"],
-                           execute=apply, permission=EDIT_DETAILS)
+                           execute=apply, permission=EDIT_DETAILS, capability_command="programme.publishing.save_publishing", capability_context={"data": data})

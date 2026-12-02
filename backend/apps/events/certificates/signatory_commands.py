@@ -94,13 +94,14 @@ def set_approval_required(event, *, actor, required):
     event = _locked(event, actor)
     if required and EventCertificateSignatory.objects.filter(event=event, member__isnull=True).exists():
         raise ValidationError({"required": gettext("Choose an account for every signatory before requiring approval.")})
-    policy, _ = EventCertificatePublicationPolicy.objects.select_for_update().get_or_create(event=event)
-    if policy.signatory_approval_required != required:
+    policy, created = EventCertificatePublicationPolicy.objects.select_for_update().get_or_create(event=event)
+    changed = policy.signatory_approval_required != required
+    if created or changed:
         policy.signatory_approval_required = required
         policy.save(update_fields=("signatory_approval_required", "changed_at"))
         record(actor, "event.certificate_signatory_approval_policy_changed", makerspace=event.makerspace,
                target=policy, meta={"required": required})
-        if required:
+        if changed and required:
             transaction.on_commit(lambda: request_approvals(event.pk), robust=True)
     return policy
 

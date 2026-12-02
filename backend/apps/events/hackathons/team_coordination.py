@@ -9,7 +9,7 @@ from .team_workflow import member_application
 
 
 def comment(*, event_id, team_id, actor, data):
-    with command(event_id=event_id, actor=actor, data=data, action=f"teams.comment:{team_id}", owner=True) as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action=f"teams.comment:{team_id}", owner=True, capability_command="hackathons.team_coordination.comment") as ctx:
         team = require_own_team(event_id=event_id, team_id=team_id, actor=actor)
         if ctx.reference:
             return get_object_or_404(TeamComment, pk=ctx.reference["id"], team=team)
@@ -29,8 +29,27 @@ def project_comment(row):
             "created_at": row.created_at, "team_version": row.team.version}
 
 
+def comments_read(*, event_id, team_id, actor, project):
+    """Decision 591(g): the private comment bodies are projected inside their own fresh
+    read admission whose standing is the actor's ACTIVE membership of this team (the
+    bodies are the team's, written by any member), never a command's revoked grant."""
+    from apps.events.models import Event
+    from apps.events.services_write_boundary import read_boundary
+    from .admission_transactions import member_event
+    from .api_base import require_hackathon
+
+    def standing(fresh):
+        member_event(actor, fresh.pk, fresh.makerspace_id)
+        require_hackathon(fresh)
+        require_own_team(event_id=fresh.pk, team_id=team_id, actor=actor)
+    event = get_object_or_404(Event, pk=event_id)
+    with read_boundary(event, actor=actor, command="hackathons.team_coordination.comments_read", revalidate=standing,
+                       context={"read_subject": ("team_comments", team_id, actor.pk)}):
+        return project()
+
+
 def finder_profile(*, event_id, actor, data):
-    with command(event_id=event_id, actor=actor, data=data, action="finder.edit", owner=True) as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action="finder.edit", owner=True, capability_command="hackathons.team_coordination.finder_profile") as ctx:
         if not ctx.config.finder_enabled or ctx.config.team_mode != "individual_then_team":
             fail("not_found", gettext("Not found."), status=404)
         if data.get("opted_in") is not False:

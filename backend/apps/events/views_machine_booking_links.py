@@ -24,7 +24,7 @@ FENCE = {423: OpenApiResponse(ErrorSerializer, description="Tenant write fence i
 class WorkshopMachineLinkInput(serializers.Serializer):
     def to_internal_value(self, data):
         if not hasattr(data, "keys") or set(data.keys()) - set(self.fields):
-            raise serializers.ValidationError(gettext("Unexpected fields."))
+            raise serializers.ValidationError({"non_field_errors": [gettext("Unexpected fields.")]})  # a bare string detail 500s in is_valid
         return super().to_internal_value(data)
 
     booking_id = serializers.IntegerField(min_value=1, max_value=MAX_SAFE,
@@ -118,9 +118,10 @@ class EventWorkshopMachinesView(_SessionOnly):
                                "`booker_required`. Linking the same booking again answers 200.",
                    responses={200: WorkshopMachineLink, 201: WorkshopMachineLink, **PUBLIC_ERROR_RESPONSES, **FENCE})
     def post(self, request, makerspace_id, event_id):
+        maker = _maker(makerspace_id)
+        authorized_workshop_event(request.user, maker, event_id)  # authorize before validating the body (1169)
         body = WorkshopMachineLinkInput(data=request.data)
         body.is_valid(raise_exception=True)
-        maker = _maker(makerspace_id)
         data = body.validated_data
         link, replayed = link_machine_booking(
             request.user, maker, event_id, booking_id=data["booking_id"],
@@ -138,13 +139,15 @@ class EventWorkshopMachineReplacementView(_SessionOnly):
                                "`replacement_not_allowed`, `price_changed`, booking conflicts.",
                    responses={201: ReplacementOutput, **PUBLIC_ERROR_RESPONSES, **FENCE})
     def post(self, request, makerspace_id, event_id, link_id):
+        maker = _maker(makerspace_id)
+        authorized_workshop_event(request.user, maker, event_id)  # authorize before validating the body (1169)
         body = MachineReplacementInput(data=request.data)
         body.is_valid(raise_exception=True)
         data = body.validated_data
         if data["ends_at"] <= data["starts_at"]:
             raise serializers.ValidationError({"ends_at": gettext("End time must be after start time.")})
         booking = replace_machine_link(
-            request.user, _maker(makerspace_id), event_id, link_id,
+            request.user, maker, event_id, link_id,
             expected_booking_id=data["expected_booking_id"], space_id=data["space_id"],
             member_id=data["member_id"], starts_at=data["starts_at"], ends_at=data["ends_at"],
             price_confirmation=data["price_confirmation"], note=data.get("note", ""),

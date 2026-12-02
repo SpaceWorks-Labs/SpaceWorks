@@ -50,6 +50,8 @@ def _locked(event):
 
 def _require(actor, event):
     event_authority.require(actor, event, PUBLISH_SCHEDULE)
+    from .feature_gates import require_feature
+    require_feature(event, FEATURE)
     if event.status != Event.Status.PUBLISHED:
         # Only a published event resolves; creating codes for drafts would hand out
         # addresses that cannot open and would block a draft occurrence's removal.

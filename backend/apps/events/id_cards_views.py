@@ -5,7 +5,7 @@ designs and cards, with no approval unless an event, its organisation or the spa
 turned approval on (#136). Door staff (check-in permission) may scan cards.
 """
 from django.utils.translation import gettext
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -43,7 +43,10 @@ def organiser_event(actor, pk, permission=EDIT_DETAILS):
 
 
 def organiser_card(actor, pk):
-    card = get_object_or_404(EventIdCard.objects.select_related("event__makerspace", "registration"), pk=pk)
+    # A missing id and another space's id answer the same body (decisions 733, 1168).
+    card = EventIdCard.objects.select_related("event__makerspace", "registration").filter(pk=pk).first()
+    if card is None:
+        raise Http404
     organiser_event(actor, card.event_id)
     return card
 

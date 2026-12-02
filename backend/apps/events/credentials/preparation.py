@@ -5,6 +5,7 @@ from contextvars import ContextVar
 
 from .errors import CredentialKeyUnavailable, ProgrammeConflict
 from apps.transaction_guards import in_domain_transaction
+from apps.encryption.events_admission import require_admitted
 
 _held = ContextVar("prepared_event_credentials", default=None)
 
@@ -14,6 +15,9 @@ def prepare_event_credentials(event_ids):
     from apps.events.models_registration import EventRegistration
     from .workflow import prepare_issue
     event_ids = tuple(sorted(set(event_ids)))
+    require_admitted()
+    for event_id in event_ids:
+        require_admitted(event_id=event_id)
     held = _held.get()
     if held is not None:
         if not set(event_ids) <= held.keys():
@@ -51,6 +55,7 @@ def new_registration_id(event_id):
 
 
 def prepared_issue(event_id, registration_id):
+    require_admitted(event_id=event_id)
     held = _held.get()
     if held is None or event_id not in held or registration_id not in held[event_id][1]:
         raise ProgrammeConflict(gettext("Prepare the registration credential before event locks."))

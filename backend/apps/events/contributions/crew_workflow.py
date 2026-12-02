@@ -49,6 +49,18 @@ def place_locked(event, crew, actor):
     if existing is not None and existing.status in LIVE_REGISTRATION:
         return None  # a participant keeps their own registration; it is not converted
     if existing is not None:
+        # Rejoining reuses the canonical registration, whose unique crew link may
+        # still belong to an ended role. Keep that role and its audit history,
+        # but transfer the link under the same event/registration locks.
+        previous = EventCrewMember.objects.select_for_update().filter(registration=existing).first()
+        if previous is not None and previous.pk != crew.pk:
+            if previous.state in LIVE or (previous.event_id, previous.member_id) != (event.pk, member.pk):
+                fail("crew_exists", gettext("This person is already on the crew."))
+            previous.registration = None
+            previous.version += 1
+            previous.save(update_fields=["registration", "version"])
+            audit.record(actor, "event.crew.updated", makerspace=event.makerspace, target=previous,
+                         meta={"event_id": event.pk, "crew_id": previous.pk, "fields": ["registration"]})
         row = existing  # one registration per email and event: reuse a cancelled or declined one
     else:
         row = EventRegistration(event=event, member=member, registered_via_makerspace=event.makerspace,
@@ -89,6 +101,8 @@ def signup(event, *, actor, crew_role="", answers="{}", dietary="", show_publicl
     if not settings.crew_signup_open:
         fail("not_found", gettext("Not found."), status=404)
     _open(event)
+    from .volunteer_eligibility import require_volunteer_eligibility  # decision 977: Who can volunteer
+    require_volunteer_eligibility(actor, event.makerspace)
     if EventCrewMember.objects.filter(event=event, member=actor, state__in=LIVE).exists():
         fail("crew_exists", gettext("You already signed up for this crew."))
     crew = EventCrewMember.objects.create(makerspace=event.makerspace, event=event, member=actor, crew_role=crew_role,

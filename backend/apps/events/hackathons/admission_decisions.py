@@ -118,7 +118,7 @@ def auto_release_locked(ctx, application):
 
 
 def stage(*, event_id, actor, data):
-    with command(event_id=event_id, actor=actor, data=data, action="decisions.stage", permission="review_applications") as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action="decisions.stage", permission="review_applications", capability_command="hackathons.admission_decisions.stage") as ctx:
         if ctx.reference:
             return get_object_or_404(ApplicationDecisionBatch, pk=ctx.reference["id"], event=ctx.event)
         check_version(None, data["expected_version"])
@@ -148,7 +148,7 @@ def stage(*, event_id, actor, data):
 
 def finish_batch(*, event_id, actor, data, cancel=False):
     with command(event_id=event_id, actor=actor, data=data, action="decisions.cancel" if cancel else "decisions.release",
-                 permission="review_applications") as ctx:
+                 permission="review_applications", capability_command="hackathons.admission_decisions.finish_batch") as ctx:
         batch = get_object_or_404(ApplicationDecisionBatch.objects.select_for_update(), event=ctx.event, pk=data["batch_id"])
         if ctx.reference:
             return batch

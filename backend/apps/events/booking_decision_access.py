@@ -14,10 +14,12 @@ def authorized_event(actor, makerspace, event_id):
     require_module(makerspace, "events")
     require_module(makerspace, "bookings")
     from apps.bookings.booking_authority import active
-    if (not active(actor)
-            or not rbac.can(actor, rbac.Action.MANAGE_EVENTS, makerspace.pk)
-            or not rbac.can(actor, rbac.Action.MANAGE_BOOKINGS, makerspace.pk)):
+    if not active(actor):
         raise NotFound()
+    if (not rbac.can(actor, rbac.Action.MANAGE_EVENTS, makerspace.pk)
+            or not rbac.can(actor, rbac.Action.MANAGE_BOOKINGS, makerspace.pk)):
+        from apps.admin_api.permissions import deny_local
+        deny_local(actor, makerspace.pk)  # module gates above ran first (673); 403 with standing, 404 without
     event = get_object_or_404(Event.objects.filter(makerspace_id=makerspace.pk), pk=safe_id(event_id))
     if not event_authority.can(actor, event, event_permissions.VIEW):
         raise NotFound()

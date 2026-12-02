@@ -6,6 +6,7 @@ from decimal import Decimal
 
 from rest_framework import serializers
 from apps.payments.money_fields import MoneyField
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class ClosedSerializer(serializers.Serializer):
@@ -42,11 +43,11 @@ class TrackInput(CommandInput):
     name = serializers.CharField(max_length=160)
     description = serializers.CharField(max_length=4000, allow_blank=True, required=False)
     website_section_id = serializers.IntegerField(min_value=1, allow_null=True, required=False)
-    criteria = serializers.DictField(child=serializers.CharField(max_length=2000), required=False)
-    form = serializers.JSONField(required=False)
+    criteria = serializers.DictField(child=serializers.CharField(max_length=2000), required=False, validators=[MaxItemsValidator(100)])
+    form = serializers.JSONField(required=False, validators=[MaxItemsValidator(100)])
     capacity = serializers.IntegerField(min_value=0, max_value=100000, required=False)
     eligibility_rules = serializers.DictField(child=serializers.ListField(child=serializers.CharField(max_length=64),
-                                                                         max_length=30), required=False)
+                                                                         max_length=30), required=False, validators=[MaxItemsValidator(1)])  # only required_tech_tags exists
     order = serializers.IntegerField(min_value=0, max_value=10000, required=False)
 
     def validate_criteria(self, value):
@@ -91,7 +92,7 @@ class CriterionInput(ClosedSerializer):
     key = serializers.RegexField(r"^[a-z][a-z0-9_-]{0,63}$")
     label = serializers.CharField(max_length=160)
     weight = serializers.DecimalField(max_digits=10, decimal_places=4, min_value=Decimal("0.0001"))
-    anchors = serializers.DictField(child=serializers.CharField(max_length=500))
+    anchors = serializers.DictField(child=serializers.CharField(max_length=500), validators=[MaxItemsValidator(5)])
 
     def validate_anchors(self, value):
         if set(value) != {"1", "2", "3", "4", "5"}:
@@ -146,7 +147,7 @@ class FinalizeRoundInput(CommandInput):
 
 
 class ScoreInput(CommandInput):
-    scores = serializers.DictField(child=serializers.IntegerField(min_value=1, max_value=5), required=False)
+    scores = serializers.DictField(child=serializers.IntegerField(min_value=1, max_value=5), required=False, validators=[MaxItemsValidator(100)])
     notes = serializers.CharField(max_length=4000, allow_blank=True, default="")
     team_feedback = serializers.CharField(max_length=4000, allow_blank=True, required=False,
                                           help_text="S4: written for the team; shown to it only if the round shares feedback.")

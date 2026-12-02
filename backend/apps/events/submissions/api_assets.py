@@ -7,6 +7,7 @@ from apps.audit.services import record
 
 from .asset_workflow import initialize_asset, model_for, asset_command
 from .asset_jobs import AssetJob
+from .boundary_runtime import asset_standing
 from .api_runtime import runtime
 from .errors import SubmissionError
 from .ports import boundary
@@ -23,6 +24,7 @@ def operation_key(request):
 
 
 def owned_asset(*, actor, event_id, team_id, asset_id, participant, action="upload_read"):
+    asset_standing(actor=actor, event_id=event_id, team_id=team_id, asset_id=asset_id, participant=participant)
     with boundary().locked(actor=actor, event_id=event_id, team_id=team_id, action=action):
         owner = {"member_id": actor.pk} if participant else {"team_id": team_id}
         asset = model_for(participant).objects.filter(pk=asset_id, event_id=event_id, **owner).first()
@@ -53,14 +55,16 @@ def create_upload(*, actor, event_id, team_id, operation_id, data, participant):
     elif asset.state == "uploading":
         descriptor = resume_upload(actor=actor, event_id=event_id, team_id=team_id,
             asset_id=asset.pk, participant=participant, expected_version=asset.version, generation=asset.generation,
-            operation_id=str(uuid4()))
+            operation_id=str(uuid4()), refresh=False)  # a replayed create only re-signs; it is not a new refresh
     else:
         return project_asset(asset)
     asset = owned_asset(actor=actor, event_id=event_id, team_id=team_id, asset_id=asset.pk, participant=participant)
     return {**project_asset(asset), "upload": descriptor}
 
 
-def resume_upload(*, actor, event_id, team_id, asset_id, participant, expected_version, generation, operation_id, part_numbers=None):
+def resume_upload(*, actor, event_id, team_id, asset_id, participant, expected_version, generation, operation_id,
+                  part_numbers=None, refresh=True):
+    asset_standing(actor=actor, event_id=event_id, team_id=team_id, asset_id=asset_id, participant=participant)
     port = boundary()
     digest = canonical_digest({"refresh": asset_id, "participant": participant,
         "version": expected_version, "generation": generation, "part_numbers": part_numbers})
@@ -74,13 +78,13 @@ def resume_upload(*, actor, event_id, team_id, asset_id, participant, expected_v
         if asset.state != "uploading":
             raise SubmissionError("invalid_transition", 409)
         replay = port.receipt(event_id=event_id, actor_id=actor.pk, operation_id=operation_id, digest=digest)
-        asset.last_activity_at = timezone.now()
-        asset.upload_not_after = upload_deadline(ctx, now=asset.last_activity_at, expires_at=asset.expires_at)
-        asset.save(update_fields=["last_activity_at", "upload_not_after"])
-        from apps.makerspaces.storage_events_programme import refresh_obligation_locked
-        refresh_obligation_locked(asset)
-        record(actor, "event.asset_upload_refreshed", makerspace=ctx.event.makerspace, target=asset)
-        if replay is None:
+        if replay is None and refresh:  # A retry of the same refresh re-signs only: no second deadline move or audit row.
+            asset.last_activity_at = timezone.now()
+            asset.upload_not_after = upload_deadline(ctx, now=asset.last_activity_at, expires_at=asset.expires_at)
+            asset.save(update_fields=["last_activity_at", "upload_not_after"])
+            from apps.makerspaces.storage_events_programme import refresh_obligation_locked
+            refresh_obligation_locked(asset)
+            record(actor, "event.asset_upload_refreshed", makerspace=ctx.event.makerspace, target=asset)
             port.store_receipt(event_id=event_id, actor_id=actor.pk, operation_id=operation_id, digest=digest,
                 result={"asset_id": asset.pk, "generation": asset.generation, "state": "uploading"})
     storage = runtime().storage

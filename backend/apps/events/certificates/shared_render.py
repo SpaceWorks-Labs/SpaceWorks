@@ -111,8 +111,9 @@ def locale_for(certificate, document):
     return ""
 
 
-def draw(canvas, certificate, *, preflight=False):
-    from apps.card_designs.rendering import RenderContext, draw_side
+def build(certificate, *, preflight=False):
+    """(document, RenderContext) for one certificate: everything `draw` prints, reusable by the print-ready exports."""
+    from apps.card_designs.rendering import RenderContext
     from .rendering import verification_url
     snapshot = certificate.layout_snapshot
     document = document_for(snapshot)
@@ -121,6 +122,12 @@ def draw(canvas, certificate, *, preflight=False):
     context = RenderContext(values=values_for(certificate), verify_qr=verification_url(certificate), assets=assets,
                             logos=logos, signatories=_signatories(snapshot, document, certificate, preflight=preflight),
                             preview=preview, locale=locale_for(certificate, document))
+    return document, context
+
+
+def draw(canvas, certificate, *, preflight=False):
+    from apps.card_designs.rendering import draw_side
+    document, context = build(certificate, preflight=preflight)
     draw_side(canvas, document, "front", context)
 
 

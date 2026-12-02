@@ -52,8 +52,8 @@ def definition(env, *, key="checklist", questions=None, **kwargs):
     return row
 
 
-def participant(env, *, status="registered"):
-    row = EventRegistration.objects.create(event=env.event, member=env.owner, name="Maker", email="maker@example.test",
+def participant(env, *, status="registered", email="maker@example.test"):
+    row = EventRegistration.objects.create(event=env.event, member=env.owner, name="Maker", email=email,
         phone="", registration_audience="accounts", status=status)
     application = None
     if env.kind == "hackathon":

@@ -67,6 +67,9 @@ def publish(event, *, actor, publish_website=False, website_revision=None, publi
     from .event_authority import require
     from .event_permissions import PUBLISH_SCHEDULE
     require(actor, locked, PUBLISH_SCHEDULE)
+    if publish_website:
+        from .feature_gates import require_feature
+        require_feature(locked, "events.website")
     from .registration_access import validate_event_audience
     validate_event_audience(locked)
     from .audience_default import apply_membership_off_fallback

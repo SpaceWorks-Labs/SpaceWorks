@@ -2,6 +2,7 @@
 from django.utils.translation import gettext
 from rest_framework import serializers
 from apps.events.programme.serializers import ClosedSerializer, ErrorSerializer
+from apps.core.input_bounds import MaxItemsValidator
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404, 409, 410, 423, 429, 503)}
 
@@ -37,21 +38,21 @@ class StageSettingsSerializer(ClosedSerializer):
     missed_action = serializers.ChoiceField(choices=("none", "warn", "block"), required=False)
     blocked_actions = serializers.ListField(child=serializers.ChoiceField(choices=("rsvp", "check_in", "claim_submit")), max_length=3, required=False)
     lock_on_next_stage = serializers.BooleanField(required=False)
-    audience = serializers.DictField(required=False)
+    audience = serializers.DictField(required=False, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
 
 
 class StageConfigurationCommand(StageCommand):
     settings = StageSettingsSerializer()
-    schema = serializers.DictField(required=False)
+    schema = serializers.DictField(required=False, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
 
 
 class StageResponseCommand(StageCommand):
     expected_assignment_version = serializers.IntegerField(min_value=1)
-    form = serializers.DictField()
-    answers = serializers.DictField()
-    derivations = serializers.DictField(default=dict)
-    save_choices = serializers.DictField(child=serializers.BooleanField(), default=dict)
-    saved_detail_versions = serializers.DictField(child=serializers.IntegerField(min_value=0), default=dict)
+    form = serializers.DictField(child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(100)])
+    answers = serializers.DictField(child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(200)])
+    derivations = serializers.DictField(default=dict, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(200)])
+    save_choices = serializers.DictField(child=serializers.BooleanField(), default=dict, validators=[MaxItemsValidator(200)])
+    saved_detail_versions = serializers.DictField(child=serializers.IntegerField(min_value=0), default=dict, validators=[MaxItemsValidator(200)])
     event_date_revision = serializers.IntegerField(min_value=1)
 
 

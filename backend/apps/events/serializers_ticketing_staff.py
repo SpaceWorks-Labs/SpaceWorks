@@ -12,6 +12,12 @@ from .models import EventAddon, EventAddonVariant, EventPassType, EventSalesSett
 from .serializers_ticketing_orders import OrderSerializer
 
 
+def space_currency(obj) -> str:
+    """The currency the space prices events in (the same rate card an order's currency comes from)."""
+    from apps.payments.pricing.rates import RateCard
+    return RateCard(obj.makerspace, "events").currency
+
+
 class AddonVariantSerializer(serializers.ModelSerializer):
     remaining = serializers.SerializerMethodField()
 
@@ -26,15 +32,19 @@ class AddonVariantSerializer(serializers.ModelSerializer):
 
 
 class AddonSerializer(serializers.ModelSerializer):
-    variants = AddonVariantSerializer(many=True, required=False)
+    variants = AddonVariantSerializer(many=True, required=False, max_length=200)
+    currency = serializers.SerializerMethodField()
     remaining = serializers.SerializerMethodField()
     sold = serializers.SerializerMethodField()
 
     class Meta:
         model = EventAddon
-        fields = ("id", "name", "description", "kind", "amount", "stock", "per_order_limit", "is_active",
+        fields = ("id", "name", "description", "kind", "amount", "currency", "stock", "per_order_limit", "is_active",
                   "variants", "remaining", "sold")
-        read_only_fields = ("id", "remaining", "sold")
+        read_only_fields = ("id", "currency", "remaining", "sold")
+
+    def get_currency(self, obj) -> str:
+        return space_currency(obj)
 
     def get_remaining(self, obj) -> int | None:
         from .addons import remaining
@@ -47,11 +57,16 @@ class AddonSerializer(serializers.ModelSerializer):
 
 class PassTypeStaffSerializer(serializers.ModelSerializer):
     sold = serializers.SerializerMethodField()
+    currency = serializers.SerializerMethodField()
 
     class Meta:
         model = EventPassType
-        fields = ("id", "name", "amount", "capacity", "occurrence_refund_amount", "sales_end_at", "is_active", "sold")
-        read_only_fields = ("id", "sold")
+        fields = ("id", "name", "amount", "currency", "capacity", "occurrence_refund_amount", "sales_end_at",
+                  "is_active", "sold")
+        read_only_fields = ("id", "currency", "sold")
+
+    def get_currency(self, obj) -> str:
+        return space_currency(obj)
 
     def get_sold(self, obj) -> int:
         from .passes import passes_sold

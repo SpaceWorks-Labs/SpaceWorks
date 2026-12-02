@@ -93,7 +93,18 @@ def resolve_for_account_locked(event, member, *, actor):
 def redeem_invite(event, code, member, *, actor):
     from .services_write_boundary import write_boundary
     from apps.accounts.models import User
-    with write_boundary(event, actor=actor, account_ids=(member.pk,) if member else ()):
+    from .organization_audience import require_organization_audience
+    invite = EventInvite.objects.filter(event=event, code_digest=code_digest(code or "", "invite"),
+                                        revoked_at__isnull=True).first()
+    if (invite is None or invite.uses >= invite.max_uses
+            or invite.expires_at and invite.expires_at <= timezone.now()
+            or invite.email_digest and (not member or not member.email or not member.email_verified_at
+                or not hmac.compare_digest(invite.email_digest, code_digest(member.email, "email")))):
+        raise NotFound(gettext("Invitation not found."))
+    require_organization_audience(event, member)
+    require_feature(event, "events.invites")
+    with write_boundary(event, actor=actor, account_ids=(member.pk,) if member else (), command="invites.redeem_invite",
+            revalidate=lambda fresh: _admission(fresh, member, actor, code=code)):
         member = User.objects.get(pk=member.pk) if member else None
         return redeem_invite_locked(event, code, member, actor=actor)
 
@@ -101,7 +112,11 @@ def redeem_invite(event, code, member, *, actor):
 def resolve_for_account(event, member, *, actor):
     from .services_write_boundary import write_boundary
     from apps.accounts.models import User
-    with write_boundary(event, actor=actor, account_ids=(member.pk,) if member else ()):
+    from .organization_audience import require_organization_audience
+    require_organization_audience(event, member)
+    require_feature(event, "events.invites")
+    with write_boundary(event, actor=actor, account_ids=(member.pk,) if member else (), command="invites.resolve_for_account",
+            revalidate=lambda fresh: _admission(fresh, member, actor)):
         member = User.objects.get(pk=member.pk) if member else None
         return resolve_for_account_locked(event, member, actor=actor)
 
@@ -120,3 +135,20 @@ def revoke_invite(invite, *, actor):
         locked.save(update_fields=["revoked_at"])
         _audit(event, actor, "event.invite_revoked", locked)
     return locked
+
+
+def _admission(event, member, actor, *, code=None):
+    from .services_preflight import fresh_actor
+    from .organization_audience import require_organization_audience
+    live = fresh_actor(member) if member is not None else None
+    if actor is not None:
+        fresh_actor(actor)
+    require_organization_audience(event, live)
+    if code is not None:
+        invite = EventInvite.objects.filter(event=event, code_digest=code_digest(code or "", "invite"),
+            revoked_at__isnull=True).first()
+        if (invite is None or invite.uses >= invite.max_uses
+                or invite.expires_at and invite.expires_at <= timezone.now()
+                or invite.email_digest and (not live or not live.email or not live.email_verified_at
+                    or not hmac.compare_digest(invite.email_digest, code_digest(live.email, "email")))):
+            raise NotFound(gettext("Invitation not found."))

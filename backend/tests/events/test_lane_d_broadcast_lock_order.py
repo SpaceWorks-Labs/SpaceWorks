@@ -1,6 +1,6 @@
 """Cancellation can finish while a batch/completion worker waits for its tenant."""
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Event as ThreadEvent
 
 import pytest

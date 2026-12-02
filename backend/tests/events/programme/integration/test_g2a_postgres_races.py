@@ -1,5 +1,5 @@
 """Actual PostgreSQL locks: fence-before-Event, RSVP seats and erasure races."""
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from contextlib import contextmanager
 from threading import Barrier, Event as Signal
 

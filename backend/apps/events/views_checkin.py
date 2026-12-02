@@ -188,7 +188,9 @@ class EventCheckInQrView(APIView):
         label = title if len(title) <= 40 else f"{title[:37].rstrip()}..."
         if registration.credential_mode == "v2":
             from .credentials.workflow import owner_payload
-            payload = owner_payload(registration, actor=request.user)
+            from .member_ticket_read import owner_ticket_read
+            payload = owner_ticket_read(registration, actor=request.user,
+                                        project=lambda: owner_payload(registration, actor=request.user))
         elif registration.credential_mode == "legacy" and registration.status == EventRegistration.Status.REGISTERED:
             payload = str(registration.checkin_token)
         else:

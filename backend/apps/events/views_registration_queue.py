@@ -13,7 +13,9 @@ from rest_framework import serializers
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.views import APIView
 
-from apps.admin_api.permissions import IsActiveStaff
+from apps.accounts import rbac
+from apps.admin_api.permissions import IsActiveStaff, deny_local
+from apps.makerspaces.guards import require_module
 from apps.hardware_requests.exceptions import ErrorSerializer
 
 from . import event_authority
@@ -68,6 +70,10 @@ class EventRegistrationQueueView(APIView):
             request.user, MANAGE_REGISTRATIONS, Event.objects.filter(makerspace_id=makerspace_id))
         # No event to manage here (unknown, foreign or Events-off space) answers 404, never an oracle.
         if not events.exists():
+            # Staff STANDING without any event authority here is a 403 after the Events switch (593(1), 733); an
+            # Event Manager of an empty space, a foreign space and no standing keep the 404.
+            if not rbac.can(request.user, rbac.Action.MANAGE_EVENTS, makerspace_id):
+                deny_local(request.user, makerspace_id, before=lambda sid: require_module(sid, "events"))
             raise Http404
         statuses = [request.query_params["status"]] if request.query_params.get("status") in QUEUE_STATUSES \
             else list(QUEUE_STATUSES)
@@ -78,4 +84,8 @@ class EventRegistrationQueueView(APIView):
             rows = rows.filter(event_id=int(request.query_params["event"]))
         paginator = _QueuePagination()
         page = paginator.paginate_queryset(rows, request, view=self)
+        # The serializer reads the private registration `name`; the passing authority check is what publishes the
+        # request's read admission (R26-3), so run it for each distinct event on this page, failing closed.
+        for event in {row.event_id: row.event for row in page}.values():
+            event_authority.require(request.user, event, MANAGE_REGISTRATIONS)
         return paginator.get_paginated_response(RegistrationQueueRowSerializer(page, many=True).data)

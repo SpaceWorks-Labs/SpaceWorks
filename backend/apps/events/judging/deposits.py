@@ -20,6 +20,7 @@ from django.utils import timezone
 
 from apps.audit.services import record
 from .boundary import command, mutation
+from .prize_access import recorder_owner
 from .errors import ProgrammeError
 from .serializers import CommandInput, validated
 
@@ -114,9 +115,12 @@ def plan(event):
 def require_settler(actor, event):
     from .feature import require_capability
     from .payouts import may_record
+    from apps.events.services_preflight import fresh_actor
+    live = fresh_actor(actor)
+    if not may_record(live, event.makerspace_id):
+        from apps.admin_api.permissions import deny_local  # 593(1): 403 with standing, after the switch (673)
+        deny_local(live, event.makerspace_id, before=lambda _id: require_capability(event, DEPOSITS))
     require_capability(event, DEPOSITS)
-    if not may_record(actor, event.makerspace_id):
-        raise Http404
 
 
 def summary(event, *, actor):
@@ -132,7 +136,8 @@ def settle(event_id, *, actor, data):
     """Staff approve the batch once, after the event. Only then do refund cases open."""
     from .models_options import HackathonProgrammeOptions
     values = validated(CommandInput, data)
-    with mutation(event_id, actor, owner=True) as (event, _):
+    with mutation(event_id, actor, owner=True, gate=lambda event: recorder_owner(event, actor, deposit=True),
+                  capability_command="judging.deposits.settle", capability_context={'data': data}) as (event, _):
         require_settler(actor, event)
 
         def run():

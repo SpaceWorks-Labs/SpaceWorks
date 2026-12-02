@@ -18,6 +18,7 @@ def ordinary_form(function):
     @wraps(function)
     def wrapped(*args, **kwargs):
         bound = parameters.bind(*args, **kwargs)
+        bound.apply_defaults()
         values = bound.arguments
         # The member-account boundary comes first: a staff or platform account is refused
         # before any form preparation reads the event (account split M5).
@@ -25,6 +26,25 @@ def ordinary_form(function):
             from apps.accounts.account_kind_guards import require_member_account
             require_member_account(values["member"])
         target = values.get("event") or values.get("registration").event
+        from .services_preflight import preflight
+        preflight(function, values, target,
+            False if function.__name__ == "register" else "manage_registrations")
+        from apps.events.services_capabilities import admit_capabilities
+        def revalidate(fresh):
+            preflight(function, values, fresh, False if function.__name__ == "register" else "manage_registrations")
+        admit_capabilities(target, "services_registration_preparation.wrapped", context=values, revalidate=revalidate)
+        from .services_registration_receipts import lookup
+        replay = lookup(function, values, target)
+        if replay is not None:
+            # Repeat the complete locked admission without provisioning keys or
+            # preparing forms. A receipt never bypasses a newly closed fence.
+            from .services_write_boundary import write_boundary
+            member, via = values.get("member"), values.get("via_makerspace")
+            with write_boundary(target, actor=values.get("actor"),
+                    account_ids=(member.pk,) if member else (), tenant_ids=(via.pk,) if via else (),
+                    command="services_registration_preparation.wrapped",
+                    capability_context=values, revalidate=revalidate, prepare_private=False):
+                return lookup(function, values, target)
         schema = target.custom_form
         if not isinstance(schema, dict) or schema.get("schema_version") != 2:
             if values.get("form_payload"):
@@ -58,14 +78,16 @@ def ordinary_form(function):
                 raise ValidationError({"code": "owner_consent_required"})
         subject = AnswerSubject(event_id=target.pk, owner_member_id=member.pk,
             kind=SubjectKind.REGISTRATION, **({"subject_id": existing.pk} if existing else {"creation_operation_id": operation}))
-        from .programme.prepared_forms import prepare
-        prepared = prepare(actor_id=member.pk, subject=subject, schema=schema, payload=payload)
+        from .programme.prepared_forms import owning_admission, prepare
+        with owning_admission(revalidate=revalidate, **values):
+            prepared = prepare(actor_id=member.pk, subject=subject, schema=schema, payload=payload)
         token = _prepared.set(prepared)
         try:
             return function(*args, **kwargs)
         finally:
             _prepared.reset(token)
-    return wrapped
+    from apps.encryption.events_admission import strict_entry
+    return strict_entry(wrapped)
 
 
 def canonical_answers(event, raw):

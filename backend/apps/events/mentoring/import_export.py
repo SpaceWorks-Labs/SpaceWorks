@@ -80,7 +80,12 @@ def export_role_owner(*, actor, row):
     subject = require_owner(actor.pk, subject_for(row))
     # P includes owner-only DOB/frozen-date sources. Organizers use the separate
     # age-only form projection; never route them to this archive adapter.
-    result = required_hook(ports().forms, "export_owner")(subject=subject, actor_id=actor.pk)
+    from apps.events.services_write_boundary import read_boundary
+    from apps.events.contributions.role_workflow import _feature
+    with read_boundary(row.event, actor=actor, command="mentoring.import_export.export_role_owner",
+            context={"subject": subject, "feature": _feature(row.role)},
+            revalidate=lambda fresh: require_owner(actor.pk, subject)):
+        result = required_hook(ports().forms, "export_owner")(subject=subject, actor_id=actor.pk)
     from django.db import transaction
     from apps.audit.services import record
     from apps.tenant_migration.gate_runtime import boundary_tenant_write

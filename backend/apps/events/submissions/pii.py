@@ -14,6 +14,7 @@ from apps.encryption.mappers import ScopedPiiModelMixin
 from apps.encryption.crypto import decrypt_with_key_loader, encrypt, is_envelope, PiiUnavailable
 from apps.encryption.models import MakerspaceEncryptionKey
 from apps.encryption.registry import makerspace_id_for, field_for
+from apps.encryption.events_admission import instance_event_id, require_grant, require_instance, strict_active
 from .errors import SubmissionError
 
 _prepared = ContextVar("event_project_document_keys", default=None)
@@ -22,6 +23,7 @@ _prepared = ContextVar("event_project_document_keys", default=None)
 @contextmanager
 def prepare_documents(event_id):
     """All broker work precedes the source/fence/event transaction."""
+    require_grant(event_id=event_id)
     if not settings.PII_ENCRYPTION_ENABLED:
         yield
         return
@@ -94,12 +96,15 @@ class PrivateDocumentMixin(ScopedPiiModelMixin):
         super().__setattr__(name, value)
 
     def __getattribute__(self, name):
+        if name in (type(self).pii_document_fields | type(self).pii_text_fields):
+            require_instance(self, field_for(self, name))
         if name in (type(self).pii_document_fields | type(self).pii_text_fields) and settings.PII_ENCRYPTION_ENABLED:
             raw = self.__dict__.get(name)
             if is_envelope(raw) and connection.in_atomic_block:
                 tenant_id = makerspace_id_for(self, field_for(self, name))
                 _, keys = _keys(tenant_id, on_demand=type(self).pii_on_demand_keys, write=False)
                 plain = decrypt_with_key_loader(raw, makerspace_id=tenant_id, table=self._meta.db_table,
+                    **({"event_id": instance_event_id(self, field_for(self, name)), "_instance": self} if strict_active() else {}),
                     pk=self.pk, field=name, load_dek=lambda v: keys[v]).decode("utf-8")
                 self.__dict__.setdefault("_pii_plain_values", {})[name] = plain
         value = super().__getattribute__(name)
@@ -139,6 +144,7 @@ class PrivateDocumentMixin(ScopedPiiModelMixin):
                     continue
                 if is_envelope(raw):
                     plain = decrypt_with_key_loader(raw, makerspace_id=tenant_id, table=self._meta.db_table,
+                        **({"event_id": instance_event_id(self, field_for(self, name)), "_instance": self} if strict_active() else {}),
                         pk=self.pk, field=name, load_dek=lambda v: keys[v]).decode("utf-8")
                 else:
                     plain = raw

@@ -4,6 +4,7 @@ from datetime import datetime, time, timedelta, timezone as dt_timezone
 from zoneinfo import ZoneInfo
 from uuid import uuid4
 from django.db import transaction
+from django.db.models import Q
 from apps.events.services_write_boundary import write_boundary
 from django.utils import timezone
 from apps.audit.services import record
@@ -57,7 +58,10 @@ def cancelled_signup_locked(signup):
 def deliver_one(notice_id):
     seed = EventContributorNotice.objects.get(pk=notice_id)
     adapter = ports()
-    with write_boundary(seed.event):
+    feature = "events.volunteering" if seed.signup_id else "events.mentoring"
+    adapter.require_event_feature(event_id=seed.event_id, feature=feature)
+    with write_boundary(seed.event, command="contributions.notifications.deliver_one", capability_context={"feature": feature},
+                        revalidate=lambda fresh: adapter.require_event_feature(event_id=fresh.pk, feature=feature)):
         event = Event.objects.select_for_update().get(pk=seed.event_id)
         event.makerspace = require_module_locked(event.makerspace_id, "events")
         feature = "events.volunteering" if seed.signup_id else "events.mentoring"
@@ -76,15 +80,25 @@ def deliver_one(notice_id):
     try:
         # Provider rechecks user/team/role/shift/window and current capability
         # on each actual delivery. A stale scheduled notice is a successful no-op.
-        adapter.deliver_contribution(notice_id=row.pk,
-            idempotency_key=f"event-contribution:{row.pk}:{row.generation}")
+        # The boundary above ended its admission; the envelope it creates is a mapped events row (583),
+        # so delivery runs under its own short read admission for this event.
+        from apps.events.notice_admission import run_admitted
+        run_admitted(seed.event, lambda: adapter.deliver_contribution(notice_id=row.pk,
+            idempotency_key=f"event-contribution:{row.pk}:{row.generation}"))
     except Exception:
         logger.warning("event_contributor_notice_retry", extra={"notice_id": row.pk, "attempt": row.attempts})
         success = False
     else:
         success = True
-    with write_boundary(seed.event):
-        Event.objects.select_for_update().get(pk=seed.event_id)
+    # Delivery may have returned without recipients after a live switch change.
+    # Keep the committed claim for recovery, before preparing another boundary.
+    adapter.require_event_feature(event_id=seed.event_id, feature=feature)
+    with write_boundary(seed.event, command="contributions.notifications.deliver_one", capability_context={"feature": feature},
+                        revalidate=lambda fresh: adapter.require_event_feature(event_id=fresh.pk, feature=feature)):
+        event = Event.objects.select_for_update().get(pk=seed.event_id)
+        event.makerspace = require_module_locked(event.makerspace_id, "events")
+        require_feature(event.makerspace, feature)
+        adapter.require_event_feature(event_id=event.pk, feature=feature)
         row = EventContributorNotice.objects.select_for_update().get(pk=notice_id)
         if row.claim_uuid != token:
             return False
@@ -99,7 +113,26 @@ def deliver_one(notice_id):
         return success
 
 
+def candidates(rows=None):
+    """Scope eligible tenants and live owners before taking a bounded page."""
+    from apps.accounts.rbac import scope_for_scheduled_work
+    from apps.makerspaces.models import Makerspace
+    from apps.makerspaces.scheduled_scope import live_space_ids
+    rows = EventContributorNotice.objects.all() if rows is None else rows
+    rows = scope_for_scheduled_work(rows)
+    spaces = Makerspace.objects.filter(pk__in=rows.values("makerspace_id"))
+    return rows.filter(
+        Q(signup__isnull=False, makerspace_id__in=live_space_ids(("events", "events.volunteering"), spaces))
+        | Q(booking__isnull=False, makerspace_id__in=live_space_ids(("events", "events.mentoring"), spaces)))
+
+
 def sweep(limit=100):
-    ids = EventContributorNotice.objects.filter(delivered_at__isnull=True, available_at__lte=timezone.now(),
+    ids = candidates().filter(delivered_at__isnull=True, available_at__lte=timezone.now(),
         attempts__lt=15).order_by("available_at", "pk").values_list("pk", flat=True)[:min(limit, 100)]
-    return sum(bool(deliver_one(pk)) for pk in list(ids))
+    delivered = 0
+    for pk in list(ids):
+        try:
+            delivered += bool(deliver_one(pk))
+        except Exception:
+            logger.exception("event_contributor_notice_sweep_failed", extra={"notice_id": pk})
+    return delivered

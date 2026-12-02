@@ -12,6 +12,7 @@ from apps.encryption.services import get_dek, unwrap_dek
 from .errors import pii_unavailable
 from .models import EventAnswerDerivation
 from apps.transaction_guards import in_domain_transaction
+from apps.encryption.events_admission import require_grant, strict_active
 
 
 def require_preparation_boundary():
@@ -21,6 +22,7 @@ def require_preparation_boundary():
 
 def prepared_key(makerspace_id):
     """Use an already provisioned host key; never lazily switch on tenant PII."""
+    require_grant(tenant_id=makerspace_id)
     require_preparation_boundary()
     try:
         if not settings.PII_ENCRYPTION_ENABLED:
@@ -55,11 +57,14 @@ def encrypt_source(plaintext, *, pk, makerspace_id, version, dek, field="source_
 def decrypt_source(row, *, envelope=None, field="source_dob_envelope"):
     # Projection/export callers must run after transaction locks are released:
     # a cache miss can reach KMS even for an existing key.
+    if strict_active():
+        require_grant(event_id=row.event_id)
     require_preparation_boundary()
     try:
         return decrypt_with_key_loader(
             envelope or row.source_dob_envelope,
             makerspace_id=row.event.makerspace_id, table=row._meta.db_table, pk=row.pk,
+            **({"event_id": row.event_id} if strict_active() else {}),
             field=field, load_dek=lambda version: get_dek(row.event.makerspace_id, version),
         ).decode("utf-8")
     except (PiiUnavailable, UnicodeDecodeError) as exc:

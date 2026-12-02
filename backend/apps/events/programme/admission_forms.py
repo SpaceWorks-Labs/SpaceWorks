@@ -17,8 +17,16 @@ class AdmissionForms:
 
     def prepare(self, *, event, config, actor, subject, payload, draft):
         from apps.events.hackathons.admission_models import HackathonApplication
-        previous = HackathonApplication.objects.filter(pk=subject.subject_id, event=event,
-            member=actor).values_list("answers_snapshot", flat=True).first() if subject.subject_id else None
+
+        def previous():
+            # R26 finding 5: values_list() returned the stored envelope, so an encrypted
+            # application handed ciphertext to json.loads. Read the owner-scoped model's
+            # mapped attribute instead; the engine calls this only inside its complete
+            # fresh owning admission, before any domain lock.
+            if not subject.subject_id:
+                return None
+            row = HackathonApplication.objects.filter(pk=subject.subject_id, event=event, member=actor).first()
+            return row.answers_snapshot if row is not None else None
         prepared = engine.prepare(actor_id=actor.pk, subject=subject, schema=config.application_form,
             payload=payload, submit=not draft, previous_answers=previous)
         trusted = validate_registration_form(payload, schema=config.application_form,

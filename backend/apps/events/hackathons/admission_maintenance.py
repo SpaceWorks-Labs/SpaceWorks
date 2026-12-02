@@ -80,7 +80,7 @@ def promote_waiters(*, event_id, actor, data):
     from .admission_decisions import release_decision_locked
     from .review_models import ApplicationDecision, ApplicationDecisionBatch
     from .admission_errors import check_version
-    with command(event_id=event_id, actor=actor, data=data, action="waitlist.promote", permission="review_applications") as ctx:
+    with command(event_id=event_id, actor=actor, data=data, action="waitlist.promote", permission="review_applications", capability_command="hackathons.admission_maintenance.promote_waiters") as ctx:
         if ctx.reference:
             return get_object_or_404(ApplicationDecisionBatch, pk=ctx.reference["id"], event=ctx.event)
         check_version(ctx.config, data["expected_version"])

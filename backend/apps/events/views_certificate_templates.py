@@ -47,8 +47,11 @@ class EventCertificateTemplateView(APIView):
 
     @extend_schema(tags=["Admin events"], responses={200: CertificateTemplateRevisionSerializer, **ERRORS},
                    parameters=[OpenApiParameter("kind", str, enum=list(KIND_CHOICES[1:]), required=False,
-                                                description="Read this certificate kind's design; it falls back to the event default.")],
-                   description="Current immutable revision or default layout. Requires live edit_details and events.certificate_designer.")
+                                                description="Read this certificate kind's design; it falls back to the event default."),
+                               OpenApiParameter("revision", int, required=False,
+                                                description="Read one earlier revision of this kind (version history); 404 if it is not one.")],
+                   description="Current immutable revision or default layout, with the last 20 revision ids for version history. "
+                               "Requires live edit_details and events.certificate_designer.")
     def get(self, request, pk):
         from rest_framework.exceptions import ValidationError
         event = _event(request, pk)
@@ -58,6 +61,12 @@ class EventCertificateTemplateView(APIView):
         revisions = event.certificate_template_revisions
         own = revisions.filter(certificate_kind=kind).first() if kind else None
         revision = own or revisions.filter(certificate_kind="").first()
+        if request.query_params.get("revision"):
+            try:
+                wanted = int(request.query_params["revision"])
+            except ValueError:
+                raise ValidationError({"revision": gettext("Use a revision number.")}) from None
+            revision = get_object_or_404(revisions.filter(certificate_kind=(kind if own else "")), pk=wanted)
         data = (CertificateTemplateRevisionSerializer(revision).data if revision else
                 {"id": None, "parameters": DEFAULT_CERTIFICATE_TEMPLATE,
                  "artwork_id": None, "created_at": None})
@@ -67,6 +76,8 @@ class EventCertificateTemplateView(APIView):
         data["certificate_kind"] = kind
         data["uses_default"] = bool(kind) and own is None
         data["own_designs"] = sorted(set(revisions.exclude(certificate_kind="").values_list("certificate_kind", flat=True)))
+        data["revisions"] = [{"id": row.pk, "created_at": row.created_at}
+                             for row in revisions.filter(certificate_kind=(kind if own else "")).only("id", "created_at")[:20]]
         return _private(Response(data))
 
     @extend_schema(tags=["Admin events"], request=CertificateTemplateWriteSerializer,
@@ -94,13 +105,23 @@ class EventCertificatePreviewView(APIView):
     throttle_classes = [CredentialRenderThrottle]
 
     @extend_schema(tags=["Admin events"], request=CertificatePreviewSerializer,
-                   responses={(200, "application/pdf"): PDF, **ERRORS},
-                   description="Preview with a sample recipient (the staff-typed sample name is never stored); same geometry, artwork and overflow rules as issuance. Kind labels and signatures use samples.")
+                   responses={(200, "application/pdf"): PDF, (200, "image/png"): PDF, **ERRORS},
+                   description="Preview with a sample recipient (the staff-typed sample name is never stored) or a planned "
+                               "recipient; same geometry, artwork and overflow rules as issuance. Kind labels and signatures use "
+                               "samples. `format=png` or a bleed/crop-marks request answers the print-ready export of the "
+                               "same page (bleed 0-5 mm, crop marks PDF only), proof-marked like every preview.")
     def post(self, request, pk):
         event = _event(request, pk)
         serializer = CertificatePreviewSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        context = preview_context(event, actor=request.user, **serializer.validated_data)
+        data = dict(serializer.validated_data)
+        options = {key: data.pop(key) for key in ("format", "bleed_mm", "crop_marks")}
+        context = preview_context(event, actor=request.user, **data)
+        if options["format"] == "png" or options["bleed_mm"] or options["crop_marks"]:
+            from .certificates.print_output import render_print
+            content, content_type = render_print(context, png=options["format"] == "png", bleed_mm=options["bleed_mm"],
+                                                 crop_marks=options["crop_marks"] and options["format"] == "pdf")
+            return _private(HttpResponse(content, content_type=content_type))
         return _private(HttpResponse(render_certificate_pdf(context), content_type="application/pdf"))
 
 

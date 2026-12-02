@@ -197,7 +197,33 @@ def _prepared(request, pk):
     Only for an event the caller may see; anything else 404s here, before any preparation.
     """
     from .credentials.preparation import prepare_event_credentials
-    return prepare_event_credentials([_manageable_event(request.user, pk, VIEW).pk])
+    event = _manageable_event(request.user, pk, VIEW)
+    serializer = EventWriteSerializer(event, data=request.data, partial=True)
+    serializer.is_valid(raise_exception=True)
+    values = dict(serializer.validated_data)
+    inherit_fields = values.pop("inherit_fields", ())
+    from .services_preflight import preflight
+    preflight(services.update_event, {"actor": request.user, "changes": values,
+        "inherit_fields": inherit_fields}, event)
+    from .online_delivery import refuse_when_off
+    if "delivery_mode" in values or "join_url" in values:
+        refuse_when_off(event, values.get("delivery_mode"), values.get("join_url"))
+    from apps.events.services_capabilities import admit_capabilities
+    # The admission is only a gate: its grant must not outlive it, or the save's own
+    # reads would run under the preflight grant instead of the request's.
+    from apps.encryption.events_admission import grant_scope
+    with grant_scope():
+        admit_capabilities(event, "views_admin_event_detail._prepared", revalidate=lambda fresh: preflight(services.update_event, {"actor": request.user, "changes": values, "inherit_fields": inherit_fields}, fresh))
+    from contextlib import contextmanager
+    from .runtime_admission import standing_read
+
+    @contextmanager
+    def prepared():
+        # The credential preparation is an events-owned engine: it must itself run admitted,
+        # with the same standing the preview's own authority check just proved.
+        with standing_read(request.user, event, VIEW), prepare_event_credentials([event.pk]):
+            yield
+    return prepared()
 
 
 class _EventActionView(APIView):

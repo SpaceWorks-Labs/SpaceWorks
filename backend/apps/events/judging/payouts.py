@@ -13,6 +13,7 @@ from rest_framework.exceptions import ValidationError
 from apps.accounts import rbac
 from apps.audit.services import record
 from .boundary import command, mutation
+from .prize_access import recorder_owner
 from .errors import ProgrammeError
 from .models_payouts import HackathonPrizePayout
 from .models_results import EventAward, ResultPublicationState
@@ -30,9 +31,12 @@ def may_record(actor, makerspace_id):
 
 def require_recorder(actor, event):
     from .feature import PRIZE_PAYOUTS, require_capability
+    from apps.events.services_preflight import fresh_actor
+    live = fresh_actor(actor)
+    if not may_record(live, event.makerspace_id):
+        from apps.admin_api.permissions import deny_local  # 593(1): standing without money authority is 403, no standing 404
+        deny_local(live, event.makerspace_id, before=lambda _id: require_capability(event, PRIZE_PAYOUTS))
     require_capability(event, PRIZE_PAYOUTS)
-    if not may_record(actor, event.makerspace_id):
-        raise Http404  # Never disclose an event to someone who may not record its money.
 
 
 def _published_award(event, award_id):
@@ -49,10 +53,15 @@ def _published_award(event, award_id):
 def record_payout(event_id, *, actor, data):
     values = validated(PayoutInput, data)
     from .prize_access import read_key
-    from .prize_claims import runtime_event
-    # owner=True: the authority here is RECORD_PAYMENT or MANAGE_EVENTS in the space (C-38), checked next.
-    # read_key: best effort, so a paid winner's routing details can be cleared (G4).
-    with read_key(runtime_event(event_id).makerspace_id), mutation(event_id, actor, owner=True) as (event, _):
+    from .prize_access import event_for_money
+    event = event_for_money(actor, event_id)
+    recorder_owner(event, actor, award_id=values["award_id"])
+    from apps.events.services_capabilities import admit_capabilities
+    admit_capabilities(event, "judging.payouts.record_payout",
+        revalidate=lambda event: recorder_owner(event, actor, award_id=values["award_id"]), context={"data": data})
+    with read_key(event.makerspace_id), mutation(event_id, actor, owner=True,
+            gate=lambda event: recorder_owner(event, actor, award_id=values["award_id"]),
+            capability_command="judging.payouts.record_payout", capability_context={'data': data}) as (event, _):
         require_recorder(actor, event)
 
         def run():
@@ -135,7 +144,8 @@ def _attempt(award):
 
 def reverse_payout(event_id, payout_id, *, actor, data):
     values = validated(PayoutReverseInput, data)
-    with mutation(event_id, actor, owner=True) as (event, _):
+    with mutation(event_id, actor, owner=True, gate=lambda event: recorder_owner(event, actor, payout_id=payout_id),
+                  capability_command="judging.payouts.reverse_payout", capability_context={'data': data}) as (event, _):
         require_recorder(actor, event)
 
         def run():
@@ -170,11 +180,26 @@ def listing(event_id, *, actor):
     from apps.events import event_authority
     from apps.events.models import Event
     event = Event.objects.select_related("makerspace").filter(pk=event_id).first()
-    if event is None or not (event_authority.can(actor, event, "manage_hackathon") or may_record(actor, event.makerspace_id)):
+    if event is None:
         raise Http404
-    runtime().require_programme(event)
     from .feature import PRIZE_PAYOUTS, require_capability
+    if not (event_authority.can(actor, event, "manage_hackathon") or may_record(actor, event.makerspace_id)):
+        # 593: staff standing without the authority is 403, no standing stays 404; the programme/capability
+        # gate still answers first for an actor with standing (448).
+        from apps.admin_api.permissions import deny_local
+        deny_local(actor, event.makerspace_id, before=lambda _space: (
+            runtime().require_programme(event), require_capability(event, PRIZE_PAYOUTS)))
+    runtime().require_programme(event)
     require_capability(event, PRIZE_PAYOUTS)
+
+    def standing(fresh):
+        from apps.events.services_preflight import fresh_actor
+        live = fresh_actor(actor)
+        if not (event_authority.can(live, fresh, "manage_hackathon") or may_record(live, fresh.makerspace_id)):
+            raise Http404
+        require_capability(fresh, PRIZE_PAYOUTS)
+    from .prize_access import admit_finance_read
+    admit_finance_read(event, actor, standing)
     rows = HackathonPrizePayout.objects.filter(event=event).select_related(
         "award", "peoples_choice_standing__result").order_by("-pk")
     return [projection(row, recorder=may_record(actor, event.makerspace_id)) for row in rows], payable_awards(event)

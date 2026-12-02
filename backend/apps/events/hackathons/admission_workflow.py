@@ -26,6 +26,7 @@ def save_application(*, event, actor, payload, submit=False):
         fail("inline_forms_submit_only", gettext("Answer event forms when submitting."), status=400)
     from .admission_transactions import member_event
     event, config = member_event(actor, event.pk, event.makerspace_id)
+    inline_forms.require_preparation_gates(event, inline)
     existing = HackathonApplication.objects.filter(event=event, member=actor).first()
     repair_fields = {"operation_id", "expected_version", "host_waiver_id", "host_waiver_version", "host_waiver_accepted"}
     if submit and existing and existing.state != "draft" and set(payload) <= repair_fields:
@@ -38,16 +39,27 @@ def save_application(*, event, actor, payload, submit=False):
     has_receipt = apps.get_model("events", "EventCommandReceipt").objects.filter(
         event=event, actor=actor, operation_uuid=data["operation_id"]).exists()
     editable = existing is None or existing.state in ("draft", "submitted", "rejected", "declined", "expired", "withdrawn")
-    prepared = None if has_receipt or not editable else ports().forms.prepare(event=event, config=config, actor=actor,
-                                     subject=subject, payload=data, draft=not submit and (existing is None or existing.state != "submitted"))
+    from apps.events.services_capabilities import admit_capabilities
+    def revalidate(fresh):
+        from apps.events.services_preflight import fresh_actor
+        member_event(fresh_actor(actor), fresh.pk, fresh.makerspace_id)
+        inline_forms.require_preparation_gates(fresh, inline)
+    context = {"inline_forms": inline}
+    admit_capabilities(event, "hackathons.admission_workflow.save_application", revalidate=revalidate, context=context)
+    from apps.events.programme.prepared_forms import owning_admission
+    with owning_admission(revalidate=revalidate, **context):
+        prepared = None if has_receipt or not editable else ports().forms.prepare(event=event, config=config, actor=actor,
+                                         subject=subject, payload=data, draft=not submit and (existing is None or existing.state != "submitted"))
     if prepared is not None and prepared.subject != subject:
         raise RuntimeError("Prepared answers have the wrong owner/subject.")
     # The outer digest covers the complete inline payload; preparation follows the replay check.
-    prepared_inline = inline_forms.prepare(event=event, actor=actor, operation_id=data["operation_id"],
-        inline=inline, base_forms=inline_forms.base_save_forms(prepared.derivations)) if prepared is not None else inline_forms.EMPTY
+    with owning_admission(revalidate=revalidate, **context):
+        prepared_inline = inline_forms.prepare(event=event, actor=actor, operation_id=data["operation_id"],
+            inline=inline, base_forms=inline_forms.base_save_forms(prepared.derivations)) if prepared is not None else inline_forms.EMPTY
     with command(event_id=event.pk, actor=actor, data=data, owner=True,
                  action="application.submit" if submit else "application.edit",
-                 normalized_body={**prepared.normalized_input, **inline} if prepared is not None else None) as ctx:
+                 gate=revalidate, capability_context=context,
+                 normalized_body={**prepared.normalized_input, **inline} if prepared is not None else None, capability_command="hackathons.admission_workflow.save_application") as ctx:
         actor = ctx.actor
         if ctx.reference:
             return get_object_or_404(HackathonApplication, pk=ctx.reference["id"], event=ctx.event, member=actor), ctx.reference["status"]

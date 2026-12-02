@@ -104,6 +104,8 @@ def projection(event, registration, tags, *, crew=None, form=None):
     if "email" in tags:
         values["email"] = registration.email or ""
     values.update(answer_values(event, registration, tags, form))
+    from .badge_live_fields import live_values  # EVENT-DESIGNS: date, time, venue, ticket type, seat, zone (only if printed)
+    values.update(live_values(event, registration, tags))
     return values
 
 

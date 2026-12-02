@@ -61,7 +61,7 @@ class EventBroadcastListSerializer(serializers.Serializer):
 
 
 class BulkInviteInputSerializer(serializers.Serializer):
-    emails = serializers.ListField(child=serializers.EmailField(), min_length=1, max_length=200)
+    emails = serializers.ListField(child=serializers.EmailField(max_length=254), min_length=1, max_length=200)
     expires_at = serializers.DateTimeField(required=False, allow_null=True)
     send_email = serializers.BooleanField(default=True)
 

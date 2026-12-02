@@ -50,7 +50,10 @@ class EventBroadcastListView(APIView):
             # One private draft per author and event: starting again reopens it instead of piling up copies.
             from django.db import IntegrityError
             from .programme.broadcast_draft import own_draft
-            existing = own_draft(event, request.user)
+            # A same-key replay answers the recorded outcome (201), not the reopen-draft 200.
+            from .programme.commands import receipt_model
+            recorded = receipt_model().objects.filter(event=event, actor=request.user, operation_uuid=operation_id).exists()
+            existing = None if recorded else own_draft(event, request.user)
             if existing is not None:
                 return Response(EventBroadcastSerializer(existing).data, status=200)
             try:

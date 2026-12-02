@@ -7,7 +7,7 @@ from apps.accounts import rbac
 from apps.events import event_authority
 from apps.events.models import Event
 from apps.payments.event_payouts.errors import require
-from .http import PrivateView, body, paginated, staff_event
+from .http import PrivateView, authorized_body, paginated, staff_event
 from . import serializers as s
 from . import serializers_results as result
 from .definition_models import EventStageForm
@@ -29,7 +29,7 @@ class StageDefinitionListView(PrivateView):
                    responses={201: result.StageDefinitionResult, **s.ERRORS})
     def post(self, request, pk):
         return Response(stage_workflow.configure(event_id=pk, actor=request.user,
-            data=body(request, s.StageConfigurationCommand)), status=201)
+            data=authorized_body(request, pk, "edit_details", s.StageConfigurationCommand)), status=201)
 
 
 class StageDefinitionDetailView(PrivateView):
@@ -44,7 +44,7 @@ class StageDefinitionDetailView(PrivateView):
                    responses={200: result.StageDefinitionResult, **s.ERRORS})
     def patch(self, request, pk, stage_form_id):
         return Response(stage_workflow.configure(event_id=pk, actor=request.user, stage_form_id=stage_form_id,
-            data=body(request, s.StageConfigurationCommand)))
+            data=authorized_body(request, pk, "edit_details", s.StageConfigurationCommand)))
 
 
 class StageTransitionView(PrivateView):
@@ -54,7 +54,7 @@ class StageTransitionView(PrivateView):
                    responses={200: result.StageDefinitionResult, **s.ERRORS})
     def post(self, request, pk, stage_form_id):
         return Response(stage_workflow.transition(event_id=pk, actor=request.user, stage_form_id=stage_form_id,
-            data=body(request, s.StageCommand), publish=self.publish))
+            data=authorized_body(request, pk, "edit_details", s.StageCommand), publish=self.publish))
 
 
 class StageAssignmentListView(PrivateView):
@@ -77,7 +77,7 @@ class StageActivateView(PrivateView):
     @extend_schema(tags=["Event stage forms"], parameters=KEY, request=s.StageActivationCommand,
                    responses={200: result.StageActivationPreview, 202: result.StageActivationResult, **s.ERRORS})
     def post(self, request, pk, stage_form_id):
-        data = body(request, s.StageActivationCommand)
+        data = authorized_body(request, pk, "edit_details", s.StageActivationCommand)
         return Response(stage_workflow.request_activation(event_id=pk, actor=request.user,
             stage_form_id=stage_form_id, data=data), status=200 if data["preview"] else 202)
 
@@ -90,14 +90,15 @@ class StageAssignmentCommandView(PrivateView):
                    responses={200: result.StageMutationResult, **s.ERRORS})
     def post(self, request, pk, assignment_id):
         return Response(assignment_workflow.manage(event_id=pk, actor=request.user, assignment_id=assignment_id,
-            data=body(request, self.serializer_class), action=self.action))
+            data=authorized_body(request, pk, "manage_registrations", self.serializer_class), action=self.action))
 
 
 class StageShortlistView(PrivateView):
     @extend_schema(tags=["Event stage forms"], parameters=KEY, request=s.ShortlistCommand,
                    responses={200: result.StageShortlistResult, **s.ERRORS})
     def post(self, request, pk):
-        return Response(milestone_workflow.shortlist(event_id=pk, actor=request.user, data=body(request, s.ShortlistCommand)))
+        data = authorized_body(request, pk, milestone_workflow.shortlist_permission(pk), s.ShortlistCommand)
+        return Response(milestone_workflow.shortlist(event_id=pk, actor=request.user, data=data))
 
 
 class StageReassignView(StageAssignmentCommandView):

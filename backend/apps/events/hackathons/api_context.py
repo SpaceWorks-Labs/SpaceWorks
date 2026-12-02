@@ -89,7 +89,16 @@ def context_for_token(*, public_token, actor, request=None):
 
 
 def owner_application(*, event, config, actor, request=None):
+    """R26-3: the owner's projection reads private answers inside its own fresh read
+    admission, bound to the owner as its subject (R26-2) - never the request's grant."""
+    from apps.events.answer_derivations.subjects import binding_for
+    from apps.events.contracts.subjects import SubjectKind
+    from apps.events.services_write_boundary import read_boundary
+    from .admission_transactions import member_event
     application = HackathonApplication.objects.filter(event=event, member=actor).first()
-    return project_owner(application, event=event, actor=actor,
-                         form=form_descriptor(event, config.application_form),
-                         coc={"revision": config.coc_revision, "body": get_object_or_404(HackathonCocRevision, event=event, revision=config.coc_revision).body}, request=request)
+    context = {"subject": binding_for(application, SubjectKind.APPLICATION)} if application else None
+    with read_boundary(event, actor=actor, command="hackathons.api_context.owner_application", context=context,
+                       revalidate=lambda fresh: member_event(actor, fresh.pk, fresh.makerspace_id)):
+        return project_owner(application, event=event, actor=actor,
+                             form=form_descriptor(event, config.application_form),
+                             coc={"revision": config.coc_revision, "body": get_object_or_404(HackathonCocRevision, event=event, revision=config.coc_revision).body}, request=request)

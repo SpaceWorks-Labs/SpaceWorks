@@ -2,7 +2,7 @@
 from django.core.exceptions import ValidationError
 from django.db import DatabaseError, IntegrityError
 from rest_framework.exceptions import APIException, NotFound
-
+from django.utils.translation import gettext
 from apps.accounts.loan_context_identity import borrower_aliases
 from apps.audit.services import record
 from apps.core.db import sqlstate
@@ -19,7 +19,7 @@ class DecisionConflict(APIException):
     default_code = "decision_conflict"
 
     def __init__(self, code):
-        super().__init__({"detail": "Booking decision cannot be applied.", "code": code})
+        super().__init__({"detail": gettext("Booking decision cannot be applied."), "code": code})
 
 
 class _Rediscover(Exception):
@@ -112,7 +112,9 @@ def _create_once(actor, maker, event_id, *, booking_id, operation_id, expected_g
             raise NotFound()
         authorized_booking(actor, maker, observed["booking_id"])
     additional = (observed["event_id"],) if observed else ()
-    with write_boundary(event, actor=actor, nowait_makerspaces=True, additional_event_ids=additional):
+    with write_boundary(event, actor=actor, nowait_makerspaces=True, additional_event_ids=additional,
+            command="booking_decision_service._create_once", revalidate=lambda fresh: (
+                authorized_event(actor, fresh.makerspace, fresh.pk), authorized_booking(actor, fresh.makerspace, booking_id))):
         from apps.accounts.claim_sessions import carry_claim_context
         from apps.accounts.models import User
         from apps.bookings.models import BookableSpace, Booking

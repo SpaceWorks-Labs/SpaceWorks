@@ -13,7 +13,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.events.models import Event
 from apps.events.views_invites import ERRORS
 from apps.makerspaces.guards import require_feature, require_module
@@ -66,9 +66,13 @@ class SpaceEventInsightsView(APIView):
         except ValueError:
             raise Http404 from None
         space = get_object_or_404(Makerspace, pk=space_id)
-        # Cross-tenant callers get 404, not 403: the space's existence is not theirs to learn.
+        # No standing in the space keeps the 404 (its existence is not theirs to learn); local staff without
+        # manage_events get 403 after the switches (593(1), 733).
         if not rbac.can(request.user, rbac.Action.MANAGE_EVENTS, space.pk):
-            raise Http404
+            def switches(_pk):
+                require_module(space, "events")
+                require_feature(space, FEATURE)
+            deny_local(request.user, space.pk, before=switches)
         require_module(space, "events")
         require_feature(space, FEATURE)
         return _respond(Event.objects.filter(makerspace=space))

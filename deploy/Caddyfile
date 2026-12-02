@@ -1,6 +1,7 @@
 {
     email "{$TLS_EMAIL}"
     skip_install_trust
+    import /etc/caddy/edge-trust/*.caddy
 }
 import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
 import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
@@ -24,6 +25,15 @@ import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
     }
 
     import /etc/caddy/control-plane-{$CONTROL_PLANE_PROXY:false}.caddy
+
+    @member_profile_crawler {
+        path_regexp member_profile_card (?i)^/@([a-z0-9](?:[a-z0-9._-]{1,28}[a-z0-9]))/?$
+        header_regexp User-Agent (?i)(facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot)
+    }
+    handle @member_profile_crawler {
+        rewrite * /share/profiles/{re.member_profile_card.1}/
+        reverse_proxy backend:8000
+    }
 
     @profile_crawler {
         path_regexp profile_card (?i)^/([a-z0-9](?:[a-z0-9._-]{1,28}[a-z0-9]))/?$

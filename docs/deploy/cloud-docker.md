@@ -34,6 +34,6 @@ Such a source-built image cannot run managed mode; managed deployments use the p
 Both install versioned clients 16/17 and ffprobe. Runtime/arm64/static checks must
 pass before publication; source metadata alone is not evidence. Client-major build arguments stay explicit.
 
-## New in 0.12.0
+## New in 1.0.0
 
-See [the 0.12.0 settings](cloud-environment.md#new-settings-in-0120) and [choose your hosting](../choose-your-hosting.md). `docker-compose.managed.yml` now passes the earlier settings block and the 0.12.0 settings (Turnstile, login IP block, breach check, passkey name, VAPID, messaging webhook base URL, native app minimums, card fonts) through to every role, each at its settings default. `docker-compose.managed-brokerless.yml` and `docker-compose.free.yml` read the protected runtime env file whole, so any key you put there reaches the backend.
+See [the 1.0.0 settings](cloud-environment.md#new-settings-in-0120) and [choose your hosting](../choose-your-hosting.md). `docker-compose.managed.yml` now passes the earlier settings block and the 1.0.0 settings (Turnstile, login IP block, breach check, passkey name, VAPID, messaging webhook base URL, native app minimums, card fonts) through to every role, each at its settings default. `docker-compose.managed-brokerless.yml` and `docker-compose.free.yml` read the protected runtime env file whole, so any key you put there reaches the backend.

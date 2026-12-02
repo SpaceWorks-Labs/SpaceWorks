@@ -52,7 +52,7 @@ flowchart TD
 | Website | Included, or API-only | API-only | Is the website | Optional: add the website image, or API-only | Static host | Optional, or API-only |
 | Cost and care | One server you patch | One server you patch, plus a static host | A static host | Several paid services | Free tiers with hard caps and cold starts | Several services you choose |
 | Hosting other makerspaces (optional) | Yes: subdomain edge, on-demand certificates (`docker/compose.saas.yml`) | Yes, the same way | No | Where wildcard hostnames can be routed | No | Where wildcard hostnames can be routed |
-| Checked for 0.12.0 | Config checked; boot steps in the release report | Config checked | Config checked | Config checked (no real accounts) | Config checked | Config checked |
+| Checked for 1.0.0 | Config checked; boot steps in the release report | Config checked | Config checked | Config checked (no real accounts) | Config checked | Config checked |
 
 "Config checked" means `docker compose config`, `helm lint`/`helm template`, the blueprint and redirect files and the
 environment lists were validated against the settings the backend reads, without a real provider account.
@@ -66,7 +66,7 @@ people will use; plain HTTP is limited to `localhost` for a trial on your own ma
 
 Everything works without any outside service: inventory, loans, bookings, events, machines, cards, the
 member app, backups. Optional features call out only when you switch them on (mail, SMS/WhatsApp, payments,
-Turnstile). Two 0.12.0 defaults do make outbound calls: the breached-password check (HIBP range API,
+Turnstile). Two 1.0.0 defaults do make outbound calls: the breached-password check (HIBP range API,
 2 second timeout, fails open) and card font downloads (Google Fonts). On an offline server set
 `PASSWORD_BREACH_CHECK_ENABLED=False` and `CARD_FONT_DOWNLOADS_ENABLED=False`.
 
@@ -150,14 +150,14 @@ nothing about them is visible or enforced while they are off. Never turn them on
 files `docker-compose.managed*.yml` and `render.managed.yaml` are for installs that host other makerspaces or run on
 cloud services; they keep those names.
 
-## 0.12.0 settings in every shape
+## 1.0.0 settings in every shape
 
-Each 0.12.0 setting (Turnstile, login IP blocking, breached-password check, passkey name, browser alerts,
+Each 1.0.0 setting (Turnstile, login IP blocking, breached-password check, passkey name, browser alerts,
 messaging webhook base URL, native app minimums, card fonts and the photo model) has a safe default: leaving it
 unset behaves exactly as before. The full VPS, cloud compose files pass them through explicitly; the
 free and brokerless compose files, `render.yaml` and the Fly, Railway, Koyeb, DigitalOcean and Cloud Run recipes
 rely on the backend defaults, so set a key there only when you want to change it. They are listed in
 [the environment reference](environment-reference.md) and, for the cloud recipes, in
-[the 0.12.0 settings](deploy/cloud-environment.md#new-settings-in-0120). Turnstile needs its site key on
+[the 1.0.0 settings](deploy/cloud-environment.md#new-settings-in-0120). Turnstile needs its site key on
 the website too: the bundled nginx derives its CSP from `TURNSTILE_SITE_KEY`; a static host needs
 `https://challenges.cloudflare.com` added to its CSP by hand.

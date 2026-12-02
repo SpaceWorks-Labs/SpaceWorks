@@ -143,7 +143,7 @@ def test_quick_setup_stays_all_local_and_asks_no_outside_question(tmp_path):
 
 def test_the_owners_hybrid_example_writes_every_outside_setting_privately(tmp_path):
     # model, website, HTTPS (own proxy), domain | R2 | gate=yes | Supabase session pooler + direct URL |
-    # Upstash | SMTP (Resend) | control panel (no), org, space, MFA, providers
+    # Upstash | SMTP (Resend) | sign-in (SpaceWorks accounts only) | control panel (no), org, space, MFA, providers
     answers = ["", "", "3", "api.example.org",
                "2", "https://acc.r2.cloudflarestorage.com", "", "auto", "sw-private", "sw-public", "AKIA", "r2-secret",
                "https://img.example.org", "limited",
@@ -151,6 +151,7 @@ def test_the_owners_hybrid_example_writes_every_outside_setting_privately(tmp_pa
                "2", SUPABASE_SESSION, SUPABASE_DIRECT,
                "2", "rediss://default:tok@x.upstash.io:6379",
                "2", "smtp.resend.com", "587", "resend", "re_key", "Y", "noreply@example.org", "N",
+               "",
                "", "Test Organization", "My Lab", "", ""] + question_tail()
     result = questionnaire(tmp_path, answers, write=True)
     assert result.returncode == 0, result.stderr
@@ -173,7 +174,7 @@ def test_the_owners_hybrid_example_writes_every_outside_setting_privately(tmp_pa
 
 def test_a_transaction_pooler_is_refused_at_the_prompt_and_asked_again(tmp_path):
     answers = ["", "", "3", "api.example.org", "", "y", "2", SUPABASE_TRANSACTION, SUPABASE_DIRECT,
-               "1", "1", "", "Test Organization", "My Lab", "", ""] + question_tail()
+               "1", "1", "1", "", "Test Organization", "My Lab", "", ""] + question_tail()
     result = questionnaire(tmp_path, answers, write=True)
     assert result.returncode == 0, result.stderr
     assert "transaction-pooler address" in result.stdout

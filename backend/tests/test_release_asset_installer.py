@@ -18,7 +18,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 STANDALONE = ROOT / "scripts/installer/standalone-install.sh"
-VERSION = "0.12.0-main.7.abcdef012345"
+VERSION = "1.0.0-main.7.abcdef012345"
 COMMIT = "abcdef012345" + "0" * 28
 REPO = "SpaceWorks-Labs/SpaceWorks"
 SH = shutil.which("sh")

@@ -7,7 +7,7 @@ summary: Add any machine type from a template, choose what it uses up and in whi
 
 # Set up machine types and their consumables
 
-A 3D printer, a laser cutter and a PCB mill do not use the same things, or count them the same way. From 0.12.0
+A 3D printer, a laser cutter and a PCB mill do not use the same things, or count them the same way. From 1.0.0
 each machine type has a **consumable profile** in your space: the list of what a job on that type uses up, in that
 type's own units. **Add a machine type** is one step-by-step setup for any machine, prefilled from a template.
 

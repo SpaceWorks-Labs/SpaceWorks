@@ -24,6 +24,6 @@ into a new non-routable deployment and attach DB/object/decryption evidence. Ord
 Signup, provider schema/CLI validation and live acceptance remain required; this guide claims no price or SLA.
 [Provider reference](https://docs.cloud.google.com/run/docs/deploying) reviewed 2026-10-18; recheck before provisioning.
 
-## New in 0.12.0
+## New in 1.0.0
 
-See [the 0.12.0 settings](cloud-environment.md#new-settings-in-0120) and [choose your hosting](../choose-your-hosting.md). The rendered service YAML now carries every non-secret 0.12.0 setting at its default; mount `TURNSTILE_SECRET_KEY` and `WEB_PUSH_VAPID_PRIVATE_KEY` from Secret Manager only when you turn those features on. Brokerless Cloud Run uses the external scheduler, which runs every beat entry from the catalogue.
+See [the 1.0.0 settings](cloud-environment.md#new-settings-in-0120) and [choose your hosting](../choose-your-hosting.md). The rendered service YAML now carries every non-secret 1.0.0 setting at its default; mount `TURNSTILE_SECRET_KEY` and `WEB_PUSH_VAPID_PRIVATE_KEY` from Secret Manager only when you turn those features on. Brokerless Cloud Run uses the external scheduler, which runs every beat entry from the catalogue.

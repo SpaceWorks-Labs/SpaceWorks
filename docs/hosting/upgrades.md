@@ -30,7 +30,7 @@ Run it by hand as the install owner, from the install directory:
 
 ```bash
 bash scripts/update.sh --force
-bash scripts/update.sh --force --version 0.12.0-main.<run>.<sha>   # an exact published release
+bash scripts/update.sh --force --version 1.0.0-main.<run>.<sha>   # an exact published release
 ```
 
 It locks, backs up PostgreSQL to `backups/`, pulls pinned images, runs the start-up checks and migrations,
@@ -65,13 +65,13 @@ effectively has root on the server: require approval for all external contributo
 
 Migrations run as part of the update, before the app is reopened. Some changes are marked irreversible by the
 release notes (account and role conversions), so verify a backup first. The upgrade notes for each release are
-kept in the repository, for example [Upgrade to 0.12.0](../upgrade-to-0.12.0.md). There is no published 0.10
-or 0.11 release: 0.12.0 includes everything prepared for the 0.11.0 candidate.
+kept in the repository, for example [Upgrade to 1.0.0](../upgrade-to-1.0.0.md). There is no published 0.10
+or 0.11 release: 1.0.0 includes everything prepared for the 0.11.0 candidate.
 
 ## Release channel
 
 The installer installs the newest published release, the one GitHub marks as latest. Pin one with
-`--version X.Y.Z` (0.12.0 or newer); a base version picks its newest build. Images use the immutable tag form
+`--version X.Y.Z` (1.0.0 or newer); a base version picks its newest build. Images use the immutable tag form
 `X.Y.Z-main.<run>.<12-character commit>`. A fork must run its own **Continuous Release** workflow once before
 it can be installed from, and its container packages must be public so a server can pull them.
 

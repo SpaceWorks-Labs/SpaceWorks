@@ -57,7 +57,7 @@ question() {
       [[ -z "${INPUT_ANSWERS[$input_key]+present}" ]] || INPUT_USED["$input_key"]=1
       [[ "$key" != proceed ]] || value=Y
       echo '(private answers file)'
-    elif [[ "$rule" == secret || "$rule" == postgres_url || "$rule" == redis_url ]]; then
+    elif [[ "$rule" == secret || "$rule" == postgres_url || "$rule" == redis_url || "$rule" == tunnel_token ]]; then
       IFS= read -r -s -u 3 value || return 1
       echo
     else
@@ -66,7 +66,7 @@ question() {
     value="${value%$'\r'}"
     value="${value:-$default}"
     case "$rule" in
-      providers) [[ "$value" == none || "$value" =~ ^(google|apple|github)(,(google|apple|github))*$ ]] || { echo 'Use google,apple,github as a comma list, or none.'; continue; } ;;
+      providers) [[ "$value" == none || "$value" =~ ^(google|apple|github|clerk)(,(google|apple|github|clerk))*$ ]] || { echo 'Use google,apple,github,clerk as a comma list, or none.'; continue; } ;;
       cidrs) [[ -z "$value" ]] || cp_valid_cidr_list "$value" || { echo 'Use up to 32 valid IPv4/IPv6 addresses or CIDRs separated by single spaces (maximum 1024 characters), or leave blank for any address.'; continue; } ;;
       port) [[ -z "$value" ]] || cp_valid_port "$value" || { echo 'Use a port from 1 to 65535 without leading zeros, or leave blank for off.'; continue; } ;;
       choices:*) [[ ",${rule#choices:}," == *",$value,"* ]] || { echo 'Choose one of the listed options.'; continue; } ;;
@@ -132,6 +132,7 @@ question() {
       username) [[ "$value" =~ ^[a-zA-Z0-9_.@+-]+$ ]] || { echo 'Use letters, digits or . @ + - _.'; continue; } ;;
       postgres_url) local problem; problem="$(db_url_problem "$value")" || { echo "$problem"; continue; } ;;
       redis_url) local problem; problem="$(redis_url_problem "$value")" || { echo "$problem"; continue; } ;;
+      tunnel_token) [[ "$value" =~ ^[A-Za-z0-9+/=_-]{20,}$ ]] || { echo 'Paste only the token from the Cloudflare dashboard (the long string after --token).'; continue; } ;;
       text) [[ -n "$value" ]] || { echo 'A value is required.'; continue; } ;;
     esac
     if [[ "$rule" == url || "$rule" == secure_url ]]; then
@@ -149,13 +150,14 @@ question() {
 SETUP_ANSWER_KEYS=(HOSTING_MODEL RUN_FRONTEND SITE_ORIGINS PLATFORM_DOMAIN PUBLIC_DOMAIN
   SETUP_SCAN_MODE SETUP_CLAMD_HOST SETUP_CLAMD_PORT
   TLS_EMAIL HTTPS_MODE STORAGE WEBHOST MSNAME ORG_NAME MS_SUBDOMAIN SPACEWORKS_EDITION
-  CONTROL_PLANE_PROXY CONTROL_PLANE_ALLOW_CIDRS CONTROL_PLANE_TUNNEL_PORT
+  CONTROL_PLANE_PROXY CONTROL_PLANE_ALLOW_CIDRS CONTROL_PLANE_TUNNEL_PORT CLOUDFLARE_TUNNEL_TOKEN
   SETUP_SELECTED_AREAS AREA_SETTINGS_JSON AREA_ORGANIZATION AREA_CREATE_PLAN REQUEST_ACCESS ADMINUSER ADMINEMAIL ADMINPASS GEN_PASS SETUP_MFA_ENABLED SETUP_SOCIAL_PROVIDERS SETUP_HUB_LANDING
   STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET STRIPE_DEFAULT_CURRENCY SPACEWORKS_REPOSITORY INSTALL_RUNNER
   S3_ENDPOINT S3_REGION PRIVATE_BUCKET IMAGE_BUCKET S3_ACCESS_KEY S3_SECRET_KEY
   IMAGE_BASE_URL PRESIGN_METHOD STORAGE_PROFILE S3_PUBLIC_ENDPOINT
   DATABASE_CHOICE EXTERNAL_DB_URL EXTERNAL_DB_DIRECT_URL REDIS_CHOICE EXTERNAL_REDIS_URL
-  EMAIL_CHOICE SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD SMTP_TLS SMTP_FROM SMTP_TEST ANSWERS_CONFIRMED)
+  EMAIL_CHOICE SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD SMTP_TLS SMTP_FROM SMTP_TEST
+  SIGNIN_CHOICE SUPABASE_URL FIREBASE_PROJECT_ID FIREBASE_WEB_API_KEY FIREBASE_AUTH_DOMAIN ANSWERS_CONFIRMED)
 
 save_setup_answers() {
   local target="$1" key
@@ -202,7 +204,7 @@ validate_setup_login_answers() {
   [[ "$SETUP_MFA_ENABLED" =~ ^([Yy]|[Yy][Ee][Ss]|[Nn]|[Nn][Oo])$ ]] || {
     echo 'SETUP_MFA_ENABLED must be y or n.' >&2; return 1;
   }
-  [[ "$SETUP_SOCIAL_PROVIDERS" == none || "$SETUP_SOCIAL_PROVIDERS" =~ ^(google|apple|github)(,(google|apple|github))*$ ]] || {
-    echo 'Use google,apple,github as a comma list, or none.' >&2; return 1;
+  [[ "$SETUP_SOCIAL_PROVIDERS" == none || "$SETUP_SOCIAL_PROVIDERS" =~ ^(google|apple|github|clerk)(,(google|apple|github|clerk))*$ ]] || {
+    echo 'Use google,apple,github,clerk as a comma list, or none.' >&2; return 1;
   }
 }

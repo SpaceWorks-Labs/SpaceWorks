@@ -69,6 +69,25 @@ append_deployment_layers() {
     COMPOSE_FILES+=("$prefix/docker/compose.control-tunnel.yml")
     DEPLOYMENT_SUFFIX+='-control-tunnel'
   fi
+  cloudflare_tunnel_settings_valid "$layer" || return 64
+  if [[ "$(deployment_value SPACEWORKS_TUNNEL)" == cloudflare ]]; then
+    COMPOSE_FILES+=("$prefix/docker/compose.cloudflared.yml")
+    DEPLOYMENT_SUFFIX+='-cloudflared'
+  fi
+}
+
+# Cloudflare Tunnel rides on the Caddy (tls) edge and publishes no port, so it refuses anything that
+# would expose /control/ or open a listener beside it. Selected by SPACEWORKS_TUNNEL=cloudflare in .env.
+cloudflare_tunnel_settings_valid() {
+  local layer="$1" tunnel token
+  tunnel="$(deployment_value SPACEWORKS_TUNNEL)"
+  [[ -n "$tunnel" ]] || return 0
+  [[ "$tunnel" == cloudflare ]] || { echo 'SPACEWORKS_TUNNEL must be cloudflare or empty.' >&2; return 64; }
+  [[ "$layer" == *tls ]] || { echo 'SPACEWORKS_TUNNEL=cloudflare needs the automatic-HTTPS (tls) layer.' >&2; return 64; }
+  token="$(deployment_value CLOUDFLARE_TUNNEL_TOKEN)"
+  [[ "$token" =~ ^[A-Za-z0-9+/=_-]{20,}$ ]] || { echo 'CLOUDFLARE_TUNNEL_TOKEN in .env must be the tunnel token from the Cloudflare dashboard.' >&2; return 64; }
+  [[ "$(deployment_value CONTROL_PLANE_PROXY)" != true ]] || { echo 'The control panel is never reached through the Cloudflare Tunnel: set CONTROL_PLANE_PROXY=false.' >&2; return 64; }
+  [[ -z "$(deployment_value CONTROL_PLANE_TUNNEL_PORT)" ]] || { echo 'Clear CONTROL_PLANE_TUNNEL_PORT: the Cloudflare Tunnel option publishes no port on this server.' >&2; return 64; }
 }
 
 control_plane_port_reserved() {

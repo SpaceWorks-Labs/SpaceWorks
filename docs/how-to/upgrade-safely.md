@@ -22,7 +22,7 @@ flowchart TD
 
 ## Before you update
 
-1. Read the upgrade guide for your target, for example [Upgrade to 0.12.0](../upgrade-to-0.12.0.md). It lists new migrations and changed behaviour.
+1. Read the upgrade guide for your target, for example [Upgrade to 1.0.0](../upgrade-to-1.0.0.md). It lists new migrations and changed behaviour.
 2. Verify a current database **and** object-storage backup, and keep a copy of `.env` off the server. The updater's pre-update dump covers the database only, not uploaded files. See [offsite backups](offsite-backups.md).
 3. Pause automatic deploys and other writers for the maintenance window.
 4. If you come from 0.9.x, complete the [fixed-role upgrade](../update-recovery.md#fixed-role-upgrade-2026-10-16) preview first: it is irreversible.
@@ -38,7 +38,7 @@ Pick one:
 ```bash
 bash scripts/update.sh --force
 # or an exact published release
-bash scripts/update.sh --force --version 0.12.0-main.<run>.<sha>
+bash scripts/update.sh --force --version 1.0.0-main.<run>.<sha>
 ```
 
 - **Automatic deploys** through a GitHub Actions runner on your server (`bash scripts/install-runner.sh`, then the repository variable `SPACEWORKS_DEPLOY=true`). The runner receives a deploy job after each release and runs `update.sh --force --no-module-changes --version <release>`.

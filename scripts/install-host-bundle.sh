@@ -26,7 +26,7 @@ host_bundle_files() {
     scripts/installer/privileged-target.sh scripts/installer/probe-bundle.py
     scripts/installer/probe-common.py scripts/installer/probe-services.py
     scripts/installer/probe-storage.py scripts/installer/probe-integrations.py
-    scripts/installer/probe-external.py scripts/installer/outside-services.sh scripts/installer/outside-checks.sh
+    scripts/installer/probe-external.py scripts/installer/outside-services.sh scripts/installer/outside-signin.sh scripts/installer/outside-checks.sh
     scripts/installer/external-db-dump.py scripts/installer/external-restore-db.py
     scripts/switch-services.sh
     scripts/installer/restore-terminal.py scripts/installer/retention-receipts.py
@@ -70,11 +70,11 @@ host_bundle_files() {
     docker/compose.build.yml docker/compose.tls.yml docker/compose.saas.yml
     docker/compose.api-only.yml docker/compose.api-only-edge.yml docker/compose.external-storage.yml
     docker/compose.external-db.yml docker/compose.external-redis.yml docker/compose.no-redis.yml
-    docker/compose.control-tunnel.yml
+    docker/compose.control-tunnel.yml docker/compose.cloudflared.yml
     deploy/Caddyfile deploy/Caddyfile.saas deploy/Caddyfile.saas-install frontend/nginx.conf
     deploy/nginx.api-only.conf deploy/storage.caddy deploy/storage-disabled.caddy
     deploy/control-plane-false.caddy deploy/control-plane-true.caddy
-    deploy/control-tunnel-off.caddy deploy/control-tunnel-on.caddy
+    deploy/control-tunnel-off.caddy deploy/control-tunnel-on.caddy deploy/edge-trust-on.caddy
     frontend/docker/control-plane-allowlist.sh frontend/docker-entrypoint.d/40-control-plane.sh
     scripts/compose-deployment.sh scripts/setup-question-input.sh scripts/setup-questions.sh
     scripts/setup-area-questions.sh scripts/setup-areas-json.sh scripts/module-area-selection.sh scripts/module-legacy-selection.sh

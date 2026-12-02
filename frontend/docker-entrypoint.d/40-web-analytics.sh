@@ -59,6 +59,13 @@ turnstile_origin=''
 # neither 'unsafe-inline' nor a hash is needed. connect-src stays unset here: API and object-storage
 # origins vary per deployment and are declared only by the opt-in policy below.
 script_sources="'self' 'wasm-unsafe-eval' https://accounts.google.com https://appleid.cdn-apple.com"
+# Firebase Auth sign-in (decision 949) loads Google's gapi script and calls Identity Toolkit; only
+# when this deployment chose Firebase, never by default. Supabase sign-in is a redirect (no CSP need).
+firebase_connect=''
+if [ "${IDENTITY_PROVIDER:-}" = firebase ]; then
+  script_sources="$script_sources https://apis.google.com"
+  firebase_connect=' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com'
+fi
 baseline="object-src 'none'; base-uri 'self'"
 if [ -z "$script$collect$domain$telemetry_origins$mixpanel_origin" ]; then
   printf '%s\n' "add_header Content-Security-Policy \"script-src $script_sources$turnstile_origin; $baseline\" always;" >> "$headers"
@@ -71,7 +78,7 @@ for extra in ${WEB_ANALYTICS_EXTRA_CONNECT_ORIGINS:-}; do
   extra_origins="$extra_origins $validated"
 done
 # Opt-in deployments declare external API/object-storage origins here explicitly.
-printf '%s\n' "add_header Content-Security-Policy \"script-src $script_sources $script_origin$telemetry_origins$turnstile_origin $mixpanel_sdk_origin; connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com https://appleid.apple.com $collect_origin$extra_origins$telemetry_origins$turnstile_origin $mixpanel_origin; $baseline\" always;" >> "$headers"
+printf '%s\n' "add_header Content-Security-Policy \"script-src $script_sources $script_origin$telemetry_origins$turnstile_origin $mixpanel_sdk_origin; connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com https://appleid.apple.com$firebase_connect $collect_origin$extra_origins$telemetry_origins$turnstile_origin $mixpanel_origin; $baseline\" always;" >> "$headers"
 if [ -n "$script" ]; then
 cat >> "${TENANT_CONFIG_PATH:-/usr/share/nginx/html/config.js}" <<EOF
 window.__WEB_ANALYTICS__ = {scriptUrl: "$script", collectUrl: "$collect", domain: "$domain"};

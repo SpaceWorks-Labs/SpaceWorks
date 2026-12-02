@@ -2,7 +2,7 @@
 
 Read [hosting contracts](cloud-overview.md), [environment/setup](cloud-environment.md) and
 [recovery](cloud-recovery.md) first. This recipe has not been deployed to a real Azure subscription for this
-release; it maps the generic contract onto Azure services and was validated statically against the 0.12.0
+release; it maps the generic contract onto Azure services and was validated statically against the 1.0.0
 environment surface. Verify prices, quotas and region availability in your subscription.
 
 Run the setup wizard with provider **`docker`** and carry its values into the services below.

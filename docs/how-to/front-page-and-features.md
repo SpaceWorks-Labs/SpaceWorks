@@ -7,7 +7,7 @@ summary: What the product page at your site's front page shows, how the Features
 
 # The SpaceWorks front page and the Features page
 
-A SpaceWorks site opens on a **product page** at its front page (`/`). It explains what the software does and links to the docs, the public spaces on the server and the source code. A separate **Features** page (`/features`) lists every area and what it gives you. This page explains both and shows how to turn the front page off if your space wants its own home there.
+The **product landing page** is at `/about` while the landing switch is on. The front page (`/`) shows it when there are no public spaces or the backend is unreachable; one public space opens that space, and several open the directory. [Features](/features) lists every module, and [Docs](/docs) serves the product documentation on the same domain (`<domain>/docs`). The README links to these product pages for the full catalogue; `docs/MODULES.md` remains the developer reference.
 
 ## What visitors see
 
@@ -15,7 +15,8 @@ The front page is a single scrolling story, written in the app's own look in lig
 
 - **An opening scene** that stays in place while you scroll: the tagline lifts away, a preview of the staff console rises into view and the page moves on to the overview.
 - **A sample loan told step by step**, next to a record that stays pinned and fills in as each step passes.
-- **The areas** (inventory, machines, events, bookings, memberships, payments, the shop and more), **how it works**, **self-hosting**, **the open-source licence**, **the apps**, **the spaces on this server**, **the docs** and **common questions**. Each section fades in once as it arrives.
+- **The areas** (inventory, machines, events, bookings, memberships, payments, the shop and more), **how it works**, **self-hosting**, **the open-source licence**, **the apps**, **the docs** and **common questions**. Each section fades in once as it arrives.
+- **Every module**, generated from the shared module catalogue, with what it adds, its default and what happens without it. The same sections as Features explain integrations, how modules connect, free and paid operation, limits and public TV setup. The spaces directory stays one click away in the navigation.
 - A faint tiled pattern of the SpaceWorks symbol behind the opening and overview sections, kept low-contrast so text stays easy to read, and the mascot Patch as one decorative moment on some pages.
 
 The scrolling effect is turned off, and the page reads as an ordinary static page, when the visitor prefers reduced motion or the screen is narrower than a tablet. Every section is still there and in the same order.
@@ -34,16 +35,23 @@ The apps section shows the native Android and iOS apps as released, each with a 
 
 ## The Features page
 
-`/features` lists every area of SpaceWorks, grouped the way setup groups them: inventory, machines, events, bookings, memberships and ID cards, payments, the shop, reports, notifications, organizations and the platform. For each area it shows:
+[Features](/features) groups every module like the module settings screen. Each card links to `/features/<module>` with:
 
-- a short plain description and three things you get;
-- every module in the area, with whether it is **always on**, **on in a new setup** or **off until you turn it on**;
-- every feature switch inside the area, in a collapsible list;
-- a link to the matching page in the [areas and modules docs](../modules/index.md).
+- what the module adds, whether it is always on or optional, and what happens without it;
+- its feature switches from the existing feature definitions, including ID cards and wallet passes;
+- reports, analytics, limits, integrations and the matching in-app module guide.
 
-The module names and switches come straight from the app's own feature catalogue, so the page cannot drift from what the software really has. The Features page also lists ID cards (member cards, staff ID cards and event badges), because they are a feature like any other.
+The landing page and Features also carry the shared catalogue details:
 
-The Features page and the other public pages (`/docs`, `/spaces`, `/about`) work whether the front page is on or off.
+- **Connections:** membership and mobile require member accounts; reimbursements require events. Optional links join event loans, machine jobs, bookings, included membership hours, event pickups and presence. Disabled links leave other areas working.
+- **Integrations:** native apps, signed devices, email and chat, social/OIDC/phone sign-in, payment providers, calendars, scoped API clients and S3-compatible storage.
+- **Free and paid:** every area can run free. Area charge switches record debts in the permanent ledger; online checkout is optional. Shop catalogue and stock work free, but selling requires its charge switch. Offline receipts and existing debts survive switching charging off.
+- **Limits:** resource quotas are unlimited until the superadmin sets them; fixed upload, validation and security bounds still apply. Existing workflows and settlement remain available, while handovers still require room for evidence.
+- **Public TV:** enable Presence and Space display screens, pair at `/display` using its six-character code within 30 minutes or create an address, then preview sections, layout, theme, name privacy and refresh interval. An address is shown once and can be replaced. Source modules control which sections appear.
+
+Module names, feature switches and report/limit lists reuse the app's definitions. Curated explanations cover cross-module behavior and what turning a module off hides. Turning modules off keeps their data; deleting rows is a separate superadmin action.
+
+Features, Docs and Spaces work whether the landing switch is on or off. `/about` redirects to `/` when it is off.
 
 ## Switch the front page on or off
 
@@ -64,7 +72,7 @@ A space on its own domain never showed the product page, so nothing changes for 
 ## Check it worked
 
 1. Open your site's front page in a private window.
-2. With the front page on you should see the product story. With it off you should land on the space's home page or the spaces directory.
+2. With the switch on, an empty or unreachable public directory shows the product story. One public space opens its home; several open the directory. With the switch off, an empty directory stays a directory too.
 3. Open `/features`, `/docs` and `/spaces`. All three should load either way.
 
 ## See also

@@ -37,6 +37,7 @@ flowchart TD
 | API on your server, website elsewhere | The website should live on Netlify or another static host. | [Docker Compose](docker-compose.md), [Cloud and providers](cloud.md) |
 | Cloud provider recipe | You cannot run a server and will pay for provider services. | [Cloud and providers](cloud.md) |
 | Any compute, outside services | Database from one provider, files from another, mail from a third. | [Hybrid setups](hybrid.md) |
+| Free, no open ports | An always-free VM or a home server behind a Cloudflare Tunnel, with R2 for files and Resend for mail. | [Free hosting behind Cloudflare](cloudflare-free.md) |
 | Free profile | You are trying it on free tiers and accept hard caps and late reminders. | [Cloud and providers](cloud.md#free-profile) |
 | Hosting other makerspaces | You also want to run spaces for other people. Optional on any normal install. | [Own and hosted spaces](managed-spaces.md) |
 

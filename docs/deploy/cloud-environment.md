@@ -54,7 +54,7 @@ in server-only edge/backend secret stores. Every static adapter strips the brows
 the upstream secret. Exact raw health GET/HEAD and
 the separately secret-authenticated free tick can reach backend ingress without a forwarded host.
 
-## New settings in 0.12.0
+## New settings in 1.0.0
 
 Every one of these is off or empty by default and leaving it unset changes nothing; full values, the
 tuning knobs (TTLs, thresholds) and the reasoning are in the [environment reference](../environment-reference.md)
@@ -82,7 +82,7 @@ Analytics (Metabase) logins and the control plane need no environment key on a m
 Celery beat entry is part of the scheduled-task catalogue, so the cron, loop and free-tick schedulers run
 all of them (checked against `CELERY_BEAT_SCHEDULE` for host/full, managed/full and managed/free).
 
-## Release 3 (0.12.0) settings
+## Release 3 (1.0.0) settings
 
 All are optional and default safely when unset; they are listed in the [environment reference](../environment-reference.md).
 

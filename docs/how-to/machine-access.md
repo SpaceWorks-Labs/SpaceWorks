@@ -7,7 +7,7 @@ summary: Decide who may use each machine by granting access to members, with an 
 
 # Give members machine access
 
-From 0.12.0 SpaceWorks has **no certifications or inductions**. Who may use a machine is decided by the people who run
+From 1.0.0 SpaceWorks has **no certifications or inductions**. Who may use a machine is decided by the people who run
 it: the Space Manager (and a Machine Manager for the machines they look after) grants access to whoever they choose.
 There is no course, test or training record behind it.
 

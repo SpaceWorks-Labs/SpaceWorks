@@ -1,0 +1,41 @@
+# Cloudflare Tunnel edge. scripts/compose-deployment.sh selects this on top of compose.tls.yml only when
+# the private .env says SPACEWORKS_TUNNEL=cloudflare. Nothing on the server listens on the internet:
+# Caddy keeps routing every path (crawler cards, the /api/v1/internal block, the opt-in /control/ route,
+# which stays OFF) but serves plain HTTP on the private Compose network, and the cloudflared connector
+# dials out to Cloudflare and forwards the public host name to http://caddy:80.
+# In the Cloudflare dashboard set the tunnel's public hostname service to:  HTTP  caddy:80
+# The token comes from CLOUDFLARE_TUNNEL_TOKEN in the owner-only .env and reaches the container as an
+# environment variable, so it never appears on a command line. Guide: docs/hosting/cloudflare-free.md.
+services:
+  caddy:
+    # An explicit http:// site address turns automatic HTTPS (and its certificate requests) off for it.
+    environment:
+      PUBLIC_DOMAIN: http://${PUBLIC_DOMAIN:?set PUBLIC_DOMAIN}
+    ports: !reset []
+    expose:
+      - "80"
+    volumes:
+      # Lets Caddy believe the connector's Cf-Connecting-Ip so per-client rate limits see real visitors.
+      - ./deploy/edge-trust-on.caddy:/etc/caddy/edge-trust/on.caddy:ro
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.1
+    command: ["tunnel", "--no-autoupdate", "--metrics", "127.0.0.1:2000", "run"]
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?set CLOUDFLARE_TUNNEL_TOKEN}
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "--metrics", "127.0.0.1:2000", "ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    depends_on:
+      caddy:
+        condition: service_started
+    profiles: ["tls"]

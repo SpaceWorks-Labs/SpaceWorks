@@ -16,6 +16,12 @@ write_setup_environment() {
     [[ "$HOSTING_MODEL" != 3 && "$RUN_FRONTEND" == 1 && -z "${SITE_ORIGINS:-}" ]] \
       || die 'This topology requires HTTPS.'
   fi
+  if [[ "$HTTPS_MODE" == 4 ]]; then
+    [[ "$HOSTING_MODEL" != 3 && "$STORAGE" == 2 && "${CLOUDFLARE_TUNNEL_TOKEN:-}" =~ ^[A-Za-z0-9+/=_-]{20,}$ ]] \
+      || die 'The Cloudflare Tunnel option needs a single-domain install, outside file storage and the tunnel token.'
+    # The tunnel never carries the control panel and publishes no port for an SSH tunnel either.
+    CONTROL_PLANE_PROXY=false; CONTROL_PLANE_ALLOW_CIDRS=''; CONTROL_PLANE_TUNNEL_PORT=''
+  fi
   (umask 077; set -o noclobber; : > .env)
   chmod 600 .env
   case "$(uname -s)" in
@@ -27,7 +33,7 @@ write_setup_environment() {
   [[ "$HOSTING_MODEL" != 3 ]] || app_url="https://$MS_SUBDOMAIN.$PLATFORM_DOMAIN"
   origins="${SITE_ORIGINS:-$app_url}"
   [[ -z "$SITE_ORIGINS" ]] || app_url="${SITE_ORIGINS%%,*}"
-  [[ "$HTTPS_MODE" != 2 ]] || layer=tls
+  [[ "$HTTPS_MODE" != 2 && "$HTTPS_MODE" != 4 ]] || layer=tls
   [[ "$HOSTING_MODEL" != 3 ]] || layer=saas
   printf '%s\n' "$layer" > "$ROOT/.spaceworks-layer"
   export SPACEWORKS_COMPOSE_LAYER="$layer"
@@ -85,9 +91,17 @@ write_setup_environment() {
     env_setting API_PORT 8080
     proxy_count=2
   fi
+  [[ "$HTTPS_MODE" != 4 ]] || proxy_count=2  # client, then the cloudflared connector (see below)
   env_setting TRUSTED_PROXY_COUNT "$proxy_count"
   env_setting PUBLIC_DOMAIN "$PUBLIC_DOMAIN"
+  [[ "$HTTPS_MODE" != 4 || -n "$TLS_EMAIL" ]] || TLS_EMAIL="${ADMINEMAIL:-}"  # Caddy's global block wants one
   env_setting TLS_EMAIL "$TLS_EMAIL"
+  if [[ "$HTTPS_MODE" == 4 ]]; then
+    # cloudflared dials out; Cloudflare, then the connector, then Caddy sit in front of the backend, and
+    # Caddy (docker/compose.cloudflared.yml) trusts the connector, so X-Forwarded-For ends client, connector.
+    env_setting SPACEWORKS_TUNNEL cloudflare
+    env_setting CLOUDFLARE_TUNNEL_TOKEN "$CLOUDFLARE_TUNNEL_TOKEN"
+  fi
   if [[ "$HOSTING_MODEL" == 3 ]]; then
     env_setting CADDY_SAAS_CONFIG ./deploy/Caddyfile.saas-install
     env_setting PLATFORM_DOMAIN "$PLATFORM_DOMAIN"

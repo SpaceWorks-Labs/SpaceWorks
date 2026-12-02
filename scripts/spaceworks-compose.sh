@@ -139,4 +139,6 @@ unset SPACEWORKS_DB_POINTER_GENERATION
 # above; a shell export would otherwise reach Compose unvalidated (e.g. a Caddy import glob).
 unset CONTROL_PLANE_PROXY CONTROL_PLANE_ALLOW_CIDRS CONTROL_PLANE_TUNNEL_PORT
 unset TLS_HTTP_PORT TLS_HTTPS_PORT MINIO_API_PORT MINIO_CONSOLE_PORT
+# The tunnel token and selector were validated from .env; a shell export must not replace them.
+unset CLOUDFLARE_TUNNEL_TOKEN SPACEWORKS_TUNNEL
 exec docker compose ${COMPOSE_ARGS[@]+"${COMPOSE_ARGS[@]}"} "$@"

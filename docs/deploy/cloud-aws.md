@@ -3,7 +3,7 @@
 Read [hosting contracts](cloud-overview.md), [environment/setup](cloud-environment.md) and
 [recovery](cloud-recovery.md) first. This recipe has not been deployed to a real AWS account for this
 release; it is a documented mapping of the generic contract onto AWS services, validated statically
-against the 0.12.0 environment surface. Verify prices, quotas and region availability in your account.
+against the 1.0.0 environment surface. Verify prices, quotas and region availability in your account.
 
 Run the setup wizard with provider **`docker`** (the rendered role/environment files are container
 generic) and take the values it prints into the AWS services below.

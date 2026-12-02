@@ -19,6 +19,7 @@ Platform SMTP, SMS, push and Stripe Connect credentials normally live encrypted 
 | `WEB_PUSH_VAPID_PRIVATE_KEY` | `''` | Secret. Base64url raw P-256 private scalar for browser notifications (W3C Web Push); the public key is derived. Blank = browser notifications dormant. Generate once per deployment and keep it: rotating it invalidates every browser subscription. |
 | `HOSTING_REQUEST_RESUBMIT_ENABLED` | `True` | Managed platforms: applicants may edit and resubmit a hosting request after the superadmin asks for changes. `False` keeps "changes requested" one-way (the applicant reads the note only). |
 | `PUBLIC_SPACE_REQUESTS_ENABLED` | `False` | Self-hosted installs: opens the public "request a makerspace or organization workspace" form and the /control/ review of those requests (managed platforms always have them). Needs platform email and `PUBLIC_APP_BASE_URL`. Off means the routes answer 404. |
+| `HOSTING_APPLICATIONS_OPEN` | `True` | Managed platforms and opened self-hosted installs: `False` closes the public "request a makerspace or organization workspace" form to NEW requests (the submit route answers 404). Applicants already in the pipeline keep their confirmation link, status and review. The superadmin console has the same switch (Platform > Hosting other makerspaces > Accept new hosting requests); the environment value wins, so with `False` the console switch is read-only. At most 3 open requests per email address are accepted either way. |
 | `WEB_PUSH_VAPID_SUBJECT` | `''` | `mailto:` or `https:` contact sent to push services with each browser notification. Required with the key. |
 | `NOTIFICATION_SLACK_REDIRECT_URI` | `''` | Fixed HTTPS frontend notification-settings return, registered byte-for-byte in the provider app; blank refuses personal linking. No placeholders: the signed OAuth state carries the makerspace and challenge. |
 | `NOTIFICATION_MATTERMOST_REDIRECT_URI` | `''` | Same frontend OAuth return policy as Slack. |
@@ -65,6 +66,12 @@ See the [delivery contract](notification-contract.md#provider-connection-and-dep
 | `SOCIAL_AUTH_JWKS_TIMEOUT_SECONDS` | `5` | Time limit for fetching provider signing keys. |
 | `SOCIAL_AUTH_NONCE_TTL_SECONDS` | `300` | Lifetime of a social sign-in nonce. |
 | `SOCIAL_GOOGLE_JWKS_URL` | `'https://www.googleapis.com/oauth2/v3/certs'` | Google's signing keys for Google sign-in tokens. |
+| `IDENTITY_PROVIDER` | empty | `supabase` or `firebase` adds that hosted service as a member sign-in provider (decision 949). Read once by `manage.py add_identity_provider --from-env` (the installer runs it; a managed release runs it at boot). Idempotent; a new provider is created **switched off** until a superadmin enables it in `/control/` after a test sign-in. `none`/empty does nothing. Also pass `firebase` to the frontend container so its CSP allows the Firebase Auth SDK. |
+| `IDENTITY_PROVIDER_UPSTREAMS` | `google` | Comma list of upstream sign-in choices the hosted service offers (`google,github,...`). |
+| `SUPABASE_URL` | empty | With `IDENTITY_PROVIDER=supabase`: the project URL (`https://<ref>.supabase.co`) or its custom auth domain. Issuer, keys and audience derive from it. The project must sign with asymmetric keys (RS256/ES256); a legacy HS256 project is refused. Public, not a secret. |
+| `FIREBASE_PROJECT_ID` | empty | With `IDENTITY_PROVIDER=firebase`: the Firebase project ID. Issuer and audience derive from it. |
+| `FIREBASE_WEB_API_KEY` | empty | With `IDENTITY_PROVIDER=firebase`: the web API key from the project settings (public, used by the browser SDK). |
+| `FIREBASE_AUTH_DOMAIN` | empty | With `IDENTITY_PROVIDER=firebase`: the auth domain, e.g. `my-project.firebaseapp.com`. |
 
 ## Rate limits
 

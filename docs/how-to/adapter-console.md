@@ -57,7 +57,7 @@ one that cannot serve that kind of target.
 
 Credentials (NFC or PIN, per member) are on the **Credentials** tab of the screen, and per-type defaults on **Machine
 types**. A credential's secret is never shown after saving. A new PIN is 6 to 12 digits and cannot be an easy one
-(one repeated digit, a straight run such as 123456, or a well-known PIN); PINs set before 0.12.0 keep working. A
+(one repeated digit, a straight run such as 123456, or a well-known PIN); PINs set before 1.0.0 keep working. A
 member card's QR code only says who someone is: at a reader or kiosk it works only together with that member's PIN,
 and the public check link printed on a card never opens anything. Five wrong PINs lock that member's PIN for 15
 minutes, and a reader that sees many wrong PINs pauses PIN entry for a while (the access log shows

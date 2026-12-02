@@ -1,4 +1,4 @@
-import { route, safePath } from './routes.mjs';
+import { isPublicPagePath, route, safePath } from './routes.mjs';
 import { failure, httpsOrigin, publicConfig, securityHeaders } from './security.mjs';
 
 const STRIP = ['forwarded', 'x-real-ip', 'x-forwarded-for', 'x-forwarded-host', 'x-forwarded-proto',
@@ -30,7 +30,7 @@ export async function handleRequest(request, env, assets, fetcher = fetch, clien
       if (isHtml && ((/\.[a-z0-9]+$/i.test(path) && !path.endsWith('.html'))
           || /^\/(?:assets|fonts|brand)(?:\/|$)/.test(path))) return failure(404, 'not_found');
       return new Response(response.body, { status: response.status,
-        headers: securityHeaders(env, new Headers(response.headers), { privateResponse: true }) });
+        headers: securityHeaders(env, new Headers(response.headers), { privateResponse: true, publicPage: isPublicPagePath(path) }) });
     }
     const live = /^\/api\/v1\/live\/?$/.test(path);
     if (live && (env.SPACEWORKS_DEPLOYMENT_PROFILE === 'free' || !env.LIVE_ORIGIN)) {

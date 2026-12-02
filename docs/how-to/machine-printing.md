@@ -2,12 +2,12 @@
 title: Machine printing and connecting machines
 group: How-to guides
 order: 260
-summary: What printing support ships in 0.12.0, how members request prints, how a printer or label printer is enrolled, and how vendor adapters plug in later.
+summary: What printing support ships in 1.0.0, how members request prints, how a printer or label printer is enrolled, and how vendor adapters plug in later.
 ---
 
 # Machine printing and connecting machines
 
-SpaceWorks 0.12.0 ships the **foundation** for printing and connected machines. Members can request prints, staff run them through the normal job workflow, and a signed device such as a printer or label printer can already pull work and report back. What it does not include is a finished adapter for any particular printer brand. Those are built separately against a stable contract, described at the end of this page.
+SpaceWorks 1.0.0 ships the **foundation** for printing and connected machines. Members can request prints, staff run them through the normal job workflow, and a signed device such as a printer or label printer can already pull work and report back. What it does not include is a finished adapter for any particular printer brand. Those are built separately against a stable contract, described at the end of this page.
 
 ## What you can use today
 
@@ -35,7 +35,7 @@ SpaceWorks stays the system of record. A device can report what happened, but it
 
 ## What is not included yet
 
-These are planned for a later release and are not in 0.12.0:
+These are planned for a later release and are not in 1.0.0:
 
 - an on-device printer agent program,
 - vendor adapters (for example for Bambu, Prusa, OctoPrint or Klipper machines),
@@ -45,7 +45,7 @@ These are planned for a later release and are not in 0.12.0:
 
 ## Building adapters against the Device Adapter API
 
-So that adapters can be written without changing SpaceWorks, 0.12.0 defines one vendor-neutral contract, the **Device Adapter API v1**. An adapter is an enrolled, signed bridge that may manage many machines or other targets. It declares what it can do (status, telemetry, job dispatch, controls, access decisions, usage logs and more) and SpaceWorks decides what is allowed, using the existing permissions, certifications and session rules.
+So that adapters can be written without changing SpaceWorks, 1.0.0 defines one vendor-neutral contract, the **Device Adapter API v1**. An adapter is an enrolled, signed bridge that may manage many machines or other targets. It declares what it can do (status, telemetry, job dispatch, controls, access decisions, usage logs and more) and SpaceWorks decides what is allowed, using the existing permissions, certifications and session rules.
 
 Vendor adapters live in their own repositories. Start with [Device Adapter API v1](../device-adapters/README.md) and [Build an adapter](../device-adapters/build-an-adapter.md). The switch that turns it on for a space is `machines.integrations`, with child switches for access control, usage records and camera watching.
 

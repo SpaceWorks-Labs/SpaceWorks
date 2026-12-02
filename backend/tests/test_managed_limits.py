@@ -1,7 +1,7 @@
 from tests.account_split.sweep_helpers import (
     create_test_user as _create_test_user,
 )
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Barrier
 
 import pytest

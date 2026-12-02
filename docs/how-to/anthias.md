@@ -29,7 +29,7 @@ Before you start, set up the screens themselves: [Public space page and display 
 2. Under the new screen, **Use with Anthias** shows its address, a **Copy address** button, a QR code and a **suggested duration** (one full pass of the playlist, so no slide is cut short).
 3. In Anthias press **Add Asset**, choose **URL**, paste the address, set **Duration** to the suggested seconds, and save.
 
-The address ends in `#k=` and a long secret. Anyone with it can see that screen, so share it like a password. It is shown only once, right after you make it or press **New address**, so copy it then. **New address** replaces it; the old one stops working at once and a hand-added asset needs the new address. If your server logs date from before release 0.12.0, press **New address** on each screen once: older screens sent the secret in the request path, where an access log could keep it.
+The address ends in `#k=` and a long secret. Anyone with it can see that screen, so share it like a password. It is shown only once, right after you make it or press **New address**, so copy it then. **New address** replaces it; the old one stops working at once and a hand-added asset needs the new address. If your server logs date from before release 1.0.0, press **New address** on each screen once: older screens sent the secret in the request path, where an access log could keep it.
 
 ## Option B: let SpaceWorks manage the assets
 

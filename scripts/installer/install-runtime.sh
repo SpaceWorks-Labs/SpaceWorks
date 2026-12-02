@@ -168,6 +168,7 @@ elif [[ "$ACTION" == fresh ]]; then
   ports=()
   if [[ "$HTTPS_MODE" == 2 ]]; then ports+=(80 443)
   elif [[ "$HTTPS_MODE" == 3 ]]; then ports+=(8080)
+  elif [[ "$HTTPS_MODE" == 4 ]]; then :  # Cloudflare Tunnel: outbound only, no host port
   else ports+=(80); fi
   [[ "$STORAGE" != 1 || "$HOSTING_MODEL" == 3 ]] || ports+=(9000 9001)
   if [[ "$HTTPS_MODE" == 2 && -n "${CONTROL_PLANE_TUNNEL_PORT:-}" ]]; then
@@ -179,7 +180,7 @@ elif [[ "$ACTION" == fresh ]]; then
   for port in "${ports[@]}"; do
     port_in_use "$port" && die "TCP port $port is already in use (find the program with: sudo ss -ltnp 'sport = :$port'). Stop it or choose the own-proxy HTTPS option, then rerun; nothing was changed."
   done
-  say "Required TCP ports ${ports[*]} are free."
+  if ((${#ports[@]})); then say "Required TCP ports ${ports[*]} are free."; else say "No inbound TCP port is needed (outbound-only tunnel)."; fi
 fi
 [[ "${SPACEWORKS_INSTALL_DRY_RUN:-0}" != 1 ]] || dry_run_done "${SETUP_HOST_PLAN:-prepare the selected profile}."
 source "$STAGE_DIR/scripts/installer/linux-dependencies.sh"

@@ -56,4 +56,4 @@ and does not run the affected server daemons. Findings that the scanner attribut
 from the copy of pip's vendored manifest in the image, not from importable application code.
 
 The security summary for the release records that the final image must be rebuilt and re-scanned by exact
-digest, and that unfixed findings are not hidden. See the [0.12.0 security summary](../security-summary-0.12.0.md).
+digest, and that unfixed findings are not hidden. See the [1.0.0 security summary](../security-summary-0.12.0.md).

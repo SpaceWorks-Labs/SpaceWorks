@@ -96,9 +96,9 @@ Paired screens count against the `paired_displays` limit, which has no cap unles
 
 A player that cannot type a pairing code (such as [Anthias](anthias.md) on a Raspberry Pi) uses **Make a screen link** instead of a code. The screen gets an address ending in `#k=...`. Anyone who has the address can see that screen, so treat it like a password. The address is shown once, when you make it or press **New address**; the list never shows it again, so copy it then. If you lose it, **New address** replaces it and the old one stops at once. The part after `#` is never sent to a web server, and the screen sends its secret in a request header to a fixed address, so it stays out of access logs. These screens need no sign-in, set no cookies, show no consent banner and are never sent to web analytics or session replay. See [Show your screens on Anthias](anthias.md).
 
-### If your server logs are older than release 0.12.0
+### If your server logs are older than release 1.0.0
 
-Before 0.12.0 a screen sent its secret in the request path, so access logs from that time may contain it. If anyone you do not trust can read those logs, press **New address** on each link screen (or **Unpair** and pair again for a code screen). Screens on 0.12.0 send the secret in an `Authorization: Display <secret>` header to `/api/v1/space-displays/state/`; the old path still answers for a short while and is blanked out of every log line.
+Before 1.0.0 a screen sent its secret in the request path, so access logs from that time may contain it. If anyone you do not trust can read those logs, press **New address** on each link screen (or **Unpair** and pair again for a code screen). Screens on 1.0.0 send the secret in an `Authorization: Display <secret>` header to `/api/v1/space-displays/state/`; the old path still answers for a short while and is blanked out of every log line.
 
 ## Check it worked
 

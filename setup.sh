@@ -239,6 +239,8 @@ if [ "$FIRST_RUN" = 1 ]; then
   configure_setup_instance
 
   configure_setup_domain
+  configure_setup_identity_provider \
+    || die 'Could not add the Supabase/Firebase sign-in provider. Check the project details and retry setup, or add it later in /control/.'
 
   setup_areas_json | ${COMPOSE[@]+"${COMPOSE[@]}"} run --rm --no-deps -T backend --role management \
     python manage.py apply_setup_areas --makerspace "$MS_SUBDOMAIN" --actor "$ADMINUSER" --answers-json - \

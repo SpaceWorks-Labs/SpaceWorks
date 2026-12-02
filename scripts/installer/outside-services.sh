@@ -9,6 +9,8 @@
 #   IMAGE_BUCKET S3_ACCESS_KEY S3_SECRET_KEY IMAGE_BASE_URL STORAGE_PROFILE (limited|full) PRESIGN_METHOD
 #   EMAIL_CHOICE (1 later in the control panel, 2 SMTP now) SMTP_HOST SMTP_PORT SMTP_USER
 #   SMTP_PASSWORD SMTP_TLS SMTP_FROM SMTP_TEST. The website is the RUN_FRONTEND/SITE_ORIGINS answers.
+#   Sign-in (SIGNIN_CHOICE and its keys) lives in outside-signin.sh.
+source "$(dirname "${BASH_SOURCE[0]}")/outside-signin.sh"
 
 OUTSIDE_DB_PATTERN='^(postgres|postgresql)://([^:@/]+)(:([^@/]*))?@([^:/?#@]+)(:([0-9]+))?/([^?#]+)(\?([^#]*))?$'
 
@@ -131,7 +133,12 @@ ask_outside_storage() {
   echo 'File storage:'
   echo '  1) On this server - bundled Silo object storage (private evidence and public images).'
   echo '  2) An outside S3-compatible service - Cloudflare R2, Backblaze B2, Amazon S3, Supabase Storage...'
-  question STORAGE 'File storage' 1 choices:1,2 || return 1
+  if [[ "${HTTPS_MODE:-}" == 4 ]]; then
+    echo '  Cloudflare Tunnel carries only the website and API, so files must live outside: use option 2 (Cloudflare R2).'
+    question STORAGE 'File storage' 2 choices:2 || return 1
+  else
+    question STORAGE 'File storage' 1 choices:1,2 || return 1
+  fi
   S3_ENDPOINT=''; S3_REGION=us-east-1; PRIVATE_BUCKET=evidence; IMAGE_BUCKET=public-images
   S3_ACCESS_KEY=''; S3_SECRET_KEY=''; IMAGE_BASE_URL=''; PRESIGN_METHOD=post
   [[ "$STORAGE" == 2 ]] || return 0
@@ -194,17 +201,19 @@ ask_outside_services() {
   echo 'Outside services (optional). Everything runs on this server unless you name an outside one.'
   ask_outside_storage || return 1
   if [[ "${SETUP_NON_INTERACTIVE:-0}" == 1 ]]; then
-    for key in DATABASE_CHOICE REDIS_CHOICE EMAIL_CHOICE; do
+    for key in DATABASE_CHOICE REDIS_CHOICE EMAIL_CHOICE SIGNIN_CHOICE; do
       [[ -z "${INPUT_ANSWERS[$key]+present}" ]] || more=Y
     done
   else
-    echo 'Database, Redis and email also run on this server by default (bundled PostgreSQL and Redis; email set up in the control panel).'
-    question more 'Use an outside database, Redis or email server instead of any of those?' N choices:Y,y,yes,YES,N,n,no,NO || return 1
+    echo 'Database, Redis and email also run on this server by default (bundled PostgreSQL and Redis; email set up in the control panel),'
+    echo 'and members sign in with SpaceWorks accounts (Supabase Auth or Firebase Auth can be added).'
+    question more 'Use an outside database, Redis, email server or sign-in service instead of any of those?' N choices:Y,y,yes,YES,N,n,no,NO || return 1
   fi
   if [[ "$more" =~ ^[Yy] ]]; then
     ask_outside_database || return 1
     ask_outside_redis || return 1
     ask_outside_email || return 1
+    ask_outside_signin || return 1
   fi
   echo 'The website is chosen above (Full, or hosted elsewhere / none with API-only).'
 }
@@ -216,7 +225,7 @@ outside_summary() {
   [[ "$REDIS_CHOICE" != 2 ]] || redis='outside Redis'
   [[ "$REDIS_CHOICE" != 3 ]] || redis='none (cron mode)'
   [[ "$EMAIL_CHOICE" != 2 ]] || email="SMTP $SMTP_HOST:$SMTP_PORT"
-  printf '  Outside services: database %s; Redis %s; email: %s\n' "$db" "$redis" "$email"
+  printf '  Outside services: database %s; Redis %s; email: %s; sign-in: %s\n' "$db" "$redis" "$email" "$(signin_summary)"
   [[ "$STORAGE" != 2 ]] || printf '  Storage profile: %s (%s upload)\n' "$STORAGE_PROFILE" "$PRESIGN_METHOD"
   [[ "$DATABASE_CHOICE" != 2 && "$REDIS_CHOICE" != 2 && "$STORAGE" != 2 && "$EMAIL_CHOICE" != 2 ]] \
     || echo '  Each outside service is tested before setup finishes; nothing is started if a test fails.'
@@ -253,6 +262,7 @@ write_outside_environment() {
     env_setting EMAIL_USE_TLS "$([[ "$SMTP_TLS" =~ ^[Yy] ]] && echo True || echo False)"
     env_setting DEFAULT_FROM_EMAIL "$SMTP_FROM"
   fi
+  write_signin_environment
 }
 
 # The strict version-1 file apps/storage_capabilities reads; it holds no credentials. It is mounted

@@ -8,7 +8,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/installer/frontend-choice.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/installer/outside-services.sh"
 
 ask_setup_questions() {
-  CONTROL_PLANE_PROXY=false; CONTROL_PLANE_ALLOW_CIDRS=''; CONTROL_PLANE_TUNNEL_PORT=''
+  CONTROL_PLANE_PROXY=false; CONTROL_PLANE_ALLOW_CIDRS=''; CONTROL_PLANE_TUNNEL_PORT=''; CLOUDFLARE_TUNNEL_TOKEN=''
   if [[ "${SETUP_NON_INTERACTIVE:-0}" == 1 ]]; then exec 3</dev/null; else exec 3</dev/tty; fi
   echo 'SpaceWorks setup questions. Press Enter to accept the answer in [brackets].'
   # The free profile is opt-in: --profile free / SPACEWORKS_DEPLOYMENT_PROFILE=free, or
@@ -79,19 +79,25 @@ ask_setup_questions() {
     [[ "$RUN_FRONTEND" == 2 ]] || echo '  1) None - plain HTTP on localhost only (local trial).'
     echo '  2) Automatic HTTPS - built-in Caddy; point DNS at this server.'
     echo '  3) I already run a reverse proxy - forward HTTPS to this server.'
+    echo '  4) Cloudflare Tunnel - no open ports; needs outside file storage (docs/hosting/cloudflare-free.md).'
     # API-only with an external website requires HTTPS, so plain HTTP is not offered.
     if [[ "$RUN_FRONTEND" == 2 ]]; then
-      question HTTPS_MODE 'HTTPS' 2 choices:2,3 || return 1
+      question HTTPS_MODE 'HTTPS' 2 choices:2,3,4 || return 1
     else
-      question HTTPS_MODE 'HTTPS' 1 choices:1,2,3 || return 1
+      question HTTPS_MODE 'HTTPS' 1 choices:1,2,3,4 || return 1
     fi
     if [[ "$HTTPS_MODE" != 1 ]]; then
       question PUBLIC_DOMAIN 'Public API/server domain' '' domain || return 1
       [[ "$HTTPS_MODE" != 2 ]] || question TLS_EMAIL 'HTTPS certificate email' '' email || return 1
+      if [[ "$HTTPS_MODE" == 4 ]]; then
+        echo 'Create the tunnel in the Cloudflare dashboard and paste its token (the long string after --token). Nothing is run for you.'
+        question CLOUDFLARE_TUNNEL_TOKEN 'Cloudflare Tunnel token' '' tunnel_token || return 1
+      fi
     fi
   fi
   ask_outside_services || return 1
-  if [[ "$HOSTING_MODEL" != 3 && ! ( "$RUN_FRONTEND" == 2 && "$HTTPS_MODE" == 3 ) ]]; then
+  # The Cloudflare Tunnel never carries the control panel (and publishes no port for an SSH tunnel).
+  if [[ "$HOSTING_MODEL" != 3 && "$HTTPS_MODE" != 4 && ! ( "$RUN_FRONTEND" == 2 && "$HTTPS_MODE" == 3 ) ]]; then
     echo 'The control panel (/control/) is the platform administrator'"'"'s back office; reaching it from the website is off by default.'
     if [[ "$HTTPS_MODE" == 1 ]]; then
       echo 'Plain HTTP is restricted to this computer; use HTTPS for LAN access.'
@@ -123,7 +129,7 @@ ask_setup_questions() {
   [[ "$HOSTING_MODEL" != 3 ]] || question MS_SUBDOMAIN 'First makerspace subdomain' makerspace slug || return 1
   echo 'Staff always need two-step sign-in (an authenticator app or a passkey); this answer is for members.'
   question SETUP_MFA_ENABLED 'Let members turn on two-step sign-in too?' Y choices:Y,y,yes,YES,N,n,no,NO || return 1
-  question SETUP_SOCIAL_PROVIDERS 'Which sign-in options besides email + password? Google, Apple, GitHub — comma list, or none' google providers || return 1
+  question SETUP_SOCIAL_PROVIDERS 'Which sign-in options besides email + password? Google, Apple, GitHub, Clerk — comma list, or none' google providers || return 1
   ask_setup_landing || return 1
   ask_setup_areas || return 1
   ask_setup_scanner || return $?
@@ -244,7 +250,7 @@ setup_summary() {
   case "$HOSTING_MODEL" in 1) hosting='one makerspace' ;; 2) hosting='several makerspaces at /m/<slug>' ;; 3) hosting='hosting other makerspaces on subdomains' ;; esac
   website="$(frontend_mode_label "$RUN_FRONTEND")"
   [[ "$RUN_FRONTEND" == 1 ]] || website+="$([[ -n "$SITE_ORIGINS" ]] && echo ', website elsewhere' || echo ', no website')"
-  case "$HTTPS_MODE" in 1) https='plain HTTP' ;; 2) https='automatic Caddy HTTPS' ;; 3) https='existing reverse proxy' ;; esac
+  case "$HTTPS_MODE" in 1) https='plain HTTP' ;; 2) https='automatic Caddy HTTPS' ;; 3) https='existing reverse proxy' ;; 4) https='Cloudflare Tunnel (no open ports)' ;; esac
   [[ "$STORAGE" == 1 ]] && storage='bundled Silo' || storage='external S3'
   printf '  Hosting model: %s; install: %s; HTTPS: %s; storage: %s\n' \
     "$hosting" "$website" "$https" "$storage"
@@ -284,12 +290,17 @@ setup_summary() {
   else services+='API, live events, worker, scheduler'; fi
   [[ "$RUN_FRONTEND" == 2 ]] && services+=', API edge' || services+=', website'
   [[ "$HTTPS_MODE" != 2 ]] || services+=', Caddy HTTPS edge'
+  [[ "$HTTPS_MODE" != 4 ]] || services+=', Caddy edge and cloudflared tunnel connector'
   echo "  Will run: $services; one-shot database/orchestration initialization and migrations."
   if [[ "$HOSTING_MODEL" == 3 ]]; then
     echo "  API origin: https://$MS_SUBDOMAIN.$PLATFORM_DOMAIN (also https://$PLATFORM_DOMAIN)."
     echo "  DNS: point the platform apex, origin and tenant subdomains at this server."
   elif [[ "$HTTPS_MODE" != 1 ]]; then
-    echo "  API origin: https://$WEBHOST. Point its DNS at this server/proxy."
+    if [[ "$HTTPS_MODE" == 4 ]]; then
+      echo "  API origin: https://$WEBHOST. In Cloudflare, publish that host name on your tunnel with service HTTP caddy:80."
+    else
+      echo "  API origin: https://$WEBHOST. Point its DNS at this server/proxy."
+    fi
   fi
   if [[ "$STORAGE" == 1 && "$HTTPS_MODE" != 1 ]]; then
     echo "  Storage DNS: files.${PLATFORM_DOMAIN:-$WEBHOST} must point at this server/proxy."

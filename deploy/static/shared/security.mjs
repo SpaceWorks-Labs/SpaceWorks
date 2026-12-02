@@ -24,7 +24,11 @@ export function publicConfig(env) {
   return config;
 }
 
-export function securityHeaders(env, headers = new Headers(), { embed = false, privateResponse = true } = {}) {
+// Decision 960: a space's public page may embed a video, from these two privacy-mode hosts only
+// (the server accepts just youtube-nocookie and Vimeo dnt=1 URLs). Never the console or /control/.
+export const PAGE_FRAME_ORIGINS = 'https://www.youtube-nocookie.com https://player.vimeo.com';
+
+export function securityHeaders(env, headers = new Headers(), { embed = false, privateResponse = true, publicPage = false } = {}) {
   headers.set('X-Content-Type-Options', 'nosniff');
   headers.set('Referrer-Policy', 'no-referrer');
   headers.set('Strict-Transport-Security', 'max-age=31536000');
@@ -39,7 +43,7 @@ export function securityHeaders(env, headers = new Headers(), { embed = false, p
       `img-src 'self' data: blob: ${origins(env.IMAGE_ORIGINS)}`,
       `media-src 'self' blob: ${origins(env.MEDIA_ORIGINS)}`,
       // Decision 263: embedded Metabase/Grafana dashboards; same as default-src while unset.
-      `frame-src 'self' ${origins(env.FRAME_ORIGINS)}`, "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
+      `frame-src 'self' ${origins(env.FRAME_ORIGINS)}${publicPage ? ` ${PAGE_FRAME_ORIGINS}` : ''}`, "object-src 'none'", "base-uri 'self'", "form-action 'self'", "frame-ancestors 'none'",
     ].join('; '));
   }
   if (privateResponse) {

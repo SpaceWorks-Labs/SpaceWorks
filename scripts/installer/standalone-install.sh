@@ -201,7 +201,7 @@ EOF
   if tar -tzf "$STAGE/$TARBALL" | grep -Eq '(^/|(^|/)\.\.(/|$))'; then fail 'The bundle contains unsafe paths; nothing was installed.'; fi
   mkdir "$STAGE/runtime"; tar -xzf "$STAGE/$TARBALL" -C "$STAGE/runtime" --strip-components=1
   ENTRY="$STAGE/runtime/scripts/installer/install-entry.sh"
-  [ -f "$ENTRY" ] || fail "Release $VER predates this installer; use 0.12.0 or newer."
+  [ -f "$ENTRY" ] || fail "Release $VER predates this installer; use 1.0.0 or newer."
   COMMIT=$(sed -n 's/.*"commit": *"\([0-9a-f]\{40\}\)".*/\1/p' "$STAGE/release.json")
   [ -n "$COMMIT" ] || fail 'release.json carries no commit.'
 

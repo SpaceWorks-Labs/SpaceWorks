@@ -28,7 +28,7 @@ Read by every backend process. `ALLOWED_HOSTS`, `SECRET_KEY` and the proxy postu
 |---|---|---|
 | `ADMIN_SITE_NAME` | `'Space Works'` | Site name shown in the `/control/` admin. |
 | `ACCOUNT_DELETION_RETENTION_DAYS` | `90` | Days between the account deletion request and scheduled identity purge; Stage A immediately deactivates the account. |
-| `ACCOUNT_UNIFICATION_ACK` | empty | Upgrade to 0.12.0 only: the `plan_sha256` printed by `manage.py account_unification_report` after you reviewed it. The one-account-per-person migration refuses to convert existing staff accounts until this matches; leave it empty on fresh installs and once migrated. |
+| `ACCOUNT_UNIFICATION_ACK` | empty | Upgrade to 1.0.0 only: the `plan_sha256` printed by `manage.py account_unification_report` after you reviewed it. The one-account-per-person migration refuses to convert existing staff accounts until this matches; leave it empty on fresh installs and once migrated. |
 | `ALLOWED_HOSTS` | `['localhost', '127.0.0.1']` | Django's host check; add every custom domain on self-host. |
 | `CORS_ALLOWED_ORIGINS` | `['http://localhost:5000', 'http://localhost:5173']` | Browser origins allowed to call the API. Set to your website origins in production. |
 | `CSRF_TRUSTED_ORIGINS` | `[]` | `https://` origins trusted for Django form posts such as the `/control/` login. Needed in production behind HTTPS. |
@@ -99,7 +99,7 @@ The built-in fair-use defaults need `PLATFORM_DOMAIN_SUFFIX`; plans, limits and 
 | `THROTTLE_PERSON_TOKEN_MANAGE` | `30/hour` | Rate for creating and revoking personal access tokens. |
 | `THROTTLE_OAUTH_CONSENT` | `30/hour` | Rate for granting app-connection consent. |
 | `THROTTLE_API_CLIENT_MANAGE` | `120/hour` | Rate for creating, rotating and revoking API clients in the console. |
-| `THROTTLE_MINOR_PERSON_LOOKUP` | `60/min` | Rate for the staff person lookup used when adding a minor or guardian (0.12.0). |
+| `THROTTLE_MINOR_PERSON_LOOKUP` | `60/min` | Rate for the staff person lookup used when adding a minor or guardian (1.0.0). |
 | `WEB_TELEMETRY_ALLOWED_ORIGINS` | empty | Comma-separated HTTPS origins (no paths) a self-hosted page-analytics provider may send to. Empty = only the built-in destinations. Set the same value on the website container so its CSP matches ([providers](web-telemetry-providers.md)). |
 | `WEB_TELEMETRY_MIXPANEL_TOKEN` | empty | Public project token; pass all Mixpanel settings to backend and website. See [app setup](web-telemetry-providers.md#mixpanel-product-setup) and the canonical [design-system rule 8.3](https://github.com/SpaceWorks-Labs/SpaceWorks-Design-System/blob/main/docs/product-rules.md). |
 | `WEB_TELEMETRY_MIXPANEL_API_HOST` | `https://api.mixpanel.com` | Bare HTTPS collection origin; EU projects use `https://api-eu.mixpanel.com`. |
@@ -291,11 +291,11 @@ master switch and configured credentials. OIDC keeps its per-provider `is_enable
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `SETUP_MFA_ENABLED` | unset (preserve model default: on) | First `setup_instance` creation only: `y` or `n`. Guided setup defaults to `Y`. |
-| `SETUP_SOCIAL_PROVIDERS` | unset (preserve model defaults: all on) | First creation only: comma list of `google,apple,github`, or literal `none`. Guided setup defaults to `google`. |
+| `SETUP_SOCIAL_PROVIDERS` | unset (preserve model defaults: all on) | First creation only: comma list of `google,apple,github,clerk`, or literal `none`. Clerk is off unless listed. Guided setup defaults to `google`. |
 
 Both are one-shot setup inputs, excluded from backup compatibility requirements; do not add them to
 runtime service settings. Reruns never rewrite an existing login-methods row. Use
-`manage.py set_login_methods --mfa on|off --providers google,apple,github` (or `--providers none`) for
+`manage.py set_login_methods --mfa on|off --providers google,apple,github,clerk` (or `--providers none`) for
 later changes; the command validates the full state and records an audit event in the same transaction.
 
 ## Two-step sign-in
@@ -543,7 +543,8 @@ build time. The container settings are read by the nginx image's start-up script
 (`frontend/docker-entrypoint.d/`) and written into `config.js`, so one image serves any
 deployment; a container value wins over the build value. The container also reads
 `TURNSTILE_SITE_KEY`, `WEB_ANALYTICS_*`, `CONTROL_PLANE_PROXY`, `CONTROL_PLANE_ALLOW_CIDRS`,
-`UI_DELIGHT_ENABLED` and `UI_EASTER_EGGS_ENABLED` (documented above).
+`UI_DELIGHT_ENABLED` and `UI_EASTER_EGGS_ENABLED` (documented above), and `IDENTITY_PROVIDER`
+(`firebase` adds the Firebase Auth hosts to the CSP; see the sign-in section of the delivery reference).
 
 | Variable | Default | Notes |
 | --- | --- | --- |
@@ -565,7 +566,7 @@ The start-up scripts also accept internal path overrides (`TENANT_CONFIG_PATH`,
 control-plane routing overrides (`CONTROL_PLANE_UPSTREAM`, default `http://backend:8000`;
 `CONTROL_PLANE_PROTO`, default `$external_scheme`). Leave them unset.
 
-## Removed in 0.12.0
+## Removed in 1.0.0
 
 These were documented and read in the last 0.9.x build (`v0.9.2`) and are no longer read.
 Remove them from `.env`; leaving them has no effect.
@@ -578,7 +579,7 @@ Remove them from `.env`; leaving them has no effect.
 | `THROTTLE_ARCHIVE_RECIPIENT_VERIFY` | Same removal. |
 | `PRINT_URL_TTL_SECONDS` | Unused; private print files use `EVIDENCE_URL_TTL_SECONDS`. |
 
-Pre-release builds of 0.12.0 also briefly read `MOBILE_MIN_VERSION_IOS` and
+Pre-release builds of 1.0.0 also briefly read `MOBILE_MIN_VERSION_IOS` and
 `MOBILE_MIN_VERSION_ANDROID` (use `MIN_NATIVE_APP_VERSION_IOS` / `_ANDROID`, or per-registration
 minimum versions in `/control/`) and `WHATSAPP_GRAPH_VERSION` (use `WHATSAPP_META_GRAPH_VERSION`).
 There is no staff two-step sign-in switch: it is a platform rule.

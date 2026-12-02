@@ -11,7 +11,7 @@ Space Works does not care which company runs each part. It needs four things and
 So "a VPS with Supabase, Cloudflare R2 and Resend" or "Render with Neon and Brevo" are ordinary choices. This page
 gives the exact settings for each class, then three worked examples. Provider prices, free-tier limits and
 region lists change; check them in your own account. None of these combinations has been run against a real
-provider account for 0.12.0; the files and settings were checked statically.
+provider account for 1.0.0; the files and settings were checked statically.
 
 ```mermaid
 flowchart LR
@@ -124,6 +124,22 @@ Only the Redis profile needs it: `CLOUD_TASK_PROFILE=redis`, `CLOUD_SCHEDULER=be
 with `CLOUD_SCHEDULER=loop` (a scheduler process) or `external` (a cron calling the scheduler role), or the free
 profile with its tick. The 0.12 periodic work (guest-pass expiry and notices, post-event join follow-ups, pickup
 reminders) is part of the scheduled-task catalogue and runs in all of them.
+
+## Sign-in with Supabase Auth or Firebase Auth (optional)
+
+Members can sign in with accounts they already have in a Supabase or Firebase project, beside the SpaceWorks
+accounts and the other providers. The hosted service only proves identity; roles, two-step sign-in and audit stay in
+SpaceWorks, and staff keep their passwords. Set, on the release/migrate process (it seeds the provider once, switched
+off, and is idempotent on every later release):
+
+| Pick | Set | Then |
+| --- | --- | --- |
+| Supabase Auth | `IDENTITY_PROVIDER=supabase`, `SUPABASE_URL=https://<ref>.supabase.co` | Add `https://<site>/auth/supabase/callback` to the project's Redirect URLs. The project must use asymmetric JWT signing keys (RS256/ES256). |
+| Firebase Auth | `IDENTITY_PROVIDER=firebase`, `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, `FIREBASE_AUTH_DOMAIN` | Add the site's domain to Authorized domains; pass `IDENTITY_PROVIDER=firebase` to the frontend container too (CSP). |
+| Auth0, Clerk, Cognito, Keycloak, Authentik, Azure AD, Okta | nothing here | Add a generic OpenID Connect provider in `/control/` (issuer, JWKS URL, client ID). |
+
+`IDENTITY_PROVIDER_UPSTREAMS` (default `google`) lists the upstream choices to offer, e.g. `google,github`. Turn the
+provider on in `/control/` after a test sign-in. Nothing secret is configured: verification uses the public keys.
 
 ## Origins and cookies
 

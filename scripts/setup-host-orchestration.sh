@@ -93,6 +93,18 @@ configure_setup_instance() {
     backend --role management python manage.py setup_instance --organization-name "${ORG_NAME:-}"
 }
 
+# Decision 949: the hybrid "Sign-in" answer seeds a DISABLED Supabase/Firebase provider row. Public
+# identifiers only; idempotent, so a retried setup changes nothing.
+configure_setup_identity_provider() {
+  local word; word="$(signin_provider_word "${SIGNIN_CHOICE:-1}")"
+  [[ -n "$word" ]] || return 0
+  IDENTITY_PROVIDER="$word" SUPABASE_URL="${SUPABASE_URL:-}" FIREBASE_PROJECT_ID="${FIREBASE_PROJECT_ID:-}" \
+  FIREBASE_WEB_API_KEY="${FIREBASE_WEB_API_KEY:-}" FIREBASE_AUTH_DOMAIN="${FIREBASE_AUTH_DOMAIN:-}" \
+  ${COMPOSE[@]+"${COMPOSE[@]}"} run --rm --no-deps -T -e IDENTITY_PROVIDER -e SUPABASE_URL -e FIREBASE_PROJECT_ID \
+    -e FIREBASE_WEB_API_KEY -e FIREBASE_AUTH_DOMAIN \
+    backend --role management python manage.py add_identity_provider --from-env
+}
+
 configure_setup_stripe() {
   SETUP_STRIPE_SECRET_KEY="$STRIPE_SECRET_KEY" \
   SETUP_STRIPE_WEBHOOK_SECRET="$STRIPE_WEBHOOK_SECRET" \

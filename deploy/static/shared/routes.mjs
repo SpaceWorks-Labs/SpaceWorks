@@ -1,4 +1,4 @@
-const RESERVED = new Set(('.well-known about account admin api assets bookings boot.js browser-alerts-sw.js checkout config.js control '
+const RESERVED = new Set(('.well-known about account admin api assets auth bookings boot.js browser-alerts-sw.js checkout config.js control '
   + 'discover display docs e embed event-check-in events favicon.ico features fonts guest-admin health '
   + 'healthz help hosting index.html install inventory items kiosk m machine-jobs machine-service machines '
   + 'media member member-sw.js mfa now o oauth organization-invitations organizations pay print privacy redoc '
@@ -13,6 +13,13 @@ export function safePath(pathname) {
   if (/[\\\u0000-\u0020\u007f%]/.test(path) || path.includes('//')
       || path.split('/').some(part => part === '.' || part === '..')) return null;
   return path;
+}
+
+/** A tenant public page document: /m/<slug>, /o/<slug> or a single-segment page handle. */
+export function isPublicPagePath(path) {
+  if (/^\/(?:m|o)\/[^/]+\/?$/.test(path)) return true;
+  const handle = path.match(/^\/([a-z0-9](?:[a-z0-9._-]{1,28}[a-z0-9]))\/?$/);
+  return Boolean(handle && !RESERVED.has(handle[1]));
 }
 
 export function route(path, userAgent = '') {

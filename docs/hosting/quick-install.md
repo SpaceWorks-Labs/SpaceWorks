@@ -49,7 +49,7 @@ installed; without it, it says that only the checksum was verified. Only then do
 bundle, and images are pulled at that exact release tag. To check by hand:
 
 ```sh
-tag=v0.12.0-main.7.abcdef012345   # a real tag from the Releases page
+tag=v1.0.0-main.7.abcdef012345   # a real tag from the Releases page
 base=https://github.com/SpaceWorks-Labs/SpaceWorks/releases/download/$tag
 curl -fsSLO $base/SHA256SUMS -O $base/SHA256SUMS.sig -O $base/SHA256SUMS.pem
 cosign verify-blob SHA256SUMS --signature SHA256SUMS.sig --certificate SHA256SUMS.pem \
@@ -116,7 +116,7 @@ Pass options after `sh -s --`, or use the matching environment variable.
 | Option | What it does |
 | --- | --- |
 | `--dry-run` | Checks and plan only. |
-| `--version X.Y.Z` | Install that published release (0.12.0 or newer) instead of the latest (`SPACEWORKS_VERSION`). An older version than the installed one is refused. |
+| `--version X.Y.Z` | Install that published release (1.0.0 or newer) instead of the latest (`SPACEWORKS_VERSION`). An older version than the installed one is refused. |
 | `--frontend full` or `--frontend api-only` | Answer the website question up front (`SPACEWORKS_FRONTEND`). Chosen once, at first install. |
 | `--repo owner/name` | Install and update from a fork (`SPACEWORKS_REPOSITORY`). |
 | `--non-interactive --answers-file private.json` | Unattended install from a private (mode 0600) answers file. |

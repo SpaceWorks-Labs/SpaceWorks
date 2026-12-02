@@ -24,6 +24,6 @@ into a new non-routable deployment and attach DB/object/decryption evidence. Ord
 Signup, provider schema/CLI validation and live acceptance remain required; this guide claims no price or SLA.
 [Provider reference](https://render.com/docs/free) reviewed 2026-10-18; recheck before provisioning.
 
-## New in 0.12.0
+## New in 1.0.0
 
-See [the 0.12.0 settings](cloud-environment.md#new-settings-in-0120) and [choose your hosting](../choose-your-hosting.md). The blueprints (`render.yaml`, `deploy/render.managed.yaml`, `deploy/render.brokerless.yaml`, `deploy/render.free.yaml`) list every non-secret 0.12.0 setting at its safe default, including `WHATSAPP_META_GRAPH_VERSION` and the `NOTIFICATION_*` keys. Add `TURNSTILE_SECRET_KEY` and `WEB_PUSH_VAPID_PRIVATE_KEY` to the environment group yourself only when you turn Turnstile or browser alerts on; Render would otherwise prompt for them at blueprint creation.
+See [the 1.0.0 settings](cloud-environment.md#new-settings-in-0120) and [choose your hosting](../choose-your-hosting.md). The blueprints (`render.yaml`, `deploy/render.managed.yaml`, `deploy/render.brokerless.yaml`, `deploy/render.free.yaml`) list every non-secret 1.0.0 setting at its safe default, including `WHATSAPP_META_GRAPH_VERSION` and the `NOTIFICATION_*` keys. Add `TURNSTILE_SECRET_KEY` and `WEB_PUSH_VAPID_PRIVATE_KEY` to the environment group yourself only when you turn Turnstile or browser alerts on; Render would otherwise prompt for them at blueprint creation.

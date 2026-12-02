@@ -53,7 +53,8 @@ EXPORTED_FIELDS = {
 }
 FIELD_ADDITIONS = {
     "makerspaces.MemberCard": "revoked_note last_emailed_at verify_show_name verify_show_photo verify_consent_at "
-                              "verify_consent_version email_format number_text",
+                              "verify_consent_version email_format number_text "
+                              "photo_review_state photo_review_note photo_reviewed_at photo_reprint_needed photo_reprint_marked_at",
 }
 _CREDENTIAL = "Bearer credential material: never exported, reported or shown to staff (SPEC §13)."
 OMITTED_MODELS = {

@@ -12,6 +12,12 @@ PROVIDER_INGRESS_ROUTES = frozenset({
     "messaging-twilio-status", "messaging-twilio-inbound", "messaging-meta-platform", "messaging-meta",
     "whatsapp-meta-webhook", "whatsapp-twilio-inbound", "whatsapp-twilio-status",
 })
+# Cutover routes claim the source gate EXCLUSIVELY inside their own transaction (`source_gate.claim`, `mark_migrated_out`, reopen). The
+# request middleware must not hold its shared boundary beside that: the boundary lives on a lock-only connection, so the view's exclusive
+# request would wait forever on its own request's shared hold (CUTOVER-DEADLOCK lane). They stay HTTP_EXEMPTIONS members.
+SELF_LOCKING_HTTP_ROUTES = frozenset({
+    "tenant-migration-source-quiesce", "tenant-migration-source-archive", "tenant-migration-source-recover",
+})
 HTTP_EXEMPTIONS = {
     "notification-media": (
         "Single-use GET resolves its tenant from the hashed media grant, then takes "
@@ -105,6 +111,8 @@ HTTP_EXEMPTIONS = {
     "social-github-link-start": "Global social identity state is excluded from tenant quiescence.",
     "social-oidc-link-start": "Global social identity state is excluded from tenant quiescence.",
     "social-link-callback": "Global social identity state is excluded from tenant quiescence.",
+    "social-hosted-exchange": "Global social identity state is excluded from tenant quiescence.",
+    "social-hosted-link": "Global social identity state is excluded from tenant quiescence.",
     "device-attestation-challenge": "Global device authority is excluded from tenant quiescence.",
     "device-login": "Global device authority is excluded from tenant quiescence.",
     "device-passkey-options": "Global passkey ceremony state is excluded from tenant quiescence.",
@@ -144,6 +152,7 @@ HTTP_ANONYMOUS_EXEMPTIONS = {
        for view in ("PasskeyAuthenticateOptionsView", "PasskeyAuthenticateVerifyView", "PasskeyMfaOptionsView")},
     "apps.accounts.views_social_login.SocialNonceView.post": "Global social-login nonce state.",
     "apps.accounts.views_social_login.SocialLoginView.post": "Global social identity and session state.",
+    "apps.accounts.views_hosted_idp.HostedIdpExchangeView.post": "Global social identity, spent-token and session state.",
     # Login security S-A (passkeys, web only) and S-B (risk code resend, "this wasn't me").
     "apps.accounts.passkeys.views.PasskeyAuthenticateOptionsView.post": "Global passkey ceremony state.",
     "apps.accounts.passkeys.views.PasskeyAuthenticateVerifyView.post": "Global passkey credential and session state.",

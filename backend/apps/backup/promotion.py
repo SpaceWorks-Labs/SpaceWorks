@@ -111,6 +111,8 @@ def _promote_atomic(artifact_id, artifact_ids):
         "status", "object_key", "manifest", "size_bytes", "archive_sha256",
         "age_encrypted", "completed_at", "expires_at", "failure_detail", "updated_at",
     ))
+    from apps.integrations.operation_failure_hooks import backup
+    backup(archive)
     audit.record(
         archive.requested_by,
         "backup.archive_completed",

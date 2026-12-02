@@ -8,28 +8,13 @@ from django.apps import apps
 
 from .tenant_dump_authority import AUTHORITY_FIELD_OVERRIDES
 from .tenant_dump_field_snapshot import (
-    AUTO_CREATED_FIELD_NAMES,
-    FIRST_PARTY_FIELD_NAMES,
-    THIRD_PARTY_FIELD_NAMES,
-    UNMANAGED_FIELD_NAMES,
+    AUTO_CREATED_FIELD_NAMES, FIRST_PARTY_FIELD_NAMES, THIRD_PARTY_FIELD_NAMES, UNMANAGED_FIELD_NAMES,
 )
 from .tenant_dump_model_catalog import (
-    AUTO_CREATED_TABLE_RULES,
-    FIRST_PARTY_APP_LABELS,
-    FIRST_PARTY_MODEL_RULES,
-    THIRD_PARTY_INSTALLED_APP_LABELS,
-    THIRD_PARTY_MODEL_APP_LABELS,
-    THIRD_PARTY_MODEL_RULES,
-    UNMANAGED_MODEL_RULES,
-    UNOWNED_TABLE_RULES,
+    AUTO_CREATED_TABLE_RULES, FIRST_PARTY_APP_LABELS, FIRST_PARTY_MODEL_RULES, THIRD_PARTY_INSTALLED_APP_LABELS,
+    THIRD_PARTY_MODEL_APP_LABELS, THIRD_PARTY_MODEL_RULES, UNMANAGED_MODEL_RULES, UNOWNED_TABLE_RULES,
 )
-from .tenant_dump_types import (
-    AuthorityDisposition,
-    AuthorityField,
-    ModelDisposition,
-    NoAuthorityField,
-    authority,
-)
+from .tenant_dump_types import AuthorityDisposition, AuthorityField, ModelDisposition, NoAuthorityField, authority
 
 
 class TenantDumpCatalogError(AssertionError):
@@ -105,9 +90,20 @@ class TenantDumpCatalogError(AssertionError):
 # CX10 pass 8: integrations/0056 DocumentEmailIntent; all 11 fields inherit DROP
 # from data_export. No source dispatch approval travels or resumes on import.
 # Reconstructed the 805-row graph and reproduced its existing pin before editing;
-# added only this model/field row, then hashed catalog_schema() canonical JSON.
+# Shop request_fingerprint plus concurrent GuestPass.issuing_intent: reproduced both prior pins before merging.
 # Orchestrator must verify schema_digest() against the live model graph.
-CATALOG_SCHEMA_SHA256 = "ae2b7d76ec56d241e10477636dc9edd2522046964c096b485afacf6b5d41ed57"
+# Notifications 1-2: reproduced Wave F's 806-row pin; reviewed nine added fields, retaining deployment-local DROP rules.
+# INTEGRATE-CARD: re-pinned for card_designs 0014 CardBrandKit (classified in data_export/classification_studio.py).
+# FIX-889: re-pinned after the 1.0.0 columns (integrations/0061 delivery lease_token and the accounts, devices,
+# notifications, operations, shop and managed_hosting 2026-11 migrations); validate_field_coverage had already
+# passed, so every added field is classified, and only the field-name list in this digest moved.
+# INTEGRATE-2 (2026-11-21): re-pinned once after the join/completeness/showcase lanes (member_answers, forms_quiz, groupings,
+# freeze, lost and found, notice board, card photo review, project invites, platform applications_open); field coverage passed.
+# INTEGRATE-3 (2026-11-21): re-pinned once for MembershipApplicationFile (makerspaces 0166, classified in
+# data_export + catalog_application_files.py) and the SECFIX/INTERCONNECT/TEAMMATE model fields; field coverage passes.
+# CLERK-AUTH (2026-11-25): re-pinned once for accounts.OidcProvider.client_secret (the encrypted Clerk OAuth secret) and
+# accounts.PlatformLoginMethods.clerk_enabled (accounts 0068); both declared in tenant_dump_field_snapshot_core, field coverage passes.
+CATALOG_SCHEMA_SHA256 = "6f6aafa2851050f514278066ffb8d415498f93e955e76a53b4bb2afe68f57030"
 
 
 def catalog_models(apps_registry=apps):

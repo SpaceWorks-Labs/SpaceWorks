@@ -8,7 +8,10 @@ snapshot, so no new personal-data column exists.
 
 EXTRA_FIELDS = {
     "makerspaces.MembershipRequest": "changes_note changes_requested_at changes_rounds",
-    "makerspaces.MembershipPlan": "join_photo join_phone join_state",
+    "makerspaces.MembershipPlan": "join_photo join_phone join_state "
+                                  "payment_mode payment_instructions renewal_requires_approval renewal_reask_answers renewal_reask_photo renewal_extra_grace_days renew_into renewal_smart_group",
+    # FEAT-RENEWAL: stamps of when a held renewal was approved / re-confirmed (the actor is in the audit entry).
+    "makerspaces.MembershipTerm": "renewal_held_at renewal_approved_at renewal_reasked_at",
 }
 
 

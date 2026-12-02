@@ -15,6 +15,29 @@ from .authority_reimbursements import SOURCE_PATHS as _REIMBURSEMENT_SOURCES
 
 APPS_DIR = Path(project_apps.__file__).resolve().parent
 AUTHORIZATION_SOURCES = (
+    APPS_DIR / "integrations" / "governance_notice_delivery.py",
+    APPS_DIR / "managed_hosting" / "limit_notices.py",
+    APPS_DIR / "integrations" / "notification_policy_support.py",
+    APPS_DIR / "hardware_requests" / "notification_loan_lifecycle.py",
+    APPS_DIR / "hardware_requests" / "notification_outcomes.py",
+    APPS_DIR / "hardware_requests" / "notification_outcome_contact.py",
+    APPS_DIR / "bookings" / "notification_outcomes.py",
+    APPS_DIR / "integrations" / "notification_gallery_recipients.py",
+    APPS_DIR / "integrations" / "operation_failure_notifications.py",
+    APPS_DIR / "integrations" / "notification_personal_quiet.py",
+    APPS_DIR / "integrations" / "operational_notice_settings.py",
+    APPS_DIR / "integrations" / "security_purpose.py",
+    APPS_DIR / "organizations" / "authority_notices.py",
+    APPS_DIR / "accounts" / "authority_summary_notices.py",
+    APPS_DIR / "accounts" / "authority_notices.py",
+    APPS_DIR / "accounts" / "platform_notice_preferences.py",
+    APPS_DIR / "accounts" / "staff_role_notices.py",
+    APPS_DIR / "integrations" / "notification_catalog_money.py",
+    APPS_DIR / "integrations" / "notification_money_timing.py",
+    APPS_DIR / "integrations" / "notification_wa_meta_templates.py",
+    APPS_DIR / "integrations" / "notification_wa_twilio_templates.py",
+    APPS_DIR / "managed_hosting" / "billing_contacts.py",
+    APPS_DIR / "machines" / "authority_notices.py",
     APPS_DIR / "accounts" / "booking_decision_deletion.py",
     APPS_DIR / "accounts" / "admin_staff_lifecycle.py",
     APPS_DIR / "events" / "booking_decision_access.py",
@@ -140,4 +163,9 @@ AUTHORIZATION_SOURCES += tuple(APPS_DIR / app / name for app, name in (
     ("makerspaces", "public_stats_capabilities.py"),
     ("makerspaces", "public_stats_settings_writes.py"),
     ("inventory", "public_stats_projection.py"),
+))
+
+# Shared live event capability admission and its conditional dependency evaluator.
+AUTHORIZATION_SOURCES += tuple(APPS_DIR / "events" / name for name in (
+    "services_capabilities.py", "services_capability_rules.py", "services_preflight.py",
 ))

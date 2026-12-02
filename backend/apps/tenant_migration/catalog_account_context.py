@@ -17,7 +17,7 @@ AUTHORITY_ENTRIES = (
     )) for field in ('role_snapshot', 'machine_scope_snapshot', 'machine_ids_snapshot', 'credential_generation')),
     *((('notifications.NotificationPreference', field), authority(
         D.PRESERVE, "Staff-track holders' category/channel choices travel without provider endpoints or proof.",
-    )) for field in ('makerspace', 'user', 'category', 'channels', 'email_fallback')),
+    )) for field in ('makerspace', 'user', 'category', 'channels', 'email_fallback', 'event_overrides', 'quiet_hours')),
     *((('makerspaces.MakerspaceMembership', field), authority(
         (D.PRESERVE, D.RESET),
         'Tenant staff roles and notification choices travel; member authority resets to Member.',
@@ -41,6 +41,9 @@ AUTHORITY_ENTRIES = (
     )),
     (("accounts.User", "retired_at"), authority(
         D.RESET, "Retired and merged shells never travel as live identities; stubs have no retirement authority.",
+    )),
+    (("accounts.User", "optional_notice_events"), authority(
+        D.DROP, "Account-global operational choices are outside a tenant transfer; existing target choices stay authoritative.",
     )),
     (("accounts.User", "credential_generation"), authority(
         D.RESET, "Credential and invitation generations are source-local proof state, never target credentials.",

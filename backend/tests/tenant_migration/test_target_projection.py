@@ -106,7 +106,8 @@ def test_authority_rows_follow_the_explicit_drop_or_decision_22_policy():
 
 def test_only_open_membership_request_states_are_authority_rows():
     policy = ROW_POLICIES["makerspaces.MembershipRequest"]
-    assert policy.condition == ("state", frozenset({"requested", "invited", "awaiting_vouches", "changes_requested"}))
+    assert policy.condition == ("state", frozenset({"requested", "invited", "awaiting_vouches", "changes_requested",
+                                                  "accepted_awaiting_form", "held"}))  # aligned with the registry row policy
     assert row_disposition("makerspaces.MembershipRequest", {"state": "awaiting_vouches"}, None) == "drop"
 
 

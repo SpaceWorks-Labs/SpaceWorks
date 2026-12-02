@@ -123,7 +123,12 @@ def rollback_import_objects(job):
             object_storage.delete_object(row.bucket_kind, row.target_key)
         object_storage.delete_object("private", row.staging_key)
         if row.quota_charged_at is not None and job.target_makerspace_id:
-            limits.free_storage(job.target_makerspace, row.size)
+            with transaction.atomic():
+                # fix839: claim the refund with a conditional UPDATE so overlapping rollbacks credit once.
+                claimed = TenantImportObject.objects.filter(
+                    pk=row.pk, quota_charged_at__isnull=False).update(quota_charged_at=None)
+                if claimed:
+                    limits.free_storage(job.target_makerspace, row.size)
         TenantImportObject.objects.filter(pk=row.pk).update(
             state=TenantImportObject.State.ROLLED_BACK,
             quota_charged_at=None,

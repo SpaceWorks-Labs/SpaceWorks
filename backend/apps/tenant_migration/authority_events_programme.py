@@ -20,6 +20,7 @@ FIELDS = {
     ('bookings.BookableSpace', 'public_token'): 'Public URL identity read by programme resolution; it identifies a page and grants no staff authority.',
     ('events.Event', 'capacity'): 'Ordinary tenant content read by programme preparation (clone, website, admission); it travels as data and grants no target authority.',
     ('events.Event', 'custom_form'): 'Ordinary tenant content read by programme preparation (clone, website, admission); it travels as data and grants no target authority.',
+    ('events.Event', 'delivery_mode'): 'Delivery configuration participates in event admission; retained content grants no target authority and target capabilities are rechecked.',
     ('events.Event', 'image_key'): 'Ordinary tenant content read by programme preparation (clone, website, admission); it travels as data and grants no target authority.',
     ('events.Event', 'payment_amount'): 'Ordinary tenant content read by programme preparation (clone, website, admission); it travels as data and grants no target authority.',
     ('events.Event', 'public_token'): 'Public URL identity read by programme resolution; it identifies a page and grants no staff authority.',

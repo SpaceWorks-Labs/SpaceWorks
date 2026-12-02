@@ -14,6 +14,26 @@ def _reference(disposition, model, *edges):
 S = AuditReferenceDisposition.SOURCE_LOCAL_SNAPSHOT
 
 SNAPSHOT_AUDIT_EDGES = {}
+# Security/billing receipts are source history, never imported delivery authority.
+SNAPSHOT_AUDIT_EDGES.update(_reference(S, None,
+    ("notification.intent_created", "recipient_id"),
+    ("notification.intent_created", "source_id"),
+    ("loan.lifecycle_confirmed", "loan_id"),
+    ("operations.failure_observed", "incident_id"),
+    ("operations.failure_alerted", "incident_id"),
+    ("operations.failure_recovered", "incident_id"),
+    ("account.authority_notice_queued", "recipient_id"),
+    ("account.authority_notice_queued", "subject_id"),
+    ("account.authority_notice_queued", "organization_id"),
+    ("organization.authority_notice_queued", "organization_id"),
+    ("organization.authority_notice_queued", "affected_id"),
+    ("organization.authority_notice_queued", "membership_id"),
+    ("machine.authority_notice_queued", "machine_id"),
+    ("managed_hosting.billing_contacts_updated", "contact_ids"),
+    ("platform.hosting_invoice_notice", "makerspace_id"),
+    ("platform.hosting_invoice_notice", "manager_ids"),
+    ("platform.hosting_invoice_notice", "operator_ids"),
+))
 SNAPSHOT_AUDIT_EDGES.update(
     _reference(
         S, "backup.RestoreOperation",

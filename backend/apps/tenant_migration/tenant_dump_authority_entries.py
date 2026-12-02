@@ -267,6 +267,18 @@ AUTHORITY_ENTRIES = (
         "Tenant-authored wording remains bounded by reset target delivery policy.",
     ),
     *_same(
+        "integrations.ReminderWording",
+        "email_subject email_body short_text",
+        D.PRESERVE,
+        "Tenant-authored reminder wording remains bounded by reset target delivery policy.",
+    ),
+    *_same(
+        "integrations.ReminderRoutingSettings",
+        "fallback_order grace_ending_enabled payment_pending_after_hours application_waiting_after_days",
+        D.PRESERVE,
+        "Tenant reminder routing choices; channel availability is re-checked on the target at send time.",
+    ),
+    *_same(
         "apiclients.ApiKeyRequest",
         "status",
         (D.PRESERVE, D.DROP),

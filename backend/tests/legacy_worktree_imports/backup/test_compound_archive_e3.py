@@ -1,6 +1,6 @@
 import pytest as _legacy_pytest
 
-_legacy_pytest.skip('Not in release 0.12.0: apps.backup.models.MakerspaceArchiveCustodyState, apps.backup.models.MakerspaceArchiveRecipient, apps.backup.recipients', allow_module_level=True)
+_legacy_pytest.skip('Not in release 1.0.0: apps.backup.models.MakerspaceArchiveCustodyState, apps.backup.models.MakerspaceArchiveRecipient, apps.backup.recipients', allow_module_level=True)
 
 from tests.account_split.sweep_helpers import (
     create_test_user as _create_test_user,

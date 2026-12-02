@@ -42,6 +42,7 @@ def sweep_subject_exports_task():
                         if locked.status == "running" and locked.deadline_at < timezone.now():
                             services._fail_job(locked, DataExportJob.FailureCode.DEADLINE_EXCEEDED,
                                                "The personal export worker deadline expired.",
+                                               delete_on_commit=True,
                                                queryset=rbac.scope_for_scheduled_work(
                                                    DataExportJob.objects.all(), makerspace_id=job.makerspace_id,
                                                ))

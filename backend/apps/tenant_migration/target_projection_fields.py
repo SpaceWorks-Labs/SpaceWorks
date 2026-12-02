@@ -52,6 +52,14 @@ TARGET_FIELD_PROJECTION = {
     ("makerspaces.MakerspaceMembershipSettings", "vouch_replaces_approval"): TargetField(
         False, reason="A target reviewer must authorize admission independently of source vouches.",
     ),
+    ("makerspaces.MakerspaceMembershipSettings", "join_order"): TargetField(
+        "form_first", reason="Target staff choose when the join form is asked."),
+    ("makerspaces.MakerspaceMembershipSettings", "auto_approve"): TargetField(
+        False, reason="A target reviewer must authorize admission independently of source automatic approval."),
+    ("makerspaces.MakerspaceMembershipSettings", "auto_approval_conditions"): TargetField(
+        [], reason="The conditions name a smart group or unit by source id; target staff choose them again."),
+    ("makerspaces.MembershipPlan", "join_order"): TargetField(
+        None, reason="A plan's join-order override is chosen again by target staff."),
     ("makerspaces.MembershipRequest", "state"): TargetField(
         "canceled", condition=("state", "awaiting_payment"),
         reason="Unsettled debt travels, but its settlement cannot grant source-authorized membership.",

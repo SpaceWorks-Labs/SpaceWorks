@@ -75,6 +75,8 @@ DATASET_SPECS = {
     "hardware_requests.RequesterAccountability": ("lending/accountability.csv", P(("makerspace",))),
     "hardware_requests.ReturnEvent": ("lending/return_events.csv", P(("makerspace",))),
     "integrations.ChatTemplate": ("notifications/chat_templates.csv", P(("makerspace",))),
+    "integrations.ReminderRoutingSettings": ("notifications/reminder_routing.csv", P(("makerspace",))),
+    "integrations.ReminderWording": ("notifications/reminder_wording.csv", P(("makerspace",))),
     "integrations.DestinationCategoryScope": ("notifications/destination_category_scopes.csv", P(("destination__makerspace",), ("category__makerspace",))),
     "integrations.DestinationMachineScope": ("notifications/destination_machine_scopes.csv", P(("destination__makerspace",), ("machine__makerspace",))),
     "integrations.DestinationMachineTypeScope": ("notifications/destination_machine_type_scopes.csv", P(("destination__makerspace",), ("machine_type__makerspace",))),
@@ -123,6 +125,7 @@ DATASET_SPECS = {
     "makerspaces.MembershipRequest": ("members/membership_requests.csv", P(("makerspace",), ("selected_plan__makerspace", "admission_payment__makerspace"))),
     "makerspaces.MakerspaceMembershipSettings": ("members/admission_settings.csv", P(("makerspace",), ("default_plan__makerspace",))),
     "makerspaces.MembershipVouch": ("members/membership_vouches.csv", P(("makerspace",), ("request__makerspace",))),
+    "makerspaces.MembershipApplicationFile": ("members/application_files.csv", P(("makerspace",), ("request__makerspace",))),
     "makerspaces.MembershipPlan": ("members/membership_plans.csv", P(("makerspace",))),
     "makerspaces.MembershipTerm": ("members/membership_terms.csv", P(("membership__makerspace",))),
     "makerspaces.InvitationRequest": ("members/invitation_requests.csv", P(("makerspace",))),
@@ -215,12 +218,13 @@ from .classification_guest_passes import DATASETS as GUEST_PASS_DATASETS  # noqa
 DATASET_SPECS.update(GUEST_PASS_DATASETS)
 from .classification_r3_org_units import DATASETS as R3_ORG_UNIT_DATASETS  # noqa: E402
 DATASET_SPECS.update(R3_ORG_UNIT_DATASETS)
-from .classification_r3_org_b4 import DATASETS as R3_ORG_B4_DATASETS  # noqa: E402
-DATASET_SPECS.update(R3_ORG_B4_DATASETS)
-from .classification_studio import DATASETS as STUDIO_DATASETS  # noqa: E402
-DATASET_SPECS.update(STUDIO_DATASETS)
 from .classification_l3b import DATASET_SPECS as L3B_DATASETS  # noqa: E402
 DATASET_SPECS.update(L3B_DATASETS)
+# Decisions 960/975/976/978 (groupings, showcase, member answers, notice board/pause/lost-and-found, tests): one loop.
+import importlib as _importlib  # noqa: E402
+for _module in ("classification_r4_groupings", "classification_showcase", "classification_member_answers",
+                "classification_comp4", "classification_join_b", "classification_r3_org_b4", "classification_studio"):
+    DATASET_SPECS.update(_importlib.import_module(f"{__package__}.{_module}").DATASETS)
 from .classification_adapter import DATASET_SPECS as ADAPTER_DATASETS  # noqa: E402
 DATASET_SPECS.update(ADAPTER_DATASETS)
 from .classification_booking_decision import DATASETS as BOOKING_DECISION_DATASETS

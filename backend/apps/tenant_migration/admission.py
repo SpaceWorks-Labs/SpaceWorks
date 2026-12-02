@@ -23,6 +23,11 @@ from apps.backup.capture_managers import every_row
 
 def export_row_policy(model_label, row):
     """Return ``(emit_row, contributes_live_edges)`` before closure traversal."""
+    if model_label == "makerspaces.MembershipApplicationFile":
+        # Decision 990: only an attached file travels, and only with its retained application.
+        if row.request_id is None or row.state != "attached":
+            return False, False
+        return export_row_policy("makerspaces.MembershipRequest", row.request)
     if model_label in {"makerspaces.MembershipVouch", "makerspaces.MembershipRequestUnit"}:
         # A vouch is retained history only when its application is retained. Apply
         # this before the user closure too, so a dropped application's voucher

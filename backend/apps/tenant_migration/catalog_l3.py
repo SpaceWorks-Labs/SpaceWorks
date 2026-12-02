@@ -76,7 +76,8 @@ FIELD_NAMES = {
 }
 FIELD_NAMES = {label: frozenset(names.split()) for label, names in FIELD_NAMES.items()}
 MEMBER_CARD_FIELDS = ("revoked_note last_emailed_at verify_show_name verify_show_photo verify_consent_at "
-                      "verify_consent_version email_format number_text")
+                      "verify_consent_version email_format number_text "
+                      "photo_review_state photo_review_note photo_reviewed_at photo_reprint_needed photo_reprint_marked_at")
 EXTRA_FIELDS = {"makerspaces.MemberCard": frozenset(MEMBER_CARD_FIELDS.split())}
 _OMITTED = {"card_designs.CardPhotoCutout", "card_designs.CardPhotoBatch", "card_designs.CardPhotoBatchItem",
             "card_designs.MakerspaceImageAdapter", "card_designs.PlatformImageAdapter", "card_designs.CardJob", "card_designs.CardFont", "card_designs.CardVerifyToken",

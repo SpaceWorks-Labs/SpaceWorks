@@ -8,6 +8,8 @@ parent (order lines) name that parent's space (L8: an unpredicated table is not 
 
 Omitted, deliberately: an order's `status_secret`, the bearer secret behind a guest's
 signed status link. A moved space mints a fresh one; the buyer can ask for a new link.
+The source-local request fingerprint is also omitted: portable import reconstructs it
+empty and retries compare remapped frozen lines/pickup without repricing.
 """
 
 from .types import TenantPredicate as P
@@ -27,7 +29,7 @@ EXPORTED_FIELDS = {
     "shop.ShopOrder": "id makerspace channel status buyer guest_name guest_email pickup_at pickup_event pickup_code "
                       "currency subtotal discount_total total tax_total amount_due pricing_snapshot digest "
                       "status_secret cash_session created_by created_at expires_at paid_at ready_at collected_at "
-                      "collected_by closed_at close_reason reminders_sent idempotency_key",
+                      "collected_by closed_at close_reason reminders_sent idempotency_key request_fingerprint",
     "shop.ShopOrderLine": "id order variant label sku quantity unit_amount discount_amount line_total tax_rate_bps "
                           "hsn_code taxable_amount tax_amount",
     "shop.ShopOrderReturn": "id makerspace order line quantity disposition amount refund_case reason created_by "
@@ -38,8 +40,10 @@ EXPORTED_FIELDS = {
 FIELD_ADDITIONS = {"procurement.ToBuyItem": "source_shop_variant"}
 ALWAYS_OMITTED = {
     ("shop.ShopOrder", "status_secret"): "Bearer secret of a guest's status link; a moved space mints a new one.",
+    ("shop.ShopOrder", "request_fingerprint"): "Source-local variant/event hash; portable import reconstructs empty for frozen-line replay comparison.",
 }
 NON_CREDENTIAL = {
+    ("shop.ShopOrder", "request_fingerprint"): "Replay-intent hash of basket and pickup references; authenticates nothing.",
     ("shop.ShopOrder", "digest"): "Digest of the quote a buyer was shown (price-changed check); authenticates nothing.",
     ("shop.ShopOrder", "pickup_code"): "A short handover code shown to the buyer; staff still check it at the desk "
                                        "and it opens nothing online.",

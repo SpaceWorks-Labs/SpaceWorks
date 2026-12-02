@@ -13,7 +13,7 @@ FIELDS = {
     "makerspaces.GuestPass": "id makerspace holder kind status valid_from valid_until pass_date sponsor "
                              "sponsor_membership product entitlements accepted_waiver waiver_version "
                              "waiver_accepted_at issued_by revoked_by revoked_at revoked_reason "
-                             "converted_membership operation_id created_at",
+                             "converted_membership operation_id issuing_intent created_at",
     "makerspaces.DayPassProduct": "id makerspace name amount currency entitlements daily_cap is_public is_active "
                                   "archived_at created_at updated_at",
     "makerspaces.GuestPassPolicy": "id makerspace guest_borrowing_mode guest_machine_mode sponsored_liability "
@@ -39,3 +39,25 @@ NON_REFERENCE_JSON_FIELDS = frozenset({
     ("makerspaces.GuestPass", "entitlements"),
     ("makerspaces.DayPassProduct", "entitlements"),
 })
+
+# Frozen issuing intent is private in readable/subject exports, and typed/remapped
+# in portable exports so operation replay compares identities on the target.
+JSON_REFERENCE_FIELDS = frozenset({("makerspaces.GuestPass", "issuing_intent")})
+INTENT_REFERENCE_MODELS = {
+    "actor_id": "accounts.User", "holder_id": "accounts.User", "sponsor_id": "accounts.User",
+    "product_id": "makerspaces.DayPassProduct",
+}
+
+
+def intent_user_edges(row, *, error_class=ValueError):
+    intent = row.get("issuing_intent", {})
+    if not isinstance(intent, dict):
+        raise error_class("Invalid guest-pass issuing intent.")
+    edges = []
+    for field, label in INTENT_REFERENCE_MODELS.items():
+        value = intent.get(field)
+        if value is not None and (type(value) is not int or value <= 0):
+            raise error_class("Invalid guest-pass intent reference.")
+        if value is not None and label == "accounts.User":
+            edges.append(("issuing_intent." + field, value))
+    return edges

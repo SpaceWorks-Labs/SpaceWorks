@@ -63,6 +63,8 @@ OMITTED_MODELS = {
         "Live application authorization and deployment-local verifier binding."
     ),
     "accounts.OidcBrowserAttempt": "Transient authentication state.",
+    # Decision 949: spent Supabase/Firebase token digests, kept only until the token expires.
+    "accounts.HostedIdpConsumedToken": "Transient authentication state.",
     # Phase 8. One row per submitted address -- including addresses that belong to
     # nobody, since anyone can create one by asking for a reset -- holding a live OTP
     # digest and a credential fingerprint. Transient authentication state, and global

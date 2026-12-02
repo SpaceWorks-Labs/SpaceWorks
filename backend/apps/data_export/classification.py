@@ -34,12 +34,22 @@ from .classification_guest_passes import FIELDS as GUEST_PASS_FIELDS  # noqa: E4
 EXPORTED_MODEL_FIELDS.update(GUEST_PASS_FIELDS)
 from .classification_r3_org_units import FIELDS as R3_ORG_UNIT_FIELDS  # noqa: E402
 EXPORTED_MODEL_FIELDS.update(R3_ORG_UNIT_FIELDS)
+from .classification_r4_groupings import FIELDS as R4_GROUPINGS_FIELDS  # noqa: E402
+EXPORTED_MODEL_FIELDS.update(R4_GROUPINGS_FIELDS)
+from .classification_showcase import FIELDS as SHOWCASE_FIELDS  # noqa: E402
+EXPORTED_MODEL_FIELDS.update(SHOWCASE_FIELDS)
+from .classification_member_answers import FIELDS as MEMBER_ANSWERS_FIELDS  # noqa: E402
+EXPORTED_MODEL_FIELDS.update(MEMBER_ANSWERS_FIELDS)
 from .classification_r3_org_b4 import FIELDS as R3_ORG_B4_FIELDS  # noqa: E402
 EXPORTED_MODEL_FIELDS.update(R3_ORG_B4_FIELDS)
 from .classification_studio import FIELDS as STUDIO_FIELDS  # noqa: E402
 EXPORTED_MODEL_FIELDS.update(STUDIO_FIELDS)
 from .classification_l3b import EXPORTED_FIELDS as L3B_FIELDS, OMITTED_MODELS as L3B_OMITTED  # noqa: E402
 EXPORTED_MODEL_FIELDS.update(L3B_FIELDS)
+from .classification_comp4 import FIELDS as COMP4_FIELDS  # noqa: E402
+EXPORTED_MODEL_FIELDS.update(COMP4_FIELDS)
+from .classification_join_b import FIELDS as JOIN_B_FIELDS  # noqa: E402
+EXPORTED_MODEL_FIELDS.update(JOIN_B_FIELDS)
 EXPORTED_MODEL_FIELDS["makerspaces.Makerspace"] += " loan_context_generations"
 from apps.tenant_migration.catalog_broadcasts import EXPORTED_FIELDS as BROADCAST_FIELDS
 EXPORTED_MODEL_FIELDS.update(BROADCAST_FIELDS)
@@ -56,7 +66,7 @@ from apps.tenant_migration.catalog_p2_bookings import EXPORTED_FIELDS as P2_BOOK
 EXPORTED_MODEL_FIELDS.update(P2_BOOKING_FIELDS)
 EXPORTED_MODEL_FIELDS["bookings.Booking"] += " " + " ".join(sorted(BOOKING_EXTRA_FIELDS))
 EXPORTED_MODEL_FIELDS["notifications.MemberNotificationPreference"] += " daily_digest"
-EXPORTED_MODEL_FIELDS["notifications.NotificationPreference"] = "id makerspace user category channels email_fallback updated_at"
+EXPORTED_MODEL_FIELDS["notifications.NotificationPreference"] = "id makerspace user category channels email_fallback event_overrides quiet_hours updated_at"
 from .classification_r2_l1 import extend as extend_r2_l1
 extend_r2_l1(EXPORTED_MODEL_FIELDS)
 from .classification_r2_l5 import extend as extend_r2_l5  # noqa: E402
@@ -73,6 +83,8 @@ from .classification_o_b2 import extend as extend_o_b2  # noqa: E402
 extend_o_b2(EXPORTED_MODEL_FIELDS)
 from .classification_e_b8 import extend as extend_e_b8  # noqa: E402
 extend_e_b8(EXPORTED_MODEL_FIELDS)
+from .classification_join_order import extend as extend_join_order  # noqa: E402  (decision 975)
+extend_join_order(EXPORTED_MODEL_FIELDS)
 EXPORTED_MODEL_FIELDS = exported_fields(EXPORTED_MODEL_FIELDS)
 OMITTED_MODELS = {
     **NOTIFICATION_OMITTED,

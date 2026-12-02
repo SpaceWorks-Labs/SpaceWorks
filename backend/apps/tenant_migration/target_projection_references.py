@@ -39,6 +39,21 @@ FK_POLICIES = {
         ReferenceDisposition.REMAP_RESOLVED,
         "Remap retained application history; the unit choice of a dropped open application does not travel.",
     ),
+    # Decision 990: an attached application file follows its retained application.
+    ("makerspaces.MembershipApplicationFile", "request"): ForeignKeyPolicy(
+        ReferenceDisposition.REMAP_RESOLVED,
+        "Remap retained application history; the file of a dropped open application does not travel.",
+    ),
+    # Groupings and join answers: a grouping value chosen on an application follows that application; a member
+    # answer only remembers which application it came from, so it keeps no link once an open one is dropped.
+    ("groupings.RequestGroupingValue", "request"): ForeignKeyPolicy(
+        ReferenceDisposition.REMAP_RESOLVED,
+        "Remap retained application history; the grouping values of a dropped open application do not travel.",
+    ),
+    ("member_answers.MemberAnswer", "source_request"): ForeignKeyPolicy(
+        ReferenceDisposition.REMAP_RESOLVED,
+        "Remap the retained application; an answer whose open application was dropped keeps no link.",
+    ),
     # Machine access grants and event machine links name a machine type, which resolves like every other type reference.
     ("machines.MachineAccessGrant", "machine_type"): ForeignKeyPolicy(ReferenceDisposition.REMAP_RESOLVED, "Use the built-in/custom machine type map."),
     ("events.MachineEventLink", "machine_type"): ForeignKeyPolicy(ReferenceDisposition.REMAP_RESOLVED, "Use the built-in/custom machine type map."),

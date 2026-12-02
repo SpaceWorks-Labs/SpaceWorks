@@ -7,6 +7,7 @@ import boto3
 from apps.storage_clients import s3_client
 from botocore.client import Config
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 
 from apps.object_storage import delete_all_versions, deletion_contract
@@ -80,16 +81,20 @@ def upload_archive(key, path):
                               ContentLength=size, ContentType="application/octet-stream")
             else:
                 s3.upload_fileobj(handle, bucket, key, ExtraArgs={"ContentType": "application/octet-stream"})
-    except (BotoCoreError, ClientError, OSError) as exc:
+    except (ResponseParserError, BotoCoreError, ClientError, OSError) as exc:
         raise BackupStorageError("The encrypted backup archive could not be stored.") from exc
 
 
 def open_archive(key):
     try:
-        return private_client().get_object(
+        response = private_client().get_object(
             Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=key
-        )["Body"]
-    except (BotoCoreError, ClientError) as exc:
+        )
+        body = response.get("Body") if isinstance(response, dict) else None
+        if not callable(getattr(body, "read", None)) or not callable(getattr(body, "close", None)):
+            raise BackupStorageError("The encrypted backup archive could not be opened.")
+        return body
+    except (ResponseParserError, BotoCoreError, ClientError) as exc:
         raise BackupStorageError("The encrypted backup archive could not be opened.") from exc
 
 
@@ -100,7 +105,7 @@ def delete_archive(key):
             s3, bucket=settings.AWS_STORAGE_BUCKET_NAME, key=key
         )
         return True
-    except (BotoCoreError, ClientError, CapabilityError):
+    except (ResponseParserError, BotoCoreError, ClientError, CapabilityError):
         logger.warning("backup_archive_delete_failed")
         return False
 
@@ -113,7 +118,7 @@ def delete_archive_prefix(prefix):
         delete_owned_prefix(s3, bucket=bucket, prefix=prefix,
                             never_versioned=deletion_contract(s3, bucket))
         return True
-    except (BotoCoreError, ClientError, CapabilityError):
+    except (ResponseParserError, BotoCoreError, ClientError, CapabilityError):
         logger.warning("backup_archive_prefix_delete_failed")
         return False
 
@@ -134,7 +139,7 @@ def ensure_versioning_or_quiescence(bucket):
         if status in {None, "Suspended"}:
             return "quiesced"
         raise CapabilityError("storage_versioning_unknown")
-    except (BotoCoreError, ClientError, CapabilityError) as exc:
+    except (ResponseParserError, BotoCoreError, ClientError, CapabilityError) as exc:
         raise BackupStorageError("Storage capture capability could not be verified.") from exc
 
 
@@ -189,7 +194,7 @@ def assert_object_absent(bucket, key):
         if exc.code == "storage_object_still_present":
             raise BackupStorageError(f"Expired storage object {key} is still present.") from exc
         raise BackupStorageError(f"Expired storage object {key} could not be inspected.") from exc
-    except (BotoCoreError, ClientError) as exc:
+    except (ResponseParserError, BotoCoreError, ClientError) as exc:
         raise BackupStorageError(f"Expired storage object {key} could not be inspected.") from exc
 
 
@@ -250,7 +255,7 @@ def _download_object(bucket, key, destination, *, versioned):
         if exc.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound", "NoSuchVersion"}:
             raise BackupObjectMissing("Storage object was not found.") from exc
         raise BackupStorageError("Could not capture storage object.") from exc
-    except (BotoCoreError, OSError, CapabilityError) as exc:
+    except (ResponseParserError, BotoCoreError, OSError, CapabilityError) as exc:
         raise BackupStorageError(f"Could not capture storage object {key}.") from exc
     finally:
         if body is not None:

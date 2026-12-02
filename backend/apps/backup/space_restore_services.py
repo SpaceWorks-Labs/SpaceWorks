@@ -68,12 +68,14 @@ def confirm_restore(actor, op, typed_slug):
     if op.preview.get("blocked"):
         raise ValidationError({"detail": gettext("Rows outside this space would be left pointing at removed rows."),
                                "code": "dangling_references"})
-    moved = transition(op.pk, (Op.Stage.PREVIEW_READY,), Op.Stage.APPLYING, confirmed_by=actor,
-                       progress={"step": "queued", "percent": 0})
-    if moved is None:
-        raise ValidationError({"detail": gettext("This restore is not waiting for confirmation."), "code": "stage_conflict"})
-    audit.record(actor, "backup.space_restore_confirmed", makerspace=moved.makerspace, target=moved,
-                 meta={"restore_id": str(moved.pk), "archive_id": str(moved.archive_id)})
+    with transaction.atomic():  # the stage change and its audit row commit together, or neither does
+        moved = transition(op.pk, (Op.Stage.PREVIEW_READY,), Op.Stage.APPLYING, confirmed_by=actor,
+                           progress={"step": "queued", "percent": 0})
+        if moved is None:
+            raise ValidationError({"detail": gettext("This restore is not waiting for confirmation."),
+                                   "code": "stage_conflict"})
+        audit.record(actor, "backup.space_restore_confirmed", makerspace=moved.makerspace, target=moved,
+                     meta={"restore_id": str(moved.pk), "archive_id": str(moved.archive_id)})
     from .tasks_space_restore import dispatch_apply
     dispatch_apply(moved)
     return moved
@@ -82,23 +84,26 @@ def confirm_restore(actor, op, typed_slug):
 def abort_restore(actor, op):
     _require_superadmin(actor)
     previous = op.stage
-    moved = transition(op.pk, OPEN_FOR_ABORT, Op.Stage.ABORTED, finished_at=timezone.now())
-    if moved is None:
-        raise ValidationError({"detail": gettext("Only a restore that has not started applying can be cancelled."),
-                               "code": "stage_conflict"})
-    audit.record(actor, "backup.space_restore_aborted", makerspace=moved.makerspace, target=moved,
-                 meta={"restore_id": str(moved.pk), "stage": previous})
+    with transaction.atomic():
+        moved = transition(op.pk, OPEN_FOR_ABORT, Op.Stage.ABORTED, finished_at=timezone.now())
+        if moved is None:
+            raise ValidationError({"detail": gettext("Only a restore that has not started applying can be cancelled."),
+                                   "code": "stage_conflict"})
+        audit.record(actor, "backup.space_restore_aborted", makerspace=moved.makerspace, target=moved,
+                     meta={"restore_id": str(moved.pk), "stage": previous})
     return moved
 
 
 def fail(op_id, stage_from, error, actor=None):
     code = getattr(error, "code", "restore_failed")
     detail = str(error).strip()[:500] or "The restore failed."
-    moved = transition(op_id, stage_from, Op.Stage.FAILED, error_code=code, error_detail=detail,
-                       finished_at=timezone.now())
+    with transaction.atomic():
+        moved = transition(op_id, stage_from, Op.Stage.FAILED, error_code=code, error_detail=detail,
+                           finished_at=timezone.now())
+        if moved is not None:
+            audit.record(actor, "backup.space_restore_failed", makerspace=moved.makerspace, target=moved,
+                         meta={"restore_id": str(moved.pk), "stage": stage_from[0], "error_code": code})
     if moved is not None:
-        audit.record(actor, "backup.space_restore_failed", makerspace=moved.makerspace, target=moved,
-                     meta={"restore_id": str(moved.pk), "stage": stage_from[0], "error_code": code})
         from .space_restore_notifications import notify_outcome
         notify_outcome(moved)
     return moved

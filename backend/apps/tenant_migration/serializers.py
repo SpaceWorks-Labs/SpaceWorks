@@ -6,6 +6,7 @@ from apps.data_export.models import DataExportJob
 
 from .models_import_job import ImportIdentityDecision, TenantImportJob
 from .models_protocol import DisclosureClosureApproval, MigrationPairing
+from apps.core.input_bounds import MaxItemsValidator, bounded_json_dict
 
 
 class TypedErrorSerializer(serializers.Serializer):
@@ -67,13 +68,13 @@ class PendingClosureSerializer(serializers.Serializer):
 
 
 class IdentityDisclosureDecisionSerializer(serializers.Serializer):
-    user_id = serializers.IntegerField()
+    user_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     approved = serializers.BooleanField()
 
 
 class ClosureApprovalCreateSerializer(serializers.Serializer):
     digest = serializers.CharField(min_length=64, max_length=64)
-    decisions = IdentityDisclosureDecisionSerializer(many=True)
+    decisions = IdentityDisclosureDecisionSerializer(many=True, max_length=20000)
 
     def validate_decisions(self, values):
         ids = [item["user_id"] for item in values]
@@ -128,7 +129,7 @@ class MigrationExportJobSerializer(serializers.ModelSerializer):
 
 
 class ImportCreateSerializer(serializers.Serializer):
-    archive = serializers.FileField(write_only=True)
+    archive = serializers.FileField(write_only=True, max_length=255)
     source_archive_digest = serializers.RegexField(r"^[0-9a-f]{64}$")
 
     def validate_archive(self, value):
@@ -180,7 +181,7 @@ class ImportIdentityDecisionSerializer(serializers.Serializer):
     membership_disposition = serializers.ChoiceField(
         choices=ImportIdentityDecision.MembershipDisposition.choices
     )
-    target_user_id = serializers.IntegerField(required=False, allow_null=True)
+    target_user_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     grant_staff_roles = serializers.BooleanField(
         required=False, default=False,
         help_text="link_existing only: keep the person's staff-track roles ACTIVE. Without it a "
@@ -202,7 +203,7 @@ class ImportIdentityDecisionSerializer(serializers.Serializer):
 
 
 class ImportDecisionListSerializer(serializers.Serializer):
-    decisions = ImportIdentityDecisionSerializer(many=True)
+    decisions = ImportIdentityDecisionSerializer(many=True, max_length=20000)
 
     def validate_decisions(self, values):
         source_ids = [item["source_user_id"] for item in values]
@@ -220,7 +221,7 @@ class ImportDecisionListSerializer(serializers.Serializer):
 
 
 class ImportRunSerializer(serializers.Serializer):
-    target_identity = serializers.DictField(required=False, default=dict)
+    target_identity = serializers.DictField(required=False, default=dict, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
 
     def validate_target_identity(self, value):
         if set(value) - {"name", "slug"}:
@@ -243,12 +244,12 @@ class PairingCreateSerializer(serializers.Serializer):
     migration_id = serializers.UUIDField()
     source_tenant_id = serializers.CharField(max_length=64)
     archive_digest = serializers.RegexField(r"^[0-9a-f]{64}$")
-    source = serializers.DictField()
-    target = serializers.DictField()
+    source = serializers.DictField(child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
+    target = serializers.DictField(child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
 
 
 class ReceiptEnvelopeSerializer(serializers.Serializer):
-    payload = serializers.DictField()
+    payload = bounded_json_dict(500)
     signer_fingerprint = serializers.CharField(max_length=64)
     signature = serializers.CharField(max_length=88)
 

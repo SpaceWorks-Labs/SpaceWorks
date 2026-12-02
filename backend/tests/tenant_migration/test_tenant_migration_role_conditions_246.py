@@ -15,7 +15,6 @@ from tests.r2_superadmin_local.helpers import api, space, superadmin
 
 pytestmark = pytest.mark.django_db
 ADMIN = "/api/v1/admin"
-REFUSED = (401, 403, 404)
 ZERO = uuid.UUID(int=0)
 
 
@@ -55,14 +54,15 @@ def test_no_built_in_role_reaches_a_tenant_migration_route(slug):
     client = api(staff_account(lab, f"tm-actor-{slug}", slug))
     before = AuditLog.objects.count()
     for verb, url, body in routes(lab):
-        assert call(client, verb, url, body).status_code in REFUSED, (slug, verb, url)
+        refused = call(client, verb, url, body)  # every role has standing in its own space: 403, never 404 (733/1204)
+        assert (refused.status_code, refused.json()["code"]) == (403, "permission_denied"), (slug, verb, url)
     assert AuditLog.objects.count() == before
 
 
 def test_anonymous_is_refused_on_every_tenant_migration_route():
     lab = space("tm-anon")
     for verb, url, body in routes(lab):
-        assert call(api(), verb, url, body).status_code in (401, 403), (verb, url)
+        assert call(api(), verb, url, body).status_code == 401, (verb, url)
 
 
 def test_the_superadmin_is_not_refused_on_the_identity_and_list_routes():

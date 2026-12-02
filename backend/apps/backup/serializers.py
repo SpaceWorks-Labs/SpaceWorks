@@ -119,4 +119,4 @@ class RecoveryStateSerializer(serializers.ModelSerializer):
 
 
 class RecoveryAcknowledgeSerializer(serializers.Serializer):
-    acknowledgement = serializers.CharField()
+    acknowledgement = serializers.CharField(max_length=1000)

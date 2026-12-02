@@ -9,11 +9,15 @@ FANOUT = {
         "Guest-pass expiry, expiring notices and outstanding-item notices, one tenant at a time "
         "(rides the hourly membership sweep)."
     ),
+    "apps.operations.notice_wiring_sweeps.run_warranty_notices": ("Warranty-ending-soon notices, one tenant at a time (rides the hourly membership sweep, decision 976)."),
     "apps.events.join_followup.send_join_followups": (
         "Post-event join notices to non-member attendees, one tenant at a time (rides the hourly membership sweep)."
     ),
     "apps.makerspaces.notifications_profile_open.send_open_notices": (
         "One-time open-profile notices, one tenant at a time (rides the hourly membership sweep)."
+    ),
+    "apps.member_answers.reminders.send_details_reminders": (
+        "Complete-your-details reminders to members with incomplete answers, one tenant at a time (rides the hourly membership sweep)."
     ),
     "apps.events.venue_fee_retry.retry_unraised_venue_fees": ("Venue-fee retries for published events, one tenant at a time (batch 5, A12)."),
     "apps.machines.job_sweeps._each": "Machine job quote, pickup and prepay steps, one tenant at a time.",

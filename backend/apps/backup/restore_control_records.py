@@ -72,7 +72,7 @@ def rehydrate_control_record(restore_id, options):
     decision, deadline = _control_fields(control)
     manifest = json.loads(Path(options["manifest"]).read_text(encoding="utf-8"))
     completed_at = timezone.now()
-    archive = BackupArchive.objects.select_for_update().get(
+    archive =BackupArchive.objects.select_for_update().get(
         pk=options["archive_id"]
     )
     archive.status = BackupArchive.Status.AVAILABLE
@@ -117,7 +117,10 @@ def rehydrate_control_record(restore_id, options):
             "fencing_token": control.get("fencing_token") or None,
         },
     )
-    state = DeploymentRecoveryState.load()
+    # Lock order: archive, restore row, then the recovery singleton. Every restore_services / recovery path locks the
+    # restore row BEFORE the state row, so taking the state first here could deadlock against them.
+    DeploymentRecoveryState.objects.get_or_create(pk=1)
+    state = DeploymentRecoveryState.objects.select_for_update().get(pk=1)
     state.mode = DeploymentRecoveryState.Mode.QUIESCED
     state.active_restore = restore
     state.save(update_fields=("mode", "active_restore", "updated_at"))

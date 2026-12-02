@@ -175,6 +175,9 @@ OMITTED_FIELD_RECONSTRUCTIONS.update(_rules(
     FRESH, ("payments.Donation", "access_secret"), ("payments.DonationPledge", "manage_secret")))
 # Release 2 L22: a guest's status-link secret is bearer material; the target mints a fresh one.
 OMITTED_FIELD_RECONSTRUCTIONS.update(_rules(FRESH, ("shop.ShopOrder", "status_secret")))
+# Source-local variant/event IDs change on portable import. Frozen remapped order lines
+# and pickup references retain replay intent without repricing (shop.checkout._prior_order).
+OMITTED_FIELD_RECONSTRUCTIONS.update(_rules(EMPTY_STRING, ("shop.ShopOrder", "request_fingerprint")))
 # Release 2 L16: a technician's opt-in link digest and bot-proven chat id are not carried; the
 # target stores them empty and the technician opts in again there.
 OMITTED_FIELD_RECONSTRUCTIONS.update(_rules(

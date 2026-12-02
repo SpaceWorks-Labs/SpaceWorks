@@ -6,6 +6,9 @@ their fields so the catalog guard can prove the model universe is fully reviewed
 """
 
 FIELD_NAMES = {
+    "accounts.AccountProfilePhoto": frozenset((
+        "consent_at consent_version content_type created_at crop_height crop_width crop_x crop_y height_px id "
+        "object_key size_bytes updated_at user width_px").split()),
     "makerspaces.AccountProfile": frozenset((
         "avatar_key bio created_at domains education github_contributions github_synced_at github_username "
         "headline id institution interests is_visible languages links merged_from_legacy open_notice_pending "
@@ -14,8 +17,12 @@ FIELD_NAMES = {
         "show_machine_activity show_projects show_skills show_spaces show_speaking show_status skills status "
         "status_note updated_at user").split()),
     "makerspaces.AccountProject": frozenset((
-        "created_at description id image_key links position profile public_visible source_submission_id "
-        "subtitle tags title updated_at").split()),
+        "created_at description finished_on id image_key links position profile public_visible source_submission_id "
+        "started_on status subtitle tags title updated_at").split()),
+    "makerspaces.ProjectImage": frozenset("caption created_at id image_key position project updated_at".split()),
+    "makerspaces.ProjectTeammate": frozenset("added_at added_by id project seen_at user".split()),
+    "makerspaces.ProjectInvite": frozenset("created_at id invited_by project user".split()),
+    "makerspaces.TeammateBlock": frozenset("created_at id owner person".split()),
     "makerspaces.AccountTimelineEntry": frozenset(
         "description end id kind location order organization profile start title".split()),
     "makerspaces.ProfileAchievement": frozenset(

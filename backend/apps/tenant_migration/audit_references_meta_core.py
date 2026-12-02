@@ -223,7 +223,11 @@ CORE_AUDIT_META_REFERENCES = {
         ("public_problem.resolved", "loan_id"),
         ("public_tool.problem_reported", "loan_id"),
     ),
-    **_reference(R, "machines.MachineConsumablePool", ("procurement.low_stock_flagged", "pool_id")),
+    **_reference(
+        R, "machines.MachineConsumablePool",
+        ("procurement.low_stock_flagged", "pool_id"),
+        ("machine_consumable_pool.reconcile_clamped", "pool_id"),
+    ),
     **_reference(
         R, "procurement.ToBuyItem",
         ("procurement.low_stock_flagged", "to_buy_item_id"),

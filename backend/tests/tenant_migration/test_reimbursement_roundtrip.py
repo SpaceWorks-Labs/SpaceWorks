@@ -48,7 +48,8 @@ def _stage_file(world, monkeypatch):
     from apps.events.models import EventRegistration
     from tests.events.staged_forms.conftest import definition, payload
     from tests.events.staged_forms.test_inline_submission import outer
-    env = SimpleNamespace(space=world.space, event=world.event, owner=world.owner, now=timezone.now())
+    env = SimpleNamespace(space=world.space, event=world.event, owner=world.owner, manager=world.manager,
+        now=timezone.now())
     registration = EventRegistration.objects.get(event=world.event, member=world.owner)
     row = definition(env, key="travel-docs", stage="post_event", due_after_seconds=7 * 86400,
         published_at=world.event.starts_at - timedelta(days=1), questions=[{"id": "file", "label": "File", "type": "file",

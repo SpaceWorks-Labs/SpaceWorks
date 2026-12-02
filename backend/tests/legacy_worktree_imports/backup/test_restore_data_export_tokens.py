@@ -2,7 +2,7 @@
 
 import pytest as _legacy_pytest
 
-_legacy_pytest.skip('Not in release 0.12.0: apps.backup.compound_restore_target, apps.backup.slice_merge_cleanup, apps.backup.slice_merge_database, apps.backup.slice_merge_raw (+2 more)', allow_module_level=True)
+_legacy_pytest.skip('Not in release 1.0.0: apps.backup.compound_restore_target, apps.backup.slice_merge_cleanup, apps.backup.slice_merge_database, apps.backup.slice_merge_raw (+2 more)', allow_module_level=True)
 
 import io
 import json

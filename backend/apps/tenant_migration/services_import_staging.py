@@ -202,6 +202,8 @@ def _persist_staging_failure(job_id, token, actor, exc, failure_code):
             updated_at=timezone.now(),
         )
         if updated:
+            from apps.integrations.operation_failure_hooks import tenant_import
+            tenant_import(TenantImportJob.objects.get(pk=job.pk))
             audit.record(
                 actor, "tenant_migration.import_staging_failed", target=job,
                 meta={"import_id": str(job.pk), "failure_code": failure_code, "format_version": 1},

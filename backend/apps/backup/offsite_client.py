@@ -13,6 +13,7 @@ import json
 import boto3
 from botocore.client import Config
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from cryptography.fernet import InvalidToken
 from django.core.exceptions import ImproperlyConfigured
 
@@ -48,7 +49,7 @@ def destination_client(destination):
             access_key_id=access_key,
             secret_access_key=secret_key,
         )
-    except (BotoCoreError, ValueError) as exc:
+    except (BotoCoreError, ValueError, ResponseParserError) as exc:
         raise OffsiteDestinationError("client_unavailable") from exc
 
 
@@ -109,7 +110,7 @@ def stream_copy(source_body, s3, bucket, locator):
         s3.upload_fileobj(
             reader, bucket, locator, ExtraArgs={"ContentType": "application/octet-stream"}
         )
-    except (BotoCoreError, ClientError, OSError) as exc:
+    except (BotoCoreError, ClientError, OSError, ResponseParserError) as exc:
         raise OffsiteDestinationError(_code(exc, "upload_failed")) from exc
     return reader.size, reader.digest.hexdigest()
 
@@ -121,7 +122,7 @@ def put_index(s3, bucket, locator, facts):
             Bucket=bucket, Key=index_locator(locator), Body=body,
             ContentType="application/json",
         )
-    except (BotoCoreError, ClientError) as exc:
+    except (BotoCoreError, ClientError, ResponseParserError) as exc:
         raise OffsiteDestinationError(_code(exc, "index_upload_failed")) from exc
 
 
@@ -137,7 +138,7 @@ def read_back(s3, bucket, locator, *, expected_size, expected_sha256, sink=None)
             digest.update(chunk)
             if sink is not None:
                 sink.write(chunk)
-    except (BotoCoreError, ClientError, OSError) as exc:
+    except (BotoCoreError, ClientError, OSError, ResponseParserError) as exc:
         raise OffsiteDestinationError(_code(exc, "read_back_failed")) from exc
     finally:
         if body is not None and hasattr(body, "close"):
@@ -154,7 +155,7 @@ def read_back(s3, bucket, locator, *, expected_size, expected_sha256, sink=None)
 def open_remote(s3, bucket, locator):
     try:
         return s3.get_object(Bucket=bucket, Key=locator)["Body"]
-    except (BotoCoreError, ClientError) as exc:
+    except (BotoCoreError, ClientError, ResponseParserError) as exc:
         raise OffsiteDestinationError(_code(exc, "read_failed")) from exc
 
 
@@ -167,7 +168,7 @@ def read_index(s3, bucket, locator):
         return value
     except (ValueError, UnicodeDecodeError) as exc:
         raise OffsiteDestinationError("index_invalid") from exc
-    except (BotoCoreError, ClientError, OSError) as exc:
+    except (BotoCoreError, ClientError, OSError, ResponseParserError) as exc:
         raise OffsiteDestinationError("index_read_failed") from exc
     finally:
         body.close()
@@ -177,7 +178,7 @@ def delete_remote(s3, bucket, locator):
     try:
         delete_all_versions(s3, bucket=bucket, key=locator)
         delete_all_versions(s3, bucket=bucket, key=index_locator(locator))
-    except (BotoCoreError, ClientError) as exc:
+    except (BotoCoreError, ClientError, ResponseParserError) as exc:
         raise OffsiteDestinationError(_code(exc, "delete_failed")) from exc
 
 
@@ -188,7 +189,7 @@ def probe(destination, *, nonce):
     payload = f"spaceworks-offsite-probe:{nonce}".encode()
     try:
         s3.put_object(Bucket=destination.bucket, Key=locator, Body=payload)
-    except (BotoCoreError, ClientError) as exc:
+    except (BotoCoreError, ClientError, ResponseParserError) as exc:
         raise OffsiteDestinationError(_code(exc, "probe_write_failed")) from exc
     read_back(
         s3, destination.bucket, locator,
@@ -196,7 +197,7 @@ def probe(destination, *, nonce):
     )
     try:
         delete_all_versions(s3, bucket=destination.bucket, key=locator)
-    except (BotoCoreError, ClientError) as exc:
+    except (BotoCoreError, ClientError, ResponseParserError) as exc:
         raise OffsiteDestinationError(_code(exc, "probe_delete_failed")) from exc
 
 

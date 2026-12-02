@@ -63,6 +63,14 @@ def apply_user_closure(rows, closure):
         for row in result.get("makerspaces.MemberProject", ())
         if row["profile_id"] not in dropped_profiles
     )
+    # Join package: a stub-linked person's answers (and reminder state) never travel, like their application answers.
+    for label in ("member_answers.MemberAnswer", "member_answers.MemberDetailsReminder", "forms_quiz.QuizAttempt"):
+        if label in result:
+            result[label] = tuple(row for row in result[label] if row["membership_id"] not in stub_memberships)
+    # Decision 990: a stub-linked person's application files never travel, like their application answers.
+    if "makerspaces.MembershipApplicationFile" in result:
+        result["makerspaces.MembershipApplicationFile"] = tuple(
+            row for row in result["makerspaces.MembershipApplicationFile"] if row["owner_id"] not in stubs)
     for label in ("makerspaces.ProfileTimelineEntry", "makerspaces.PublicHandle"):
         result[label] = tuple(row for row in result.get(label, ())
                               if row["profile_id"] not in dropped_profiles)
@@ -74,6 +82,7 @@ def excluded_stub_profile_object_keys(before, after):
     fields = {
         "makerspaces.MemberProfile": "avatar_key",
         "makerspaces.MemberProject": "image_key",
+        "makerspaces.MembershipApplicationFile": "object_key",
     }
     removed = set()
     retained = set()

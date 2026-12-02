@@ -2,7 +2,7 @@
 
 import pytest as _legacy_pytest
 
-_legacy_pytest.skip('Not in release 0.12.0: apps.backup.recipient_selection, apps.backup.public_page_reconstruction, apps.backup.compound_restore_state', allow_module_level=True)
+_legacy_pytest.skip('Not in release 1.0.0: apps.backup.recipient_selection, apps.backup.public_page_reconstruction, apps.backup.compound_restore_state', allow_module_level=True)
 
 from types import SimpleNamespace
 from uuid import uuid4

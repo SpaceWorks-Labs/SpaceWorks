@@ -32,6 +32,18 @@ def client_error(code="500", status=500):
     return ClientError({"Error": {"Code": code}, "ResponseMetadata": {"HTTPStatusCode": status}}, "op")
 
 
+class FakeBody:
+    """A streaming body: `open_archive` now refuses anything that cannot be read and closed (an unparsable provider answer)."""
+    def __init__(self, data):
+        self.data, self.closed = data, False
+
+    def read(self):
+        return self.data
+
+    def close(self):
+        self.closed = True
+
+
 class FakeS3:
     def __init__(self, *, raises=None, length=7):
         self.raises, self.length, self.calls = raises, length, []
@@ -49,7 +61,7 @@ class FakeS3:
 
     def get_object(self, **kw):
         self._do("get", **kw)
-        return {"Body": b"body"}
+        return {"Body": FakeBody(b"body")}
 
     def generate_presigned_url(self, op, Params, ExpiresIn):
         self._do("sign", op=op, params=Params, ttl=ExpiresIn)
@@ -102,7 +114,7 @@ def test_upload_archive_maps_missing_local_file_to_typed_error(fake_s3, tmp_path
 
 def test_open_archive_returns_body_and_maps_failure(fake_s3, settings):
     fake = fake_s3()
-    assert storage.open_archive("k1") == b"body"
+    assert storage.open_archive("k1").read() == b"body"
     assert fake.calls[0][1] == {"Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": "k1"}
     fake_s3(raises=client_error())
     with pytest.raises(storage.ExportStorageError, match="could not be opened"):
@@ -275,8 +287,10 @@ def test_create_throttle_keys_on_authenticated_post_only():
 # ----------------------------------------------------- subject_account_profile.py
 def test_account_profile_records_empty_without_a_profile():
     user = User.objects.create_user(username="no-profile", email="no-profile@example.test")
+    # The account export also carries the profile photo (JOIN-D) and the project gallery/teamships (decisions 981/982).
     assert account_profile_records(user) == {
-        "profile": [], "projects": [], "timeline": [], "achievements": []}
+        "profile": [], "projects": [], "timeline": [], "achievements": [],
+        "profile_photo": [], "project_gallery": [], "project_teamships": []}
 
 
 def test_account_profile_records_include_only_own_profile_without_keys():

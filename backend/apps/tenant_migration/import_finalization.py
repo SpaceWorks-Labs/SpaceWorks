@@ -69,4 +69,6 @@ def _commit_completion(job_id, *, actor):
         raise ImportCompletionAuditError(
             "The import completion audit entry could not be recorded."
         ) from exc
+    from apps.integrations.operation_failure_hooks import tenant_import
+    tenant_import(job)
     return job, True

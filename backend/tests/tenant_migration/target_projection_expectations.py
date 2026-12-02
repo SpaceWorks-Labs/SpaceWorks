@@ -40,6 +40,10 @@ EXPECTED_TARGET_VALUES = {
     ("makerspaces.Makerspace", "smtp_username"): "",
     ("makerspaces.Makerspace", "smtp_use_tls"): True,
     ("makerspaces.Makerspace", "smtp_use_ssl"): False,
+    ("makerspaces.MakerspaceMembershipSettings", "join_order"): "form_first",
+    ("makerspaces.MakerspaceMembershipSettings", "auto_approve"): False,
+    ("makerspaces.MakerspaceMembershipSettings", "auto_approval_conditions"): [],
+    ("makerspaces.MembershipPlan", "join_order"): None,
     ("makerspaces.Makerspace", "enabled_modules"): [
         "public_inventory", "request_workflow", "staff_admin", "scanner",
         "evidence_uploads", "qr_management", "member_accounts",
@@ -61,7 +65,7 @@ EXPECTED_TARGET_VALUES = {
         # Default-on events, email and legal capabilities added since.
         "events.team_moderation", "events.crew_kinds", "events.badge_designer", "events.badge_desk_print",
         "events.role_badges", "events.discovery_filters", "events.space_insights", "email.sender_identity",
-        "legal.space_pages",
+        "legal.space_pages", "cards.profile_photo", "membership.showcase",
     ],
     ("events.EventRegistration", "pay_by"): None,
     ("events.HackathonTeam", "deleted_at"): None,

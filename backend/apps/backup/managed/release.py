@@ -1,6 +1,7 @@
 """Finite, serialized maintenance operation; owner credentials never reach web."""
 
 import os
+import sys
 
 from apps.backup.database_grants import GrantTarget, provision_runtime_role
 from config.cloud_database import connect_database, database_spec
@@ -135,6 +136,17 @@ def run_release(*, adopt=False):
         if os.environ.get("SETUP_SUPERADMIN_USERNAME"):
             with connection.execute_wrapper(fenced_query):
                 call_command("setup_instance")
+            guard.assert_valid()
+        if os.environ.get("IDENTITY_PROVIDER", "").strip():
+            # Decision 949: seed the hosted sign-in provider from env (idempotent, disabled when new).
+            # A bad value is reported, never fatal: a sign-in typo must not block a release.
+            from django.core.management.base import CommandError
+
+            try:
+                with connection.execute_wrapper(fenced_query):
+                    call_command("add_identity_provider", from_env=True)
+            except CommandError as exc:
+                print(f"Hosted identity provider not seeded: {exc}", file=sys.stderr)
             guard.assert_valid()
         with connection.cursor() as cursor:
             tables = {model._meta.db_table for model in apps.get_models(include_auto_created=True) if model._meta.managed}

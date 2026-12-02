@@ -14,6 +14,7 @@ import uuid
 from datetime import timedelta
 
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 from django.db import transaction
 from django.db.models import F, Q
@@ -110,7 +111,7 @@ def _push_one(upload_id, holder):
             source = storage.client().get_object(
                 Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=archive.object_key
             )["Body"]
-        except (BotoCoreError, ClientError) as exc:
+        except (BotoCoreError, ClientError, ResponseParserError) as exc:
             raise offsite_client.OffsiteDestinationError("source_unavailable") from exc
         sent_size, sent_sha256 = offsite_client.stream_copy(
             source, s3, destination.bucket, row.remote_locator

@@ -4,6 +4,8 @@ The shop travels with its space (data_export `classification_r2_l22`): its catal
 stock history, orders, returns and cash-ups. The frozen order quote travels unchanged --
 ids inside it are source-local history. A guest's status-link secret is replaced on the
 target (`omitted_fields`); pickup codes stay unique per space (`unique_values`).
+The request fingerprint stays intact in raw dumps, but portable archives omit it and
+reconstruct an empty string so retries compare remapped frozen lines and pickup.
 """
 
 FIELD_NAMES = {
@@ -21,7 +23,7 @@ FIELD_NAMES = {
     "shop.ShopOrder": "id makerspace channel status buyer guest_name guest_email pickup_at pickup_event pickup_code "
                       "currency subtotal discount_total total tax_total amount_due pricing_snapshot digest "
                       "status_secret cash_session created_by created_at expires_at paid_at ready_at collected_at "
-                      "collected_by closed_at close_reason reminders_sent idempotency_key",
+                      "collected_by closed_at close_reason reminders_sent idempotency_key request_fingerprint",
     "shop.ShopOrderLine": "id order variant label sku quantity unit_amount discount_amount line_total tax_rate_bps "
                           "hsn_code taxable_amount tax_amount",
     "shop.ShopOrderReturn": "id makerspace order line quantity disposition amount refund_case reason created_by "
@@ -40,6 +42,8 @@ def authority_entries(authority, disposition):
 
     keep = disposition.PRESERVE
     return (
+        *same("shop.ShopOrder", "request_fingerprint", keep,
+              "Preserve raw dump history; portable archives omit this local-ID hash and reconstruct empty for frozen-line replay."),
         *same("shop.ShopOrder", "channel status currency subtotal discount_total total tax_total amount_due "
               "pricing_snapshot digest created_at expires_at paid_at ready_at collected_at closed_at close_reason "
               "reminders_sent idempotency_key", keep, "An order and its frozen quote are the buyer's money history; never recomputed."),

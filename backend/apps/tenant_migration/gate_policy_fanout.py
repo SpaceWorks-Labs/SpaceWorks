@@ -5,6 +5,9 @@ from .gate_policy_replay import REPLAY_FANOUT_PARTICIPANTS
 
 
 FANOUT_GATE_PARTICIPANTS = {
+    "apps.integrations.operation_failure_policy.sweep": (
+        "Escalates each tenant's open incident inside its skip-and-count source boundary; platform incidents are global."
+    ),
     "apps.events.judging.lifecycle.sweep_notices": "Each persisted result notice re-enters skip-and-count source boundary before delivery.",
     "apps.events.tasks_contributions.sweep_contributor_maintenance_task": "Contributor lease expiry, escalation and committed-notice recovery.",
     "apps.integrations.notification_media.cleanup_grants": (
@@ -34,6 +37,15 @@ FANOUT_GATE_PARTICIPANTS = {
     ),
     "apps.operations.reminder_sweeper.run_reminder_sweep": (
         "Shared source-local reminders; each tenant is gated before discovery or dispatch."
+    ),
+    "apps.notifications.notice_sweeps.run_notice_announcements": (
+        "Pinned space-notice announcements run inside each tenant's skip-and-count source boundary."
+    ),
+    "apps.makerspaces.membership_freeze_sweeps.run_freeze_resumes": (
+        "Pause expiry and resume notices run inside each tenant's skip-and-count source boundary."
+    ),
+    "apps.makerspaces.membership_join_hold.sweep_join_order": (
+        "Hold expiry and form-due reminders run inside each tenant's skip-and-count source boundary."
     ),
     **REPLAY_FANOUT_PARTICIPANTS,
     "apps.devices.services_offline.scan_offline_devices": "Device offline edges and auth-artifact retention.",

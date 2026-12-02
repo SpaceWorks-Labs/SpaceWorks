@@ -1,4 +1,4 @@
-# NOT RUNNABLE in release 0.12.0 (helper kept for reference): Not in release 0.12.0: apps.backup.models.MakerspaceArchiveRecipient, apps.backup.recipients
+# NOT RUNNABLE in release 1.0.0 (helper kept for reference): Not in release 1.0.0: apps.backup.models.MakerspaceArchiveRecipient, apps.backup.recipients
 from tests.account_split.sweep_helpers import (
     configured_membership as _configured_membership,
     create_test_user as _create_test_user,

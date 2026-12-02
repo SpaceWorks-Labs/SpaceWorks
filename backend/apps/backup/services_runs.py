@@ -133,6 +133,8 @@ def _mark_coverage_covered(run, archive):
 @transaction.atomic
 def _finalize_scheduled_run(run):
     finalized = finalize_run(run)
+    from apps.integrations.operation_failure_hooks import backup
+    backup(finalized)
     if finalized.status == BackupRun.Status.COMPLETE:
         PlatformBackupSettings.objects.filter(pk=1).update(
             last_success_at=finalized.finished_at,
@@ -149,12 +151,16 @@ def _fail_run(run, detail):
         "holder": run.holder,
         "status__in": (BackupRun.Status.PENDING, BackupRun.Status.RUNNING),
     }
-    BackupRun.objects.filter(**filters).update(
+    changed = BackupRun.objects.filter(**filters).update(
         status=BackupRun.Status.FAILED,
         failure_detail=message or "The scheduled backup run failed.",
         finished_at=timezone.now(),
     )
-    return BackupRun.objects.get(pk=run.pk)
+    result = BackupRun.objects.get(pk=run.pk)
+    if changed:
+        from apps.integrations.operation_failure_hooks import backup
+        backup(result)
+    return result
 
 
 @transaction.atomic
@@ -175,3 +181,6 @@ def _fail_stale_runs():
         )
         if failed and holder is not None:
             _release_lease(holder)
+        if failed:
+            from apps.integrations.operation_failure_hooks import backup
+            backup(BackupRun.objects.get(pk=run_id))

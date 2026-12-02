@@ -30,7 +30,7 @@ FIRST_PARTY_FIELD_NAMES = {
     'accounts.DeviceGrant': frozenset('app_id attestation_key_id attestation_public_key attestation_subject_fingerprint attested_at authority created_at credential_generation environment id last_used_at login_method platform registration revoked_at signing_identity staff_makerspace_id status user'.split()),
     'accounts.DeviceRefreshFamily': frozenset('created_at grant id reuse_detected_at revoked_at user'.split()),
     'accounts.DeviceRefreshToken': frozenset('blacklisted_at created_at expires_at family id jti rotated_at token_fingerprint'.split()),
-    'accounts.PlatformLoginMethods': frozenset('apple_enabled github_enabled google_enabled id mfa_enabled password_enabled phone_enabled self_registration_enabled social_enabled updated_at'.split()),
+    'accounts.PlatformLoginMethods': frozenset('apple_enabled clerk_enabled github_enabled google_enabled id mfa_enabled password_enabled phone_enabled self_registration_enabled social_enabled updated_at'.split()),
     'accounts.MemberClaimCode': frozenset('absolute_expires_at code_digest consumed_at consumed_ip expires_at failed_attempts id issued_at issued_by membership revoked_at revoked_by session_id'.split()),
     'accounts.OidcBrowserAttempt': frozenset('code_verifier consumed_at created_at expires_at id intended_membership intended_user next_path nonce_digest origin provider redirect_uri state_digest surface'.split()),
     'accounts.PhoneVerificationChallenge': frozenset('code_digest consumed_at created_at expires_at failed_attempts id last_sent_at phone_e164 purpose user'.split()),
@@ -38,7 +38,8 @@ FIRST_PARTY_FIELD_NAMES = {
     'accounts.SocialIdentity': frozenset('created_at id provider provider_sub updated_at user'.split()),
     'accounts.SocialLoginNonce': frozenset('attestation_challenge client_platform consumed_at created_at delivery device_grant expires_at id nonce_digest origin provider surface'.split()),
     'accounts.PlatformSocialAuthSettings': frozenset('apple_key_id apple_native_app_ids apple_private_key apple_service_id apple_team_id github_client_id github_client_secret google_android_client_id google_ios_client_id google_web_client_id id updated_at'.split()),
-    'accounts.OidcProvider': frozenset('allow_auto_link client_id created_at display_name id is_enabled issuer jwks_url slug updated_at'.split()),
+    'accounts.OidcProvider': frozenset('allow_auto_link client_id client_secret created_at display_name firebase_api_key firebase_auth_domain hosted_project id is_enabled issuer jwks_url kind slug updated_at upstream_providers'.split()),
+    'accounts.HostedIdpConsumedToken': frozenset('consumed_at expires_at id provider token_sha256'.split()),
     'makerspaces.Makerspace': frozenset('anonymous_requester archived_at archived_by booking_requester_notifications_enabled branding_config cors_allowed_origins cover_image_key created_at created_by default_loan_days discord_webhook_url domain_verification_token domain_verified_at enabled_features enabled_modules filament_low_stock_threshold_grams frontend_domain frontend_domain_changed_at frontend_domain_status geofence_enabled geofence_latitude geofence_longitude geofence_radius_m hidden_from_central_directory id lifecycle_state location timezone country opening_hours logo_key map_url mattermost_webhook_url membership_dues_amount membership_policy name presence_preset_minutes public_api_key public_code public_inventory_enabled public_print_status_lookup_policy public_stats_enabled public_stats_show_holder_names lapsed_members_cannot_borrow referrals_enabled resource_limit_overrides slack_webhook_url slug smtp_from_email smtp_host smtp_password smtp_port smtp_use_ssl smtp_use_tls smtp_username staff_notifications_enabled storage_bytes_used telegram_bot_token telegram_group_chat_id theme_config updated_at event_reminder_lead_hours booking_reminder_lead_hours'.split()),
     'makerspaces.MakerspaceMembership': frozenset('accepted_waiver activated_actor_snapshot activated_at activated_by assigned_role can_refer can_verify created_at id makerspace receives_notifications revocation_reason revoked_actor_snapshot revoked_at revoked_by role status user verified_actor_snapshot verified_at verified_by waiver_accepted_at waiver_version_accepted witnessed_actor_snapshot witnessed_at witnessed_by witnessed_waiver witnessed_waiver_version renewal_cancelled_at'.split()),
     'makerspaces.MakerspaceRole': frozenset('created_at granted_actions id is_default is_protected legacy_role makerspace name slug updated_at'.split()),
@@ -133,6 +134,8 @@ FIRST_PARTY_FIELD_NAMES = {
     'integrations.NotificationDeliveryLog': frozenset('attempts retry_generation channel created_at destination destination_label error event feature id makerspace payload sent_at status text_body updated_at'.split()),
     'integrations.DailyNotificationCounter': frozenset('channel count day id makerspace'.split()),
     'integrations.ChatTemplate': frozenset('created_at event feature id is_active makerspace text_body updated_at updated_by'.split()),
+    'integrations.ReminderRoutingSettings': frozenset('application_waiting_after_days fallback_order grace_ending_enabled id makerspace payment_pending_after_hours updated_at updated_by'.split()),
+    'integrations.ReminderWording': frozenset('email_body email_subject id kind makerspace short_text updated_at updated_by'.split()),
     'integrations.MachineTypeEmailTemplate': frozenset('audience created_at html_body id is_active key machine_type makerspace stream subject text_body updated_at'.split()),
     'integrations.NotificationDestination': frozenset('channel created_at id is_active payload_version label makerspace signing_secret telegram_chat_id updated_at webhook_url'.split()),
     'integrations.DestinationMachineTypeScope': frozenset('destination id machine_type'.split()),
@@ -247,6 +250,8 @@ FIRST_PARTY_FIELD_NAMES['integrations.EmailProviderWebhookReceipt'] = frozenset(
 FIRST_PARTY_FIELD_NAMES['makerspaces.Makerspace'] |= frozenset('email_provider email_provider_config'.split())
 FIRST_PARTY_FIELD_NAMES['integrations.PlatformEmailSettings'] |= frozenset('email_provider email_provider_config'.split())
 FIRST_PARTY_FIELD_NAMES['integrations.EmailLog'] |= frozenset('email_retry_at email_retryable provider_name provider_message_id provider_recipient_hash provider_delivery_status'.split())
+FIRST_PARTY_FIELD_NAMES['integrations.EmailLog'] |= frozenset(['lease_token'])
+FIRST_PARTY_FIELD_NAMES['integrations.NotificationDeliveryLog'] |= frozenset(['lease_token'])
 
 FIRST_PARTY_FIELD_NAMES['backup.ManagedStagedObject'] = frozenset('id owner label attempt identity object_key size sha256 available selected expires_at delete_requested_at deleted_at retry_at created_at'.split())
 FIRST_PARTY_FIELD_NAMES['backup.ManagedPresignLease'] = frozenset('id generation expires_at created_at'.split())

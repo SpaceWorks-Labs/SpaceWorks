@@ -139,6 +139,8 @@ def _record_failure(job, error, *, attempt):
         terminal_at=timezone.now(),
     )
     if failed_active:
+        from apps.integrations.operation_failure_hooks import tenant_import
+        tenant_import(TenantImportJob.objects.get(pk=job.pk))
         from .object_import import rollback_import_objects
 
         rollback_job = TenantImportJob.objects.select_related(

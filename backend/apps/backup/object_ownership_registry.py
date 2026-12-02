@@ -176,8 +176,17 @@ FIELD_OBJECT_RULES = (
                     ReferencePolicy.COORDINATION_ONLY, coordination_reason="account_level_profile_image"),
     FieldObjectRule("makerspaces.AccountProject", "image_key", BucketRule.PUBLIC_IMAGE,
                     ReferencePolicy.COORDINATION_ONLY, coordination_reason="account_level_profile_image"),
+    FieldObjectRule("makerspaces.ProjectImage", "image_key", BucketRule.PUBLIC_IMAGE,
+                    ReferencePolicy.COORDINATION_ONLY, coordination_reason="account_level_profile_image"),
+    # JOIN-D: the account-level profile photo is a face in the private bucket under `account/<user_id>/profile/`.
+    # The row is omitted from every space archive, so the object is coordination (account custody), never content.
+    FieldObjectRule("accounts.AccountProfilePhoto", "object_key", BucketRule.PRIVATE,
+                    ReferencePolicy.COORDINATION_ONLY, coordination_reason="account_level_profile_photo"),
     # A member card photo is a face: private bucket, short-lived signed reads only.
     FieldObjectRule("makerspaces.MemberCard", "photo_object_key", BucketRule.PRIVATE),
+    # Decisions 989/990: an application-form file is a private identity or supporting document (private bucket, signed
+    # reads) that travels in space backups and tenant dumps like a card photo. Every row has a final object.
+    FieldObjectRule("makerspaces.MembershipApplicationFile", "object_key", BucketRule.PRIVATE),
     FieldObjectRule("makerspaces.MemberProject", "image_key", BucketRule.PUBLIC_IMAGE),
     # A delivered report file: private bucket, blanked once its signed link has expired.
     # The row is omitted telemetry, so the object is coordination, never archive content.

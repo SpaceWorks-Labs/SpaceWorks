@@ -47,6 +47,10 @@ from .classification_guest_passes import RELATIONAL_USER_FIELDS as GUEST_PASS_US
 RELATIONAL_USER_FIELDS |= GUEST_PASS_USER_FIELDS
 from .classification_l3b import RELATIONAL_USER_FIELDS as L3B_USER_FIELDS  # noqa: E402
 RELATIONAL_USER_FIELDS |= L3B_USER_FIELDS
+from .classification_comp4 import RELATIONAL_USER_FIELDS as COMP4_USER_FIELDS  # noqa: E402
+RELATIONAL_USER_FIELDS |= COMP4_USER_FIELDS
+from .classification_join_b import RELATIONAL_USER_FIELDS as JOIN_B_USER_FIELDS  # noqa: E402
+RELATIONAL_USER_FIELDS |= JOIN_B_USER_FIELDS
 from .classification_l3a import RELATIONAL_USER_FIELDS as L3A_USER_FIELDS  # noqa: E402
 RELATIONAL_USER_FIELDS |= L3A_USER_FIELDS
 from .classification_l16 import RELATIONAL_USER_FIELDS as L16_USER_FIELDS  # noqa: E402
@@ -67,6 +71,10 @@ from .classification_r2_l22 import RELATIONAL_USER_FIELDS as R2_L22_USER_FIELDS 
 RELATIONAL_USER_FIELDS |= R2_L22_USER_FIELDS
 from .classification_hackmoney import RELATIONAL_USER_FIELDS as HACKMONEY_USER_FIELDS  # noqa: E402
 RELATIONAL_USER_FIELDS |= HACKMONEY_USER_FIELDS
+from .classification_r4_groupings import RELATIONAL_USER_FIELDS as R4_GROUPINGS_USER_FIELDS  # noqa: E402
+RELATIONAL_USER_FIELDS |= R4_GROUPINGS_USER_FIELDS
+from .classification_showcase import RELATIONAL_USER_FIELDS as SHOWCASE_USER_FIELDS  # noqa: E402
+RELATIONAL_USER_FIELDS |= SHOWCASE_USER_FIELDS
 from .classification_r2_superadmin import RELATIONAL_USER_FIELDS as R2_SUPERADMIN_USER_FIELDS  # noqa: E402
 RELATIONAL_USER_FIELDS |= R2_SUPERADMIN_USER_FIELDS
 _EXCLUDED_USER_EDGE_REASONS.update(L3_EXCLUDED)
@@ -203,7 +211,11 @@ for _fidelity in Fidelity:
             ),
         )
     for _model, _field in JSON_FIELDS:
-        if (_model, _field) == ("events.EventBookingDecision", "intent"):
+        if (_model, _field) == ("makerspaces.GuestPass", "issuing_intent"):
+            decision = SemanticUserRef(_model, "issuing_intent.actor_id+holder_id+sponsor_id",
+                "Frozen issuing identities join portable closure and remap before replay; private in readable exports.",
+                included=_fidelity is Fidelity.PORTABLE)
+        elif (_model, _field) == ("events.EventBookingDecision", "intent"):
             decision = SourceLocalProvenance(_model, "intent typed IDs",
                 "The creator FK supplies identity closure; event and booking IDs are typed remapped before insert or made unavailable.")
         elif (_model, _field) == ("events.SubmissionSnapshot", "sealed_member_ids"):

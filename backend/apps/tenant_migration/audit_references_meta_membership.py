@@ -16,6 +16,9 @@ _TERM_ACTIONS = (
     "membership.term_expired",
     "membership.renewal_raised",
     "membership.term_charge_raised",  # #184: a staff-opened term's own charge
+    # FEAT-RENEWAL
+    "membership.renewal_held", "membership.renewal_approved", "membership.renewal_reconfirmed",
+    "membership.renewed_into_plan",
 )
 _INVITATION_ACTIONS = (
     "invitation_request.submitted",
@@ -33,6 +36,8 @@ MEMBERSHIP_AUDIT_EDGES = {
     ("staff.invitation_accepted", "role_id"): AuditReference(R, "makerspaces.MakerspaceRole"),
     ("staff.invitation_created", "role_id"): AuditReference(R, "makerspaces.MakerspaceRole"),
     ("membership.request_activated", "membership_id"): AuditReference(R, "makerspaces.MakerspaceMembership"),
+    ("membership.answers_changed", "member_id"): AuditReference(S, "accounts.User"),
+    ("membership.answers_changed", "request_id"): AuditReference(R, "makerspaces.MembershipRequest"),
     ("membership.vouched", "vouch_id"): AuditReference(S, "makerspaces.MembershipVouch"),
     ("membership.vouched", "voucher_id"): AuditReference(S, "accounts.User"),
     ("membership.vouchers_flagged", "voucher_ids"): AuditReference(S, "accounts.User"),
@@ -49,6 +54,8 @@ MEMBERSHIP_AUDIT_EDGES = {
         "makerspaces.MembershipPlan",
         (
             ("membership.term_created", "plan_id"),
+            ("membership.renewed_into_plan", "from_plan_id"),
+            ("membership.renewed_into_plan", "to_plan_id"),
             ("membership_plan.created", "plan_id"),
             ("membership_plan.updated", "plan_id"),
         ),

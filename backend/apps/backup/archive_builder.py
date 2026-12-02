@@ -162,7 +162,9 @@ def drain_presigned_uploads(*, sleep=time.sleep):
 
 def _set_backup_quiescence(enabled):
     with transaction.atomic():
-        state = DeploymentRecoveryState.load()
+        DeploymentRecoveryState.load()  # get_or_create only guarantees the singleton row exists; it takes no lock
+        # The mode check and the write below must not interleave with restore intake/quarantine, which lock this row too.
+        state = DeploymentRecoveryState.objects.select_for_update().get(pk=1)
         if enabled and state.mode != DeploymentRecoveryState.Mode.NORMAL:
             raise BackupBuildError("The deployment is already quiesced or quarantined.")
         if not enabled and state.active_restore_id:

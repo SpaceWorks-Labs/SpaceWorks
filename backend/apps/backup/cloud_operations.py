@@ -1,4 +1,5 @@
 """Service-boundary capability refusals use the API's existing typed errors."""
+from django.utils.translation import gettext
 from django.conf import settings
 from rest_framework.exceptions import APIException
 
@@ -8,7 +9,7 @@ class HostSupervisorRequired(APIException):
     default_code = "host_supervisor_required"
 
     def __init__(self, code):
-        super().__init__({"code": code, "detail": "Deploy through your cloud provider. This operation requires the supervised host."})
+        super().__init__({"code": code, "detail": gettext("Deploy through your cloud provider. This operation requires the supervised host.")})
 
 
 def require_host(code):

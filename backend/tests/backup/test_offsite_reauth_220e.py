@@ -34,6 +34,7 @@ def test_destructive_offsite_actions_need_a_recent_reauthentication(monkeypatch)
     monkeypatch.setattr("apps.backup.views_offsite.dispatch_offsite_push", lambda: True)
     _refused(client.post(reverse("admin-backup-destination-retire", args=[destination.pk])))
     _refused(client.post(reverse("admin-backup-destination-push")))
+    _refused(client.post(reverse("admin-backup-destination-probe", args=[destination.pk])))
     _refused(client.post(reverse("admin-backup-archive-rehydrate", args=[archive.pk]),
                          {"destination": destination.pk}, format="json"))
     url = reverse("admin-backup-destination", args=[destination.pk])

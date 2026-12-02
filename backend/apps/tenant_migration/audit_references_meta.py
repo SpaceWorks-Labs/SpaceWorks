@@ -26,6 +26,14 @@ from .audit_references_l3b import EDGES as L3B_AUDIT_EDGES  # noqa: E402
 AUDIT_META_REFERENCES.update(L3B_AUDIT_EDGES)
 from .audit_references_r3_org_units import EDGES as R3_ORG_UNITS_AUDIT_EDGES  # noqa: E402
 AUDIT_META_REFERENCES.update(R3_ORG_UNITS_AUDIT_EDGES)
+from .audit_references_r4_groupings import EDGES as R4_GROUPINGS_AUDIT_EDGES  # noqa: E402
+AUDIT_META_REFERENCES.update(R4_GROUPINGS_AUDIT_EDGES)
+from .audit_references_showcase import EDGES as SHOWCASE_AUDIT_EDGES  # noqa: E402
+AUDIT_META_REFERENCES.update(SHOWCASE_AUDIT_EDGES)
+from .audit_references_comp4 import EDGES as COMP4_AUDIT_EDGES  # noqa: E402
+AUDIT_META_REFERENCES.update(COMP4_AUDIT_EDGES)
+from .audit_references_join_b import EDGES as JOIN_B_AUDIT_EDGES  # noqa: E402
+AUDIT_META_REFERENCES.update(JOIN_B_AUDIT_EDGES)
 from .audit_references_r3_org_b4 import EDGES as R3_ORG_B4_AUDIT_EDGES  # noqa: E402
 AUDIT_META_REFERENCES.update(R3_ORG_B4_AUDIT_EDGES)
 from .audit_references_r3_org_money import EDGES as R3_ORG_MONEY_AUDIT_EDGES  # noqa: E402

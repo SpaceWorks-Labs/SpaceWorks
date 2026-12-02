@@ -24,6 +24,10 @@ RELEASE2_FUNCTIONS = frozenset({
     "payments_l15_append_only",
     # L23: a closed machine session is final (machines 0032).
     "machines_session_guard",
+    # Append-only ledger triggers (guardian consent 0158, stock ledger 0018, stock movement delete 0008).
+    "makerspaces_guardian_consent_guard",
+    "operations_stock_ledger_guard",
+    "shop_stockmovement_delete_guard",
     # Lane L6: the frozen order quote and append-only order dues.
     "events_order_l6_guard",
     "events_orderdue_l6_guard",

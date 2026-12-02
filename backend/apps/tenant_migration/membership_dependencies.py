@@ -67,6 +67,33 @@ MEMBERSHIP_DEPENDENT_MODELS = {
         retained_by_import=True,
         reason="A title held by one membership; it travels with the membership.",
     ),
+    # Join package (decisions 7 and 10): a member's durable answers and their reminder bookkeeping.
+    "member_answers.MemberAnswer": MembershipDependency(
+        retained_by_import=True,
+        reason="A member's own answers to the join form; they travel with the membership.",
+    ),
+    "member_answers.MemberDetailsReminder": MembershipDependency(
+        retained_by_import=True,
+        reason="Nudge bookkeeping of one membership; it travels with the membership (counters reset on import).",
+    ),
+    # Decision 975 (JOIN-B): a member's graded test attempts.
+    "forms_quiz.QuizAttempt": MembershipDependency(
+        retained_by_import=True,
+        reason="A member's own test attempts; they travel with the membership.",
+    ),
+    # Decision 960 (groupings) and 976 (membership pause), classified at integration.
+    "groupings.MembershipGroupingValue": MembershipDependency(
+        retained_by_import=True,
+        reason="The value one membership holds in a grouping dimension; it travels with the membership and the dimension.",
+    ),
+    "groupings.StaffGroupingScope": MembershipDependency(
+        retained_by_import=False,
+        reason="A staff member's grouping reach narrows authority, and staff authority is dropped on import.",
+    ),
+    "makerspaces.MembershipFreeze": MembershipDependency(
+        retained_by_import=True,
+        reason="The pause history of one membership; it travels with the membership.",
+    ),
     # Parity O-B1 (member units): a member's unit and a staff member's unit scope travel with their membership.
     "makerspaces.MembershipUnit": MembershipDependency(
         retained_by_import=True,

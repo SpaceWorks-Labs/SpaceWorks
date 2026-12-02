@@ -114,7 +114,8 @@ def _source_row_allowed(label, row, makerspace_id, cross_tenant):
     if label == "events.EventCertificateArtwork":
         return row["promoted_at"] is not None
     if label == "makerspaces.MembershipRequest":
-        return row["state"] not in {"requested", "invited", "awaiting_vouches", "changes_requested"}
+        return row["state"] not in {"requested", "invited", "awaiting_vouches", "changes_requested",
+                                  "accepted_awaiting_form", "held"}
     if label == "apiclients.ApiKeyRequest":
         return row["status"] != "pending"
     if label == "integrations.NotificationDestination":
@@ -144,6 +145,10 @@ def _close_conditional_rows(rows):
     }
     for label in ("makerspaces.MembershipVouch", "makerspaces.MembershipRequestUnit"):
         rows[label] = tuple(row for row in rows.get(label, ()) if row["request_id"] in kept_requests)
+    # Decision 990: an attached application file travels only with its retained application.
+    rows["makerspaces.MembershipApplicationFile"] = tuple(
+        row for row in rows.get("makerspaces.MembershipApplicationFile", ())
+        if row["request_id"] in kept_requests and row["state"] == "attached")
     kept_destinations = {
         row["id"] for row in rows.get("integrations.NotificationDestination", ())
     }

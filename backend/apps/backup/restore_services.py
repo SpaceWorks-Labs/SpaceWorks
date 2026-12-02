@@ -5,7 +5,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.audit import services as audit
 from apps.backup.digests import SUPPORTED_ARCHIVE_FORMATS
@@ -184,7 +184,9 @@ def record_restore_diff(restore_id, report):
 
 @transaction.atomic
 def decide_restore(actor, restore_id, decision):
-    restore = RestoreOperation.objects.select_for_update().get(pk=restore_id)
+    restore = RestoreOperation.objects.select_for_update().filter(pk=restore_id).first()
+    if restore is None:  # decision 1129(b): an unknown id is a typed 404, not a DoesNotExist 500
+        raise NotFound(gettext("Restore operation not found."))
     state = _locked_state()
     now = timezone.now()
     if restore.stage != RestoreOperation.Stage.QUIESCED or state.mode != DeploymentRecoveryState.Mode.QUIESCED:

@@ -6,6 +6,7 @@ import logging
 import boto3
 from botocore.client import Config
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 
 from apps.object_storage import delete_all_versions
@@ -43,7 +44,7 @@ def upload_archive(object_key, file_path, content_type="application/zip"):
                 object_key,
                 ExtraArgs={"ContentType": content_type},
             )
-    except (BotoCoreError, ClientError, OSError) as exc:
+    except (ResponseParserError, BotoCoreError, ClientError, OSError) as exc:
         raise ExportStorageError("The export archive could not be stored.") from exc
 
 
@@ -53,8 +54,11 @@ def open_archive(object_key):
             Bucket=settings.AWS_STORAGE_BUCKET_NAME,
             Key=object_key,
         )
-        return response["Body"]
-    except (BotoCoreError, ClientError) as exc:
+        body = response.get("Body") if isinstance(response, dict) else None
+        if not callable(getattr(body, "read", None)) or not callable(getattr(body, "close", None)):
+            raise ExportStorageError("The export archive could not be opened.")
+        return body
+    except (ResponseParserError, BotoCoreError, ClientError) as exc:
         raise ExportStorageError("The export archive could not be opened.") from exc
 
 
@@ -68,7 +72,7 @@ def signed_archive_url(object_key, ttl_seconds):
                 "ResponseCacheControl": "private, no-store",
             }, ExpiresIn=ttl_seconds,
         )
-    except (BotoCoreError, ClientError) as exc:
+    except (ResponseParserError, BotoCoreError, ClientError) as exc:
         raise ExportStorageError("The personal export download could not be signed.") from exc
 
 
@@ -84,9 +88,12 @@ def object_size(object_key):
         if code in {"404", "NoSuchKey", "NotFound"} or status == 404:
             return None
         raise ExportStorageError("The export archive could not be sized.") from exc
-    except BotoCoreError as exc:
+    except (BotoCoreError, ResponseParserError) as exc:
         raise ExportStorageError("The export archive could not be sized.") from exc
-    return int(response["ContentLength"])
+    size = response.get("ContentLength") if isinstance(response, dict) else None
+    if type(size) is not int or size < 0:
+        raise ExportStorageError("The export archive could not be sized.")
+    return size
 
 
 def delete_object(object_key):
@@ -98,6 +105,6 @@ def delete_object(object_key):
             _client(), bucket=settings.AWS_STORAGE_BUCKET_NAME, key=object_key
         )
         return True
-    except (BotoCoreError, ClientError):
+    except (ResponseParserError, BotoCoreError, ClientError):
         logger.exception("data_export_archive_delete_failed", extra={"object_key": object_key})
         return False

@@ -136,6 +136,11 @@ CUSTOM_ANSWERS = {
     ("events.EventRegistration", "custom_answers"),
 }
 
+from .classification_member_answers import CUSTOM_ANSWER_FIELDS as _MEMBER_ANSWER_FIELDS  # noqa: E402
+CUSTOM_ANSWERS |= _MEMBER_ANSWER_FIELDS
+from .classification_join_b import CUSTOM_ANSWER_FIELDS as _JOIN_B_ANSWER_FIELDS  # noqa: E402
+CUSTOM_ANSWERS |= _JOIN_B_ANSWER_FIELDS
+
 EXTERNAL_REFERENCE_SNAPSHOTS = {
     ("tenant_migration.ExternalTenantReference", "snapshot"),
 }
@@ -169,6 +174,8 @@ SAFE_TRANSFORMS = {
 
 def _field_disposition(fidelity: Fidelity, label: str, field_name: str):
     pair = (label, field_name)
+    if pair == ("makerspaces.GuestPass", "issuing_intent") and fidelity is Fidelity.REDACTED:
+        return Omitted("Private issuing intent is retained only for portable replay.")
     if label == "events.EventBookingDecision" and field_name in {"intent", "operation_id", "generation"} and fidelity is Fidelity.REDACTED:
         return Redacted("decision_private_redacted")
     if pair in ALWAYS_OMITTED:

@@ -7,7 +7,7 @@ from .tenant_dump_types import ModelDisposition, ModelRule, TableRule
 
 FIRST_PARTY_APP_LABELS = frozenset(
     """accounts admin_api analytics apiclients audit backup bookings boxes card_designs data_export devices
-    encryption event_reimbursements events evidence hardware_requests hosting_requests id_programmes integrations
+    encryption event_reimbursements events evidence forms_quiz groupings hardware_requests member_answers hosting_requests id_programmes integrations
     inventory machines managed_hosting
     maintenance makerspaces notifications operations organizations payments payments_rail
     presence
@@ -41,6 +41,7 @@ PROJECTED_MODEL_LABELS = frozenset(
     hardware_requests.PublicProblemReport hardware_requests.PublicToolLoan
     hardware_requests.RequesterAccountability hardware_requests.ReturnEvent
     integrations.ChatTemplate integrations.DestinationCategoryScope
+    integrations.ReminderRoutingSettings integrations.ReminderWording
     integrations.DestinationMachineScope integrations.DestinationMachineTypeScope
     integrations.EmailTemplate integrations.MachineTypeEmailTemplate
     integrations.NotificationDestination inventory.Category inventory.InventoryAsset
@@ -142,12 +143,24 @@ from .catalog_guest_passes import PROJECTED_LABELS as GUEST_PASS_PROJECTED
 PROJECTED_MODEL_LABELS |= GUEST_PASS_PROJECTED
 from .catalog_r3_org_units import PROJECTED_LABELS as R3_ORG_UNIT_PROJECTED
 PROJECTED_MODEL_LABELS |= R3_ORG_UNIT_PROJECTED
+from .catalog_r4_groupings import PROJECTED_LABELS as R4_GROUPINGS_PROJECTED
+PROJECTED_MODEL_LABELS |= R4_GROUPINGS_PROJECTED
+from .catalog_showcase import PROJECTED_LABELS as SHOWCASE_PROJECTED  # noqa: E402
+PROJECTED_MODEL_LABELS |= SHOWCASE_PROJECTED
+from .catalog_member_answers import PROJECTED_LABELS as MEMBER_ANSWERS_PROJECTED
+PROJECTED_MODEL_LABELS |= MEMBER_ANSWERS_PROJECTED
+from .catalog_application_files import PROJECTED_LABELS as APPLICATION_FILE_PROJECTED  # decision 990
+PROJECTED_MODEL_LABELS |= APPLICATION_FILE_PROJECTED
 from .catalog_r3_org_b4 import PROJECTED_LABELS as R3_ORG_B4_PROJECTED
 PROJECTED_MODEL_LABELS |= R3_ORG_B4_PROJECTED
 from .catalog_studio import PROJECTED_LABELS as STUDIO_PROJECTED
 PROJECTED_MODEL_LABELS |= STUDIO_PROJECTED
 from .catalog_l3b import PROJECTED_LABELS as L3B_PROJECTED
 PROJECTED_MODEL_LABELS |= L3B_PROJECTED
+from .catalog_comp4 import PROJECTED_LABELS as COMP4_PROJECTED
+PROJECTED_MODEL_LABELS |= COMP4_PROJECTED
+from .catalog_join_b import PROJECTED_LABELS as JOIN_B_PROJECTED
+PROJECTED_MODEL_LABELS |= JOIN_B_PROJECTED
 from .catalog_adapter import PROJECTED_LABELS as ADAPTER_PROJECTED
 PROJECTED_MODEL_LABELS |= ADAPTER_PROJECTED
 

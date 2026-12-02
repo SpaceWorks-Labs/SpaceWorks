@@ -80,6 +80,7 @@ SUBJECT_PATHS = {
     "makerspaces.MemberProject": ("profile__membership__user",),
     "makerspaces.MembershipRequest": ("user",),
     "makerspaces.MembershipVouch": ("request__user",),
+    "makerspaces.MembershipApplicationFile": ("owner",),
     "makerspaces.MembershipTerm": ("membership__user",),
     "payments.Payment": ("member",),
     "payments.ManualSettlement": ("payment__member",),
@@ -91,6 +92,12 @@ from apps.tenant_migration.catalog_p2_bookings import SUBJECT_PATHS as _P2_BOOKI
 SUBJECT_PATHS.update(_P2_BOOKING_SUBJECTS)
 from .classification_l3b import SUBJECT_PATHS as _L3B_SUBJECTS  # noqa: E402
 SUBJECT_PATHS.update(_L3B_SUBJECTS)
+from .classification_comp4 import SUBJECT_PATHS as _COMP4_SUBJECTS  # noqa: E402
+SUBJECT_PATHS.update(_COMP4_SUBJECTS)
+from .classification_join_b import SUBJECT_PATHS as _JOIN_B_SUBJECTS  # noqa: E402
+SUBJECT_PATHS.update(_JOIN_B_SUBJECTS)
+from .classification_member_answers import SUBJECT_PATHS as _MEMBER_ANSWERS_SUBJECTS  # noqa: E402
+SUBJECT_PATHS.update(_MEMBER_ANSWERS_SUBJECTS)
 
 
 def subject_query(model, user, makerspace_id):

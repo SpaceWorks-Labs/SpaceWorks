@@ -108,6 +108,12 @@ def enqueue_offsite_uploads(limit=200):
         for destination in bounded.items(missing):
             try:
                 with transaction.atomic():
+                    # The list above is a moment old: lock the destination so an edit or retire in between
+                    # cannot leave a journal row addressing a location the destination no longer has (the
+                    # serializer takes the same lock before it lets a journal-less destination move).
+                    destination = BackupDestination.objects.select_for_update().get(pk=destination.pk)
+                    if not destination.is_active:
+                        continue
                     BackupDestinationUpload.objects.create(
                         destination=destination,
                         archive=archive,

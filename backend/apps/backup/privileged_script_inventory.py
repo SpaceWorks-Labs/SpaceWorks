@@ -65,6 +65,7 @@ PRIVILEGED_SCRIPT_NAMES = (
     'installer/managed-files.py',
     'installer/outside-checks.sh',
     'installer/outside-services.sh',
+    'installer/outside-signin.sh',
     'installer/pre-h1.sh',
     'installer/private_files.py',
     'installer/privileged-target.sh',

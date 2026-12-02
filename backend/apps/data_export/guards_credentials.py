@@ -18,6 +18,7 @@ REVIEWED_NON_CREDENTIAL = {
         "UI filter preferences, not credentials; target import clears source filter IDs."
     ),
     ("makerspaces.MembershipRequest", "state"): "Durable request workflow state.",
+    ("makerspaces.MembershipApplicationFile", "state"): "Upload lifecycle state (ready/attached/deleting), not a credential.",
     ("evidence.EvidencePhoto", "consumption_state"): (
         "Workflow-consumption provenance; target import resets it to legacy_unknown."
     ),
@@ -76,3 +77,7 @@ from .classification_e_b8 import NON_CREDENTIAL as E_B8_NON_CREDENTIAL  # noqa: 
 REVIEWED_NON_CREDENTIAL.update(E_B8_NON_CREDENTIAL)
 from .classification_r3_events_badges import NON_CREDENTIAL as R3_EVENTS_BADGES_NON_CREDENTIAL  # noqa: E402  (parity E-B2)
 REVIEWED_NON_CREDENTIAL.update(R3_EVENTS_BADGES_NON_CREDENTIAL)
+REVIEWED_NON_CREDENTIAL[("makerspaces.MembershipRequest", "held_from_state")] = (
+    "The request state a Hold will return to when resumed; workflow bookkeeping, not a credential.")
+REVIEWED_NON_CREDENTIAL[("makerspaces.MemberCard", "photo_review_state")] = (
+    "Staff review state of a member-supplied card photo (none/pending/approved/rejected); not a bearer credential.")

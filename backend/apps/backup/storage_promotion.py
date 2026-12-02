@@ -4,6 +4,7 @@ import hashlib
 import hmac
 
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 
 from apps.storage_capabilities import CapabilityError
@@ -45,7 +46,7 @@ def stream_verify(key, *, expected_size, expected_sha256):
             if size > expected_size:
                 raise storage.BackupVerificationError("The stored archive exceeds its expected size.")
             digest.update(chunk)
-    except (BotoCoreError, ClientError, OSError, CapabilityError) as exc:
+    except (BotoCoreError, ClientError, OSError, CapabilityError, ResponseParserError) as exc:
         raise storage.BackupStorageError(
             "The backup archive could not be streamed for verification."
         ) from exc
@@ -85,7 +86,7 @@ def create_final_from_staging(staging_key, final_key):
         promote(s3, source_bucket=bucket, source_key=staging_key,
                 destination_bucket=bucket, destination_key=final_key,
                 max_bytes=maximum, content_type="application/octet-stream")
-    except (BotoCoreError, ClientError, OSError, CapabilityError) as exc:
+    except (BotoCoreError, ClientError, OSError, CapabilityError, ResponseParserError) as exc:
         if isinstance(exc, CapabilityError) and exc.code == "storage_final_already_exists":
             raise storage.BackupStorageError("The immutable final backup locator already exists.") from exc
         raise storage.BackupStorageError(
@@ -110,7 +111,7 @@ def object_exists(key):
         raise storage.BackupStorageError(
             "The backup object locator could not be inspected."
         ) from exc
-    except (BotoCoreError, CapabilityError) as exc:
+    except (BotoCoreError, CapabilityError, ResponseParserError) as exc:
         raise storage.BackupStorageError(
             "The backup object locator could not be inspected."
         ) from exc

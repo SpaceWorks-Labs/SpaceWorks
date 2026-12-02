@@ -16,6 +16,7 @@ from apps.tenant_migration.gate_locks import (
     unscoped_writer_shared_boundary,
 )
 from apps.tenant_migration.gate_policy import HTTP_EXEMPTIONS, PROVIDER_INGRESS_ROUTES
+from apps.tenant_migration.gate_policy_http import SELF_LOCKING_HTTP_ROUTES
 from apps.tenant_migration.gate_runtime import boundary_tenant_write
 from apps.space_controls.superadmin_bypass import mark_dispatched
 
@@ -59,6 +60,10 @@ class SourceMigrationGateMiddleware:
     def _dispatch(self, request, match, makerspace_ids):
         try:
             refusal_exempt = match.view_name in HTTP_EXEMPTIONS
+            if match.view_name in SELF_LOCKING_HTTP_ROUTES:
+                # The view takes the exclusive gate lock itself; a request-scoped shared hold would self-deadlock it.
+                mark_dispatched()
+                return self.get_response(request)
             if makerspace_ids:
                 with ExitStack() as locks:
                     lock = shared_boundary if refusal_exempt else boundary_tenant_write
@@ -70,7 +75,7 @@ class SourceMigrationGateMiddleware:
                 mark_dispatched()
                 return self.get_response(request)
         except SourceMigrationGateClosed as exc:
-            return _locked_response(exc)
+            return _concealed_from(request, makerspace_ids) or _locked_response(exc)
         except SourceMigrationGateUnavailable as exc:
             return _unavailable_response(exc)
 
@@ -139,6 +144,85 @@ def _public_identifier_makerspace_id(identifier):
         ).values_list("pk", flat=True).first()
     except Exception:
         return None
+
+
+def _concealed_from(request, makerspace_ids):
+    """The response that hides a locked space from a caller with no standing in it, or None (CEN-AE defect 2, decision 1081(2)).
+
+    The lock is taken before the view authenticates, so a suspended, read-only or frozen pk-addressed space used to answer 423 where a
+    missing one answered 404 -- an existence oracle. Only the space's own members, staff and grant holders need to learn it is locked;
+    an outsider or an anonymous caller gets the missing space's 404. The caller is resolved exactly as the view would resolve it (the
+    view's own authenticators: session, token, forced auth); an authentication failure (bad token, CSRF) answers as the view would, which
+    is the same for a real and a missing space. Standing comes from membership, organization and grant ROWS, never the action set that
+    the lock empties. Routes not addressed by the numeric path id keep the 423: a public slug names a public space.
+    """
+    match = getattr(request, "resolver_match", None)
+    if not makerspace_ids or "makerspace_id" not in (getattr(match, "kwargs", None) or {}):
+        return None
+    from rest_framework.exceptions import APIException
+    from rest_framework.request import Request
+    from rest_framework.settings import api_settings
+    view_class = getattr(getattr(match, "func", None), "cls", None)
+    try:
+        view = view_class() if view_class else None
+        authenticators = view.get_authenticators() if view else [c() for c in api_settings.DEFAULT_AUTHENTICATION_CLASSES]
+        # The view's parsers too: an authenticator may read the body (signed API clients), and a Request with no parsers answers 415.
+        parsers = view.get_parsers() if view else [c() for c in api_settings.DEFAULT_PARSER_CLASSES]
+        drf_request = Request(request, authenticators=authenticators, parsers=parsers)
+        try:
+            actor = drf_request.user
+        except (SourceMigrationGateClosed, SourceMigrationGateUnavailable):
+            # The authenticator's own source-gate check (and the read-only/suspended write policy) refuses a locked space before
+            # the view runs: the caller is authenticated, so judge standing from the bare token like any other refusal.
+            actor = _bare_token_user(authenticators, drf_request)
+            if actor is None:
+                return _not_found_response()
+        except APIException as failure:
+            # The route policy of a locked space refuses even its own staff (rbac scope is empty under a lock), so a refusal is not
+            # proof the caller is an outsider. Identify the person from the bare token and judge standing from rows; a bad or missing
+            # credential answers exactly as the view would.
+            actor = _bare_token_user(authenticators, drf_request)
+            if actor is None:
+                return JsonResponse({"detail": str(failure.detail), "code": failure.get_codes()}, status=failure.status_code)
+    except Exception:  # noqa: BLE001 -- an unverifiable caller has no standing
+        return _not_found_response()
+    if actor is None or not getattr(actor, "is_authenticated", False):
+        return _not_found_response()
+    return None if all(_has_row_standing(actor, makerspace_id) for makerspace_id in makerspace_ids) else _not_found_response()
+
+
+def _bare_token_user(authenticators, request):
+    """The account a valid bearer token names, with no route policy applied (identity only)."""
+    from rest_framework_simplejwt.authentication import JWTAuthentication
+    for authenticator in authenticators:
+        if isinstance(authenticator, JWTAuthentication):
+            try:
+                found = JWTAuthentication.authenticate(authenticator, request)
+            except Exception:  # noqa: BLE001
+                return None
+            if found:
+                return found[0]
+    return None
+
+
+def _has_row_standing(actor, makerspace_id):
+    """Member, staff, organization member or grant holder of this space, whatever its lock state (rows, not rbac's action set)."""
+    if getattr(actor, "is_superuser", False) or getattr(actor, "account_kind", None) == "platform":
+        return True
+    from apps.makerspaces.models import MakerspaceMembership
+    if MakerspaceMembership._base_manager.filter(makerspace_id=makerspace_id, user_id=actor.pk, status="active").exists():  # both tracks
+        return True
+    from apps.organizations.models import OrganizationMembership
+    if OrganizationMembership.objects.filter(user_id=actor.pk, status="active",
+                                             organization__makerspace_links__makerspace_id=makerspace_id).exists():
+        return True
+    from apps.makerspaces.resource_grant_sources import has_authority
+    return has_authority(actor, makerspace_ids=[makerspace_id])
+
+
+def _not_found_response():
+    from rest_framework.exceptions import NotFound
+    return JsonResponse({"detail": str(NotFound.default_detail), "code": NotFound.default_code}, status=404)
 
 
 def _locked_response(exc):

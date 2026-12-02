@@ -55,6 +55,7 @@ ROW_POLICIES = {
     "makerspaces.MembershipRequest": RowPolicy(
         RowDisposition.DROP,
         "Imported invitations are authority the target never authorized and must be re-created.",
-        condition=("state", frozenset({"requested", "invited", "awaiting_vouches", "changes_requested"})),
+        condition=("state", frozenset({"requested", "invited", "awaiting_vouches", "changes_requested",
+                                          "accepted_awaiting_form", "held"})),
     ),
 }

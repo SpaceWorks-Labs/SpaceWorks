@@ -20,7 +20,7 @@ def authority_entries(authority, disposition):
     keep = disposition.PRESERVE
     return (
         *same("makerspaces.GuestPass", "kind status valid_from valid_until pass_date entitlements waiver_version "
-              "waiver_accepted_at revoked_at revoked_reason operation_id created_at", keep,
+              "waiver_accepted_at revoked_at revoked_reason operation_id issuing_intent created_at", keep,
               "A pass is the holder's dated permit and its history; the target's own switches and the holder's "
               "account still decide whether it unlocks anything."),
         *same("makerspaces.DayPassProduct", "name amount currency entitlements daily_cap is_public is_active "

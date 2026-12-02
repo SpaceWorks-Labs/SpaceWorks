@@ -45,6 +45,20 @@ def _sealed_member_edges(row):
 SEMANTIC_USER_REWRITE_HANDLERS[("events.SubmissionSnapshot", "json:sealed_member_ids")] = _sealed_member_edges
 
 
+def _guest_pass_intent_edges(row):
+    from apps.data_export.classification_guest_passes import intent_user_edges
+    try:
+        return intent_user_edges(row)
+    except ValueError as exc:
+        raise TenantDumpClosureRefused(
+            "A guest-pass issuing intent has an invalid account reference.",
+            reason_code="semantic_user_reference_invalid",
+        ) from exc
+
+
+SEMANTIC_USER_REWRITE_HANDLERS[("makerspaces.GuestPass", "json:issuing_intent")] = _guest_pass_intent_edges
+
+
 @dataclass(frozen=True)
 class UserClosure:
     included: tuple[dict, ...]

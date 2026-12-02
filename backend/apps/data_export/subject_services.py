@@ -94,9 +94,9 @@ def run_subject_export(job_id):
                 code = DataExportJob.FailureCode.QUOTA_EXCEEDED
             elif isinstance(exc, services.ExportDeadlineExceeded):
                 code = DataExportJob.FailureCode.DEADLINE_EXCEEDED
-            services._fail_job(job, code, "The personal export could not be completed.", queryset=jobs)
-            audit.record(job.requested_by, "subject_export.failed",
-                         makerspace=job.makerspace, target=job, meta={"failure_code": code})
+            if services._fail_job(job, code, "The personal export could not be completed.", queryset=jobs):
+                audit.record(job.requested_by, "subject_export.failed",
+                             makerspace=job.makerspace, target=job, meta={"failure_code": code})
         finally:
             if tempdir is not None:
                 tempdir.cleanup()

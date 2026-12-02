@@ -4,9 +4,7 @@ This file is intentionally source-controlled rather than derived at import time.
 schema edit must add the field here and give any authority/disclosure input an
 override in tenant_dump_authority.py before the catalog guard will pass.
 """
-
 from .tenant_dump_field_snapshot_core import FIRST_PARTY_FIELD_NAMES
-
 from .catalog_7b import PRINTER_FIELD_NAMES
 
 FIRST_PARTY_FIELD_NAMES.update(PRINTER_FIELD_NAMES)
@@ -249,6 +247,9 @@ for _label, _names in O_B6_EXTRA.items():
 from .catalog_o_b2 import EXTRA_FIELDS as O_B2_EXTRA  # noqa: E402
 for _label, _names in O_B2_EXTRA.items():
     FIRST_PARTY_FIELD_NAMES[_label] |= _names
+from .catalog_join_order import EXTRA_FIELDS as JOIN_ORDER_EXTRA  # noqa: E402  (decision 975)
+for _label, _names in JOIN_ORDER_EXTRA.items():
+    FIRST_PARTY_FIELD_NAMES[_label] |= _names
 from .catalog_e_b8 import EXTRA_FIELDS as E_B8_EXTRA, FIELD_NAMES as E_B8_FIELDS  # noqa: E402  (parity E-B8)
 for _label, _names in E_B8_EXTRA.items():
     FIRST_PARTY_FIELD_NAMES[_label] |= _names
@@ -266,12 +267,24 @@ from .catalog_guest_passes import FIELD_NAMES as GUEST_PASS_FIELD_NAMES
 FIRST_PARTY_FIELD_NAMES.update(GUEST_PASS_FIELD_NAMES)
 from .catalog_r3_org_units import FIELD_NAMES as R3_ORG_UNIT_FIELD_NAMES
 FIRST_PARTY_FIELD_NAMES.update(R3_ORG_UNIT_FIELD_NAMES)
+from .catalog_r4_groupings import FIELD_NAMES as R4_GROUPINGS_FIELD_NAMES
+FIRST_PARTY_FIELD_NAMES.update(R4_GROUPINGS_FIELD_NAMES)
+from .catalog_showcase import FIELD_NAMES as SHOWCASE_FIELD_NAMES  # noqa: E402
+FIRST_PARTY_FIELD_NAMES.update(SHOWCASE_FIELD_NAMES)
+from .catalog_member_answers import FIELD_NAMES as MEMBER_ANSWERS_FIELD_NAMES
+FIRST_PARTY_FIELD_NAMES.update(MEMBER_ANSWERS_FIELD_NAMES)
+from .catalog_application_files import FIELD_NAMES as APPLICATION_FILE_FIELD_NAMES  # decision 990
+FIRST_PARTY_FIELD_NAMES.update(APPLICATION_FILE_FIELD_NAMES)
 from .catalog_r3_org_b4 import FIELD_NAMES as R3_ORG_B4_FIELD_NAMES
 FIRST_PARTY_FIELD_NAMES.update(R3_ORG_B4_FIELD_NAMES)
 from .catalog_studio import FIELD_NAMES as STUDIO_FIELD_NAMES
 FIRST_PARTY_FIELD_NAMES.update(STUDIO_FIELD_NAMES)
 from .catalog_l3b import FIELD_NAMES as L3B_FIELD_NAMES
+from .catalog_comp4 import FIELD_NAMES as COMP4_FIELD_NAMES
 FIRST_PARTY_FIELD_NAMES.update(L3B_FIELD_NAMES)
+FIRST_PARTY_FIELD_NAMES.update(COMP4_FIELD_NAMES)
+from .catalog_join_b import FIELD_NAMES as JOIN_B_FIELD_NAMES
+FIRST_PARTY_FIELD_NAMES.update(JOIN_B_FIELD_NAMES)
 FIRST_PARTY_FIELD_NAMES["makerspaces.Makerspace"] |= {"loan_context_generations"}
 
 from .catalog_booking_decision import FIELD_NAMES as BOOKING_DECISION_FIELDS
@@ -282,3 +295,6 @@ from .catalog_account_profile import FIELD_NAMES as ACCOUNT_PROFILE_FIELDS, EXTR
 FIRST_PARTY_FIELD_NAMES.update(ACCOUNT_PROFILE_FIELDS)
 for _label, _names in ACCOUNT_PROFILE_EXTRA.items():
     FIRST_PARTY_FIELD_NAMES[_label] |= _names
+
+FIRST_PARTY_FIELD_NAMES["accounts.User"] |= {"optional_notice_events"}
+FIRST_PARTY_FIELD_NAMES["integrations.PlatformEmailSettings"] |= {"operational_notices"}

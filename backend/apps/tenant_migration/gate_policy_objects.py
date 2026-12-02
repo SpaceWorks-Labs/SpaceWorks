@@ -38,9 +38,11 @@ OBJECT_MUTATION_PARTICIPANTS = {
     "apps.events.services_images.remove_image": "Called by the tenant-resolved event image route.",
     "apps.makerspaces.member_card_storage.presign_photo": "Called only by the tenant-resolved member-card photo route.",
     "apps.makerspaces.member_card_storage.finalize_photo": "Called only by the tenant-resolved member-card photo route.",
+    "apps.makerspaces.membership_renewal_conditions.presign_photo": "Called only by the tenant-resolved member renewal photo route (own_membership resolves the space).",
     "apps.card_designs.font_fetch.fetch_family": (
         "Platform card-font library: writes only shared font objects and CardFont rows, never tenant data."
     ),
+    "apps.makerspaces.application_files_erase._delete_row": "Reached only through the application-file erase seams: the tenant-resolved attach/resubmit routes, the hourly membership sweep and the membership purge/erasure.",
     "apps.makerspaces.member_card_storage._release": "Reached only through the member-card photo route, revoke and the membership purge.",
     "apps.events.services_images.update_image": "Called by the tenant-resolved event image route.",
     "apps.events.services_series_images.remove_image": "Called by the tenant-resolved event series image route.",
@@ -67,7 +69,7 @@ OBJECT_MUTATION_PARTICIPANTS = {
     "apps.makerspaces.lifecycle_storage._delete_public_image_keys": "Tenant purge is an express source-gate exclusion.",
     "apps.card_designs.templates_files._store": "Runs inside the template and artwork import routes, which resolve their tenant before storing.",
     "apps.devices.services_adapter_artifacts._upload": "Runs inside the adapter media routes (device or staff), which resolve their tenant first.",
-    "apps.devices.services_adapter_artifacts.complete": "Runs inside the adapter media routes (device or staff), which resolve their tenant first.",
+    "apps.devices.services_adapter_artifacts._complete": "Runs inside the adapter media routes (device or staff), which resolve their tenant first.",
     "apps.events.programme.cover_finalize._discard": "Failed-conversion cleanup inside the tenant-resolved event and series cover routes.",
     "apps.events.services_deletion.delete_draft": "Runs inside the tenant-resolved admin event route; the cover is released after commit.",
     "apps.machines.type_documents.attach": "Runs inside the tenant-resolved machine type setup route.",
@@ -108,4 +110,13 @@ OBJECT_MUTATION_PARTICIPANTS = {
     "apps.hardware_requests.replay_prepare._upload_again": (
         "Called inside replay prepare's Station-resolved source-gate boundary."
     ),
+    # INTEGRATE-2 (JOIN-D, PROFILE-SKILLS-PROJECTS): account-global objects. They live in the person's own `account/<id>/...`
+    # namespace, are never part of a tenant dump, and are reached only from the account's own authenticated routes (or the
+    # account purge), never from a tenant-resolved source-gate boundary.
+    "apps.accounts.profile_photo_storage.presign": "Account-global profile photo: only the account's own authenticated route calls it.",
+    "apps.accounts.profile_photo_storage.finalize": "Account-global profile photo: only the account's own authenticated route calls it.",
+    "apps.accounts.profile_photo_storage.remove": "Account-global profile photo: the account's own route and the account purge call it.",
+    "apps.accounts.profile_photo_storage._write": "Reached only through finalize of the account-global profile photo.",
+    "apps.makerspaces.showcase_images.vet_key": "Account project images live in the account namespace; called by the member's own project routes.",
+    "apps.makerspaces.showcase_images._discard": "Releases an account project image after the member's own project route commits.",
 }

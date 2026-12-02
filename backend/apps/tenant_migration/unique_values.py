@@ -84,6 +84,15 @@ from .catalog_guest_passes import unique_rules as _guest_pass_unique_rules  # no
 DEPLOYMENT_GLOBAL_UNIQUE_RULES.update(_guest_pass_unique_rules(REMAP, _policy))
 from .catalog_r3_org_units import unique_rules as _r3_org_units_unique_rules  # noqa: E402
 DEPLOYMENT_GLOBAL_UNIQUE_RULES.update(_r3_org_units_unique_rules(REMAP, _policy))
+from .catalog_r4_groupings import unique_rules as _r4_groupings_unique_rules  # noqa: E402
+DEPLOYMENT_GLOBAL_UNIQUE_RULES.update(_r4_groupings_unique_rules(REMAP, _policy))
+from .catalog_member_answers import unique_rules as _member_answers_unique_rules  # noqa: E402
+DEPLOYMENT_GLOBAL_UNIQUE_RULES.update(_member_answers_unique_rules(REMAP, _policy))
+from .catalog_application_files import unique_rules as _application_file_unique_rules  # noqa: E402
+from .unique_value_generators import application_file_key as _application_file_key  # noqa: E402
+DEPLOYMENT_GLOBAL_UNIQUE_RULES.update(_application_file_unique_rules(PRESERVE, _policy, _application_file_key))
+from .catalog_join_b import unique_rules as _join_b_unique_rules  # noqa: E402
+DEPLOYMENT_GLOBAL_UNIQUE_RULES.update(_join_b_unique_rules(REMAP, _policy))
 from .catalog_r3_org_b4 import unique_rules as _r3_org_b4_unique_rules  # noqa: E402
 DEPLOYMENT_GLOBAL_UNIQUE_RULES.update(_r3_org_b4_unique_rules(REMAP, _policy))
 from .catalog_studio import unique_rules as _studio_unique_rules  # noqa: E402

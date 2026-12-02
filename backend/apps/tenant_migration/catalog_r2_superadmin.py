@@ -21,12 +21,12 @@ FIELD_NAMES = {
     "managed_hosting.HostingInvoice": frozenset(
         "id number makerspace makerspace_id_snapshot makerspace_name plan description amount_minor currency "
         "period_start period_end due_on status paid_at voided_at void_reason provider provider_session_id "
-        "created_by created_at".split()),
+        "created_by created_at billing_contact_ids".split()),
     "managed_hosting.HostingInvoiceReceipt": frozenset(
         "id invoice method reference received_on amount_minor note recorded_by recorded_at".split()),
     "managed_hosting.PlatformHostingBillingSettings": frozenset(
-        "id hosting_enabled auto_enforce_enabled grace_days provider stripe_secret_key stripe_webhook_secret razorpay_key_id "
-        "razorpay_key_secret razorpay_webhook_secret updated_by updated_at".split()),
+        "id hosting_enabled applications_open auto_enforce_enabled grace_days provider stripe_secret_key stripe_webhook_secret razorpay_key_id "
+        "razorpay_key_secret razorpay_webhook_secret updated_by updated_at notice_templates".split()),
     "managed_hosting.PlatformThrottleRate": frozenset("id scope rate updated_by updated_at".split()),
     "managed_hosting.PlatformLimitDefault": frozenset("id key value updated_by updated_at".split()),
     "managed_hosting.SpaceLimitThreshold": frozenset("id makerspace key level notified_at".split()),

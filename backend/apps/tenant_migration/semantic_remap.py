@@ -23,6 +23,14 @@ def remap_semantic_references(label, source, row, pk_map, references):
     remap_reimbursement(label, source, row, lambda target, value: pk_map.lookup(apps.get_model(target), value))
     from .semantic_equipment_proposals import remap as remap_equipment
     remap_equipment(label, source, row, lambda target, value: pk_map.lookup(apps.get_model(target), value))
+    if label == "makerspaces.GuestPass":
+        from apps.data_export.classification_guest_passes import INTENT_REFERENCE_MODELS, intent_user_edges
+        intent_user_edges(row)  # Validate typed IDs before resolving any target identity.
+        intent = dict(row.get("issuing_intent", {}))
+        for field, target in INTENT_REFERENCE_MODELS.items():
+            if intent.get(field) is not None:
+                intent[field] = pk_map.lookup(apps.get_model(target), intent[field])
+        row["issuing_intent"] = intent
     if label in {edge[0] for edge in DISCRIMINATOR_REFERENCES}:
         _remap_discriminator(label, source, row, pk_map, references)
     if label == "payments.Payment":

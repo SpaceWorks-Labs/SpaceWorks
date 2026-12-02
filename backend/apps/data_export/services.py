@@ -183,10 +183,14 @@ def _finalize_job(job_id, manifest, size, *, queryset=None):
         raise
 
 
-def _fail_job(job, code, detail, manifest=None, *, queryset=None):
+def _fail_job(job, code, detail, manifest=None, *, queryset=None, delete_on_commit=False):
     queryset = DataExportJob.objects.all() if queryset is None else queryset
-    storage.delete_object(job.object_key)
-    queryset.filter(pk=job.pk).update(
+    # Only a still-open (PENDING or RUNNING) job fails: an export that was finalized, expired or already failed by
+    # the deadline sweep is never overwritten from this worker's stale copy, and its object is never deleted from
+    # under it. PENDING is open because the migration-export view fails a just-created job whose dispatch failed.
+    claimed = queryset.filter(
+        pk=job.pk, status__in=(DataExportJob.Status.PENDING, DataExportJob.Status.RUNNING),
+    ).update(
         status=DataExportJob.Status.FAILED,
         failure_code=code,
         failure_detail=detail[:500],
@@ -198,6 +202,14 @@ def _fail_job(job, code, detail, manifest=None, *, queryset=None):
         download_token_consumed_at=None,
         download_issued_to=None,
     )
+    if claimed:
+        if delete_on_commit:
+            # Caller holds a row lock and writes an audit row after this: the bucket call runs only once that commits.
+            key = job.object_key
+            transaction.on_commit(lambda: storage.delete_object(key))
+        else:
+            storage.delete_object(job.object_key)
+    return bool(claimed)
 
 
 def issue_download_token(job, actor):

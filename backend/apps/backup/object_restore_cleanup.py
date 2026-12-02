@@ -1,10 +1,14 @@
 """Settled-restore rollback expiry under the deployment operation exclusion."""
 
+import logging
+
 from django.db import transaction
 from django.utils import timezone
 
 from .models import DeploymentRecoveryState, RestoreOperation, RestoreRollbackObject
 from .operation_lock import deployment_operation_lock, OperationLockUnavailable
+
+logger = logging.getLogger(__name__)
 
 TERMINAL = (RestoreOperation.Stage.COMPLETED, RestoreOperation.Stage.RESTORED_QUARANTINED)
 # Settled restores own no in-flight work. Expired copies of failed/aborted restores
@@ -67,6 +71,8 @@ def _clean(limit, guard):
                     client.delete_object(Bucket=_bucket(row.bucket_kind), Key=row.source_key,
                                          VersionId=row.source_version_id)
             except Exception:
+                logger.warning("rollback_object_cleanup_failed",
+                               extra={"error_code": "storage_unavailable", "rollback_object_id": pk})
                 continue
             finally:
                 if client is not None and hasattr(client, "close"):

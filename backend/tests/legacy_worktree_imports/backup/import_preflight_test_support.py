@@ -1,4 +1,4 @@
-# NOT RUNNABLE in release 0.12.0 (helper kept for reference): Not in release 0.12.0: tests.backup.e7_manifest_test_facts
+# NOT RUNNABLE in release 1.0.0 (helper kept for reference): Not in release 1.0.0: tests.backup.e7_manifest_test_facts
 from dataclasses import dataclass
 import hashlib
 import io

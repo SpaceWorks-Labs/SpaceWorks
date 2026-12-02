@@ -240,10 +240,17 @@ class Command(BaseCommand):
                     return
                 time.sleep(1)
             with connections["restore_control"].cursor() as cursor:
+                # Conditional on the decision still being pending: a proceed/reset/abort that
+                # committed after the last poll above must win over the window expiring, and the
+                # recovery state is only returned to normal when this call is the one that aborts.
                 cursor.execute(
-                    "UPDATE backup_restoreoperation SET decision=%s, stage=%s, error_detail=%s, completed_at=%s, updated_at=%s WHERE id=%s",
-                    [RestoreOperation.Decision.ABORT, RestoreOperation.Stage.ABORTED, "The bounded decision window expired.", timezone.now(), timezone.now(), restore_id],
+                    "UPDATE backup_restoreoperation SET decision=%s, stage=%s, error_detail=%s, completed_at=%s, updated_at=%s WHERE id=%s AND decision=%s",
+                    [RestoreOperation.Decision.ABORT, RestoreOperation.Stage.ABORTED, "The bounded decision window expired.", timezone.now(), timezone.now(), restore_id, RestoreOperation.Decision.PENDING],
                 )
+                if cursor.rowcount == 0:
+                    cursor.execute("SELECT decision FROM backup_restoreoperation WHERE id=%s", [restore_id])
+                    self.stdout.write(cursor.fetchone()[0])
+                    return
                 cursor.execute(
                     "UPDATE backup_deploymentrecoverystate SET mode=%s, active_restore_id=NULL, updated_at=%s WHERE id=1",
                     [DeploymentRecoveryState.Mode.NORMAL, timezone.now()],

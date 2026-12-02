@@ -251,6 +251,8 @@ def _commit_archive_available(archive_id, holder, manifest, size, archive_sha256
         )
     archive.save()
     if archive.backup_run_id is None:
+        from apps.integrations.operation_failure_hooks import backup
+        backup(archive)
         PlatformBackupSettings.objects.update_or_create(
             pk=1, defaults={"last_success_at": completed_at, "last_error": ""}
         )

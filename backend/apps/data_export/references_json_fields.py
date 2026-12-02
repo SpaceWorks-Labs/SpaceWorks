@@ -9,6 +9,9 @@ JSON_REFERENCE_FIELDS = PROGRAMME_JSON_FIELDS | REIMBURSEMENT_JSON_FIELDS | EQUI
     {
         # Channel enum names carry no destination, endpoint or account identifiers.
         ("notifications.NotificationPreference", "channels"),
+        # Event identifiers and boolean opt-outs contain no person or endpoint references.
+        ("notifications.NotificationPreference", "event_overrides"),
+        ("notifications.NotificationPreference", "quiet_hours"),
         ("apiclients.ApiClient", "scopes"),
         ("apiclients.ApiClient", "allowed_origins"),
         ("apiclients.ApiKeyRequest", "allowed_origins"),
@@ -73,9 +76,13 @@ JSON_REFERENCE_FIELDS = PROGRAMME_JSON_FIELDS | REIMBURSEMENT_JSON_FIELDS | EQUI
         ("makerspaces.MakerspaceRole", "granted_actions"),
         ("makerspaces.MakerspaceMembershipSettings", "application_schema"),
         ("makerspaces.MembershipRequest", "application_schema"),
+        # Decision 975: allow-listed auto-approval conditions; a smart group / unit id of the SAME space, reset on import.
+        ("makerspaces.MakerspaceMembershipSettings", "auto_approval_conditions"),
         # Renewal automation stores bounded integer day offsets in JSON lists.
         ("makerspaces.MembershipPlan", "reminder_days_before"),
         ("makerspaces.MembershipPlan", "reminder_days_after"),
+        # Target plan id of the SAME space plus two bounded integers; reset on tenant import.
+        ("makerspaces.MembershipPlan", "renew_into"),
         ("makerspaces.MemberProfile", "domains"),
         ("makerspaces.MemberProfile", "skills"),
         ("makerspaces.MemberProfile", "links"),
@@ -97,7 +104,8 @@ JSON_REFERENCE_FIELDS = PROGRAMME_JSON_FIELDS | REIMBURSEMENT_JSON_FIELDS | EQUI
     }
 )
 
-JSON_REFERENCE_FIELDS |= frozenset({("integrations.WhatsAppTemplateBinding", "parameters"), ("integrations.MessagingConsent", "lifted_suppression_id")})
+JSON_REFERENCE_FIELDS |= frozenset({("integrations.WhatsAppTemplateBinding", "parameters"), ("integrations.MessagingConsent", "lifted_suppression_id"),
+                                         ("integrations.ReminderRoutingSettings", "fallback_order")})
 
 # Canonical notification runtime models (ChannelConfiguration, NotificationEnvelope,
 # NotificationCutover, WhatsAppTemplate) are omitted from tenant artifacts, so their
@@ -138,3 +146,6 @@ JSON_REFERENCE_FIELDS |= _R2_L22_JSON
 
 from apps.tenant_migration.catalog_booking_decision import JSON_FIELDS as BOOKING_DECISION_JSON
 JSON_REFERENCE_FIELDS |= BOOKING_DECISION_JSON
+
+from .classification_guest_passes import JSON_REFERENCE_FIELDS as GUEST_PASS_JSON
+JSON_REFERENCE_FIELDS |= GUEST_PASS_JSON

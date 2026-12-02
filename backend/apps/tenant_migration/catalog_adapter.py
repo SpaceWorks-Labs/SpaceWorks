@@ -29,7 +29,7 @@ FIELD_NAMES = {
     "devices.AdapterPose": frozenset(
         "id makerspace binding target_type target_id pose note saved_by updated_at".split()),
     "devices.AdapterAccessLog": frozenset(
-        "id makerspace device binding member credential_type allowed reason session_id_snapshot offline operation_id created_at".split()),
+        "id makerspace device binding member credential_type allowed reason session_id_snapshot offline operation_id intent_sha256 created_at".split()),
     "devices.AdapterUsageLog": frozenset(
         "id makerspace device binding operation_id session_id_snapshot started_at ended_at active_minutes "
         "idle_minutes outcome error_code consumptions created_at".split()),

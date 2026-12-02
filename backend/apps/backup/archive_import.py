@@ -47,7 +47,9 @@ def import_disaster_archive(actor, encrypted_path, manifest, *, expected_sha256=
         raise ValidationError(gettext("The imported archive sha256 does not match the expected digest."))
     if BackupArchive.objects.filter(pk=archive_id).exists():
         raise ValidationError(gettext("This archive is already registered on the target deployment."))
-    object_key = f"backup-archives/deployment/{archive_id}.tar.age"
+    # Per-attempt key: a losing concurrent import of the same archive id deletes only the object it wrote itself,
+    # never the one the winning attempt's row references (FIX-895).
+    object_key = f"backup-archives/deployment/{archive_id}.{uuid.uuid4().hex}.tar.age"
     storage.upload_archive(object_key, path)
     try:
         with transaction.atomic():

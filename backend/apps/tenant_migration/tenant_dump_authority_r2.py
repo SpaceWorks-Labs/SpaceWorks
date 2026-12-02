@@ -23,7 +23,13 @@ def lane_entries(authority, D):
     from .catalog_hackmoney_payments import authority_entries as _hackmoney_authority
     from .catalog_guest_passes import authority_entries as _guest_pass_authority
     from .catalog_r3_org_units import authority_entries as _r3_org_units_authority
+    from .catalog_r4_groupings import authority_entries as _r4_groupings_authority
+    from .catalog_showcase import authority_entries as _showcase_authority
+    from .catalog_member_answers import authority_entries as _member_answers_authority
     from .catalog_l3b import authority_entries as _l3b_authority
+    from .catalog_comp4 import authority_entries as _comp4_authority
+    from .catalog_join_b import authority_entries as _join_b_authority
+    from .catalog_application_files import authority_entries as _application_files_authority
 
     entries = ()
     entries += _r2_l1_authority(authority, D)
@@ -43,5 +49,11 @@ def lane_entries(authority, D):
     entries += _hackmoney_authority(authority, D)
     entries += _guest_pass_authority(authority, D)
     entries += _r3_org_units_authority(authority, D)
+    entries += _r4_groupings_authority(authority, D)
+    entries += _comp4_authority(authority, D)
+    entries += _join_b_authority(authority, D)
+    entries += _showcase_authority(authority, D)
+    entries += _member_answers_authority(authority, D)
+    entries += _application_files_authority(authority, D)
     entries += _l3b_authority(authority, D)
     return entries

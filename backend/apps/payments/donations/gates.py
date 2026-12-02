@@ -121,7 +121,7 @@ def donation_write(makerspace_id, key=DONATIONS, **requirements):
 
 
 def staff_space(actor, makerspace_id, key, *, record=False):
-    """Standing before switches: foreign space 404, local missing action 403."""
+    """Standing before switches: foreign space 404, local missing action 403 for STAFF, 404 for no staff standing (733)."""
     from apps.makerspaces.models import Makerspace
     from apps.makerspaces.servability import servable_queryset
 
@@ -131,7 +131,7 @@ def staff_space(actor, makerspace_id, key, *, record=False):
     if space is None:
         raise NotFound(gettext("Makerspace not found."))
     if read_action(actor, makerspace_id) is None:
-        raise PermissionDenied()
+        from apps.admin_api.permissions import deny_local; deny_local(actor, space.pk)  # staff: 403; no staff standing: 404 (733)
     require_feature(space, key)
     if record and not may_record(actor, makerspace_id):
         raise PermissionDenied({"detail": gettext("Recording money needs manage_donations or record_payment."),

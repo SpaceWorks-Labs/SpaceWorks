@@ -38,8 +38,11 @@ def test_local_member_missing_shop_action_is_403_and_foreign_member_has_no_stand
         s.space.save(update_fields=["enabled_modules"])
         with no_domain_writes():
             response = caller.get(url) if method == "get" else caller.post(url, body, format="json")
+        # 733/1233: a plain member has no staff standing, so the enabled answer is the missing-id 404; staff keep 403.
+        enabled = (404, "not_found") if role == "member" and not native else (403, "permission_denied")  # native: route-class 403
+        native_member = role == "member" and native  # the route-class gate refuses a native member 403 before any switch
         assert (response.status_code, response.json()["code"]) == (
-            (404, "module_disabled") if disabled else (403, "permission_denied"))
+            (403, "permission_denied") if native_member else (404, "module_disabled") if disabled else enabled)
         assert snapshot() == before
     # This is the foreign browser fixture; its view-layer lookup is concealed.
     with no_domain_writes():

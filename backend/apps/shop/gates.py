@@ -56,8 +56,8 @@ def public_space(slug):
     return require_feature(space, "shop.online")
 
 
-def staff_space(actor, makerspace_id, action=VIEW):
-    """Resolve shop authority; local standing without the action gets 403 (593)."""
+def staff_space(actor, makerspace_id, action=VIEW, *, conceal=True):
+    """Resolve shop authority; staff without the action get 403, members with no staff standing 404 when `conceal` (593, 733)."""
     from apps.makerspaces.models import Makerspace
 
     # Local standing permits switch disclosure, never the requested action.
@@ -67,6 +67,7 @@ def staff_space(actor, makerspace_id, action=VIEW):
         require_shop(local)
         if not rbac.scope_by_action(actor, action, Makerspace.objects.all(), field="pk").filter(
                 pk=makerspace_id).exists():
+            from apps.admin_api.permissions import deny_local; conceal and deny_local(actor, local.pk)  # staff: 403; none: 404 (733)
             raise PermissionDenied()
         return local
     # Preserve action-derived standing (for example a platform actor), and conceal outsiders.
@@ -82,7 +83,7 @@ def object_space(actor, space_id, action, model):
     from django.http import Http404
 
     try:
-        return staff_space(actor, space_id, action)
+        return staff_space(actor, space_id, action, conceal=False)  # object routes keep 403 for members (1233 scope)
     except NotFound:
         raise Http404(f"No {model} matches the given query.") from None
 

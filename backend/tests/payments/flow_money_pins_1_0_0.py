@@ -14,7 +14,13 @@ UNPROVEN = frozenset({
     "payment-reconciliation-bulk-mark-offline", "payment-reconciliation-bulk-waive", "payment-reconciliation-mark-offline",
     "payment-reconciliation-refund", "payment-reconciliation-refund-offline", "payment-reconciliation-waive",
     "payment-refund-amend", "payment-settlement-amend", "pricing-discount", "pricing-discount-archive", "pricing-override", "refund-case-approve", "refund-case-decline", "finance-entry-void", "finance-event-budget",
-    "refund-policy-detail", "refund-policy-plan", "settlement-confirm", "settlement-reject"})
+    "refund-policy-detail", "refund-policy-plan", "settlement-confirm", "settlement-reject",
+    # 1233: a plain member now gets the same 404 as the manager's empty-id probe; MONEY-FINISH proves these with real rows
+    "admin-donation-campaign", "admin-donation-cancel", "admin-donation-claim-confirm", "admin-donation-claim-reject",
+    "admin-donation-pledge", "admin-donation-receipt-reissue", "admin-donation-return", "admin-sponsor",
+    "admin-sponsor-archive", "admin-sponsor-charge-return", "admin-sponsor-charges", "admin-sponsor-event-link",
+    "admin-sponsor-event-links", "admin-sponsor-logo", "admin-sponsor-perk-fulfil", "admin-sponsor-restore",
+    "admin-sponsor-tier"})
 # Tenancy needs more than the roles proof: a real home object, so the home Space Manager is not answered 404 as well.
 # These routes need a real object (a sponsor, a donation, a payout ...) the sweep does not seed; their foreign-vs-missing
 # cells are proven in the module's own tests or stay open in the matrix. Pinned like UNPROVEN.
@@ -36,17 +42,6 @@ TENANCY_UNPROVEN = frozenset({
     "payment-reconciliation-waive", "payment-refund-amend", "payment-settlement-amend", "pricing-discount",
     "pricing-discount-archive", "pricing-override", "refund-case-approve", "refund-case-decline",
     "refund-policy-detail", "refund-policy-plan", "settlement-confirm", "settlement-reject"})
-# Routes whose gate answers an account holder with no staff track 403 (a permission class) rather than the no-standing
-# 404 of 733; both refuse and write nothing, the status differs per route family (RECOVER-MONEY, decision recorded).
-COMMUNITY_FORBIDDEN = frozenset({
-    "admin-donation-campaign", "admin-donation-campaigns", "admin-donation-cancel", "admin-donation-claim-confirm",
-    "admin-donation-claim-reject", "admin-donation-pledge", "admin-donation-receipt-reissue",
-    "admin-donation-return", "admin-donation-settings", "admin-donations", "admin-shop-cash-sessions",
-    "admin-shop-event-offer", "admin-shop-pos-quote", "admin-shop-pos-sale", "admin-shop-products",
-    "admin-shop-settings", "admin-sponsor", "admin-sponsor-archive", "admin-sponsor-charge-return",
-    "admin-sponsor-charges", "admin-sponsor-event-link", "admin-sponsor-event-links", "admin-sponsor-logo",
-    "admin-sponsor-perk-fulfil", "admin-sponsor-perks", "admin-sponsor-restore", "admin-sponsor-tier",
-    "admin-sponsor-tiers", "admin-sponsors"})
 # Families that legitimately hold the action (their own area's spending, rental timing, price impact of lending).
 HOLDS = {("finance-entries", "inventory_manager"), ("finance-entries", "machine_manager"), ("finance-entries", "event_manager"),
          ("finance-receipt-upload", "inventory_manager"), ("finance-receipt-upload", "machine_manager"),

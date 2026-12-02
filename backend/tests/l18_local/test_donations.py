@@ -103,10 +103,10 @@ def test_staff_record_a_desk_gift_in_one_go_and_only_finance_staff_see_gifts():
     assert response.status_code == 201, response.content
     assert response.json()["payment_status"] == "paid_offline" and response.json()["source"] == "desk"
     inventory = staff("don-desk", space, "inventory_manager")
-    for actor in (inventory, donor):
+    for actor, status, code in ((inventory, 403, "permission_denied"), (donor, 404, "not_found")):  # 733/1233: no staff standing is 404
         refused = client(actor).get(admin(space))
-        assert refused.status_code == 403
-        assert refused.json()["code"] == "permission_denied"
+        assert refused.status_code == status
+        assert refused.json()["code"] == code
 
 
 @override_settings(PUBLIC_APP_BASE_URL="http://localhost:5000")

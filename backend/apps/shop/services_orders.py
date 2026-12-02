@@ -61,7 +61,7 @@ def move_event_pickup_to_space(order, *, actor):
     from .pickup_status import pickup_requires_staff_confirmation
 
     order = _locked(order)
-    order.makerspace = staff_space(actor, order.makerspace_id, SELL)
+    order.makerspace = staff_space(actor, order.makerspace_id, SELL, conceal=False)
     active = order.status in (*ShopOrder.OPEN_STATUSES, *ShopOrder.PAID_STATUSES)
     # Decision 221(h): a replay is a no-op in ANY later state (collected, or moved then cancelled).
     if order.pickup_at == ShopOrder.Pickup.SPACE:

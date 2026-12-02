@@ -27,7 +27,7 @@ from tests.modules.switch_matrix_helpers import CORE, LIVE_FEATURES, MODULE_KEYS
 from tests.flows.matrix_money import EDIT_FLOW_MATRIX
 from tests.payments.account_helpers import make_payer
 from tests.payments.flow_money_pins_1_0_0 import (
-    COMMUNITY_FORBIDDEN, HOLDS, MEMBER_UNPROVEN, TENANCY_UNPROVEN, UNPROVEN)
+    HOLDS, MEMBER_UNPROVEN, TENANCY_UNPROVEN, UNPROVEN)
 from tests.return_helpers import authenticated_client, make_space
 
 pytestmark = pytest.mark.django_db
@@ -147,7 +147,7 @@ def test_money_staff_routes_refuse_other_role_families(world):
             elif code != STANDING_WITHOUT_ACTION:
                 bad.append((name, method, slug, code))
         code = _call(world["community"], method, path).status_code
-        if code != (STANDING_WITHOUT_ACTION if name in COMMUNITY_FORBIDDEN else NO_STANDING):
+        if code != NO_STANDING:  # 733/1233: a plain member has no staff standing, on every money route
             bad.append((name, method, "community", code))
         if _call(None, method, path).status_code != SIGNED_OUT:
             bad.append((name, method, "signed out", _call(None, method, path).status_code))

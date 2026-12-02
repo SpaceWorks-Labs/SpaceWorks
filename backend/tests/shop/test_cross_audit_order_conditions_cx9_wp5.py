@@ -59,7 +59,7 @@ def test_stock_failure_rolls_back_all_domain_money_and_audit_rows(native):
     (("inventory_manager",), 403, "permission_denied"), (("machine_manager",), 403, "permission_denied"),
     (("event_manager",), 403, "permission_denied"), (("booking_manager",), 403, "permission_denied"),
     (("handover",), 403, "permission_denied"), (("technician",), 403, "permission_denied"),
-    (("fundraising",), 403, "permission_denied"), (("member",), 403, "permission_denied"),
+    (("fundraising",), 403, "permission_denied"), (("member",), 404, "not_found"),
 ])
 def test_every_builtin_and_handover_combination_keeps_shop_standing_before_switch(native, roles, status, code):
     s = seed(False)
@@ -75,7 +75,7 @@ def test_every_builtin_and_handover_combination_keeps_shop_standing_before_switc
         # A native member grant never reaches a staff route: the route-class gate refuses it with the
         # same 403 whatever the switch says, before any module gate, so it discloses nothing.
         native_member = native and roles == ("member",)
-        expected = (404, "module_disabled") if disabled and not native_member else (status, code)
+        expected = (403, "permission_denied") if native_member else (404, "module_disabled") if disabled else (status, code)  # 733/1233: web member 404
         with no_domain_writes():
             response = caller.get(url)
         assert (response.status_code, response.json().get("code")) == expected

@@ -3,7 +3,10 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../lib/api";
+import { fieldErrors } from "../../../lib/api/errors";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { Field, FormErrorSummary } from "../../../components/ui";
+import { ContainerSearchPicker } from "./SearchPickers";
 
 type AssetEditRow = {
   id: number;
@@ -15,18 +18,16 @@ type AssetEditRow = {
   public_self_checkout_enabled: boolean;
 };
 
-type ContainerOption = { id: number; label: string };
-
 const LOCKED_STATUSES = ["issued", "reserved"];
 
 export function AssetEditForm({
   asset,
-  containers,
+  makerspaceId,
   onSaved,
   onCancel,
 }: {
   asset: AssetEditRow;
-  containers: ContainerOption[];
+  makerspaceId: number;
   onSaved: () => void;
   onCancel: () => void;
 }) {
@@ -36,7 +37,6 @@ export function AssetEditForm({
   const [notes, setNotes] = useState(asset.notes ?? "");
   const [publicEnabled, setPublicEnabled] = useState(asset.public_self_checkout_enabled);
   const locked = LOCKED_STATUSES.includes(asset.status);
-
   const save = useMutation({
     mutationFn: () =>
       staffRequest(`/admin/assets/${asset.id}`, {
@@ -51,6 +51,7 @@ export function AssetEditForm({
       }),
     onSuccess: onSaved,
   });
+  const errors = fieldErrors(save.error);
 
   if (locked) {
     return (
@@ -67,34 +68,28 @@ export function AssetEditForm({
         if (assetTag.trim()) save.mutate();
       }}
     >
+      {/* UX-PRO-FIX-2: refused fields are named under each field, with a focused summary. */}
+      <FormErrorSummary error={save.error} fields={{ asset_tag: { id: `asset-${asset.id}-tag`, label: t`Asset tag` },
+        serial_number: { id: `asset-${asset.id}-serial`, label: t`Serial number` }, notes: { id: `asset-${asset.id}-notes`, label: t`Notes` } }} />
       <div className="grid gap-2 sm:grid-cols-2">
-        <label className="eyebrow grid gap-1">
-          <span>{t`Asset tag`}</span>
-          <input className="desk-input" value={assetTag} onChange={(e) => setAssetTag(e.target.value)} required />
-        </label>
-        <label className="eyebrow grid gap-1">
-          <span>{t`Serial number`}</span>
-          <input className="desk-input" value={serial} onChange={(e) => setSerial(e.target.value)} />
-        </label>
+        <Field label={t`Asset tag`} error={errors.asset_tag}>
+          <input id={`asset-${asset.id}-tag`} className="desk-input" value={assetTag} onChange={(e) => setAssetTag(e.target.value)} required />
+        </Field>
+        <Field label={t`Serial number`} error={errors.serial_number} optional>
+          <input id={`asset-${asset.id}-serial`} className="desk-input" value={serial} onChange={(e) => setSerial(e.target.value)} />
+        </Field>
       </div>
-      <label className="eyebrow grid gap-1">
-        <span>{t`Container`}</span>
-        <select className="desk-input" value={boxId} onChange={(e) => setBoxId(e.target.value)}>
-          <option value="">{t`No container`}</option>
-          {containers.map((container) => (
-            <option key={container.id} value={container.id}>{container.label}</option>
-          ))}
-        </select>
-      </label>
-      <label className="eyebrow grid gap-1">
-        <span>{t`Notes`}</span>
-        <textarea className="desk-input min-h-16 w-full" value={notes} onChange={(e) => setNotes(e.target.value)} />
-      </label>
+      {/* UX-PRO-FIX-2 R3: find the container by server search; removing the chip leaves it with no container. */}
+      <ContainerSearchPicker makerspaceId={makerspaceId} label={t`Container`} value={boxId} onChange={(id) => setBoxId(id)} />
+      {errors.box ? <p className="text-xs text-danger">{errors.box}</p> : null}
+      <Field label={t`Notes`} error={errors.notes} optional>
+        <textarea id={`asset-${asset.id}-notes`} className="desk-input min-h-16 w-full" value={notes} onChange={(e) => setNotes(e.target.value)} />
+      </Field>
       <label className="eyebrow flex items-center gap-2">
         <input type="checkbox" checked={publicEnabled} onChange={(e) => setPublicEnabled(e.target.checked)} />
         <span>{t`Enabled for public self-checkout`}</span>
       </label>
-      {save.error ? <p className="text-xs text-danger">{save.error.message}</p> : null}
+      {save.error && !Object.keys(errors).length ? <p className="text-xs text-danger">{save.error.message}</p> : null}
       <div className="desk-actions flex flex-wrap justify-end gap-2">
         <button className="desk-button-ghost" type="button" disabled={save.isPending} onClick={onCancel}>{t`Cancel`}</button>
         <button className="desk-button-primary" type="submit" disabled={save.isPending || !assetTag.trim()}>

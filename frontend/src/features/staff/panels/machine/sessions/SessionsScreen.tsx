@@ -15,11 +15,26 @@ import { SessionMemberSelect } from "./SessionMemberSelect";
 import { StaffSessionCard } from "./StaffSessionCard";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 
-const FILTERS = [
+const filters = () => [
   { key: "live", label: t`Live` },
   { key: "review", label: t`To check` },
   { key: "closed", label: t`Closed` },
 ];
+
+/** The exact filter string `SessionList` sends for page 1, so a tab count shares the list's cache entry. */
+export function sessionPageFilter(status: string, extra = "") {
+  const params = new URLSearchParams({ status, page: "1" });
+  new URLSearchParams(extra).forEach((value, key) => params.set(key, value));
+  return params.toString();
+}
+
+/** One queue's total under the current filters (DEEP-UX-4 tab counts); undefined until known. */
+function useSessionCount(makerspaceId: number, status: string, extra: string) {
+  const filter = sessionPageFilter(status, extra);
+  const query = useQuery({ queryKey: sessionKeys.staff(makerspaceId, filter), queryFn: () => fetchStaffSessions(makerspaceId, filter),
+    refetchInterval: status === "live" ? 60_000 : false });
+  return query.data?.count;
+}
 
 /** Live and finished sessions for staff; `machineId` narrows it to one machine (the drawer tab). */
 export function SessionList({ makerspaceId, machineId, status, extra = "" }: { makerspaceId: number; machineId?: number; status: string; extra?: string }) {
@@ -36,7 +51,7 @@ export function SessionList({ makerspaceId, machineId, status, extra = "" }: { m
     {sessions.isSuccess && !rows.length && !extra ? <p className="text-sm text-muted">{status === "live" ? t`No one is using a machine right now.`
       : status === "review" ? t`Nothing to check. Auto-stopped and unattributed sessions show up here.` : t`No finished sessions yet.`}</p> : null}
     <ul className="grid gap-3">{rows.map(row => <StaffSessionCard key={row.id} session={row} makerspaceId={makerspaceId} />)}</ul>
-    {sessions.data ? <PagePager page={page} setPage={setPage} next={sessions.data.next} /> : null}
+    {sessions.data ? <PagePager page={page} setPage={setPage} count={sessions.data.count} next={sessions.data.next} /> : null}
   </div>;
 }
 
@@ -66,15 +81,20 @@ function StartForMember({ makerspaceId, machines, onClose }: { makerspaceId: num
 export function SessionsScreen({ makerspaceId, machines, onBack }: { makerspaceId: number; machines: Machine[]; onBack: () => void }) {
   const [params, setParams] = useSearchParams();
   const [starting, setStarting] = useState(false);
+  const FILTERS = filters();
   const filter = FILTERS.find(row => row.key === params.get("session_status")) ?? FILTERS[0];
   const active = machines.filter(row => row.is_active);
   const list = useUrlListState(SESSION_FILTERS, "s_");
   const extra = sessionFilterQuery(list.values);
+  const counts: Record<string, number | undefined> = {
+    live: useSessionCount(makerspaceId, "live", extra), review: useSessionCount(makerspaceId, "review", extra),
+    closed: useSessionCount(makerspaceId, "closed", extra),
+  };
   return <>
     <ListLayout header={{ title: t`Machine sessions`, subtitle: t`Who is using which machine, and sessions that need a check.`,
       primary: active.length ? { label: t`Start for a member`, icon: "Plus", onClick: () => setStarting(true) } : undefined,
       secondary: { label: t`All machines`, onClick: onBack } }}
-      tabs={FILTERS.map(row => ({ key: row.key, label: row.label, href: "#" }))} activeTab={filter.key}
+      tabs={FILTERS.map(row => ({ key: row.key, label: row.label, href: "#", count: counts[row.key] }))} activeTab={filter.key}
       onTabChange={key => setParams(current => { const next = new URLSearchParams(current); next.set("session_status", key); return next; })}
       filters={{ activeCount: extra ? extra.split("&").length : 0, onClear: () => list.update({ ...SESSION_FILTERS }),
         views: <SavedViewsMenu makerspaceId={makerspaceId} entity="machine_sessions" state={list.values} onRestore={list.restore} />,

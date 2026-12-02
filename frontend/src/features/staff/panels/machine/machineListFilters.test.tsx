@@ -25,7 +25,7 @@ function show(node: React.ReactNode, entry: string, tabs: string[] = []) {
 
 beforeEach(() => {
   staffRequest.mockReset();
-  staffRequest.mockImplementation(async (path: string) => String(path).includes("work-orders") ? [] : empty);
+  staffRequest.mockImplementation(async () => empty);
 });
 
 describe("sessions filters (A16) and saved views (A17)", () => {

@@ -3,6 +3,7 @@ import { useMutation } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
 import { invalidateToastUndo, toast, toastSession } from "../../../components/ui/toastStore";
 import type { AdminProduct } from "./InventoryPanelShared";
+import { inventoryRefusalText } from "./inventoryRefusals";
 
 const changing = new Set<number>();
 const undoKey = (id: number) => `inventory-archive:${id}`;
@@ -24,12 +25,12 @@ export function useInventoryArchive(invalidate: () => void, close: () => void) {
     onSuccess: (session, product) => {
       if (session !== toastSession()) return;
       close(); invalidate();
-      toast(`${product.name} archived.`, { undoKey: undoKey(product.id), undo: async () => {
+      toast(t`${product.name} archived.`, { undoKey: undoKey(product.id), undo: async () => {
         await change(product, false);
         invalidate();
       } });
     },
-    onError: (error, _product, session) => { if (session === toastSession()) toast(error.message, { tone: "error" }); },
+    onError: (error, _product, session) => { if (session === toastSession()) toast(inventoryRefusalText(error) ?? error.message, { tone: "error" }); },
   });
   const unarchive = useMutation({
     onMutate: () => toastSession(),
@@ -37,12 +38,12 @@ export function useInventoryArchive(invalidate: () => void, close: () => void) {
     onSuccess: (session, product) => {
       if (session !== toastSession()) return;
       invalidate();
-      toast(`${product.name} restored.`, { undoKey: undoKey(product.id), undo: async () => {
+      toast(t`${product.name} restored.`, { undoKey: undoKey(product.id), undo: async () => {
         await change(product, true);
         invalidate();
       } });
     },
-    onError: (error, _product, session) => { if (session === toastSession()) toast(error.message, { tone: "error" }); },
+    onError: (error, _product, session) => { if (session === toastSession()) toast(inventoryRefusalText(error) ?? error.message, { tone: "error" }); },
   });
   return { archive, unarchive };
 }

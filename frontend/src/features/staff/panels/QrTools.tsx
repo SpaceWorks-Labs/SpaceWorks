@@ -10,6 +10,11 @@ import { useQrBatchBuilder } from "./useQrBatchBuilder";
 import type { Makerspace } from "./shared";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { assetStatusLabel } from "./InventoryPanelShared";
+import { inventoryRefusalText } from "./inventoryRefusals";
+
+const modeLabel = (mode: string) => mode === "individual" ? t`individual units` : t`count`;
+const targetLabel = (type: string, id: number) => type === "asset" ? t`Unit #${id}` : type === "box" ? t`Box #${id}` : type === "product" ? t`Item #${id}` : t`Label #${id}`;
 export function QrTools({ makerspace }: { makerspace: Makerspace }) {
  const {
    batchId, setBatchId, batchModalOpen, setBatchModalOpen, batchTitle,
@@ -32,7 +37,7 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
     state={inventoryQueryState(batches, "label batches")} isEmpty={!batches.data?.results.length}
     empty={{ message: t`No label batches yet. Start one to print QR labels.`, action: { label: t`New batch`, onClick: () => setBatchModalOpen(true) } }}
     body={{ kind: "rows", rows: batches.data?.results.map(item => <ListRow key={item.id} title={item.title} identity={{ kind: "date", date: item.created_at }} meta={<RelativeTime date={item.created_at} />} onClick={() => setBatchId(String(item.id))} />) }} detail={createDialog} /></>;
-  return <DetailLayout title={batch.data?.title ?? t`QR labels`} back={{ label: t`All batches`, onClick: () => setBatchId("") }} state={inventoryQueryState(batch, "this label batch")} meta={[`${batchItems.length} labels`]}
+  return <DetailLayout title={batch.data?.title ?? t`QR labels`} back={{ label: t`All batches`, onClick: () => setBatchId("") }} state={inventoryQueryState(batch, "this label batch")} meta={[t`${batchItems.length} labels`]}
     actions={{ primary: { label: t`Download all (ZIP)`, pending: downloadZip.isPending, pendingLabel: t`Preparing…`, disabled: !batchItems.length, disabledReason: t`Add a label to this batch first.`, onClick: () => downloadZip.mutate() },
       secondary: { label: t`New batch`, icon: "Plus", onClick: () => setBatchModalOpen(true) } }}
     main={<div className="grid gap-6">
@@ -42,11 +47,11 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
             <option value="">{t`Inventory item`}</option>
             {productOptions.filter(product => labelMode === "item" ? product.tracking_mode !== "individual" : product.tracking_mode === "individual").map((product) => (
               <option key={product.id} value={product.id}>
-                {product.name} | {product.tracking_mode} | {product.available_quantity} available
+                {t`${product.name} | ${modeLabel(product.tracking_mode)} | ${product.available_quantity} available`}
               </option>
             ))}
           </select></Field>
-          {selectedProduct ? <p className="mt-2 text-xs uppercase text-muted">{selectedProduct.tracking_mode}</p> : null}
+          {selectedProduct ? <p className="mt-2 text-xs text-muted">{t`Tracked as ${modeLabel(selectedProduct.tracking_mode)}`}</p> : null}
           {selectedIsIndividual && !assetUnitsEnabled ? (
             <p className="mt-2 text-sm text-muted">
               {t`Unit QR generation needs the Asset units module.`}</p>
@@ -65,7 +70,7 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
                   <option value="">{t`Existing unit to reprint`}</option>
                   {assetOptions.map((asset) => (
                     <option key={asset.id} value={asset.id}>
-                      {asset.asset_tag} | {asset.status} | {asset.qr_code_id ? t`QR #${asset.qr_code_id}` : t`no QR linked`}
+                      {asset.asset_tag} | {assetStatusLabel(asset.status)} | {asset.qr_code_id ? t`QR #${asset.qr_code_id}` : t`no QR linked`}
                     </option>
                   ))}
                 </select></Field>
@@ -85,7 +90,7 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
           ) : null}
           {addProduct.isError ? <ErrorText message={addProduct.error.message} /> : null}
           {reprintAsset.isError ? <ErrorText message={reprintAsset.error.message} /> : null}
-          {generateAssets.isError ? <ErrorText message={generateAssets.error.message} /> : null}
+          {generateAssets.isError ? <ErrorText message={inventoryRefusalText(generateAssets.error)} /> : null}
         </ActionBox>
 
         <div className="rounded-md border border-line bg-surface p-3">
@@ -105,7 +110,7 @@ export function QrTools({ makerspace }: { makerspace: Makerspace }) {
               <article key={item.id} className="rounded-md border border-line bg-bg p-3 text-center">
                 <QrImage qrId={item.qr_code.id} label={item.label_text} />
                 <p className="mt-2 text-sm font-semibold text-ink [overflow-wrap:anywhere]">{item.label_text}</p>
-                <p className="text-xs text-muted">{item.target_type} #{item.target_id}</p>
+                <p className="text-xs text-muted">{targetLabel(item.target_type, item.target_id)}</p>
               </article>
             ))}
           </div>

@@ -5,7 +5,8 @@ import { ErrorText, Modal } from "../../../../components/ui";
 import { RoleSetPicker } from "../RoleSetPicker";
 import { MachineScopePicker } from "./MachineScopePicker";
 import { StaffUnitScopeField } from "../../units/StaffUnitScopeField";
-import { changeStaffRole, needsMachineScope, staffRoleErrorText, type StaffRoleRow, type StaffRolesPolicy } from "./staffRolesApi";
+import { StaffGroupingScopeField } from "../../groupings/StaffGroupingScopeField";
+import { changeStaffRole, needsMachineScope, roleNames, staffRoleFormErrors, type StaffRoleRow, type StaffRolesPolicy } from "./staffRolesApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
 
 export type RoleDraft = { roles: string[]; machine_type_ids: number[]; machine_ids: number[] };
@@ -17,8 +18,10 @@ export function validRoleSet(policy: StaffRolesPolicy, roles: string[]) {
 }
 
 /** Role checkboxes (Space Manager alone, the rest combine) plus, for a Machine Manager or Technician, which machines. */
-export function StaffRoleFields({ policy, draft, onChange }: {
+export function StaffRoleFields({ policy, draft, onChange, errors }: {
   policy: StaffRolesPolicy; draft: RoleDraft; onChange: (draft: RoleDraft) => void;
+  /** A 400 on `roles` or a machine scope, placed under its picker (decision 1121). */
+  errors?: { roles?: string; scope?: string };
 }) {
   const choices = policy.grantable_roles.map((role, index) => ({ id: index + 1, slug: role.slug, name: role.name, exclusive: !role.combinable }));
   return <>
@@ -28,8 +31,10 @@ export function StaffRoleFields({ policy, draft, onChange }: {
         // A scope only means something for the scoped roles; dropping the last of them clears it.
         onChange(needsMachineScope(policy, roles) ? { ...draft, roles } : { roles, machine_type_ids: [], machine_ids: [] });
       }} />
+    {errors?.roles ? <p className="text-sm text-danger" role="alert">{errors.roles}</p> : null}
     {needsMachineScope(policy, draft.roles) ? <MachineScopePicker types={policy.machine_types} machines={policy.machines ?? []}
       value={draft} onChange={scope => onChange({ ...draft, ...scope })} /> : null}
+    {errors?.scope ? <p className="text-sm text-danger" role="alert">{errors.scope}</p> : null}
   </>;
 }
 
@@ -43,13 +48,18 @@ export function StaffRoleEditor({ space, policy, row, onClose, onSaved }: {
   });
   const valid = validRoleSet(policy, draft.roles);
   const name = row.display_name || row.username;
+  const placed = staffRoleFormErrors(save.error);
+  // Scope and consequence before commit: a removed role ends that access as soon as this saves.
+  const removed = roleNames(policy, row.roles.filter(slug => !draft.roles.includes(slug)));
   return <Modal open size="xl" title={t`Roles for ${name}`} onClose={() => { if (!save.isPending) onClose(); }}>
     <form className="grid gap-4" onSubmit={e => { e.preventDefault(); if (valid && !save.isPending) save.mutate(); }}>
       <fieldset disabled={save.isPending} className="grid min-w-0 gap-4">
         <legend className="sr-only">{t`Staff roles for ${name}`}</legend>
-        <StaffRoleFields policy={policy} draft={draft} onChange={setDraft} />
+        <StaffRoleFields policy={policy} draft={draft} onChange={setDraft}
+          errors={{ roles: placed.on("roles"), scope: placed.on("machine_type_ids") ?? placed.on("machine_ids") }} />
       </fieldset>
-      {save.error ? <ErrorText message={staffRoleErrorText(save.error)} /> : null}
+      {removed ? <p className="text-sm text-warn-ink" role="status">{t`${name} loses ${removed} as soon as you save. You can grant it again later.`}</p> : null}
+      {placed.general ? <ErrorText message={placed.general} /> : null}
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="desk-button" disabled={save.isPending} onClick={onClose}>{t`Cancel`}</button>
         <button className="desk-button-primary" disabled={save.isPending || !valid}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save roles`}</button>
@@ -57,5 +67,7 @@ export function StaffRoleEditor({ space, policy, row, onClose, onSaved }: {
     </form>
     {/* Parity O-F1: a unit limit is saved on its own and shows only while `membership.unit_scoped_staff` is on. */}
     <StaffUnitScopeField makerspaceId={space} membershipId={row.id} name={name} />
+    {/* Decision 960: a grouping limit, ANDed with the unit limit; shows only while `membership.grouping_scoped_staff` is on. */}
+    <StaffGroupingScopeField makerspaceId={space} membershipId={row.id} name={name} />
   </Modal>;
 }

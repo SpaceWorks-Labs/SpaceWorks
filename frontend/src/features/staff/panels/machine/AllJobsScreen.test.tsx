@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -70,6 +70,21 @@ describe("All jobs across machine types (A15)", () => {
     show(<AllJobsScreen makerspaceId={5} machines={machines} onBack={vi.fn()} />);
     (await screen.findByText("Sign")).click();
     await waitFor(() => expect(screen.getByTestId("where").textContent).toContain("job=1"));
+  });
+
+  it("shows the status queues as tabs with counts and switches queue in the URL (DEEP-UX-4)", async () => {
+    show(<AllJobsScreen makerspaceId={5} machines={machines} onBack={vi.fn()} />);
+    expect(await screen.findByRole("tab", { name: "Active 3" })).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(screen.getByRole("tab", { name: "Collected 1" }));
+    await waitFor(() => expect(screen.getByTestId("where").textContent).toContain("jobs_status=collected"));
+    expect(await screen.findByText("Old box")).toBeVisible();
+    expect(screen.queryByText("Sign")).toBeNull();
+  });
+
+  it("finds a job by member name or job number", async () => {
+    show(<AllJobsScreen makerspaceId={5} machines={machines} onBack={vi.fn()} />, "/admin/machines?view=jobs&jobs_q=ravi");
+    expect(await screen.findByText("Coaster")).toBeVisible();
+    expect(screen.queryByText("Sign")).toBeNull();
   });
 
   it("shows a filtered empty state with a way back", async () => {

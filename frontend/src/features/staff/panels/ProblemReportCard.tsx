@@ -7,6 +7,7 @@ import { staffRequest } from "../../../lib/api";
 import type { Makerspace } from "./shared";
 import { OUTCOME_OPTIONS, type ProblemReport, type TriageOutcome } from "./AccountabilityTypes";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { isStaleLendingConflict, lendingRefusalText } from "../lendingRefusals";
 
 export function ProblemReportCard({ row, makerspace, onTriaged }: { row: ProblemReport; makerspace: Makerspace; onTriaged: () => void }) {
   const [outcome, setOutcome] = useState<TriageOutcome>("no_issue");
@@ -25,11 +26,13 @@ export function ProblemReportCard({ row, makerspace, onTriaged }: { row: Problem
       body: JSON.stringify({ outcome, resolutions, note }),
     }),
     onSuccess: onTriaged,
+    // UI-EDIT-A: triaged at another desk (409 invalid_transition): refresh the queue so the report leaves it.
+    onError: (error) => { if (isStaleLendingConflict(error)) onTriaged(); },
   });
 
   return (
     <div className="grid gap-3 rounded-md border border-line bg-surface p-3 text-sm">
-      <ListRow title={row.label || "(tool)"} identity={{ kind: "avatar", name: row.requester_username, seed: row.requester_username }}
+      <ListRow title={row.label || t`(tool)`} identity={{ kind: "avatar", name: row.requester_username, seed: row.requester_username }}
         meta={<>{row.requester_username} · <RelativeTime date={row.created_at} /><span className="mt-1 block line-clamp-2">{row.note}</span></>} />
       <button className="desk-button-ghost w-fit" aria-expanded={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)}>{t`Problem details`}</button>
       {detailsOpen ? <p className="whitespace-pre-wrap break-words">{row.note}</p> : null}
@@ -62,7 +65,7 @@ export function ProblemReportCard({ row, makerspace, onTriaged }: { row: Problem
       <Field label={t`Triage note`}><textarea className="desk-input min-h-20" value={note} onChange={(event) => setNote(event.target.value)} /></Field>
       {actionable && resolutions.length === 0 ? <p className="text-sm text-muted">{t`Choose at least one item quantity to save this outcome.`}</p> : null}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {triage.error ? <p className="text-sm text-danger">{(triage.error as Error).message}</p> : <span />}
+        {triage.error ? <p role="alert" className="text-sm text-danger">{lendingRefusalText(triage.error)}</p> : <span />}
         <button className="desk-button-primary" type="button" disabled={triage.isPending || (actionable && resolutions.length === 0)} onClick={() => triage.mutate()}>
           {triage.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save triage`}
         </button>

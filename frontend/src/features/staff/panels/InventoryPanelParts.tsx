@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { Field, StatusBadge, StatCard, DataTable, EmptyState, ErrorBlock, ListRow, Modal, OverflowMenu, RelativeTime } from "../../../components/ui";
+import { Field, StatusBadge, StatCard, DataTable, EmptyState, ErrorBlock, ErrorText, ListRow, Modal, OverflowMenu, Pagination, RelativeTime } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
 import { QrImage } from "./QrImage";
 import { AssetEditForm } from "./AssetEditForm";
@@ -25,11 +25,12 @@ import {
 } from "./InventoryPanelShared";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
+import { inventoryRefusalText } from "./inventoryRefusals";
 
 export function ItemModal({ title, open, onClose, pending, onSubmit, ...fields }: {
   title: string; open: boolean; onClose: () => void; form: ItemForm; setForm: (updater: (current: ItemForm) => ItemForm) => void; categories: Category[];
   includeQuantities?: boolean; pending: boolean; error?: string; onSubmit: () => void; children?: ReactNode;
-  makerspace?: LendingFlagSpace;
+  makerspace?: LendingFlagSpace; fieldErrors?: Record<string, string>;
 }) {
   if (!open) return null;
   return <FormPageLayout header={{ title, subtitle: t`Add a part to your Space Works catalogue.` }} state={{ status: "ready" }}
@@ -46,7 +47,7 @@ export function QuantityAdjust({ product, form, setForm, pending, error, onSubmi
       <Field label={t`Adjustment reason`}><input className="desk-input" value={form.reason} onChange={(e) => setForm((c) => ({ ...c, reason: e.target.value }))} /></Field>
       {!form.reason.trim() ? <p className="text-sm text-muted">{t`Add an adjustment reason to continue.`}</p> : null}
       <div className="desk-actions flex justify-end"><button className="desk-button-primary w-full @md:w-auto" type="button" disabled={pending || !form.reason.trim()} onClick={onSubmit}>{pending ? t`Applying…` : t`Apply adjustment`}</button></div>
-      {error ? <p className="text-sm text-danger">{error}</p> : null}
+      <ErrorText message={error} />
     </div>
   );
 }
@@ -63,23 +64,20 @@ export function QrHistory({ title, queryKey, path, defaultOpen = false }: { titl
       </div>
       {open && history.isLoading ? <LogoLoader size={48} className="min-h-32 py-3" /> : null}
       {open && history.error ? <ErrorBlock error={history.error} resource={t`history`} onRetry={isRetryable(history.error) ? () => { void history.refetch(); } : undefined} /> : null}
-      {open && !history.isLoading && !rows.length ? <EmptyState message={t`No QR scans recorded. Future scans will appear here.`} /> : null}
-      {open && rows.length ? <div className="grid gap-3">{rows.map(scan => <ListRow key={scan.id} title={scanContextLabel(scan.context)} meta={<RelativeTime date={scan.created_at} exact />} right={scan.actor ? <span className="text-sm text-muted">{t`User ${scan.actor}`}</span> : null} />)}</div> : null}
+      {open && !history.isLoading && !history.error && !rows.length ? <EmptyState message={t`No QR scans recorded. Future scans will appear here.`} /> : null}
+      {open && rows.length ? <div className="grid gap-3">{rows.map(scan => <ListRow key={scan.id} title={scanContextLabel(scan.context)} meta={<RelativeTime date={scan.created_at} exact />} right={scan.actor ? <span className="text-sm text-muted">{t`Scanned by staff account #${scan.actor}`}</span> : null} />)}</div> : null}
 
     </div>
   );
 }
 
-export function IndividualAssets({ productId, makerspaceId, refreshInventory }: { productId: number; makerspaceId: number; refreshInventory: () => void }) {
+export function IndividualAssets({ productId, makerspaceId, refreshInventory, canEdit = true }: { productId: number; makerspaceId: number; refreshInventory: () => void; canEdit?: boolean }) {
   const queryClient = useQueryClient();
   const [editingAssetId, setEditingAssetId] = useState<number | null>(null);
   const [historyAssetId, setHistoryAssetId] = useState<number | null>(null);
-  const assets = useStaffGet<{ results: InventoryAssetRow[] }>(["inventory-assets", productId], `/admin/inventory/${productId}/assets`);
-  const containers = useStaffGet<{ results: { id: number; label: string }[] } | { id: number; label: string }[]>(
-    ["containers-all", makerspaceId],
-    `/admin/makerspace/${makerspaceId}/containers?page_size=1000`,
-  );
-  const containerOptions = Array.isArray(containers.data) ? containers.data : containers.data?.results ?? [];
+  // The unit list is DRF-paginated at 24; without a pager units 25+ could never be seen or edited.
+  const [page, setPage] = useState(1);
+  const assets = useStaffGet<{ count?: number; results: InventoryAssetRow[] }>(["inventory-assets", productId, page], `/admin/inventory/${productId}/assets?page=${page}`);
   const saveAsset = () => {
     setEditingAssetId(null);
     queryClient.invalidateQueries({ queryKey: ["inventory-assets", productId] });
@@ -100,21 +98,23 @@ export function IndividualAssets({ productId, makerspaceId, refreshInventory }: 
   const rows = assets.data?.results ?? [];
   const selected = rows.find(asset => asset.id === editingAssetId);
   return <section className="mt-6 grid gap-4"><h3 className="title-section">{t`Individual assets`}</h3>
-    {assets.isLoading ? <LogoLoader size={48} className="min-h-40 py-3" /> : assets.error ? <ErrorBlock error={assets.error} resource={t`assets`} onRetry={isRetryable(assets.error) ? () => { void assets.refetch(); } : undefined} /> : <DataTable data={rows} getRowId={asset => asset.id} emptyTitle={t`No asset records yet`} columns={[
+    {assets.isLoading ? <LogoLoader size={48} className="min-h-40 py-3" /> : assets.error ? <ErrorBlock error={assets.error} resource={t`assets`} onRetry={isRetryable(assets.error) ? () => { void assets.refetch(); } : undefined} /> : <DataTable data={rows} getRowId={asset => asset.id} emptyTitle={t`No units yet. Create them under QR labels → Units, or convert this item from a count so its stock becomes units.`} columns={[
       { key: "asset_tag", header: t`Asset`, render: asset => <div className="min-w-0 [overflow-wrap:anywhere]"><strong>{asset.asset_tag}</strong><p className="text-xs text-muted">{asset.serial_number}</p></div> },
       { key: "box_label", header: t`Container` },
       { key: "status", header: t`Status`, render: asset => <StatusBadge status={asset.status} label={assetStatusLabel(asset.status)} /> },
       { key: "qr", header: t`QR`, render: asset => asset.qr_code_id ? <details><summary className="desk-button-ghost">{t`Show QR`}</summary><div className="w-40 max-w-full"><QrImage qrId={asset.qr_code_id} label={asset.asset_tag} /></div><p className="break-all text-xs">{asset.qr_payload}</p></details> : t`No QR linked` },
-      { key: "actions", header: "", render: asset => <div className="flex flex-wrap items-center gap-2">
+      ...(canEdit ? [{ key: "actions", header: "", render: (asset: InventoryAssetRow) => <div className="flex flex-wrap items-center gap-2">
         <button className="desk-button-ghost" disabled={action.isPending || (asset.status !== "maintenance" && !["available", "damaged"].includes(asset.status))}
           onClick={() => action.mutate({ assetId: asset.id, action: asset.status === "maintenance" ? "repair" : "shelve" })}>{action.isPending && action.variables?.assetId === asset.id ? t`Updating…` : asset.status === "maintenance" ? t`Move back to inventory` : t`To fix`}</button>
         <button className="desk-button-ghost" type="button" aria-label={t`Edit ${asset.asset_tag}`} onClick={() => setEditingAssetId(asset.id)}>{t`Edit`}</button>
         <OverflowMenu label={t`Actions for ${asset.asset_tag}`} actions={[{ label: t`QR history`, onClick: () => setHistoryAssetId(asset.id) }]} />
-      </div> },
+      </div> }] : []),
     ]} />}
-    {action.error ? <ErrorBlock error={action.error} /> : null}
+    <Pagination page={page} totalPages={Math.ceil((assets.data?.count ?? 0) / 24)} count={assets.data?.count} pageSize={24} onChange={setPage} />
+    {/* FLOW-LEND unit_reserved and the other inventory refusals read as plain copy (UI-EDIT-A). */}
+    {action.error ? <ErrorText message={inventoryRefusalText(action.error)} /> : null}
     <Modal open={Boolean(selected)} onClose={() => setEditingAssetId(null)} title={selected ? t`Edit ${selected.asset_tag}` : t`Edit asset`}>
-      {selected ? <AssetEditForm key={selected.id} asset={selected} containers={containerOptions} onSaved={saveAsset} onCancel={() => setEditingAssetId(null)} /> : null}
+      {selected ? <AssetEditForm key={selected.id} asset={selected} makerspaceId={makerspaceId} onSaved={saveAsset} onCancel={() => setEditingAssetId(null)} /> : null}
     </Modal>
     <Modal open={historyAssetId !== null} onClose={() => setHistoryAssetId(null)} title={t`Asset QR history`}>{historyAssetId ? <QrHistory key={historyAssetId} defaultOpen title={t`Asset QR history`} queryKey={["asset-qr-history", historyAssetId]} path={`/admin/assets/${historyAssetId}/qr-history`} /> : null}</Modal>
   </section>;
@@ -132,8 +132,8 @@ export function InventoryMetric({ label, value }: { label: string; value: number
 
 export function AttributionLine({ acceptedBy, issuedBy }: { acceptedBy: Actor | null; issuedBy: Actor | null }) {
   const parts = [
-    acceptedBy ? `Accepted by ${formatActor(acceptedBy)}` : "",
-    issuedBy ? `Issued by ${formatActor(issuedBy)}` : "",
+    acceptedBy ? t`Accepted by ${formatActor(acceptedBy)}` : "",
+    issuedBy ? t`Issued by ${formatActor(issuedBy)}` : "",
   ].filter(Boolean);
   return parts.length ? <p className="text-xs text-muted">{parts.join(" | ")}</p> : null;
 }

@@ -27,7 +27,7 @@ export function ScannerPanel(props: { makerspace: Makerspace; isSuperadmin: bool
   const guestPass = useGuestPassScanIntercept(props.makerspace);
   return <ListLayout header={{ title: t`Scanner`, subtitle: t`Scan a label to find a box, product or asset and choose the next step.` }} state={{ status: "ready" }}
     empty={{ message: t`Scan a QR code or find an item to get started.` }}
-    body={{ kind: "rows", rows: <ScanWorkbench searchLabel="QR payload" onFind={(value) => { if (!guestPass.intercept(value)) doResolve(value); }} onScan={(value) => { if (!guestPass.intercept(value)) resolveFromScan(value); }} findPending={resolve.isPending}
+    body={{ kind: "rows", rows: <ScanWorkbench searchLabel={t`QR payload`} hasResult={Boolean(resolved && target)} onFind={(value) => { if (!guestPass.intercept(value)) doResolve(value); }} onScan={(value) => { if (!guestPass.intercept(value)) resolveFromScan(value); }} findPending={resolve.isPending}
       recent={recent} controls={<>
         {guestPass.panel}
         {scanNote && resolve.isPending ? <p role="status" className="text-sm text-muted">{scanNote}</p> : null}
@@ -40,9 +40,11 @@ export function ScannerPanel(props: { makerspace: Makerspace; isSuperadmin: bool
           <h3 className="title-section [overflow-wrap:anywhere]">
             {target.type === "box" ? t`Box: ${target.label} (${target.code})`
               : target.type === "product" ? t`Product: ${target.name}`
-              : t`Asset: ${target.asset_tag} - ${target.product} (${target.status})`}
+              : t`Asset: ${target.asset_tag} - ${target.product} (${assetStatusLabel(target.status)})`}
           </h3>
-          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">{t`QR #${resolved.qr.id}`}<StatusPill label={resolved.qr.status} />{resolved.qr.source === "external" ? <StatusPill label={t`External label`} /> : null}</p>
+          {/* UX-B: a scan result is announced, not only drawn. */}
+          <p role="status" className="sr-only">{t`Scan found a match.`}</p>
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">{t`QR #${resolved.qr.id}`}<StatusPill label={resolved.qr.status === "active" ? t`Active` : resolved.qr.status === "revoked" ? t`Revoked` : t`Inactive`} />{resolved.qr.source === "external" ? <StatusPill label={t`External label`} /> : null}</p>
           <div className="desk-actions mt-3 flex flex-wrap gap-2 text-sm">
             {actions.includes("contents") && target.type === "box" ? (
               <button className="desk-button-ghost" type="button" disabled={loadContents.isPending} onClick={() => loadContents.mutate(target.id)}>{t`View contents`}</button>
@@ -111,5 +113,5 @@ export function ScannerPanel(props: { makerspace: Makerspace; isSuperadmin: bool
       ) : null}
 
       </>} /> }}
-    detail={<ConfirmDialog open={confirmRevoke} title={t`Revoke this QR code?`} message={t`This label will stop resolving for future scans. Print a new label to replace it.`} confirmLabel={t`Revoke QR`} tone="danger" pending={revoke.isPending} onCancel={() => setConfirmRevoke(false)} onConfirm={() => { if (resolved) revoke.mutate(resolved.qr.id); }} />} />;
+    detail={<ConfirmDialog open={confirmRevoke} title={t`Revoke this QR code?`} message={t`This label will stop resolving for future scans. Print a new label to replace it.`} confirmLabel={t`Revoke QR`} tone="danger" pending={revoke.isPending} error={revoke.error} onCancel={() => setConfirmRevoke(false)} onConfirm={() => { if (resolved) revoke.mutate(resolved.qr.id); }} />} />;
 }

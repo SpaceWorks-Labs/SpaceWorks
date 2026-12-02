@@ -1,3 +1,5 @@
+import { t } from "@lingui/core/macro";
+
 import type { ConsumableEntry } from "../../../machine-consumables/entries";
 import type { BoardAction, StaffJob } from "./machineJobsApi";
 
@@ -46,9 +48,9 @@ export function jobActionBody(action: DialogAction, values: JobFormValues, optio
 
 /** Why the confirm button is disabled, or null when the form can be sent. */
 export function jobFormBlocker(action: DialogAction, values: JobFormValues): string | null {
-  if (action === "request-changes" && (!values.code || !values.message.trim())) return "Choose a reason and write a message.";
-  if ((action === "reject" || action === "fail" || action === "urgent") && !values.reason.trim()) return "Add a reason.";
-  if (action === "start" && !values.machine_id) return "Choose a machine.";
-  if ((action === "accept" || action === "start" || action === "quote") && !(Number(values.estimated_minutes) >= 0 && values.estimated_minutes !== "")) return "Enter the estimated minutes.";
+  if (action === "request-changes" && (!values.code || !values.message.trim())) return t`Choose a reason and write a message.`;
+  if ((action === "reject" || action === "fail" || action === "urgent") && !values.reason.trim()) return t`Add a reason.`;
+  if (action === "start" && !values.machine_id) return t`Choose a machine.`;
+  if ((action === "accept" || action === "start" || action === "quote") && !(Number(values.estimated_minutes) >= 0 && values.estimated_minutes !== "")) return t`Enter the estimated minutes.`;
   return null;
 }

@@ -23,6 +23,7 @@ import { OrganizationReviewStatus } from "../../organizations/review/Organizatio
 import { OrganizationMemberRollup } from "../../organizations/OrganizationMemberRollup";
 import { EventInsightsCard, organizationInsightsPath } from "../eventProgramme/EventInsightsCard";
 import { isRetryable } from "../../../lib/api/errors";
+import { prefersReducedMotion } from "../../../lib/motion";
 
 export function OrganizationsPanel({ isSuperadmin = false, makerspaces = [] }: { isSuperadmin?: boolean; makerspaces?: Makerspace[] }) {
   const [page, setPage] = useState(1);
@@ -31,6 +32,8 @@ export function OrganizationsPanel({ isSuperadmin = false, makerspaces = [] }: {
   const [creating, setCreating] = useState(false);
   const detail = useOrganization(selectedId);
   const select = (id: number | null) => {
+    // UI-TENANCY P3-1: one organization's failed delete must not show under the next one opened.
+    remove.reset();
     setSelectedId(id);
     const url = new URL(window.location.href);
     if (id) url.searchParams.set("org", String(id)); else url.searchParams.delete("org");
@@ -69,7 +72,7 @@ export function OrganizationsPanel({ isSuperadmin = false, makerspaces = [] }: {
   if (selectedId !== null) return <SettingsLayout
     header={{ title: detail.data?.name ?? t`Organization`, subtitle: t`Your public profile, people and connected spaces.`,
       secondary: detail.data?.public_profile_enabled ? { label: t`View public page ↗`, href: `/o/${detail.data.slug}`, external: true } : undefined,
-      primary: canManageMembers ? { label: t`Invite someone`, onClick: () => document.getElementById("org-invitations")?.scrollIntoView({ behavior: "smooth" }) } : undefined,
+      primary: canManageMembers ? { label: t`Invite someone`, onClick: () => document.getElementById("org-invitations")?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth" }) } : undefined,
       overflow: [
         ...(organizations.data && organizations.data.count > 1 ? [{ label: t`All organizations`, onClick: () => select(null) }] : []),
         ...(createAction ? [createAction] : []),

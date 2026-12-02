@@ -54,7 +54,9 @@ export function DocumentsTab({ machineId, canEdit }: { machineId: number; canEdi
           <ListRow key={document.id} title={document.original_filename} identity={{ kind: "icon", icon: "Wrench", tone: "neutral" }}
             meta={`${document.doc_type} · ${formatBytes(document.size_bytes)}`} right={<div className="flex flex-wrap gap-2">
               <button className="desk-button" type="button" disabled={view.isPending} onClick={() => view.mutate(document.id)}>{t`View`}</button>
-              {canEdit ? <OverflowMenu actions={[{ label: t`Delete`, tone: "danger", disabled: remove.isPending, disabledReason: t`Wait for the current change to finish.`, onClick: () => remove.mutate(document.id) }]} /> : null}
+              {canEdit ? <OverflowMenu actions={[{ label: t`Delete`, tone: "danger", confirms: true, disabled: remove.isPending, disabledReason: t`Wait for the current change to finish.`,
+                confirm: { title: t`Delete ${document.original_filename}?`, message: t`The file is removed from this machine for good. Upload it again if you still need it.`, confirmLabel: t`Delete document` },
+                onClick: () => remove.mutate(document.id) }]} /> : null}
             </div>} />
         ))}
       </div>

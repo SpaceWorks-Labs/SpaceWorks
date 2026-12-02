@@ -49,6 +49,6 @@ export function DashboardMachineQueue({ makerspaceId, slug, single, guest, enabl
         right={<StatusPill label={t`Overdue`} tone="danger" />} />)}
       {jobRows?.map(row => <ListRow key={row.id} title={row.title} right={<StatusBadge status={row.status} label={machineStatusLabel(row.status)} />}
         href={allJobs ? consoleSessionHref(`${baseHref}?job=${row.id}`) : printer ? consoleSessionHref(`${staffTabPath("machines", guest, slug, single, `${machineTypeSegment(printer)}/queue`)}?job_status=${statuses[queue]}`) : undefined}
-        meta={allJobs ? t`Open job` : "Open printer queue"} />)}
+        meta={allJobs ? t`Open job` : t`Open printer queue`} />)}
     </> }} pagination={enabled && maintenance ? { page: list.page, pageSize: 24, count: schedules.data?.count ?? 0, onChange: list.setPage } : undefined} />;
 }

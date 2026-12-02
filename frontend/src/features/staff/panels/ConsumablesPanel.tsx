@@ -62,7 +62,7 @@ export function ConsumablesPanel({ makerspace, canEditInventory = false }: { mak
 }
 
 function ConsumableListRow({ row, toBuyHref, onUse }: { row: ConsumableRow; toBuyHref: string; onUse?: () => void }) {
-  const threshold = row.threshold === null ? "No reorder level" : `reorder at ${row.threshold}`;
+  const threshold = row.threshold === null ? t`No reorder level` : t`reorder at ${row.threshold}`;
   return <ListRow title={row.name} identity={{ kind: "icon", icon: row.status === "low" ? "TriangleAlert" : "Circle", tone: row.status === "low" ? "emphasis" : SOURCE_TONES[row.source] }}
     meta={<><span className="tabular-nums">{row.remaining} {unitLabel(row.unit)}</span> · {threshold}{row.machine_name ? ` · ${row.machine_name}` : ""}</>}
     right={<div className="flex flex-wrap items-center gap-2">

@@ -87,7 +87,7 @@ export function ProcurementRow({ item, makerspaceSlug, updatePending, deletePend
   const [open, setOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const next = ({ requested: "approved", approved: "ordered", ordered: "received" } as Partial<Record<ToBuyStatus, ToBuyStatus>>)[item.status];
-  const nextLabel = ({ requested: "Approve", approved: "Mark ordered", ordered: "Mark received" } as Partial<Record<ToBuyStatus, string>>)[item.status];
+  const nextLabel = ({ requested: t`Approve`, approved: t`Mark ordered`, ordered: t`Mark received` } as Partial<Record<ToBuyStatus, string>>)[item.status];
   const receiptCount = item.receipts?.length ?? 0;
   // Receiving is when the actual cost and receipt are known, so it opens the drawer pre-set to Received instead of saving blind.
   const advance = () => {
@@ -95,6 +95,8 @@ export function ProcurementRow({ item, makerspaceSlug, updatePending, deletePend
     else if (next) onSave({ ...draftFromItem(item), status: next });
   };
   const cancellable = item.status !== "received" && item.status !== "cancelled";
+  // UI-EDIT-A: once its stock is in inventory the purchase is settled history: its status and receipts stay as recorded.
+  const settled = Boolean(item.moved_to_inventory_at);
   return <>
     <ListRow title={`${item.name} ×${item.quantity}`} onClick={() => setOpen(true)} identity={{ kind: "icon", icon: "Circle", tone: "accent" }}
       meta={<>{item.vendor_name || t`No vendor yet`} {t` · Est. ${item.estimated_unit_cost ?? "—"} each · `}{item.purchaser_username || t`Unassigned purchaser`} · {receiptCount === 1 ? t`1 receipt` : `${receiptCount} receipts`}{item.source_pool ? <Badge tone="warn">{t`Auto · low stock`}</Badge> : null}</>}
@@ -104,7 +106,7 @@ export function ProcurementRow({ item, makerspaceSlug, updatePending, deletePend
           ...(onMarkBought && next ? [{ label: t`Mark bought`, onClick: onMarkBought }] : []),
           ...(cancellable ? [{ label: t`Cancel request`, disabled: updatePending, onClick: () => onSave({ ...draftFromItem(item), status: "cancelled" as const }),
             confirm: { title: t`Cancel ${item.name}?`, message: t`It moves to Cancelled. You can reopen it from the drawer by changing its status.`, confirmLabel: t`Cancel request` } }] : []),
-          { label: t`Delete`, confirms: true, tone: "danger", disabled: deletePending, onClick: () => setConfirmDelete(true) }]} />
+          { label: t`Delete`, confirms: true, tone: "danger", disabled: deletePending || settled, disabledReason: settled ? t`Already moved to inventory: the purchase and its receipts are kept as a record.` : undefined, onClick: () => setConfirmDelete(true) }]} />
       </div>} />
     <DetailLayout presentation="drawer" open={open} onClose={() => setOpen(false)} title={item.name} status={<StatusPill label={labelStatus(item.status)} />} state={{ status: "ready" }}
       meta={[`${item.quantity} units · ${item.kind}`, item.machine_type_name ?? "Unassigned"]}
@@ -114,13 +116,13 @@ export function ProcurementRow({ item, makerspaceSlug, updatePending, deletePend
         {item.ordered_at ? <p>{t`Ordered `}<RelativeTime date={item.ordered_at} /></p> : null}{item.received_at ? <p>{t`Received `}<RelativeTime date={item.received_at} /></p> : null}
         <Field label={t`Vendor for ${item.name}`}><input className="desk-input" value={draft.vendor_name} onChange={event => setDraft({ ...draft, vendor_name: event.target.value })} /></Field>
         <Field label={t`Actual unit cost for ${item.name}`}><input className="desk-input" type="number" min={0} step="any" value={draft.actual_unit_cost} onChange={event => setDraft({ ...draft, actual_unit_cost: event.target.value })} /></Field>
-        <Field label={t`Status for ${item.name}`}><select className="desk-input" value={draft.status} onChange={event => setDraft({ ...draft, status: event.target.value as ToBuyStatus })}>{statusOptions.map(status => <option key={status} value={status}>{labelStatus(status)}</option>)}</select></Field>
+        <Field label={t`Status for ${item.name}`} hint={settled ? t`Its stock is already in inventory, so the status stays Received.` : undefined}><select className="desk-input" disabled={settled} value={draft.status} onChange={event => setDraft({ ...draft, status: event.target.value as ToBuyStatus })}>{statusOptions.map(status => <option key={status} value={status}>{labelStatus(status)}</option>)}</select></Field>
         <MoveState item={item} makerspaceSlug={makerspaceSlug} />
         <ProcurementReceipts itemId={item.id} receipts={item.receipts ?? []} onChanged={onReceiptsChanged} />
         <ErrorText message={updateError} />
         {isDraftChanged(item, draft) ? <SettingsActions onDiscard={() => setDraft(draftFromItem(item))} onSave={() => onSave(draft)} pending={updatePending} /> : null}
       </div>} />
-    <ConfirmDialog open={confirmDelete} onCancel={() => setConfirmDelete(false)} onConfirm={onDelete} title={t`Delete ${item.name}?`} message={t`This removes the item and its receipts from the shopping list.`} confirmLabel={t`Delete`} tone="danger" pending={deletePending} />
+    <ConfirmDialog open={confirmDelete} error={deleteError ? new Error(deleteError) : undefined} onCancel={() => setConfirmDelete(false)} onConfirm={onDelete} title={t`Delete ${item.name}?`} message={t`This removes the item and its receipts from the shopping list.`} confirmLabel={t`Delete`} tone="danger" pending={deletePending} />
     <ErrorText message={deleteError || (!open ? updateError : undefined)} />
   </>;
 }
@@ -165,5 +167,7 @@ export function itemTotal(item: ToBuyItem, mode: "estimated" | "actual") {
 }
 
 export function labelStatus(status: ToBuyStatus) {
-  return status.charAt(0).toUpperCase() + status.slice(1).replace("_", " ");
+  const labels: Record<string, string> = { requested: t`Requested`, approved: t`Approved`, ordered: t`Ordered`, received: t`Received`,
+    moved_to_inventory: t`Moved to inventory`, cancelled: t`Cancelled`, rejected: t`Rejected` };
+  return labels[status] ?? status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, " ");
 }

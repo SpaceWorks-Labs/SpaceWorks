@@ -101,6 +101,8 @@ it("never offers registration to staff without QR management", async () => {
  });
  renderPanel();
  scan();
- expect(await screen.findByText("Not found.")).toBeInTheDocument();
+ // F-12 (decision 1103): the concealed 404 reads in plain words, never the raw server "Not found.".
+ expect(await screen.findByText("This item doesn't exist or you can't access it.")).toBeInTheDocument();
+ expect(screen.queryByText("Not found.")).toBeNull();
  expect(screen.queryByText("This QR code isn't linked to anything yet")).not.toBeInTheDocument();
 });

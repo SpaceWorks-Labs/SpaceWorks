@@ -53,6 +53,7 @@ export function ScannerRebindForm({
           disabled={productsLoading || !productRows.length}
           onChange={(event) => onSelectProduct(event.target.value)}
         >
+          <option value="">{t`Choose a product`}</option>
           {productRows.map((product) => (
             <option key={product.id} value={product.id}>{product.name}</option>
           ))}
@@ -71,8 +72,8 @@ export function ScannerRebindForm({
         </button>
         <button className="desk-button-ghost" type="button" onClick={onCancel}>{t`Cancel`}</button>
       </div>
-      {productError ? <p className="text-sm text-danger">{productError}</p> : null}
-      {rebindError ? <p className="text-sm text-danger">{rebindError}</p> : null}
+      {productError ? <p role="alert" className="text-sm text-danger">{productError}</p> : null}
+      {rebindError ? <p role="alert" className="text-sm text-danger">{rebindError}</p> : null}
     </form>
   );
 }

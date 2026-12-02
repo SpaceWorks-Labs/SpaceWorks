@@ -12,7 +12,8 @@ vi.mock("./QueuesAcceptModal", () => ({ AcceptRequestModal: () => null }));
 const empty = { count: 0, results: [] };
 const row = { id: 42, requester_username: "ada", requester_display: "Ada", status: "issued", requested_for: "Robotics club",
   return_due_at: null, return_reminder_sent_at: null, items: [{ id: 1, product_name: "Drill", requested_quantity: 2, accepted_quantity: 2, issued_quantity: 2, storage_location: "Shelf B3" }] };
-const queueCalls = () => request.mock.calls.filter(([path]) => /\/(pending-requests|accepted-requests|active-loans|request-history)\?/.test(path));
+// The Overdue badge's own read (page one of active-loans?overdue=true) is not a queue read, so it is excluded here.
+const queueCalls = () => request.mock.calls.filter(([path]) => /\/(pending-requests|accepted-requests|active-loans|request-history)\?/.test(path) && !path.includes("overdue=true"));
 function Location() { const value = useLocation(); return <output data-testid="location">{value.search}</output>; }
 function mount(url: string, actions = ["accept_request", "issue_request"], guestOnly = false) {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

@@ -1,4 +1,4 @@
-import { formatLocale } from "../../../lib/format";
+import { formatDateTime } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { ListLayout } from "../../../components/layouts";
@@ -56,13 +56,13 @@ export function AuditLog({ makerspaceId, platform = false, actions }: { makerspa
       // Active filters stay visible (and removable) outside the closed popover.
       activeCount: chips.length, chips, controls: <>{platform ? <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(list.values.platform_only)}
         onChange={event => list.update({ platform_only: event.target.checked ? "1" : "" })} />{t`Platform-level rows only`}</label> : null}
-        <AuditLogFilters filters={filters} areas={areas} onChange={next => list.update(next)} /></>, onClear: clear }}
+        <AuditLogFilters filters={filters} areas={areas} showMakerspace={platform || !makerspaceId} onChange={next => list.update(next)} /></>, onClear: clear }}
     body={{ kind: "table", table: <DataTable data={logs.data?.results ?? []} listState={list}
       ordering={list.values.ordering} onOrderingChange={ordering => list.update({ ordering })}
       columns={[
         { key: "action", header: t`Activity`, sortable: true, render: log => <div><span className="font-semibold">{log.actor_display ?? t`System`}</span><p>{log.action_label}</p></div> },
         { key: "target_type", header: t`Target`, render: log => <span className="break-all">{log.target_type}:{log.target_id}</span> },
-        { key: "created_at", header: t`When`, sortable: true, render: log => <div><p className="tabular-nums">{new Date(log.created_at).toLocaleString(formatLocale())}</p><p className="text-muted"><RelativeTime date={log.created_at} /></p></div> },
+        { key: "created_at", header: t`When`, sortable: true, render: log => <div><p className="tabular-nums">{formatDateTime(log.created_at)}</p><p className="text-muted"><RelativeTime date={log.created_at} /></p></div> },
         { key: "details", header: t`Details`, render: log => <AuditLogDetails action={log.action} meta={log.meta} redacted={log.meta_redacted} /> },
       ]} /> }}
     pagination={{ page: list.page, pageSize: 24, count: logs.data?.count ?? 0, onChange: page => list.setPage(page) }} />;

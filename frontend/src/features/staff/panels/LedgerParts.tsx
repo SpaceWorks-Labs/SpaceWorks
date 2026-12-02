@@ -17,7 +17,7 @@ export type LedgerRow = {
   makerspace_id: number;
   reference_id: number;
   status: string;
-  /** Drill-down keys (IN7); absent on servers older than 0.12.0. */
+  /** Drill-down keys (IN7); absent on servers older than 1.0.0. */
   request_id?: number | null;
   product_id?: number | null;
   holder_id?: number | null;

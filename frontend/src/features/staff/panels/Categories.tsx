@@ -9,6 +9,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog, DataTable, Field, Modal, OverflowMenu } from "../../../components/ui";
 import type { DataTableColumn } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
+import { placeFieldErrors } from "../../../lib/api/errors";
 import { categoryResults, type Category, type CategoryListResponse, type Makerspace, useStaffGet } from "./shared";
 import { invalidatePublicInventory } from "../queryInvalidation";
 import { BoxArt } from "../../../components/BoxSpinner";
@@ -90,6 +91,8 @@ export function Categories({ makerspace }: { makerspace: Makerspace }) {
     },
   });
   const rows = categoryResults(categories.data);
+  // UX-B: an Add 400 sits on the field it names; anything else stays in the alert.
+  const createPlaced = placeFieldErrors(create.error, ["name", "slug", "display_order", "icon"]);
   const startEdit = (category: Category) => {
     setEditingId(category.id);
     setEditForm({
@@ -183,15 +186,15 @@ export function Categories({ makerspace }: { makerspace: Makerspace }) {
     body={{ kind: "table", table: <DataTable<Category> columns={columns} data={rows} getRowId={row => row.id} /> }}
     detail={<><Modal open={addOpen} onClose={() => setAddOpen(false)} title={t`Add category`}>
         <div className="grid gap-4">
-          <Field label={t`Name`}><input className="desk-input" value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} /></Field>
-          <Field label={t`Slug`}><input className="desk-input" placeholder={t`auto from name`} value={form.slug} onChange={(event) => setForm((current) => ({ ...current, slug: event.target.value }))} /></Field>
-          <Field label={t`Order`}><input className="desk-input" type="number" value={form.display_order} onChange={(event) => setForm((current) => ({ ...current, display_order: event.target.value }))} /></Field>
-          <Field label={t`Icon`}><input className="desk-input" value={form.icon} onChange={(event) => setForm((current) => ({ ...current, icon: event.target.value }))} /></Field>
+          <Field label={t`Name`} error={createPlaced.on("name")}><input className="desk-input" value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} /></Field>
+          <Field label={t`Slug`} error={createPlaced.on("slug")}><input className="desk-input" placeholder={t`auto from name`} value={form.slug} onChange={(event) => setForm((current) => ({ ...current, slug: event.target.value }))} /></Field>
+          <Field label={t`Order`} error={createPlaced.on("display_order")}><input className="desk-input" type="number" value={form.display_order} onChange={(event) => setForm((current) => ({ ...current, display_order: event.target.value }))} /></Field>
+          <Field label={t`Icon`} error={createPlaced.on("icon")}><input className="desk-input" value={form.icon} onChange={(event) => setForm((current) => ({ ...current, icon: event.target.value }))} /></Field>
           <button className="desk-button-primary" type="button" disabled={!form.name.trim() || create.isPending} onClick={() => create.mutate()}>
             {create.isPending ? <><BoxArt size={16} mono />{t`Adding…`}</> : t`Add category`}
           </button>
         </div>
-      {create.error ? <p role="alert" className="text-sm text-danger">{create.error.message}</p> : null}</Modal>
+      {createPlaced.general ? <p role="alert" className="text-sm text-danger">{createPlaced.general}</p> : null}</Modal>
       {update.error || remove.error ? <p role="alert" className="text-sm text-danger">{(update.error || remove.error)?.message}</p> : null}
       <ConfirmDialog
         open={Boolean(deleteTarget)}
@@ -203,7 +206,7 @@ export function Categories({ makerspace }: { makerspace: Makerspace }) {
         }
         confirmLabel={t`Delete`}
         tone="danger"
-        pending={remove.isPending}
+        pending={remove.isPending} error={remove.error}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={() => {
           if (deleteTarget) remove.mutate(deleteTarget);

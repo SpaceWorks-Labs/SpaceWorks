@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ErrorText, Field, Modal } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
+import { placeFieldErrors } from "../../../lib/api/errors";
 import { invalidateContainerViews, invalidateQrViews } from "../queryInvalidation";
 import type { Container } from "./ContainersPanel";
 import { BoxArt } from "../../../components/BoxSpinner";
@@ -24,6 +25,8 @@ export function ContainerCreateModal({ makerspaceId, open, onClose, onCreated }:
       onCreated(created);
     },
   });
+  // UX-B: a 400 sits on the field it names; anything else stays in the alert.
+  const placed = placeFieldErrors(create.error, ["label", "location", "description"]);
   const close = () => { if (!create.isPending) { reset(); onClose(); } };
   return <Modal open={open} onClose={close} title={t`New container`} footer={<div className="desk-actions flex flex-wrap justify-end gap-2">
     <button className="desk-button-ghost" type="button" disabled={create.isPending} onClick={close}>{t`Cancel`}</button>
@@ -31,10 +34,10 @@ export function ContainerCreateModal({ makerspaceId, open, onClose, onCreated }:
   </div>}>
     <form id="container-create" className="grid gap-4" onSubmit={event => { event.preventDefault(); if (label.trim()) create.mutate(); }}>
       <p className="text-sm text-muted">{t`A QR label is created with it. Print it from QR labels.`}</p>
-      <Field label={t`Label`}><input className="desk-input" value={label} onChange={event => setLabel(event.target.value)} /></Field>
-      <Field label={t`Location (optional)`}><input className="desk-input" value={location} onChange={event => setLocation(event.target.value)} /></Field>
-      <Field label={t`Description (optional)`}><textarea className="desk-input min-h-20" value={description} onChange={event => setDescription(event.target.value)} /></Field>
-      <ErrorText message={create.error?.message} />
+      <Field label={t`Label`} error={placed.on("label")}><input className="desk-input" value={label} onChange={event => setLabel(event.target.value)} /></Field>
+      <Field label={t`Location (optional)`} error={placed.on("location")}><input className="desk-input" value={location} onChange={event => setLocation(event.target.value)} /></Field>
+      <Field label={t`Description (optional)`} error={placed.on("description")}><textarea className="desk-input min-h-20" value={description} onChange={event => setDescription(event.target.value)} /></Field>
+      <ErrorText message={placed.general || undefined} />
     </form>
   </Modal>;
 }

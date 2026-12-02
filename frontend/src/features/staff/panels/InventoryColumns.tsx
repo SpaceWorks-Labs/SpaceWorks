@@ -4,7 +4,9 @@ import { OverflowMenu, StatusBadge } from "../../../components/ui";
 import type { DataTableColumn } from "../../../components/ui";
 import { InventoryAvailability } from "./InventoryPanelParts";
 import { assetStatusLabel, type AdminProduct } from "./InventoryPanelShared";
-export function inventoryColumns({ openEdit, openFix, openToBuy, archive, unarchive, canUseToBuy, pending, stockTab = false }: {
+export function inventoryColumns({ openEdit, openFix, openToBuy, archive, unarchive, canUseToBuy, pending, stockTab = false, canEdit = true }: {
+ /** Decision 1092: without edit_inventory the row opens read-only and offers no Edit, repair-shelf, archive or restore. */
+ canEdit?: boolean;
  openEdit: (item: AdminProduct) => void; openFix: (item: AdminProduct) => void; openToBuy: (item: AdminProduct) => void;
  archive: (item: AdminProduct) => void; unarchive: (item: AdminProduct) => void; canUseToBuy: boolean; pending: boolean;
  /** Low/out-of-stock tabs: "Add to To buy" is the frequent action, so it leaves the overflow. */
@@ -24,13 +26,13 @@ export function inventoryColumns({ openEdit, openFix, openToBuy, archive, unarch
    const restoreVisible = item.is_archived;
    const toBuyVisible = !restoreVisible && stockTab && canUseToBuy;
    return <div className="flex flex-wrap items-center gap-2 md:justify-end">
-     {restoreVisible ? <button type="button" className="desk-button-ghost" disabled={pending} onClick={() => unarchive(item)}>{t`Restore`}</button> : null}
+     {restoreVisible && canEdit ? <button type="button" className="desk-button-ghost" disabled={pending} onClick={() => unarchive(item)}>{t`Restore`}</button> : null}
      {toBuyVisible ? <button type="button" className="desk-button-ghost" onClick={() => openToBuy(item)}>{t`Add to To buy…`}</button> : null}
      <OverflowMenu label={t`Actions for ${item.name}`} actions={[
-       { label: t`Edit`, onClick: () => openEdit(item) },
-       ...(!item.is_archived ? [{ label: t`Move to repair shelf`, confirms: true, disabled: item.tracking_mode === "individual" ? item.available_quantity + item.damaged_quantity <= 0 : item.available_quantity <= 0, disabledReason: t`No eligible units available.`, onClick: () => openFix(item) }] : []),
+       { label: canEdit ? t`Edit` : t`View`, onClick: () => openEdit(item) },
+       ...(canEdit && !item.is_archived ? [{ label: t`Move to repair shelf`, confirms: true, disabled: item.tracking_mode === "individual" ? item.available_quantity + item.damaged_quantity <= 0 : item.available_quantity <= 0, disabledReason: t`No eligible units available.`, onClick: () => openFix(item) }] : []),
        ...(canUseToBuy && !toBuyVisible ? [{ label: t`Add to To buy`, confirms: true, onClick: () => openToBuy(item) }] : []),
-       ...(!item.is_archived ? [{ label: t`Archive`, disabled: pending, onClick: () => archive(item), confirms: true,
+       ...(canEdit && !item.is_archived ? [{ label: t`Archive`, disabled: pending, onClick: () => archive(item), confirms: true,
          confirm: { title: t`Archive ${item.name}?`, message: t`It leaves the catalogue and can no longer be requested. You can bring it back from the Archived tab.` } }] : []),
      ]} />
    </div>;

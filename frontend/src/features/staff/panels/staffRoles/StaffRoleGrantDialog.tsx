@@ -5,7 +5,7 @@ import { ErrorText, Field, Modal, SegmentedControl } from "../../../../component
 import { staffRequest } from "../../../../lib/api";
 import { useDebouncedValue } from "../../../../lib/useDebouncedValue";
 import { StaffRoleFields, validRoleSet, type RoleDraft } from "./StaffRoleEditor";
-import { grantStaffRole, staffRoleErrorText, type GrantResult, type StaffRolesPolicy } from "./staffRolesApi";
+import { grantStaffRole, staffRoleErrorText, staffRoleFormErrors, type GrantResult, type StaffRolesPolicy } from "./staffRolesApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
 import { BoxSpinner } from "../../../../components/BoxSpinner";
 import { SearchField } from "../../../../components/ui/SearchField";
@@ -33,6 +33,7 @@ export function StaffRoleGrantDialog({ space, policy, onClose, onDone }: {
     mutationFn: () => grantStaffRole(space, byEmail ? { email: email.trim(), ...draft } : { user_id: person!.id, ...draft }),
     onSuccess: result => onDone(result, byEmail ? email.trim() : person!.name),
   });
+  const placed = staffRoleFormErrors(grant.error);
   const ready = validRoleSet(policy, draft.roles) && (byEmail ? email.trim().length > 0 : person !== null);
   const options = members.data?.results ?? [];
   return <Modal open size="xl" title={t`Add staff`} onClose={() => { if (!grant.isPending) onClose(); }}>
@@ -42,7 +43,7 @@ export function StaffRoleGrantDialog({ space, policy, onClose, onDone }: {
         {policy.email_invites_available ? <SegmentedControl fullWidth label={t`Add by`} value={mode}
           onChange={value => { setMode(value as "member" | "email"); grant.reset(); }}
           options={[{ value: "member", label: t`A member of this space` }, { value: "email", label: t`Invite by email` }]} /> : null}
-        {byEmail ? <Field label={t`Email`} hint={t`They accept while signed in to their own account, or create one with this address.`}>
+        {byEmail ? <Field label={t`Email`} error={placed.on("email")} hint={t`They accept while signed in to their own account, or create one with this address.`}>
           <input className="desk-input w-full" type="email" required maxLength={254} autoComplete="off" value={email} onChange={e => setEmail(e.target.value)} />
         </Field> : <>
           <Field label={t`Find a member`} hint={t`Type at least two letters of a name or username. Staff roles are added to their own account.`}>
@@ -62,9 +63,10 @@ export function StaffRoleGrantDialog({ space, policy, onClose, onDone }: {
             })}
           </fieldset> : null}
         </>}
-        <StaffRoleFields policy={policy} draft={draft} onChange={setDraft} />
+        <StaffRoleFields policy={policy} draft={draft} onChange={setDraft}
+          errors={{ roles: placed.on("roles"), scope: placed.on("machine_type_ids") ?? placed.on("machine_ids") }} />
       </fieldset>
-      {grant.error ? <ErrorText message={staffRoleErrorText(grant.error)} /> : null}
+      {placed.general || placed.on("user_id") ? <ErrorText message={[placed.on("user_id"), placed.general].filter(Boolean).join(" ")} /> : null}
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="desk-button" disabled={grant.isPending} onClick={onClose}>{t`Cancel`}</button>
         <button className="desk-button-primary" disabled={grant.isPending || !ready}>

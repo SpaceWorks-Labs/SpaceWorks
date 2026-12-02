@@ -11,9 +11,9 @@ import { SearchField } from "../../../../../components/ui/SearchField";
 
 type Member = { id: number; user: { id: number; display_name: string; username: string } };
 
-/** `user` is the member's account id (`CredentialSerializer`); names come from the member list, falling back to the id. */
-export const credentialPerson = (user: unknown, names: Map<number, string>): string =>
-  typeof user === "number" ? names.get(user) ?? t`Member #${user}` : t`Unknown member`;
+/** The holder's name (`user_name`, UX-PRO-FIX-2 K9), falling back to the account id (`user`). */
+export const credentialPerson = (row: Pick<Credential, "user" | "user_name">): string =>
+  row.user_name || (typeof row.user === "number" ? t`Member #${row.user}` : t`Unknown member`);
 
 function AddCredential({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
@@ -53,12 +53,12 @@ function AddCredential({ makerspaceId }: { makerspaceId: number }) {
   </form>;
 }
 
-function CredentialRow({ row, makerspaceId, names }: { row: Credential; makerspaceId: number; names: Map<number, string> }) {
+function CredentialRow({ row, makerspaceId }: { row: Credential; makerspaceId: number }) {
   const client = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const disable = useMutation({ mutationFn: () => adaptersApi.disableCredential(row.id),
     onSuccess: () => { setConfirming(false); void client.invalidateQueries({ queryKey: adapterKeys.credentials(makerspaceId) }); } });
-  const name = credentialPerson(row.user, names);
+  const name = credentialPerson(row);
   const locked = row.locked_until && new Date(row.locked_until).getTime() > Date.now();
   return <li className="grid gap-2 rounded-2xl border border-line bg-panel p-4">
     <div className="flex flex-wrap items-center gap-3">
@@ -77,13 +77,10 @@ function CredentialRow({ row, makerspaceId, names }: { row: Credential; makerspa
 /** Members' door and machine credentials (decision 312, child switch `machines.integrations.access`): digests only, never the secret. */
 export function AdapterCredentials({ makerspaceId }: { makerspaceId: number }) {
   const list = useQuery({ queryKey: adapterKeys.credentials(makerspaceId), queryFn: () => adaptersApi.credentials(makerspaceId) });
-  const members = useQuery({ queryKey: ["device-adapters", makerspaceId, "member-names"], staleTime: 60_000,
-    queryFn: () => staffRequest<{ results: Member[] }>(`/admin/memberships?${new URLSearchParams({ makerspace_id: String(makerspaceId), status: "active", page_size: "500" })}`) });
-  const names = new Map((members.data?.results ?? []).map(row => [row.user.id, row.user.display_name || row.user.username] as [number, string]));
   return <div className="grid gap-6">
     <AddCredential makerspaceId={makerspaceId} />
     {list.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(list.error)}</p> : null}
-    {list.data?.length ? <ul className="grid gap-3" aria-label={t`Credentials`}>{list.data.map(row => <CredentialRow key={row.id} row={row} makerspaceId={makerspaceId} names={names} />)}</ul>
+    {list.data?.length ? <ul className="grid gap-3" aria-label={t`Credentials`}>{list.data.map(row => <CredentialRow key={row.id} row={row} makerspaceId={makerspaceId} />)}</ul>
       : <p className="text-sm text-muted">{list.isLoading ? t`Loading…` : t`No credentials yet.`}</p>}
   </div>;
 }

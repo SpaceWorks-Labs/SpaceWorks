@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ListLayout } from "../../../components/layouts";
 import { ErrorText, Field, ListRow, Modal, OverflowMenu, StatusPill } from "../../../components/ui";
+import { placeFieldErrors } from "../../../lib/api/errors";
 import { inventoryQueryState } from "./inventoryPresentation";
 import { draftFromVendor, emptyVendorDraft, vendorKeys, vendorsApi, type Vendor, type VendorDraft } from "./vendorsApi";
 import { BoxArt } from "../../../components/BoxSpinner";
@@ -59,13 +60,15 @@ function VendorDialog({ makerspaceId, vendor, onClose, onSaved }: { makerspaceId
     mutationFn: () => vendor ? vendorsApi.update(makerspaceId, vendor.id, draft) : vendorsApi.create(makerspaceId, draft),
     onSuccess: onSaved,
   });
+  // UX-B: a 400 sits on the field it names; anything else stays in the alert.
+  const placed = placeFieldErrors(save.error, ["name", ...FIELDS.map(field => field.key), "notes"]);
   const set = (key: keyof VendorDraft) => (event: { target: { value: string } }) => setDraft({ ...draft, [key]: event.target.value });
   return <Modal open onClose={onClose} title={vendor ? t`Edit ${vendor.name}` : t`Add vendor`}>
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); if (draft.name.trim()) save.mutate(); }}>
-      <Field label={t`Company name`} className="sm:col-span-2"><input className="desk-input" required maxLength={200} value={draft.name} onChange={set("name")} /></Field>
-      {FIELDS.map(field => <Field key={field.key} label={field.label}><input className="desk-input" type={field.type ?? "text"} maxLength={field.max} value={draft[field.key]} onChange={set(field.key)} /></Field>)}
-      <Field label={t`Notes`} className="sm:col-span-2"><textarea className="desk-input min-h-20" value={draft.notes} onChange={set("notes")} /></Field>
-      <div className="sm:col-span-2"><ErrorText message={save.error?.message} /></div>
+      <Field label={t`Company name`} className="sm:col-span-2" error={placed.on("name")}><input className="desk-input" required maxLength={200} value={draft.name} onChange={set("name")} /></Field>
+      {FIELDS.map(field => <Field key={field.key} label={field.label} error={placed.on(field.key)}><input className="desk-input" type={field.type ?? "text"} maxLength={field.max} value={draft[field.key]} onChange={set(field.key)} /></Field>)}
+      <Field label={t`Notes`} className="sm:col-span-2" error={placed.on("notes")}><textarea className="desk-input min-h-20" value={draft.notes} onChange={set("notes")} /></Field>
+      <div className="sm:col-span-2"><ErrorText message={placed.general || undefined} /></div>
       <div className="flex flex-wrap justify-end gap-2 sm:col-span-2">
         <button type="button" className="desk-button-ghost" onClick={onClose}>{t`Cancel`}</button>
         <button type="submit" className="desk-button-primary" disabled={!draft.name.trim() || save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : vendor ? t`Save vendor` : t`Add vendor`}</button>

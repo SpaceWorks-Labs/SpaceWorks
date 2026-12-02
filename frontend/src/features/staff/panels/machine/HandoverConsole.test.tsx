@@ -26,7 +26,8 @@ function mount(actions: string[] = ["collect_service_request"]) {
 it("searches loaded requesters, shows unpaid money, and hands over through the collect dialog (MC3)", async () => {
   const { invalidate } = mount();
   expect(screen.getByRole("heading", { name: "Ready to collect", level: 1 })).toBeVisible();
-  expect(screen.getByText("Unpaid USD 12.00")).toBeVisible();
+  // UX-B P2: money goes through the shared formatMoney ("$12.00"), not the old ad hoc "USD 12.00".
+  expect(screen.getByText("Unpaid $12.00")).toBeVisible();
   fireEvent.change(screen.getByRole("searchbox", { name: "Search by requester" }), { target: { value: "Ada" } });
   expect(screen.queryByText("Gear")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Hand over" }));
@@ -64,4 +65,16 @@ it("offers Not collected only after 14 days and posts the uncollected action", a
   fireEvent.click(screen.getByRole("menuitem", { name: "Mark not collected" }));
   fireEvent.click(screen.getByRole("button", { name: "Mark not collected" }));
   await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/machine-service/requests/6/uncollected", { method: "POST", body: "{}" }));
+});
+
+it("refreshes the job board, the job lists and the Pickups count after a hand-over or Not collected (UX-B P2 stale lists)", async () => {
+  const { invalidate } = mount();
+  fireEvent.click(screen.getByRole("button", { name: "More for Gear" }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Mark not collected" }));
+  fireEvent.click(screen.getByRole("button", { name: "Mark not collected" }));
+  await waitFor(() => expect(notify).toHaveBeenCalledWith("Marked not collected. The member has been told."));
+  for (const queryKey of [["machine-service-handover", 1], ["machine-job-board", 1], ["machine-service-requests", 1], ["dashboard", 1]]) {
+    expect(invalidate).toHaveBeenCalledWith({ queryKey });
+  }
+  expect(screen.queryByRole("dialog")).toBeNull();
 });

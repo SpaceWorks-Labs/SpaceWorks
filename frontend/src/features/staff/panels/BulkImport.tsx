@@ -1,6 +1,7 @@
 import { plural, t } from "@lingui/core/macro";
-import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { invalidateInventoryViews } from "../queryInvalidation";
 
 import { ErrorText, Field } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
@@ -35,6 +36,9 @@ export function BulkImport({ makerspace }: { makerspace: Makerspace }) {
   const [source, setSource] = useState<"table" | "file" | "json">("table");
   const [jobId, setJobId] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const queryClient = useQueryClient();
+  // UX-B: an applied import changes the catalogue; without this "View inventory" showed the pre-import list.
+  const refreshInventory = () => { invalidateInventoryViews(queryClient, makerspace.id, makerspace.slug); void queryClient.invalidateQueries({ queryKey: ["categories", makerspace.id] }); };
   const syncMutation = useMutation({
     mutationFn: ({ apply, rows }: { apply: boolean; rows: RawRow[] }) =>
       staffRequest<ImportResult>(`/admin/makerspace/${makerspace.id}/inventory/import/${apply ? "apply" : "preview"}`, {
@@ -42,7 +46,7 @@ export function BulkImport({ makerspace }: { makerspace: Makerspace }) {
         body: JSON.stringify({ rows }),
       }),
     onMutate: () => setJobId(null),
-    onSuccess: (_data, variables) => setStep(variables.apply ? "import" : "review"),
+    onSuccess: (_data, variables) => { setStep(variables.apply ? "import" : "review"); if (variables.apply) refreshInventory(); },
   });
   const jobMutation = useMutation({
     onMutate: getJobSession,
@@ -62,6 +66,9 @@ export function BulkImport({ makerspace }: { makerspace: Makerspace }) {
     refetchInterval: (query) => isRunning(query.state.data as BulkImportJob | undefined) ? 1000 : false,
   });
   const activeJob = jobQuery.data ?? jobMutation.data;
+  const appliedJobDone = activeJob?.mode === "apply" && !isRunning(activeJob) ? activeJob.id : null;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh once per finished apply job
+  useEffect(() => { if (appliedJobDone !== null) refreshInventory(); }, [appliedJobDone]);
   const pending = syncMutation.isPending || jobMutation.isPending || isRunning(activeJob);
   const result = activeJob ? activeJob.result && Object.keys(activeJob.result).length ? activeJob.result : undefined : syncMutation.data;
   const mappedRows = () => sourceRows.map((row) => mapRow(row, mapping));

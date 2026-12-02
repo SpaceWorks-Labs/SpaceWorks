@@ -103,12 +103,12 @@ export function useStaffScanner({ makerspace, isSuperadmin, makerspaces }: {
       invalidateQrViews(queryClient, data.qr.makerspace_id ?? data.qr.makerspace, data.qr.id);
       setShowRebind(false);
       setNewName("");
-      setSuccessNote("Rebound.");
+      setSuccessNote(t`Rebound.`);
       resolve.mutate(data.qr.payload, {
         onError: () => {
           setResolved(null);
           setContents(null);
-          setSuccessNote("Rebound. Re-scan in the destination makerspace to view.");
+          setSuccessNote(t`Rebound. Re-scan in the destination makerspace to view.`);
         },
       });
     },
@@ -135,12 +135,12 @@ export function useStaffScanner({ makerspace, isSuperadmin, makerspaces }: {
       setDestMakerspaceId("");
       setDestProductId("");
       setMoveTag("");
-      setSuccessNote("Moved.");
+      setSuccessNote(t`Moved.`);
       resolve.mutate(data.qr.payload, {
         onError: () => {
           setResolved(null);
           setContents(null);
-          setSuccessNote("Moved. Re-scan in the destination makerspace to view.");
+          setSuccessNote(t`Moved. Re-scan in the destination makerspace to view.`);
         },
       });
     },
@@ -151,8 +151,9 @@ export function useStaffScanner({ makerspace, isSuperadmin, makerspaces }: {
       setSelectedProductId("");
       return;
     }
-    if (!productRows.some((product) => String(product.id) === selectedProductId)) {
-      setSelectedProductId(String(productRows[0].id));
+    // UX-B: never pre-select a product: Save would silently point a physical label at whatever sorted first.
+    if (selectedProductId && !productRows.some((product) => String(product.id) === selectedProductId)) {
+      setSelectedProductId("");
     }
   }, [productRows, selectedProductId]);
 
@@ -173,7 +174,7 @@ export function useStaffScanner({ makerspace, isSuperadmin, makerspaces }: {
   // input (the payload is a physical-possession token, not something to display).
   const resolveFromScan = (value: string) => {
     if (!value.trim()) return;
-    setScanNote("Scanned - resolving...");
+    setScanNote(t`Scanned - resolving...`);
     resolveScanned(value);
   };
   const spaceActions = currentUser.data?.makerspaces.find((item) => item.id === makerspace.id)?.actions ?? [];

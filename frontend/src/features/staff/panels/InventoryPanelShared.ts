@@ -44,7 +44,8 @@ export const emptyAdjust: AdjustmentForm = { delta_available: "0", delta_damaged
 
 export function payloadFromForm(form: ItemForm, includeQuantities: boolean) {
   return {
-    name: form.name.trim(), tracking_mode: form.tracking_mode, category: form.category ? Number(form.category) : null, description: form.description,
+    // Decision 1091: tracking mode is set at creation only; an existing item changes it through convert-tracking.
+    name: form.name.trim(), ...(includeQuantities ? { tracking_mode: form.tracking_mode } : {}), category: form.category ? Number(form.category) : null, description: form.description,
     borrowing_terms: form.borrowing_terms, storage_location: form.storage_location, is_public: form.is_public, public_self_checkout_enabled: form.public_self_checkout_enabled,
     show_public_count: form.show_public_count, public_availability_mode: form.public_availability_mode,
     manufacturer: form.manufacturer.trim(), model: form.model.trim(), sku: form.sku.trim(), barcode: form.barcode.trim(),

@@ -14,7 +14,7 @@ export function StaffRoleInvitations({ space, data, page, onPage, onChanged, onN
   const resend = useMutation({ mutationFn: (row: StaffInvitation) => resendStaffInvitation(space, row.id),
     onSuccess: result => { onNotice(deliveryText(result.delivery_status)); onChanged(); } });
   const revoke = useMutation({ mutationFn: (row: StaffInvitation) => revokeStaffInvitation(space, row.id),
-    onSuccess: result => { onNotice(`Invitation to ${result.email} revoked.`); onChanged(); } });
+    onSuccess: result => { const email = result.email; onNotice(t`Invitation to ${email} revoked.`); onChanged(); } });
   const pending = resend.isPending || revoke.isPending;
   const error = resend.error ?? revoke.error;
   return <div className="grid gap-3">

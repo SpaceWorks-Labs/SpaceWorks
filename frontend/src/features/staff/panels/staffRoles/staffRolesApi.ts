@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { staffRequest } from "../../../../lib/api";
-import { StructuredApiError } from "../../../../lib/api/errors";
+import { placeFieldErrors, StructuredApiError } from "../../../../lib/api/errors";
 import type { StaffRole } from "../rolesApi";
 import type { ScopeMachine } from "./MachineScopePicker";
 
@@ -54,21 +54,39 @@ export const resendStaffInvitation = (space: number, id: number) =>
 export const revokeStaffInvitation = (space: number, id: number) => post<StaffInvitation>(`${invitations(space)}/${id}/revoke`);
 export const listSpaceRoles = (space: number) => staffRequest<StaffRole[]>(`/admin/makerspaces/${space}/roles`);
 
-const ERROR_COPY: Record<string, string> = {
-  last_manager: t`A makerspace keeps at least one active Space Manager.`,
-  self_change: t`You can't change your own staff roles.`,
+// Built when the error is shown (never at import), so the copy follows the active language.
+const errorCopy = (): Record<string, string> => ({
+  last_manager: t`A makerspace keeps at least one active Space Manager. Make someone else Space Manager first, then change this one.`,
+  self_change: t`You can't change your own staff roles. Ask another Space Manager or the platform administrator.`,
   not_community_member: t`Only community members of this space can be granted a role here. Invite them by email instead.`,
   already_staff: t`This person already has a staff row here. Change or restore it.`,
   quota_exceeded: t`This makerspace has reached its staff limit.`,
   tenant_gated: t`This makerspace is temporarily read-only.`,
   space_manager_superadmin_only: t`Only the platform administrator manages Space Managers.`,
   mfa_reset_not_allowed: t`You can't reset this person's authenticator. Ask the platform administrator.`,
-};
+  invite_email_mismatch: t`This invitation was sent to a different email address. Sign in with that address, or ask for a new invitation.`,
+  recent_reauth_required: t`Confirm it's you, then try again. Changing staff access needs a recent sign-in.`,
+});
 
 /** Friendly copy for the refusal codes the staff-roles API returns; the server message otherwise. */
 export function staffRoleErrorText(error: unknown) {
-  if (error instanceof StructuredApiError && error.code && ERROR_COPY[error.code]) return ERROR_COPY[error.code];
+  const copy = errorCopy();
+  if (error instanceof StructuredApiError && error.code && copy[error.code]) return copy[error.code];
   return error instanceof Error ? error.message : t`Something went wrong. Try again.`;
+}
+
+/** The role-form fields a 400 can name; their messages sit under the picker, everything else in the alert. */
+export const STAFF_ROLE_FIELDS = ["roles", "machine_type_ids", "machine_ids", "email", "user_id"] as const;
+export function staffRoleFormErrors(error: unknown) {
+  return placeFieldErrors(error, STAFF_ROLE_FIELDS, error ? staffRoleErrorText(error) : "");
+}
+
+/** Why a row offers no controls, so an absent button is never a silent dead end (decision 1122). */
+export function noControlsReason(row: StaffRoleRow, policy: StaffRolesPolicy | undefined, currentUserId?: number) {
+  if (row.can.change_roles || row.can.revoke || row.can.restore || row.can.reset_mfa) return "";
+  if (currentUserId !== undefined && row.user_id === currentUserId) return t`This is you. Another Space Manager or the platform administrator changes your roles.`;
+  if (row.roles.includes("space_manager") && !policy?.can_manage_space_managers) return t`Only the platform administrator changes a Space Manager's roles.`;
+  return "";
 }
 
 export const deliveryText = (status: string | null | undefined) => status === "sent"

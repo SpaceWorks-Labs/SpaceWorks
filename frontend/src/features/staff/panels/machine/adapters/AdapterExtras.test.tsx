@@ -161,6 +161,10 @@ describe("device adapters, second round", () => {
     fireEvent.click(screen.getByRole("button", { name: "Start watching and recording" }));
     expect(await screen.findByText("This watch is being recorded.")).toBeVisible();
     expect(staffRequest).toHaveBeenCalledWith("/admin/adapter-bindings/b3/watch", { method: "POST", body: JSON.stringify({ record: true }) });
+    // UX-PRO K2: the ticking countdown and the camera are outside any live region; one status line speaks at milestones.
+    const clock = screen.getByText(/^Closes in 3:/);
+    expect(clock.closest('[role="status"], [aria-live], [role="alert"], [role="log"]')).toBeNull();
+    expect(screen.getByText("Watch started. It closes on its own after five minutes.")).toHaveAttribute("role", "status");
   });
 
   it("shows kiosk adapters and their bindings only with the kiosk switch", async () => {

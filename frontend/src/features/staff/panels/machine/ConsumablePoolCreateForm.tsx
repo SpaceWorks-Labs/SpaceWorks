@@ -4,6 +4,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import type { PrinterPool } from "../../../../generated/api";
 import { staffRequest } from "../../../../lib/api";
+import { placeFieldErrors } from "../../../../lib/api/errors";
+import { wireFieldErrors } from "../../fieldErrorWiring";
 import { isBuiltinPrinterType, type MachineType } from "../../machinesApi";
 import { PoolColourSelector } from "./PoolColourSelector";
 import { poolPath, poolQueryKey, type PoolUnit } from "./servicePools";
@@ -43,6 +45,7 @@ export const blankPool = (): PoolDraft => ({
 export function ConsumablePoolCreateForm({ makerspaceId, machineType, existingPools, visible = true, draft, onDraftChange }: Props) {
   const queryClient = useQueryClient();
   const brandListId = useId();
+  const errorIds = useId();
   const [localPool, setLocalPool] = useState(blankPool);
   const pool = draft ?? localPool;
   const setPool = onDraftChange ?? setLocalPool;
@@ -77,9 +80,14 @@ export function ConsumablePoolCreateForm({ makerspaceId, machineType, existingPo
     },
   });
 
+  const typeName = machineType?.name ?? "";
   const scopeCopy = machineType
-    ? `Type-wide — available to every ${machineType.name} machine.`
-    : "Space-wide — available to every compatible machine in this makerspace.";
+    ? t`Type-wide — available to every ${typeName} machine.`
+    : t`Space-wide — available to every compatible machine in this makerspace.`;
+
+  // UX-B: a 400 sits on the field it names; anything else (the colour, a refusal) stays in the alert.
+  const placed = placeFieldErrors(createPool.error, ["material", "brand", "quantity", "low_threshold_grams", ...(printerType ? [] : ["unit"])]);
+  const wire = wireFieldErrors(placed.on, errorIds);
 
   if (!visible) return null;
   return (
@@ -91,16 +99,16 @@ export function ConsumablePoolCreateForm({ makerspaceId, machineType, existingPo
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         <label className="eyebrow grid gap-1">
           {t`Material`}{materialPresets ? (
-            <select className="desk-input" value={pool.material} onChange={(event) => setPool({ ...pool, material: event.target.value })} required>
+            <select className="desk-input" value={pool.material} onChange={(event) => setPool({ ...pool, material: event.target.value })} required {...wire("material").control}>
               <option value="">{t`Select material`}</option>
               {materialPresets.map((material) => <option key={material} value={material}>{material}</option>)}
             </select>
           ) : (
-            <input className="desk-input" value={pool.material} onChange={(event) => setPool({ ...pool, material: event.target.value })} required />
-          )}
+            <input className="desk-input" value={pool.material} onChange={(event) => setPool({ ...pool, material: event.target.value })} required {...wire("material").control} />
+          )}{wire("material").message}
         </label>
         <label className="eyebrow grid gap-1">
-          {t`Brand`}<input className="desk-input" list={brandListId} value={pool.brand} onChange={(event) => setPool({ ...pool, brand: event.target.value })} />
+          {t`Brand`}<input className="desk-input" list={brandListId} value={pool.brand} onChange={(event) => setPool({ ...pool, brand: event.target.value })} {...wire("brand").control} />{wire("brand").message}
           <datalist id={brandListId}>{brands.map((brand) => <option key={brand} value={brand} />)}</datalist>
         </label>
         {printerType ? (
@@ -110,20 +118,20 @@ export function ConsumablePoolCreateForm({ makerspaceId, machineType, existingPo
           </div>
         ) : (
           <label className="eyebrow grid gap-1">
-            {t`Unit`}<select className="desk-input" value={pool.unit} onChange={(event) => setPool({ ...pool, unit: event.target.value as PoolUnit })}>
+            {t`Unit`}<select className="desk-input" value={pool.unit} onChange={(event) => setPool({ ...pool, unit: event.target.value as PoolUnit })} {...wire("unit").control}>
               <option value="grams">{t`Grams`}</option>
               <option value="milliliters">{t`Milliliters`}</option>
               <option value="millimeters">{t`Millimeters`}</option>
               <option value="count">{t`Count`}</option>
-            </select>
+            </select>{wire("unit").message}
           </label>
         )}
         <label className="eyebrow grid gap-1">
-          {t`Initial quantity`}<input className="desk-input" type="number" min="0" step="any" value={pool.quantity} onChange={(event) => setPool({ ...pool, quantity: event.target.value })} required />
+          {t`Initial quantity`}<input className="desk-input" type="number" min="0" step="any" value={pool.quantity} onChange={(event) => setPool({ ...pool, quantity: event.target.value })} required {...wire("quantity").control} />{wire("quantity").message}
         </label>
         {pool.unit === "grams" ? (
           <label className="eyebrow grid gap-1">
-            {t`Low threshold (grams)`}<input className="desk-input" type="number" min="0" step="any" value={pool.lowThreshold} onChange={(event) => setPool({ ...pool, lowThreshold: event.target.value })} />
+            {t`Low threshold (grams)`}<input className="desk-input" type="number" min="0" step="any" value={pool.lowThreshold} onChange={(event) => setPool({ ...pool, lowThreshold: event.target.value })} {...wire("low_threshold_grams").control} />{wire("low_threshold_grams").message}
           </label>
         ) : null}
       </div>
@@ -148,7 +156,7 @@ export function ConsumablePoolCreateForm({ makerspaceId, machineType, existingPo
           {createPool.isPending ? <><BoxArt size={16} mono />{t`Adding...`}</> : printerType ? t`Add filament` : t`Add pool`}
         </button>
       </div>
-      {createPool.error instanceof Error ? <p className="text-sm text-danger">{createPool.error.message}</p> : null}
+      {placed.general ? <p role="alert" className="text-sm text-danger">{placed.general}</p> : null}
     </form>
   );
 }

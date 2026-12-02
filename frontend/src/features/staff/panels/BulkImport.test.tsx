@@ -71,3 +71,13 @@ it("suggests the qr_code column from a QR header", async () => {
  const { suggestMapping } = await import("./BulkImportHelpers");
  expect(suggestMapping(["Item", "QR Code"]).qr_code).toBe("QR Code");
 });
+it("refreshes the inventory list and categories after an applied import (UX-B 1.0.0)", async () => {
+ const spy = vi.spyOn(QueryClient.prototype, "invalidateQueries");
+ setup();
+ fireEvent.click(await screen.findByRole("button", { name: "Import 1 row" }));
+ expect(await screen.findByText("Import complete")).toBeInTheDocument();
+ const keys = spy.mock.calls.map(([filters]) => JSON.stringify(filters?.queryKey));
+ expect(keys).toContain(JSON.stringify(["inventory", 7]));
+ expect(keys).toContain(JSON.stringify(["categories", 7]));
+ spy.mockRestore();
+});

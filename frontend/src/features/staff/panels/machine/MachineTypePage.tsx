@@ -1,3 +1,4 @@
+import { ItemEligibility } from "../../eligibility/ItemEligibility";
 import { plural, t } from "@lingui/core/macro";
 import { QueueSummary } from "../../../machine-service/QueueSummary";
 import { machineStatusLabel } from "./machineStatusLabel";
@@ -55,7 +56,7 @@ type Props = {
   onSessions?: () => void;
   /** MANAGE_DEVICES with the devices, machines and machine_service modules on: printer connections. */
   printerAdapter?: boolean;
-  /** 0.12.0 row 14: the active view comes from the URL path and each tab links to its own path. */
+  /** 1.0.0 row 14: the active view comes from the URL path and each tab links to its own path. */
   routedView?: { active: string; href: (view: string) => string };
   /** Link to another staff tab, for the setup editor's pointers to screens it does not re-implement. */
   tabHref?: (tab: string) => string;
@@ -140,6 +141,7 @@ export function MachineTypePage({ enabledFeatures = [], makerspaceId, canManage,
         : { next: { label: t`Done`, onClick: () => { const id = createdMachineId; setCreating(false); setCreatedMachineId(null); onSelectMachine(id); } } }} /> : null}
     {setupOpen ? <MachineTypeWizard makerspaceId={makerspaceId} machineType={machineType} onClose={() => setSetupOpen(false)} enabledFeatures={enabledFeatures}
       machineServiceEnabled={machineServiceEnabled} printerAdapter={printerAdapter} hrefFor={tabHref} /> : null}
+    {canManage ? <ItemEligibility makerspaceId={makerspaceId} area="machine" itemKey={`machine_type:${machineType.id}`} /> : null}
     {detail}
   </>;
   return <div onClickCapture={view.onClickCapture}>

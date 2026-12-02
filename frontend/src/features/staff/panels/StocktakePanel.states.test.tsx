@@ -19,7 +19,7 @@ function setup(props: { isSuperadmin?: boolean; canConfigure?: boolean } = {}, s
   return render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <StocktakePanel makerspace={space} {...props} /></QueryClientProvider></MemoryRouter>);
 }
-beforeEach(() => request.mockReset());
+beforeEach(() => { request.mockReset(); });
 
 it("shows the empty state with a Start count action when there are no sessions", async () => {
   setup();
@@ -42,7 +42,8 @@ it("lets a superadmin approve a completed count and asks for confirmation before
   fireEvent.click(screen.getByRole("button", { name: "Apply adjustments" }));
   // Applying changes real inventory numbers: nothing is posted until the dialog is confirmed.
   expect(request).not.toHaveBeenCalledWith("/admin/stocktakes/3/apply-adjustments", expect.anything());
-  expect(await screen.findByText("Inventory numbers will change to match this approved count.")).toBeInTheDocument();
+  // Decision 1121 (UI-EDIT-A): the confirm also says the change cannot be undone here.
+  expect(await screen.findByText("Inventory numbers will change to match this approved count. This can't be undone here; a later count corrects any mistake.")).toBeInTheDocument();
 });
 
 it("shows a retryable error when the session list fails to load", async () => {
@@ -51,4 +52,13 @@ it("shows a retryable error when the session list fails to load", async () => {
     <StocktakePanel makerspace={space} /></QueryClientProvider></MemoryRouter>);
   expect(await screen.findByText("Couldn't load stocktake sessions. Try again.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
+});
+
+// UI-EDIT-A (decision 1121): starting a count can be backed out of without creating a session.
+it("lets staff cancel the Start count dialog without creating a session", async () => {
+  setup();
+  fireEvent.click((await screen.findAllByRole("button", { name: "Start count" }))[0]);
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Start stocktake" })).not.toBeInTheDocument());
+  expect(request).not.toHaveBeenCalledWith("/admin/makerspace/7/stocktakes", expect.objectContaining({ method: "POST" }));
 });

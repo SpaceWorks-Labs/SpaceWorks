@@ -1,8 +1,10 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Badge } from "../../../components/ui";
+import { Badge, ErrorBlock, ErrorText } from "../../../components/ui";
+import { placeFieldErrors } from "../../../lib/api/errors";
+import { wireFieldErrors } from "../fieldErrorWiring";
 import {
   collectionResults,
   createMachineType,
@@ -105,6 +107,9 @@ function PricingEditor({ makerspaceId, machineType, currency, canConfigure, draf
   const chargesOn = useStaffChargesOn("machines", makerspaceId);
 
   if (!canConfigure || !chargesOn) return null;
+  // UX-B: until the stored rate card has loaded, the inputs would show 0.00 and Save would overwrite the real prices.
+  if (pricing.isLoading) return <LogoLoader label={t`Loading pricing...`} size={48} className="min-h-16 py-3" />;
+  if (!pricing.isSuccess) return <ErrorBlock error={pricing.error} resource={t`pricing`} onRetry={() => { void pricing.refetch(); }} />;
   return <div className="grid gap-2 rounded-lg bg-bg p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto] md:items-end">
     <label className="eyebrow grid gap-1">{t`Rate per unit (${currency})`}<input className="desk-input" type="number" min="0" step="any" value={shownRate} onChange={(event) => setRate(event.target.value)} />
     </label>
@@ -112,10 +117,8 @@ function PricingEditor({ makerspaceId, machineType, currency, canConfigure, draf
     </label>
     <label className="eyebrow flex items-center gap-2"><input type="checkbox" checked={shownEnabled} onChange={(event) => setPaymentEnabled(event.target.checked)} /> {t` Enable payment`}</label>
     <button className="desk-button-primary" type="button" onClick={() => { void save(); }} disabled={mutation.isPending || drop.checking}>{mutation.isPending ? <><BoxArt size={16} mono />{t`Saving...`}</> : t`Save pricing`}</button>
-    {pricing.isLoading ? <LogoLoader label={t`Loading pricing...`} size={48} className="min-h-16 py-3" /> : null}
-    {pricing.error instanceof Error ? <p className="text-xs text-danger md:col-span-4">{pricing.error.message}</p> : null}
     {mutation.isSuccess ? <p className="text-xs text-success-ink md:col-span-4">{t`Pricing saved.`}</p> : null}
-    {mutation.error instanceof Error ? <p className="text-xs text-danger md:col-span-4">{mutation.error.message}</p> : null}
+    {mutation.error instanceof Error ? <div className="md:col-span-4"><ErrorText message={mutation.error.message} /></div> : null}
     {drop.dialog}
   </div>;
 }
@@ -166,6 +169,9 @@ export function MachineTypesPanel({ makerspaceId, canConfigureMachineTypes, visi
   const types = collectionResults(machineTypes.data);
   const currency = pricing.data?.currency ?? "Currency";
   const chargesOn = useStaffChargesOn("machines", makerspaceId);
+  // UX-B: a create 400 sits on the field it names; anything else (the capability config, a refusal) stays in the alert.
+  const placed = placeFieldErrors(create.error, ["slug", "name", "icon"]);
+  const wire = wireFieldErrors(placed.on, useId());
 
   if (!visible) return null;
   return <details id="machine-type-settings" className="mb-4 overflow-hidden rounded-xl border border-line bg-panel">
@@ -175,14 +181,14 @@ export function MachineTypesPanel({ makerspaceId, canConfigureMachineTypes, visi
       {chargesOn ? null : <p className="text-sm text-muted">{t`Machine charges are off in this space, so machine use is free.`}</p>}
       <p className="text-sm text-muted">{t`Machine time bookings are not available. The requires booking flag does not block service requests or job starts.`}</p>
       {canConfigureMachineTypes ? <form className="grid gap-2 rounded-xl border border-line bg-bg p-3 md:grid-cols-4 md:items-end" onSubmit={(event) => { event.preventDefault(); create.mutate(); }}>
-        <label className="eyebrow grid gap-1">{t`Slug`}<input className="desk-input" value={slug} onChange={(event) => setSlug(event.target.value)} placeholder="laser-cutter" required /></label>
-        <label className="eyebrow grid gap-1">{t`Name`}<input className="desk-input" value={name} onChange={(event) => setName(event.target.value)} placeholder={t`Laser cutter`} required /></label>
-        <label className="eyebrow grid gap-1">{t`Icon`}<input className="desk-input" value={icon} onChange={(event) => setIcon(event.target.value)} placeholder={t`Optional icon`} /></label>
+        <label className="eyebrow grid gap-1">{t`Slug`}<input className="desk-input" value={slug} onChange={(event) => setSlug(event.target.value)} placeholder="laser-cutter" required {...wire("slug").control} />{wire("slug").message}</label>
+        <label className="eyebrow grid gap-1">{t`Name`}<input className="desk-input" value={name} onChange={(event) => setName(event.target.value)} placeholder={t`Laser cutter`} required {...wire("name").control} />{wire("name").message}</label>
+        <label className="eyebrow grid gap-1">{t`Icon`}<input className="desk-input" value={icon} onChange={(event) => setIcon(event.target.value)} placeholder={t`Optional icon`} {...wire("icon").control} />{wire("icon").message}</label>
         <label className="eyebrow grid gap-1">{t`Metering unit`}<select className="desk-input" value={config.metering_unit} onChange={(event) => setConfig({ ...config, metering_unit: event.target.value as MeteringUnit })}>{meteringUnits.map((unit) => <option key={unit.value} value={unit.value}>{unit.label}</option>)}</select></label>
         <label className="eyebrow flex items-center gap-2"><input type="checkbox" checked={config.requires_booking} onChange={(event) => setConfig({ ...config, requires_booking: event.target.checked })} /> {t` Requires booking (not yet enforced)`}</label>
         <button className="desk-button-primary" type="submit" disabled={create.isPending || !slug.trim() || !name.trim()}>{create.isPending ? <><BoxArt size={16} mono />{t`Creating...`}</> : t`Create type`}</button>
         <div className="md:col-span-4"><CapabilityPresetEditors config={config} onChange={setConfig} /></div>
-        {create.error instanceof Error ? <p className="text-sm text-danger md:col-span-4">{create.error.message}</p> : null}
+        {placed.general ? <p role="alert" className="text-sm text-danger md:col-span-4">{placed.general}</p> : null}
       </form> : <p className="text-sm text-muted">{t`You have read-only access to machine types and pricing.`}</p>}
       {machineTypes.isLoading ? <LogoLoader size={48} className="min-h-20 py-3" /> : null}
       {machineTypes.error instanceof Error ? <p className="text-sm text-danger">{machineTypes.error.message}</p> : null}

@@ -124,3 +124,18 @@ describe("MachineTypesPanel capability presets", () => {
     });
   });
 });
+
+describe("MachineTypesPanel pricing load (UX-B 1.0.0)", () => {
+  it("never offers Save pricing while the stored rate card failed to load, so prices are not overwritten with 0.00", async () => {
+    const { apiError } = await import("../../../lib/api/errors");
+    staffRequest.mockImplementation((path: string) => {
+      if (path.endsWith("machine-type-pricing")) return Promise.reject(apiError(503, {}));
+      if (path.endsWith("machine-types")) return Promise.resolve([customType]);
+      return Promise.resolve(customType);
+    });
+    renderPanel();
+    fireEvent.click(screen.getByText("Machine types and pricing"));
+    expect((await screen.findAllByText("Couldn't load pricing. Try again.")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: "Save pricing" })).not.toBeInTheDocument();
+  });
+});

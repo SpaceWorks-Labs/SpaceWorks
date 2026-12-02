@@ -7,6 +7,7 @@ import { useStockTransfer, labelForContainer } from "./useStockTransfer";
 import { TransferTable } from "./StockTransferTable";
 import { QuantityStepper } from "../QuantityStepper";
 import type { Makerspace } from "./shared";
+import { inventoryRefusalText } from "./inventoryRefusals";
 export type { Transfer } from "./useStockTransfer";
 export function StockTransferPanel({ makerspace, makerspaces, isSuperadmin, canEditInventory = false }: {
  makerspace: Makerspace; makerspaces: Makerspace[]; isSuperadmin: boolean; canEditInventory?: boolean;
@@ -98,6 +99,6 @@ export function StockTransferPanel({ makerspace, makerspaces, isSuperadmin, canE
               body={t`A matching product is created there if needed and stays private until they publish it.`} /> : null}
             {isCrossMakerspace ? <details><summary className="desk-button-ghost">{t`Read the details`}</summary><p className="text-sm text-muted">{t`Only available stock can move. Individual asset-tracked products are not supported. The source container is ignored for transfers between makerspaces.`}</p></details> : null}
 
-        <ErrorText message={validationError || create.error?.message || products.error?.message} />
+        <ErrorText message={validationError || inventoryRefusalText(create.error) || products.error?.message} />
       </>}</div>} /> : undefined} />}</>;
 }

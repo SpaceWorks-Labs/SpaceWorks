@@ -19,33 +19,47 @@ function setup(path = "/admin/containers", features: string[] = []) {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <MemoryRouter initialEntries={[path]}><ContainersPanel makerspace={{ id: 7, slug: "forge", name: "Forge", enabled_features: features } as unknown as Makerspace} canEditInventory /></MemoryRouter></QueryClientProvider>);
 }
+// UX-PRO-FIX-2 R3: the server filters and pages, so this fake answers `q`, `active` and the detail read.
+function server(rows = containers) {
+  request.mockImplementation((path: string) => {
+    const url = new URL(path, "http://x");
+    const detail = url.pathname.match(/\/admin\/containers\/(\d+)$/);
+    if (detail) return Promise.resolve(rows.find(row => row.id === Number(detail[1])));
+    const term = (url.searchParams.get("q") ?? "").toLowerCase();
+    const active = url.searchParams.get("active");
+    const results = rows.filter(row => row.label.toLowerCase().includes(term) && (active === null || String(row.is_active) === active));
+    return Promise.resolve({ count: results.length, results });
+  });
+}
 beforeEach(() => { request.mockReset(); });
 
 describe("ContainersPanel (IN-14)", () => {
   it("lists containers from the scoped endpoint", async () => {
-    request.mockResolvedValue({ results: containers });
+    server();
     setup();
     expect(await screen.findByText("Soldering box")).toBeInTheDocument();
-    expect(request).toHaveBeenCalledWith("/admin/makerspace/7/containers?page_size=1000");
+    expect(request).toHaveBeenCalledWith("/admin/makerspace/7/containers?page=1");
     expect(screen.getByText("Old bin")).toBeInTheDocument();
     expect(screen.getByText("BX-1 · Shelf A")).toBeInTheDocument();
   });
 
   it("filters by the inactive tab", async () => {
-    request.mockResolvedValue({ results: containers });
+    server();
     setup("/admin/containers?view=inactive");
     expect(await screen.findByText("Old bin")).toBeInTheDocument();
     expect(screen.queryByText("Soldering box")).toBeNull();
+    expect(request).toHaveBeenCalledWith("/admin/makerspace/7/containers?page=1&active=false");
   });
 
   it("filters by search text and shows the filtered-empty message", async () => {
-    request.mockResolvedValue({ results: containers });
+    server();
     setup("/admin/containers?q=zzz");
     expect(await screen.findByText("Nothing matches these filters.")).toBeInTheDocument();
+    expect(request).toHaveBeenCalledWith("/admin/makerspace/7/containers?page=1&q=zzz");
   });
 
   it("shows the empty state with a create action, which opens the create modal", async () => {
-    request.mockResolvedValue({ results: [] });
+    server([]);
     setup();
     expect(await screen.findByText(/No containers yet/)).toBeInTheDocument();
     fireEvent.click(screen.getAllByRole("button", { name: /New container/ })[0]);
@@ -53,7 +67,7 @@ describe("ContainersPanel (IN-14)", () => {
   });
 
   it("opens the selected container with module flags derived from enabled features", async () => {
-    request.mockResolvedValue({ results: containers });
+    server();
     setup("/admin/containers?container=1", ["inventory.warranty"]);
     expect(await screen.findByText(/detail Soldering box warranty:true kit:false edit:true/)).toBeInTheDocument();
   });

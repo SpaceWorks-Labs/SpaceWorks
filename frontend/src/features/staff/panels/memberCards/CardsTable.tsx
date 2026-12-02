@@ -70,9 +70,13 @@ export function CardsTable({
     {
       key: "photo_set",
       header: t`Photo`,
-      render: (card) =>
-        card.photo_request_open ? <Badge tone="warn">{t`update asked`}</Badge>
-          : card.photo_set ? <Badge tone="neutral">{t`on file`}</Badge> : <span className="text-xs text-muted">none</span>,
+      render: (card) => <span className="flex flex-wrap items-center gap-1">
+        {card.photo_review_state === "pending" ? <Badge tone="warn">{t`awaiting approval`}</Badge>
+          : card.photo_review_state === "rejected" ? <Badge tone="danger">{t`photo rejected`}</Badge>
+          : card.photo_request_open ? <Badge tone="warn">{t`update asked`}</Badge>
+          : card.photo_set ? <Badge tone="neutral">{t`on file`}</Badge> : <span className="text-xs text-muted">none</span>}
+        {card.photo_reprint_needed ? <Badge tone="warn">{t`reprint needed`}</Badge> : null}
+      </span>,
     },
     {
       key: "actions",

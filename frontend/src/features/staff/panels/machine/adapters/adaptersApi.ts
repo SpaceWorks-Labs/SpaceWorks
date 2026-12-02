@@ -37,7 +37,7 @@ export type BindingJob = { id: string; service_request_id: number | null; servic
   reported_at: string | null; applied_at: string | null; created_at: string; command_status: string; command_attempts: number; command_error: string };
 export type Pose = { id: string; binding: string; target_type: string; target_id: string; pose: Record<string, number | string | boolean>; note: string;
   saved_by: unknown; updated_at: string };
-export type Credential = { id: string; user: unknown; kind: "nfc" | "pin"; label: string; locked_until: string | null; last_used_at: string | null;
+export type Credential = { id: string; user: unknown; user_name?: string; kind: "nfc" | "pin"; label: string; locked_until: string | null; last_used_at: string | null;
   disabled_at: string | null; created_at: string };
 export type Watch = { id: string; binding: string; status: string; record?: boolean; audio?: boolean; talk?: boolean; audio_notice_ack?: boolean; expires_at: string; created_at: string; ended_at: string | null };
 export type Signal = { n: number; from: string; kind: "offer" | "answer" | "candidate" | "bye" | "ptt_on" | "ptt_off"; sdp: string; candidate: string };

@@ -14,9 +14,11 @@ import {
   type MachineStatus,
 } from "../../machinesApi";
 import { useMachineStatus } from "./useMachineStatus";
+import { machineStatusLabel } from "./machineStatusLabel";
 import { ImageUploader } from "../../ImageUploader";
 import { MachinePublicSettings } from "../MachinePublicSettings";
 import { PriceOverrideCard } from "../../pricing/PriceOverrideCard";
+import { machineRefusalText } from "../../machineRefusals";
 import { BoxArt } from "../../../../components/BoxSpinner";
 
 const MACHINE_STATUSES: MachineStatus[] = ["idle", "running", "reserved", "maintenance", "offline"];
@@ -79,31 +81,36 @@ export function OverviewTab({ machine, makerspaceId, canManageMachines, canEdit,
   const updateField = (field: keyof MachineForm, value: string) =>
     setForm((current) => ({ ...current, [field]: value }));
   const canChangeLifecycle = machine.is_active ? canRetire : canUnretire;
+  // UI-EDIT-A (FLOW-MACH decision 1131): a retired machine refuses edits (409 machine_retired), so its fields and status are
+  // read-only with the reason, until it is reactivated.
+  const retired = !machine.is_active;
+  const editable = canEdit && !retired;
 
   return (
     <div className="grid gap-6">
       <StatCard label={t`Usage hours`} value={machine.usage_hours} />
       {canEdit && publicDetailsEnabled ? <PublicMachineDisclosure id={machine.id} makerspaceId={makerspaceId} fields={machine.public_fields ?? []} /> : null}
       <SettingsSection title={t`Machine details`}>
-        {canEdit ? <SettingsRow label={t`Machine photo`}><ImageUploader endpoint={machineImageEndpoint(machine.id)} currentUrl={machine.image_url} label={t`Machine photo`} onChanged={() => { void refreshMachine(); }} /></SettingsRow> : null}
-        {([['name', 'Name'], ['location', 'Location'], ['firmware_version', 'Firmware version'], ['camera_feed_url', 'Camera feed URL']] as const).map(([key, label]) =>
-          <SettingsRow key={key} label={label} htmlFor={`machine-${key}`}><input id={`machine-${key}`} className="desk-input w-full" type={key === 'camera_feed_url' ? 'url' : 'text'} value={form[key]} disabled={!canEdit} onChange={event => updateField(key, event.target.value)} /></SettingsRow>)}
-        <SettingsRow label={t`Notes`} htmlFor="machine-notes"><textarea id="machine-notes" className="desk-input min-h-24 w-full" value={form.notes} disabled={!canEdit} onChange={event => updateField('notes', event.target.value)} /></SettingsRow>
+        {editable ? <SettingsRow label={t`Machine photo`}><ImageUploader endpoint={machineImageEndpoint(machine.id)} currentUrl={machine.image_url} label={t`Machine photo`} onChanged={() => { void refreshMachine(); }} /></SettingsRow> : null}
+        {([['name', t`Name`], ['location', t`Location`], ['firmware_version', t`Firmware version`], ['camera_feed_url', t`Camera feed URL`]] as const).map(([key, label]) =>
+          <SettingsRow key={key} label={label} htmlFor={`machine-${key}`}><input id={`machine-${key}`} className="desk-input w-full" type={key === 'camera_feed_url' ? 'url' : 'text'} value={form[key]} disabled={!editable} onChange={event => updateField(key, event.target.value)} /></SettingsRow>)}
+        <SettingsRow label={t`Notes`} htmlFor="machine-notes"><textarea id="machine-notes" className="desk-input min-h-24 w-full" value={form.notes} disabled={!editable} onChange={event => updateField('notes', event.target.value)} /></SettingsRow>
       </SettingsSection>
-      {canEdit ? <SettingsActions onDiscard={() => setForm({ name: machine.name, location: machine.location, notes: machine.notes, firmware_version: machine.firmware_version, camera_feed_url: machine.camera_feed_url })}
+      {retired && canEdit ? <p className="text-sm text-muted">{t`This machine is retired, so its details and status are read-only. Reactivate it to change them.`}</p> : null}
+      {editable ? <SettingsActions onDiscard={() => setForm({ name: machine.name, location: machine.location, notes: machine.notes, firmware_version: machine.firmware_version, camera_feed_url: machine.camera_feed_url })}
         onSave={() => save.mutate()} pending={save.isPending} disabled={!form.name.trim()} /> : null}
-      {save.error instanceof Error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
+      {save.error instanceof Error ? <p role="alert" className="text-sm text-danger">{machineRefusalText(save.error)}</p> : null}
       <section className="border-t border-line pt-4">
         <h3 className="title-section mb-3">{t`Status`}</h3>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <select className="desk-input flex-1" aria-label={t`Machine status`} value={status} disabled={!canOperate}
+          <select className="desk-input flex-1" aria-label={t`Machine status`} value={status} disabled={!canOperate || retired}
             onChange={(event) => setStatus(event.target.value as MachineStatus)}>
             {MACHINE_STATUSES.map((value) => (
-              <option key={value} value={value}>{value.replace("_", " ")}</option>
+              <option key={value} value={value}>{machineStatusLabel(value)}</option>
             ))}
           </select>
           <button className="desk-button-primary" type="button"
-            disabled={!canOperate || setStatusMutation.isPending} onClick={() => setStatusMutation.mutate()}>
+            disabled={!canOperate || retired || setStatusMutation.isPending} onClick={() => setStatusMutation.mutate()}>
             {setStatusMutation.isPending ? <><BoxArt size={16} mono />{t`Setting...`}</> : t`Set status`}
           </button>
 
@@ -112,8 +119,8 @@ export function OverviewTab({ machine, makerspaceId, canManageMachines, canEdit,
           <label className="eyebrow grid gap-1">{t`Reason (optional)`}<input className="desk-input" maxLength={300} value={downReason} onChange={event => setDownReason(event.target.value)} /></label>
           <label className="eyebrow grid gap-1">{t`Expected back (optional)`}<input className="desk-input w-full min-w-0" type="datetime-local" value={downBack} onChange={event => setDownBack(event.target.value)} /></label>
         </div> : null}
-        {setStatusMutation.error instanceof Error ? <p className="mt-2 text-sm text-danger">{setStatusMutation.error.message}</p> : null}
-        {lifecycle.error instanceof Error ? <p className="mt-2 text-sm text-danger">{lifecycle.error.message}</p> : null}
+        {setStatusMutation.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{machineRefusalText(setStatusMutation.error)}</p> : null}
+        {lifecycle.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{machineRefusalText(lifecycle.error)}</p> : null}
       </section>
       {canManageMachines ? (
         <MachinePublicSettings machine={machine} makerspaceId={makerspaceId} />

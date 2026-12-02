@@ -116,7 +116,7 @@ export function MaintenanceDocuments({
         message={t`Permanently delete this maintenance attachment?`}
         confirmLabel={t`Delete attachment`}
         tone="danger"
-        pending={remove.isPending}
+        pending={remove.isPending} error={remove.error}
         onConfirm={() => {
           if (deleteDocumentId !== null) {
             remove.mutate(deleteDocumentId, { onSuccess: () => setDeleteDocumentId(null) });

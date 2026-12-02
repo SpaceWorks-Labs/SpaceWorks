@@ -33,3 +33,18 @@ it("shows the server's refusal and keeps the dialog open", async () => {
   expect(await screen.findByText("Only pending or accepted requests can be cancelled.")).toBeInTheDocument();
   expect(onClose).not.toHaveBeenCalled();
 });
+
+// UI-EDIT-A (decision 1121): the request was issued or cancelled elsewhere while this dialog was open.
+it("explains a stale cancel, refreshes the queues and offers only Close", async () => {
+  const { StructuredApiError } = await import("../../../lib/api/errors");
+  request.mockRejectedValue(new StructuredApiError(409, { code: "invalid_transition", detail: "Invalid request transition." }));
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  render(<QueryClientProvider client={client}><RequestCancelDialog row={row} makerspaceId={7} onClose={vi.fn()} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Cancel request" }));
+  expect(await screen.findByText(/already moved on/)).toBeInTheDocument();
+  expect(screen.queryByText("Invalid request transition.")).not.toBeInTheDocument();
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["accepted", 7] });
+  expect(screen.getByRole("button", { name: "Cancel request" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Close" })).toBeEnabled();
+});

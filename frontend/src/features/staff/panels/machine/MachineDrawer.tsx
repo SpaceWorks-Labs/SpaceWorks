@@ -19,15 +19,23 @@ import { OverviewTab } from "./OverviewTab";
 import { UsageTab } from "./UsageTab";
 import { WarrantyTab } from "./WarrantyTab";
 import { MachineRelatedTab } from "./MachineRelatedTab";
+import { MachineGlance } from "./MachineGlance";
 import { SessionList } from "./sessions/SessionsScreen";
 import { SessionQrCard } from "./sessions/SessionQrCard";
 import { MachineAccessPanel } from "../../../machine-access/MachineAccessPanel";
 import { OpenToAllToggle } from "../../../machine-access/OpenToAllToggle";
 import { SupervisedMachineTab } from "../../../supervised-sessions/SupervisedMachineTab";
+import { TagOutPanel } from "../../../safety/TagOutPanel";
 
 const BASE_TABS = ["Overview", "Operators", "Consumables", "Usage", "Documents", "Errors"] as const;
-type MachineTab = (typeof BASE_TABS)[number] | "Maintenance" | "Warranty" | "Sessions" | "Supervised" | "Access" | "Related";
+export type MachineTab = (typeof BASE_TABS)[number] | "Maintenance" | "Warranty" | "Sessions" | "Supervised" | "Safety" | "Access" | "Related";
 const JUMP_TABS: readonly MachineTab[] = ["Maintenance", "Consumables", "Sessions", "Warranty"];
+/** Tab keys stay stable English ids (deep links use `detail_tab=Maintenance`); the labels are translated. */
+const tabLabel = (tab: MachineTab): string => ({
+  Overview: t`Overview`, Operators: t`Operators`, Consumables: t`Consumables`, Usage: t`Usage`, Documents: t`Documents`,
+  Errors: t`Errors`, Maintenance: t`Maintenance`, Warranty: t`Warranty`, Sessions: t`Sessions`, Supervised: t`Supervised`, Safety: t`Safety`,
+  Access: t`Access`, Related: t`Related`,
+})[tab];
 
 export function MachineDrawer({
   machineId, makerspaceId, canManageMachines, maintenanceEnabled, onClose, enabledFeatures = [], publicBase = "",
@@ -66,6 +74,8 @@ export function MachineDrawer({
     ...(canManageMachines && enabledFeatures.includes("machines.sessions") ? ["Sessions" as const] : []),
     // Decision 223 (d): supervised workshop sessions; operators instruct, managers oversee.
     ...((canManageMachines || details?.can_operate) && enabledFeatures.includes("machines.supervised_sessions") ? ["Supervised" as const] : []),
+    // Lockout/tag-out (safety.tagout): operators tag out, managers sign off.
+    ...((canManageMachines || details?.can_operate) && enabledFeatures.includes("safety.tagout") ? ["Safety" as const] : []),
     // Decision 319: who may use this machine (granted by the space manager), and the open-to-all switch.
     ...(canManageMachines ? ["Access" as const] : []),
     // MC11: jobs, incidents and links into every other area that touches this machine.
@@ -76,15 +86,18 @@ export function MachineDrawer({
     title={details?.name ?? t`Machine details`} state={opsQueryState(machine, "machine")}
     identity={details?.image_url ? { kind: "image", src: details.image_url } : { kind: "icon", icon: "Cog", tone: "accent" }}
     status={details ? <><StatusBadge status={details.status} label={machineStatusLabel(details.status)} />{!details.is_active ? <StatusPill label={t`Retired`} tone="warn" /> : null}{maintenanceAllowed ? <LockoutBadge machineId={machineId} /> : null}</> : undefined}
-    actions={{ primary: details?.can_operate ? { label: details.status === "idle" ? t`Mark running` : t`Mark idle`, pending: changeStatus.isPending, onClick: () => changeStatus.mutate() } : undefined }}
+    // UX-B: the quick toggle is only idle <-> running; a machine in maintenance or offline leaves that state through its own flow.
+    actions={{ primary: details?.can_operate && ["idle", "running"].includes(details.status) ? { label: details.status === "idle" ? t`Mark running` : t`Mark idle`, pending: changeStatus.isPending, onClick: () => changeStatus.mutate() } : undefined }}
     meta={details ? [details.machine_type.name, plural(Number(details.usage_hours), { one: "# total hour", other: "# total hours" })] : undefined}
     /* Phones keep the shared tab bar's single scrolling row (eight tabs wrapped into three ragged
        rows there); from `sm` the drawer is wide enough that every tab fits once wrapped, so the
        row wraps instead of hiding tabs behind a scroll. */
     main={details ? <div ref={mainRef} className="grid min-w-0 gap-6 sm:[&_[role=tablist]]:flex-wrap sm:[&_[role=tablist]]:overflow-visible sm:[&_[role=tablist]]:[mask-image:none]">
       {changeStatus.error ? <p role="alert" className="text-sm text-danger">{changeStatus.error.message}</p> : null}
-      <Tabs label={t`Machine details`} tabs={tabs.map(tab => ({ key: tab, label: tab === "Related" ? t`Related` : tab, href: "#" }))} activeKey={activeTab} onChange={key => setActiveTab(key as MachineTab)}>
-            {activeTab === "Overview" ? (
+      <Tabs label={t`Machine details`} tabs={tabs.map(tab => ({ key: tab, label: tabLabel(tab), href: "#" }))} activeKey={activeTab} onChange={key => setActiveTab(key as MachineTab)}>
+            {activeTab === "Overview" ? <div className="grid gap-6">
+              <MachineGlance machine={details} makerspaceId={makerspaceId} tabs={tabs} onJump={setActiveTab}
+                maintenanceAllowed={maintenanceAllowed} sessionsShown={tabs.includes("Sessions")} />
               <OverviewTab
                 publicDetailsEnabled={enabledFeatures.includes("machines.public_detail")}
                 machine={details}
@@ -95,7 +108,7 @@ export function MachineDrawer({
                 canRetire={details.can_retire}
                 canUnretire={details.can_unretire}
               />
-            ) : null}
+            </div> : null}
             {activeTab === "Access" ? <div className="grid gap-4">
               <OpenToAllToggle machineId={machineId} makerspaceId={makerspaceId} value={details.open_to_all_members === true} canEdit={details.can_manage === true} />
               <MachineAccessPanel makerspaceId={makerspaceId} machineId={machineId} targets={{ machines: [], types: [] }} />
@@ -130,15 +143,16 @@ export function MachineDrawer({
             ) : null}
             {activeTab === "Sessions" ? <div className="grid gap-4">
               <SessionQrCard machineId={machineId} machineName={details.name} basePath={publicBase} />
-              {(["live", "review", "closed"] as const).map(status => <section key={status} className="grid gap-2" aria-label={`${status} sessions`}>
-                <h3 className="title-section">{status === "live" ? t`Live` : status === "review" ? t`To check` : t`Closed`}</h3>
+              {(["live", "review", "closed"] as const).map(status => <section key={status} className="grid gap-2" aria-labelledby={`machine-sessions-${status}`}>
+                <h3 id={`machine-sessions-${status}`} className="title-section">{status === "live" ? t`Live` : status === "review" ? t`To check` : t`Closed`}</h3>
                 <SessionList makerspaceId={makerspaceId} machineId={machineId} status={status} /></section>)}
             </div> : null}
             {activeTab === "Warranty" && details.can_edit ? (
               <WarrantyTab machineId={machineId} />
             ) : null}
             {activeTab === "Related" ? <MachineRelatedTab machine={details} makerspaceId={makerspaceId} canManageMachines={canManageMachines}
-              jumps={JUMP_TABS.filter(tab => tabs.includes(tab)).map(tab => ({ key: tab, label: tab }))} onJump={key => setActiveTab(key as MachineTab)} /> : null}
+              jumps={JUMP_TABS.filter(tab => tabs.includes(tab)).map(tab => ({ key: tab, label: tabLabel(tab) }))} onJump={key => setActiveTab(key as MachineTab)} /> : null}
+            {activeTab === "Safety" && tabs.includes("Safety") ? <TagOutPanel makerspaceId={makerspaceId} machineId={machineId} /> : null}
             {activeTab === "Supervised" && tabs.includes("Supervised") ? <SupervisedMachineTab makerspaceId={makerspaceId} machineId={machineId} /> : null}</Tabs>
     </div> : null} />;
 }

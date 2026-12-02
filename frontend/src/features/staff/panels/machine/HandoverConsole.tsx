@@ -10,6 +10,7 @@ import { ChargeSettle } from "../../areaPayments/ChargeSettle";
 import { useStaffGet } from "../shared";
 import { HandoverCollectDialog } from "./HandoverCollectDialog";
 import { isRetryable } from "../../../../lib/api/errors";
+import { formatMoney } from "../../../../lib/money";
 
 type Props = { makerspaceId: number; enabled: boolean };
 /** `job_policy.UNCOLLECTED_AFTER_DAYS`: from day 14 a finished job may be marked Not collected. */
@@ -18,7 +19,7 @@ const requester = (row: MachineServiceRequest) => row.requester_name || row.requ
 const paymentInfo = (payment: MachineServiceRequest["payment"]) => {
   if (!payment) return null;
   const paid = ["paid_online", "paid_offline", "waived"].includes(payment.status ?? "");
-  return { paid, label: payment.status === "waived" ? t`Waived` : (paid ? t`Paid ${payment.currency.toUpperCase()} ${payment.amount}` : t`Unpaid ${payment.currency.toUpperCase()} ${payment.amount}`).trim() };
+  return { paid, label: payment.status === "waived" ? t`Waived` : (paid ? t`Paid ${formatMoney(payment.amount, payment.currency)}` : t`Unpaid ${formatMoney(payment.amount, payment.currency)}`) };
 };
 
 /** The API remains the authority for collection permission and makerspace scope. */
@@ -30,7 +31,10 @@ export function HandoverConsole({ makerspaceId, enabled }: Props) {
   const queryKey = ["machine-service-handover", makerspaceId];
   const waiting = useStaffGet<MachineServiceRequest[]>(queryKey,
     `/admin/makerspaces/${makerspaceId}/machine-service/requests?status=completed`, enabled);
-  const refresh = () => { void queryClient.invalidateQueries({ queryKey }); };
+  // UX-B P2 stale lists: a hand-over or "not collected" also moves the job on the type's job board and list
+  // console, and changes the Pickups count on the handover home (dashboard queue tiles).
+  const changedLists = [queryKey, ["machine-job-board", makerspaceId], ["machine-service-requests", makerspaceId], ["dashboard", makerspaceId]];
+  const refresh = () => { for (const key of changedLists) void queryClient.invalidateQueries({ queryKey: key }); };
   const markUncollected = useMutation({
     mutationFn: (id: number) => staffRequest(`/admin/machine-service/requests/${id}/uncollected`, { method: "POST", body: "{}" }),
     onSuccess: () => { setUncollected(null); toast(t`Marked not collected. The member has been told.`); refresh(); },
@@ -53,7 +57,7 @@ export function HandoverConsole({ makerspaceId, enabled }: Props) {
         identity={{ kind: "avatar", name: requester(row), seed: String(row.requester?.id ?? requester(row)) }}
         meta={<span className="grid gap-2"><span>{requester(row)}{row.machine?.name ? ` · ${row.machine.name}` : ""}{row.completed_at ? <> {t` · finished `}<RelativeTime date={row.completed_at} exact /></> : null}</span>
           {payment ? <StatusPill label={payment.label} tone={payment.paid ? "success" : "warn"} /> : null}
-          <ChargeSettle makerspaceId={makerspaceId} charge={row.payment} invalidateKeys={[queryKey]} /></span>}
+          <ChargeSettle makerspaceId={makerspaceId} charge={row.payment} invalidateKeys={changedLists} /></span>}
         right={<span className="flex flex-wrap items-center gap-2">
           <button type="button" className="desk-button" onClick={() => setCollecting(row)}>{t`Hand over`}</button>
           {late ? <OverflowMenu label={t`More for ${row.title}`} actions={[{ label: t`Mark not collected`, tone: "danger", onClick: () => setUncollected(row) }]} /> : null}
@@ -64,7 +68,7 @@ export function HandoverConsole({ makerspaceId, enabled }: Props) {
       {collecting ? <HandoverCollectDialog job={collecting} makerspaceId={makerspaceId} onClose={() => setCollecting(null)}
         onDone={() => { toast(t`Handed to ${requester(collecting)}.`); setCollecting(null); refresh(); }} /> : null}
       <ConfirmDialog open={uncollected !== null} title={t`Mark not collected?`} tone="danger" confirmLabel={t`Mark not collected`}
-        pending={markUncollected.isPending}
+        pending={markUncollected.isPending} error={markUncollected.error}
         message={t`The member did not pick this job up within 14 days. It leaves the pickup shelf and the member is told.`}
         onCancel={() => { setUncollected(null); markUncollected.reset(); }} onConfirm={() => { if (uncollected) markUncollected.mutate(uncollected.id); }} />
     </>}

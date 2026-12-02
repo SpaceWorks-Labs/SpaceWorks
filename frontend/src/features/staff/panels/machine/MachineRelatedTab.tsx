@@ -79,7 +79,7 @@ export function MachineRelatedTab({ machine, makerspaceId, canManageMachines, ju
         : jobs.isError ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger"><p>{isRetryable(jobs.error) ? t`Couldn't load jobs.` : (jobs.error instanceof Error ? jobs.error.message : t`This content is no longer available for your access.`)}</p>
           {isRetryable(jobs.error) ? <button type="button" className="desk-button" onClick={() => { void jobs.refetch(); }}>{t`Retry`}</button> : null}</div>
         : !jobRows.length ? <p className="text-sm text-muted">{t`No jobs on this machine yet.`}</p>
-        : <div className="grid gap-2">{jobRows.slice(0, 5).map(job => <ListRow key={job.id} title={job.title || t`Job #${job.id}`}
+        : <div className="grid gap-2">{jobRows.slice(0, 5).map(job => <ListRow key={job.id} title={job.title || t`Job #${job.id}`} href={link("machines", { job: job.id })}
           meta={[job.requester_name, formatDate(job.created_at)].filter(Boolean).join(" · ")}
           right={<StatusPill tone={isOpen(job.status) ? "accent" : "neutral"} label={serviceStatusLabel(job.status)} />} />)}</div>}
     </section> : null}

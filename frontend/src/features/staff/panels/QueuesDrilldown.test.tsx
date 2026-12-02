@@ -14,7 +14,8 @@ it.each([["pending", "Pending review", "pending-requests"], ["accepted", "Ready 
   expect(screen.getByText(heading)).toBeVisible();
   expect(screen.getByRole("link", { name: heading })).toHaveAttribute("aria-current", "page");
   expect(screen.queryByRole("region", { name: "Active loans" })).not.toBeInTheDocument();
-  const queues = () => staffRequest.mock.calls.filter(([path]) => /\/(pending-requests|accepted-requests|active-loans|request-history)\?/.test(path));
+  // DEEP-UX-1: the Overdue badge's own read (active-loans?overdue=true) is not a queue read.
+  const queues = () => staffRequest.mock.calls.filter(([path]) => /\/(pending-requests|accepted-requests|active-loans|request-history)\?/.test(path) && !path.includes("overdue=true"));
   await waitFor(() => expect(queues()).toHaveLength(1));
   expect(queues()[0][0]).toContain(`/admin/makerspace/7/${endpoint}?`);
 });

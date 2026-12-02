@@ -24,7 +24,7 @@ const expected = {
 } as const;
 type Operation = keyof typeof expected;
 const discovered = [...source.matchAll(/const\s+(\w+)\s*=\s*useMutation\(/g)].map(match => match[1]);
-beforeEach(() => request.mockReset());
+beforeEach(() => { request.mockReset(); });
 
 it("censuses all mutations in the actual scanner hook", () => {
   expect([...discovered].sort()).toEqual(Object.keys(expected).sort());

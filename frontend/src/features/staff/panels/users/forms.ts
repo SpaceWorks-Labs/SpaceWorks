@@ -1,39 +1,11 @@
-import type {
-  MakerspaceForm,
-  ResetPasswordForm,
-  RestrictForm,
-  StaffForm,
-} from "../UsersModals";
+import type { MakerspaceForm } from "../UsersModals";
 
-export const emptyStaffForm: StaffForm = {
-  username: "",
-  email: "",
-  first_name: "",
-  last_name: "",
-  password: "",
-  role_ids: [],
-  makerspace_id: "",
-};
-export const emptyRestrictForm: RestrictForm = { status: "restricted", reason: "" };
 export const emptyMakerspaceForm: MakerspaceForm = {
   name: "",
   public_code: "",
   slug: "",
   location: "",
 };
-export const emptyResetPasswordForm: ResetPasswordForm = { password: "" };
-
-export function staffPayload(form: StaffForm) {
-  return {
-    username: form.username.trim(),
-    email: form.email.trim(),
-    first_name: form.first_name.trim(),
-    last_name: form.last_name.trim(),
-    password: form.password,
-    role_ids: form.role_ids,
-  };
-}
-
 export function makerspacePayload(form: MakerspaceForm) {
   return {
     ...(form.organization === "new"

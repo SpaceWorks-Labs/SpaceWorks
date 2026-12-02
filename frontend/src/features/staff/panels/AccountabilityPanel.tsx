@@ -11,12 +11,20 @@ import { ProblemReportCard } from "./ProblemReportCard";
 import { ListLayout } from "../../../components/layouts";
 import { opsQueryState, opsStatusLabel, useOpsTabs } from "../opsPresentation";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { RouteLink } from "../../../components/ui/RouteLink";
+import { useCrossLink } from "../crossLinks/staffHref";
 
 export function AccountabilityPanel({ makerspace, isSuperadmin, inventoryView = false }: { makerspace: Makerspace; isSuperadmin: boolean;
   /** IN8 (decision 248): the Inventory Manager's read-only view: overdue and repeat damage, no restrictions or problem reports. */
   inventoryView?: boolean }) {
   const queryClient = useQueryClient();
   const restrictionFormId = useId();
+  // DEEP-UX-3: every name is a way into that person's member 360; loans open through the tenant-aware link.
+  const link = useCrossLink();
+  const personLink = (id: number | null | undefined, name: string) => {
+    const href = id ? link("members", { member: id }) : undefined;
+    return href ? <RouteLink className="desk-button" href={href} aria-label={t`Open ${name}'s activity`}>{t`View person`}</RouteLink> : null;
+  };
   const [restrictionTarget, setRestrictionTarget] = useState<Pick<Offender, "requester_id" | "username"> | null>(null);
   const [restrictionReason, setRestrictionReason] = useState("");
   const report = useStaffGet<AccountabilityResponse>(["accountability", makerspace.id], `/admin/makerspace/${makerspace.id}/accountability`);
@@ -61,8 +69,8 @@ export function AccountabilityPanel({ makerspace, isSuperadmin, inventoryView = 
     event.preventDefault();
     const target = restrictionTarget;
     const reason = restrictionReason.trim();
-    closeRestrictionDialog();
-    if (target && reason) restrict.mutate({ userId: target.requester_id, reason });
+    // The dialog stays open until the server agrees, so a refusal keeps the typed reason (decision 1121).
+    if (target && reason && !restrict.isPending) restrict.mutate({ userId: target.requester_id, reason }, { onSuccess: closeRestrictionDialog });
   };
 
   const counts = { overdue: data?.overdue.length ?? 0, problems: data?.problem_reports.length ?? 0,
@@ -72,8 +80,10 @@ export function AccountabilityPanel({ makerspace, isSuperadmin, inventoryView = 
   // In the combined view only sections with something in them are drawn, each under its own heading.
   const on = (key: keyof typeof counts) => section === "all" ? counts[key] > 0 || (key === "offenders" && hasAnonymous) : section === key;
   const heading = (label: string) => section === "all" ? <h2 className="title-section mt-2">{label}</h2> : null;
-  const empty = section === "all" ? "Nothing to follow up. No overdue loans, open problems or restrictions." : { overdue: "No overdue loans. Nice.", problems: "No open problem reports.",
-    offenders: "No damage or loss on record against a named person.", restricted: "No one is restricted here." }[section]!;
+  const empty = section === "all" ? t`Nothing to follow up. No overdue loans, open problems or restrictions.` : { overdue: t`No overdue loans. Nice.`, problems: t`No open problem reports.`,
+    offenders: t`No damage or loss on record against a named person.`, restricted: t`No one is restricted here.` }[section]!;
+  // Restricting and restoring change a person's account everywhere, so only a platform administrator may.
+  const restoreHint = isSuperadmin ? null : <p className="text-sm text-muted">{t`Only a platform administrator can restrict or restore an account. Share the person's name and the reason with them.`}</p>;
   const status = (value: string) => <StatusPill label={opsStatusLabel(value)} tone={value === "active" ? "success" : "danger"} />;
   return <div onClickCapture={tabs.onClickCapture}>
     <ListLayout header={{ title: t`Accountability`, subtitle: inventoryView ? t`Overdue loans and repeat damage, read-only. Restrictions are handled by whoever manages members.` : t`Late, lost or damaged — and who it's tied to.` }}
@@ -85,17 +95,21 @@ export function AccountabilityPanel({ makerspace, isSuperadmin, inventoryView = 
         ...(inventoryView ? [] : [{ label: t`Restricted`, value: data?.restrictions.length ?? 0, href: tabs.href("restricted") }]),
       ]} isEmpty={!selectedCount && !(["all", "offenders"].includes(section) && hasAnonymous)}
       empty={{ message: empty }} body={{ kind: "rows", rows: <>
-        {on("overdue") ? <>{heading("Overdue loans")}{data?.overdue.map(row => <ListRow key={row.type + "-" + row.reference_id}
-          title={row.label || "(unnamed)"} identity={{ kind: "avatar", name: row.requester_username, seed: row.requester_username }}
-          meta={row.requester_username + " · " + (row.type === "direct" ? t`Direct handout` : t`Request`)}
-          right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={"Overdue " + row.days_overdue + " d"} tone="danger" />
-            {row.type === "request" ? <a className="desk-button" href={"/m/" + makerspace.slug + "/admin/requests?id=" + row.reference_id}>{t`Open loan`}</a> : null}</div>} />)}
+        {on("overdue") ? <>{heading(t`Overdue loans`)}{data?.overdue.map(row => {
+          const loanHref = row.type === "request" ? link("requests", { id: row.reference_id }) : link("direct", { loan: row.reference_id }); // UX-PRO-FIX-2: the desk opens this one handout
+          return <ListRow key={row.type + "-" + row.reference_id}
+          title={row.label || t`(unnamed)`} identity={{ kind: "avatar", name: row.requester_username, seed: row.requester_username }}
+          meta={`${row.requester_username} · ${row.type === "direct" ? t`Direct handout` : t`Request`}`}
+          right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={plural(row.days_overdue, { one: "Overdue # day", other: "Overdue # days" })} tone="danger" />
+            {loanHref ? <RouteLink className="desk-button" href={loanHref}>{t`Open loan`}</RouteLink> : null}
+            {personLink(row.requester_id, row.requester_username)}</div>} />; })}
           {data?.truncated.overdue ? <p className="text-sm text-muted">{t`Showing the earliest overdue loans only.`}</p> : null}</> : null}
-        {on("problems") ? <>{heading("Open problems")}{data?.problem_reports.map(row => <ProblemReportCard key={row.id} row={row}
+        {on("problems") ? <>{heading(t`Open problems`)}{data?.problem_reports.map(row => <ProblemReportCard key={row.id} row={row}
           makerspace={makerspace} onTriaged={refreshAfterTriage} />)}
           {data?.truncated.problem_reports ? <p className="text-sm text-muted">{t`Showing the oldest open reports only.`}</p> : null}</> : null}
         {on("offenders") ? <>
-          {heading("Repeat offenders")}
+          {heading(t`Repeat offenders`)}
+          {restoreHint}
           {anonymous && anonymous.total_issues > 0 ? <div className="rounded-xl border border-line bg-surface p-4">
             <h2 className="title-section">{t`Account-less loans`}</h2>
             <p className="mt-2 text-sm">{plural(anonymous.total_issues, { one: "# incident", other: "# incidents" })} · {plural(anonymous.total_quantity, { one: "# item", other: "# items" })}</p>
@@ -103,39 +117,38 @@ export function AccountabilityPanel({ makerspace, isSuperadmin, inventoryView = 
           </div> : null}
           {data?.repeat_offenders.map(row => <ListRow key={row.requester_id} title={row.username}
             identity={{ kind: "avatar", name: row.username, seed: String(row.requester_id) }}
-            meta={row.damaged + " damaged · " + row.missing + " missing · " + row.total_issues + " issues (" + row.total_quantity + " units)"}
-            right={<div className="flex flex-wrap items-center gap-3">{status(row.access_status)}
+            meta={t`${row.damaged} damaged · ${row.missing} missing · ${row.total_issues} issues (${row.total_quantity} units)`}
+            right={<div className="flex flex-wrap items-center gap-3">{status(row.access_status)}{personLink(row.requester_id, row.username)}
               {isSuperadmin ? row.access_status === "active"
                 ? <button className="desk-button" type="button" disabled={restrict.isPending} onClick={() => setRestrictionTarget({ requester_id: row.requester_id, username: row.username })}>{t`Restrict…`}</button>
                 : <button className="desk-button" type="button" disabled={restore.isPending} onClick={() => restore.mutate(row.requester_id)}>{restore.isPending && restore.variables === row.requester_id ? t`Restoring…` : t`Restore access`}</button> : null}</div>} />)}
           {!data?.repeat_offenders.length ? <p className="text-sm text-muted">{empty}</p> : null}
           {data?.truncated.repeat_offenders ? <p className="text-sm text-muted">{t`Showing the top offenders only.`}</p> : null}
         </> : null}
-        {on("restricted") ? <>{heading("Restricted")}{data?.restrictions.map(row => <ListRow key={row.requester_id} title={row.username}
+        {on("restricted") ? <>{heading(t`Restricted`)}{section === "restricted" ? restoreHint : null}{data?.restrictions.map(row => <ListRow key={row.requester_id} title={row.username}
           identity={{ kind: "avatar", name: row.username, seed: String(row.requester_id) }}
-          meta={row.restriction_reason} right={<div className="flex flex-wrap items-center gap-3">{status(row.access_status)}
+          meta={row.restriction_reason ? t`Reason: ${row.restriction_reason}` : t`No reason recorded`} right={<div className="flex flex-wrap items-center gap-3">{status(row.access_status)}{personLink(row.requester_id, row.username)}
             {isSuperadmin ? <button className="desk-button" type="button" disabled={restore.isPending} onClick={() => restore.mutate(row.requester_id)}>{restore.isPending && restore.variables === row.requester_id ? t`Restoring…` : t`Restore access`}</button> : null}</div>} />)}</> : null}
       </> }} detail={<>
-        {restrict.error ? <ErrorBlock error={restrict.error} /> : null}
         {restore.error ? <ErrorBlock error={restore.error} /> : null}
       <Modal
         open={restrictionTarget !== null}
-        onClose={closeRestrictionDialog}
+        onClose={() => { if (!restrict.isPending) { closeRestrictionDialog(); restrict.reset(); } }}
+        busy={restrict.isPending}
         title={t`Restrict requester?`}
         footer={(
           <div className="desk-actions flex flex-wrap justify-end gap-2">
-            <button className="desk-button" type="button" onClick={closeRestrictionDialog}>{t`Cancel`}</button>
+            <button className="desk-button" type="button" disabled={restrict.isPending} onClick={() => { closeRestrictionDialog(); restrict.reset(); }}>{t`Cancel`}</button>
             {/* Submit no-ops on a blank reason, so leaving it enabled renders a dead button that
                 reports nothing. Disabling states the requirement instead of failing silently. */}
             <button className="desk-button-danger" type="submit" form={restrictionFormId} disabled={!restrictionReason.trim() || restrict.isPending}>
-              {restrict.isPending ? <><BoxArt size={16} mono />{t`Restricting…`}</> : "Restrict " + (restrictionTarget?.username ?? "requester")}
+              {restrict.isPending ? <><BoxArt size={16} mono />{t`Restricting…`}</> : restrictionTarget ? t`Restrict ${restrictionTarget.username}` : t`Restrict requester`}
             </button>
           </div>
         )}
       >
         <form id={restrictionFormId} className="grid gap-3" onSubmit={submitRestriction}>
-          <p className="text-sm text-muted">
-            {t`Restrict `}{restrictionTarget?.username ?? t`this requester`} {t` from making new requests.`}</p>
+          <p className="text-sm text-muted">{restrictionTarget ? t`Restrict ${restrictionTarget.username} from making new requests.` : t`Restrict this requester from making new requests.`}</p>
           <p className="text-sm text-muted">{t`Add a reason to continue.`}</p>
           <label className="grid gap-2 text-sm font-semibold">
             <span>{t`Reason for restriction`}</span>
@@ -146,6 +159,7 @@ export function AccountabilityPanel({ makerspace, isSuperadmin, inventoryView = 
               onChange={(event) => setRestrictionReason(event.target.value)}
             />
           </label>
+          {restrict.error ? <ErrorBlock error={restrict.error} /> : null}
         </form>
       </Modal>
       </>} />

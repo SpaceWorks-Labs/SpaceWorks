@@ -50,7 +50,8 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
   const selectedIsIndividual = selectedProduct?.tracking_mode === "individual";
   const assets = useStaffGet<ListResponse<AssetRow>>(
     ["inventory-assets", selectedProductId],
-    `/admin/inventory/${selectedProductId}/assets`,
+    // The reprint picker needs every unit, not the first 24-row page (InventoryPagination accepts page_size).
+    `/admin/inventory/${selectedProductId}/assets?page_size=1000`,
     Boolean(selectedIsIndividual && selectedProductId),
   );
 

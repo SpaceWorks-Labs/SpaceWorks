@@ -140,7 +140,7 @@ function MachinesWorkspace({
   const tabHref = (tab: string) => consoleSessionHref(staffTabPath(tab, guestOnly, makerspaceSlug, singleTenantLocked));
 
   // `/machines/<id-slug>/<view>` on a type page, `/machines/<view>` for a sole type shown
-  // inline on the index (0.12.0 row 14: views are routed, like settings subpages).
+  // inline on the index (1.0.0 row 14: views are routed, like settings subpages).
   const segments = staffSubPathFromPath(location.pathname, guestOnly).split("/").filter(Boolean);
   const requestedTypeId = parseMachineTypeSegment(segments[0] ?? "");
   const routedView = (requestedTypeId !== null ? segments[1] : segments[0]) ?? "";

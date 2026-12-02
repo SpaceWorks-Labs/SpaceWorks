@@ -35,7 +35,7 @@ describe("inventory drill-down (IN5-IN7, IN9)", () => {
     wrap(<InventoryItemRelated product={product} makerspaceId={4} />, ["ledger", "requests", "needsfix", "incidents"]);
     const related = screen.getByRole("region", { name: "Related" });
     expect(within(related).getByRole("link", { name: /Who has it now/ })).toHaveAttribute("href", "/m/lab/admin/ledger?q=Multimeter");
-    expect(within(related).getByRole("link", { name: /Requests/ })).toHaveAttribute("href", "/m/lab/admin/requests?search=Multimeter");
+    expect(within(related).getByRole("link", { name: /Requests/ })).toHaveAttribute("href", "/m/lab/admin/requests?queue=all&item=5&itemName=Multimeter");
     expect(within(related).queryByRole("link", { name: /To-Buy/ })).toBeNull();
     expect(await within(related).findByRole("link", { name: /Incidents/ })).toHaveAttribute("href", "/m/lab/admin/incidents?product=5");
     expect(await screen.findByRole("link", { name: /Probe snapped/ })).toHaveAttribute("href", "/m/lab/admin/incidents?incident=4");

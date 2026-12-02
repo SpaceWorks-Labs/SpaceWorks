@@ -245,16 +245,16 @@ describe("OrganizedEventsPanel", () => {
 
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(`/admin/events/${event.id}/`));
     expect(screen.queryByLabelText("Title")).toBeNull();
-    // Settings now lives under the drawer's More tab.
+    // Settings now lives under the drawer's More tab; its hub link also names what the section holds.
     fireEvent.click(await screen.findByRole("link", { name: "More" }));
-    fireEvent.click(await screen.findByRole("link", { name: "Settings" }));
+    fireEvent.click(await screen.findByRole("link", { name: /^Settings/ }));
     fireEvent.change(await screen.findByLabelText("Title", { selector: "input" }), {
       target: { value: "Updated repair night" },
     });
     fireEvent.click(screen.getByRole("link", { name: "Overview" }));
     expect(screen.queryByLabelText("Title")).toBeNull();
     fireEvent.click(screen.getByRole("link", { name: "More" }));
-    fireEvent.click(screen.getByRole("link", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("link", { name: /^Settings/ }));
     expect(screen.getByLabelText("Title", { selector: "input" })).toHaveValue("Updated repair night");
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 

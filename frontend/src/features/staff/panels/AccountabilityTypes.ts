@@ -13,6 +13,8 @@ export type Overdue = {
   type: "request" | "direct";
   reference_id: number;
   requester_username: string;
+  /** DEEP-UX-3: the borrower's member 360; null for the shared account-less principal. */
+  requester_id?: number | null;
   label: string;
   due_at: string;
   days_overdue: number;

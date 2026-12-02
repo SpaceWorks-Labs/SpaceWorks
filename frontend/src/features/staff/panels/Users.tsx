@@ -33,7 +33,7 @@ export function Users({ makerspaces, isSuperadmin, currentUser, onAuthRefresh }:
   } });
   return <>
     {space ? <StaffRolesPanel key={space.id} space={space.id} onAuthRefresh={onAuthRefresh}
-      canManageRoles={canManageRoles}
+      canManageRoles={canManageRoles} currentUserId={currentUser.id}
       secondary={isSuperadmin ? { label: t`Create makerspace`, onClick: () => { create.reset(); setCreateOpen(true); } } : undefined}
       toolbar={<>
         {spaces.length > 1 ? <label className="grid gap-2 text-sm font-semibold">{t`Makerspace`}<select className="desk-input" value={space.id} onChange={e => { setSelected(Number(e.target.value)); setCreatedSpace(undefined); }}>

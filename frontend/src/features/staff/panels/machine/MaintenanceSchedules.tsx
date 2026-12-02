@@ -1,7 +1,10 @@
-import { formatLocale } from "../../../../lib/format";
+import { formatCalendarDate, localDateIn } from "../../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { MaintenanceMeterFields } from "./MaintenanceMeterFields";
-import { useState } from "react";
+import { useId, useState } from "react";
+
+import { placeFieldErrors } from "../../../../lib/api/errors";
+import { wireFieldErrors } from "../../fieldErrorWiring";
 
 import { ConfirmDialog, EmptyState, ListRow, StatusPill } from "../../../../components/ui";
 import {
@@ -17,7 +20,7 @@ const emptySchedule = (): ScheduleInput => ({
   description: "",
   interval_days: 30,
   anchor: "completion",
-  next_due: new Date().toISOString().slice(0, 10),
+  next_due: localDateIn(), // today on this device, not UTC
 });
 
 export function MaintenanceSchedules({
@@ -40,11 +43,17 @@ export function MaintenanceSchedules({
   const deactivate = useDeactivateMaintenanceSchedule(makerspaceId, machineId);
   const active = schedules.filter((row) => row.is_active);
   const inactive = schedules.filter((row) => !row.is_active);
+  // UX-B: a 400 sits on the field it names in the form that sent it; anything else stays in the alert below.
+  const errorIds = useId();
+  const shown = ["description", "interval_days", "anchor", "next_due", ...(metersEnabled ? ["trigger", "usage_hours", "job_count"] : [])];
+  const createPlaced = placeFieldErrors(create.error, shown);
+  const updatePlaced = placeFieldErrors(update.error, shown);
 
   const fields = (
     value: ScheduleInput,
     change: (value: ScheduleInput) => void,
     prefix: string,
+    wire: ReturnType<typeof wireFieldErrors>,
   ) => (
     <>
       <label className="eyebrow grid gap-1">
@@ -54,7 +63,8 @@ export function MaintenanceSchedules({
           value={value.description}
           onChange={(event) => change({ ...value, description: event.target.value })}
           required
-        />
+          {...wire("description").control}
+        />{wire("description").message}
       </label>
       <label className="eyebrow grid gap-1">
         {t`Interval (days)`}<input
@@ -64,14 +74,15 @@ export function MaintenanceSchedules({
           value={value.interval_days}
           onChange={(event) => change({ ...value, interval_days: Number(event.target.value) })}
           required
-        />
+          {...wire("interval_days").control}
+        />{wire("interval_days").message}
       </label>
-      {metersEnabled ? <MaintenanceMeterFields value={value} change={change} /> : null}
+      {metersEnabled ? <MaintenanceMeterFields value={value} change={change} wire={wire} /> : null}
       <label className="eyebrow grid gap-1">
-        {t`Recurrence anchor`}<select className="desk-input" value={value.anchor ?? "completion"} onChange={(event) => change({ ...value, anchor: event.target.value as ScheduleInput["anchor"] })}>
+        {t`Recurrence anchor`}<select className="desk-input" value={value.anchor ?? "completion"} onChange={(event) => change({ ...value, anchor: event.target.value as ScheduleInput["anchor"] })} {...wire("anchor").control}>
           <option value="completion">{t`From completion date`}</option>
           <option value="calendar">{t`Fixed calendar (skip missed dates)`}</option>
-        </select>
+        </select>{wire("anchor").message}
       </label>
       <label className="eyebrow grid gap-1">
         {t`Next due`}<input
@@ -80,7 +91,8 @@ export function MaintenanceSchedules({
           value={value.next_due}
           onChange={(event) => change({ ...value, next_due: event.target.value })}
           required
-        />
+          {...wire("next_due").control}
+        />{wire("next_due").message}
       </label>
       <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-3">
         <input type="checkbox" checked={value.blocks_use ?? false} onChange={(event) => change({ ...value, blocks_use: event.target.checked })} />
@@ -110,7 +122,7 @@ export function MaintenanceSchedules({
                 );
               }}
             >
-              {fields(editDraft, setEditDraft, "Edit schedule")}
+              {fields(editDraft, setEditDraft, "Edit schedule", wireFieldErrors(updatePlaced.on, `${errorIds}-edit`))}
               <div className="flex flex-wrap gap-2 sm:col-span-3">
                 <button className="desk-button-primary" type="submit" disabled={update.isPending}>
                   {update.isPending ? <><BoxArt size={16} mono />{t`Saving...`}</> : t`Save schedule`}
@@ -169,22 +181,22 @@ export function MaintenanceSchedules({
           }}
         >
           <h4 className="title-section sm:col-span-3">{t`New schedule`}</h4>
-          {fields(draft, setDraft, "New schedule")}
+          {fields(draft, setDraft, "New schedule", wireFieldErrors(createPlaced.on, `${errorIds}-new`))}
           <button className="desk-button-primary sm:col-span-3 sm:w-fit" type="submit" disabled={create.isPending}>
             {create.isPending ? <><BoxArt size={16} mono />{t`Creating...`}</> : t`Create schedule`}
           </button>
         </form>
       ) : null}
-      {[create.error, update.error, deactivate.error].map((error, index) =>
-        error instanceof Error ? <p key={index} className="text-sm text-danger">{error.message}</p> : null,
+      {[createPlaced.general, updatePlaced.general, deactivate.error instanceof Error ? deactivate.error.message : ""].map((message, index) =>
+        message ? <p key={index} role={index < 2 ? "alert" : undefined} className="text-sm text-danger">{message}</p> : null,
       )}
       <ConfirmDialog
         open={deactivateId !== null}
         title={t`Deactivate maintenance schedule?`}
-        message={t`Deactivate this maintenance schedule?`}
+        message={t`It stops creating due dates and reminders for this machine. Past maintenance logs are kept.`}
         confirmLabel={t`Deactivate schedule`}
         tone="danger"
-        pending={deactivate.isPending}
+        pending={deactivate.isPending} error={deactivate.error}
         onConfirm={() => {
           if (deactivateId !== null) {
             deactivate.mutate(deactivateId, { onSuccess: () => setDeactivateId(null) });
@@ -197,5 +209,5 @@ export function MaintenanceSchedules({
 }
 
 function formatDate(value: string) {
-  return new Date(`${value}T00:00:00`).toLocaleDateString(formatLocale());
+  return formatCalendarDate(value);
 }

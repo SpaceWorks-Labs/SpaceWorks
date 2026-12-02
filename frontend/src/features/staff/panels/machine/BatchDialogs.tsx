@@ -5,13 +5,13 @@ import type { PrinterPool } from "../../../../generated/api";
 import { Modal } from "../../../../components/ui";
 import type { Machine } from "../../machinesApi";
 import { splitByEstimate } from "./boardOrder";
-import { ACTION_ERROR_HELP } from "./jobLabels";
+import { actionErrorHelp } from "./jobLabels";
 import { errorCode, useBatchComplete, useBatchStart, type StaffJob } from "./machineJobsApi";
 import { poolLabel } from "./servicePools";
 import { BoxArt } from "../../../../components/BoxSpinner";
 
 type Plan = { estimated_minutes: string; consumable_pool_id: string; quantity: string };
-const errorText = (error: Error | null) => error ? ACTION_ERROR_HELP[errorCode(error) ?? ""] ?? error.message : "";
+const errorText = (error: Error | null) => error ? actionErrorHelp()[errorCode(error) ?? ""] ?? error.message : "";
 const percent = (part: number, whole: number) => whole > 0 ? Math.round((part / whole) * 100) : 0;
 
 /** Start two or more queued jobs as one machine run (`machines.batch_start`); each job keeps its own adjustable estimate. */

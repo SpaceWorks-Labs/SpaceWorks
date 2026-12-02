@@ -16,7 +16,7 @@ it("uses the monthly report grain and displays only saved columns", async () => 
     <SelectedReportPreview report={report} analyticsBase="/admin/makerspace/7/analytics" scopeKey={7}
       start="2026-01-01" end="" grain="day" columns={["currency", "mrr"]} months="" />
   </QueryClientProvider>);
-  // 0.12.0: column headings go through reportFieldLabel (unknown keys are humanised).
+  // 1.0.0: column headings go through reportFieldLabel (unknown keys are humanised).
   expect(await screen.findByRole("columnheader", { name: "Mrr" })).toBeVisible();
   expect(screen.queryByRole("columnheader", { name: "Arr" })).not.toBeInTheDocument();
   expect(request).toHaveBeenCalledWith("/admin/makerspace/7/analytics/membership-revenue?grain=month&start=2026-01-01");

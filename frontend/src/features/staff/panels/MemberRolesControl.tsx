@@ -8,6 +8,7 @@ import { MemberMachineTypes } from "./MemberMachineTypes";
 import { refreshMembershipAuthority, type MembershipRoles } from "./roleSets";
 import type { StaffRole } from "./rolesApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { staffRoleErrorText } from "./staffRoles/staffRolesApi";
 
 /** A member's current roles, an editor for the whole set, and the per-person machine types for a Machine Manager. */
 export function MemberRolesControl({ msId, membershipId, membership, roles, onAuthRefresh }: {
@@ -37,6 +38,8 @@ export function MemberRolesControl({ msId, membershipId, membership, roles, onAu
     },
   });
   const isMachineManager = membership.roles.some((role) => role.slug === "machine_manager");
+  // Scope and consequence before commit (decision 1121): a role taken away ends that access when this saves.
+  const removed = membership.roles.filter((role) => !ids.includes(role.id)).map((role) => role.name).join(" + ");
   return <div className="grid min-w-0 gap-3">
     <div className="flex flex-wrap items-center gap-2">
       {membership.roles.length ? membership.roles.map((role) => <StatusPill key={role.id} label={role.name} tone="accent" />) : <StatusPill label={t`Member`} />}
@@ -45,7 +48,8 @@ export function MemberRolesControl({ msId, membershipId, membership, roles, onAu
     <CollapsibleSection title={t`Change roles`} open={open} onToggle={() => setOpen((value) => !value)}>
       <div className="grid gap-3 p-3">
         <RoleSetPicker roles={roles} value={ids} onChange={setDraft} disabled={save.isPending} />
-        {save.error ? <ErrorText message={save.error.message} /> : null}
+        {draft !== null && removed ? <p className="text-sm text-warn-ink" role="status">{t`This person loses ${removed} as soon as you save.`}</p> : null}
+        {save.error ? <ErrorText message={staffRoleErrorText(save.error)} /> : null}
         <div className="desk-actions flex flex-wrap justify-end gap-2">
           {draft !== null ? <button className="desk-button-ghost" type="button" disabled={save.isPending} onClick={() => { setDraft(null); save.reset(); }}>{t`Discard`}</button> : null}
           <button className="desk-button-primary" type="button" disabled={save.isPending || !ids.length || draft === null || ids.some((id) => !roles.some((role) => role.id === id))} onClick={() => save.mutate()}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save roles`}</button>

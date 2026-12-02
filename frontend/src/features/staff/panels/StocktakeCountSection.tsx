@@ -1,10 +1,12 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../lib/api";
 import { stocktakeConditionLabel } from "../lifecycleLabels";
-import { DataTable, EmptyState, ErrorBlock, ScanWorkbench, StatRow, StatusPill } from "../../../components/ui";
+import { DataTable, EmptyState, ErrorBlock, ErrorText, ScanWorkbench, StatRow, StatusPill } from "../../../components/ui";
+import { assetStatusLabel } from "./InventoryPanelShared";
+import { inventoryRefusalText } from "./inventoryRefusals";
 import { type Makerspace, useStaffGet } from "./shared";
 import { QuantityStepper } from "../QuantityStepper";
 import { LogoLoader } from "../../../components/LogoLoader";
@@ -52,13 +54,23 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
   const [counted, setCounted] = useState("0");
   const [condition, setCondition] = useState("available");
   const [notes, setNotes] = useState("");
-  const [scanNote, setScanNote] = useState("");
+  // UX-B: a scan note carries its tone (no English-prefix test), and a wedge scanner cannot overlap resolves.
+  const [scanNote, setScanNote] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const scanInFlight = useRef(false);
+  // Asset tags seen while counting, so a recorded line keeps its tag after the product picker resets.
+  const [knownTags, setKnownTags] = useState<Record<number, string>>({});
   const detail = useStaffGet<StocktakeDetail>(["stocktake-detail", stocktakeId], `/admin/stocktakes/${stocktakeId}`);
   const products = useStaffGet<{ results: ProductOption[] }>(["inventory-all", makerspace.id], `/admin/makerspace/${makerspace.id}/inventory?page_size=1000`);
   const containers = useStaffGet<{ results: ContainerOption[] }>(["stocktake-containers", makerspace.id], `/admin/makerspace/${makerspace.id}/containers?page_size=1000`);
   const assets = useStaffGet<{ results: AssetOption[] }>(["stocktake-assets", productId], productId ? `/admin/inventory/${productId}/assets?page_size=1000` : "", Boolean(productId));
   const productName = (id: number | null) => products.data?.results.find((product) => product.id === id)?.name ?? (id ? `#${id}` : "-");
-  const assetName = (id: number | null) => assets.data?.results.find((asset) => asset.id === id)?.asset_tag ?? (id ? `Asset #${id}` : "-");
+  useEffect(() => {
+    const rows = assets.data?.results;
+    // Returning the same object when nothing is new lets React bail out (no render loop on a fresh-but-equal list).
+    if (rows?.length) setKnownTags(current => rows.every(asset => current[asset.id] === asset.asset_tag) ? current : { ...current, ...Object.fromEntries(rows.map(asset => [asset.id, asset.asset_tag])) });
+  }, [assets.data]);
+  const assetName = (id: number | null) => (id ? knownTags[id] : undefined) ?? (id ? t`Unit #${id}` : "-");
   const containerName = (id: number | null) => containers.data?.results.find((container) => container.id === id)?.label ?? (id ? `Container #${id}` : "-");
 
   const record = useMutation({
@@ -86,6 +98,9 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
     },
   });
   const handleScan = async (payload: string) => {
+    if (scanInFlight.current) return;
+    scanInFlight.current = true;
+    setScanning(true);
     try {
       const result = await staffRequest<StocktakeScanResult>(`/admin/stocktakes/${stocktakeId}/resolve-scan`, {
         method: "POST",
@@ -102,12 +117,13 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
       } else if (result.type === "box" && result.container_id) {
         setContainerId(String(result.container_id));
       }
-      setScanNote(`Scanned ${result.asset_tag || result.name || result.label || payload}`);
+      if (result.type === "asset" && result.asset_id && result.asset_tag) setKnownTags(current => ({ ...current, [result.asset_id!]: result.asset_tag! }));
+      setScanNote({ tone: "ok", text: t`Scanned ${result.asset_tag || result.name || result.label || payload}` });
     } catch (error) {
-      setScanNote(error instanceof Error ? error.message : "Unable to resolve scanned QR");
-    }
+      setScanNote({ tone: "error", text: error instanceof Error ? error.message : t`Unable to resolve scanned QR` });
+    } finally { scanInFlight.current = false; setScanning(false); }
   };
-  const recordError = record.error instanceof Error ? record.error.message : undefined;
+  const recordError = inventoryRefusalText(record.error);
   const lines = detail.data?.lines ?? [];
   const editable = !readOnly && ["draft", "counting"].includes(detail.data?.status ?? "");
   const canSave = editable && (mode === "asset" ? Boolean(assetId) : Boolean(productId));
@@ -116,7 +132,7 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
     <div className="mt-3 rounded-md border border-line bg-bg p-3">
       {detail.isLoading ? <LogoLoader size={48} className="min-h-32 py-3" /> : detail.error ? <ErrorBlock error={detail.error} resource={t`the count`} onRetry={isRetryable(detail.error) ? () => { void detail.refetch(); } : undefined} /> : null}
       {editable && makerspace.enabled_features?.includes("machines.integrations") ? <StocktakeShelfGuide makerspaceId={makerspace.id} products={products.data?.results ?? []} counted={new Set(lines.map(line => line.product).filter((id): id is number => id !== null))} /> : null}
-      {editable ? <ScanWorkbench searchLabel="QR payload" onFind={handleScan} onScan={handleScan}
+      {editable ? <ScanWorkbench searchLabel={t`QR payload`} findPending={scanning} onFind={handleScan} onScan={handleScan}
         controls={<div className="@container grid gap-3">
       {/* Sized by the workbench column, not the viewport: beside the camera at xl the column is half width. */}
       <div className="grid gap-3 @lg:grid-cols-2 @4xl:grid-cols-[8rem_minmax(0,1fr)_minmax(0,1fr)_12rem_9rem] @lg:items-end">
@@ -139,7 +155,7 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
             <span>{t`Asset`}</span>
             <select className="desk-input" value={assetId} disabled={!productId || assets.isLoading} onChange={(event) => setAssetId(event.target.value)}>
               <option value="">{t`Select asset`}</option>
-              {assets.data?.results.map((asset) => <option key={asset.id} value={asset.id}>{asset.asset_tag}{detail.data?.blind ? "" : ` (${asset.status})`}</option>)}
+              {assets.data?.results.map((asset) => <option key={asset.id} value={asset.id}>{asset.asset_tag}{detail.data?.blind ? "" : ` (${assetStatusLabel(asset.status)})`}</option>)}
             </select>
           </label>
         ) : (
@@ -179,19 +195,20 @@ export function CountSection({ makerspace, stocktakeId, readOnly = false }: { ma
         <button className="desk-button-primary w-full @md:w-auto" disabled={!canSave || record.isPending || readOnly} onClick={() => record.mutate()}>{record.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Record count`}</button>
       </div>
         </div>} /> : null}
-      {scanNote ? <p className={`mt-2 text-sm ${scanNote.startsWith("Scanned ") ? "text-muted" : "text-danger"}`}>{scanNote}</p> : null}
-      {recordError ? <p className="mt-2 text-sm text-danger">{recordError}</p> : null}
-      <StatRow stats={[{ label: t`Lines counted`, value: lines.length }, ...(!detail.data?.blind ? [{ label: t`Variances`, value: lines.filter(line => line.variance_quantity != null && line.variance_quantity !== 0).length }] : [])]} />
+      {scanNote?.tone === "ok" ? <p role="status" className="mt-2 text-sm text-muted">{scanNote.text}</p> : null}
+      {scanNote?.tone === "error" ? <div className="mt-2"><ErrorText message={scanNote.text} /></div> : null}
+      {recordError ? <div className="mt-2"><ErrorText message={recordError} /></div> : null}
+      {detail.error ? null : <><StatRow stats={[{ label: t`Lines counted`, value: lines.length }, ...(!detail.data?.blind ? [{ label: t`Variances`, value: lines.filter(line => line.variance_quantity != null && line.variance_quantity !== 0).length }] : [])]} />
       <h2 className="title-section mt-6">{t`Counted so far`}</h2>
       {lines.length ? <DataTable<StocktakeLine> data={lines} getRowId={line => line.id} columns={[
         { key: "item", header: t`Item`, render: line => line.asset ? assetName(line.asset) : productName(line.product) },
         { key: "container", header: t`Container`, render: line => containerName(line.container) },
-        { key: "expected_quantity", header: t`Expected`, render: line => line.expected_quantity ?? "Hidden" },
+        { key: "expected_quantity", header: t`Expected`, render: line => line.expected_quantity ?? t`Hidden` },
         { key: "counted_quantity", header: t`Counted` },
         { key: "variance_quantity", header: t`Variance`, render: line => <StatusPill label={line.variance_quantity === null ? t`Hidden` : String(line.variance_quantity)} tone={line.variance_quantity ? "warn" : "neutral"} /> },
         { key: "condition", header: t`Condition`, render: line => <StatusPill label={stocktakeConditionLabel(line.condition)} /> },
         { key: "notes", header: t`Notes` },
-      ]} /> : <EmptyState message={t`No counts recorded yet. Scan or pick an item to start.`} />}
+      ]} /> : <EmptyState message={t`No counts recorded yet. Scan or pick an item to start.`} />}</>}
 
     </div>
   );

@@ -207,3 +207,24 @@ describe("helpers", () => {
     expect(itemTotal(item({ estimated_unit_cost: "abc" }), "estimated")).toBe(0);
   });
 });
+
+// UI-EDIT-A (decision 1121): a purchase moved to inventory is settled history. The server still accepts a status edit
+// or a delete there (reported as a backend gap); the UI never offers either.
+describe("edit by purchase state", () => {
+  it("keeps the status editable before the stock is moved to inventory", () => {
+    show(item({ status: "received", received_at: "2026-11-01T10:00:00Z" }));
+    fireEvent.click(screen.getByText("Soldering iron ×2"));
+    expect(screen.getByLabelText("Status for Soldering iron")).toBeEnabled();
+  });
+
+  it("locks the status and the delete once the stock is in inventory, and says why", () => {
+    show(item({ status: "received", received_at: "2026-11-01T10:00:00Z", moved_to_inventory_at: "2026-11-02T10:00:00Z" }));
+    fireEvent.click(screen.getByText("Soldering iron ×2"));
+    expect(screen.getByLabelText("Status for Soldering iron")).toBeDisabled();
+    expect(screen.getByText("Its stock is already in inventory, so the status stays Received.")).toBeInTheDocument();
+    menu();
+    const remove = screen.getByRole("menuitem", { name: /^Delete/ });
+    expect(remove).toHaveAttribute("aria-disabled", "true");
+    expect(remove).toHaveTextContent("Already moved to inventory: the purchase and its receipts are kept as a record.");
+  });
+});

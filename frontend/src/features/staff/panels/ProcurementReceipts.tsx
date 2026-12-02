@@ -88,7 +88,7 @@ export function ProcurementReceipts({ itemId, receipts, onChanged }: { itemId: n
       />
       {upload.isPending ? <p className="text-xs text-muted">{t`Uploading…`}</p> : null}
       {error ? <p className="text-xs text-danger">{error}</p> : null}
-      <ConfirmDialog open={deleteId !== null} title={t`Delete receipt?`} message={t`This file will no longer be attached to the purchase.`} confirmLabel={t`Delete`} tone="danger" pending={remove.isPending} onCancel={() => setDeleteId(null)} onConfirm={() => { if (deleteId !== null) remove.mutate(deleteId); }} />
+      <ConfirmDialog open={deleteId !== null} title={t`Delete receipt?`} message={t`This file will no longer be attached to the purchase.`} confirmLabel={t`Delete`} tone="danger" pending={remove.isPending} error={remove.error} onCancel={() => setDeleteId(null)} onConfirm={() => { if (deleteId !== null) remove.mutate(deleteId); }} />
     </div>
   );
 }

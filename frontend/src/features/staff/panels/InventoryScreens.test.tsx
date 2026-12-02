@@ -40,7 +40,8 @@ it.each([
 it("offers Retry for a failed inventory load and recovers in the same view", async () => {
  let failed = true;
  request.mockImplementation(async () => { if (failed) throw new Error("Network error"); return { count: 0, results: [] }; });
- setup(<Inventory makerspace={space} />);
+ // An editor's empty state offers the first item (UX-B: a view-only role is told who can add items instead).
+ setup(<Inventory makerspace={space} canEditInventory />);
  expect(await screen.findByText("Couldn't load inventory. Try again.")).toBeInTheDocument();
  failed = false;
  const inventoryError = screen.getByText("Couldn't load inventory. Try again.").closest<HTMLElement>('[role="alert"]')!;

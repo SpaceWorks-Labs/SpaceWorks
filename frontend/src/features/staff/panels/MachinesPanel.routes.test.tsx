@@ -36,7 +36,7 @@ function mount(route: string, types: MachineType[] = [laser, lathe]) {
 
 beforeEach(() => { staffRequest.mockReset(); });
 
-describe("machine-type views are routed subpaths (0.12.0 row 14)", () => {
+describe("machine-type views are routed subpaths (1.0.0 row 14)", () => {
   it("links each type tab to its own path and opens Settings by URL", async () => {
     mount("/admin/machines/1-laser");
     const settings = await screen.findByRole("link", { name: "Settings" });

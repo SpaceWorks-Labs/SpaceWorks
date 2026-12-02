@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Machine, MachineType } from "../machinesApi";
 import { MachinesPanel } from "./MachinesPanel";
 
-// Machines audit 0.12.0: the console shows a role ONLY what the server scoped to it, per
+// Machines audit 1.0.0: the console shows a role ONLY what the server scoped to it, per
 // machine type. The server is the authority (types and machines arrive already narrowed);
 // these tests pin that the console never widens it: no other type's card, no creation or
 // certification controls without TYPE authority, and no per-type settings requests for a

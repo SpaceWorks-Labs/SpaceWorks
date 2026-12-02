@@ -53,7 +53,7 @@ export function ContainerDetail({ container, makerspaceId, canEditInventory, kit
   return <InventoryDetailNavigation><DetailLayout presentation="drawer" open onClose={onClose} title={container.label} identity={{ kind: "code", code: container.code || String(container.id) }} meta={[container.code ?? "", container.location ?? ""]}
     status={<StatusPill label={container.is_active === false ? t`Inactive` : t`Active`} tone={container.is_active === false ? "neutral" : "success"} />}
     state={query ? inventoryQueryState(query, panel === "history" ? "scan history" : "container contents") : { status: "ready" }}
-    tabs={["contents", "history", "details"].map(key => ({ key, label: key[0].toUpperCase() + key.slice(1), href: href(key) }))} activeTab={panel}
+    tabs={["contents", "history", "details"].map(key => ({ key, label: ({ contents: t`Contents`, history: t`History`, details: t`Details` } as Record<string, string>)[key], href: href(key) }))} activeTab={panel}
     main={<div className="grid gap-4">
       <ShowOnShelf makerspaceId={makerspaceId} targetType="box" targetId={container.id} />
       {panel === "details" ? (

@@ -10,16 +10,17 @@ import { useJobConsumables } from "./jobConsumablesApi";
 import type { Machine } from "../../machinesApi";
 import { JobActionFields } from "./JobActionFields";
 import { initialJobValues, jobActionBody, jobFormBlocker, type DialogAction, type JobFormValues } from "./jobActionBody";
-import { ACTION_ERROR_HELP } from "./jobLabels";
+import { actionErrorHelp } from "./jobLabels";
 import { errorCode, useJobAction, type StaffJob } from "./machineJobsApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
 
-const TITLES: Record<DialogAction, string> = {
+// Functions, not module constants: a module-level `t` keeps the locale it was imported in (UX-B P2).
+const titles = (): Record<DialogAction, string> => ({
   accept: t`Accept job`, start: t`Start job`, quote: t`Send quote`, "request-changes": t`Ask for changes`, reject: t`Reject job`,
   complete: t`Complete job`, fail: t`Mark job failed`, collect: t`Hand over job`, urgent: t`Mark urgent`, assign: t`Assign to a machine`,
-};
-const CONFIRM: Partial<Record<DialogAction, string>> = { quote: "Send quote", "request-changes": "Send to member", reject: "Reject job",
-  fail: "Mark failed", collect: "Mark collected", urgent: "Pin as urgent", assign: "Save machine" };
+});
+const confirmLabels = (): Partial<Record<DialogAction, string>> => ({ quote: t`Send quote`, "request-changes": t`Send to member`, reject: t`Reject job`,
+  fail: t`Mark failed`, collect: t`Mark collected`, urgent: t`Pin as urgent`, assign: t`Save machine` });
 
 type Props = {
   job: StaffJob; action: DialogAction; makerspaceId: number; typeId: number; machines: Machine[];
@@ -35,6 +36,7 @@ export function JobActionDialog({ job, action: initialAction, makerspaceId, type
   const run = useJobAction(makerspaceId, typeId);
   const set = (patch: Partial<JobFormValues>) => setValues(current => ({ ...current, ...patch }));
   const code = errorCode(run.error);
+  const help = actionErrorHelp();
   // Decision 341: the type's consumable profile. A refused or absent profile simply adds nothing to the form.
   const profile = useJobConsumables(makerspaceId, job.id, CONSUMABLE_ACTIONS.includes(action));
   const profileRows = activeRows(profile.data);
@@ -44,13 +46,13 @@ export function JobActionDialog({ job, action: initialAction, makerspaceId, type
     onError: error => {
       if (action === "accept" && errorCode(error) === "quote_required") {
         setAction("quote");
-        setNotice(ACTION_ERROR_HELP.quote_required);
+        setNotice(help.quote_required);
         run.reset();
       }
     },
   });
   const poolMachine = action === "start" ? values.machine_id : String(job.preassigned_machine_id ?? job.assigned_machine?.id ?? machines[0]?.id ?? "");
-  return <Modal open title={`${TITLES[action]}: ${job.title}`} onClose={onClose}>
+  return <Modal open title={`${titles()[action]}: ${job.title}`} onClose={onClose}>
     <form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (!blocker) submit(); }}>
       {notice ? <p role="status" className="rounded-md border border-line bg-surface p-3 text-sm">{notice}</p> : null}
       <JobActionFields action={action} values={values} set={set} machines={machines} pools={pools(poolMachine)}
@@ -59,13 +61,13 @@ export function JobActionDialog({ job, action: initialAction, makerspaceId, type
         <h3 className="title-section">{action === "quote" ? t`What the job will use` : t`What was used`}</h3>
         <EntryFields rows={action === "complete" ? profileRows.map(row => ({ ...row, required: row.required && !!profile.data?.missing_required.includes(row.key) })) : profileRows.map(row => ({ ...row, required: false }))} values={entries} onChange={setEntries} disabled={run.isPending} />
       </section> : null}
-      {run.error ? <p role="alert" className="text-sm text-danger">{(code && ACTION_ERROR_HELP[code]) ?? run.error.message}
-        {code && ACTION_ERROR_HELP[code] && run.error.message !== ACTION_ERROR_HELP[code] ? <span className="mt-1 block text-muted">{run.error.message}</span> : null}</p> : null}
+      {run.error ? <p role="alert" className="text-sm text-danger">{(code && help[code]) ?? run.error.message}
+        {code && help[code] && run.error.message !== help[code] ? <span className="mt-1 block text-muted">{run.error.message}</span> : null}</p> : null}
       <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
         {blocker ? <p className="mr-auto self-center text-sm text-muted">{blocker}</p> : null}
         <button type="button" className="desk-button-ghost" onClick={onClose}>{t`Cancel`}</button>
         <button type="submit" className={action === "reject" || action === "fail" ? "desk-button-danger" : "desk-button-primary"}
-          disabled={!!blocker || run.isPending}>{run.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : CONFIRM[action] ?? TITLES[action]}</button>
+          disabled={!!blocker || run.isPending}>{run.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : confirmLabels()[action] ?? titles()[action]}</button>
       </div>
     </form>
   </Modal>;

@@ -22,10 +22,10 @@ function mount(url: string, modules?: string[]) {
 beforeEach(() => {
   staffRequest.mockReset();
   staffRequest.mockImplementation((path: string) => Promise.resolve(path.includes("problem-reports")
-    ? { results: [report], truncated: false } : { results: [] }));
+    ? { count: 1, next: null, previous: null, results: [report] } : { results: [] }));
 });
 
-describe("NeedsFixTab (final audit 0.12.0, decision 224 a)", () => {
+describe("NeedsFixTab (final audit 1.0.0, decision 224 a)", () => {
   it("lists open problem reports from the inventory-area route on ?section=problems", async () => {
     mount("/m/forge/admin/to-be-fixed?section=problems", ["staff_admin", "reports"]);
     expect(await screen.findByText("Chuck wobbles", { selector: "span" })).toBeInTheDocument();

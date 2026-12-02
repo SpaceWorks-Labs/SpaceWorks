@@ -20,9 +20,11 @@ import {
 import { isRetryable } from "../../../../lib/api/errors";
 
 /** Staff roles are rows on people's own accounts: one account per person, never a separate staff login. */
-export function StaffRolesPanel({ space, toolbar, onAuthRefresh, secondary, canManageRoles = false }: {
+export function StaffRolesPanel({ space, toolbar, onAuthRefresh, secondary, canManageRoles = false, currentUserId }: {
   space: number; toolbar?: ReactNode; onAuthRefresh: () => void;
   secondary?: { label: string; onClick: () => void }; canManageRoles?: boolean;
+  /** The signed-in person, so their own row says why it has no controls (decision 1122). */
+  currentUserId?: number;
 }) {
   const client = useQueryClient();
   const [tab, setTab] = useState("staff");
@@ -53,9 +55,9 @@ export function StaffRolesPanel({ space, toolbar, onAuthRefresh, secondary, canM
   };
   const done = (text: string) => { setNotice(text); refresh(); };
   const revoke = useMutation({ mutationFn: (row: StaffRoleRow) => revokeStaffRole(space, row.id, reason.trim()),
-    onSuccess: row => { setRevoking(undefined); setReason(""); done(`${row.display_name || row.username}'s staff roles were revoked. Their account is unchanged.`); } });
+    onSuccess: row => { const name = row.display_name || row.username; setRevoking(undefined); setReason(""); done(t`${name}'s staff roles were revoked. Their account is unchanged.`); } });
   const restore = useMutation({ mutationFn: (row: StaffRoleRow) => restoreStaffRole(space, row.id),
-    onSuccess: row => done(`${row.display_name || row.username}'s staff roles were restored.`) });
+    onSuccess: row => { const name = row.display_name || row.username; done(t`${name}'s staff roles were restored.`); } });
   // An invitation request can see the switch turn off before the roles policy refreshes.
   const invitesOff = isSurfaceOff(invites.error);
   const active = activeTab === "staff" ? list : activeTab === "invitations" ? invites : roles;
@@ -91,7 +93,7 @@ export function StaffRolesPanel({ space, toolbar, onAuthRefresh, secondary, canM
         : <>
           {(filter.grouped ? groupStaffRows(shownStaff) : [{ area: "all", label: "", rows: shownStaff }]).map(group => <section key={group.area} className="grid gap-2" aria-label={group.label || undefined}>
             {group.label ? <h3 className="title-section">{group.label} <span className="tabular-nums text-muted">({group.rows.length})</span></h3> : null}
-            <StaffRoleRows rows={group.rows} policy={policy} pending={revoke.isPending || restore.isPending}
+            <StaffRoleRows rows={group.rows} policy={policy} currentUserId={currentUserId} pending={revoke.isPending || restore.isPending}
               onEdit={setEditing} onRestore={row => restore.mutate(row)} onResetMfa={setResetting}
               onRevoke={row => { revoke.reset(); setReason(""); setRevoking(row); }} />
           </section>)}
@@ -102,13 +104,13 @@ export function StaffRolesPanel({ space, toolbar, onAuthRefresh, secondary, canM
       {bulkInviting && policy ? <StaffBulkInviteDialog space={space} policy={policy} onClose={() => setBulkInviting(false)}
         onDone={text => { setBulkInviting(false); done(text); }} /> : null}
       {adding && policy ? <StaffRoleGrantDialog space={space} policy={policy} onClose={() => setAdding(false)}
-        onDone={(result, who) => { setAdding(false); done(result.kind === "invited" ? deliveryText(result.delivery_status) : `Staff roles granted to ${who}.`); }} /> : null}
+        onDone={(result, who) => { setAdding(false); done(result.kind === "invited" ? deliveryText(result.delivery_status) : t`Staff roles granted to ${who}.`); }} /> : null}
       {editing && policy ? <StaffRoleEditor key={editing.id} space={space} policy={policy} row={editing} onClose={() => setEditing(undefined)}
-        onSaved={row => { setEditing(undefined); done(`Roles updated for ${row.display_name || row.username}.`); }} /> : null}
+        onSaved={row => { const name = row.display_name || row.username; setEditing(undefined); done(t`Roles updated for ${name}.`); }} /> : null}
       {revoking ? <StaffRevokeDialog row={revoking} reason={reason} onReason={setReason} pending={revoke.isPending}
         error={revoke.error ? staffRoleErrorText(revoke.error) : undefined} onClose={() => { setRevoking(undefined); revoke.reset(); }} onConfirm={() => revoke.mutate(revoking)} /> : null}
       {resetting ? <StaffMfaResetDialog key={resetting.id} space={space} row={resetting} onClose={() => setResetting(undefined)}
         onDone={() => { const name = resetting.display_name || resetting.username; setResetting(undefined);
-          done(`${name}'s authenticator was reset. They set up two-step sign-in again at their next sign-in.`); }} /> : null}
+          done(t`${name}'s authenticator was reset. They set up two-step sign-in again at their next sign-in.`); }} /> : null}
     </>} />;
 }

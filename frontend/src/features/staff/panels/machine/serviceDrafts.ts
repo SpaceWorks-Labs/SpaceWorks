@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { useCallback, useState } from "react";
 
 export type ServiceActionName =
@@ -9,6 +10,12 @@ export type ServiceActionName =
   | "collect"
   | "reprint"
   | "cancel";
+
+/** Translated name of a job step, for the step's dialog title and heading (DEEP-UX-4: was the raw key). */
+export function serviceActionLabel(action: ServiceActionName): string {
+  return ({ accept: t`Accept job`, reject: t`Reject job`, start: t`Start job`, complete: t`Complete job`, fail: t`Mark job failed`,
+    collect: t`Hand over job`, reprint: t`Reprint job`, cancel: t`Cancel job` })[action];
+}
 
 export type ServiceDraft = {
   action: { id: number; name: ServiceActionName } | null;

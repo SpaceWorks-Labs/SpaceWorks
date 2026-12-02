@@ -22,8 +22,31 @@ describe("work orders", () => {
     staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
       if (path.includes("operator-candidates")) return [{ user_id: 20, username: "sam", display_name: "Sam Lee" }];
       if (init?.method === "POST") return { ...order, id: 12 };
-      return [order];
+      return { count: 1, next: null, previous: null, results: [order] };
     });
+  });
+
+  // UX-PRO-FIX-2 (DEEP-UX-4 follow-up 2): the screen reads one server page (`wo_page`) with the same
+  // machine and status filters, instead of collecting every page and rendering every row.
+  it("reads the requested page with the same machine and status filters", async () => {
+    staffRequest.mockImplementation(async (path: string) => path.includes("page=2")
+      ? { count: 30, next: null, previous: "?page=1", results: [{ ...order, id: 42, title: "Older repair" }],
+        status_counts: { open: 20, in_progress: 10, on_hold: 0, done: 5, cancelled: 1 } }
+      : { count: 30, next: "http://testserver/api/v1/admin/makerspaces/1/work-orders?page=2", previous: null, results: [order] });
+    show(<WorkOrdersScreen makerspaceId={1} machines={[machine as never]} onBack={vi.fn()} />,
+      "/?view=work-orders&wo_machine=4&wo_page=2");
+    expect(await screen.findByText("Older repair")).toBeVisible();
+    expect(screen.queryByText("Replace belt")).toBeNull();
+    expect(staffRequest).toHaveBeenCalledWith(
+      "/admin/makerspaces/1/work-orders?status=open,in_progress,on_hold&machine=4&page=2");
+    expect(screen.getByRole("tab", { name: /Open/ })).toHaveTextContent("30");
+    expect(screen.getByRole("tab", { name: /Closed/ })).toHaveTextContent("6");
+  });
+
+  it("searches on the server and opens one order by id", async () => {
+    show(<WorkOrdersScreen makerspaceId={1} machines={[]} onBack={vi.fn()} />, "/?view=work-orders&wo_q=belt");
+    expect(await screen.findByText("Replace belt")).toBeVisible();
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/1/work-orders?status=open,in_progress,on_hold&q=belt"));
   });
 
   it("lists open work orders and creates one for a chosen machine", async () => {
@@ -44,6 +67,7 @@ describe("work orders", () => {
   it("closes an in-progress order with a resolution, cost and parts note, and assigns staff", async () => {
     show(<WorkOrdersScreen makerspaceId={1} machines={[]} onBack={vi.fn()} />, "/?view=work-orders&work_order=11");
     expect(await screen.findByRole("heading", { name: "Replace belt" })).toBeVisible();
+    expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/1/work-orders?id=11");
     fireEvent.change(await screen.findByLabelText("Assigned to"), { target: { value: "20" } });
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/work-orders/11/assign", { method: "POST", body: JSON.stringify({ assignee_id: 20 }) }));
     fireEvent.click(screen.getAllByRole("button", { name: "Close work order" })[0]);

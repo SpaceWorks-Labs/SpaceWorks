@@ -8,7 +8,7 @@ import { staffRequest } from "../../../../lib/api";
 import { ChargeSettle } from "../../areaPayments/ChargeSettle";
 import { JobActionFields } from "./JobActionFields";
 import { initialJobValues, jobActionBody, type JobFormValues } from "./jobActionBody";
-import { ACTION_ERROR_HELP } from "./jobLabels";
+import { actionErrorHelp } from "./jobLabels";
 import { errorCode, type StaffJob } from "./machineJobsApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
 
@@ -34,7 +34,7 @@ export function HandoverCollectDialog({ job, makerspaceId, onDone, onClose }: {
         machines={[]} pools={[]} unitLabel="" hasPool={false} showOverride={false} />
       {collect.error ? <p role="alert" className="text-sm text-danger">{code === "pickup_code"
         ? t`That pickup code does not match this job. Check it with the member and try again.`
-        : (code && ACTION_ERROR_HELP[code]) ?? collect.error.message}</p> : null}
+        : (code && actionErrorHelp()[code]) ?? collect.error.message}</p> : null}
       {code === "payment_due" ? <ChargeSettle makerspaceId={makerspaceId} charge={job.payment}
         invalidateKeys={[["machine-service-handover", makerspaceId]]} /> : null}
       <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">

@@ -37,6 +37,8 @@ export function ScannerUnknownCode({ makerspace, value, canCreate, onLinked, onC
   const [search, setSearch] = useState("");
   const [productId, setProductId] = useState("");
   const [unitId, setUnitId] = useState("");
+  const [unitSearch, setUnitSearch] = useState("");
+  const unitQuery = useDebouncedValue(unitSearch.trim());
   const [newTag, setNewTag] = useState("");
   const [confirming, setConfirming] = useState(false);
   const query = useDebouncedValue(search.trim());
@@ -47,7 +49,9 @@ export function ScannerUnknownCode({ makerspace, value, canCreate, onLinked, onC
   );
   const product = rows(products.data).find((row) => String(row.id) === productId);
   const individual = product?.tracking_mode === "individual";
-  const units = useStaffGet<ListResponse<Unit>>(["inventory-assets", Number(productId)], `/admin/inventory/${productId}/assets?page_size=1000`, mode === "link" && individual);
+  // UX-PRO-FIX-2 R3: units are searched on the server (`q`), like items above, not loaded 1000 at a time.
+  const units = useStaffGet<ListResponse<Unit>>(["inventory-assets", Number(productId), "search", unitQuery],
+    `/admin/inventory/${productId}/assets?page_size=20${unitQuery ? `&q=${encodeURIComponent(unitQuery)}` : ""}`, mode === "link" && individual);
   const link = useMutation({
     mutationFn: (body: LinkBody) => staffRequest<Rebound>("/admin/qr/external", {
       method: "POST", body: JSON.stringify({ makerspace_id: makerspace.id, value, ...body }),
@@ -94,10 +98,12 @@ export function ScannerUnknownCode({ makerspace, value, canCreate, onLinked, onC
       <label className="grid gap-1"><span className="eyebrow">{t`Find item`}</span>
         <SearchField className="desk-input" value={search} onChange={(event) => { setSearch(event.target.value); setConfirming(false); }} /></label>
       <label className="grid gap-1"><span className="eyebrow">{t`Item`}</span>
-        <select className="desk-input" value={productId} disabled={products.isLoading} onChange={(event) => { setProductId(event.target.value); setUnitId(""); setConfirming(false); }}>
+        <select className="desk-input" value={productId} disabled={products.isLoading} onChange={(event) => { setProductId(event.target.value); setUnitId(""); setUnitSearch(""); setConfirming(false); }}>
           <option value="">{products.isLoading ? t`Loading…` : t`Choose an item`}</option>
           {rows(products.data).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
         </select></label>
+      {individual ? <label className="grid gap-1"><span className="eyebrow">{t`Find unit`}</span>
+        <SearchField className="desk-input" value={unitSearch} placeholder={t`Asset tag or serial number`} onChange={(event) => { setUnitSearch(event.target.value); setUnitId(""); setConfirming(false); }} /></label> : null}
       {individual ? <label className="grid gap-1"><span className="eyebrow">{t`Unit`}</span>
         <select className="desk-input" value={unitId} disabled={units.isLoading} onChange={(event) => { setUnitId(event.target.value); setConfirming(false); }}>
           <option value="">{t`Choose a unit`}</option>

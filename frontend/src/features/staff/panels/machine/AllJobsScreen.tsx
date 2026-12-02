@@ -52,21 +52,24 @@ export function AllJobsScreen({ makerspaceId, machines, onBack }: { makerspaceId
   const members = new Map(rows.map(job => [String(job.requester?.id ?? ""), job.requester_name || job.requester?.display || ""]));
   members.delete("");
   const term = filters.q.trim().toLowerCase();
-  const visible = rows.filter(job => matchesServiceStatus(filters.status, job.status)
-    && (!filters.machine || (filters.machine === NOT_ASSIGNED ? !machineOf(job) : String(machineOf(job)?.id ?? "") === filters.machine))
+  // Machine, member and search narrow first; the status tabs then count what each queue holds.
+  const narrowed = rows.filter(job => (!filters.machine || (filters.machine === NOT_ASSIGNED ? !machineOf(job) : String(machineOf(job)?.id ?? "") === filters.machine))
     && (!filters.member || String(job.requester?.id ?? "") === filters.member)
-    && (!term || job.title.toLowerCase().includes(term)));
+    && (!term || job.title.toLowerCase().includes(term) || String(job.id) === term.replace(/^#/, "")
+      || (job.requester_name || job.requester?.display || "").toLowerCase().includes(term)));
+  const visible = narrowed.filter(job => matchesServiceStatus(filters.status, job.status));
+  const tabs = serviceStatusFilters().map(item => ({ key: item.key, label: item.label,
+    count: jobs.data ? narrowed.filter(job => matchesServiceStatus(item.key, job.status)).length : undefined }));
   const groups = groupJobs(visible, machines);
-  const active = [filters.machine, filters.member, filters.q].filter(Boolean).length + (filters.status !== "active" ? 1 : 0);
+  const active = [filters.machine, filters.member, filters.q].filter(Boolean).length;
   const open = (id: number) => setParams(current => { const next = new URLSearchParams(current); next.set("job", String(id)); return next; });
   return <ListLayout header={{ title: t`All jobs`, subtitle: t`Jobs on every machine type you look after, grouped by type and machine.`,
     secondary: { label: t`All machines`, onClick: onBack } }}
-    filters={{ search: { label: t`Search jobs`, value: filters.q, onChange: value => list.setFilter("q", value) },
-      activeCount: active, onClear: () => list.update({ ...NO_FILTERS }),
+    tabs={tabs} activeTab={filters.status} onTabChange={key => list.setFilter("status", key)}
+    filters={{ search: { label: t`Search jobs`, placeholder: t`Title, member or job number`, value: filters.q, onChange: value => list.setFilter("q", value) },
+      activeCount: active, onClear: () => list.update({ ...NO_FILTERS, status: filters.status }),
       views: <SavedViewsMenu makerspaceId={makerspaceId} entity="machine_jobs" state={list.values} onRestore={list.restore} />,
       controls: <div className="grid gap-3">
-        <label className="eyebrow grid gap-1">{t`Status`}<select className="desk-input" value={filters.status} onChange={event => list.setFilter("status", event.target.value)}>
-          {serviceStatusFilters().map(item => <option key={item.key} value={item.key}>{item.label}</option>)}</select></label>
         <label className="eyebrow grid gap-1">{t`Machine`}<select className="desk-input" value={filters.machine} onChange={event => list.setFilter("machine", event.target.value)}>
           <option value="">{t`All machines`}</option><option value={NOT_ASSIGNED}>{t`No machine yet`}</option>
           {machines.map(row => <option key={row.id} value={row.id}>{`${row.name} (${row.machine_type.name})`}</option>)}</select></label>
@@ -74,9 +77,10 @@ export function AllJobsScreen({ makerspaceId, machines, onBack }: { makerspaceId
           <option value="">{t`All members`}</option>
           {[...members.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
       </div> }}
-    filtered={active > 0} state={opsQueryState(jobs, "jobs")} isEmpty={!visible.length}
+    filtered={active > 0 || (filters.status !== "all" && rows.length > 0)} state={opsQueryState(jobs, "jobs")} isEmpty={!visible.length}
     empty={{ message: t`No jobs yet. New requests land here.` }}
-    filteredEmpty={{ message: t`No jobs match these filters.`, action: { label: t`Clear filters`, onClick: () => list.update({ ...NO_FILTERS }) } }}
+    filteredEmpty={active > 0 ? { message: t`No jobs match these filters.`, action: { label: t`Clear filters`, onClick: () => list.update({ ...NO_FILTERS, status: filters.status }) } }
+      : { message: t`No jobs in this queue right now.`, action: filters.status !== "all" ? { label: t`Show all jobs`, onClick: () => list.setFilter("status", "all") } : undefined }}
     body={{ kind: "rows", rows: groups.map(group => <details key={group.key} open className="rounded-xl border border-line bg-panel p-3">
       <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3">
         <span className="title-section">{group.label}</span><span className="text-sm text-muted tabular-nums">{t`Jobs: ${group.count}`}</span></summary>

@@ -20,6 +20,12 @@ export type MemberCard = {
   /** Already formatted: a date, "No end date", "Expired", or empty for a revoked card. */
   valid_until: string;
   photo_request_open: boolean;
+  /** JOIN-D: with `cards.photo_approval` on, a member-supplied photo waits as `pending` and is never printed. */
+  photo_review_state?: "none" | "pending" | "approved" | "rejected";
+  /** The reviewer's note, shown to the holder on a rejected photo. */
+  photo_review_note?: string;
+  /** A photo change after a print: the QR is unchanged, the face just needs printing again. */
+  photo_reprint_needed?: boolean;
   last_emailed_at: string | null;
   revoked_at: string | null;
   revoked_reason: string;

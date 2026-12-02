@@ -17,6 +17,7 @@ export function DevicesPanel({ makerspaceId }: { makerspaceId: number }) {
   const [creating, setCreating] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [grant, setGrant] = useState<EnrollmentGrant | null>(null);
+  const [createPending, setCreatePending] = useState(false);
   const devices = useQuery({
     queryKey: deviceQueryKeys.list(makerspaceId, page),
     queryFn: () => devicesApi.list(makerspaceId, page),
@@ -47,8 +48,8 @@ export function DevicesPanel({ makerspaceId }: { makerspaceId: number }) {
     {selectedId ? <DetailLayout presentation="drawer" open onClose={() => setSelectedId(null)} title={detail.data?.name ?? t`Device details`}
       state={opsQueryState(detail, "device details")} main={detail.data ? <DeviceIdentitySection key={`${detail.data.id}:${detail.data.name}:${detail.data.offline_threshold_seconds}`} device={detail.data} onGrant={setGrant} /> : null} /> : null}
     {creating ? <FlowLayout presentation="dialog" open title={t`Add device`} steps={[]} current="create" state={{ status: "ready" }}
-      onCancel={() => setCreating(false)} work={<DeviceCreateForm makerspaceId={makerspaceId} onGrant={value => { setCreating(false); setGrant(value); }} />}
-      footer={{ next: { label: t`Create device`, onClick: () => document.querySelector<HTMLFormElement>("#device-create-form")?.requestSubmit() } }} /> : null}
+      onCancel={() => setCreating(false)} pending={createPending} work={<DeviceCreateForm makerspaceId={makerspaceId} onPendingChange={setCreatePending} onGrant={value => { setCreating(false); setGrant(value); }} />}
+      footer={{ next: { label: t`Create device`, pending: createPending, pendingLabel: t`Creating…`, onClick: () => document.querySelector<HTMLFormElement>("#device-create-form")?.requestSubmit() } }} /> : null}
     {grant ? <DeviceEnrollmentModal key={grant.enrollment_id} grant={grant} onClose={() => setGrant(null)} /> : null}
       </>} />
 ;

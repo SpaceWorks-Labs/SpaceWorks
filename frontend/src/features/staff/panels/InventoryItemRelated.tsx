@@ -20,7 +20,7 @@ export function InventoryItemRelated({ product, makerspaceId }: { product: Admin
   const out = product.issued_quantity;
   const candidates: RelatedCandidate[] = [
     { key: "ledger", label: t`Who has it now`, helper: t`Current holders in the ledger`, count: out, href: link("ledger", { q: product.name }) },
-    { key: "requests", label: t`Requests`, helper: t`Loan requests that include this item`, href: link("requests", { search: product.name }) },
+    { key: "requests", label: t`Requests`, helper: t`Loan requests that include this item`, href: link("requests", { queue: "all", item: product.id, itemName: product.name }) },
     { key: "needsfix", label: t`Repair shelf`, helper: t`Damaged units and repairs`, count: product.damaged_quantity, href: link("needsfix") },
     { key: "tobuy", label: t`To-Buy`, helper: t`Restock and replacement orders`, href: link("tobuy") },
     ...(!incidents.hidden ? [{ key: "incidents", label: t`Incidents`, helper: t`Reported against this item`, count: incidents.count, href: link("incidents", { product: product.id }) }] : []),

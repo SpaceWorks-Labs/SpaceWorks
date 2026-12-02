@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useEffect, useId, useState } from "react";
 
-import { FILE_GROUPS } from "./jobLabels";
+import { fileGroups } from "./jobLabels";
 import { errorCode, useJobSettings, useSaveJobSettings, type JobSettings } from "./machineJobsApi";
 import { useStaffChargesOn } from "../../useStaffChargesOn";
 import { LogoLoader } from "../../../../components/LogoLoader";
@@ -41,27 +41,27 @@ export function JobSettingsEditor({ makerspaceId, machineTypeId, visible = true 
         <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={draft.accepts_job_requests}
           onChange={event => set({ accepts_job_requests: event.target.checked })} />{t`Members can send job requests for this type`}</label>
         {!chargesOn ? <p className="text-sm text-muted sm:col-span-2">{t`Machine charges are off in this space, so jobs are free: no quote, no payment and no failure charge. The stored money settings come back when charges are turned on.`}</p> : null}
-        {chargesOn ? <>{field("Quotes", <select className="desk-input" value={draft.quote_mode} onChange={event => set({ quote_mode: event.target.value as JobSettings["quote_mode"] })}>
+        {chargesOn ? <>{field(t`Quotes`, <select className="desk-input" value={draft.quote_mode} onChange={event => set({ quote_mode: event.target.value as JobSettings["quote_mode"] })}>
           <option value="auto">{t`When the job has a price`}</option><option value="always">{t`Always`}</option><option value="above">{t`Above an amount`}</option><option value="off">{t`Never`}</option>
-        </select>, "A quote is a price the member approves before the job joins the queue.")}
-        {draft.quote_mode === "above" ? field("Quote above this amount", <input className="desk-input" inputMode="decimal" value={draft.quote_above_amount ?? ""}
+        </select>, t`A quote is a price the member approves before the job joins the queue.`)}
+        {draft.quote_mode === "above" ? field(t`Quote above this amount`, <input className="desk-input" inputMode="decimal" value={draft.quote_above_amount ?? ""}
           onChange={event => set({ quote_above_amount: event.target.value || null })} />) : null}
-        {field("When members pay", <select className="desk-input" value={draft.payment_timing} onChange={event => set({ payment_timing: event.target.value as JobSettings["payment_timing"] })}>
+        {field(t`When members pay`, <select className="desk-input" value={draft.payment_timing} onChange={event => set({ payment_timing: event.target.value as JobSettings["payment_timing"] })}>
           <option value="completion">{t`When the job is done`}</option><option value="prepay">{t`Before the job joins the queue`}</option></select>)}
-        {field("If a job fails through the member’s fault", <select className="desk-input" value={draft.member_fault_charge}
+        {field(t`If a job fails through the member’s fault`, <select className="desk-input" value={draft.member_fault_charge}
           onChange={event => set({ member_fault_charge: event.target.value as JobSettings["member_fault_charge"] })}>
           <option value="none">{t`Charge nothing`}</option><option value="material_only">{t`Charge the material used`}</option><option value="full">{t`Charge the full job`}</option>
-        </select>, "A failure the space or machine caused is always free and goes back to the front of the queue.")}</> : null}
-        {field("Open jobs per member", <input className="desk-input" type="number" min={1} value={draft.max_open_jobs ?? ""}
-          onChange={event => set({ max_open_jobs: numberOrNull(event.target.value) })} />, "Blank for no limit.")}
-        {field("Longest job (minutes)", <input className="desk-input" type="number" min={1} value={draft.max_job_minutes ?? ""}
-          onChange={event => set({ max_job_minutes: numberOrNull(event.target.value) })} />, "Longer jobs need a staff override. Blank for no limit.")}
-        {field("Runs without staff present", <select className="desk-input" value={draft.runs_unattended === null ? "" : draft.runs_unattended ? "yes" : "no"}
+        </select>, t`A failure the space or machine caused is always free and goes back to the front of the queue.`)}</> : null}
+        {field(t`Open jobs per member`, <input className="desk-input" type="number" min={1} value={draft.max_open_jobs ?? ""}
+          onChange={event => set({ max_open_jobs: numberOrNull(event.target.value) })} />, t`Blank for no limit.`)}
+        {field(t`Longest job (minutes)`, <input className="desk-input" type="number" min={1} value={draft.max_job_minutes ?? ""}
+          onChange={event => set({ max_job_minutes: numberOrNull(event.target.value) })} />, t`Longer jobs need a staff override. Blank for no limit.`)}
+        {field(t`Runs without staff present`, <select className="desk-input" value={draft.runs_unattended === null ? "" : draft.runs_unattended ? "yes" : "no"}
           onChange={event => set({ runs_unattended: event.target.value === "" ? null : event.target.value === "yes" })}>
           <option value="">{t`Default for this type`}</option><option value="yes">{t`Yes`}</option><option value="no">{t`No`}</option></select>)}
         <fieldset className="grid gap-1 sm:col-span-2"><legend className="text-sm">{t`Accepted files`}</legend>
           <p className="text-xs text-muted">{t`None ticked uses this type’s usual formats.`}</p>
-          <div className="grid gap-1 sm:grid-cols-2">{FILE_GROUPS.map(([value, label]) => <label key={value} className="flex min-h-11 items-center gap-2 text-sm">
+          <div className="grid gap-1 sm:grid-cols-2">{fileGroups().map(([value, label]) => <label key={value} className="flex min-h-11 items-center gap-2 text-sm">
             <input type="checkbox" checked={draft.file_groups.includes(value)} onChange={event => set({ file_groups: event.target.checked
               ? [...draft.file_groups, value] : draft.file_groups.filter(group => group !== value) })} />{label}</label>)}</div>
         </fieldset>

@@ -12,6 +12,7 @@ import { StaffPhotoDialog } from "../../../cards/StaffPhotoDialog";
 import { useReissueCard, useRevokeCard } from "./api";
 import { useDownloadCard, useEmailCard, useRequestPhoto } from "./apiCards";
 import { PhotoRequestDialog, ReissueCardDialog, RevokeCardDialog } from "./CardDialogs";
+import { PhotoReviewDialog } from "./PhotoReviewDialog";
 import type { MemberCard, ReissueReason } from "./types";
 
 const message = (error: unknown) => (error instanceof Error ? error.message : undefined);
@@ -24,6 +25,7 @@ export function useCardRowActions(makerspaceId: number, emailAvailable: boolean,
   const [photoTarget, setPhotoTarget] = useState<MemberCard | null>(null);
   const [photoReason, setPhotoReason] = useState("");
   const [uploadTarget, setUploadTarget] = useState<MemberCard | null>(null);
+  const [reviewTarget, setReviewTarget] = useState<MemberCard | null>(null);
   const [printing, setPrinting] = useState<DeskPrintTarget | null>(null);
   const queue = useDeskPrintQueue();
   const client = useQueryClient();
@@ -42,6 +44,7 @@ export function useCardRowActions(makerspaceId: number, emailAvailable: boolean,
       onSuccess: () => toast(t`Card emailed to ${card.printed_name}.`, { tone: "success" }),
       onError: (error) => toast(message(error) ?? t`The card couldn't be emailed.`, { tone: "error" }),
     }) }] : []),
+    ...(card.photo_review_state === "pending" ? [{ label: t`Review photo`, onClick: () => setReviewTarget(card) }] : []),
     { label: t`Take or upload photo`, confirms: true, onClick: () => setUploadTarget(card) },
     { label: t`Request new photo`, confirms: true, onClick: () => { setPhotoReason(""); setPhotoTarget(card); } },
   ];
@@ -62,6 +65,11 @@ export function useCardRowActions(makerspaceId: number, emailAvailable: boolean,
       onReasonChange={setPhotoReason} onClose={() => setPhotoTarget(null)}
       onSubmit={() => photoTarget && photo.mutate({ card: photoTarget, reason: photoReason.trim() },
         { onSuccess: () => { setPhotoTarget(null); toast(t`Photo update requested.`, { tone: "success" }); } })} />
+    <PhotoReviewDialog makerspaceId={makerspaceId} card={reviewTarget} onClose={() => setReviewTarget(null)}
+      onDecided={(decision) => {
+        toast(decision === "approve" ? t`Photo approved.` : t`Photo rejected.`, { tone: "success" });
+        setReviewTarget(null);
+      }} />
     <StaffPhotoDialog holderName={uploadTarget?.printed_name ?? null} photoPath={`/admin/member-cards/${uploadTarget?.id}/photo`}
       onClose={() => setUploadTarget(null)} onSaved={() => {
         toast(t`Photo saved for ${String(uploadTarget?.printed_name)}.`, { tone: "success" });

@@ -28,7 +28,8 @@ describe("service console on small screens", () => {
   it("keeps the job action's confirm row pinned and opens the number pad for quantities", async () => {
     renderConsole({ ...blankServiceDraft(), action: { id: 4, name: "accept" } });
     const dialog = await screen.findByRole("dialog");
-    const confirm = within(dialog).getByRole("button", { name: "Confirm" });
+    // The action button names the action (UX-B 1.0.0) instead of a generic "Confirm".
+    const confirm = within(dialog).getByRole("button", { name: "Accept job" });
     expect(confirm.parentElement).toHaveClass("sticky", "bottom-0", "flex-wrap");
     expect(within(dialog).getByLabelText("Estimated minutes")).toHaveAttribute("inputmode", "decimal");
     // A modal is ~32rem wide: fields pair up from `sm`, never three or four abreast.
@@ -41,5 +42,13 @@ describe("service console on small screens", () => {
     const form = within(dialog).getByLabelText("Manual usage machine").parentElement!;
     expect(form).toHaveClass("sm:grid-cols-2");
     expect(form).not.toHaveClass("md:grid-cols-4");
+  });
+});
+
+describe("service console refusals (UX-B 1.0.0)", () => {
+  it("names a destructive action on a danger button instead of a green Confirm", async () => {
+    renderConsole({ ...blankServiceDraft(), action: { id: 4, name: "reject" } });
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "Reject job" })).toHaveClass("desk-button-danger");
   });
 });

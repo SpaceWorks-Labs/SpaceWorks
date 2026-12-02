@@ -1,34 +1,22 @@
 import { t } from "@lingui/core/macro";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import QrScanner from "../../../components/ui/QrScanner";
 import { Field, StatusPill } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { ContainerSearchPicker } from "./SearchPickers";
 
 export function BoxCodeField({ value, onChange, makerspaceId, pending }: { value: string; onChange: (code: string) => void; makerspaceId: number; pending: boolean }) {
-  const [containers, setContainers] = useState<ContainerOption[]>([]);
+  // UX-PRO-FIX-2 R3: the "available container" choice is a server search of active containers.
+  const [pickedId, setPickedId] = useState("");
   const [scanned, setScanned] = useState<{ code: string; label: string } | null>(null);
   const [scanOpen, setScanOpen] = useState(false);
   const [scanError, setScanError] = useState("");
   const [manualOpen, setManualOpen] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    staffRequest<{ results: ContainerOption[] }>(`/admin/makerspace/${makerspaceId}/containers?page_size=1000`)
-      .then((res) => {
-        if (!cancelled) setContainers((res.results ?? []).filter((c) => c.is_active !== false && c.code));
-      })
-      .catch(() => {
-        if (!cancelled) setContainers([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [makerspaceId]);
-
-  const displayLabel = containers.find((container) => container.code === value)?.label ?? (scanned && scanned.code === value ? scanned.label : "");
+  const displayLabel = scanned && scanned.code === value ? scanned.label : "";
 
   const handleScan = async (payload: string) => {
     setScanOpen(false);
@@ -63,14 +51,11 @@ export function BoxCodeField({ value, onChange, makerspaceId, pending }: { value
         </div>
         <button className="desk-button shrink-0" type="button" disabled={pending} onClick={() => setScanOpen(true)}>{t`Scan`}</button>
       </div>
-      {containers.length ? (
-        <Field label={t`Available container`}>
-          <select className="desk-input" value="" disabled={pending} onChange={(event) => event.target.value && onChange(event.target.value)}>
-            <option value="">{t`Choose an available container…`}</option>
-            {containers.map((container) => <option key={container.id} value={container.code ?? ""}>{container.label}</option>)}
-          </select>
-        </Field>
-      ) : null}
+      <ContainerSearchPicker makerspaceId={makerspaceId} label={t`Available container`} activeOnly disabled={pending} exclude={(container) => !container.code}
+        value={scanned && scanned.code === value ? pickedId : ""} onChange={(id, container) => {
+          setPickedId(id);
+          if (container?.code) { onChange(container.code); setScanned({ code: container.code, label: container.label }); }
+        }} />
       <button className="desk-button-ghost justify-self-start" type="button" disabled={pending} onClick={() => setManualOpen((open) => !open)}>
         {manualOpen ? t`Hide manual code entry` : t`Enter code manually`}
       </button>
@@ -103,4 +88,3 @@ export function submitForm(event: React.FormEvent<HTMLFormElement>, submit: () =
   submit();
 }
 
-type ContainerOption = { id: number; code?: string | null; label: string; is_active?: boolean };

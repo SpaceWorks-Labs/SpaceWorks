@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { ListRow, OverflowMenu } from "../../../../components/ui";
+import { ConfirmDialog, ListRow, OverflowMenu } from "../../../../components/ui";
 import { MachineTabContent } from "./MachineTabContent";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,6 +12,7 @@ import {
   getOperatorCandidates,
   machineKeys,
   type MachineAccessLevel,
+  type MachineOperator,
 } from "../../machinesApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
 
@@ -19,6 +20,7 @@ export function OperatorsTab({ machineId, canDelegate }: { machineId: number; ca
   const queryClient = useQueryClient();
   const [userId, setUserId] = useState("");
   const [accessLevel, setAccessLevel] = useState<MachineAccessLevel>("operate");
+  const [removing, setRemoving] = useState<MachineOperator | null>(null);
   const operators = useQuery({
     queryKey: machineKeys.operators(machineId),
     queryFn: () => getMachineOperators(machineId),
@@ -43,8 +45,12 @@ export function OperatorsTab({ machineId, canDelegate }: { machineId: number; ca
   });
   const remove = useMutation({
     mutationFn: (userPk: number) => deleteMachineOperator(machineId, userPk),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: machineKeys.operators(machineId) }),
+    onSuccess: async () => {
+      setRemoving(null);
+      await queryClient.invalidateQueries({ queryKey: machineKeys.operators(machineId) });
+    },
   });
+  const levelLabel = (level: string) => ({ operate: t`Operate`, manage: t`Manage`, full: t`Full` } as Record<string, string>)[level] ?? level;
 
   return (
     <section>
@@ -53,7 +59,7 @@ export function OperatorsTab({ machineId, canDelegate }: { machineId: number; ca
       <div className="grid gap-2">
         {items.map((operator) => (
           <ListRow key={operator.id} title={operator.username} identity={{ kind: "avatar", name: operator.username, seed: String(operator.user) }}
-            meta={operator.access_level} right={canDelegate ? <OverflowMenu actions={[{ label: t`Remove`, tone: "danger", disabled: remove.isPending, disabledReason: t`Wait for the current change to finish.`, onClick: () => remove.mutate(operator.user) }]} /> : undefined} />
+            meta={levelLabel(operator.access_level)} right={canDelegate ? <OverflowMenu actions={[{ label: t`Remove`, tone: "danger", confirms: true, disabled: remove.isPending, disabledReason: t`Wait for the current change to finish.`, onClick: () => setRemoving(operator) }]} /> : undefined} />
         ))}
       </div>
       </MachineTabContent>
@@ -84,7 +90,11 @@ export function OperatorsTab({ machineId, canDelegate }: { machineId: number; ca
       ) : null}
       {candidates.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{candidates.error.message}</p> : null}
       {add.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{add.error.message}</p> : null}
-      {remove.error instanceof Error ? <p role="alert" className="mt-2 text-sm text-danger">{remove.error.message}</p> : null}
+      <ConfirmDialog open={removing !== null} tone="danger" title={t`Remove ${removing?.username ?? ""}?`}
+        message={t`${removing?.username ?? ""} loses ${levelLabel(removing?.access_level ?? "")} access to this machine now. You can add them again later.`}
+        confirmLabel={remove.isPending ? t`Removing…` : t`Remove`} pending={remove.isPending} error={remove.error}
+        onCancel={() => { setRemoving(null); remove.reset(); }}
+        onConfirm={() => { if (removing) remove.mutate(removing.user); }} />
     </section>
   );
 }

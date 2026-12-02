@@ -1,7 +1,9 @@
 import { t } from "@lingui/core/macro";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../../../lib/api";
+import { collectPublicPages } from "../../../../../lib/collectPublicPages";
+import type { PaginatedResponse } from "../../../../../types/inventory";
 import { machineKeys } from "../../../machinesApi";
 
 export type WorkOrderStatus = "open" | "in_progress" | "on_hold" | "done" | "cancelled";
@@ -30,7 +32,21 @@ export const workOrderKeys = {
 /** `filter` is the raw query string (`status=open,in_progress&machine=4`); the server scopes rows to the actor. */
 export function useWorkOrders(makerspaceId: number, filter = "", enabled = true) {
   return useQuery({ queryKey: workOrderKeys.list(makerspaceId, filter), enabled,
-    queryFn: () => staffRequest<WorkOrder[]>(`/admin/makerspaces/${makerspaceId}/work-orders${filter ? `?${filter}` : ""}`) });
+    queryFn: () => collectPublicPages(page => {
+      const query = [filter, page > 1 ? `page=${page}` : ""].filter(Boolean).join("&");
+      return staffRequest<PaginatedResponse<WorkOrder>>(
+        `/admin/makerspaces/${makerspaceId}/work-orders${query ? `?${query}` : ""}`);
+    }) });
+}
+
+export type WorkOrderPage = PaginatedResponse<WorkOrder> & { status_counts?: Partial<Record<WorkOrderStatus, number>> };
+
+/** UX-PRO-FIX-2 (DEEP-UX-4 follow-up 2): one server page of the queue, with per-status counts under the
+ * other filters. `id=<n>` in `filter` reads one order for its stable link. */
+export function useWorkOrderPage(makerspaceId: number, filter: string, page: number) {
+  const query = [filter, page > 1 ? `page=${page}` : ""].filter(Boolean).join("&");
+  return useQuery({ queryKey: [...workOrderKeys.list(makerspaceId, filter), "page", page], placeholderData: keepPreviousData,
+    queryFn: () => staffRequest<WorkOrderPage>(`/admin/makerspaces/${makerspaceId}/work-orders${query ? `?${query}` : ""}`) });
 }
 
 function useRefresh() {

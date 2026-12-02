@@ -114,3 +114,37 @@ describe("Devices identity panel", () => {
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(`/admin/devices/${device.id}/revoke`, { method: "POST" }));
   });
 });
+
+describe("Devices create guards (UX-B 1.0.0)", () => {
+  it("a double click creates one device and the footer shows Creating…", async () => {
+    let release: (value: unknown) => void = () => {};
+    staffRequest.mockImplementation((path: string, options?: RequestInit) => {
+      if (path.endsWith("/devices") && options?.method === "POST") return new Promise(resolve => { release = resolve; });
+      if (path.includes("?page=")) return Promise.resolve(listing);
+      return Promise.resolve(device);
+    });
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Add device" }));
+    fireEvent.change(screen.getByLabelText("Device name"), { target: { value: "Twin" } });
+    const create = screen.getByRole("button", { name: "Create device" });
+    fireEvent.click(create);
+    fireEvent.click(create);
+    expect(await screen.findByRole("button", { name: "Creating…" })).toBeDisabled();
+    expect(staffRequest.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
+    release({ device, enrollment });
+    expect(await screen.findByLabelText("Enrollment token")).toHaveValue(enrollment.token);
+  });
+  it("shows the server's refusal instead of a generic retry line", async () => {
+    const { apiError } = await import("../../../lib/api/errors");
+    staffRequest.mockImplementation((path: string, options?: RequestInit) => {
+      if (path.endsWith("/devices") && options?.method === "POST") return Promise.reject(apiError(409, { detail: "This space has reached its device limit." }));
+      if (path.includes("?page=")) return Promise.resolve(listing);
+      return Promise.resolve(device);
+    });
+    mount();
+    fireEvent.click(screen.getByRole("button", { name: "Add device" }));
+    fireEvent.change(screen.getByLabelText("Device name"), { target: { value: "One too many" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create device" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This space has reached its device limit.");
+  });
+});

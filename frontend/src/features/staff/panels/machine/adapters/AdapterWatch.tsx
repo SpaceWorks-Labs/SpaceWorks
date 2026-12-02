@@ -8,6 +8,7 @@ import { AudioLive, AudioOptions } from "./AudioControls";
 import { adaptersApi, RECORDING_DAYS, type AdapterSummary, type AdapterSwitches, type Watch, type WatchAudio } from "./adaptersApi";
 import { useTargetLabel } from "./bindingTargets";
 import { WatchViewer, type WatchTransport } from "./WatchViewer";
+import { watchAnnouncement, watchClock } from "./watchAnnouncement";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 
 const isCamera = (caps: string[]) => caps.includes("media.snapshot") || caps.includes("media.stream");
@@ -34,15 +35,18 @@ export function AdapterWatch({ makerspaceId, adapter, recordingEnabled, switches
   const camera = cameras.find(row => row.id === (bindingId || cameras[0]?.id));
   const open = Boolean(watch && !watch.ended_at && remaining > 0);
   const error = start.error ?? still.error ?? stop.error;
+  const clock = watchClock(remaining);
   const transport: WatchTransport | null = watch ? { poll: after => adaptersApi.poll(watch.id, after), signal: body => adaptersApi.signal(watch.id, body), frame: () => adaptersApi.frame(watch.id) } : null;
   return <div className="grid gap-4">
     <Callout size="inline" tone="warn" lead={t`Only while watching.`}
       body={t`The camera sends nothing until you start a watch. A watch lasts five minutes, and starting one is recorded in the audit log with your name.`} />
     {cameras.length > 1 ? <Field label={t`Camera`}><select className="desk-input" value={bindingId} disabled={open} onChange={event => setBindingId(event.target.value)}>
       {cameras.map(row => <option key={row.id} value={row.id}>{label(row.target_type, row.machine_id, row.target_id, row.external_ref)}</option>)}</select></Field> : null}
-    {open && transport ? <div className="grid gap-3 rounded-2xl border border-line bg-panel p-4" aria-live="polite">
+    {/* No live region around the panel: the countdown ticks every second. This line speaks at start, one minute left and close. */}
+    <p role="status" className="sr-only">{watchAnnouncement(Boolean(watch && !watch.ended_at), remaining)}</p>
+    {open && transport ? <div className="grid gap-3 rounded-2xl border border-line bg-panel p-4">
       <p className="title-section">{t`Watching`}</p>
-      <p className="text-sm text-muted">{t`Closes in ${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`}{watch?.record ? ` · ${t`Recording`}` : ""}</p>
+      <p className="text-sm text-muted">{t`Closes in ${clock}`}{watch?.record ? ` · ${t`Recording`}` : ""}</p>
       <WatchViewer transport={transport} label={t`Camera view`} audio={watch?.talk ? "talk" : watch?.audio ? "listen" : "off"} muted={muted} mic={mic} />
       {watch?.audio ? <AudioLive watchId={watch.id} talk={Boolean(watch.talk)} muted={muted} onMute={setMuted} mic={mic} /> : null}
       {watch?.record ? <Callout size="inline" tone="danger" lead={t`This watch is being recorded.`} body={t`The recording is private to staff and deleted ${RECORDING_DAYS} days after the watch. Starting it is in the audit log.`} /> : null}

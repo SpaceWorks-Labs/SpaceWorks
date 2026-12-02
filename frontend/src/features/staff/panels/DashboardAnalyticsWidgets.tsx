@@ -51,8 +51,10 @@ function AnalyticsWidget({ widget, reportsHref, makerspaceId, analyticsBase }: {
  * desk that holds record_payment (0 otherwise). Hand-typed until the OpenAPI client is regenerated. */
 type HandoverQueues = NonNullable<DashboardAnalytics["queue_tiles"]> & { due_today?: number; overdue?: number; to_record?: number };
 
-export function HandoverQueueHome({ queues, slug, singleTenantLocked = false, guestOnly = false }: {
+export function HandoverQueueHome({ queues, slug, singleTenantLocked = false, guestOnly = false, allowedTabs }: {
   queues?: HandoverQueues; slug: string; singleTenantLocked?: boolean; guestOnly?: boolean;
+  /** UX-B: a tile whose tab this desk cannot open (or whose module is off) is not offered. */
+  allowedTabs?: readonly string[];
 }) {
   const returns = "queue=active&ordering=return_due_at";
   const split = queues?.overdue !== undefined || queues?.due_today !== undefined;
@@ -63,8 +65,8 @@ export function HandoverQueueHome({ queues, slug, singleTenantLocked = false, gu
       : [{ key: "due_returns" as const, label: t`Due returns`, tab: "requests", query: returns }]),
     { key: "pickups" as const, label: t`Pickups`, tab: "handover", query: "" },
     ...((queues?.to_record ?? 0) > 0 ? [{ key: "to_record" as const, label: t`Payments to record`, tab: "payments", query: "status=pending" }] : []),
-  ];
-  return <DashboardLayout header={{ title: t`Handover`, eyebrow: t`Physical handovers`, subtitle: t`Issue ready requests, receive returns and collect completed jobs.` }}
+  ].filter(row => !allowedTabs || allowedTabs.includes(row.tab));
+  return <DashboardLayout header={{ title: t`Pickups`, eyebrow: t`Physical handovers`, subtitle: t`Issue ready requests, receive returns and collect completed jobs.` }}
     state={{ status: "ready" }} stats={destinations.map(row => ({ label: row.label, value: queues?.[row.key] ?? 0,
       tone: "urgent" in row && (queues?.[row.key] ?? 0) > 0 ? "danger" as const : "neutral" as const,
       href: consoleSessionHref(`${staffTabPath(row.tab, guestOnly, slug, singleTenantLocked)}${row.query ? `?${row.query}` : ""}`) }))}

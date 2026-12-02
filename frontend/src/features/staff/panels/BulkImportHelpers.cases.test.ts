@@ -5,7 +5,7 @@ vi.mock("../../../lib/api", () => ({ staffRequest }));
 
 import { fields, hasQrConflicts, labelFor, mapRow, messageFor, parseDelimited, parseFileSample, suggestMapping } from "./BulkImportHelpers";
 
-beforeEach(() => staffRequest.mockReset());
+beforeEach(() => { staffRequest.mockReset(); });
 
 describe("parseDelimited", () => {
   it("returns no rows for empty or header-only input", () => {

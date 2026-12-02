@@ -13,7 +13,7 @@ export function NotificationInbox({ makerspace, canManageMembers = false }: { ma
   // Provider returns carry signed state; the server resolves its challenge.
   const [channels, setChannels] = useState(() => new URLSearchParams(window.location.search).has("state"));
   const canBroadcast = canManageMembers && makerspace.enabled_features?.includes("membership.broadcasts");
-  const myChannels: Action = { label: t`My channels`, icon: "Settings", onClick: () => setChannels(true) };
+  const myChannels: Action = { label: t`My notification channels`, icon: "Settings", onClick: () => setChannels(true) };
   const announcement: Action | undefined = canBroadcast ? { label: t`Send announcement`, onClick: () => setCompose(true) } : undefined;
   return <>
     {makerspace.enabled_features?.includes("notifications.web_push") ? <><BrowserAlertsToggle makerspaceId={makerspace.id} /><FirebaseAlertsSetupLink makerspaceId={makerspace.id} /></> : null}

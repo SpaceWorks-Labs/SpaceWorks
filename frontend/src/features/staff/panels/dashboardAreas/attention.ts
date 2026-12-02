@@ -35,6 +35,7 @@ const ITEM_LABELS = (): Record<string, string> => ({
   guest_passes_today: t`Guest passes today`, volunteer_hours_pending: t`Volunteer hours to approve`,
   payments_pending: t`Payments not yet paid`, payments_overdue: t`Payments overdue`,
   paid_claims_waiting: t`"I paid" claims to check`, refund_cases_open: t`Refunds to decide`, open_incidents: t`Open incidents`,
+  presence_here_now: t`Here now`, to_buy_waiting: t`To-buy proposals`, supervised_today: t`Supervised sessions today`,
 });
 
 export function itemLabel(key: string) {

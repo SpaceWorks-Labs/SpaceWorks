@@ -1,14 +1,17 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { ConfirmDialog, DangerZone, SettingsRow, SettingsSection, SettingsActions } from "../../../components/ui";
+import { ConfirmDialog, DangerZone, ErrorBlock, SettingsRow, SettingsSection, SettingsActions } from "../../../components/ui";
 import { devicesApi, type Device, type DeviceKind, type EnrollmentGrant } from "../devicesApi";
 import { deviceQueryKeys } from "../deviceQueryKeys";
 
-export function DeviceCreateForm({ makerspaceId, onGrant }: {
-  makerspaceId: number; onGrant: (grant: EnrollmentGrant) => void;
+export function DeviceCreateForm({ makerspaceId, onGrant, onPendingChange }: {
+  makerspaceId: number; onGrant: (grant: EnrollmentGrant) => void; onPendingChange?: (pending: boolean) => void;
 }) {
+  // UX-B: the dialog footer submits through requestSubmit(), which a disabled hidden button does not block,
+  // so a double click would create two devices and two enrollment grants. The ref closes that window.
+  const inFlight = useRef(false);
   const client = useQueryClient();
   const [name, setName] = useState("");
   const [kind, setKind] = useState<DeviceKind>("generic");
@@ -22,15 +25,17 @@ export function DeviceCreateForm({ makerspaceId, onGrant }: {
       setName("");
       void client.invalidateQueries({ queryKey: deviceQueryKeys.root(makerspaceId) });
     },
+    onSettled: () => { inFlight.current = false; },
   });
-  return <form id="device-create-form" className="grid gap-4" onSubmit={(event) => { event.preventDefault(); create.mutate(); }}>
+  useEffect(() => { onPendingChange?.(create.isPending); }, [create.isPending, onPendingChange]);
+  return <form id="device-create-form" className="grid gap-4" onSubmit={(event) => { event.preventDefault(); if (inFlight.current) return; inFlight.current = true; create.mutate(); }}>
     <label>{t`Device name`}<input className="desk-input block" required maxLength={120} value={name} onChange={(e) => setName(e.target.value)} /></label>
     <label>{t`Device kind`}<select className="desk-input block" value={kind} onChange={(e) => setKind(e.target.value as DeviceKind)}>
       <option value="generic">{t`Generic`}</option><option value="printer">{t`Printer`}</option><option value="label_printer">{t`Label printer`}</option>
     </select></label>
     <button hidden disabled={create.isPending || !name.trim()}>{t`Create device`}</button>
     {create.isPending ? <p role="status">{t`Creating device...`}</p> : null}
-    {create.error ? <p role="alert">{t`Could not create device. Please retry.`}</p> : null}
+    <ErrorBlock error={create.error} />
   </form>;
 }
 

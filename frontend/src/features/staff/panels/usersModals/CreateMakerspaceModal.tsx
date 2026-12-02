@@ -7,6 +7,10 @@ import { OrganizationPicker, organizationFieldErrors } from "./OrganizationPicke
 import type { MakerspaceForm } from "./types";
 import { SpaceKindChooser } from "./SpaceKindChooser";
 import { spaceNounTitle } from "../../../../lib/spaceNoun";
+import { placeFieldErrors } from "../../../../lib/api/errors";
+
+// UX-B: the identity fields a 400 can name; the organization ones are shown by OrganizationPicker.
+const IDENTITY_FIELDS = ["name", "public_code", "slug", "location"];
 
 const steps = ["Identity", "Profile and hours", "Modules and pack", "First staff", "Review"];
 export function CreateMakerspaceModal({ open, form, pending, error, onChange, onClose, onSubmit, identityExtra }: {
@@ -22,9 +26,13 @@ export function CreateMakerspaceModal({ open, form, pending, error, onChange, on
   const [invalid, setInvalid] = useState<string | null>(null);
   const organizationChosen = Boolean(form.organization && (form.organization !== "new" || (form.organization_name ?? form.name).trim()));
   useEffect(() => { if (open) { setStep(0); setInvalid(null); } }, [open]);
+  // A 400 sits on the field it names (anything else stays in the alert); an identity field's refusal returns to step 1.
+  const placed = placeFieldErrors(error, [...IDENTITY_FIELDS, "organization_id", "organization_name"],
+    error && !(error instanceof Error) ? t`Creation failed. Check the fields and retry.` : "");
   useEffect(() => {
     const errors = organizationFieldErrors(error);
-    if (errors.organization_id || errors.organization_name) setStep(0);
+    const identity = placeFieldErrors(error, IDENTITY_FIELDS);
+    if (errors.organization_id || errors.organization_name || IDENTITY_FIELDS.some(key => identity.on(key))) setStep(0);
   }, [error]);
   const validate = () => {
     if (!form.name.trim() || !/^[A-Z0-9]{4}$/.test(form.public_code) || !/^[-a-zA-Z0-9_]+$/.test(form.slug)) return "Enter a name, a four-character public code and a valid slug.";
@@ -51,11 +59,11 @@ export function CreateMakerspaceModal({ open, form, pending, error, onChange, on
       const message = validate(); setInvalid(message); if (message) return;
       if (step < 4) setStep(step + 1); else onSubmit();
     }}>
-      <fieldset className="grid gap-3" disabled={pending}><legend className="sr-only">{steps[step]}</legend>{step === 0 ? <SpaceKindChooser value={form.kind ?? "makerspace"} onChange={kind => onChange({ ...form, kind })} /> : null}<CreationWizardSteps step={step} form={form} onChange={onChange} pending={pending} /></fieldset>
+      <fieldset className="grid gap-3" disabled={pending}><legend className="sr-only">{steps[step]}</legend>{step === 0 ? <SpaceKindChooser value={form.kind ?? "makerspace"} onChange={kind => onChange({ ...form, kind })} /> : null}<CreationWizardSteps step={step} form={form} onChange={onChange} pending={pending} errorOn={placed.on} /></fieldset>
       {step === 0 && open ? <fieldset className="grid gap-3" disabled={pending}><OrganizationPicker form={form} error={error} onChange={onChange} /></fieldset> : null}
       {step === 0 && open && identityExtra ? <fieldset className="grid gap-3" disabled={pending}>{identityExtra}</fieldset> : null}
       <aside aria-label={t`${nounTitle} preview`} className="rounded-xl border border-dashed border-line bg-surface p-4"><p className="text-sm font-semibold text-muted">{t`${nounTitle} preview`}</p><h2 className="title-panel mt-2">{form.name || (organization ? t`Your organization` : t`Your makerspace`)}</h2><p className="mt-2 text-sm text-muted">/m/{form.slug || "your-space"} · {form.public_code || t`Public code`}</p><p className="mt-3 text-sm text-muted">{organization ? t`Your events, rooms and membership plans will appear here, on the organization page.` : t`Your catalogue will appear here.`}</p></aside>
-      {invalid || error ? <p role="alert" className="text-sm text-danger">{invalid ?? (error instanceof Error ? error.message : t`Creation failed. Check the fields and retry.`)}</p> : null}
+      {invalid || placed.general ? <p role="alert" className="text-sm text-danger">{invalid ?? placed.general}</p> : null}
     </form>
   </>} />;
 }

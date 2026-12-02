@@ -100,7 +100,7 @@ export function JobBoard({ makerspaceId, machineType, machines, pools, batchEnab
       unitLabel={unitLabel} hasPool={!!poolUnit} onClose={() => setCompleting(null)} /> : null}
     {filesJob ? <JobFilesDialog title={filesJob.title} files={filesJob.files ?? []} onClose={() => setFilesOf(null)}
       upload={{ requestId: filesJob.id, onUploaded: () => { void refresh(); } }} /> : null}
-    <ConfirmDialog open={uncollected !== null} title={t`Mark not collected?`} tone="danger" confirmLabel={t`Mark not collected`} pending={direct.isPending}
+    <ConfirmDialog open={uncollected !== null} title={t`Mark not collected?`} tone="danger" confirmLabel={t`Mark not collected`} pending={direct.isPending} error={direct.error}
       message={t`The member did not pick this job up within 14 days. It leaves the pickup shelf and the member is told.`}
       onCancel={() => setUncollected(null)} onConfirm={() => { if (uncollected) direct.mutate({ id: uncollected.id, action: "uncollected" }, { onSuccess: () => setUncollected(null) }); }} />
   </div>;

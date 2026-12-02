@@ -10,12 +10,11 @@ import type { Machine } from "../machinesApi";
 import {
   HardwareMoveForm,
   PrintingMoveForm,
-  type ContainerOption,
   type HardwareForm,
   type PrintingForm,
 } from "./ProcurementMoveForms";
 import type { ToBuyItem } from "./ProcurementPanelRows";
-import { categoryResults, type CategoryListResponse, type Makerspace, type Product, useStaffGet } from "./shared";
+import { categoryResults, type CategoryListResponse, type Makerspace, useStaffGet } from "./shared";
 
 type ListResponse<T> = { results: T[] };
 type PrinterOption = Pick<Machine, "id" | "name">;
@@ -37,9 +36,7 @@ export function ProcurementMoveModal({ item, makerspace, onClose, onMoved }: {
     setPrinting(printingDefaults());
   }, [item]);
 
-  const products = useStaffGet<ListResponse<Product>>(["inventory-all", makerspace.id], `/admin/makerspace/${makerspace.id}/inventory?page_size=1000`, open && isHardware);
   const categories = useStaffGet<CategoryListResponse>(["categories", makerspace.id], `/admin/makerspace/${makerspace.id}/categories`, open && isHardware);
-  const containers = useStaffGet<ListResponse<ContainerOption>>(["containers-all", makerspace.id], `/admin/makerspace/${makerspace.id}/containers?page_size=1000`, open && isHardware);
   const printers = useStaffGet<ListResponse<PrinterOption>>(["printer-machines", makerspace.id], `/admin/makerspace/${makerspace.id}/machines?machine_type=3d_printer`, open && !isHardware);
 
   const moveHardware = useMutation({
@@ -74,10 +71,10 @@ export function ProcurementMoveModal({ item, makerspace, onClose, onMoved }: {
   return <FlowLayout presentation="dialog" open={open} title={isHardware ? t`Move to inventory` : t`Move to printing`} subject={item ? `${item.name} · ${item.quantity} received` : ""}
     state={{ status: "ready" }} steps={[{ key: "destination", label: t`Choose a destination`, state: "current" }]} current="destination" onCancel={onClose}
     footer={{ next: { label: t`Move`, pending, pendingLabel: t`Moving…`, disabled: !canSubmit, disabledReason: t`Choose a destination and complete the required fields.`, onClick: () => isHardware ? moveHardware.mutate() : movePrinting.mutate() } }}
-    work={<div className="grid gap-4">{isHardware ? <HardwareMoveForm form={hardware} setForm={setHardware} products={products.data?.results ?? []} categories={categoryResults(categories.data)} containers={containers.data?.results ?? []} />
+    work={<div className="grid gap-4">{isHardware ? <HardwareMoveForm form={hardware} setForm={setHardware} makerspaceId={makerspace.id} categories={categoryResults(categories.data)} />
       : <PrintingMoveForm form={printing} setForm={setPrinting} printers={printers.data?.results ?? []} />}
       <ErrorText message={error instanceof Error ? error.message : undefined} />
-      <ErrorText message={products.error?.message || categories.error?.message || containers.error?.message || printers.error?.message} />
+      <ErrorText message={categories.error?.message || printers.error?.message} />
     </div>} />;
 }
 

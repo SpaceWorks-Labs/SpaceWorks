@@ -1,11 +1,12 @@
-import { formatLocale } from "../../../../lib/format";
+import { formatCalendarDate } from "../../../../lib/format";
+import { formatMoney } from "../../../../lib/money";
 import { t } from "@lingui/core/macro";
 import { ArrowDown, ArrowUp, GripVertical } from "lucide-react";
 
 import { OverflowMenu, StatusBadge, StatusPill } from "../../../../components/ui";
 import type { MachineServiceRequest } from "../../../../generated/api";
 import type { DialogAction } from "./jobActionBody";
-import { AT_RISK_LABELS, CHANGE_CODES } from "./jobLabels";
+import { atRiskLabels, changeCodes } from "./jobLabels";
 import { machineStatusLabel } from "./machineStatusLabel";
 import type { CardDrag } from "./boardDrag";
 import type { BoardAction, StaffJob } from "./machineJobsApi";
@@ -33,13 +34,13 @@ type Props = CardHandlers & {
 const PAID = new Set(["paid_online", "paid_offline", "waived"]);
 /** Settling a job charge changes the board, the job lists and the pickup desk. */
 const JOB_PAYMENT_KEYS = [["machine-job-board"], ["machine-service-requests"], ["machine-service-handover"]] as const;
-const changeLabel = (code?: string) => CHANGE_CODES.find(([value]) => value === code)?.[1];
+const changeLabel = (code?: string) => changeCodes().find(([value]) => value === code)?.[1];
 
 /** One job on the queue board: what it is, why it needs attention, and the next step as the primary button. */
 export function JobBoardCard({ job, overdue, noShow, pending, move, select, drag, onDialog, onDirect, onUncollected, onFiles, onConsumables }: Props) {
-  const quoteTotal = job.quote_snapshot?.total ? `${job.quote_snapshot.total} ${(job.quote_snapshot.currency ?? "").toUpperCase()}`.trim() : "";
+  const quoteTotal = job.quote_snapshot?.total ? formatMoney(job.quote_snapshot.total, job.quote_snapshot.currency ?? "") : "";
   const paid = PAID.has(job.payment?.status ?? "");
-  const neededBy = job.needed_by ? new Date(`${job.needed_by}T00:00:00`).toLocaleDateString(formatLocale()) : "";
+  const neededBy = job.needed_by ? formatCalendarDate(job.needed_by) : "";
   const meta = [job.requester_name || t`Member`, job.copies && job.copies > 1 ? t`${job.copies} copies` : "",
     job.estimated_minutes ? t`${job.estimated_minutes} min` : job.member_estimate_minutes ? t`Member estimate ${job.member_estimate_minutes} min` : "",
     neededBy ? t`Needed by ${neededBy}` : "",
@@ -67,7 +68,7 @@ export function JobBoardCard({ job, overdue, noShow, pending, move, select, drag
     </div>
     <div className="flex flex-wrap gap-1.5">
       {job.urgent ? <StatusPill tone="danger" label={job.urgent_reason ? t`Urgent: ${job.urgent_reason}` : t`Urgent`} /> : null}
-      {job.at_risk_reasons?.length ? <StatusPill tone="warn" label={AT_RISK_LABELS[job.at_risk_reasons[0]] ?? t`At risk`} /> : null}
+      {job.at_risk_reasons?.length ? <StatusPill tone="warn" label={atRiskLabels()[job.at_risk_reasons[0]] ?? t`At risk`} /> : null}
       {overdue ? <StatusPill tone="danger" label={t`Waiting over 14 days`} /> : null}
       {noShow ? <StatusPill tone="warn" label={t`Member has missed pickups before`} /> : null}
       {job.status === "changes_requested" && job.changes_code ? <StatusPill tone="warn" label={changeLabel(job.changes_code) ?? t`Changes asked`} /> : null}

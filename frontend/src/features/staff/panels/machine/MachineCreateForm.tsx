@@ -1,8 +1,10 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../../../lib/api";
+import { placeFieldErrors } from "../../../../lib/api/errors";
+import { wireFieldErrors } from "../../fieldErrorWiring";
 import { ImageUploader } from "../../ImageUploader";
 import {
   createMachine,
@@ -48,6 +50,7 @@ export function MachineCreateForm({ makerspaceId, machineType, onCreated, onDone
   const [createdMachine, setCreatedMachine] = useState<Machine | null>(null);
   const [warrantyForm, setWarrantyForm] = useState<WarrantyForm>(emptyWarranty);
   const wantsModel = isBuiltinPrinterType(machineType);
+  const errorIds = useId();
 
   const create = useMutation({
     mutationFn: () => createMachine(makerspaceId, {
@@ -88,6 +91,12 @@ export function MachineCreateForm({ makerspaceId, machineType, onCreated, onDone
     setWarrantyForm((current) => ({ ...current, [field]: value }));
   };
   const hasWarrantyDetails = Object.values(warrantyForm).some((value) => value.trim());
+  // UX-B: a 400 sits on the field it names; anything else stays in the form's alert.
+  const placed = placeFieldErrors(create.error, wantsModel ? ["name", "type_payload", "location"] : ["name", "location"]);
+  const wire = wireFieldErrors(placed.on, errorIds);
+  const nameError = wire("name");
+  const modelError = wire("type_payload");
+  const locationError = wire("location");
 
   const finish = () => {
     setName("");
@@ -126,7 +135,8 @@ export function MachineCreateForm({ makerspaceId, machineType, onCreated, onDone
             onChange={(event) => setName(event.target.value)}
             required
             disabled={!!createdMachine}
-          />
+            {...nameError.control}
+          />{nameError.message}
         </label>
         {wantsModel ? (
           <>
@@ -139,7 +149,8 @@ export function MachineCreateForm({ makerspaceId, machineType, onCreated, onDone
                 onChange={(event) => setModel(event.target.value)}
                 placeholder={t`e.g. Prusa MK4`}
                 disabled={!!createdMachine}
-              />
+                {...modelError.control}
+              />{modelError.message}
             </label>
           </>
         ) : null}
@@ -149,7 +160,8 @@ export function MachineCreateForm({ makerspaceId, machineType, onCreated, onDone
             value={location}
             onChange={(event) => setLocation(event.target.value)}
             disabled={!!createdMachine}
-          />
+            {...locationError.control}
+          />{locationError.message}
         </label>
         <button hidden={hideSubmit}
           className={`desk-button-primary min-h-11 ${focusRing}`}
@@ -158,8 +170,8 @@ export function MachineCreateForm({ makerspaceId, machineType, onCreated, onDone
         >
           {create.isPending ? t`Adding ${machineType.name}...` : createdMachine ? t`Machine created` : t`Add ${machineType.name}`}
         </button>
-        {create.error instanceof Error ? (
-          <p className="text-sm text-danger sm:col-span-2">{create.error.message}</p>
+        {placed.general ? (
+          <p role="alert" className="text-sm text-danger sm:col-span-2">{placed.general}</p>
         ) : null}
       </form>
 

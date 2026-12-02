@@ -2,7 +2,8 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { StatusPill } from "../../../../../components/ui";
+import { ConfirmDialog, StatusPill } from "../../../../../components/ui";
+import { machineKeys } from "../../../machinesApi/keys";
 import { money } from "../../../../payments/usePriceQuote";
 import { sessionErrorMessage, sessionKeys, staffSessionAction, type StaffSession } from "../../../../machine-sessions/api";
 import { CHARGE_LABELS, duration, SOURCES, STOP_REASONS, when } from "../../../../machine-sessions/sessionFormat";
@@ -16,7 +17,7 @@ type Mode = "idle" | "correct" | "assign";
 function statusPill(session: StaffSession) {
   if (session.status === "live") return <StatusPill tone="info" icon="Clock" label={t`Live`} />;
   if (session.needs_review) return <StatusPill tone="warn" label={session.member_id ? t`Check the time` : t`Unattributed`} />;
-  const charge = CHARGE_LABELS[session.charge_state];
+  const charge = CHARGE_LABELS()[session.charge_state];
   return <StatusPill tone={charge.tone} label={charge.text} />;
 }
 
@@ -27,9 +28,14 @@ export function StaffSessionCard({ session, makerspaceId }: { session: StaffSess
   const [minutes, setMinutes] = useState(String(session.minutes));
   const [reason, setReason] = useState("");
   const [member, setMember] = useState("");
+  // UX-B: stopping someone's live, billed session is confirmed; the machine's own status refreshes with it.
+  const [confirmStop, setConfirmStop] = useState(false);
   const action = useMutation({
     mutationFn: ({ name, body }: { name: "stop" | "confirm" | "amend" | "assign"; body?: unknown }) => staffSessionAction(session.id, name, body),
-    onSuccess: () => { setMode("idle"); setReason(""); void client.invalidateQueries({ queryKey: sessionKeys.staffAll(makerspaceId) }); },
+    onSuccess: () => {
+      setMode("idle"); setReason(""); setConfirmStop(false);
+      for (const queryKey of [sessionKeys.staffAll(makerspaceId), machineKeys.list(makerspaceId), machineKeys.detail(session.machine_id)]) void client.invalidateQueries({ queryKey });
+    },
   });
   const busy = action.isPending;
   const corrections = session.amendments.filter(row => row.kind === "correct");
@@ -38,8 +44,8 @@ export function StaffSessionCard({ session, makerspaceId }: { session: StaffSess
       <div className="min-w-0">
         <p className="title-section break-words">{session.member_name || t`No member yet`} · {session.machine_name}</p>
         <p className="mt-1 text-sm text-muted [overflow-wrap:anywhere]">
-          {when(session.started_at)} · {duration(session.minutes)} · {SOURCES[session.source]}
-          {session.stop_reason ? ` · ${STOP_REASONS[session.stop_reason] ?? session.stop_reason}` : ""}
+          {when(session.started_at)} · {duration(session.minutes)} · {SOURCES()[session.source]}
+          {session.stop_reason ? ` · ${STOP_REASONS()[session.stop_reason] ?? session.stop_reason}` : ""}
           {session.amount != null && session.rate ? ` · ${money(session.amount, session.rate.currency)}` : ""}
           {session.service_request_id ? t` · job #${session.service_request_id}` : ""}
         </p>
@@ -64,7 +70,10 @@ export function StaffSessionCard({ session, makerspaceId }: { session: StaffSess
     </form> : null}
     <div className="flex flex-wrap gap-2">
       {session.status === "live" ? <button type="button" className="desk-button" disabled={busy}
-        onClick={() => action.mutate({ name: "stop" })}>{busy ? <><BoxArt size={16} mono />{t`Stopping…`}</> : t`Stop session`}</button> : null}
+        onClick={() => setConfirmStop(true)}>{busy ? <><BoxArt size={16} mono />{t`Stopping…`}</> : t`Stop session`}</button> : null}
+      <ConfirmDialog open={confirmStop} tone="danger" title={t`Stop this session?`} confirmLabel={t`Stop session`} pending={busy} error={action.error}
+        message={t`The session ends now for the member. The time used so far stays on the record.`}
+        onCancel={() => { setConfirmStop(false); action.reset(); }} onConfirm={() => action.mutate({ name: "stop" })} />
       {session.needs_review && mode === "idle" ? <>
         {session.member_id ? <button type="button" className="desk-button-primary" disabled={busy}
           onClick={() => action.mutate({ name: "confirm" })}>{busy ? <><BoxArt size={16} mono />{t`Confirming…`}</> : t`Confirm`}</button> : null}

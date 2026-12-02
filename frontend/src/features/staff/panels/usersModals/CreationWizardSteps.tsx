@@ -12,12 +12,13 @@ const modules = ["events", "bookings", "machines", "machine_service", "membershi
 
 const PROFILE_LABELS = (): Record<string, string> => ({ timezone: t`Timezone`, country: t`Country code`, default_currency: t`Currency` });
 
-export function CreationWizardSteps({ step, form, onChange, pending }: { step: number; form: MakerspaceForm; onChange: (form: MakerspaceForm) => void; pending: boolean }) {
+/** `errorOn` (UX-B) is a placed 400's message for an identity field, shown on that field. */
+export function CreationWizardSteps({ step, form, onChange, pending, errorOn = () => undefined }: { step: number; form: MakerspaceForm; onChange: (form: MakerspaceForm) => void; pending: boolean; errorOn?: (name: string) => string | undefined }) {
   const profile = { ...defaultCreationProfile, ...form.profile };
   const kind = form.kind ?? "makerspace";
   const noun = spaceNoun(kind);
   if (step === 0) return <>
-    {(["name", "public_code", "slug", "location"] as const).map(key => <Field key={key} label={{ name: t`Name`, public_code: t`Public code`, slug: t`Slug`, location: t`Location` }[key]} hint={key === "public_code" ? t`Four letters or numbers, shown on labels and receipts.` : key === "slug" ? t`Your public address: …/m/` : undefined}>
+    {(["name", "public_code", "slug", "location"] as const).map(key => <Field key={key} label={{ name: t`Name`, public_code: t`Public code`, slug: t`Slug`, location: t`Location` }[key]} error={errorOn(key)} hint={key === "public_code" ? t`Four letters or numbers, shown on labels and receipts.` : key === "slug" ? t`Your public address: …/m/` : undefined}>
       <input className="desk-input w-full" required={key !== "location"} pattern={key === "public_code" ? "[A-Z0-9]{4}" : key === "slug" ? "[-a-zA-Z0-9_]+" : undefined} title={key === "public_code" ? t`Use four uppercase letters or numbers.` : key === "slug" ? t`Use letters, numbers, hyphens or underscores.` : undefined} maxLength={key === "public_code" ? 4 : key === "slug" ? 50 : 200} value={form[key]} onChange={event => onChange({ ...form, [key]: key === "public_code" ? event.target.value.toUpperCase() : event.target.value })} />
     </Field>)}
     <p className="text-xs text-muted">{t`Create with platform access enabled. Hidden spaces require two verified archive recipients before access can be disabled.`}</p>

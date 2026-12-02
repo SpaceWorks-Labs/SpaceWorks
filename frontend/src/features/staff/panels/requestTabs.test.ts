@@ -9,9 +9,9 @@ describe("request URL compatibility", () => {
   ])("resolves %j as %s", (values, expected) => expect(resolveRequestTab(values, all)).toBe(expected));
   it("mirrors endpoint authority and keeps the handout narrowing", () => {
     expect(visibleRequestTabs(false, ["accept_request"])).toEqual(["pending"]);
-    expect(visibleRequestTabs(false, ["issue_request"])).toEqual(["accepted", "active", "history"]);
+    expect(visibleRequestTabs(false, ["issue_request"])).toEqual(["accepted", "active", "overdue", "history"]);
     const handout = visibleRequestTabs(true, ["issue_request", "accept_request"]);
-    expect(handout).toEqual(["accepted", "active", "history"]);
+    expect(handout).toEqual(["accepted", "active", "overdue", "history"]);
     expect(resolveRequestTab({ queue: "active" }, handout)).toBe("active");
     expect(resolveRequestTab({ queue: "pending" }, handout)).toBe("accepted");
     expect(visibleRequestTabs(false)).toEqual([]);

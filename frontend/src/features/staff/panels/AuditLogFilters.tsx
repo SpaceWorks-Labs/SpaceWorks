@@ -44,7 +44,10 @@ export function AuditLogFilters({
   filters,
   onChange,
   areas = null,
+  showMakerspace = false,
 }: {
+  /** UX-B: only a trail not pinned to one space filters by space; inside one space the field could only produce refusals. */
+  showMakerspace?: boolean;
   filters: AuditFilters;
   onChange: (next: AuditFilters) => void;
   /** #219e: the areas this reader holds; `null` means the whole space. */
@@ -55,7 +58,7 @@ export function AuditLogFilters({
     onChange({ ...filters, [key]: event.target.value });
   return (
     <div className="grid gap-2">
-      <Field label={t`Makerspace ID`}><input className="desk-input" inputMode="numeric" value={filters.makerspace} onChange={set("makerspace")} /></Field>
+      {showMakerspace ? <Field label={t`Makerspace ID`}><input className="desk-input" inputMode="numeric" value={filters.makerspace} onChange={set("makerspace")} /></Field> : null}
       {areaOptions.length > 1 ? <Field label={t`Area`}><select className="desk-input" value={filters.area} onChange={set("area")}>
         <option value="">{areas ? t`All my areas` : t`All areas`}</option>
         {areaOptions.map(area => <option key={area} value={area}>{auditAreaLabel(area)}</option>)}

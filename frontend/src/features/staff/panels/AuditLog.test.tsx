@@ -144,3 +144,13 @@ describe("auditFilterParams", () => {
     expect(new Date(params.end).getTime() - new Date(params.start).getTime()).toBe(24 * 3600 * 1000);
   });
 });
+
+describe("audit filters inside one space (UX-B 1.0.0)", () => {
+  it("does not offer a Makerspace ID filter that could only refuse", async () => {
+    staffRequest.mockResolvedValue({ count: 0, next: null, previous: null, results: [] });
+    render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <AuditLog makerspaceId={7} actions={["view_audit"]} /></QueryClientProvider></MemoryRouter>);
+    await waitFor(() => expect(staffRequest).toHaveBeenCalled());
+    expect(screen.queryByLabelText("Makerspace ID")).toBeNull();
+  });
+});

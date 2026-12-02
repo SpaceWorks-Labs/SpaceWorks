@@ -12,6 +12,7 @@ import { LoanChargesPanel } from "../loanCharges/LoanChargesPanel";
 import { LoanRepairsPanel } from "../loanRepairs/LoanRepairsPanel";
 import { BorrowerHistoryToggle } from "../memberActivity/BorrowerHistory";
 import { StaffListContext } from "../StaffListContext";
+import { useCrossLink } from "../crossLinks/staffHref";
 
 // A26: the member 360 refuses handover-only desks, so only offer it to inventory reviewers.
 const HISTORY_ACTIONS = ["view_inventory", "accept_request", "manage_members"];
@@ -25,10 +26,13 @@ export function RequestDetail({ row, canViewAudit, primary, secondary, menu, ext
   const canSeeHistory = Boolean(access.isSuperadmin || access.actions?.some(action => HISTORY_ACTIONS.includes(action)));
   const active = ["overview", "evidence", ...(canViewAudit ? ["timeline"] : [])].includes(view) ? view : "overview";
   const actors = row as HardwareRequest & { accepted_by?: Actor; issued_by?: Actor };
+  const link = useCrossLink();
+  const labels: Record<string, string> = { overview: t`Overview`, evidence: t`Evidence`, timeline: t`Timeline` };
   const tabs = ["overview", "evidence", ...(canViewAudit ? ["timeline"] : [])].map(key => {
     const url = new URL(window.location.href); url.searchParams.set("requestView", key);
-    return { key, label: key[0].toUpperCase() + key.slice(1), href: url.pathname + url.search };
+    return { key, label: labels[key], href: url.pathname + url.search };
   });
+  const next = nextStep(row);
   return <div onClickCapture={event => {
     const anchor = (event.target as HTMLElement).closest('nav[aria-label="Page sections"] a');
     if (!anchor || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -37,12 +41,13 @@ export function RequestDetail({ row, canViewAudit, primary, secondary, menu, ext
   }}><DetailLayout presentation="drawer" open onClose={onClose} drawerWidth={640}
     title={t`Request #${row.id}`} identity={{ kind: "avatar", name: row.requester_display || row.requester_username, seed: row.requester_username }}
     status={<StatusBadge status={row.status} label={requestStatusLabel(row.status)} />} meta={[row.requester_display || row.requester_username,
-      row.return_due_at ? <span>{t`Due `}<RelativeTime date={row.return_due_at} /></span> : "No due date set"]}
+      row.return_due_at ? <span>{t`Due `}<RelativeTime date={row.return_due_at} /></span> : t`No due date set`]}
     actions={{ overflow: menu }} tabs={tabs} activeTab={active} state={{ status: "ready" }}
     main={active === "evidence" ? <RequestEvidence row={row} /> : active === "timeline" ? <RequestTimelineBlock requestId={row.id} /> : <div className="grid gap-6">
       {row.status === "cancelled" || row.status === "expired" ? <p className="rounded-xl border border-line p-4 text-sm text-muted">{row.status === "expired"
         ? t`Expired: it was not collected before the pickup deadline, so its items went back on the shelf.` : t`Cancelled before it was handed over.`}</p> : <StatusStepper status={row.status} />}
-      <section aria-label={t`Items`}><h2 className="title-panel mb-3">{t`Items`}</h2><div className="grid gap-3">{row.items.map(item => <ListRow key={item.id} title={item.product_name}
+      {next ? <p className="rounded-xl border border-line bg-surface p-4 text-sm text-ink"><span className="font-semibold">{t`Next step:`}</span> {next}</p> : null}
+      <section aria-label={t`Items`}><h2 className="title-panel mb-3">{t`Items`}</h2><div className="grid gap-3">{row.items.map(item => <ListRow key={item.id} title={item.product_name} href={item.product_id ? link("inventory", { item: item.product_id }) : undefined}
         meta={<>{item.storage_location ? t`Shelf: ${item.storage_location} · ` : ""}{item.requires_asset_qr ? t`QR-tracked` : t`Quantity-tracked`}</>}
         right={<span className="tabular-nums">{row.status === "pending_approval" ? item.requested_quantity : row.status === "accepted" ? item.accepted_quantity : item.issued_quantity} / {item.requested_quantity}</span>} />)}</div></section>
       {row.status === "rejected" && row.rejection_reason ? <p className="rounded-xl border border-danger-line p-4 text-danger">{t`Rejected: ${row.rejection_reason}`}</p> : null}
@@ -57,7 +62,8 @@ export function RequestDetail({ row, canViewAudit, primary, secondary, menu, ext
     aside={active === "overview" ? <KeyValueCard items={[
       { label: t`Purpose`, value: <span className="break-words">{row.requested_for || t`No note`}</span> },
       { label: t`Contact`, value: <span className="break-words">{[row.requester_contact_email, row.requester_contact_phone].filter(Boolean).join(" · ") || t`No contact details`}</span> },
-      { label: t`Box`, value: row.assigned_box_label || row.assigned_box?.label || "Not assigned" },
+      ...(row.created_at ? [{ label: t`Requested`, value: <RelativeTime date={row.created_at} exact /> }] : []),
+      { label: t`Box`, value: row.assigned_box_label || row.assigned_box?.label || t`Not assigned` },
       ...(actors.accepted_by ? [{ label: t`Accepted by`, value: formatActor(actors.accepted_by) }] : []),
       ...(actors.issued_by ? [{ label: t`Issued by`, value: formatActor(actors.issued_by) }] : []),
       ...(row.return_reminder_sent_at ? [{ label: t`Reminder sent`, value: <RelativeTime date={row.return_reminder_sent_at} /> }] : []),
@@ -66,5 +72,18 @@ export function RequestDetail({ row, canViewAudit, primary, secondary, menu, ext
     ]} /> : undefined}
     footer={{ primary, secondary: secondary ? [secondary] : [] }} />
   </div>;
+}
+/** DEEP-UX-1: one plain sentence saying what this request is waiting for. */
+function nextStep(row: HardwareRequest) {
+  const overdue = row.return_due_at && new Date(row.return_due_at).getTime() < Date.now();
+  switch (row.status) {
+    case "pending_approval": return t`Accept what you can lend, or reject it with a reason the borrower will see.`;
+    case "accepted": return t`Fetch the items, then start the handover: scan the box and take an issue photo.`;
+    case "issued": case "partially_returned": return overdue
+      ? t`This loan is overdue. Contact the borrower, extend the due date or record the return.`
+      : t`Record the return when the items come back, with a photo and a remark.`;
+    case "closed_with_issue": return t`Closed with damaged or missing items. Check the charges and repairs below.`;
+    default: return "";
+  }
 }
 function formatActor(actor: Actor) { return actor.role ? `${actor.username} (${actor.role})` : actor.username; }

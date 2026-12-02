@@ -11,13 +11,16 @@ import { useLocation } from "react-router-dom";
 import { ListLayout } from "../../../components/layouts";
 import type { Action, CalloutProps } from "../../../components/ui";
 import { RouteLink } from "../../../components/ui/RouteLink";
-import { requestTabHref, requestTabLabels, visibleRequestTabs, type RequestTab, type RequestView } from "./requestTabs";
+import { distinctQueues, effectiveOrdering, requestTabGuidance, requestTabHref, requestTabLabels, requestTabSorts, visibleRequestTabs, type RequestTab, type RequestView } from "./requestTabs";
+import { REQUEST_FILTER_DEFAULTS, RequestQueueFilterControls, requestFilterChips } from "./RequestQueueFilters";
 import { useRequestQueues } from "./useRequestQueues";
+import { defaultDueDate, localDateTimeValue } from "./requestQueueDates";
 import { staffRequest } from "../../../lib/api";
 import { useDebouncedValue } from "../../../lib/useDebouncedValue";
 import { useUrlListState } from "../../../lib/useUrlListState";
 import { ListViewControls } from "../ListViewControls";
 import { issueErrorMessage } from "../issueErrors";
+import { isStaleLendingConflict } from "../lendingRefusals";
 import { type Makerspace } from "./shared";
 import { RequestList } from "./QueuesList";
 import { actionInvalidationScope, invalidateRequestQueues } from "./QueuesInvalidation";
@@ -73,6 +76,9 @@ export type HardwareRequest = {
   return_due_at: string | null;
   return_due_notice?: ReturnDueNotice | null;
   return_reminder_sent_at: string | null;
+  created_at?: string;
+  updated_at?: string;
+  issued_at?: string | null;
   items: RequestItem[];
   // AdminRequestSerializer serializes the assigned container as the flat `assigned_box_label`.
   assigned_box_label?: string | null;
@@ -99,12 +105,27 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
   const [modalError, setModalError] = useState("");
   const [defaultLoanDays, setDefaultLoanDays] = useState(String(makerspace.default_loan_days ?? 7));
   const location = useLocation();
-  const list = useUrlListState({ request: "", requestView: "overview", queue: "", id: "", search: "", ordering: "-created_at", pendingPage: "1", acceptedPage: "1", activePage: "1", historyPage: "1", history: "false" });
+  // DEEP-UX-1: an empty ordering means "this queue's own default" (due date first for loans, recently closed for history).
+  const list = useUrlListState({ request: "", requestView: "overview", queue: "", id: "", search: "", ordering: "", pendingPage: "1", acceptedPage: "1", activePage: "1", overduePage: "1", historyPage: "1", history: "false", ...REQUEST_FILTER_DEFAULTS });
   const visible = visibleRequestTabs(guestOnly, authority.actions, authority.isSuperadmin);
   const search = list.values.search;
   const debouncedSearch = useDebouncedValue(search);
   const queues = useRequestQueues(makerspace.id, list.values, visible, debouncedSearch, list.setPage);
   const { tab, selected, queries, involved } = queues;
+  const view: RequestView = tab ?? "pending";
+  const chips = requestFilterChips(view, list.values, patch => list.update(patch));
+  const clearFilters = () => list.update({ search: "", id: "", request: "", requestView: "overview", ...REQUEST_FILTER_DEFAULTS });
+  const narrowed = Boolean(debouncedSearch || chips.length);
+  // Badges only on the queues that wait on staff (review, hand over, chase), and only when non-zero.
+  // The open queue's own count wins while nothing narrows it; otherwise the dashboard's numbers.
+  const waiting = (key: RequestView) => key === "overdue" ? queues.overdueCount
+    : key === tab && !narrowed ? selected.count
+    : key === "pending" ? counts?.pending_requests : key === "accepted" ? counts?.awaiting_issue : undefined;
+  const tabCount = (key: RequestView) => {
+    const value = key === "pending" || key === "accepted" || key === "overdue" ? waiting(key) : undefined;
+    return value ? value : undefined;
+  };
+  const sortValue = view === "all" ? (requestTabSorts.all.some(([value]) => value === list.values.ordering) ? list.values.ordering : "-created_at") : effectiveOrdering(view, list.values.ordering);
   const openGuided = (row: HardwareRequest, mode: "issue" | "return") => {
     // Close the detail before opening its task dialog, so focus stays in one overlay.
     list.update({ request: "", id: "", queue: tab ?? "", history: "false", requestView: "overview" }, false);
@@ -114,6 +135,8 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
   const action = useMutation({
     mutationFn: ({ path, body }: { path: string; body?: object }) => staffRequest(path, { method: "POST", body: JSON.stringify(body ?? {}) }),
     onSuccess: (_data, { path }) => invalidateRequestQueues(queryClient, makerspace.id, actionInvalidationScope(path)),
+    // UI-EDIT-A: a stale view (the request already moved on) refreshes the queues so the row shows its real state.
+    onError: (error, { path }) => { if (isStaleLendingConflict(error)) invalidateRequestQueues(queryClient, makerspace.id, actionInvalidationScope(path)); },
   });
   useEffect(() => {
     setDefaultLoanDays(String(makerspace.default_loan_days ?? 7));
@@ -138,7 +161,7 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
     try {
       onDone(await action.mutateAsync({ path, body }));
     } catch (error) {
-      setModalError(error instanceof Error ? error.message : t`Action failed.`);
+      setModalError(issueErrorMessage(error, t`Action failed.`));
     }
   };
   const submitReturnDue = (values: ReturnDueValues) => {
@@ -181,24 +204,27 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
     if (queue === "accepted") return can("issue_request") && can("assign_box") && can("upload_evidence")
       ? { label: t`Start handover`, onClick: () => openGuided(row, "issue") }
       : { label: t`Assign + issue`, onClick: () => openModal(setAssignIssueRow, row) };
-    if (queue === "active") return can("return_request") && can("upload_evidence")
+    if (queue === "active" || queue === "overdue") return can("return_request") && can("upload_evidence")
       ? { label: t`Record return`, onClick: () => openGuided(row, "return") }
       : { label: t`Return`, onClick: () => openModal(setReturnRow, row) };
   };
+  // UI-EDIT-A: the due date can be set only once accepted (handover_workflow.set_return_due) and needs accept_request.
   const menu = (row: HardwareRequest, queue: RequestView | undefined = tab): Action[] => queue === "history" ? [] : [
-    { label: t`Set due`, onClick: () => openModal(setDueRow, row), disabled: action.isPending },
+    ...(queue !== "pending" && can("accept_request") ? [{ label: t`Set due`, onClick: () => openModal(setDueRow, row), disabled: action.isPending }] : []),
     ...(queue === "accepted" ? [{ label: t`Assign + issue (quick form)`, onClick: () => openModal(setAssignIssueRow, row), disabled: action.isPending }] : []),
-    ...(queue === "active" ? [{ label: t`Partial return (quick form)`, onClick: () => openModal(setReturnRow, row), disabled: action.isPending }] : []),
+    ...(queue === "active" || queue === "overdue" ? [{ label: t`Partial return (quick form)`, onClick: () => openModal(setReturnRow, row), disabled: action.isPending }] : []),
+    ...(queue === "overdue" && row.requester_contact_email ? [{ label: t`Email the borrower`, href: `mailto:${row.requester_contact_email}?subject=${encodeURIComponent(t`Overdue loan #${row.id}`)}` }] : []),
     ...((queue === "pending" || queue === "accepted") && can("accept_request") ? [{ label: t`Cancel request`, tone: "danger" as const, confirms: true, onClick: () => openModal(setCancelRow, row) }] : []),
   ];
   const messages: Record<RequestView, string> = {
-    all: "No requests in any queue yet. New requests land in Pending review.",
-    pending: "No requests waiting for review. Check Ready for handover for the next step.",
-    accepted: "Nothing to hand over. Accepted requests land here.",
-    active: "Nothing is out on loan. Check Ready for handover to issue a request.",
-    history: "Returned and closed requests will appear here. Check the other queues for work in progress.",
+    all: t`No requests in any queue yet. New requests land in Pending review.`,
+    pending: t`No requests waiting for review. Check Ready for handover for the next step.`,
+    accepted: t`Nothing to hand over. Accepted requests land here.`,
+    active: t`Nothing is out on loan. Check Ready for handover to issue a request.`,
+    overdue: t`Nothing is overdue. Loans past their return date land here.`,
+    history: t`Returned and closed requests will appear here. Check the other queues for work in progress.`,
   };
-  const retry = () => { if (queues.probeError) queues.retry(); else involved.forEach(key => { if (queries[key].isError) void queries[key].refetch(); }); };
+  const retry = () => { if (queues.probeError) queues.retry(); else { involved.forEach(key => { if (queries[key].isError) void queries[key].refetch(); }); queues.retryBadge(); } };
   const loadError = (queues.probeError ? visible : involved).map(key => queries[key].error).find(Boolean);
   const state = queues.finding || involved.some(key => queries[key].isLoading) ? { status: "loading" as const }
     : queues.probeError || involved.some(key => queries[key].isError) ? { status: "error" as const,
@@ -209,22 +235,31 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
     const anchor = (event.target as HTMLElement).closest('nav[aria-label="Page sections"] a');
     if (!anchor || anchor.closest('[role="dialog"]') || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     const next = new URL((anchor as HTMLAnchorElement).href).searchParams.get("queue");
-    if (next && (next === "all" ? visible.length > 1 : visible.includes(next as RequestTab))) { event.preventDefault(); list.update({ queue: next, history: "false", request: "", requestView: "overview" }); }
+    if (next && (next === "all" ? distinctQueues(visible).length > 1 : visible.includes(next as RequestTab))) {
+      event.preventDefault();
+      // Same canonical form as the link itself: queue-only filters and a sort the queue lacks are dropped.
+      const target = new URL((anchor as HTMLAnchorElement).href).searchParams;
+      list.update({ queue: next, history: "false", request: "", requestView: "overview", status: "", due: "", ordering: target.get("ordering") ?? "" });
+    }
   }}>
-    <ListLayout header={{ title: t`Requests`, subtitle: t`Borrow requests from members, from review to return.`,
+    <ListLayout header={{ title: t`Requests`, subtitle: requestTabGuidance[view],
       meta: queues.finding ? <BoxSpinner label={t`Finding request #${list.values.id || list.values.request}…`} /> : undefined,
       primary: tab === "accepted" && selected.count === 1 && selected.results[0] ? primary(selected.results[0]) : undefined }}
       callout={callout}
-      tabs={[...visible, ...(visible.length > 1 ? ["all" as const] : [])].map(key => ({ key, label: requestTabLabels[key], href: requestTabHref(location.pathname, location.search, key),
-        count: key === "pending" ? counts?.pending_requests : key === "accepted" ? counts?.awaiting_issue : undefined }))}
+      tabs={[...visible, ...(distinctQueues(visible).length > 1 ? ["all" as const] : [])].map(key => ({ key, label: requestTabLabels[key], href: requestTabHref(location.pathname, location.search, key),
+        count: tabCount(key) }))}
       activeTab={tab} state={state} isEmpty={!visible.length || queues.notFound || involved.every(key => !queries[key].results.length)}
       empty={{ message: !visible.length ? t`You don't have access to request queues in this makerspace.`
-        : queues.notFound ? t`We couldn't find request #${list.values.id || list.values.request} in your queues.` : messages[tab ?? "pending"] }}
-      filtered={Boolean(search || list.values.id || list.values.request)}
+        : queues.notFound ? t`We couldn't find request #${list.values.id || list.values.request} in your queues.` : messages[view] }}
+      filtered={Boolean(search || list.values.id || list.values.request || chips.length)}
       filteredEmpty={{ message: queues.notFound ? t`We couldn't find request #${list.values.id || list.values.request} in your queues.` : t`No requests match these filters. Clear filters to see your queue.`,
-        action: { label: t`Clear filters`, onClick: () => list.update({ search: "", id: "", request: "", requestView: "overview" }) } }}
-      filters={{ toolbar: <ListViewControls searchControl={{ label: t`Search requests`, placeholder: t`Search by name, email, phone or purpose`, value: search, onChange: value => list.setFilter("search", value) }} state={list} makerspaceId={makerspace.id} entity="requests" search={false} sorts={[["-created_at", "Newest"], ["created_at", "Oldest"], ["return_due_at", "Due first"]]} /> }}
-      body={{ kind: "rows", rows: <div role="region" aria-label={requestTabLabels[tab ?? "pending"]} className={tab === "all" ? "grid gap-8" : undefined}>
+        action: { label: t`Clear filters`, onClick: clearFilters } }}
+      filters={{ toolbar: <ListViewControls searchControl={{ label: t`Search requests`, placeholder: t`Search by name, email, phone or purpose`, value: search, onChange: value => list.setFilter("search", value) }}
+        state={{ ...list, values: { ...list.values, ordering: sortValue } }} makerspaceId={makerspace.id} entity="requests" search={false} sorts={requestTabSorts[view]}
+        controls={<RequestQueueFilterControls makerspaceId={makerspace.id} tab={view} values={list.values} update={patch => list.update(patch)}
+          canSearchItems={Boolean(authority.isSuperadmin || authority.actions?.includes("view_inventory"))} />}
+        activeCount={chips.length} chips={chips} onClear={clearFilters} /> }}
+      body={{ kind: "rows", rows: <div role="region" aria-label={requestTabLabels[view]} className={tab === "all" ? "grid gap-8" : undefined}>
         {/* Decision 242 / U5: accept or reject many pending requests at once (all or nothing). */}
         {tab === "pending" && can("accept_request") && can("reject_request") ? <BulkDecisionBar title={t`Decide several borrow requests`}
           rows={queries.pending.results.map(row => ({ id: row.id, label: `#${row.id} · ${row.requester_display || row.requester_username} · ${row.items.map(item => `${item.product_name} × ${item.requested_quantity}`).join(", ")}` }))}
@@ -236,7 +271,7 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
           if (tab === "all" && !rows.length) return null;
           const list = <RequestList makerspace={makerspace} rows={rows} canViewAudit={canViewAudit} primary={row => primary(row, key)} menu={row => menu(row, key)}
             reject={key === "pending" ? row => ({ label: t`Reject`, tone: "danger", onClick: () => openModal(setRejectRow, row) }) : undefined}
-            extra={key === "active" && makerspace.enabled_features?.includes("loans.renewals") ? row => <StaffLoanRenew makerspaceId={makerspace.id} requestId={row.id} /> : undefined} />;
+            extra={(key === "active" || key === "overdue") && makerspace.enabled_features?.includes("loans.renewals") ? row => <StaffLoanRenew makerspaceId={makerspace.id} requestId={row.id} /> : undefined} />;
           return tab !== "all" ? <div key={key}>{list}</div> : <section key={key} aria-label={requestTabLabels[key]} className="grid gap-3">
             <h2 className="title-section">{requestTabLabels[key]} <span className="font-normal text-muted">({queries[key].count})</span></h2>
             {list}
@@ -257,15 +292,4 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
       {chargeRequestId ? <DamageChargeDialog key={chargeRequestId} makerspaceId={makerspace.id} requestId={chargeRequestId} onClose={() => setChargeRequestId(null)} /> : null}
       </>} />
   </div>;
-}
-
-function defaultDueDate(days: number) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return date;
-}
-function localDateTimeValue(value: string) {
-  const date = new Date(value);
-  const offset = date.getTimezoneOffset() * 60000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 }

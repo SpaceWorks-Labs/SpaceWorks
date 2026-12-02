@@ -71,3 +71,18 @@ describe("staff machine sessions", () => {
     expect(await screen.findByText("Session setting saved.")).toBeVisible();
   });
 });
+
+describe("stopping a live session (UX-B 1.0.0)", () => {
+  it("asks before stopping someone's live session and sends one stop", async () => {
+    staffRequest.mockReset();
+    staffRequest.mockImplementation(async (_path: string, init?: RequestInit) => init?.method === "POST" ? {} :
+      page([{ ...flagged, id: 10, status: "live", needs_review: false, ended_at: null, charge_state: "running" }]));
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Stop session" }));
+    const { within } = await import("@testing-library/react");
+    const dialog = await screen.findByRole("dialog", { name: "Stop this session?" });
+    expect(staffRequest.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Stop session" }));
+    await waitFor(() => expect(staffRequest.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1));
+  });
+});

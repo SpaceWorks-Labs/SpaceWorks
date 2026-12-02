@@ -222,3 +222,25 @@ Run them with the rest of the suite: start the dev stack from the combined tree,
    - Shop order rows are found by `#<id> ·`.
    - The till's Payment panel landmark role.
    - The L21a member page wording after release ("A place is on offer").
+
+## Completeness journeys (`r3-*.spec.ts`)
+
+Nine more journeys from the makerspace completeness audit. They use the same plumbing as the `r2-` specs (`r2.ts`: `StaffApi`,
+`memberApi`, `memberArea`, `staffConsole`, `blockThirdParty`, `unique`), seed what they need through the staff API on the fresh
+`seed_e2e` makerspace and switch on the exact capabilities they use. Run them with `./scripts/dev.sh e2e r3-`. They were written
+against the code and the API contracts and have not yet been run on a live stack.
+
+| Spec | Walks | Switches |
+| --- | --- | --- |
+| `r3-membership-join-renew` | Plan published; visitor sees it on `/join` and in the public list; member stops renewal; survives reload | `membership`, `membership.self_service` |
+| `r3-incidents` | Member reports a near miss; staff see, triage, add and finish an action, resolve; member sees own report | `safety.incidents` |
+| `r3-volunteer-hours` | Member logs 90 minutes; staff approve; a second entry is rejected | `membership.volunteer_credit` |
+| `r3-guest-pass` | Staff issue a pass; holder sees it; staff withdraw it; holder sees Withdrawn; a bad code fails the desk check | `membership.guest_passes` |
+| `r3-check-in` | Member checks in; roster lists them; Home ends it; desk check-in and check-out | `presence` (geofence off) |
+| `r3-stocktake` | Count, refused blank line, complete locks the count, approve then apply (or a clean refusal when a second approver is required) | `stocktake` |
+| `r3-repairs` | Open, triage, assign, start, log a visit, fix (blank refused), close; a second job rejected | `inventory.maintenance`, `inventory.repairs` |
+| `r3-donations` | Donation page loads; member gives; staff settle offline; member sees Received | `finance.donations`, `charges.donations` |
+| `r3-data-export-erasure` | Member requests an export; asks to be erased; staff reject with a note; a second ask is withdrawn | `membership.self_export`, `membership.erasure` |
+
+Not covered: a brand-new account joining (the seed has no second email-verified account), the guest QR scan with a real token,
+online payment of a gift, and approving an erasure (it would erase the seeded member the other specs use).

@@ -19,12 +19,14 @@ SPACE_MANAGER = "space_manager"
 
 
 def manager_rows(makerspace_id):
+    from apps.accounts import rbac
     from apps.makerspaces.models import MakerspaceMembership
 
     return (
-        MakerspaceMembership.staff_tracks.filter(
-            makerspace_id=makerspace_id, status="active", assigned_role__slug=SPACE_MANAGER,
+        rbac.scope_notification_policy(MakerspaceMembership.staff_tracks.all(), makerspace_id=makerspace_id).filter(
+            status="active", assigned_role__slug=SPACE_MANAGER,
             user__is_active=True, user__access_status="active",
+            user__is_tenant_dump_stub=False, user__retired_at__isnull=True, user__merged_into__isnull=True,
         )
         .select_related("user")
         .order_by("pk")
@@ -58,8 +60,11 @@ def send_to_managers(makerspace_id, *, subject, body, event):
             with override_for(user=row.user, makerspace=row.makerspace):
                 text_subject = str(subject() if callable(subject) else subject)
                 text_body = str(body() if callable(body) else body)
+                from apps.integrations.operational_notice_settings import render_governance
+                message = render_governance(event, subject=text_subject, body=text_body,
+                    makerspace_name=row.makerspace.name)
             dispatch_email(
-                to_email=email, subject=text_subject, text_body=text_body, makerspace=None,
+                to_email=email, subject=message["subject"], text_body=message["text"], makerspace=None,
                 connection="platform", stream="governance", event=event, audience="space_manager",
                 persist_body=False, sync=True,
             )
@@ -103,9 +108,5 @@ MESSAGES = {
 
 
 def notify(makerspace, kind, *, reason=""):
-    subject, body = MESSAGES[kind]
-    values = {"name": makerspace.name, "reason": reason}
-    schedule_manager_mail(
-        makerspace.pk, subject=lambda: gettext(subject).format(**values), body=lambda: gettext(body).format(**values),
-        event=f"space_control_{kind}",
-    )
+    from apps.integrations.governance_notice_delivery import queue
+    queue(makerspace, "space_control_" + kind)

@@ -1,10 +1,10 @@
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.hosting_requests.models import HostingRequest
 
-ACK = {"detail": "Check your email to confirm your request."}
+ACK = {"detail": gettext_lazy("Check your email to confirm your request.")}
 EXPIRING = (HostingRequest.Status.INVITED, HostingRequest.Status.PENDING_VERIFICATION)
 
 
@@ -30,7 +30,7 @@ class HostingRequestSubmitSerializer(serializers.Serializer):
     )
     website = serializers.CharField(
         required=False, allow_blank=True, write_only=True,
-        help_text="Leave empty. Anti-spam field that real browsers never fill.",
+        help_text="Leave empty. Anti-spam field that real browsers never fill.", max_length=200,
     )
 
     def validate(self, attrs):

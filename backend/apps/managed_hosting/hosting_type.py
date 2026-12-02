@@ -78,4 +78,32 @@ def set_type(actor, makerspace, value, *, reason="superadmin"):
         if before != value:
             audit.record(actor, "managed_hosting.hosting_type_changed", makerspace=row.makerspace, target=row,
                          meta={"from": before, "to": value, "reason": reason})
+    if before == HOSTED and value == OWN:
+        _release_hosting_read_only(row.makerspace_id)
     return row
+
+
+def release_all_hosting_read_only():
+    """Hosting was switched off (decision 1132b): every space behaves as own, so lift what hosting caused."""
+    from apps.space_controls.models import SpaceControlState
+
+    Source = SpaceControlState.ReadOnlySource
+    ids = SpaceControlState.objects.filter(
+        read_only_at__isnull=False, read_only_source__in=(Source.TRIAL_EXPIRED, Source.PAYMENT_OVERDUE),
+    ).values_list("makerspace_id", flat=True)
+    for makerspace_id in list(ids):
+        _release_hosting_read_only(makerspace_id)
+
+
+def _release_hosting_read_only(makerspace_id):
+    """An own space is never restricted by the hosting machinery (#236), and once it stops being hosted nothing
+    else would lift a read-only that the trial sweep or the overdue enforcement set: undo exactly those two
+    sources. A manual read-only is the operator's own and stays."""
+    from apps.space_controls.models import SpaceControlState
+    from apps.space_controls.services_access import lift_read_only
+
+    Source = SpaceControlState.ReadOnlySource
+    for source in (Source.TRIAL_EXPIRED, Source.PAYMENT_OVERDUE):
+        if SpaceControlState.objects.filter(makerspace_id=makerspace_id, read_only_source=source,
+                                            read_only_at__isnull=False).exists():
+            lift_read_only(None, makerspace_id, source=source)

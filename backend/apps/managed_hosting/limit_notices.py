@@ -28,17 +28,48 @@ def recipients(space):
     from apps.accounts import rbac
     from apps.accounts.models import User
     from apps.makerspaces.models import MakerspaceMembership
-    managers = [m.user for m in MakerspaceMembership.staff_tracks.filter(
-        makerspace=space, status="active", user__is_active=True,
+    managers = [m.user for m in rbac.scope_notification_policy(
+        MakerspaceMembership.staff_tracks.all(), makerspace_id=space.pk).filter(
+        status="active", user__is_active=True,
+        user__is_tenant_dump_stub=False, user__retired_at__isnull=True, user__merged_into__isnull=True,
         user__access_status=User.AccessStatus.ACTIVE).select_related("user")
         if rbac.can(m.user, rbac.Action.MANAGE_MAKERSPACE, space.pk)]
-    admins = list(User.objects.filter(is_active=True, role=User.Role.SUPERADMIN))
+    from django.db.models import Q
+    from apps.accounts.platform_authority import is_platform_superadmin
+    admins = list(User.objects.filter(Q(is_superuser=True) | Q(role=User.Role.SUPERADMIN),
+        is_active=True, access_status=User.AccessStatus.ACTIVE, is_tenant_dump_stub=False,
+        retired_at__isnull=True, merged_into__isnull=True))
     seen, out = set(), []
-    for user in managers + admins:
+    for user in managers + [admin for admin in admins if is_platform_superadmin(admin)]:
         if user.pk not in seen:
             seen.add(user.pk)
             out.append(user)
     return out
+
+
+def _summary(space, event, title, summary, key, period, threshold):
+    from apps.integrations.operational_notice_settings import render_governance
+    from apps.accounts import rbac
+    from apps.integrations.models_email import EmailTemplate
+    if rbac.scope_notification_policy(EmailTemplate.objects.all(), makerspace_id=space.pk).filter(
+            stream="accounts", audience="staff", key="quota_warning", is_active=True).exists():
+        from types import SimpleNamespace
+        from apps.integrations.operation_failure_notifications import render
+        return render(SimpleNamespace(makerspace=space, recipient=None, event="quota_warning",
+            context={"threshold": threshold, "quota_key": key, "period": str(period)}))
+    return render_governance(event, subject=title, body=summary, makerspace_name=space.name,
+        threshold=threshold, quota_key=key, period=str(period))
+
+
+def _enabled(space, user, event):
+    from apps.accounts.platform_authority import is_platform_superadmin
+    from apps.integrations.operational_notice_settings import summary_recipient
+    if not is_platform_superadmin(user) and not summary_recipient(space.pk, user.pk):
+        return False
+    from apps.integrations.notification_personal_policy import personal_enabled
+    from apps.integrations.notification_catalog import is_notification_enabled
+    return (is_notification_enabled(space, "api_access", "in_app")
+        and personal_enabled(space, user.pk, "api_access", "in_app", event=event))
 
 
 def notify_reached(space, key, period, label, *, quota=False):
@@ -56,12 +87,15 @@ def notify_reached(space, key, period, label, *, quota=False):
                    gettext("This space has used the %(what)s allowed by the platform. "
                            "The in-app inbox keeps working; the limited channel is paused until next month.")
                    ) % {"what": gettext(label)}
+        message = _summary(space, EVENT, title, summary, key, period, 100)
         with tenant_write(space.pk):
             for user in recipients(space):
+                if not _enabled(space, user, EVENT):
+                    continue
                 NotificationInboxRow.objects.get_or_create(
                     makerspace=space, user=user,
                     event_key=uuid5(NAMESPACE_URL, f"platform-limit:{space.pk}:{key}:{period}:{user.pk}"),
-                    defaults={"feature": "api_access", "event": EVENT, "title": title, "summary": summary,
+                    defaults={"feature": "api_access", "event": EVENT, "title": message["subject"], "summary": message["text"],
                               "link": _link_for(space, user)})
     except Exception:
         logger.warning("platform_limit_notice_failed", extra={"makerspace_id": getattr(space, "pk", None)})
@@ -98,12 +132,16 @@ def notify_threshold(space, key, label, level, percent, period):
             if lost:
                 summary += " " + gettext("%(n)s telemetry samples were dropped in the last 7 days because of this limit.") % {"n": lost}
         prefix = "platform-limit" if full else "platform-limit-warning"
+        event = EVENT if full else WARNING_EVENT
+        message = _summary(space, event, title, summary, key, period, 100 if full else 80)
         with tenant_write(space.pk):
             for user in recipients(space):
+                if not _enabled(space, user, event):
+                    continue
                 NotificationInboxRow.objects.get_or_create(
                     makerspace=space, user=user,
                     event_key=uuid5(NAMESPACE_URL, f"{prefix}:{space.pk}:{key}:{period}:{user.pk}"),
-                    defaults={"feature": "api_access", "event": EVENT if full else WARNING_EVENT, "title": title,
-                              "summary": summary, "link": _link_for(space, user)})
+                    defaults={"feature": "api_access", "event": event, "title": message["subject"],
+                              "summary": message["text"], "link": _link_for(space, user)})
     except Exception:
         logger.warning("limit_threshold_notice_failed", extra={"makerspace_id": getattr(space, "pk", None)})

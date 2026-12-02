@@ -8,7 +8,7 @@ from apps.makerspaces.limit_modules import group_of, module_of
 from apps.makerspaces.limits_core import CAP_LIMIT_KEYS, NUMERIC_LIMIT_KEYS
 
 from .enforcement import NOT_SET, plan_limit
-from .limit_catalogue import effective_limit, label_of, registry_keys, unit_of, used_of
+from .limit_catalogue import AMOUNT_KEYS, amount_usage, effective_limit, label_of, registry_keys, unit_of, used_of
 from .limit_defaults import platform_default
 from .usage import level
 
@@ -60,4 +60,7 @@ def overview_rows(makerspace, *, limited_only=False):
         rows.append({"key": key, "label": label_of(key), "unit": unit_of(key), "module": module_of(key),
                      "group": group_of(key), "limit": limit, "used": used, "percent": percent,
                      "level": level(percent), "source": source_of(makerspace, key)})
+        if key in AMOUNT_KEYS:
+            rows[-1].update(amount_usage(makerspace, key, limit))
+            rows[-1]["level"] = level(rows[-1]["percent"])
     return rows

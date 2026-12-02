@@ -27,7 +27,8 @@ TAGS = ["Managed hosting"]
 def _space(request, makerspace_id, *, plans_required=True):
     if plans_required:
         require_plans_enabled()
-    space = get_object_or_404(servable_queryset(Makerspace.objects.all()), pk=makerspace_id)
+    space = get_object_or_404(rbac.scope_by_makerspace(
+        request.user, servable_queryset(Makerspace.objects.all()), makerspace_field="pk"), pk=makerspace_id)
     if not rbac.can(request.user, rbac.Action.MANAGE_MAKERSPACE, space.pk):
         raise PermissionDenied(gettext("Managing this makerspace is required."))
     return space
@@ -51,6 +52,22 @@ class SpaceInvoiceListView(APIView):
         space = _space(request, makerspace_id)
         rows = HostingInvoice.objects.filter(makerspace=space).prefetch_related("receipts").exclude(status="void")
         return Response(s.SpaceHostingInvoiceSerializer(rows, many=True).data)
+
+
+    @extend_schema(tags=TAGS, summary="Choose this invoice's authorized billing contacts",
+        description="Space Manager and recent session reauthentication required. Only current managers or finance-authorized people in this space may be selected. Mandatory platform invoice mail keeps its fixed policy.",
+        request=s.BillingContactsWriteSerializer,
+        responses={200: s.SpaceHostingInvoiceSerializer, **errors(400, 401, 403, 404, 423, 503)})
+    def patch(self, request, makerspace_id):
+        space = _space(request, makerspace_id)
+        from apps.accounts.reauthentication import require_recent_reauth
+        from .billing_contacts import replace
+        require_recent_reauth(request)
+        body = s.BillingContactsWriteSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        row = replace(space, body.validated_data["invoice_id"],
+                      body.validated_data["billing_contact_ids"], actor=request.user)
+        return Response(s.SpaceHostingInvoiceSerializer(row).data)
 
 
 class SpaceInvoiceCheckoutView(APIView):

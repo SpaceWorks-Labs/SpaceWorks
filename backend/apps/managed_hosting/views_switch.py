@@ -23,12 +23,22 @@ from django.utils.translation import gettext
 
 
 class HostingSwitchSerializer(serializers.Serializer):
-    enabled = serializers.BooleanField()
+    # Either field may be sent; at least one is required. `applications_open` is the "accept new hosting requests" switch.
+    enabled = serializers.BooleanField(required=False)
     forced_by_environment = serializers.BooleanField(read_only=True)
+    applications_open = serializers.BooleanField(required=False)
+    applications_forced_by_environment = serializers.BooleanField(read_only=True)
+
+    def validate(self, attrs):
+        if not attrs:
+            raise serializers.ValidationError(gettext("Send enabled, applications_open or both."))
+        return attrs
 
 
 def _payload():
-    return {"enabled": hosting_enabled(), "forced_by_environment": hosting_switch_forced()}
+    from apps.hosting_requests.availability import applications_open, environment_open
+    return {"enabled": hosting_enabled(), "forced_by_environment": hosting_switch_forced(),
+            "applications_open": applications_open(), "applications_forced_by_environment": not environment_open()}
 
 
 class HostingSwitchView(RecentReauthenticationMixin, APIView):
@@ -45,15 +55,31 @@ class HostingSwitchView(RecentReauthenticationMixin, APIView):
     def put(self, request):
         body = HostingSwitchSerializer(data=request.data)
         body.is_valid(raise_exception=True)
-        if hosting_switch_forced():
+        data = body.validated_data
+        if "enabled" in data and hosting_switch_forced():
             raise serializers.ValidationError(
                 {"enabled": gettext("This install sets MANAGED_PLANS_ENABLED, which overrides the switch.")})
+        if "applications_open" in data:
+            from apps.hosting_requests.availability import environment_open
+            if not environment_open():
+                raise serializers.ValidationError({"applications_open": gettext(
+                    "This install sets HOSTING_APPLICATIONS_OPEN to false, which overrides the switch.")})
         with transaction.atomic():
             row = PlatformHostingBillingSettings.objects.select_for_update().get(pk=PlatformHostingBillingSettings.load().pk)
-            before = row.hosting_enabled
-            row.hosting_enabled = body.validated_data["enabled"]
+            if "enabled" in data:
+                before = row.hosting_enabled
+                row.hosting_enabled = data["enabled"]
+                audit.record(request.user, "managed_hosting.hosting_switch_changed", makerspace=None, target=row,
+                             meta={"from": before, "to": row.hosting_enabled})
+            if "applications_open" in data:
+                before = row.applications_open
+                row.applications_open = data["applications_open"]
+                audit.record(request.user, "managed_hosting.applications_switch_changed", makerspace=None, target=row,
+                             meta={"from": before, "to": row.applications_open})
             row.updated_by = request.user
             row.save()
-            audit.record(request.user, "managed_hosting.hosting_switch_changed", makerspace=None, target=row,
-                         meta={"from": before, "to": row.hosting_enabled})
+        if "enabled" in data and not data["enabled"]:
+            from .hosting_type import hosting_active, release_all_hosting_read_only
+            if not hosting_active():  # a platform domain keeps hosting on whatever the switch says
+                release_all_hosting_read_only()
         return Response(_payload())

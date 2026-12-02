@@ -15,6 +15,9 @@ from .limit_defaults import all_defaults
 from .limit_overview import overview_rows
 from .limit_services import set_platform_defaults
 from .views_space import _space
+from .serializers import CurrencyLimitUsageSerializer
+from apps.core.input_bounds import MaxItemsValidator
+
 
 TAGS = ["Managed hosting"]
 
@@ -27,7 +30,7 @@ class LimitGroupSerializer(serializers.Serializer):
 class LimitDefaultRowSerializer(serializers.Serializer):
     key = serializers.CharField()
     label = serializers.CharField()
-    unit = serializers.ChoiceField(choices=["count", "bytes"])
+    unit = serializers.ChoiceField(choices=["count", "bytes", "amount"])
     module = serializers.CharField(help_text="The module that owns this limit (`limit_modules.KEY_MODULE`).")
     group = serializers.CharField(help_text="The module group it is shown under.")
     default = serializers.IntegerField(allow_null=True, help_text="null = no platform default (unlimited, the default).")
@@ -41,7 +44,7 @@ class LimitDefaultsSerializer(serializers.Serializer):
 class LimitDefaultsUpdateSerializer(serializers.Serializer):
     defaults = serializers.DictField(
         help_text="Keys to change: a non-negative integer sets the platform default (bytes for byte keys); "
-                  "null or -1 removes it. Keys left out are unchanged. Unknown or boolean keys are refused.")
+                  "null or -1 removes it. Keys left out are unchanged. Unknown or boolean keys are refused.", child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(1000)]), validators=[MaxItemsValidator(100)])
 
 
 def _payload():
@@ -91,9 +94,10 @@ class PlatformLimitDefaultsView(RecentReauthenticationMixin, APIView):
 
 
 class LimitUsageRowSerializer(serializers.Serializer):
+    amounts = CurrencyLimitUsageSerializer(many=True, required=False, allow_null=True)
     key = serializers.CharField()
     label = serializers.CharField()
-    unit = serializers.ChoiceField(choices=["count", "bytes"])
+    unit = serializers.ChoiceField(choices=["count", "bytes", "amount"])
     module = serializers.CharField()
     group = serializers.CharField()
     limit = serializers.IntegerField(allow_null=True, help_text="null = unlimited.")

@@ -49,6 +49,10 @@ RESUBMIT_FIELDS = ("space_name", "location", "space_website_url", "description",
                    "new_organization_name")
 
 
+from apps.hosting_requests.open_cap import (  # noqa: E402,F401 -- re-exported: the cap lives in open_cap.py
+    MAX_OPEN_PER_PERSON, OPEN_STATUSES, cap_key, create_public_capped, under_open_cap)
+
+
 def _transition(row, to):
     if (row.status, to) not in ALLOWED:
         raise HostingRequestConflict()

@@ -18,3 +18,5 @@ class ManagedHostingConfig(AppConfig):
         from .throttle_rates import install
 
         install()
+        from .billing_notices import register
+        register()

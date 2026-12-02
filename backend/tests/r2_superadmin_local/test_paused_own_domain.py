@@ -34,4 +34,6 @@ def test_archived_paused_space_is_not_discoverable_from_public_status():
     bootstrap = client.get("/api/v1/bootstrap", {"tenant": lab.public_code})
     availability = client.get(f"/api/v1/public/makerspaces/{lab.slug}/availability")
     assert bootstrap.status_code == 404 and "code" not in bootstrap.json()
-    assert availability.status_code == 404
+    # Decision 1100 / UX-D B4: the slug is public, so the availability probe names the archived state
+    # (archival still wins over "paused"); the bootstrap probe above stays a concealed 404.
+    assert availability.status_code == 200 and availability.json() == {"state": "archived"}

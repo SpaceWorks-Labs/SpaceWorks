@@ -52,12 +52,18 @@ def save_plan(actor, data, plan=None):
     require_plans_enabled()
     with transaction.atomic():
         created = plan is None
-        plan = plan or HostingPlan(created_by=actor)
+        if created:
+            plan = HostingPlan(created_by=actor)
+        else:  # fix839: re-read under lock so a stale copy never overwrites other plan columns
+            plan = HostingPlan.objects.select_for_update().get(pk=plan.pk)
         for name in PLAN_FIELDS:
             if name in data:
                 setattr(plan, name, data[name])
-        plan.save()
         fields = sorted(name for name in PLAN_FIELDS if name in data)
+        if created:
+            plan.save()
+        else:
+            plan.save(update_fields=[*fields, "updated_at"])
         if created:
             audit.record(actor, "managed_hosting.plan_created", makerspace=None, target=plan, meta={"fields": fields})
         else:

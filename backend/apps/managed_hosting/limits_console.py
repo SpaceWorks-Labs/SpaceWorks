@@ -27,8 +27,10 @@ def _daily_notifications(makerspace):
     from django.utils import timezone
 
     from apps.integrations.models import DailyNotificationCounter
+    from apps.makerspaces.local_time import to_local
 
-    return dict(DailyNotificationCounter.objects.filter(makerspace=makerspace, day=timezone.now().date())
+    return dict(DailyNotificationCounter.objects.filter(makerspace=makerspace,
+                                                        day=to_local(makerspace, timezone.now()).date())
                 .values_list("channel", "count"))
 
 

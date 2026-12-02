@@ -51,7 +51,8 @@ def _usage(space):
     snapshot = usage_snapshot(space)
     for row in snapshot["resources"]:
         used, limit = row["used"], row["limit"]
-        row["percent"] = round(used * 100 / limit, 1) if used is not None and limit else None
+        row["percent"] = row.get("percent") if row["unit"] == "amount" else (
+            round(used * 100 / limit, 1) if used is not None and limit else None)
     peaks = [row["percent"] for row in snapshot["resources"] if row["percent"] is not None]
     return {"managed": snapshot["managed"], "resources": snapshot["resources"]}, (max(peaks) if peaks else None)
 

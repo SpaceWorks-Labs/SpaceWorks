@@ -29,10 +29,14 @@ def sweep_space(space):
             SpaceLimitThreshold.objects.filter(makerspace=space).exists()):
         return {"notified": [], "reset": []}  # nothing can be limited: skip every counter
     period = datetime.now(UTC).strftime("%Y-%m")
-    rows = {row["key"]: row for row in overview_rows(space, limited_only=True)}
     notified, reset = [], []
     with tenant_write(space.pk):  # markers and inbox rows are tenant writes: a gated space is skipped
+        # fix839: take the lock FIRST (the space row also serializes the first-ever crossing, when no marker
+        # row exists to lock), then compute the levels, so a concurrent sweep cannot act on a stale level.
+        from apps.makerspaces.models import Makerspace
+        space = Makerspace.objects.select_for_update().get(pk=space.pk)
         marks = {m.key: m for m in SpaceLimitThreshold.objects.select_for_update().filter(makerspace=space)}
+        rows = {row["key"]: row for row in overview_rows(space, limited_only=True)}
         for key, mark in marks.items():
             row = rows.get(key)
             if row is None or LEVELS[row["level"]] == 0:
@@ -40,6 +44,9 @@ def sweep_space(space):
                 reset.append(key)
         for key, row in rows.items():
             level = LEVELS[row["level"]]
+            from apps.integrations.operation_failure_policy import quota_warning
+            if row.get("used") is not None:
+                quota_warning(space, key, period, row["used"], row["limit"])
             mark = marks.get(key)
             previous = mark.level if mark and key not in reset else 0
             if level > previous:

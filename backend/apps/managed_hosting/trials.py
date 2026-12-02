@@ -21,24 +21,34 @@ EXPIRED_REASON = gettext_noop("The trial of this space has ended. Ask the platfo
 
 
 def remind(row, now):
-    days_left = math.ceil((row.trial_ends_at - now).total_seconds() / 86400)
-    keys = [f"trial:{days}" for days in REMINDER_DAYS if days_left <= days and f"trial:{days}" not in row.reminders_sent]
-    if not keys:
-        return False
-    space = row.makerspace
-    name, plan, ends = space.name, row.plan.name, f"{timezone.localtime(row.trial_ends_at):%Y-%m-%d}"
-    schedule_manager_mail(space.pk,
-                          subject=lambda: ngettext("%(name)s: your trial ends in %(days)s day",
-                                                   "%(name)s: your trial ends in %(days)s days", days_left)
-                          % {"name": name, "days": days_left},
-                          body=lambda: gettext(
-                              "The %(plan)s trial for %(name)s ends on %(date)s. After that the space becomes "
-                              "read-only until a plan is chosen. Contact the platform operator to continue."
-                          ) % {"plan": plan, "name": name, "date": ends},
-                          event="managed_hosting_trial_reminder")
-    row.reminders_sent = [*row.reminders_sent, *keys]
-    row.save(update_fields=["reminders_sent"])
-    return True
+    # Two overlapping sweeps must not both pass the "not yet reminded" check and mail twice: the marker is
+    # re-read and written under the row lock, and the mail goes out on commit (never for a rolled-back marker).
+    with transaction.atomic():
+        locked = SpacePlanAssignment.objects.select_for_update().select_related("plan").get(pk=row.pk)
+        # The sweep's copy of the row can be stale: a plan re-assigned since then restarted the trial, so the
+        # end date and the "already reminded" markers are judged on the locked row only.
+        if locked.trial_ends_at is None or locked.trial_ends_at <= now or locked.trial_expired_at is not None:
+            return False
+        days_left = math.ceil((locked.trial_ends_at - now).total_seconds() / 86400)
+        keys = [f"trial:{days}" for days in REMINDER_DAYS
+                if days_left <= days and f"trial:{days}" not in locked.reminders_sent]
+        if not keys:
+            return False
+        space = row.makerspace
+        from apps.makerspaces.local_time import to_local
+        name, plan, ends = space.name, locked.plan.name, f"{to_local(space, locked.trial_ends_at):%Y-%m-%d}"
+        schedule_manager_mail(space.pk,
+                              subject=lambda: ngettext("%(name)s: your trial ends in %(days)s day",
+                                                       "%(name)s: your trial ends in %(days)s days", days_left)
+                              % {"name": name, "days": days_left},
+                              body=lambda: gettext(
+                                  "The %(plan)s trial for %(name)s ends on %(date)s. After that the space becomes "
+                                  "read-only until a plan is chosen. Contact the platform operator to continue."
+                              ) % {"plan": plan, "name": name, "date": ends},
+                              event="managed_hosting_trial_reminder")
+        locked.reminders_sent = [*locked.reminders_sent, *keys]
+        locked.save(update_fields=["reminders_sent"])
+        return True
 
 
 def expire(row, now):
@@ -47,7 +57,8 @@ def expire(row, now):
 
     with transaction.atomic():
         locked = SpacePlanAssignment.objects.select_for_update().get(pk=row.pk)
-        if locked.trial_expired_at is not None:
+        # A plan assigned after the sweep read its copy restarted the trial (a new end date): that trial is not over.
+        if locked.trial_expired_at is not None or locked.trial_ends_at != row.trial_ends_at:
             return False
         locked.trial_expired_at = now
         locked.save(update_fields=["trial_expired_at"])

@@ -33,6 +33,6 @@ class SpaceControlConflict(APIException):
 
     status_code = status.HTTP_409_CONFLICT
 
-    def __init__(self, code, detail):
-        super().__init__({"detail": detail, "code": code}, code=code)
-        self.detail = {"detail": detail, "code": code}
+    def __init__(self, code, detail, **extra):
+        super().__init__({"detail": detail, "code": code, **extra}, code=code)
+        self.detail = {"detail": detail, "code": code, **extra}

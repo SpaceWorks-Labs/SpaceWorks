@@ -19,6 +19,7 @@ from apps.openapi_errors import errors
 
 from . import billing, plans, serializers as s
 from .availability import require_plans_enabled
+from .plan_overlimit import over_limit_summary
 from .models import HostingInvoice, HostingPlan, PlatformHostingBillingSettings, SpacePlanAssignment
 from django.utils.translation import gettext
 
@@ -60,12 +61,28 @@ class PlanDetailView(_Platform):
         return Response(s.HostingPlanSerializer(get_object_or_404(HostingPlan, pk=pk)).data)
 
     @extend_schema(tags=TAGS, summary="Change a hosting plan", request=s.HostingPlanSerializer,
-                   responses={200: s.HostingPlanSerializer, **errors(400, 401, 403, 404)})
+                   parameters=[OpenApiParameter("dry_run", bool, description="Preview: run the full save, return the "
+                                                "same `over_limit` summary, then roll everything back (no plan change, no audit row).")],
+                   description="Never refused for being below current usage. `over_limit` lists the spaces on this plan "
+                               "already above the new limits or holding a module the plan no longer includes; "
+                               "new writes over a limit are refused as before (`plan_limit_reached`).",
+                   responses={200: s.HostingPlanPatchResultSerializer, **errors(400, 401, 403, 404)})
     def patch(self, request, pk):
         plan = get_object_or_404(HostingPlan, pk=pk)
         body = s.HostingPlanSerializer(plan, data=request.data, partial=True)
         body.is_valid(raise_exception=True)
-        return Response(s.HostingPlanSerializer(plans.save_plan(request.user, body.validated_data, plan)).data)
+        dry_run = request.query_params.get("dry_run", "").lower() in ("1", "true", "yes")
+        # A preview runs the REAL save (same auth, validation, row lock) inside a transaction it then rolls back, so
+        # the summary is by construction the one the real save returns, and nothing (plan row, audit row) persists.
+        with transaction.atomic():
+            saved = plans.save_plan(request.user, body.validated_data, plan)
+            data = dict(s.HostingPlanSerializer(saved).data)
+            touched = {"limits", "allowed_modules", "is_active"} & set(body.validated_data)
+            data["over_limit"] = over_limit_summary(saved) if touched else []
+            data["dry_run"] = dry_run
+            if dry_run:
+                transaction.set_rollback(True)
+        return Response(data)
 
 
 class SpacePlanView(_Platform):
@@ -88,7 +105,7 @@ class SpacePlanView(_Platform):
                            trial_days=body.validated_data["trial_days"])
         return Response(s.HostingPlanAssignmentSerializer(row).data)
 
-    @extend_schema(tags=TAGS, summary="Remove a space's hosting plan (fair-use defaults apply again)",
+    @extend_schema(request=None, tags=TAGS, summary="Remove a space's hosting plan (fair-use defaults apply again)",
                    responses={204: OpenApiResponse(description="Removed."), **errors(401, 403, 404)})
     def delete(self, request, makerspace_id):
         get_object_or_404(Makerspace, pk=makerspace_id)

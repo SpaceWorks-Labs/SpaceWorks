@@ -13,6 +13,7 @@ from apps.openapi_errors import errors
 from django.utils.translation import gettext
 
 from .limit_services import bulk_update_space_overrides
+from apps.core.input_bounds import MaxItemsValidator
 
 
 TAGS = ["Managed hosting"]
@@ -23,9 +24,9 @@ class BulkLimitsSerializer(serializers.Serializer):
                                            max_length=50)
     set = serializers.DictField(required=False, default=dict,
                                 help_text="Keys to set on every listed space: a number, -1 or null (no limit), or "
-                                          "the boolean `custom_domain`. Keys not listed are left alone.")
-    clear = serializers.ListField(child=serializers.CharField(), required=False, default=list,
-                                  help_text="Keys to reset to none (the stored override is removed).")
+                                          "the boolean `custom_domain`. Keys not listed are left alone.", child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(1000)]), validators=[MaxItemsValidator(100)])
+    clear = serializers.ListField(child=serializers.CharField(max_length=100), required=False, default=list,
+                                  help_text="Keys to reset to none (the stored override is removed).", max_length=100)
 
     def validate_makerspace_ids(self, value):
         if len(value) != len(set(value)):

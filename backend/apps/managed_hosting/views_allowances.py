@@ -21,11 +21,14 @@ from apps.openapi_errors import errors
 
 from .limits_role import AREA_NAMES, allowance_rows
 
+from .serializers import CurrencyLimitUsageSerializer
+
 
 class StaffAllowanceRowSerializer(serializers.Serializer):
+    amounts = CurrencyLimitUsageSerializer(many=True, required=False, allow_null=True)
     key = serializers.CharField()
     label = serializers.CharField()
-    unit = serializers.ChoiceField(choices=["bytes", "count"])
+    unit = serializers.ChoiceField(choices=["count", "bytes", "amount"])
     limit = serializers.IntegerField()
     used = serializers.IntegerField(allow_null=True, help_text="Null for a per-file cap (nothing to count).")
     remaining = serializers.IntegerField(allow_null=True)

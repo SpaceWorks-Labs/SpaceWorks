@@ -19,7 +19,7 @@ from rest_framework.views import APIView
 
 from apps.hardware_requests.public_request_views import _honeypot_filled
 from apps.hosting_requests import workflow
-from apps.hosting_requests.availability import require_public_available
+from apps.hosting_requests.availability import require_applications_open, require_public_available
 from apps.hosting_requests.serializers import (
     ACK,
     HostingAckSerializer,
@@ -66,18 +66,23 @@ class HostingRequestSubmitView(APIView):
     @extend_schema(
         tags=TAGS, auth=[], summary="Ask to host a makerspace on this platform",
         description="Always answers 202 with the same body. A confirmation link is emailed; "
-                    "the request reaches review only after the address is confirmed.",
+                    "the request reaches review only after the address is confirmed. At most 3 open requests "
+                    "per address (further ones are silently not created); 404 while applications are closed.",
         request=HostingRequestSubmitSerializer,
         responses={202: HostingAckSerializer, **SUBMIT_ERRORS},
     )
     def post(self, request):
-        require_public_available()
+        require_applications_open()
         if _honeypot_filled(request.data):
             return _ack()
         serializer = HostingRequestSubmitSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         if _email_budget_left(request, self):
-            workflow.create_public(serializer.validated_data)
+            if workflow.create_public_capped(serializer.validated_data) is None:
+                # decision 975: same 202 as any submission, so the cap never reveals an address has requests
+                from apps.accounts.audit_events import fingerprint
+                logger.info("hosting_request_open_cap", extra={"email_fingerprint": fingerprint(
+                    str(serializer.validated_data.get("applicant_email") or ""))})
         return _ack()
 
 

@@ -8,7 +8,7 @@ from apps.makerspaces import limits
 from apps.makerspaces.limits_core import RESOURCE_LABELS
 
 from .enforcement import MONTHLY_KEYS, MONTHLY_LABELS, NOT_SET, _assignment, monthly_used, plan_limit
-from .limit_catalogue import NEW_KEYS, effective_limit, label_of, registry_keys, unit_of, used_of
+from .limit_catalogue import AMOUNT_KEYS, amount_usage, NEW_KEYS, effective_limit, label_of, registry_keys, unit_of, used_of
 
 WARNING_AT = 80
 
@@ -34,7 +34,7 @@ def platform_resources(makerspace):
     from apps.makerspaces.limit_modules import group_of
 
     from .platform_limits import usage_rows
-    return [{**row, "unit": "count", "group": group_of(row["key"]), "level": level(row["percent"])}
+    return [{**row, "group": group_of(row["key"]), "level": level(row["percent"])}
             for row in usage_rows(makerspace)]
 
 
@@ -65,6 +65,14 @@ def _override_resources(makerspace):
             rows.append(_row(key, label_of(key), used_of(makerspace, key), limit, unit_of(key)))
         elif counter:
             rows.append(_row(key, RESOURCE_LABELS.get(key, key), counter(makerspace), limit, unit_of(key)))
+    return _amount_rows(makerspace, rows)
+
+
+def _amount_rows(makerspace, rows):
+    for row in rows:
+        if row["key"] in AMOUNT_KEYS:
+            row.update(amount_usage(makerspace, row["key"], row["limit"]))
+            row["level"] = level(row["percent"])
     return rows
 
 
@@ -100,6 +108,7 @@ def plan_usage(makerspace):
         used = counter(makerspace) if counter else None
         resources.append(_row(key, RESOURCE_LABELS.get(key, key), used, limits.resource_limit(makerspace, key),
                               unit_of(key)))
+    resources = _amount_rows(makerspace, resources)
     warnings = [f"{item['label'].capitalize()}: {item['percent']:.0f}% of the plan is used."
                 for item in resources if item["level"] != "ok"]
     return {

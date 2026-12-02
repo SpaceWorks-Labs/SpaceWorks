@@ -48,6 +48,7 @@ admin-card-design-export admin-card-design-badge-export member-admission-export 
 
 SETTLEMENT_OPERATIONS = frozenset({
     "gateway_poll", "membership_admission_settlement", "account_purge", "encryption.key_job",
+    "event_order_settlement",
 })
 # Sweeps that only deliver, expire, retain or reconcile what already exists.
 READ_ONLY_OPERATIONS = SETTLEMENT_OPERATIONS | frozenset({

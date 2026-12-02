@@ -81,6 +81,7 @@ class HostingInvoice(models.Model):
     period_start = models.DateField(null=True, blank=True)
     period_end = models.DateField(null=True, blank=True)
     due_on = models.DateField(db_index=True)
+    billing_contact_ids = models.JSONField(default=list, blank=True)
     status = models.CharField(max_length=8, choices=Status.choices, default=Status.OPEN, db_index=True)
     paid_at = models.DateTimeField(null=True, blank=True)
     voided_at = models.DateTimeField(null=True, blank=True)
@@ -144,8 +145,12 @@ class PlatformHostingBillingSettings(models.Model):
 
     # #234: the one "host other makerspaces" switch (plans, limits, requests, platform fallbacks).
     hosting_enabled = models.BooleanField(default=False)
+    # Decision 975/984: the console switch for NEW public hosting requests (existing applicants carry on). Default open;
+    # `HOSTING_APPLICATIONS_OPEN=false` in the environment closes it whatever this says.
+    applications_open = models.BooleanField(default=True)
     auto_enforce_enabled = models.BooleanField(default=False)
     grace_days = models.PositiveSmallIntegerField(default=14)
+    notice_templates = models.JSONField(default=dict, blank=True)
     provider = models.CharField(max_length=16, blank=True, choices=[("", "None"), ("stripe", "Stripe"),
                                                                      ("razorpay", "Razorpay")])
     stripe_secret_key = models.TextField(blank=True)

@@ -87,7 +87,7 @@ def confirm(user):
         bypass.actor = user
         if bypass.phase != "control":
             bypass.phase = "confirmed"
-    elif bypass.phase != "control":
+    else:  # decision 1136: a non-superadmin seen by the late guard loses admission, /control/ included
         bypass.phase = "revoked"
 
 

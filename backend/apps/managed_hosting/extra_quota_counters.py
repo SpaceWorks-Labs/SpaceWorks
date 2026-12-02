@@ -145,7 +145,8 @@ def storage_evidence_bytes(space):
     from apps.evidence.models import EvidenceUploadFinalization
     rows = EvidenceUploadFinalization.objects.filter(evidence__makerspace=space, quota_charged=True).exclude(
         evidence__object_retention_state__status="expired")
-    return int(rows.aggregate(total=Sum("size_bytes"))["total"] or 0)
+    from apps.makerspaces.storage_reservations import reserved_bytes
+    return int(rows.aggregate(total=Sum("size_bytes"))["total"] or 0) + reserved_bytes(space, "evidence")
 
 
 def storage_public_images_bytes(space):

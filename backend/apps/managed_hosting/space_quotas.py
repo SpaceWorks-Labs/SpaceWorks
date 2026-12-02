@@ -129,12 +129,16 @@ def usage_rows(makerspace):
     for key in sorted(SPACE_QUOTA_KEYS):
         limit = quota_limit(makerspace, key)
         try:
-            used = quota_used(makerspace, key)
+            used = None if key.endswith("amount") else quota_used(makerspace, key)
         except Exception:
             used = None
         percent = round(used * 100 / limit, 1) if limit and used is not None else (100.0 if limit == 0 else None)
         rows.append({"key": key, "label": LABELS[key], "area": area_of(key),
                      "unit": "amount" if key.endswith("amount") else "count", "limit": limit,
                      "used": used, "percent": percent, "level": level(percent)})
+        if key.endswith("amount"):
+            from .limit_catalogue import amount_usage
+            rows[-1].update(amount_usage(makerspace, key, limit))
+            rows[-1]["level"] = level(rows[-1]["percent"])
     from .extra_quotas import usage_rows as extra_rows  # decision 284 addendum: every other resource
     return rows + extra_rows(makerspace)

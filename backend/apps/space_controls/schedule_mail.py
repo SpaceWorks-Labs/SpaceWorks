@@ -11,20 +11,23 @@ import math
 
 from django.utils import timezone
 
+from apps.makerspaces.local_time import to_local
+
 from .notifications import schedule_manager_mail
 
 ARCHIVE_REMINDER_DAYS = (7, 1)
 PURGE_REMINDER_DAYS = (30, 7, 1)
 
 
-def _day(moment):
-    return f"{timezone.localtime(moment):%Y-%m-%d %H:%M %Z}"
+def _day(space, moment):
+    """The moment in the space's own timezone (decision 627 rule 2), never the platform zone."""
+    return f"{to_local(space, moment):%Y-%m-%d %H:%M %Z}"
 
 
 def schedule_set_mail(space, state):
     name = space.name
     if state.archive_on:
-        when, days = _day(state.archive_on), state.purge_grace_days
+        when, days = _day(space, state.archive_on), state.purge_grace_days
 
         def body():
             return gettext(
@@ -33,7 +36,7 @@ def schedule_set_mail(space, state):
                 "Export anything you need before then. Contact the platform operator if this is a mistake."
             ) % {"name": name, "when": when, "days": days}
     else:
-        when = _day(state.purge_due_at)
+        when = _day(space, state.purge_due_at)
 
         def body():
             return gettext(
@@ -54,7 +57,7 @@ def schedule_cancelled_mail(space):
 
 
 def archived_mail(space, state):
-    name, when = space.name, _day(state.purge_due_at)
+    name, when = space.name, _day(space, state.purge_due_at)
     schedule_manager_mail(space.pk, subject=lambda: gettext("%(name)s has been archived") % {"name": name},
                           body=lambda: gettext(
                               "%(name)s was archived as scheduled. Its data will be permanently deleted on "
@@ -81,7 +84,24 @@ def due_reminder(state, now=None):
 
 
 def send_reminder(state, now=None):
-    """Mail the owed reminder and record it; returns whether one was sent."""
+    """Mail the owed reminder and record it; returns whether one was sent.
+
+    fix839: the control-state row is locked and re-read, and `reminders_sent` is recorded in the same
+    transaction as the (on_commit) mail, so two overlapping beat sweeps cannot both send the same reminder or
+    overwrite each other's `reminders_sent`."""
+    from django.db import transaction
+
+    from .models import SpaceControlState
+
+    with transaction.atomic():
+        locked = SpaceControlState.objects.select_for_update(of=("self",)).select_related("makerspace").filter(
+            pk=state.pk).first()
+        if locked is None:
+            return False
+        return _send_reminder_locked(locked, now)
+
+
+def _send_reminder_locked(state, now=None):
     owed = due_reminder(state, now)
     if owed is None:
         return False
@@ -89,7 +109,7 @@ def send_reminder(state, now=None):
     space = state.makerspace
     name, archive = space.name, kind == "archive"
     moment = state.archive_on if archive else state.purge_due_at
-    when_day = _day(moment)
+    when_day = _day(space, moment)
 
     def subject():
         text = (ngettext("Reminder: %(name)s will be archived in %(days)s day",

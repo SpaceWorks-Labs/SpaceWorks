@@ -200,10 +200,13 @@ def usage_rows(makerspace):
     for key in sorted(PLATFORM_CREDENTIAL_LIMIT_KEYS):
         limit = platform_limit(makerspace, key)
         try:
-            used = platform_used(makerspace, key)
+            used = None if key.endswith("amount") else platform_used(makerspace, key)
         except Exception:
             used = None
         rows.append({"key": key, "label": LABELS[key], "unit": "amount" if key.endswith("amount") else "count",
                      "limit": limit, "used": used,
                      "percent": round(used * 100 / limit, 1) if limit and used is not None else None})
+        if key.endswith("amount"):
+            from .limit_catalogue import amount_usage
+            rows[-1].update(amount_usage(makerspace, key, limit))
     return rows

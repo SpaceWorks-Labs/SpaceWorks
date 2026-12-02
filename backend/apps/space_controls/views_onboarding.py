@@ -66,7 +66,7 @@ class HostingRequestDetailSerializer(HostingRequestRowSerializer):
 class OnboardingApproveSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
     slug = serializers.SlugField(max_length=50, required=False, allow_blank=True, default="")
-    organization_id = serializers.IntegerField(required=False, allow_null=True, default=None)
+    organization_id = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=1, max_value=9223372036854775807)
     new_organization_name = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
     invite_manager = serializers.BooleanField(default=True)
     kind = serializers.ChoiceField(

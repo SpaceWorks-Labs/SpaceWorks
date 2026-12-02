@@ -2,15 +2,18 @@
 
 from rest_framework import serializers
 
+from apps.managed_hosting.serializers import CurrencyLimitUsageSerializer
+
 STATES = ("active", "read_only", "suspended", "archived", "scheduled", "importing", "aborted")
 
 
 class SpaceHealthUsageRowSerializer(serializers.Serializer):
+    amounts = CurrencyLimitUsageSerializer(many=True, required=False, allow_null=True)
     key = serializers.CharField()
     label = serializers.CharField()
     used = serializers.IntegerField(allow_null=True)
     limit = serializers.IntegerField(allow_null=True)
-    unit = serializers.CharField(help_text="`bytes` or `count`.")
+    unit = serializers.CharField(help_text="`bytes`, `count` or `amount` (labelled currency partitions).")
     percent = serializers.FloatField(allow_null=True)
 
 
@@ -132,9 +135,9 @@ class SpacePurgeRequestSerializer(serializers.Serializer):
 
 class SpaceTransferRequestSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=254)
-    previous_membership_id = serializers.IntegerField(required=False, allow_null=True, default=None)
+    previous_membership_id = serializers.IntegerField(required=False, allow_null=True, default=None, min_value=1, max_value=9223372036854775807)
     previous_outcome = serializers.ChoiceField(choices=("keep_staff", "revoke", "keep_manager"), default="keep_staff")
-    previous_roles = serializers.ListField(child=serializers.CharField(max_length=64), required=False, default=list)
+    previous_roles = serializers.ListField(child=serializers.CharField(max_length=80), required=False, default=list, max_length=50)
 
 
 class SpaceTransferResultSerializer(serializers.Serializer):

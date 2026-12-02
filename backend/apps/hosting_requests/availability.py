@@ -38,5 +38,33 @@ def require_public_available():
         raise Http404()
 
 
+def applications_open() -> bool:
+    """Decision 975/984: new requests are accepted only while the environment AND the superadmin's console switch are open.
+
+    `HOSTING_APPLICATIONS_OPEN=false` closes it for good (the console switch is then read-only); otherwise the console
+    switch (`PlatformHostingBillingSettings.applications_open`, default open) decides. A missing table or row means open,
+    the behaviour before the switch existed."""
+    if not environment_open():
+        return False
+    try:
+        from apps.managed_hosting.models import PlatformHostingBillingSettings
+
+        row = PlatformHostingBillingSettings.objects.filter(pk=1).values_list("applications_open", flat=True).first()
+        return True if row is None else bool(row)
+    except Exception:  # noqa: BLE001 - open is the pre-switch behaviour
+        return True
+
+
+def environment_open() -> bool:
+    return bool(getattr(settings, "HOSTING_APPLICATIONS_OPEN", True))
+
+
+def require_applications_open():
+    """The public submit route only: closed means new requests are refused, existing ones carry on."""
+    require_public_available()
+    if not applications_open():
+        raise Http404()
+
+
 def public_base_url() -> str:
     return str(settings.PUBLIC_APP_BASE_URL or "").strip().rstrip("/")

@@ -44,8 +44,10 @@ def invite_link(raw_token):
 
 def _send(row_id, *, to_email, subject, text_body, event, audience, applicant=True):
     try:
+        from apps.integrations.operational_notice_settings import render_governance
+        message = render_governance(event, subject=subject, body=text_body)
         log = dispatch_email(
-            to_email=to_email, subject=subject, text_body=text_body, makerspace=None,
+            to_email=to_email, subject=message["subject"], text_body=message["text"], makerspace=None,
             connection="platform", stream="governance", event=event, audience=audience,
             persist_body=False, sync=True,
             source_kind=SOURCE_KIND if applicant else "",

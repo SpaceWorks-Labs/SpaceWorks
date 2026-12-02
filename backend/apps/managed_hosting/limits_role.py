@@ -63,6 +63,7 @@ def _quota_rows(makerspace, keys, taken):
             continue
         yield {"key": row["key"], "label": row["label"], "unit": row["unit"], "limit": limit, "used": used,
                "remaining": None if used is None else max(0, limit - used), "percent": row["percent"],
+               **({"amounts": row["amounts"]} if "amounts" in row else {}),
                "level": row["level"], "areas": [name for name, (k, _a) in AREAS.items() if row["key"] in k]}
 
 

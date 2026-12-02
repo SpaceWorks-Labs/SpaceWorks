@@ -10,7 +10,8 @@ from django.utils.translation import gettext
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
+from rest_framework import serializers
 from rest_framework import status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -25,8 +26,22 @@ from .views_controls import CONTROL_ERRORS, TAGS, _ControlView
 from .write_policy import control_context
 
 
+PURGE_REFUSED = inline_serializer("SpacePurgeRefused", {
+    "detail": serializers.CharField(),
+    "code": serializers.CharField(help_text="purge_refused_unsettled_money, space_not_archived or lifecycle_refused."),
+    "amounts": inline_serializer("SpacePurgeUnsettledAmounts", {
+        "pending_payments": serializers.DictField(child=serializers.CharField()),
+        "open_event_payouts_minor": serializers.DictField(child=serializers.IntegerField()),
+    }, required=False),
+})
+
+
 def _conflict(exc):
-    return SpaceControlConflict("lifecycle_refused", " ".join(exc.messages))
+    """A lifecycle refusal as the typed 409. A refusal that carries its own code (``PurgeRefusedUnsettledMoney``:
+    ``purge_refused_unsettled_money`` plus per-currency ``amounts``) keeps it; a plain one stays ``lifecycle_refused``."""
+    code = getattr(exc, "code", None) or "lifecycle_refused"
+    extra = {"amounts": exc.amounts} if hasattr(exc, "amounts") else {}
+    return SpaceControlConflict(code, " ".join(exc.messages), **extra)
 
 
 class ArchiveNowView(_ControlView):
@@ -93,7 +108,11 @@ class PurgeView(_ControlView):
             raise _conflict(exc) from exc
 
     @extend_schema(tags=TAGS, summary="Permanently delete (purge) an archived space", request=s.SpacePurgeRequestSerializer,
-                   responses={204: OpenApiResponse(description="Purged."), **CONTROL_ERRORS})
+                   description="409 `purge_refused_unsettled_money` carries `amounts` (`pending_payments` as decimal strings and "
+                               "`open_event_payouts_minor` as integers, each keyed by lowercase currency); other refusals "
+                               "are `space_not_archived` or `lifecycle_refused`.",
+                   responses={204: OpenApiResponse(description="Purged."), **CONTROL_ERRORS,
+                              409: OpenApiResponse(PURGE_REFUSED, description="Refused (typed `code`).")})
     def post(self, request, makerspace_id):
         get_object_or_404(Makerspace, pk=makerspace_id)
         body = s.SpacePurgeRequestSerializer(data=request.data)

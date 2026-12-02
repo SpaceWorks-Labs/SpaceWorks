@@ -8,7 +8,7 @@ provider's signed callback) and audited at platform level and in the space.
 """
 
 from django.utils.translation import gettext
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Max
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -26,6 +26,10 @@ OVERDUE_REASON = ("A hosting invoice for this space is overdue. Pay it, or conta
 
 
 def _number():
+    # The per-space row lock does not serialize two DIFFERENT spaces; without this the second invoice reads
+    # the same highest number and dies on the unique constraint (a 500 for the superadmin).
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", ["hosting-invoice-number"])
     year = timezone.now().year
     last = HostingInvoice.objects.filter(number__startswith=f"SWH-{year}-").aggregate(top=Max("number"))["top"]
     sequence = int(last.rsplit("-", 1)[1]) + 1 if last else 1
@@ -39,15 +43,26 @@ def create_invoice(actor, data):
         space = Makerspace.objects.select_for_update().get(pk=data["makerspace_id"])
         from .hosting_type import require_hosted
         require_hosted(space)  # decision 236: hosting billing is for hosted spaces only
+        from apps.accounts import rbac
+        from apps.accounts.models import User
+        contacts = data.get("billing_contact_ids", [])
+        if not isinstance(contacts, list) or len(contacts) > 50 or any(type(pk) is not int or pk < 1 for pk in contacts):
+            raise ValidationError({"billing_contact_ids": gettext("Choose authorized billing contacts for this space.")})
+        users = list(User.objects.filter(pk__in=contacts, is_active=True, access_status="active", is_tenant_dump_stub=False))
+        if len(users) != len(set(contacts)) or any(not (
+            rbac.can(user, rbac.Action.MANAGE_MAKERSPACE, space.pk) or rbac.can(user, rbac.Action.VIEW_FINANCE, space.pk)) for user in users):
+            raise ValidationError({"billing_contact_ids": gettext("Choose authorized billing contacts for this space.")})
         from .enforcement import _assignment
         assignment = _assignment(space)
         row = HostingInvoice.objects.create(
             number=_number(), makerspace=space, makerspace_id_snapshot=space.pk, makerspace_name=space.name,
             plan=assignment.plan if assignment else None, description=data["description"],
-            amount_minor=data["amount_minor"], currency=data["currency"].upper(), due_on=data["due_on"],
+            amount_minor=data["amount_minor"], currency=data["currency"].upper(), due_on=data["due_on"], billing_contact_ids=sorted(set(contacts)),
             period_start=data.get("period_start"), period_end=data.get("period_end"), created_by=actor)
         audit.record(actor, "managed_hosting.invoice_created", makerspace=space, target=row,
                      meta={"amount_minor": row.amount_minor, "currency": row.currency, "due_on": str(row.due_on)})
+        from .billing_notices import notify
+        notify(row, "issued")
     return row
 
 
@@ -59,6 +74,8 @@ def _settle(invoice, *, method, reference, received_on, amount_minor, note, acto
     invoice.save(update_fields=["status", "paid_at"])
     audit.record(actor, "managed_hosting.invoice_paid", makerspace=invoice.makerspace, target=invoice,
                  meta={"method": method, "amount_minor": amount_minor})
+    from .billing_notices import notify
+    notify(invoice, "paid")
     if invoice.makerspace_id:
         transaction.on_commit(lambda: lift_if_settled(invoice.makerspace_id))
 
@@ -90,6 +107,8 @@ def void(actor, invoice_id, reason):
         invoice.status, invoice.voided_at, invoice.void_reason = HostingInvoice.Status.VOID, timezone.now(), reason
         invoice.save(update_fields=["status", "voided_at", "void_reason"])
         audit.record(actor, "managed_hosting.invoice_voided", makerspace=invoice.makerspace, target=invoice, meta={})
+        from .billing_notices import notify
+        notify(invoice, "voided")
     if invoice.makerspace_id:
         transaction.on_commit(lambda: lift_if_settled(invoice.makerspace_id))
     return invoice

@@ -19,6 +19,9 @@ from . import throttle_rates
 from .limit_services import replace_space_overrides
 from .limits_console import limit_rows
 from .models import PlatformThrottleRate
+from .serializers import CurrencyLimitUsageSerializer
+from apps.core.input_bounds import MaxItemsValidator
+
 
 TAGS = ["Managed hosting"]
 
@@ -44,6 +47,7 @@ class LimitRowSerializer(serializers.Serializer):
 
 
 class PlatformLimitRowSerializer(serializers.Serializer):
+    amounts = CurrencyLimitUsageSerializer(many=True, required=False, allow_null=True)
     key = serializers.CharField(help_text="`platform_{email,sms,whatsapp,push,wallet}_monthly`, "
                                           "`platform_payments_monthly_count` or `platform_payments_monthly_amount`.")
     label = serializers.CharField()
@@ -87,7 +91,7 @@ class SpaceLimitsSerializer(serializers.Serializer):
 class SpaceLimitsUpdateSerializer(serializers.Serializer):
     overrides = serializers.DictField(
         help_text="The COMPLETE override map: a number, -1 or null (unlimited) per key, or the boolean "
-                  "`custom_domain`. A key left out has no override and falls back to the plan.")
+                  "`custom_domain`. A key left out has no override and falls back to the plan.", child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(1000)]), validators=[MaxItemsValidator(100)])
 
 
 class RequestRateSerializer(serializers.Serializer):
@@ -169,7 +173,7 @@ class RequestRateDetailView(RecentReauthenticationMixin, APIView):
                          meta={"scope": scope, "from": before, "to": rate})
         return Response(next(r for r in _rate_rows() if r["scope"] == scope))
 
-    @extend_schema(tags=TAGS, summary="Restore a request rate to its env default",
+    @extend_schema(request=None, tags=TAGS, summary="Restore a request rate to its env default",
                    responses={200: RequestRateSerializer, **errors(401, 403, 404)})
     def delete(self, request, scope):
         if scope not in throttle_rates.defaults():

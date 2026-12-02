@@ -1,0 +1,39 @@
+"""Superadmin inbox notice for a hosting payment whose amount or currency did not match its invoice."""
+import logging
+from uuid import NAMESPACE_URL, uuid5
+
+from django.db import transaction
+from django.utils.translation import gettext
+
+logger = logging.getLogger(__name__)
+EVENT = "hosting_invoice_payment_mismatch"
+
+
+def notify_superadmins(invoice, reference):
+    """One inbox row per superadmin per (invoice, provider reference); a retry hits the unique event_key.
+
+    Fail-safe: a savepoint contains any failure so the audit write and the webhook response are unaffected.
+    """
+    try:
+        from apps.accounts.models import User
+        from apps.accounts.platform_authority import is_platform_superadmin
+        from apps.notifications.models_inbox import NotificationInboxRow
+        from apps.tenant_migration.gate_runtime import tenant_write
+        from django.db.models import Q
+        with transaction.atomic(), tenant_write(invoice.makerspace_id):
+            # The admin lookup runs INSIDE the savepoint: a DB error here must roll back to it, never poison the
+            # caller's (settle's) outer transaction.
+            admins = [u for u in User.objects.filter(
+                Q(is_superuser=True) | Q(role=User.Role.SUPERADMIN), is_active=True, is_tenant_dump_stub=False,
+                retired_at__isnull=True, merged_into__isnull=True) if is_platform_superadmin(u)]
+            for user in admins:
+                NotificationInboxRow.objects.get_or_create(
+                    makerspace_id=invoice.makerspace_id, user=user,
+                    event_key=uuid5(NAMESPACE_URL, f"hosting-mismatch:{invoice.pk}:{reference}:{user.pk}"),
+                    defaults={"feature": "api_access", "event": EVENT,
+                              "title": gettext("Hosting payment needs reconciling"),
+                              "summary": gettext("A payment for hosting invoice %(number)s did not match its amount or "
+                                                 "currency. The invoice stays open; reconcile it by hand.") % {"number": invoice.number},
+                              "link": "/admin/platform-spaces"})
+    except Exception:
+        logger.warning("hosting_mismatch_notice_failed", extra={"hosting_invoice_id": getattr(invoice, "pk", None)})

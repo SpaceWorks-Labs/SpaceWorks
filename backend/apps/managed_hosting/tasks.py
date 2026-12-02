@@ -16,8 +16,9 @@ def sweep():
         return {"enabled": False}
     from .billing import enforce_overdue
     from .trials import sweep as sweep_trials
+    from .billing_notices import sweep as sweep_billing
 
-    result = {"enabled": True, **sweep_trials(), "read_only_for_payment": enforce_overdue()}
+    result = {"enabled": True, **sweep_trials(), "billing_reminders": sweep_billing(), "read_only_for_payment": enforce_overdue()}
     logger.info("managed_hosting_swept", extra=result)
     return result
 

@@ -12,12 +12,11 @@ from rest_framework.views import APIView
 
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.admin_api.permissions import IsActiveSuperAdmin
-from apps.makerspaces.models import Makerspace
-from apps.makerspaces.servability import public_availability_queryset
 from apps.openapi_errors import errors
 
 from . import announcements, notices
 from .models import PlatformAnnouncement
+from .public_state import public_state
 
 TAGS = ["Platform announcements"]
 
@@ -49,7 +48,7 @@ class PlatformAnnouncementCreateSerializer(serializers.Serializer):
     body = serializers.CharField(max_length=4000)
     severity = serializers.ChoiceField(choices=PlatformAnnouncement.Severity.choices, default="info")
     audience = serializers.ChoiceField(choices=PlatformAnnouncement.Audience.choices, default="all_spaces")
-    makerspace_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False, default=list)
+    makerspace_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), required=False, default=list, max_length=1000)
     starts_at = serializers.DateTimeField(required=False, allow_null=True, default=None)
     ends_at = serializers.DateTimeField(required=False, allow_null=True, default=None)
     send_email = serializers.BooleanField(default=False)
@@ -138,24 +137,24 @@ class PlatformNoticesView(APIView):
 
 
 class SpacePausedStateSerializer(serializers.Serializer):
-    state = serializers.ChoiceField(choices=("active", "paused"))
+    # `archived`: closed. `moved`: migrated to another deployment; no destination is returned.
+    state = serializers.ChoiceField(choices=("active", "paused", "archived", "moved"))
 
 
 class PublicAvailabilityView(APIView):
-    """Tells the SPA to show "This space is paused" instead of a not-found page.
+    """Tells the SPA which screen to show: the space, "paused", "closed" or "moved".
 
-    Reveals only that a space exists and is paused (its public pages are offline anyway);
-    an archived or unknown space stays a 404, exactly like every other public route."""
+    A space's slug is public, so confirming it is archived or moved reveals nothing new. A missing
+    space, one that never went live and an archived space hidden from the platform directory all
+    stay the same 404, exactly like every other public route."""
 
     authentication_classes = []
     permission_classes = [AllowAny]
 
-    @extend_schema(tags=TAGS, summary="Whether a public space is paused", responses={200: SpacePausedStateSerializer,
-                                                                                    **errors(404)})
+    @extend_schema(tags=TAGS, summary="Whether a public space is active, paused, archived or moved",
+                   responses={200: SpacePausedStateSerializer, **errors(404)})
     def get(self, request, makerspace_slug):
-        spaces = Makerspace.objects.filter(slug=str(makerspace_slug or "").strip())
-        space = public_availability_queryset(spaces).first()
-        if space is None:
+        state = public_state(str(makerspace_slug or "").strip())
+        if state is None:
             raise Http404()
-        paused = space.lifecycle_state == Makerspace.LifecycleState.SUSPENDED
-        return Response(SpacePausedStateSerializer({"state": "paused" if paused else "active"}).data)
+        return Response(SpacePausedStateSerializer({"state": state}).data)

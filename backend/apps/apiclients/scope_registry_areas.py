@@ -63,7 +63,7 @@ _NAMES = {
         "public-space-availability", "public-booking-submit",
     ),
     "pages": (
-        "public-page-handle", "public-makerspace-page", "public-makerspace-page-asset",
+        "public-page-handle", "public-makerspace-page", "public-makerspace-page-asset", "public-space-notices", "public-space-notice-image",
         "public-organization-page", "public-organization-page-asset", "public-organization-makerspaces",
         "public-organization-detail", "public-organization-directory", "public-profile", "public-profile-activity", "public-profile-events",
         "public-profile-projects", "public-profile-github",
@@ -93,6 +93,7 @@ _NAMES = {
     "shop": (
         "public-shop", "public-shop-products", "public-shop-product", "public-shop-order-status",
         "public-shop-quote", "public-shop-email-code", "public-shop-orders", "public-shop-event-offers",
+        "public-shop-order-checkout",
     ),
     "donations": ("public-donation-page", "public-sponsor-wall", "public-event-sponsors"),
     "pricing": ("pricing-quote",),

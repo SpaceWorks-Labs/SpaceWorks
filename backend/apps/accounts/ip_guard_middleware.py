@@ -52,7 +52,7 @@ def _identifier(request):
         if int(request.META.get("CONTENT_LENGTH") or 0) > _BODY_LIMIT:
             return ""
         payload = json.loads(request.body or b"{}")
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, RecursionError):
         return ""
     if not isinstance(payload, dict):
         return ""

@@ -1,7 +1,7 @@
 """Live account/surface boundary. Route services still decide individual actions."""
 
 from django.utils.translation import gettext
-from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
+from rest_framework.exceptions import AuthenticationFailed, NotFound, PermissionDenied
 
 from apps.accounts.delegated_routes import (
     DELEGABLE, MEMBER_ONLY, MEMBERSHIP_ONLY, SHARED_ACCOUNT_UTILITY, SIGNED_PROTOCOL,
@@ -92,6 +92,10 @@ def _platform_route(name):
     return name in PLATFORM_ROUTES
 
 
+# Exact names that carry a governance seat alone; each view's own per-organization governor gate decides.
+_GOVERNANCE_SEAT_ROUTES = frozenset({"organization-analytics", "events-programme-admin-organization-insights"})
+
+
 def _delegated(user, targets, name, *, native=False):
     from apps.accounts.native_session import is_native_session
     native = native or is_native_session(user)
@@ -101,7 +105,9 @@ def _delegated(user, targets, name, *, native=False):
     from apps.makerspaces.resource_grant_sources import has_authority
     # Organization governance routes have no tenant of their own. Their views check
     # the particular organization; a grant in one organization cannot authorize another.
-    if name and (name.startswith("admin-organization") or name == "organization-analytics"):
+    # `organization-public-page-*` carries a governance seat alone too; the view's own governor gate then decides
+    # per organization. Native never reaches this branch (returned False above).
+    if name and (name.startswith(("admin-organization", "organization-public-page")) or name in _GOVERNANCE_SEAT_ROUTES):
         if native:
             return False
         from apps.organizations.governance import has_any_governance
@@ -125,6 +131,43 @@ _STAFF_CLASSES = frozenset({MEMBERSHIP_ONLY, DELEGABLE})
 _NATIVE_MEMBER_MAY_USE = frozenset({"payment-document-download", "event-staff-invite-redeem"})
 
 
+# Decision 625: event, series and registration ids in the path resolve the tenant from the object, so a
+# foreign and a missing one answer the same uniform 403 (494/506/545/622). Named, not inferred from kwargs.
+_EVENT_ADDRESSED_MODELS = frozenset({"events.Event", "events.EventSeries", "events.EventRegistration"})
+
+
+def _conceal_outsider(user, targets, request, *, invalid=False, native=False):
+    """Browser concealment retains the event-ID staff contract (506/524/614)."""
+    from apps.accounts.tenant_refusal import has_standing
+    match = getattr(request, "resolver_match", None)
+    kwargs = getattr(match, "kwargs", None) or {}
+    path_tenant = bool({"makerspace_id", "makerspace_pk"}.intersection(kwargs))
+    # An invalid hint beside a path tenant the actor stands in is a refusal the caller can
+    # already see in its own request (593(1): standing without the target is 403, not 404).
+    if not native and ((invalid and not path_tenant)
+                       or any(not has_standing(user, target) for target in targets)):
+        from apps.accounts.reimbursement_route_catalog import BY_NAME
+        from apps.makerspaces.origin_scope_routes import MODEL_LOOKUPS
+        name = getattr(match, "url_name", None) or ""
+        event_target = (
+            MODEL_LOOKUPS.get(name, (None,))[0] in _EVENT_ADDRESSED_MODELS
+            or BY_NAME.get(name, (None, None, None))[1] == "event"
+        )
+        # Explicit tenant paths keep 481/494; application routes keep 591(e).
+        if (event_target and not {"makerspace_id", "makerspace_pk"}.intersection(kwargs)
+                and not name.startswith("events-programme-admin-application")):
+            raise PermissionDenied(gettext("A staff role in this makerspace is required."))
+        raise NotFound()
+
+
+def _staff_refusal(request, native):
+    """Native body/query-scoped routes name the unresolved target (545); object-addressed ones stay uniform (625)."""
+    from apps.makerspaces.origin_scope_concealment import is_object_addressed
+    if native and not is_object_addressed(request):
+        return PermissionDenied(gettext("Makerspace target could not be resolved."))
+    return PermissionDenied(gettext("A staff role in this makerspace is required."))
+
+
 def _staff_admits(user, token, request, targets, *, grant):
     """A person's staff role admits a membership-only or delegable route when it covers
     EVERY target (any servable space for a target-less route), under staff MFA.
@@ -143,6 +186,10 @@ def _staff_admits(user, token, request, targets, *, grant):
         pins.append(grant.staff_makerspace_id)
     for pin in pins:
         if targets - {pin}:
+            _conceal_outsider(user, targets, request, native=grant is not None)
+            from apps.makerspaces.origin_scope_concealment import is_object_addressed, uniform_object_refusal
+            if grant is not None and is_object_addressed(request):
+                raise uniform_object_refusal()  # decision 625: the tenant came from an object lookup
             raise PermissionDenied(gettext("Account context does not match this makerspace."))
         targets = {pin}
     if not (all(has_staff_role(user, target) for target in targets) if targets else has_staff_role(user)):
@@ -153,6 +200,9 @@ def _staff_admits(user, token, request, targets, *, grant):
     if len(targets) == 1 and getattr(request, "selected_makerspace_id", None) is None:
         request.selected_makerspace_id = next(iter(targets))
     return True
+
+
+_LEGACY_PUBLIC_READS = frozenset({"public-inventory", "public-inventory-categories", "public-makerspace-stats"})
 
 
 def enforce_request(user, token, request, *, grant=None, restricted_ok=False):
@@ -178,7 +228,10 @@ def enforce_request(user, token, request, *, grant=None, restricted_ok=False):
     _name, targets, invalid, _recognized = request_route_targets(request)
     if is_platform(user):
         # Owner decision #115: the superadmin also enters every Space-Manager route.
-        from apps.accounts.platform_tenant_surface import admits
+        from apps.accounts.platform_tenant_surface import admits, unresolved_target
+        if (classification != SHARED_ACCOUNT_UTILITY and not _platform_route(name)
+                and unresolved_target(user, request, classification, invalid, native=native)):
+            raise NotFound()
         if (classification != SHARED_ACCOUNT_UTILITY and not _platform_route(name)
                 and not admits(user, request, classification, targets, invalid, native=native)):
             raise PermissionDenied(gettext("Platform account context is required."))
@@ -206,6 +259,13 @@ def enforce_request(user, token, request, *, grant=None, restricted_ok=False):
         raise PermissionDenied(gettext("Unknown account route."))
     if _member_surface_path_allowed(request.path):
         return
+    # The legacy /api/public/ mount names the same routes as /api/v1/public/... (reviewed, decision 1129 follow-up): the public reads
+    # answer a signed-in browser member exactly as they answer anonymous, and the member-owned watch route is bound by its own view
+    # (active community member of the addressed space), so none of them is a delegated-authority route.
+    if name in _LEGACY_PUBLIC_READS and request.method in {"GET", "HEAD", "OPTIONS"}:
+        return
+    if name == "public-inventory-watch":
+        return
     if classification in _STAFF_CLASSES and not invalid:
         if (not native or staff_grant is not None) and _staff_admits(
                 user, token, request, set(targets), grant=staff_grant):
@@ -214,9 +274,11 @@ def enforce_request(user, token, request, *, grant=None, restricted_ok=False):
             # Organization and resource-grant authority is elevated authority too (#62).
             require_staff_mfa(user, token, route=name)
             return
-        raise PermissionDenied(gettext("A staff role in this makerspace is required."))
+        _conceal_outsider(user, targets, request, native=native)
+        raise _staff_refusal(request, native)
     if classification in _STAFF_CLASSES:
         # An unresolvable target (a missing event or object) refuses exactly like a resolvable
         # one the actor does not hold, so the answer never reveals whether the id exists.
-        raise PermissionDenied(gettext("A staff role in this makerspace is required."))
+        _conceal_outsider(user, targets, request, invalid=invalid, native=native)
+        raise _staff_refusal(request, native)
     raise PermissionDenied(gettext("A delegated authority source is required."))

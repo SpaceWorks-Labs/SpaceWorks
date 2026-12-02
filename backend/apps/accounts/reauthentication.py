@@ -24,7 +24,7 @@ WINDOW = timedelta(minutes=10)
 
 class RecentAuthenticationRequired(PermissionDenied):
     def __init__(self):
-        super().__init__({"detail": "Confirm your identity to continue. Verification lasts ten minutes.",
+        super().__init__({"detail": gettext("Confirm your identity to continue. Verification lasts ten minutes."),
                           "code": "recent_reauth_required"})
 
 

@@ -6,6 +6,7 @@ of the space. Recent re-authentication is required, and the route is in
 anyone (#135 Q-A3).
 """
 
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
@@ -40,7 +41,12 @@ class StaffMfaResetView(APIView):
         }), **{code: ErrorSerializer for code in (400, 401, 403, 404)}},
     )
     def post(self, request, makerspace_id, membership_id):
+        from apps.accounts.tenant_refusal import has_staff_standing
+
         space = get_object_or_404(Makerspace, pk=makerspace_id)
+        if not has_staff_standing(request.user, space.pk):
+            # 733: only staff of this space see an object-level 403; a foreign id is the same 404 as a missing one.
+            raise Http404
         row = get_object_or_404(MakerspaceMembership.staff_tracks.select_related("user"),
                                 pk=membership_id, makerspace=space)
         serializer = StaffMfaResetRequestSerializer(data=request.data)

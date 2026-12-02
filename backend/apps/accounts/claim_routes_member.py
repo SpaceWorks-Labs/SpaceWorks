@@ -25,10 +25,17 @@ MEMBER_CLAIM_ROUTES = {
            ("member-admission-vouch", ("POST",)),
            ("member-admission-photo", ("POST",)),  # parity O-B2
            ("membership-request-resubmit", ("PATCH",)),  # parity O-B2
+           ("member-admission-form", ("GET", "HEAD", "PUT")),  # decision 975
+           ("member-admission-file-presign", ("POST",)),  # decision 989
+           ("member-admission-file", ("DELETE",)),
+           ("member-admission-file-complete", ("POST",)),
+           ("member-admission-file-link", ("GET", "HEAD")),
        ) for method in methods},
     **{(name, "OPTIONS"): AnonymousRead() for name in (
         "member-admission", "member-admission-export", "member-admission-cancel", "member-admission-vouch",
-        "member-admission-photo", "membership-request-resubmit",
+        "member-admission-photo", "membership-request-resubmit", "member-admission-form",
+        "member-admission-file-presign", "member-admission-file", "member-admission-file-complete",
+        "member-admission-file-link",
     )},
     **{(name, method): Refused(gettext_noop("claim sessions cannot manage an account or end membership"))
        for name, methods in (
@@ -38,6 +45,9 @@ MEMBER_CLAIM_ROUTES = {
            ("member-account-membership", ("GET", "HEAD")),
            ("member-account-cancel", ("POST",)),
            ("member-account-leave", ("POST",)),
+           ("member-account-renewal", ("GET", "HEAD", "POST")),
+           ("member-account-renewal-photo", ("POST",)),
+           ("member-details", ("GET", "HEAD", "PUT")),  # join package: complete my details
            ("member-subject-export-list", ("GET", "HEAD", "POST")),
            ("member-subject-export-detail", ("GET", "HEAD")),
            ("member-subject-export-download", ("POST",)),
@@ -45,6 +55,7 @@ MEMBER_CLAIM_ROUTES = {
     **{(name, "OPTIONS"): AnonymousRead() for name in (
         "member-account-profile", "member-account-sessions", "member-account-session-detail",
         "member-account-membership", "member-account-cancel", "member-account-leave",
+        "member-account-renewal", "member-account-renewal-photo", "member-details",
         "member-subject-export-list", "member-subject-export-detail", "member-subject-export-download",
     )},
     ("member-archived-payments", "GET"): Refused(

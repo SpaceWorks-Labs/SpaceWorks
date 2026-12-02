@@ -1,6 +1,7 @@
 """Owner résumé lifecycle with account budget reservation and detached validation."""
 from django.utils.translation import gettext
 from datetime import timedelta
+import logging
 from uuid import uuid4
 
 from django.conf import settings
@@ -19,6 +20,8 @@ from .crypto import open_value, seal
 from .errors import SavedDetailsError
 from .models import MemberSavedAsset, MemberSavedDetail, SavedDetailsObjectCleanup
 from .workflow import require_version
+
+logger = logging.getLogger(__name__)
 
 
 def owned_asset(actor_id, asset_id, *, lock=False):
@@ -122,6 +125,7 @@ def validate_resume(asset_id):
         result, code = storage.verify_resume(asset), ""
     except SavedDetailsError as exc:
         result, code = None, str(exc.detail["code"])
+        logger.warning("saved_resume_validation_failed", extra={"asset_id": asset.pk, "error_code": code})
     with account_write(asset.user_id):
         actor = require_owner(asset.user_id, lock=True)
         current = owned_asset(actor.pk, asset_id, lock=True)

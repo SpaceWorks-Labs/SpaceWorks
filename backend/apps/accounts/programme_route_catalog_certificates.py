@@ -15,6 +15,7 @@ CERTIFICATE_ROUTES = (
     ('events-programme-member-certificate-approve', ('POST',), 'tenant'),
     ('events-programme-admin-certificate-issue-plan', ('POST',), 'event'),
     ('events-programme-admin-certificate-issue-sample', ('POST',), 'event'),
+    ('events-programme-admin-certificate-issue-values', ('POST',), 'event'),
     ('events-programme-admin-certificates-issued', ('GET', 'HEAD'), 'event'),
     ('events-programme-admin-certificate-png', ('GET', 'HEAD'), 'event'),
     ('events-programme-member-certificates', ('GET', 'HEAD'), 'tenant'),

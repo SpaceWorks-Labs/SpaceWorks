@@ -20,7 +20,7 @@ from apps.accounts.models_pii_access import PlatformPiiAccessGrant
 from apps.accounts.pii_presentation import pii_visible
 from apps.accounts.platform_authority import is_platform_superadmin
 from apps.accounts.reauthentication import require_recent_reauth
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin
 from apps.admin_api.serializers_security_settings import PiiAccessOpenSerializer, PiiAccessStatusSerializer
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces import security_settings
@@ -67,6 +67,10 @@ def _space(request, makerspace_id, *, superadmin_only):
 class PiiAccessView(APIView):
     permission_classes = [IsActiveStaff]
     serializer_class = PiiAccessStatusSerializer
+
+    def get_permissions(self):
+        # 593/1069: a superadmin-only write gets the class as well as the inline check.
+        return [IsActiveSuperAdmin()] if self.request.method in ("POST", "DELETE") else super().get_permissions()
 
     @extend_schema(tags=["PII access"], summary="PII access windows on a space",
                    description="A platform superadmin sees their own window and every open one; this space's "

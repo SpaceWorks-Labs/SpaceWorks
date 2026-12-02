@@ -138,11 +138,12 @@ LoginRequestSerializer = inline_serializer(
     name="LoginRequest",
     fields={
         "username": serializers.CharField(
+            max_length=254,
             help_text="A person's username or email (a converted staff account whose email was held signs in "
                       "with its username). The platform superadmin signs in by username only from a platform "
                       "origin. Release 2 removed context, makerspace and surface: one account per person.",
         ),
-        "password": serializers.CharField(write_only=True),
+        "password": serializers.CharField(write_only=True, max_length=4096),
     },
 )
 LoginResponseSerializer = inline_serializer(

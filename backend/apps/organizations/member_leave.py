@@ -37,7 +37,7 @@ def project_leave_state(organization, actor):
     """Ready-to-install owner-self projection; grants no membership-directory access."""
     if not active_user(actor) or not is_person(actor):
         raise PermissionDenied()
-    membership = get_object_or_404(OrganizationMembership, organization=organization, user=actor)
+    membership = OrganizationMembership.objects.filter(organization=organization, user=actor).first() or _no_membership()
     is_governor = governance.MANAGE_ORGANIZATION_MEMBERS in governance.actions_for_membership(membership)
     has_successor = not is_governor or organization.memberships.filter(
         status="active", governance_actions__contains=[governance.MANAGE_ORGANIZATION_MEMBERS],
@@ -72,8 +72,8 @@ def leave_organization(*, request, organization_id, operation_id, expected_versi
         if receipt.expected_version != expected_version:
             raise LeaveConflict("idempotency_conflict", gettext("This operation ID was already used."))
         return {"organization_id": organization.pk, "state": "left", "allowed_actions": []}
-    membership = get_object_or_404(
-        OrganizationMembership.objects.select_for_update(), organization=organization, user=actor)
+    membership = OrganizationMembership.objects.select_for_update().filter(
+        organization=organization, user=actor).first() or _no_membership()
     if membership_version(membership) != expected_version:
         raise LeaveConflict("stale_version", gettext("Your organization membership changed. Reload before leaving."))
     assert_governor_remains(organization, replaced_id=membership.pk, deleting=True)
@@ -131,3 +131,9 @@ class MemberOrganizationLeaveView(APIView):
         payload.is_valid(raise_exception=True)
         result = leave_organization(request=request, organization_id=pk, **payload.validated_data)
         return Response(result, headers={"Cache-Control": "private, no-store"})
+
+
+def _no_membership():
+    """A foreign organization answers the same 404 as a missing one (no existence oracle on the leave state)."""
+    from django.http import Http404
+    raise Http404(gettext("No Organization matches the given query."))

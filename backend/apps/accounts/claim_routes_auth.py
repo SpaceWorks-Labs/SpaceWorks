@@ -45,6 +45,8 @@ AUTH_CLAIM_ROUTES = {
     **_refused("social-github-link-start", ("POST",), "claim sessions cannot link identity providers"),
     **_refused("social-oidc-link-start", ("POST",), "claim sessions cannot link identity providers"),
     **_refused("social-link-callback", ("POST",), "claim sessions cannot link identity providers"),
+    **_refused("social-hosted-exchange", ("POST",), "claim sessions cannot change identity"),
+    **_refused("social-hosted-link", ("POST",), "claim sessions cannot link identity providers"),
     ("social-oidc-browser-start", "POST"): ControlRoute(),
     ("social-oidc-browser-start", "OPTIONS"): AnonymousRead(),
     ("social-oidc-browser-callback", "POST"): ControlRoute(),

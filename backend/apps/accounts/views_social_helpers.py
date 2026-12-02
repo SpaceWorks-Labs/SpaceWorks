@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from apps.accounts import audit_events
 from apps.accounts.services_social_login import social_audit_meta
 from apps.accounts.social_nonces import SocialAuthUnavailable
-from apps.accounts.models_oidc import provider_for_slug, slug_from_provider_key
+from apps.accounts.models_oidc import redirect_provider_for_slug, slug_from_provider_key
 from apps.accounts.models_social import SocialProvider
 
 
@@ -30,8 +30,9 @@ def _verify(provider, raw_token, nonce, audience):
     if slug is not None:
         from apps.accounts.social_oidc import verify_oidc_token
 
-        row = provider_for_slug(slug)
-        if row is None:
+        row = redirect_provider_for_slug(slug)
+        # Clerk signs in only through the server-side code exchange, never a client-supplied ID token.
+        if row is None or row.kind == "clerk":
             raise SocialAuthUnavailable
         return verify_oidc_token(raw_token, nonce=nonce, provider_row=row)
     if provider == SocialProvider.GOOGLE:

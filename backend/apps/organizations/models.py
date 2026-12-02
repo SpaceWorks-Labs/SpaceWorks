@@ -1,7 +1,7 @@
 from django.utils.translation import gettext_noop
 from django.conf import settings
 from django.contrib.postgres.indexes import GinIndex
-from django.db import models
+from django.db import models, transaction
 from django.db.models import Q
 from .models_leave import OrganizationLeaveReceipt  # noqa: F401
 from .models_review import OrganizationReview  # noqa: F401
@@ -66,6 +66,11 @@ class Organization(models.Model):
     class Meta:
         ordering = ("name", "id")
 
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        # Authority snapshots and notice receipts share the model write transaction.
+        return super().save(*args, **kwargs)
+
     def __str__(self):
         return self.name
 
@@ -109,6 +114,11 @@ class OrganizationMakerspace(models.Model):
                 name="uniq_owner_per_makerspace",
             ),
         ]
+
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        # Authority snapshots and notice receipts share the model write transaction.
+        return super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.organization} {self.get_relationship_display().lower()} of {self.makerspace}"
@@ -159,6 +169,11 @@ class OrganizationMembership(models.Model):
                 name="orgmembership_actions_gin",
             ),
         ]
+
+    @transaction.atomic
+    def save(self, *args, **kwargs):
+        # Authority snapshots and notice receipts share the model write transaction.
+        return super().save(*args, **kwargs)
 
     def __str__(self):
         return f"{self.user} in {self.organization}"

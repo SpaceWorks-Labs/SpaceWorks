@@ -1,4 +1,8 @@
+import logging
+
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
 from apps.openapi_errors import errors
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.permissions import AllowAny
@@ -10,7 +14,7 @@ from apps.accounts import audit_events, device_memory
 from apps.accounts.login_risk import record_success
 from apps.accounts.auth_cookies import set_refresh_cookies
 from apps.accounts.login_methods import self_registration_enabled, social_login_enabled
-from apps.accounts.models_oidc import provider_for_slug, slug_from_provider_key
+from apps.accounts.models_oidc import redirect_provider_for_slug, slug_from_provider_key
 from apps.accounts.models_social import SocialSurface
 from apps.accounts.oidc_browser_attempts import (
     OidcAttemptRejected,
@@ -76,7 +80,7 @@ class OidcBrowserStartView(APIView):
     def post(self, request, slug):
         serializer = OidcBrowserStartSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        provider = provider_for_slug(slug)
+        provider = redirect_provider_for_slug(slug)
         if provider is None or not social_login_enabled():
             return _error("social_unavailable", 404)
         try:
@@ -85,6 +89,8 @@ class OidcBrowserStartView(APIView):
         except OidcAttemptRejected:
             return _error("social_invalid", 403)
         except OidcProviderUnavailable:
+            logger.warning("oidc_discovery_failed", extra={
+                "provider_id": provider.pk, "error_code": "social_unavailable"})
             return _error("social_unavailable", 503)
         return Response(
             {
@@ -124,7 +130,7 @@ class OidcBrowserCallbackView(APIView):
         try:
             attempt = consume_attempt(request, state=data["state"], nonce=data["nonce"])
             slug = slug_from_provider_key(attempt.provider)
-            provider = provider_for_slug(slug) if slug is not None else None
+            provider = redirect_provider_for_slug(slug) if slug is not None else None
             if provider is None or not social_login_enabled():
                 raise OidcProviderUnavailable()
             document = discover(provider)

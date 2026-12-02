@@ -20,14 +20,71 @@ from apps.audit import services as audit
 from apps.openapi_errors import errors
 
 TAGS = ["Platform security"]
-EDITABLE = ("slug", "display_name", "issuer", "jwks_url", "client_id", "is_enabled", "allow_auto_link")
+EDITABLE = ("slug", "display_name", "kind", "hosted_project", "firebase_api_key", "firebase_auth_domain",
+            "upstream_providers", "issuer", "jwks_url", "client_id", "is_enabled", "allow_auto_link")
+DERIVED = ("issuer", "jwks_url", "client_id")
 
 
 class OidcProviderSerializer(serializers.ModelSerializer):
+    """Generic OIDC rows take issuer, JWKS URL and client id; Supabase/Firebase rows take one public
+    input (`hosted_project`) and the three are derived on save -- anything sent for them is ignored.
+    Clerk rows take the frontend API URL (`hosted_project`) and the client id; issuer and JWKS URL derive.
+    `client_secret` (Clerk) is write-only and stored encrypted; `client_secret_set` says whether one exists."""
+
+    client_secret = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=4096)
+    clear_client_secret = serializers.BooleanField(write_only=True, required=False)
+    client_secret_set = serializers.BooleanField(read_only=True)
+
     class Meta:
         model = OidcProvider
-        fields = ("id", *EDITABLE, "created_at", "updated_at")
+        fields = ("id", *EDITABLE, "client_secret", "clear_client_secret", "client_secret_set",
+                  "created_at", "updated_at")
         read_only_fields = ("id", "created_at", "updated_at")
+        extra_kwargs = {name: {"required": False, "allow_blank": True} for name in DERIVED}
+
+    def create(self, validated_data):
+        secret = validated_data.pop("client_secret", "")
+        validated_data.pop("clear_client_secret", None)
+        if validated_data.get("kind") == "clerk":
+            # Decision 1054, O1: a Clerk row starts with auto-link OFF unless the superadmin sets it.
+            validated_data.setdefault("allow_auto_link", False)
+        provider = OidcProvider(**validated_data)
+        if provider.kind == "clerk" and secret:
+            provider.set_client_secret(secret)
+        provider.save()
+        return provider
+
+    def update(self, instance, validated_data):
+        secret = validated_data.pop("client_secret", "")
+        clear = validated_data.pop("clear_client_secret", False)
+        for name, value in validated_data.items():
+            setattr(instance, name, value)
+        if instance.kind == "clerk":
+            if clear:
+                instance.set_client_secret("")
+            elif secret:
+                instance.set_client_secret(secret)
+        instance.save()
+        return instance
+
+    def validate(self, attrs):
+        from apps.accounts.hosted_idp_config import derive_hosted_fields, hosted_config_problem
+
+        candidate = OidcProvider(**{field.name: getattr(self.instance, field.name) for field in
+                                    OidcProvider._meta.concrete_fields} if self.instance else {})
+        for name, value in attrs.items():
+            setattr(candidate, name, value)
+        problem = hosted_config_problem(candidate)
+        if problem:
+            raise serializers.ValidationError({"hosted_project": problem})
+        derive_hosted_fields(candidate)
+        if candidate.kind == "oidc" and not all(getattr(candidate, name).strip() for name in DERIVED):
+            raise serializers.ValidationError({name: "This field is required." for name in DERIVED
+                                               if not getattr(candidate, name).strip()})
+        derived = {name: getattr(candidate, name) for name in DERIVED}
+        if candidate.kind == "clerk":
+            derived["hosted_project"] = candidate.hosted_project
+        return {**attrs, **derived}
 
 
 def _record(actor, provider, *, created, changed):
@@ -69,7 +126,12 @@ class OidcProviderDetailView(RecentReauthenticationMixin, APIView):
         if refusal:
             return Response({"detail": refusal, "code": "oidc_provider_change_refused"},
                             status=status.HTTP_400_BAD_REQUEST)
-        changed =sorted(field for field, value in body.validated_data.items() if getattr(provider, field) != value)
+        changed = sorted(field for field, value in body.validated_data.items()
+                         if field not in ("client_secret", "clear_client_secret") and getattr(provider, field) != value)
+        if body.validated_data.get("client_secret") or body.validated_data.get("clear_client_secret"):
+            changed.append("client_secret")
         provider = body.save()
+        if getattr(provider, "secret_blanked", False) and "client_secret" not in changed:
+            changed.append("client_secret")  # field name only; the repoint blanked it (decision 1054, V2)
         _record(request.user, provider, created=False, changed=changed)
         return Response(OidcProviderSerializer(provider).data)

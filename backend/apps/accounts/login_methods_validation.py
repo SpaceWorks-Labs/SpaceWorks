@@ -26,7 +26,10 @@ def available_providers(proposed, *, social_settings=None, oidc_keys=None):
         and provider_credentials_configured(social_settings, provider)
     }
     if oidc_keys is None:
-        oidc_keys = {row.provider_key for row in enabled_providers()}
+        # A Clerk row survives only if the PROPOSED Clerk switch is on (the stored one already
+        # gated `enabled_providers`), so switching Clerk off is judged like removing a provider.
+        oidc_keys = {row.provider_key for row in enabled_providers()
+                     if row.kind != "clerk" or getattr(proposed, "clerk_enabled", False)}
     providers.update(oidc_keys)
     return providers
 

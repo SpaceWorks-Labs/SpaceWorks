@@ -211,3 +211,17 @@ def test_web_activity_cache_tracks_local_midnight_inside_one_utc_hour(monkeypatc
             _record_web_session_day(user, {"sid": "same-session"})
     assert set(WebSessionActivityDay.objects.filter(user=user).values_list("local_day", flat=True)) == {
         before.date(), after.date().replace(day=13)}
+
+
+def test_an_unresolved_makerspace_id_is_never_counted_or_flushed_into_a_row():
+    """Decision 1119(d): a purged or never-existing space id would write an FK-violating row; only real spaces are counted."""
+    space = make_space("chan-unresolved")
+    request = SimpleNamespace(resolver_match=None)
+    unresolved = 9223372036854775000
+    channel_usage.record_call("ios", request, makerspace_id=unresolved, area="events")
+    channel_usage.record_call("ios", request, makerspace_id=space.pk, area="events")
+    channel_usage.record_call("ios", request, makerspace_id=None, area="events")
+    assert channel_usage.flush_local_buffer() == 2
+    assert not ChannelUsageDay.objects.filter(makerspace_id=unresolved).exists()
+    assert ChannelUsageDay.objects.filter(makerspace_id=space.pk, count=1).count() == 1
+    assert ChannelUsageDay.objects.filter(makerspace_id__isnull=True, count=1).count() == 1

@@ -124,4 +124,21 @@ def test_a_failed_fetch_caches_nothing(monkeypatch):
     with pytest.raises(SocialProviderUnavailable):
         _fetch_jwks("google", URL, refresh=False)
 
-    assert cache.get("social-jwks:google") is None
+    import hashlib
+
+    assert cache.get(f"social-jwks:google:{hashlib.sha256(URL.encode()).hexdigest()[:16]}") is None
+
+
+def test_the_jwks_cache_is_keyed_by_url_so_a_repointed_provider_refetches(monkeypatch):
+    """SEC-HIDP-4: the same provider key at a new URL must not serve the old project's keys."""
+    calls = []
+
+    def get(url, **kwargs):
+        calls.append(url)
+        return _Response(body=b'{"keys": [{"kid": "k"}]}')
+
+    monkeypatch.setattr(social_jwt.requests, "get", get)
+    _fetch_jwks("oidc:p", "https://a.example/jwks", refresh=False)
+    _fetch_jwks("oidc:p", "https://a.example/jwks", refresh=False)
+    _fetch_jwks("oidc:p", "https://b.example/jwks", refresh=False)
+    assert calls == ["https://a.example/jwks", "https://b.example/jwks"]

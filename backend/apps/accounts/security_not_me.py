@@ -19,7 +19,7 @@ names who the MFA-reset rule lets reset it. Any refusal is one generic
 import hmac
 import logging
 from datetime import timedelta
-
+from django.utils.translation import gettext
 from django.conf import settings
 from django.core import signing
 from django.db import transaction
@@ -33,7 +33,7 @@ logger = logging.getLogger(__name__)
 
 class SecurityAlertUsed(ValidationError):
     def __init__(self):
-        super().__init__({"detail": "This link has already been used or has expired.", "code": SECURITY_ALERT_USED})
+        super().__init__({"detail": gettext("This link has already been used or has expired."), "code": SECURITY_ALERT_USED})
 
 
 def _payload(token):

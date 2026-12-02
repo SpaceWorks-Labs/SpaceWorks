@@ -35,9 +35,9 @@ class AccessTokenSerializer(serializers.ModelSerializer):
 
 class AccessTokenCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=120)
-    scopes = serializers.ListField(child=serializers.CharField(), allow_empty=False)
+    scopes = serializers.ListField(child=serializers.CharField(max_length=100), allow_empty=False, max_length=50)
     makerspace = serializers.IntegerField(required=False, allow_null=True,
-                                          help_text="Required with staff scopes: the one space they apply to.")
+                                          help_text="Required with staff scopes: the one space they apply to.", min_value=1, max_value=9223372036854775807)
     expires_in_days = serializers.IntegerField(min_value=1, max_value=MAX_TTL_DAYS, default=DEFAULT_TTL_DAYS)
 
 

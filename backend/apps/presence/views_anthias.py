@@ -13,6 +13,7 @@ from apps.audit import services as audit
 from apps.outbound_throttles import ANTHIAS_PLAYER_THROTTLES
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import feature_off
+from apps.makerspaces.models import Makerspace
 from apps.tenant_migration.gate_runtime import tenant_write
 from . import anthias_sync
 from .anthias_client import AnthiasError, clean_host
@@ -110,6 +111,8 @@ class AnthiasPlayersView(StaffPresenceView):
             raise PresenceError("missing_fields", gettext("A name and a host are required."))
         with tenant_write(space.pk):
             require_staff(request.user, space, settings=True)
+            # Serialize both quota and the hard ten-player cap, even when unlimited.
+            space = Makerspace.objects.select_for_update(no_key=True).get(pk=space.pk)
             from apps.managed_hosting.extra_quotas import check_extra_quota
             check_extra_quota(space, "anthias_players")  # decision 328a: refuses only a NEW player
             if AnthiasPlayer.objects.filter(makerspace=space).count() >= MAX_PLAYERS:
@@ -132,6 +135,7 @@ class AnthiasPlayerDetailView(StaffPresenceView):
         with tenant_write(space.pk):
             require_staff(request.user, space, settings=True)
             player = _player(space, pk)
+            player = AnthiasPlayer.objects.select_for_update().get(pk=player.pk)  # fix839: lock + fresh read
             _apply(player, data)
             player.save()
             audit.record(request.user, "presence.anthias_player_updated", makerspace=space, target=player,
@@ -188,9 +192,9 @@ class DisplayPlayersView(StaffPresenceView):
                    description="Choose which players show this screen; their assets are synced after the change.")
     def put(self, request, makerspace_id, pk):
         space = _space(request, makerspace_id)
+        if not display_enabled(space):  # 1190(5): gate before the body is validated
+            raise feature_off("presence.public_display")
         serializer = DisplayPlayersSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        if not display_enabled(space):
-            raise feature_off("presence.public_display")
         row = set_players(request.user, space, pk, serializer.validated_data["player_ids"])
         return Response(_row(row, timezone.now()))

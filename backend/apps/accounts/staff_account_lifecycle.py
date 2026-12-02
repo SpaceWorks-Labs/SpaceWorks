@@ -33,6 +33,8 @@ def _revoke_row(actor, space, row, reason):
     row.status, row.revoked_at, row.revoked_by = "revoked", timezone.now(), actor
     row.revocation_reason = reason
     row.save(update_fields=["status", "revoked_at", "revoked_by", "revocation_reason"])
+    from apps.accounts.authority_notices import record as notice
+    notice(actor, row.user, "staff_role_revoked", makerspace=space, subject=row, revision=row.revoked_at)
     revoke_staff_grants(row.user, space.pk, reason="staff_role.revoked", actor=actor)
     record(actor, "staff_role.revoked", makerspace=space, target=row.user,
            meta={"membership_id": row.pk, "reason": reason})
@@ -63,14 +65,14 @@ def restore(actor, space_id, membership_id):
         user = row.user
         if not user.is_active or user.access_status != User.AccessStatus.ACTIVE:
             raise ValidationError({"detail": gettext("This account is disabled or restricted.")})
-        check_staff_quota(space)
+        check_staff_quota(space, adding=0)  # 527: a retained staff row already owns its slot
         row.status, row.revoked_at, row.revoked_by, row.revocation_reason = "active", None, None, ""
         row.save(update_fields=["status", "revoked_at", "revoked_by", "revocation_reason"])
         record(actor, "staff_role.restored", makerspace=space, target=user, meta={"membership_id": row.pk})
         from apps.card_designs.staff_card_hooks import after_roles_changed  # O-B4: auto-issue when switched on
         after_roles_changed(actor, row)
-    from apps.accounts.staff_role_notices import notify_granted
-    notify_granted(row)
+        from apps.accounts.staff_role_notices import notify_granted
+        notify_granted(row)
     return target_row(space, row.pk)
 
 

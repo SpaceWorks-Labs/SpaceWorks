@@ -214,7 +214,8 @@ def end_session(user, makerspace, *, actor=None):
     actor = actor or user
     with tenant_write(makerspace.pk):
         claim = _claim(user, makerspace)
-        user, makerspace = _lock_account(user, makerspace)
+        # Ending a session never needs the settings row (reads fall back to defaults, decision 533).
+        user, makerspace = _lock_account(user, makerspace, provision_settings=False)
         if actor.pk != user.pk:
             require_staff(actor, makerspace)
         else:

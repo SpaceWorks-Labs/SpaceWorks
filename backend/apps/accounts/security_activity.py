@@ -24,6 +24,7 @@ SECURITY_ACTIONS = frozenset({
     "auth.social_login_succeeded", "auth.social_login_failed", "auth.social_identity_link_failed",
     "auth.phone_login_succeeded", "auth.phone_login_failed", "auth.device_login_failed",
     "auth.device_grant_revoked", "auth.device_logout",
+    "auth.hosted_idp_login", "auth.hosted_idp_linked",
     "user.password_changed", "user.password_reset_via_email", "user.password_reset",
 })
 

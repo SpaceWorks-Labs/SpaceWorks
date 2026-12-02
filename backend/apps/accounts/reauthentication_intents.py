@@ -101,8 +101,8 @@ def _provider(key):
         return row, endpoint, client
     if not key.startswith("oidc:"):
         raise PermissionDenied(gettext("Use an identity already linked to this account."))
-    from apps.accounts.models_oidc import provider_for_slug
-    provider = provider_for_slug(key[5:])
+    from apps.accounts.models_oidc import redirect_provider_for_slug
+    provider = redirect_provider_for_slug(key[5:])
     if provider is None:
         raise ProviderUnavailable()
     return provider, discover(provider)["authorization_endpoint"], provider.client_id

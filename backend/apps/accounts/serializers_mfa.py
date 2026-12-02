@@ -2,6 +2,7 @@ from django.utils.translation import gettext
 from rest_framework import serializers
 from apps.accounts.login_security_contract import FACTORS, PURPOSE_LOGIN, PURPOSE_RISK
 from apps.accounts.schemas_auth import UserPayloadSerializer
+from apps.core.input_bounds import MaxItemsValidator
 
 DEVICE_TRUST_HELP = ("Native sign-ins only: keep it and send it back in the `X-Device-Trust` header on later "
                      "sign-ins, so this device is recognised by the unusual-sign-in check.")
@@ -27,7 +28,7 @@ class MFAChallengeSerializer(serializers.Serializer):
 
 class MFAWebAuthnSerializer(serializers.Serializer):
     ceremony = serializers.UUIDField(help_text="From `POST auth/mfa/passkey/options`.")
-    credential = serializers.JSONField(help_text="The PublicKeyCredential as JSON, as the browser returned it.")
+    credential = serializers.JSONField(help_text="The PublicKeyCredential as JSON, as the browser returned it.", validators=[MaxItemsValidator(20)])
 
 
 class MFAVerifySerializer(MFAChallengeSerializer):
@@ -65,11 +66,11 @@ class MFACompletedSerializer(serializers.Serializer):
 
 
 class MFAPasswordSerializer(serializers.Serializer):
-    password = serializers.CharField(max_length=1024, write_only=True, trim_whitespace=False)
+    password = serializers.CharField(max_length=4096, write_only=True, trim_whitespace=False)
 
 
 class MFAEnrollmentStartSerializer(serializers.Serializer):
-    password = serializers.CharField(max_length=1024, required=False, default="", allow_blank=True, write_only=True, trim_whitespace=False)
+    password = serializers.CharField(max_length=4096, required=False, default="", allow_blank=True, write_only=True, trim_whitespace=False)
 
 
 class MFAStatusSerializer(serializers.Serializer):

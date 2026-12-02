@@ -1,6 +1,7 @@
 """Closed command inputs and explicit owner-only HTTP projections."""
 from django.utils.translation import gettext
 from rest_framework import serializers
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class SavedVaultClosedSerializer(serializers.Serializer):
@@ -21,7 +22,7 @@ class SavedVaultCommand(SavedVaultClosedSerializer):
 
 
 class SavedVaultDetailPut(SavedVaultCommand):
-    value = serializers.JSONField()
+    value = serializers.JSONField(validators=[MaxItemsValidator(10000)])
     save_consent = serializers.BooleanField()
 
     def validate_save_consent(self, value):

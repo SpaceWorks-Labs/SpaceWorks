@@ -36,10 +36,13 @@ from .claim_routes_l3b import L3B_CLAIM_ROUTES
 from .claim_routes_r2 import R2_CLAIM_ROUTES
 from .claim_routes_l3 import L3_CLAIM_ROUTES
 from .claim_routes_cutout import CUTOUT_CLAIM_ROUTES
+from .claim_routes_profile_photo import PROFILE_PHOTO_CLAIM_ROUTES
 from .claim_routes_adapter_watch import ADAPTER_WATCH_CLAIM_ROUTES
 from .claim_routes_l6 import L6_CLAIM_ROUTES
 from .claim_routes_l18 import L18_CLAIM_ROUTES
 from .claim_routes_l22 import L22_CLAIM_ROUTES
+from .claim_routes_comp4 import COMP4_CLAIM_ROUTES
+from .claim_routes_join_b import JOIN_B_CLAIM_ROUTES
 
 from .claim_routes_p2_presence import ROUTES as PRESENCE_ROUTES
 from .claim_routes_programme import CLAIM_ROUTES as PROGRAMME_CLAIM_ROUTES
@@ -59,10 +62,13 @@ CLAIM_ROUTES = {
     **R2_CLAIM_ROUTES,
     **L3_CLAIM_ROUTES,
     **CUTOUT_CLAIM_ROUTES,
+    **PROFILE_PHOTO_CLAIM_ROUTES,
     **ADAPTER_WATCH_CLAIM_ROUTES,
     **L6_CLAIM_ROUTES,
     **L18_CLAIM_ROUTES,
     **L22_CLAIM_ROUTES,
+    **COMP4_CLAIM_ROUTES,
+    **JOIN_B_CLAIM_ROUTES,
     **AUTH_CLAIM_ROUTES,
 }
 

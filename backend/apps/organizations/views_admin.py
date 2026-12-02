@@ -206,6 +206,8 @@ class OrganizationInvitationListCreateView(APIView):
         from apps.accounts.reauthentication import require_recent_reauth
         require_recent_reauth(request)
         organization = _organization(request.user, pk)
+        # 1169: authorize before the body is read; the service rechecks the same authority under row locks.
+        require_governance(request.user, organization, governance.MANAGE_ORGANIZATION_MEMBERS)
         serializer = OrganizationInvitationCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         invitation, token = services_invitations.create_invitation(

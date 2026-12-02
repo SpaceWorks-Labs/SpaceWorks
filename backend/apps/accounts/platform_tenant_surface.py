@@ -27,6 +27,18 @@ def is_platform_superadmin(user):
     )
 
 
+def unresolved_target(user, request, classification, invalid, *, native=False):
+    """A superadmin on a tenant staff route whose target cannot be resolved (a missing object).
+
+    The Space Manager gets the canonical not-found for the same request (481/494, no existence
+    oracle), so the superadmin is refused with the same answer rather than a context error.
+    Nothing is admitted: the route is still closed."""
+    return bool(
+        invalid and not native and classification in TENANT_CLASSES
+        and not request.path.startswith(_AUTH_PREFIX) and is_platform_superadmin(user)
+    )
+
+
 def admits(user, request, classification, targets, invalid, *, native=False):
     """Whether a platform superadmin may enter this tenant staff route."""
     if native or invalid or classification not in TENANT_CLASSES:

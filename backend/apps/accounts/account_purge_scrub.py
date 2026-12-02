@@ -88,9 +88,19 @@ def scrub_tenant(user, makerspace_id, *, username, address, journal_user=None, a
         owned = every_row(jobs).filter(Q(member=user) | Q(member__isnull=True, requester=user),
                                     makerspace_id=makerspace_id)
         _scrub(owned, {"requester_name": "", "contact_email": "", "contact_phone": ""})
-    _scrub(_rows("makerspaces.MembershipRequest", user=user, makerspace_id=makerspace_id), {
+    requests = _rows("makerspaces.MembershipRequest", user=user, makerspace_id=makerspace_id)
+    from apps.makerspaces import membership_answer_audit
+    for row in requests:  # REVIEW-960 F8: an erasure of answers is an answers change; keys only, never values
+        if row.application_answers:
+            membership_answer_audit.record_change(None, row, row.application_answers, None, via="account_purge")
+    _scrub(requests, {
         "invite_email": "", "application_answers": None,
     })
+    from apps.makerspaces import application_files_erase  # decision 989: the applicant's uploaded documents
+    application_files_erase.erase_for_user(makerspace_id, user, reason="account_purge")
+    from apps.member_answers.purge import erase_for_membership  # join package: the durable per-membership answers
+    for membership in _rows("makerspaces.MakerspaceMembership", user=user, makerspace_id=makerspace_id):
+        erase_for_membership(membership, via="account_purge")
     scrub_email_logs(user, makerspace_id, address)
     attempts = _model("integrations.PushDeliveryAttempt")
     if attempts is not None:

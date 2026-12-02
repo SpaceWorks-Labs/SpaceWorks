@@ -44,7 +44,7 @@ def test_staff_is_refused_foreign_tenant_and_member_surfaces(actors):
     a, b, _member, tenant_staff, _platform = actors
     client = bearer(tenant_staff)
     assert client.get(inventory(a)).status_code == 200
-    assert client.get(inventory(b)).status_code == 403
+    assert client.get(inventory(b)).status_code == 404  # 593/733: no standing in b, so b does not exist for them
     # U-A1: a staff-track holder is a person, so their own member surface answers.
     assert client.get("/api/v1/memberships/me").status_code == 200
     assert client.get(reverse("admin-platform-dashboard")).status_code == 403
@@ -52,7 +52,7 @@ def test_staff_is_refused_foreign_tenant_and_member_surfaces(actors):
 
 def test_platform_and_member_refuse_reciprocal_account_surfaces(actors):
     a, _b, member, tenant_staff, platform = actors
-    assert bearer(member).get(inventory(a)).status_code == 403
+    assert bearer(member).get(inventory(a)).status_code == 404  # 593/733: no standing in a
     client = bearer(platform)
     # Owner decision #115: the superadmin enters every Space-Manager route.
     assert client.get(inventory(a), HTTP_ORIGIN=ORIGIN).status_code == 200
@@ -80,7 +80,7 @@ def test_org_grant_permits_catalog_edit_but_not_membership_authority(actors, sur
     product.refresh_from_db()
     assert product.name == "Granted edit"
     assert AuditLog.objects.filter(actor=member, action="inventory.updated", target_id=str(product.pk)).exists()
-    assert client.get(inventory(b)).status_code == 403
+    assert client.get(inventory(b)).status_code == 404  # 593/733: the grant covers only a
     # No member can acquire built-in membership authority through an organization grant.
     assert client.get(reverse("admin-machine-types", kwargs={"makerspace_id": a.pk})).status_code == 403
     # Events are enabled; action-scoped tenant visibility hides this ungranted tenant.
@@ -92,7 +92,7 @@ def test_org_grant_permits_catalog_edit_but_not_membership_authority(actors, sur
     assert not AuditLog.objects.filter(actor=member, action__startswith="event.").exists()
     grant.status = "suspended"
     grant.save(update_fields=["status"])
-    assert client.patch(url, {"name": "Revoked edit"}, format="json").status_code == 403
+    assert client.patch(url, {"name": "Revoked edit"}, format="json").status_code == 404  # 733: a revoked grant leaves no standing, so the object is concealed
 
 
 def test_unknown_staff_route_fails_closed_at_runtime(actors):

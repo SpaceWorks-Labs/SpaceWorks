@@ -24,7 +24,7 @@ class DeviceLoginSerializer(DeviceIdentitySerializer):
     makerspace = serializers.SlugField(required=False, max_length=150,
                                        help_text="The staff makerspace's slug; required for authority=staff only.")
     username = serializers.CharField(max_length=254, trim_whitespace=True)
-    password = serializers.CharField(max_length=1024, write_only=True, trim_whitespace=False)
+    password = serializers.CharField(max_length=4096, write_only=True, trim_whitespace=False)
     challenge = serializers.CharField(max_length=512, trim_whitespace=False)
     attestation = AttestationPayloadField()
     app_version = serializers.CharField(max_length=32, required=False, help_text=APP_VERSION_HELP)

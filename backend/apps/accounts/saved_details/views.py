@@ -1,4 +1,6 @@
 """Dormant owner route provider; G mounts only with exact claim/origin policies."""
+import logging
+
 from django.utils.translation import gettext
 from uuid import UUID
 
@@ -19,6 +21,8 @@ from .access import require_owner
 from .errors import SavedDetailsError
 from .prefill import prefill
 from .workflow import change_detail, list_details
+
+logger = logging.getLogger(__name__)
 
 ERRORS = {code: s.SavedVaultErrorResponse for code in (400, 401, 403, 404, 409, 410, 413, 423, 429, 503)}
 IDEMPOTENCY = OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER, required=True,
@@ -49,6 +53,10 @@ class OwnerView(APIView):
 
     def handle_exception(self, exc):
         if isinstance(exc, PiiUnavailable):
+            logger.warning("saved_details_unavailable", extra={
+                "user_id": self.request.user.pk,
+                "error_code": getattr(exc, "code", "account_key_unavailable"),
+            })
             error = SavedDetailsError(getattr(exc, "code", "account_key_unavailable"),
                                       gettext("Protected details are unavailable. Try again."), getattr(exc, "status_code", 503))
             response = super().handle_exception(error)

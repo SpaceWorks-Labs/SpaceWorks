@@ -4,6 +4,7 @@ from rest_framework import serializers
 
 from apps.accounts.models_webauthn import WebAuthnCredential
 from apps.accounts.schemas_auth import AuthUserPayload
+from apps.core.input_bounds import MaxItemsValidator
 
 _CREDENTIAL_HELP = ("The PublicKeyCredential as JSON, exactly as the browser returned it "
                     "(base64url binary fields, e.g. from @simplewebauthn/browser).")
@@ -45,7 +46,7 @@ class PasskeyMfaOptionsRequestSerializer(serializers.Serializer):
 
 class PasskeyVerifyRequestSerializer(serializers.Serializer):
     ceremony = serializers.UUIDField()
-    credential = serializers.JSONField(help_text=_CREDENTIAL_HELP)
+    credential = serializers.JSONField(help_text=_CREDENTIAL_HELP, validators=[MaxItemsValidator(20)])
 
 
 class PasskeyRegisterRequestSerializer(PasskeyVerifyRequestSerializer):

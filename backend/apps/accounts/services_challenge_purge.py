@@ -116,6 +116,16 @@ def purge_spent_challenges(*, retention=RETENTION):
     except Exception:
         logger.exception("auth_challenge_purge_failed", extra={"model": label})
         deleted[label] = 0
+    # Decision 949: a spent Supabase/Firebase token record protects nothing once the token itself
+    # has expired (it is refused on `exp`), so it goes then, not after the 30-day window.
+    from apps.accounts.models_hosted_idp import HostedIdpConsumedToken
+    label = HostedIdpConsumedToken._meta.label
+    try:
+        count, _ = bounded.delete(HostedIdpConsumedToken.objects.filter(expires_at__lt=now), label)
+        deleted[label] = count
+    except Exception:
+        logger.exception("auth_challenge_purge_failed", extra={"model": label})
+        deleted[label] = 0
     # S-B: remembered devices, familiar networks, alert links and passkey ceremonies.
     from apps.accounts.login_risk_retention import purge_login_risk_state
     deleted.update(purge_login_risk_state(now))

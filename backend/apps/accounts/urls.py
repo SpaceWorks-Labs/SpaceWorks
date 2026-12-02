@@ -54,6 +54,7 @@ from apps.accounts.views_github import GithubBrowserCallbackView, GithubBrowserS
 from apps.accounts.views_github_native import GithubNativeLoginView, GithubNativeStartView
 from apps.accounts.views_device_passkey import DevicePasskeyLoginView, DevicePasskeyOptionsView
 from apps.accounts.views_social_link_browser import GithubLinkStartView, OidcLinkStartView, SocialLinkCallbackView
+from apps.accounts.views_hosted_idp import HostedIdpExchangeView, HostedIdpLinkView
 from apps.organizations.views_redeem import OrganizationInvitationRedeemView
 from apps.organizations.views_self_service import OrganizationSelfServiceView
 
@@ -94,6 +95,9 @@ urlpatterns = [
     # Declared before the `<str:provider>` detail route below only by accident of prefix
     # ("social/oidc/..." vs "social/providers/..."), but kept adjacent to its siblings.
     path("social/oidc/<slug:slug>", OidcSocialLoginView.as_view(), name="social-oidc"),
+    # Supabase Auth / Firebase Auth (decision 949): token exchange and session-bound linking.
+    path("social/hosted/<slug:slug>/exchange", HostedIdpExchangeView.as_view(), name="social-hosted-exchange"),
+    path("social/hosted/<slug:slug>/link", HostedIdpLinkView.as_view(), name="social-hosted-link"),
     path("social/providers", SocialProviderListLinkView.as_view(), name="social-providers"),
     path("social/providers/<str:provider>", SocialProviderDetailView.as_view(), name="social-provider-detail"),
     path("device/attestation-challenge", DeviceAttestationChallengeView.as_view(), name="device-attestation-challenge"),

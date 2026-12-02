@@ -27,7 +27,7 @@ class DeviceSuperadminNotSupported(PermissionDenied):
     def __init__(self, user):
         self.user = user
         super().__init__({
-            "detail": "Superadmin accounts cannot create device grants.",
+            "detail": gettext("Superadmin accounts cannot create device grants."),
             "code": self.default_code,
         })
 

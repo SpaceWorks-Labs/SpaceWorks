@@ -47,10 +47,11 @@ class StaffNowConfigView(StaffPresenceView):
         with tenant_write(space.pk):
             require_staff(request.user, space, settings=True)
             before = read(space)
-            row, _ = SpaceNowConfig.objects.get_or_create(makerspace=space)
+            SpaceNowConfig.objects.get_or_create(makerspace=space)
+            row = SpaceNowConfig.objects.select_for_update().get(makerspace=space)  # fix839: lock + fresh read
             for key, value in data.items():
                 setattr(row, key, value)
-            row.save()
+            row.save(update_fields=[*data, "updated_at"])
             after = read(space)
             changed = sorted(k for k in data if before[k] != after[k])
             if changed:

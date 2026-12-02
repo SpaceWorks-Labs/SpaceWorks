@@ -36,6 +36,7 @@ _SWITCH_FIELDS = (
     "google_enabled",
     "apple_enabled",
     "github_enabled",
+    "clerk_enabled",
     "passkeys_enabled",
 )
 
@@ -98,6 +99,17 @@ def provider_login_enabled(provider):
         getattr(switches, f"{provider}_enabled")
         if provider in ("google", "apple", "github") else str(provider).startswith("oidc:")
     ))
+
+
+def clerk_login_enabled():
+    """Clerk sign-in is chosen, and social sign-in is on.
+
+    The one switch read here that fails CLOSED: an opt-in provider (default off) must never switch
+    itself on because a lookup failed. An absent row, or a failed read with nothing cached, is
+    `PlatformLoginMethods()`, whose `clerk_enabled` is False.
+    """
+    switches = _switches()
+    return bool(switches.social_enabled and switches.clerk_enabled)
 
 
 def phone_login_enabled():

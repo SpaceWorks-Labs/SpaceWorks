@@ -6,8 +6,8 @@ from apps.accounts.safe_next import NextPathField
 class OidcBrowserStartSerializer(serializers.Serializer):
     surface = serializers.ChoiceField(choices=SocialSurface.choices, default=SocialSurface.MEMBER)
     redirect_uri = serializers.URLField(max_length=2048)
-    email = serializers.EmailField(required=False, allow_blank=True)
-    makerspace_slug = serializers.SlugField(required=False, allow_blank=True)
+    email = serializers.EmailField(required=False, allow_blank=True, max_length=254)
+    makerspace_slug = serializers.SlugField(required=False, allow_blank=True, max_length=50)
     next = NextPathField()
 
 

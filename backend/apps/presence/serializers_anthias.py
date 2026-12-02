@@ -50,7 +50,7 @@ class DisplayPlayersSerializer(StrictSerializer):
 class NowConfigSerializer(StrictSerializer):
     sections = serializers.ListField(child=serializers.CharField(max_length=24), required=False, max_length=8)
     privacy = serializers.ChoiceField(choices=PRIVACY_LEVELS, required=False)
-    refresh_seconds = serializers.IntegerField(required=False)
+    refresh_seconds = serializers.IntegerField(required=False, min_value=0, max_value=32767)
 
 
 class NowConfigResponseSerializer(serializers.Serializer):

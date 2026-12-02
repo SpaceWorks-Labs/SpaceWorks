@@ -5,7 +5,7 @@ def methods(user):
     from apps.accounts.models_mfa import UserMFA
     from apps.accounts.reauthentication_factors import second_factor
     from apps.accounts.reauthentication_phone import available
-    from apps.accounts.models_oidc import provider_for_slug
+    from apps.accounts.models_oidc import redirect_provider_for_slug as provider_for_slug
     from apps.accounts.models_social import PlatformSocialAuthSettings
     from apps.accounts.social_lockout import provider_configured
     from apps.accounts.login_methods import social_login_enabled

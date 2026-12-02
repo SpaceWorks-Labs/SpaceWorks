@@ -93,6 +93,9 @@ def require_authority(actor, space, *, target=None, roles=None):
 
 
 def scoped_space(actor, space_id, *, lock=False):
+    from apps.admin_api.permissions import gate_local_action
+    # 593: staff with standing but without MANAGE_MAKERSPACE get 403; no standing keeps 404.
+    gate_local_action(actor, rbac.Action.MANAGE_MAKERSPACE, Makerspace.objects.all(), field="id", pk=space_id)
     rows = rbac.scope_by_action(actor, rbac.Action.MANAGE_MAKERSPACE, Makerspace.objects.all(), "id")
     if lock:
         rows = rows.select_for_update(no_key=True)

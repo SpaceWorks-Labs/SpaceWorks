@@ -7,7 +7,7 @@ class MemberSignUpSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=254)
     phone = serializers.CharField(max_length=32, allow_blank=True, required=False, default="")
     password = serializers.CharField(max_length=128, write_only=True)
-    website = serializers.CharField(required=False, allow_blank=True, default="")
+    website = serializers.CharField(required=False, allow_blank=True, default="", max_length=200)
     # Decision 308: the username is asked for at sign-up (pre-filled by the client from
     # GET /handles/check). Optional on the wire so older clients keep working: without it the
     # server claims the best suggestion atomically with the account.

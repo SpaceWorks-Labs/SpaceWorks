@@ -1,6 +1,6 @@
 from django.utils.translation import gettext_noop
 from django.contrib.auth.models import AbstractUser
-from django.db import models
+from django.db import models, transaction
 
 from config.locale_registry import validate_supported_locale
 from .managers import UserManager
@@ -70,6 +70,7 @@ class User(AbstractUser):
     preferred_locale = models.CharField(
         max_length=16, null=True, blank=True, default=None, validators=[validate_supported_locale],
     )
+    optional_notice_events = models.JSONField(default=dict, blank=True)
     email_verified_at = models.DateTimeField(null=True, blank=True)
     # Provenance matters for login: only accounts created by the anonymous signup
     # flow must remain verification-only until they prove ownership of their email.
@@ -180,7 +181,9 @@ class User(AbstractUser):
             kwargs["update_fields"] = list(update_fields) + [
                 name for name in cleared if name not in update_fields
             ]
-        super().save(*args, **kwargs)
+        # Access mutation and receipt signals commit together, including direct control saves.
+        with transaction.atomic():
+            super().save(*args, **kwargs)
         # Re-snapshot only what is actually present: assigning from a deferred field here
         # would force the same load `from_db` must avoid.
         deferred = self.get_deferred_fields()

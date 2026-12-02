@@ -48,10 +48,13 @@ def stamp_password_session(sender, request, user, **kwargs):
     request.session["account_kind"] = context_label(user)
     request.session["account_id"] = str(user.pk)
     request.session["credential_generation"] = user.credential_generation
-    if user.is_superuser and not mfa_policy.needs_challenge(user):
+    if (user.is_superuser and user.is_active and user.access_status == "active" and user.retired_at is None
+            and not user.is_tenant_dump_stub and not user.must_change_password and not mfa_policy.needs_challenge(user)):
         row = mfa_policy.credential(user)
         request.session["mfa_version"] = str(row.version) if row else ""
         request.session["mfa_source"] = mfa_policy.source_for(user)
+        from apps.accounts.login_risk import record_success
+        record_success(request, user, method="password", web=True)
 
 
 @login_required(login_url="/control/login/")
@@ -85,9 +88,12 @@ def control_mfa(request):
             request.session["mfa_version"] = result["mfa_version"]
             request.session["mfa_source"] = mfa_policy.VERIFIED
             request.session.pop("mfa_challenge", None)
+            from apps.accounts.login_risk import record_success
+            from apps.accounts.device_memory import attach
+            record_success(request, user, method="password", web=True)
             if result.get("recovery_codes"):
-                return render(request, "accounts/control_mfa.html", {"recovery_codes": result["recovery_codes"]})
-            return redirect("/control/")
+                return attach(render(request, "accounts/control_mfa.html", {"recovery_codes": result["recovery_codes"]}), request)
+            return attach(redirect("/control/"), request)
         if enrolling:
             data.update(mfa_challenges.enroll(challenge, request))
     except APIException:

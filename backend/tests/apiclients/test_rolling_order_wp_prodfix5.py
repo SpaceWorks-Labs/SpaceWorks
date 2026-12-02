@@ -6,7 +6,7 @@ import pytest
 from django.core.cache import caches
 from django.db import close_old_connections, connection, connections
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from apps.apiclients import throttling
 from apps.apiclients.throttling import ClientTierRateThrottle
 from tests.apiclients.test_atomic_rolling_wp_prodfix4 import backend, invoke

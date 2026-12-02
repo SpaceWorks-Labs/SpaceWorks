@@ -82,6 +82,9 @@ def _issue(user, phone_e164, purpose, *, attestation_challenge=None):
         raise serializers.ValidationError({"detail": GENERIC_CONFIRM_ERROR})
     now = timezone.now()
     with transaction.atomic():
+        # Serialise per account (as services_registration.issue_challenge does) so concurrent
+        # requests cannot both pass the cooldown check below.
+        User.objects.select_for_update().get(pk=user.pk)
         if PhoneVerificationChallenge.objects.filter(
             user=user,
             phone_e164=phone_e164,

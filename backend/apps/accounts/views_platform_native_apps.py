@@ -14,6 +14,7 @@ from django.forms.models import model_to_dict
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
+from apps.core.input_bounds import MaxItemsValidator
 from rest_framework.generics import GenericAPIView
 from rest_framework.response import Response
 
@@ -37,7 +38,8 @@ class NativeAppSerializer(serializers.ModelSerializer):
         fields = ("id", *WRITABLE, "approved_by", "revoked_at", "created_at", "updated_at")
         read_only_fields = ("id", "approved_by", "revoked_at", "created_at", "updated_at")
         validators = []  # types only here; the /control/ form below owns validation and uniqueness
-        extra_kwargs = {"signing_identities": {"help_text": "Android: 1-5 SHA-256 distribution digests. Apple: one App ID Prefix."}}
+        extra_kwargs = {"signing_identities": {"help_text": "Android: 1-5 SHA-256 distribution digests. Apple: one App ID Prefix.",
+                                               "validators": [MaxItemsValidator(5)]}}
 
 
 def _save(request, row, body, *, created):

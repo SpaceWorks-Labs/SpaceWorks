@@ -1,6 +1,6 @@
 """Real session proofs and parent locks protect concurrent platform departures."""
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Barrier, Event
 
 import pytest

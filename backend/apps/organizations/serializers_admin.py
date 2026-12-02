@@ -77,7 +77,8 @@ class OrganizationProfileUpdateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Organization
         fields = ("name", "slug", "description", "website", "public_profile_enabled", "is_discoverable")
-        extra_kwargs = {field: {"required": False} for field in fields}
+        extra_kwargs = {**{field: {"required": False} for field in fields},
+                        "description": {"required": False, "max_length": 5000}}
 
 
 class OrganizationMembershipSerializer(serializers.ModelSerializer):
@@ -144,8 +145,8 @@ class OrganizationInvitationListSerializer(serializers.Serializer):
 
 
 class OrganizationInvitationCreateSerializer(serializers.Serializer):
-    governance_actions = serializers.ListField(child=serializers.CharField(), default=list)
-    granted_actions = serializers.ListField(child=serializers.CharField(), default=list)
+    governance_actions = serializers.ListField(child=serializers.CharField(max_length=100), default=list, max_length=100)
+    granted_actions = serializers.ListField(child=serializers.CharField(max_length=100), default=list, max_length=100)
     expires_in_days = serializers.IntegerField(min_value=1, max_value=30, default=7)
     invitee_email = serializers.EmailField(max_length=254, required=False, allow_blank=True, default="", help_text=(
         "Optional. The link is also emailed there, and offered on that person's own chat channels when "

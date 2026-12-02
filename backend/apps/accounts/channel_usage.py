@@ -90,9 +90,27 @@ def flush_local_buffer():
     return _write(pending)
 
 
+def _resolvable(counts):
+    """Decision 1119(d): the space ids in ``counts`` that are real makerspaces (``None`` is the platform row).
+
+    An unresolved id (a purged or never-existing space) would write an FK-violating row, so it is not counted at all.
+    Resolving happens here, at flush, so the hot path stays free of database work.
+    """
+    from apps.makerspaces.models import Makerspace
+    wanted = {key[2] for key in counts if key[2] is not None}
+    return {None} | set(Makerspace.objects.filter(pk__in=wanted).values_list("pk", flat=True)) if wanted else {None}
+
+
 def _write(counts):
     written = 0
+    try:
+        known = _resolvable(counts)
+    except Exception:  # noqa: BLE001 -- telemetry never raises; keep the counts of the platform rows only
+        logger.warning("channel_usage_resolve_failed", exc_info=True)
+        known = {None}
     for (channel, area, space_id, day), n in counts.items():
+        if space_id not in known:
+            continue
         try:
             _upsert(channel, area, space_id, day, n)
             written += n

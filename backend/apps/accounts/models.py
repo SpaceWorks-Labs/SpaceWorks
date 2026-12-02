@@ -105,3 +105,9 @@ __all__ += [
     "WebAuthnCeremony", "WebAuthnCredential", "StaffMfaGrace", "KnownDevice", "KnownNetwork",
     "SecurityAlert", "IPAccessRule", "IPAutoBlock",
 ]
+
+from apps.accounts.models_hosted_idp import HostedIdpConsumedToken  # noqa: E402
+__all__ += ["HostedIdpConsumedToken"]
+
+from apps.accounts.models_profile_photo import AccountProfilePhoto  # noqa: E402
+__all__ += ["AccountProfilePhoto"]

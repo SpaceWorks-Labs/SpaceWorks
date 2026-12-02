@@ -74,16 +74,15 @@ def test_membership_scope_ordering_and_assignment_audit():
         assign_url(makerspace, foreign_membership), {"role_id": custom.id}, format="json"
     ).status_code == 404
 
-    # One account per person: the legacy membership route reaches COMMUNITY rows only; a
-    # staff-track row is managed by the staff-roles API (U-B), so it is not found here.
-    before = membership.assigned_role_id
+    # The membership views read both tracks (ca003e67d): a superadmin reaches a staff-track row through
+    # this route, the role changes, the row stays on the staff track and the change is audited.
     patched = api.patch(
         assign_url(makerspace, membership), {"role_id": custom.id}, format="json"
     )
-    assert patched.status_code == 404
+    assert patched.status_code == 200
     membership.refresh_from_db()
-    assert membership.assigned_role_id == before and membership.track == "staff"
-    assert not AuditLog.objects.filter(
+    assert membership.assigned_role_id == custom.id and membership.track == "staff"
+    assert AuditLog.objects.filter(
         action="staff.roles_changed", makerspace=makerspace, target_id=str(target.id)
     ).exists()
 
@@ -132,12 +131,12 @@ def test_dynamic_assignment_and_revoke_authority():
         {"username": "l3b-event-delegate", "role_id": events.id},
         format="json",
     ).status_code == 400
-    # Staff-track rows are invisible to the legacy membership routes (staff roles are U-B's
-    # staff-roles API, Space Manager changes superadmin-only there); nothing changes here.
+    # The membership views read both tracks (ca003e67d), so a staff-track row IS found; a Space Manager
+    # may not change a peer manager's roles (manage_makerspace is superadmin-only), so it is refused.
     assert manager_api.patch(
         assign_url(makerspace, protected), {"role_id": seeded(makerspace, MakerspaceMembership.Role.MACHINE_MANAGER).id},
         format="json",
-    ).status_code == 404
+    ).status_code == 403
     assert manager_api.delete(
         reverse("admin-membership-revoke", kwargs={"pk": protected.id})
     ).status_code in (403, 404)
@@ -145,7 +144,7 @@ def test_dynamic_assignment_and_revoke_authority():
     root_api = authenticated_client(root("l3b-root"))
     assert root_api.patch(
         assign_url(makerspace, protected), {"role_id": governance.id}, format="json"
-    ).status_code == 404
+    ).status_code == 200
     delegated = MakerspaceMembership.staff_tracks.create(
         user=make_user("l3b-delegated", access_status=User.AccessStatus.ACTIVE), track="staff",
         makerspace=makerspace,

@@ -61,6 +61,10 @@ class SecurityAlert(models.Model):
     sent_at = models.DateTimeField(default=timezone.now)
     expires_at = models.DateTimeField()
     used_at = models.DateTimeField(null=True, blank=True)
+    delivery_state = models.CharField(max_length=12, default="queued", editable=False)
+    attempt_id = models.UUIDField(null=True, editable=False)
+    delivery_attempts = models.PositiveSmallIntegerField(default=0, editable=False)
+    delivery_retry_at = models.DateTimeField(null=True, editable=False)
 
     class Meta:
         constraints = [

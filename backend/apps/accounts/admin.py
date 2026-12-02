@@ -13,7 +13,7 @@ from django.utils.translation import gettext
 from unfold.admin import ModelAdmin
 from unfold.forms import AdminPasswordChangeForm
 from .admin_account_forms import AccountUserChangeForm, PlatformUserCreationForm
-from .admin_membership_inlines import MakerspaceMembershipInline, StaffTrackMembershipInline
+from .admin_membership_inlines import MakerspaceMembershipInline, StaffTrackMembershipInline, SecurityAlertInline
 from .admin_staff_lifecycle import StaffLifecycleAdminMixin
 from .admin_mfa_reset import MfaResetAdminMixin
 from .admin_pii_access import PersonPiiRevealAdminMixin, PlatformPiiAccessGrantAdmin  # noqa: F401 (registers)
@@ -80,7 +80,7 @@ class UserAdmin(PersonPiiRevealAdminMixin, PiiMaskingAdminMixin, StaffLifecycleA
         "makerspace_memberships__makerspace",
     )
     filter_horizontal = ()
-    inlines = (MakerspaceMembershipInline, StaffTrackMembershipInline)
+    inlines = (MakerspaceMembershipInline, StaffTrackMembershipInline, SecurityAlertInline)
 
     def get_search_results(self, request, queryset, search_term):
         # Django autocomplete calls the RELATED User admin, not the source form.
@@ -285,7 +285,7 @@ class UserAdmin(PersonPiiRevealAdminMixin, PiiMaskingAdminMixin, StaffLifecycleA
 
 admin.site.unregister(Group)
 
-from apps.accounts import admin_claim, admin_social, admin_tokens  # noqa: E402,F401
+from apps.accounts import admin_claim, admin_social, admin_tokens, admin_axes  # noqa: E402,F401
 from apps.accounts import admin_password_reset, admin_attestation, admin_invitations  # noqa: E402,F401
 from apps.accounts import admin_ip_access  # noqa: E402,F401 -- IP rules and automatic blocks (S-C)
 from apps.accounts.admin_native_apps import NativeAppRegistrationAdmin  # noqa: E402,F401

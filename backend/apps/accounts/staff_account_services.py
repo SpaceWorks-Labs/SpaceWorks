@@ -72,6 +72,9 @@ def grant(actor, space_id, *, user_id, roles, machine_type_ids=(), machine_ids=(
             raise StaffRoleRefused(NOT_COMMUNITY_MEMBER,
                                    gettext("Staff roles are granted to community members of this makerspace. Invite by email instead."))
         require_authority(actor, space, target=target, roles=roles)
+        if not target.is_active or target.access_status != User.AccessStatus.ACTIVE:
+            # Same rule as restore and invitation acceptance: no staff authority for a restricted account.
+            raise ValidationError({"user": gettext("This account is disabled or restricted.")})
         if MakerspaceMembership.staff_tracks.filter(makerspace=space, user=target).exists():
             raise StaffRoleRefused(ALREADY_STAFF, gettext("This person already has a staff row here; change or restore it."))
         scopes = resolve_machine_types(space, roles, machine_type_ids)
@@ -79,8 +82,8 @@ def grant(actor, space_id, *, user_id, roles, machine_type_ids=(), machine_ids=(
         check_staff_quota(space)
         membership = grant_staff_role(makerspace=space, user=target, roles=roles, actor=actor,
                                       machine_type_ids=scopes, machine_ids=machines)
-    from apps.accounts.staff_role_notices import notify_granted
-    notify_granted(membership)
+        from apps.accounts.staff_role_notices import notify_granted
+        notify_granted(membership)
     return membership
 
 

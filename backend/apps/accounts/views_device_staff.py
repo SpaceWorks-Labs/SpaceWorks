@@ -38,7 +38,7 @@ class StaffAccessRequired(PermissionDenied):
     default_code = "staff_access_required"
 
     def __init__(self):
-        super().__init__({"detail": "You do not hold a staff role in that makerspace.", "code": self.default_code})
+        super().__init__({"detail": gettext("You do not hold a staff role in that makerspace."), "code": self.default_code})
 
 
 class DeviceStaffGrantView(APIView):

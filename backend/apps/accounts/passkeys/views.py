@@ -50,6 +50,8 @@ def _with_session(request, payload, session):
     raw = session.pop("refresh")
     response = _private({**payload, **session})
     set_refresh_cookies(response, raw, request)
+    from apps.accounts.device_memory import attach
+    attach(response, request)
     return response
 
 
@@ -91,7 +93,7 @@ class PasskeyDetailView(APIView):
         row = services.rename(request, passkey_id, _data(PasskeyRenameSerializer, request)["name"])
         return _private(PasskeySerializer(row, context={"rp_id": _rp_id(request)}).data)
 
-    @extend_schema(tags=TAGS, summary="Remove a passkey (recent re-authentication)",
+    @extend_schema(request=None, tags=TAGS, summary="Remove a passkey (recent re-authentication)",
                    description="Ends every session. The calling browser gets a new one unless the removed "
                                "factor was its only proof. Refuses last_factor for staff.",
                    responses={200: PasskeyRemovedSerializer, **errors(400, 401, 403, 404)})
@@ -138,6 +140,8 @@ class PasskeyAuthenticateVerifyView(_VerifyThrottled):
     permission_classes = [AllowAny]
 
     @extend_schema(tags=TAGS, summary="Sign in with a passkey", auth=[], request=PasskeyVerifyRequestSerializer,
+                   description="Completes verified sign-in, remembers the device with the usual trusted-device cookie, "
+                               "and queues platform security mail for a newly seen device.",
                    responses={200: PasskeyLoginSerializer, **errors(400, 403, 429)})
     def post(self, request):
         data = _data(PasskeyVerifyRequestSerializer, request)

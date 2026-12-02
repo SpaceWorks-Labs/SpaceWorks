@@ -42,8 +42,9 @@ class OAuthAppSerializer(serializers.Serializer):
     client_id = serializers.CharField(source="application.client_id", read_only=True)
     client_type = serializers.ChoiceField(source="application.client_type", choices=("confidential", "public"))
     # The registration row has no redirect_uris of its own: DRF 3.18 raised on the lookup (a 500).
-    redirect_uris = _RedirectUrisField(child=serializers.CharField(trim_whitespace=False), allow_empty=False)
-    allowed_scopes = serializers.ListField(child=serializers.CharField(), allow_empty=False)
+    redirect_uris = _RedirectUrisField(child=serializers.CharField(trim_whitespace=False, max_length=2000),
+                                       allow_empty=False, max_length=20)
+    allowed_scopes = serializers.ListField(child=serializers.CharField(max_length=100), allow_empty=False, max_length=100)
     is_active = serializers.BooleanField(default=True)
     created_at = serializers.DateTimeField(read_only=True)
 
@@ -152,6 +153,12 @@ class OAuthAppDetailView(RecentReauthenticationMixin, APIView):
         data.is_valid(raise_exception=True)
         values = data.validated_data
         with transaction.atomic():
+            # Re-read both rows under a lock so two concurrent PATCHes apply field by field
+            # instead of the later full save() overwriting the earlier one's fields.
+            locked = OAuthAppRegistration.objects.select_for_update().get(pk=row.pk)
+            locked.application = get_application_model().objects.select_for_update().get(pk=row.application_id)
+            locked.makerspace = row.makerspace
+            row = locked
             if "redirect_uris" in values:
                 row.application.redirect_uris = " ".join(_clean({"redirect_uris": values["redirect_uris"],
                                                                  "allowed_scopes": []}))

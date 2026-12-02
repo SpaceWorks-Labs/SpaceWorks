@@ -195,7 +195,7 @@ def test_control_password_backend_uses_platform_namespace_and_sessions_bind_kind
 
 @pytest.mark.django_db(transaction=True)
 def test_native_old_password_cannot_pass_a_concurrent_reset():
-    from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+    from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
     from threading import Event
     from django.db import close_old_connections, transaction
     from apps.accounts.services_device_login import password_login, DevicePasswordRejected

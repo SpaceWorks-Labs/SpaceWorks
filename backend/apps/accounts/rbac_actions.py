@@ -110,6 +110,10 @@ IMPLIED_ACTIONS[Action.MANAGE_MAKERSPACE] = IMPLIED_ACTIONS[Action.MANAGE_MAKERS
 IMPLIED_ACTIONS[Action.MANAGE_MEMBER_UNITS] = {Action.VIEW_MEMBER_UNITS}
 IMPLIED_ACTIONS[Action.MANAGE_MEMBERS] = IMPLIED_ACTIONS[Action.MANAGE_MEMBERS] | {Action.VIEW_MEMBER_UNITS}
 IMPLIED_ACTIONS[Action.MANAGE_MAKERSPACE] = IMPLIED_ACTIONS[Action.MANAGE_MAKERSPACE] | {Action.MANAGE_MEMBER_UNITS}
+# UI-FIX-ROLES M3: editing inventory includes reading it. Every inventory list endpoint (categories, transfers,
+# products) checks VIEW_INVENTORY, so a custom role granted only EDIT_INVENTORY used to see write tabs whose lists
+# 403. Same shape as the other edit/view pairs above (manage_id_programmes -> view, manage_member_units -> view).
+IMPLIED_ACTIONS[Action.EDIT_INVENTORY] = {Action.VIEW_INVENTORY}
 
 
 def expand_implied_actions(actions) -> set:

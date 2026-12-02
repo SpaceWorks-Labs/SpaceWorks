@@ -41,6 +41,26 @@ def has_standing(actor, makerspace_id):
     return has_authority(actor, makerspace_ids=[makerspace_id])
 
 
+def has_staff_standing(actor, makerspace_id):
+    """STAFF standing in this space (decision 733): a staff-track role, or organization-derived authority.
+
+    The object-level 403 of 593(1) is only for staff. Community membership, a borrower relation or a
+    non-staff resource grant is standing for ``has_standing`` (route level, 481) but not here, so such
+    an actor gets the same 404 for an existing and a missing object id.
+    """
+    from apps.accounts.staff_identity import has_staff_role
+    scope = rbac.resolve_scope(actor)
+    if scope is rbac.ALL:
+        return True
+    if getattr(actor, "is_superuser", False) or getattr(actor, "role", None) == User.Role.SUPERADMIN:
+        return rbac._id_in(makerspace_id, scope)  # superadmin scope minus archived spaces
+    if rbac._id_in(makerspace_id, rbac.archived_makerspace_ids()):
+        return False
+    if has_staff_role(actor, makerspace_id):
+        return True
+    return bool(rbac._org_actions_for(actor, makerspace_id))
+
+
 def not_found_response():
     response = Response({"detail": NotFound.default_detail, "code": NotFound.default_code},
                         status=status.HTTP_404_NOT_FOUND)
@@ -60,6 +80,10 @@ def outsider_refusal(response, context):
     actor = getattr(request, "_user", None)
     if (not isinstance(actor, User) or not actor.is_authenticated
             or actor.is_superuser or actor.role == User.Role.SUPERADMIN):
+        return response
+    if not actor.is_active or actor.access_status != User.AccessStatus.ACTIVE:
+        # A disabled or restricted account is refused for the account itself, whatever the
+        # space: that answer does not depend on the id, so it is no existence oracle (525).
         return response
     makerspace_id = _path_makerspace_id(request, (context or {}).get("view"))
     if makerspace_id is None or not _staff_route(request) or has_standing(actor, makerspace_id):

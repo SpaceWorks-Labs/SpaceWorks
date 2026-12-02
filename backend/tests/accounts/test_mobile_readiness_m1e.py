@@ -162,14 +162,21 @@ def test_api_superadmin_only_and_control_page_reuses_builder_without_read_audit(
     assert response["Cache-Control"] == "no-store"
     control = Client()
     force_control_mfa_login(control, root)
-    before = AuditLog.objects.count()
+    # The tenant_rls boundary samples ONE system row per process for the first /control/ use of a capability
+    # (rls.capability_used, actor None). That row is process-global state, not a read audit of this page, so
+    # pin it: reset it to a known state and assert it is the only row these requests may write.
+    from apps.tenant_rls.capabilities import reset_sampling
+    reset_sampling()
+    seen = set(AuditLog.objects.values_list("pk", flat=True))
     page = control.get(reverse("admin:accounts_nativeappregistration_mobile_readiness"))
     assert page.status_code == 200
     assert page.context_data["platforms"] == response.data["platforms"]
     assert control.post(reverse("admin:accounts_nativeappregistration_mobile_readiness")).status_code == 405
     changelist = control.get(reverse("admin:accounts_nativeappregistration_changelist"))
     assert b"Mobile readiness" in changelist.content
-    assert AuditLog.objects.count() == before
+    written = list(AuditLog.objects.exclude(pk__in=seen).values("action", "actor_id", "target_type", "meta"))
+    assert written == [{"action": "rls.capability_used", "actor_id": None, "target_type": "",
+                        "meta": {"capability": "platform_console", "path": "/control/", "actor_kind": "superadmin"}}]
 
 
 def test_android_google_audience_is_platform_specific_and_disabled_providers_do_not_block():

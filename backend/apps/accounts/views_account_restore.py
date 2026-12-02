@@ -5,7 +5,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
-
+from django.utils.translation import gettext
 from apps.accounts.authentication import SpaceWorksJWTAuthentication
 from apps.accounts.serializers_account_restore import (
     AccountRestoreEmailSerializer, AccountRestorePhoneSerializer, AccountRestoreResultSerializer,
@@ -25,7 +25,7 @@ def _response(data):
 
 
 def _restored():
-    return _response({"restored": True, "detail": "Your account is restored. Sign in again. Memberships remain revoked."})
+    return _response({"restored": True, "detail": gettext("Your account is restored. Sign in again. Memberships remain revoked.")})
 
 
 class RestoreView(APIView):

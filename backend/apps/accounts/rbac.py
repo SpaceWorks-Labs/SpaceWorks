@@ -146,6 +146,28 @@ def scope_by_action(actor, action, queryset, field="makerspace_id"):
     return queryset.filter(**{f"{field}__in": scope})
 
 
+def scope_by_action_or_local_staff(actor, action, queryset, field="makerspace_id"):
+    """Resolve rows for an explicit action check, including local staff (593).
+
+    Callers MUST check the required action before validation, writes or disclosure.
+    This only adds staff visibility for a precise 403; community, device and client
+    principals keep action-only scope. Native/claim authority limits still apply.
+    """
+    authorized = scope_by_action(actor, action, queryset, field=field)
+    if not isinstance(actor, User) or _actor_refused(actor) or _is_superadmin(actor):
+        return authorized
+    from .session_authority import staff_authority_limit
+    from .staff_identity import staff_makerspace_ids
+
+    local = resolve_scope(actor) & staff_makerspace_ids(actor)
+    limit = staff_authority_limit(actor)
+    if limit is not None:
+        local &= limit
+    if not local:
+        return authorized
+    return authorized | queryset.filter(**{f"{field}__in": local})
+
+
 def scope_by_visibility_or_action(actor, action, queryset, field="makerspace_id"):
     """Admit rows the actor can SEE, leaving 403-vs-404 to the permission check.
 

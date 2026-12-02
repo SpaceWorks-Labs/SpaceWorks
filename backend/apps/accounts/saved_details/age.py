@@ -6,6 +6,8 @@ the completed-calendar-years rule without treating February 28 as a birthday.
 
 from datetime import date, datetime
 
+from django.utils import timezone
+
 
 def validate_dob(value, *, today=None):
     """Accept an ISO date/date, reject future dates, with no age admission rule."""
@@ -23,7 +25,7 @@ def validate_dob(value, *, today=None):
         value = parsed
     if type(value) is not date:
         raise ValueError("Use an ISO calendar birth date.")
-    if value > (today or date.today()):
+    if value > (today or timezone.localdate(timezone.now(), timezone.get_default_timezone())):
         raise ValueError("Birth date cannot be in the future.")
     return value
 

@@ -47,7 +47,7 @@ _ROUTE_DEFINITIONS = (
     ("public-event-code", _READ, PUBLIC_READ_SCOPES, TARGET_TENANT_TOKEN, False, False),
     ("public-event-short-code", _READ, PUBLIC_READ_SCOPES, TARGET_TENANT_TOKEN, False, False),
     *tuple((name, _READ, PUBLIC_READ_SCOPES, TARGET_TENANT_SLUG, False, False) for name in (
-        "public-makerspace-page", "public-makerspace-page-asset",
+        "public-makerspace-page", "public-makerspace-page-asset", "public-space-notices", "public-space-notice-image",
     )),
     *tuple((name, _READ, PUBLIC_READ_SCOPES, TARGET_GLOBAL, True, False) for name in (
         "public-organization-page", "public-organization-page-asset", "public-organization-makerspaces",
@@ -219,6 +219,7 @@ _ROUTE_DEFINITIONS += (
     ("public-shop-quote", _WRITE, PUBLIC_READ_SCOPES, TARGET_TENANT_SLUG, False, False),
     ("public-shop-email-code", _WRITE, PUBLIC_WRITE_SCOPES, TARGET_TENANT_SLUG, False, False),
     ("public-shop-orders", _WRITE, PUBLIC_WRITE_SCOPES, TARGET_TENANT_SLUG, False, False),
+    ("public-shop-order-checkout", _WRITE, PUBLIC_WRITE_SCOPES, TARGET_TENANT_SLUG, False, False),
 )
 
 

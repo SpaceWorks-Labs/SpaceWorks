@@ -42,6 +42,12 @@ class PlatformLoginMethods(models.Model):
     github_enabled = models.BooleanField(
         default=True, help_text=gettext_lazy("Chosen at install; change with manage.py set_login_methods."),
     )
+    clerk_enabled = models.BooleanField(
+        default=False,
+        help_text=gettext_lazy("Sign-in through the deployment's Clerk instance. Off until chosen at install "
+                               "or switched on with manage.py set_login_methods; the Clerk application "
+                               "itself is added under single sign-on providers."),
+    )
     phone_enabled = models.BooleanField(
         default=True, help_text=gettext_lazy("Sign-in with an SMS code to a verified number.")
     )

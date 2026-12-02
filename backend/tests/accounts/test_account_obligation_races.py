@@ -1,6 +1,6 @@
 """An in-flight writer must observe departure after waiting on the owner lock."""
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Event
 from time import monotonic, sleep
 from types import SimpleNamespace

@@ -52,6 +52,10 @@ class StaffCheckInGuestSearchView(StaffPresenceView):
             person_q("holder__"), makerspace=space, status__in=GuestPass.LIVE_STATUSES,
             valid_from__lte=now, valid_until__gt=now).select_related("holder", "product")
             .order_by("holder__display_name", "holder_id"))
+        # Decision 963: a guest belongs to no unit or grouping value, so a scoped desk is offered none (and
+        # `StaffPresenceStartView` refuses them the same way).
+        from apps.makerspaces.member_unit_scope import narrow_user_queryset
+        rows = narrow_user_queryset(rows, request.user, space.pk, "holder_id", "manage_members")
         seen, results = set(), []
         for row in rows:
             if row.holder_id in seen:

@@ -9,7 +9,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--mfa", choices=("on", "off"))
-        parser.add_argument("--providers", help="Comma list: google,apple,github; empty or none disables all.")
+        parser.add_argument("--providers", help="Comma list: google,apple,github,clerk; empty or none disables all.")
 
     def handle(self, *args, **options):
         changes = {}

@@ -204,6 +204,8 @@ class DeviceGrantDetailView(APIView):
         grant = DeviceGrant.objects.filter(pk=grant_id, user=request.user).first()
         if grant is None:
             return Response(status=status.HTTP_404_NOT_FOUND)
+        if grant.status == DeviceGrant.Status.REVOKED:
+            return Response(status=status.HTTP_204_NO_CONTENT)  # idempotent: never rewrite when it ended
         revoke_device_grant(grant)
         audit_events.record_auth_event(request.user, "auth.device_grant_revoked", target=request.user,
             meta={"grant_hash": audit_events.fingerprint(grant.pk)})

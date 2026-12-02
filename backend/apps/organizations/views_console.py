@@ -16,6 +16,7 @@ class OrganizationCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Organization
         fields = ("name", "slug", "description", "website", "public_profile_enabled")
+        extra_kwargs = {"description": {"max_length": 5000}}
 
 
 class OrganizationLinkWriteSerializer(serializers.Serializer):

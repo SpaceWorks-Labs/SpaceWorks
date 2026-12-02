@@ -51,6 +51,13 @@ def proposed_row(stored, values):
     """An unsaved copy of ``stored`` with ``values`` applied, for `oidc_change_refusal`."""
     from apps.accounts.models_oidc import OidcProvider
 
+    from apps.accounts.hosted_idp_config import derive_hosted_fields
+
     fields = {field.name: getattr(stored, field.name) for field in OidcProvider._meta.concrete_fields}
-    fields.update(values)
-    return OidcProvider(**fields)
+    # Write-only inputs (`clear_client_secret`, ...) are not model fields.
+    fields.update({name: value for name, value in values.items() if name in fields})
+    row = OidcProvider(**fields)
+    # A hosted row's issuer is DERIVED on save, so compare what would actually be stored: a new
+    # Supabase project URL or Firebase project ID is a new issuer and is refused once linked.
+    derive_hosted_fields(row)
+    return row

@@ -162,3 +162,11 @@ def test_a_person_token_still_reaches_the_shared_account_utility():
     response = client.get("/api/v1/auth/me")
     assert response.status_code == 200
     assert response.data["id"] == actor.pk
+
+
+def test_member_has_standing_but_not_staff_standing_733(scope_setup):
+    from apps.accounts.tenant_refusal import has_staff_standing
+    actor, _, away = scope_setup
+    make_membership(actor, away)
+    assert has_standing(actor, away.pk) is True
+    assert has_staff_standing(actor, away.pk) is False  # 733: community membership never earns the object-level 403

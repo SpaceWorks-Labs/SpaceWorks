@@ -36,7 +36,7 @@ class EventRoleRequired(PermissionDenied):
     default_code = "event_role_required"
 
     def __init__(self):
-        super().__init__({"detail": "You do not hold an active role in that event.", "code": self.default_code})
+        super().__init__({"detail": gettext("You do not hold an active role in that event."), "code": self.default_code})
 
 
 class DeviceEventGrantView(APIView):

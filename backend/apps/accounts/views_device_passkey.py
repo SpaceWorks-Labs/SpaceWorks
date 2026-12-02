@@ -33,6 +33,7 @@ from apps.accounts.throttles import DeviceLoginThrottle
 from apps.accounts.views_device import _consume_challenge, _reject_browser_headers
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.openapi_errors import errors
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class DevicePasskeyOptionsSerializer(DeviceIdentitySerializer):
@@ -43,7 +44,7 @@ class DevicePasskeyOptionsSerializer(DeviceIdentitySerializer):
 class DevicePasskeyLoginSerializer(DevicePasskeyOptionsSerializer):
     ceremony = serializers.UUIDField(help_text="From auth/device/passkey/options; valid once, for 5 minutes.")
     credential = serializers.JSONField(help_text="The platform authenticator's assertion (PublicKeyCredential JSON, "
-                                                 "base64url binary fields).")
+                                                 "base64url binary fields).", validators=[MaxItemsValidator(20)])
     attestation = AttestationPayloadField()
     app_version = serializers.CharField(max_length=32, required=False, help_text=APP_VERSION_HELP)
 

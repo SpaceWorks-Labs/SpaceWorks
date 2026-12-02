@@ -50,10 +50,11 @@ def nonce_digest(nonce):
     return hashlib.sha256(nonce.encode()).hexdigest()
 
 
+@transaction.atomic
 def create(user, kind, *, network_label=None, ua_label=None):
-    """Queue one alert for ``user`` after commit; None when they have no email."""
+    """Queue one security fact; mailbox first, then other proven personal media."""
     from apps.accounts.models import SecurityAlert
-    if getattr(user, "pk", None) is None or not (user.email or "").strip():
+    if getattr(user, "pk", None) is None or user.is_tenant_dump_stub:
         return None
     now = timezone.now()
     row = SecurityAlert.objects.create(
@@ -61,7 +62,11 @@ def create(user, kind, *, network_label=None, ua_label=None):
         network_label=(network_label or None) and network_label[:120], ua_label=(ua_label or None) and ua_label[:120],
         sent_at=now, expires_at=now + timedelta(days=settings.SECURITY_ALERT_LINK_TTL_DAYS))
     pk = row.pk
-    transaction.on_commit(lambda: enqueue(pk))
+    from apps.accounts import audit_events
+    audit_events.record_auth_event(user, "auth.security_alert_queued", target=user, meta={"kind": kind})
+    transaction.on_commit(lambda: enqueue(pk), robust=True)
+    from apps.integrations.security_purpose import queue as queue_media
+    queue_media(user, row, alert=True)
     return row
 
 
@@ -106,39 +111,8 @@ def link_for(row, nonce):
 
 
 def deliver(alert_id):
-    """Mint the link, send the mail, clear the labels. Safe to call twice."""
-    from apps.accounts import audit_events
-    from apps.accounts.models import SecurityAlert
-    from apps.integrations.dispatch import dispatch_email
-    with transaction.atomic():
-        row = SecurityAlert.objects.select_for_update().select_related("user").filter(pk=alert_id).first()
-        if row is None or not row.nonce_digest.startswith(PLACEHOLDER) or row.expires_at <= timezone.now():
-            return False
-        nonce = secrets.token_urlsafe(32)
-        row.nonce_digest = nonce_digest(nonce)
-        row.save(update_fields=["nonce_digest"])
-    context = {"user": row.user, "alert": row, "link": link_for(row, nonce),
-               "expires_days": settings.SECURITY_ALERT_LINK_TTL_DAYS}
-    try:
-        from config.locale_resolution import override_for
-        with override_for(user=row.user):  # the recipient's language, not the request's
-            subject = gettext(SUBJECTS[row.kind])
-            text_body = render_to_string(f"email/security_{row.kind}.txt", context)
-            html_body = render_to_string(f"email/security_{row.kind}.html", context)
-        log = dispatch_email(
-            to_email=row.user.email, subject=subject, text_body=text_body, html_body=html_body,
-            makerspace=None, stream="account", event=EVENTS[row.kind], audience="user",
-            connection="platform", persist_body=False, sync=True, recipient_id=row.user_id)
-        from apps.integrations.transient_mail import accepted
-        sent = accepted(log)
-    except Exception:
-        logger.exception("security_alert_send_failed", extra={"kind": row.kind})
-        sent = False
-    if sent:
-        SecurityAlert.objects.filter(pk=row.pk).update(network_label=None, ua_label=None)
-        audit_events.record_auth_event(row.user, "auth.security_alert_sent", target=row.user,
-                                       meta={"kind": row.kind})
-    return sent
+    from .security_alert_delivery import deliver as send
+    return send(alert_id)
 
 
 def send_login_code(user_id, code):

@@ -1,6 +1,6 @@
 """Password change and anonymous account-recovery endpoints."""
 
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 from collections.abc import Mapping
 
 from django.contrib.auth.password_validation import validate_password
@@ -75,10 +75,10 @@ CONFIRM_ERROR_SCHEMA = PolymorphicProxySerializer(
 )
 
 GENERIC_ACKNOWLEDGEMENT = {
-    "detail": "If an account exists for that email, a reset link has been sent."
+    "detail": gettext_lazy("If an account exists for that email, a reset link has been sent.")
 }
 RECOVERY_UNAVAILABLE = {
-    "detail": "Password recovery is unavailable. Contact your makerspace staff.",
+    "detail": gettext_lazy("Password recovery is unavailable. Contact your makerspace staff."),
     "code": "recovery_unavailable",
 }
 

@@ -99,7 +99,8 @@ class PlatformLoginMethodsAdmin(AuditedControlChangeMixin, SuperuserOnlyModelAdm
     audit_action = "platform.login_methods_updated"
     """Which ways in this deployment offers. Platform-scoped, never a tenant feature."""
 
-    readonly_fields = ("mfa_enabled", "google_enabled", "apple_enabled", "github_enabled", "sign_in_protection")
+    readonly_fields = ("mfa_enabled", "google_enabled", "apple_enabled", "github_enabled", "clerk_enabled",
+                       "sign_in_protection")
     form = PlatformLoginMethodsForm
     list_display = (
         "__str__", "password_enabled", "social_enabled", "phone_enabled",
@@ -109,7 +110,7 @@ class PlatformLoginMethodsAdmin(AuditedControlChangeMixin, SuperuserOnlyModelAdm
         ("Sign-in methods", {"fields": (
             "password_enabled", "social_enabled", "phone_enabled", "self_registration_enabled",
         )}),
-        ("Installed providers", {"fields": ("google_enabled", "apple_enabled", "github_enabled")}),
+        ("Installed providers", {"fields": ("google_enabled", "apple_enabled", "github_enabled", "clerk_enabled")}),
         ("Two-step sign-in", {"fields": ("mfa_enabled", "passkeys_enabled"), "description": (
             "The two-step switch governs MEMBER opt-in only: every staff role always needs two-step "
             "sign-in (an authenticator app or a passkey), whatever it says. Passkeys are offered, never "
@@ -156,15 +157,43 @@ class SocialIdentityAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
 
 
 class OidcProviderForm(forms.ModelForm):
+    client_secret_raw = forms.CharField(
+        required=False, widget=forms.PasswordInput(render_value=False),
+        help_text="Clerk only. Write-only: leave blank to keep the current encrypted secret.",
+    )
+    clear_client_secret = forms.BooleanField(required=False)
+
     class Meta:
         model = OidcProvider
-        fields = "__all__"
+        exclude = ("client_secret",)
+        help_texts = {
+            "kind": "Supabase Auth and Firebase Auth derive issuer, JWKS URL and client id from one input.",
+            "hosted_project": ("Supabase: the project URL (https://<ref>.supabase.co). Firebase: the project ID. "
+                               "Clerk: the frontend API URL (https://clerk.example.com)."),
+            "upstream_providers": "Hosted kinds: the sign-in choices to offer, e.g. [\"google\", \"github\"].",
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ("issuer", "jwks_url", "client_id"):
+            self.fields[name].required = False
+            self.fields[name].help_text = "Generic OIDC only; derived for Supabase, Firebase and Clerk."
+        # Clerk keeps the operator-typed client id (the OAuth application's), only issuer and JWKS derive.
+        self.fields["client_id"].help_text = "Generic OIDC and Clerk: the client ID. Derived for Supabase and Firebase."
 
     def clean(self):
         # Same refusals as the web console: never re-point linked sign-ins, never strand anyone.
+        from apps.accounts.hosted_idp_config import derive_hosted_fields
         from apps.accounts.oidc_provider_guards import oidc_change_refusal, proposed_row
 
         cleaned = super().clean()
+        if cleaned.get("kind", "oidc") != "oidc":
+            # Derived before the model's own validation runs, so a hosted row never needs them typed.
+            derived = OidcProvider(**{name: cleaned.get(name, "") for name in (
+                "kind", "hosted_project", "firebase_api_key", "firebase_auth_domain", "client_id")})
+            derive_hosted_fields(derived)
+            cleaned.update(issuer=derived.issuer, jwks_url=derived.jwks_url, client_id=derived.client_id,
+                           hosted_project=derived.hosted_project)
         stored = OidcProvider.objects.filter(pk=self.instance.pk).first() if self.instance.pk else None
         if stored is not None:
             names = {field.name for field in OidcProvider._meta.concrete_fields}
@@ -173,6 +202,20 @@ class OidcProviderForm(forms.ModelForm):
             if message:
                 raise forms.ValidationError(message)
         return cleaned
+
+    def save(self, commit=True):
+        row = super().save(commit=False)
+        if row.kind == "clerk" and not row.pk:
+            # Decision 1054, O1: a new Clerk row starts with auto-link OFF; edit the row to turn it on.
+            row.allow_auto_link = False
+        if row.kind == "clerk":
+            if self.cleaned_data.get("clear_client_secret"):
+                row.set_client_secret("")
+            elif self.cleaned_data.get("client_secret_raw"):
+                row.set_client_secret(self.cleaned_data["client_secret_raw"])
+        if commit:
+            row.save()
+        return row
 
 
 @admin.register(OidcProvider)
@@ -186,8 +229,8 @@ class OidcProviderAdmin(AuditedControlChangeMixin, SuperuserOnlyModelAdmin, Mode
     would be unreachable at token-verification time.
     """
 
-    list_display = ("display_name", "slug", "issuer", "is_enabled", "allow_auto_link")
-    list_filter = ("is_enabled", "allow_auto_link")
+    list_display = ("display_name", "slug", "kind", "issuer", "is_enabled", "allow_auto_link")
+    list_filter = ("kind", "is_enabled", "allow_auto_link")
     search_fields = ("slug", "display_name", "issuer")
     readonly_fields = ("created_at", "updated_at")
 

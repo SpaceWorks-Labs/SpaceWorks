@@ -6,6 +6,8 @@ ROUTE_METHODS = {
     "member-messaging-consent": ("POST",),
     "messaging-settings": ("GET", "HEAD", "PATCH"),
     "messaging-test": ("POST",),
+    "reminder-messaging": ("GET", "HEAD", "PATCH"),
+    "reminder-messaging-preview": ("POST",),
     "whatsapp-template-list": ("GET", "HEAD", "POST"),
     "whatsapp-template-detail": ("PATCH", "DELETE"),
     "whatsapp-template-catalog": ("GET", "HEAD"),

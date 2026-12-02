@@ -134,7 +134,7 @@ def test_command_empty_selection_and_audit(value):
     assert not any((row.google_enabled, row.apple_enabled, row.github_enabled, row.mfa_enabled))
     audit = AuditLog.objects.get(action="platform.login_methods_updated")
     assert audit.meta["source"] == "command"
-    assert set(audit.meta["fields"]) == {"google_enabled", "apple_enabled", "github_enabled", "mfa_enabled"}
+    assert set(audit.meta["fields"]) == {"google_enabled", "apple_enabled", "github_enabled", "clerk_enabled", "mfa_enabled"}
 
 
 def test_command_reuses_stored_state_and_refuses_stranding_members(credentials):
@@ -231,7 +231,7 @@ def test_admin_readonly_fields_and_api_flags(credentials):
     from django.test import RequestFactory
 
     control = PlatformLoginMethodsAdmin(PlatformLoginMethods, admin.site)
-    assert set(control.readonly_fields) == {"mfa_enabled", "google_enabled", "apple_enabled", "github_enabled",
+    assert set(control.readonly_fields) == {"mfa_enabled", "google_enabled", "apple_enabled", "github_enabled", "clerk_enabled",
                                             "sign_in_protection"}  # S-C status line
     root = identity_user(superadmin=True, password="root-password")
     PlatformLoginMethods.objects.create(pk=1, github_enabled=False)

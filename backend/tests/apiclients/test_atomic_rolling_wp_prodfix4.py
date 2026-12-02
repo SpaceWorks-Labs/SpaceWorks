@@ -12,7 +12,7 @@ from rest_framework.response import Response
 from rest_framework.test import APIRequestFactory
 from rest_framework.views import APIView
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from apps.apiclients.throttling import ClientTierRateThrottle
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_auth]

@@ -2,6 +2,7 @@ from rest_framework import serializers
 
 from .models_display import LAYOUTS, MAX_REFRESH, MAX_ROTATION, MIN_REFRESH, MIN_ROTATION, PANELS, PRIVACY_LEVELS, THEMES
 from .serializers import StrictSerializer
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class DisplayCardSerializer(serializers.Serializer):
@@ -69,7 +70,7 @@ class DisplayStateSerializer(serializers.Serializer):
 
 class DisplayConfigSerializer(StrictSerializer):
     name = serializers.CharField(max_length=80, required=False, allow_blank=True)
-    panels = serializers.ListField(child=serializers.ChoiceField(choices=PANELS), required=False)
+    panels = serializers.ListField(child=serializers.ChoiceField(choices=PANELS), required=False, max_length=20)
     rotation_seconds = serializers.IntegerField(min_value=MIN_ROTATION, max_value=MAX_ROTATION, required=False)
     announcement = serializers.CharField(max_length=280, required=False, allow_blank=True)
     layout = serializers.ChoiceField(choices=LAYOUTS, required=False)
@@ -78,7 +79,7 @@ class DisplayConfigSerializer(StrictSerializer):
                                       help_text="`profiles` is the pre-settings behaviour; the others only show less.")
     refresh_seconds = serializers.IntegerField(min_value=MIN_REFRESH, max_value=MAX_REFRESH, required=False)
     slide_seconds = serializers.DictField(child=serializers.IntegerField(min_value=MIN_ROTATION, max_value=MAX_ROTATION),
-                                          required=False, help_text="Per-panel seconds for the playlist layout.")
+                                          required=False, help_text="Per-panel seconds for the playlist layout.", validators=[MaxItemsValidator(50)])
 
 
 class DisplayClaimSerializer(DisplayConfigSerializer):

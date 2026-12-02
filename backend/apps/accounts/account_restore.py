@@ -94,7 +94,7 @@ def restore_disclosure(user):
 
 def _provider_available(key):
     from apps.accounts.login_methods import provider_login_enabled
-    from apps.accounts.models_oidc import provider_for_slug
+    from apps.accounts.models_oidc import redirect_provider_for_slug as provider_for_slug
     from apps.accounts.models_social import PlatformSocialAuthSettings
     from apps.accounts.social_lockout import provider_credentials_configured
     if not provider_login_enabled(key):

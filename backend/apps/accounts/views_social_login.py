@@ -195,8 +195,8 @@ class SocialLoginView(APIView):
             _audit_failure(self.provider, "attestation_failed", request)
             return _error("social_device_restart_required", 409)
         except SocialProviderUnavailable:
+            _audit_failure(self.provider, "provider_unavailable")
             if nonce_row is not None and nonce_row.attestation_challenge_id:
-                _audit_failure(self.provider, "provider_unavailable")
                 return _error("social_device_restart_required", 409)
             return _error("social_unavailable", 503)
         except SocialDeviceGrantRetryRequired:

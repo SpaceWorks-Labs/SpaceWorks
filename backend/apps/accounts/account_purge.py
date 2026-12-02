@@ -163,6 +163,8 @@ def _global_rows(user):
     # image objects are deleted after commit (best effort; a failed delete leaves an unreferenced object).
     from apps.makerspaces.account_profile_purge import purge_account_profile
     purge_account_profile(user)
+    from apps.accounts.profile_photo_storage import remove as remove_profile_photo
+    remove_profile_photo(user, audit_removal=False)
     # Platform-addressed logs have no tenant gate. Tenant logs were scrubbed above.
     scrub_email_logs(user, None, address)
     for label in ("integrations.PushDevice", "notifications.NotificationInboxRow"):

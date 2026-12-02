@@ -9,6 +9,7 @@ from unfold.admin import TabularInline
 from apps.makerspaces.models import MakerspaceMembership
 
 from .admin_staff_lifecycle import ReadOnlyMembershipInlineMixin
+from .models_login_risk import SecurityAlert
 
 
 class MakerspaceMembershipInline(ReadOnlyMembershipInlineMixin, TabularInline):
@@ -26,3 +27,17 @@ class StaffTrackMembershipInline(MakerspaceMembershipInline):
 
     def get_queryset(self, request):
         return MakerspaceMembership.staff_tracks.select_related("makerspace")
+
+
+class SecurityAlertInline(TabularInline):
+    model = SecurityAlert
+    extra = 0
+    fields = ("kind", "delivery_state", "attempt_id", "delivery_attempts", "delivery_retry_at", "expires_at", "used_at")
+    readonly_fields = fields
+    can_delete = False
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

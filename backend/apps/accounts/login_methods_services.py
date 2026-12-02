@@ -8,7 +8,7 @@ from apps.accounts.audit_events import record_auth_event
 from apps.accounts.login_methods_validation import validate_login_methods
 from apps.accounts.models_login_methods import PlatformLoginMethods
 
-BUILTIN_PROVIDERS = ("google", "apple", "github")
+BUILTIN_PROVIDERS = ("google", "apple", "github", "clerk")
 
 
 def parse_providers(value):
@@ -16,7 +16,7 @@ def parse_providers(value):
         return set()
     providers = [part.strip() for part in value.split(",")]
     if any(part not in BUILTIN_PROVIDERS for part in providers):
-        raise ValidationError(gettext("Use google,apple,github as a comma list, or none."))
+        raise ValidationError(gettext("Use google,apple,github,clerk as a comma list, or none."))
     return set(providers)
 
 

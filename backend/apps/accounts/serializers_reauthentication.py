@@ -2,7 +2,7 @@ from rest_framework import serializers
 
 
 class ReauthenticationSerializer(serializers.Serializer):
-    password = serializers.CharField(max_length=1024, required=False, default="", allow_blank=True, write_only=True, trim_whitespace=False)
+    password = serializers.CharField(max_length=4096, required=False, default="", allow_blank=True, write_only=True, trim_whitespace=False)
     code = serializers.CharField(max_length=6, required=False, default="", allow_blank=True, write_only=True)
 
 

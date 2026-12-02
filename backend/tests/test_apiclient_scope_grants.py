@@ -1,6 +1,6 @@
 from tests.accounts.account_factories import make_staff as staff_account
 from concurrent.futures import TimeoutError
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Event
 
 import pytest

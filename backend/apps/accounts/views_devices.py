@@ -52,7 +52,7 @@ class KnownDeviceListView(_Person):
 
 
 class KnownDeviceDetailView(_Person):
-    @extend_schema(tags=["Auth"], summary="Forget one of your remembered devices",
+    @extend_schema(request=None, tags=["Auth"], summary="Forget one of your remembered devices",
                    description="Its next sign-in is checked as unusual again. 404 when it is not yours.",
                    responses={204: None, **errors(401, 403, 404, 429)})
     def delete(self, request, device_id):

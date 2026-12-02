@@ -18,6 +18,7 @@ from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound
 
 from apps.audit import services as audit
+from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import feature_enabled
 from apps.makerspaces.secrets import encrypt_value
 from apps.tenant_migration.gate_runtime import tenant_write
@@ -156,6 +157,8 @@ def _claim_waiting_screen(actor, space, code, values):
     from apps.managed_hosting.extra_quotas import check_extra_quota
     with tenant_write(space.pk):
         require_staff(actor, space, settings=True)
+        # Both pairing paths take tenant before screen, sharing one capacity lock.
+        space = Makerspace.objects.select_for_update(no_key=True).get(pk=space.pk)
         require_display(space)
         config = clean_config(values)
         code = str(code or "").strip().upper()
@@ -221,6 +224,7 @@ def provision(actor, space, values):
     from apps.managed_hosting.extra_quotas import check_extra_quota
     with tenant_write(space.pk):
         require_staff(actor, space, settings=True)
+        space = Makerspace.objects.select_for_update(no_key=True).get(pk=space.pk)
         require_display(space)
         config = clean_config(values)
         secret = secrets.token_urlsafe(32)

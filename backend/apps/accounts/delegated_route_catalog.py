@@ -55,7 +55,7 @@ maintenance-feed-calendar notifications-list notifications-read notifications-re
 notifications-unread-count operations-dashboard social-apple social-github-browser-callback
 social-github-browser-start social-github-link-start social-google social-link-callback social-nonce
 social-oidc social-oidc-browser-callback social-oidc-browser-start social-oidc-link-start
-social-provider-detail social-providers
+social-provider-detail social-providers social-hosted-exchange social-hosted-link
 tenant-migration-deployment-identity tenant-migration-disclosure-approvals
 tenant-migration-disclosure-closure tenant-migration-disclosure-revoke
 tenant-migration-export-detail tenant-migration-export-download-url tenant-migration-exports
@@ -73,7 +73,7 @@ kiosk-station-command-online payment-document-download
 accepted-requests accountability-dashboard active-loans admin-accessible-booking-spaces
 admin-accessible-events admin-api-client admin-api-client-rotate-secret admin-api-client-scopes
 admin-api-clients admin-api-key-requests admin-api-settings
-admin-asset-warranty admin-audit-logs admin-audit-verification-detail admin-audit-verifications
+admin-activity admin-asset-warranty admin-audit-logs admin-audit-verification-detail admin-audit-verifications
 admin-bookable-space-booking-rules admin-bookable-space-clone
 admin-bookable-space-deactivate admin-bookable-space-detail admin-bookable-space-image-delete
 admin-bookable-space-image-finalize admin-bookable-space-image-presign
@@ -119,7 +119,7 @@ admin-event-staff-grant-detail admin-event-staff-grant-revoke admin-event-staff-
 admin-event-staff-invite-revoke admin-event-staff-invites admin-event-ticket-detail
 admin-event-tickets admin-event-website-asset-detail admin-event-website-assets
 admin-event-website-content admin-event-website-delay admin-event-website-release admin-inventory
-admin-inventory-adjust-quantity admin-inventory-asset-detail admin-inventory-asset-fix-status
+admin-inventory-adjust-quantity admin-inventory-convert-tracking admin-inventory-asset-detail admin-inventory-asset-fix-status
 admin-inventory-asset-qr-history admin-inventory-assets admin-inventory-chain-of-custody
 admin-inventory-detail admin-inventory-export admin-inventory-image admin-inventory-lending-history
 admin-inventory-qr-history admin-invitation-request-decline admin-invitation-request-invite
@@ -140,9 +140,9 @@ admin-member-card-template admin-member-cards admin-member-cards-sheet
 admin-member-claim-code-list-create admin-member-claim-code-revoke admin-member-event-history
 admin-membership-admission admin-membership-capabilities admin-membership-invitations
 admin-membership-list-create admin-membership-plan-detail admin-membership-plans
-admin-membership-request-approve admin-membership-request-revoke admin-membership-requests
+admin-membership-request-approve admin-membership-request-file admin-membership-request-revoke admin-membership-requests
 admin-membership-revoke-m2 admin-membership-role-assign admin-membership-role-m2
-admin-membership-term-cancel admin-membership-terms admin-membership-unverify
+admin-membership-term-approve-renewal admin-membership-term-cancel admin-membership-terms admin-membership-unverify
 admin-membership-verify admin-membership-waiver-witness admin-memberships-roster
 admin-needs-fix-action admin-needs-fix-shelf admin-notification-destination-detail
 admin-notification-destinations admin-notification-recipient-rules admin-notification-recipients
@@ -162,7 +162,7 @@ admin-reorder-suggestions admin-return-policy admin-role-list-create admin-saved
 admin-saved-views admin-search admin-series-staff-grants admin-series-staff-invites
 admin-series-website-asset-detail admin-series-website-assets admin-series-website-content
 admin-series-website-delay admin-series-website-release admin-space-booking-eligible-members
-admin-space-booking-list admin-space-pack admin-walk-in-member-create admin-warranty-document-detail
+admin-space-booking-list admin-space-pack admin-walk-in-file-complete admin-walk-in-file-presign admin-walk-in-member-create admin-warranty-document-detail
 admin-warranty-document-presign admin-warranty-document-url admin-warranty-documents
 analytics-active-loans analytics-aggregate analytics-booking-utilization analytics-damaged-lost
 analytics-damaged-missing analytics-event-attendance analytics-fablab-health analytics-generic
@@ -194,7 +194,7 @@ saved-report-view-detail saved-report-views staff-kit-preview staff-loan-renew
 staff-payment-document-url staff-payment-documents stock-transfer-detail stock-transfers
 stocktake-apply-adjustments stocktake-approve stocktake-complete stocktake-count-lines
 stocktake-detail stocktake-policy stocktake-resolve-scan stocktake-schedule-detail
-stocktake-schedules stocktakes telegram-test-alert tenant-bootstrap to-buy-detail to-buy-export
+stocktake-schedules stocktakes telegram-test-alert tenant-bootstrap to-buy-counts to-buy-detail to-buy-export
 to-buy-list to-buy-machine-type-options to-buy-move-to-inventory to-buy-move-to-printing
 to-buy-receipt-detail to-buy-receipt-list to-buy-receipt-presign to-buy-receipt-url website-origins
 whatsapp-twilio-template-refresh
@@ -228,6 +228,8 @@ admin-backup-schedule
 
 TENANT_STAFF_ROUTES = frozenset("""
 messaging-settings messaging-test whatsapp-template-list whatsapp-template-detail
+reminder-messaging reminder-messaging-preview
+admin-eligibility admin-eligibility-area
 whatsapp-template-catalog admin-machine-usage-candidates
 """.split())
 

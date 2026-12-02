@@ -120,9 +120,9 @@ def test_foreign_keys_modules_and_money_switches_are_refused():
     assert features(space) == before
     space.refresh_from_db()
     assert space.enabled_modules == modules
-    # Another domain's endpoint is outside this actor's scope entirely.
-    assert client.get(url(space, "bookings")).status_code == 404
-    assert patch(client, space, "bookings", {"features": {"bookings.recurring": True}}).status_code == 404
+    # Another domain's endpoint: staff standing without that domain's action is 403 (decisions 593, 1069).
+    assert client.get(url(space, "bookings")).status_code == 403
+    assert patch(client, space, "bookings", {"features": {"bookings.recurring": True}}).status_code == 403
     assert client.get(url(space, "nonsense")).status_code == 404
 
 
@@ -192,8 +192,11 @@ def test_member_and_handover_are_refused_on_every_domain():
     for name, slug in (("member", "member"), ("handover", "handover")):
         _user, client = actor(space, name, slug)
         for domain in ("events", "bookings", "machines", "inventory"):
-            assert client.get(url(space, domain)).status_code == 404, (slug, domain)
-            assert patch(client, space, domain, {"features": {}}).status_code == 404, (slug, domain)
+            # Decisions 593/1069: a Member has no staff standing (404); Handover has staff standing but no
+            # domain action (403).
+            expected = 404 if slug == "member" else 403
+            assert client.get(url(space, domain)).status_code == expected, (slug, domain)
+            assert patch(client, space, domain, {"features": {}}).status_code == expected, (slug, domain)
 
 
 def test_space_manager_reaches_every_domain_and_other_spaces_stay_hidden():

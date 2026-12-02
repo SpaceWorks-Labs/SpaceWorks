@@ -122,6 +122,9 @@ def test_legacy_cutover_is_explicit_and_new_entries_default_to_excluded():
         ('messaging-meta', ('GET', 'HEAD', 'POST')),
         ('messaging-meta-platform', ('GET', 'HEAD', 'POST')),
         ('messaging-settings', ('GET', 'HEAD', 'PATCH')),
+        # FEAT-MESSAGING (decision 960): staff reminder-message settings and their preview, excluded from legacy:v1.
+        ('reminder-messaging', ('GET', 'HEAD', 'PATCH')),
+        ('reminder-messaging-preview', ('POST',)),
         ('messaging-test', ('POST',)),
         ('messaging-twilio-inbound', ('POST',)),
         ('messaging-twilio-platform-inbound', ('POST',)),
@@ -130,6 +133,8 @@ def test_legacy_cutover_is_explicit_and_new_entries_default_to_excluded():
         ('public-event-code', ('GET', 'HEAD')),
         ('public-makerspace-page', ('GET', 'HEAD')),
         ('public-makerspace-page-asset', ('GET', 'HEAD')),
+        ('public-space-notices', ('GET', 'HEAD')),
+        ('public-space-notice-image', ('GET', 'HEAD')),
         ('public-organization-makerspaces', ('GET', 'HEAD')),
         ('public-organization-page', ('GET', 'HEAD')),
         ('public-organization-page-asset', ('GET', 'HEAD')),
@@ -176,7 +181,7 @@ def test_legacy_cutover_is_explicit_and_new_entries_default_to_excluded():
         ('public-shop', ('GET', 'HEAD')), ('public-shop-products', ('GET', 'HEAD')),
         ('public-shop-product', ('GET', 'HEAD')), ('public-shop-quote', ('POST',)),
         ('public-shop-email-code', ('POST',)), ('public-shop-orders', ('POST',)),
-        ('public-shop-order-status', ('GET', 'HEAD')),
+        ('public-shop-order-status', ('GET', 'HEAD')), ('public-shop-order-checkout', ('POST',)),
         # #135 Q-S18 follow-up: the shop items an event offers.
         ('public-shop-event-offers', ('GET', 'HEAD')),
         # Stale after da9901d0 (programme-join prefill) and 80453032 (space-controls availability).

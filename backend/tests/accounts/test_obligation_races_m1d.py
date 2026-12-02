@@ -1,6 +1,6 @@
 """Real Stage A transactions serialize every new-obligation entry point."""
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Event
 from time import monotonic, sleep
 

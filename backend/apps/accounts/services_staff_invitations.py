@@ -107,6 +107,7 @@ def resend(actor, space_id, invitation_id):
         authority(actor, space, roles)
         row.revoked_at = timezone.now()
         row.save(update_fields=["revoked_at"])
+        record(actor, "staff_invitation.revoked", makerspace=space, target=row, meta={"reason": "resent"})
         new, raw = _create(actor, space, row.email, roles, row.machine_scope_snapshot, 7, row.machine_ids_snapshot)
     return new, raw
 

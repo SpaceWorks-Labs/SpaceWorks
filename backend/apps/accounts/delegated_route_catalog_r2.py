@@ -43,6 +43,8 @@ MEMBERSHIP_ROUTES |= {
     "payment-area-claim-reject", "payment-area-pay-link", "payment-area-reminder",
     # Decision 242: the "Waiting on me" counters, narrowed per action inside the view.
     "operations-attention", "operations-schedule",
+    # DEEP-UX-5: the Requests hub, narrowed per type to the caller's own action inside the view.
+    "operations-requests-hub",
     # Decision 242: member 360 (manage_members, rows narrowed per area) and the all-or-nothing bulk decisions
     # (each row re-checks the single route's authority).
     "admin-member-activity", "admin-member-included-hours", "admin-org-hours-bank", "admin-org-hours-bank-ledger", "admin-bulk-requests", "admin-bulk-bookings", "admin-bulk-event-registrations",
@@ -83,6 +85,8 @@ MEMBERSHIP_ROUTES |= frozenset("""admin-machine-job-request-changes admin-machin
 admin-machine-job-reorder admin-machine-job-urgent admin-machine-job-assign admin-machine-job-uncollected
 admin-machine-job-batch-start admin-machine-job-batch-complete admin-machine-job-board admin-machine-type-job-settings
 admin-machine-downtime admin-machine-lockout admin-work-orders admin-work-order-status admin-work-order-assign""".split())
+# COMP-3 (decision 976): lockout/tag-out. Each view re-checks the actor's machine operate/manage authority.
+MEMBERSHIP_ROUTES |= frozenset("admin-machine-tagout admin-machine-tagout-release".split())
 # Release-2 lane L23: metered machine sessions. Each view re-checks MANAGE_MACHINES and the
 # actor's machine scope; the type setting goes through the settings-authority layer.
 MEMBERSHIP_ROUTES |= frozenset("""admin-machine-sessions admin-machine-session-stop admin-machine-session-amend
@@ -120,6 +124,8 @@ admin-card-design-font-file admin-card-job admin-card-job-cancel admin-card-job-
 DELEGABLE_ROUTES |= frozenset("""admin-card-design-revisions admin-card-design-revision admin-card-design-restore
 admin-card-design-holders admin-card-design-calibration admin-id-programme-card-job-preview
 admin-event-card-job-preview""".split())
+# Card Studio (Canva lane L1): one holder's printable values for the live canvas (a design route, re-checked by card_designs.authority).
+DELEGABLE_ROUTES |= frozenset({"admin-card-design-holder-values"})
 # Owner decision 219(h): archive/restore a card-design override and an ID programme (the views
 # re-check card_designs.authority and the programme's MANAGE_ID_PROGRAMMES respectively).
 DELEGABLE_ROUTES |= frozenset("""admin-card-design-archive admin-card-design-unarchive admin-id-programme-archive
@@ -146,6 +152,8 @@ admin-card-template-builtin""".split())
 # CARD-STUDIO-2 (344(b)): library, brand kit, CSV merge (design routes; views re-check authority.require_edit).
 DELEGABLE_ROUTES |= frozenset("""admin-card-design-asset-library admin-card-design-asset-library-delete
 admin-card-design-brand-kit admin-card-design-csv-merge admin-card-design-barcode""".split())
+# CARD-STUDIO-CANVA L4: the editable space brand kit (the view re-checks template_access.space_for).
+DELEGABLE_ROUTES |= frozenset({"admin-makerspace-card-brand-kit"})
 MEMBERSHIP_ROUTES |= frozenset({"admin-staff-card-job-preview"})  # same space authority as admin-staff-card-jobs
 # E-B1: the badge designer. Design routes re-check card_designs.authority; event routes the event's edit permission.
 DELEGABLE_ROUTES |= frozenset("""admin-event-badge-designs admin-event-badge-design-role admin-card-design-badge-export
@@ -252,9 +260,8 @@ admin-space-organization-booking admin-space-organization-booking-choices""".spl
 MEMBERSHIP_ROUTES |= frozenset("""admin-member-units admin-member-unit-levels admin-member-unit admin-member-unit-move
 admin-member-unit-archive admin-member-unit-restore admin-membership-unit admin-staff-unit-scope admin-plan-units
 admin-member-import-reviews admin-member-import-review-approve admin-member-import-review-reject""".split())
-# Parity O-B2: bulk register actions and "ask for changes" re-check manage_members (+ manage_member_cards for the
-# card actions), the unit scope and their own `membership.*` switch; neither is delegable.
-MEMBERSHIP_ROUTES |= frozenset({"admin-member-register-bulk", "admin-membership-request-changes"})
+# Decisions 960/975/976 (groupings, notice board, pauses, lost and found, quizzes, bulk register, hold): see
+# delegated_route_catalog_r2_more.py (split at the 300-line ceiling).
 # The platform credentials are the superadmin's alone (recent re-authentication on every write).
 PLATFORM_ONLY_ROUTES |= frozenset({"admin-platform-wallet-credentials"})
 # Decision 242(l): superadmin cross-space queues, snapshot, unread inbox and platform search (counts only).
@@ -278,22 +285,10 @@ MEMBERSHIP_ROUTES |= frozenset("""admin-notification-destination-rotate-secret a
 admin-makerspace-legal-page""".split())
 PLATFORM_ONLY_ROUTES |= frozenset({"admin-platform-legal-page"})
 
-# Decision 314(c), the background-eraser adapter: provider settings are the Space Manager's own (manage_makerspace +
-# `cards.photo_cutout`) or the superadmin's; cut-outs and the bulk photo upload re-check each card kind's own photo
-# authority (member cards, staff cards, event organisers) and the same switch, so they are reachable like the
-# single-photo routes.
-MEMBERSHIP_ROUTES |= frozenset({"admin-image-adapter", "admin-image-adapter-test"})
-PLATFORM_ONLY_ROUTES |= frozenset({"admin-platform-image-adapter", "admin-platform-image-adapter-test"})
-DELEGABLE_ROUTES |= frozenset("""admin-member-card-photo-cutout admin-staff-card-photo-cutout
-admin-event-id-card-photo-cutout admin-card-photo-batches admin-card-photo-batch admin-card-photo-batch-files
-admin-card-photo-batch-item admin-card-photo-batch-apply""".split())
-# Decision 342: machine use logged with an event. The set/clear route re-checks MANAGE_MACHINES and machine
-# scope; the event-side routes re-check event authority (event grants included).
-MEMBERSHIP_ROUTES |= {"admin-machine-use-event", "admin-machine-use-event-options"}
-DELEGABLE_ROUTES |= {"admin-event-machine-use", "admin-event-machine-use-cost"}
-# Decisions 341/343: per-type consumable profiles, the type-template catalogue and a job's consumables. Each view
-# re-checks its own authority (the per-type settings rule, the Space Manager for templates, the job's machine scope).
-MEMBERSHIP_ROUTES |= frozenset("""machine-type-consumables machine-type-consumable-detail machine-type-consumable-stock
-machine-type-templates machine-type-template-detail machine-type-template-apply admin-machine-job-consumables
-machine-type-setup machine-type-booking-defaults-apply machine-type-documents machine-type-document-presign
-machine-type-document-detail""".split())
+# The second half of the release-2 classifications lives in delegated_route_catalog_r2_more.py.
+from .delegated_route_catalog_r2_more import (  # noqa: E402
+    DELEGABLE_ROUTES as _MORE_DELEGABLE, MEMBERSHIP_ROUTES as _MORE_MEMBERSHIP, PLATFORM_ONLY_ROUTES as _MORE_PLATFORM_ONLY,
+)
+MEMBERSHIP_ROUTES |= _MORE_MEMBERSHIP
+DELEGABLE_ROUTES |= _MORE_DELEGABLE
+PLATFORM_ONLY_ROUTES |= _MORE_PLATFORM_ONLY

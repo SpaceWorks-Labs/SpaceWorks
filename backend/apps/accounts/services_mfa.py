@@ -75,7 +75,9 @@ def change(user, password, *, disable=False):
     active(user)
     if not user.check_password(password):
         raise AuthenticationFailed(gettext("Password verification failed."))
-    row = UserMFA.objects.select_for_update().get(user=user)
+    row = UserMFA.objects.select_for_update().filter(user=user).first()
+    if row is None:  # FLOW-MEMBER: a person who never started MFA has no row; refuse, never 500
+        raise PermissionDenied(gettext("MFA is not enrolled."))
     passkeys = has_passkey(user)
     # Recovery codes back a passkey too, so a passkey-only account may regenerate them.
     if not (row.enabled_at or (passkeys and not disable)):

@@ -77,7 +77,7 @@ def test_native_self_creation_cannot_mint_organization_governance(settings):
 
 @pytest.mark.django_db(transaction=True)
 def test_simultaneous_governor_departures_preserve_one_live_governor():
-    from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+    from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
     from threading import Barrier
     from django.db import close_old_connections, connections
 

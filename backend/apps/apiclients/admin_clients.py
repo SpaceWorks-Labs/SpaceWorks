@@ -122,18 +122,21 @@ class ApiClientAdmin(RecentReauthenticationAdminMixin, CapacityAdminMixin, Super
         ]
         for field in text_fields:
             setattr(makerspace, field, form.cleaned_data.get(field) or "")
+        # Secret columns join update_fields only when this form replaced them, so a stale copy never rewrites a
+        # token or password that a concurrent API save rotated.
+        written = list(text_fields)
         if form.cleaned_data.get("telegram_bot_token"):
             makerspace.set_telegram_bot_token(form.cleaned_data["telegram_bot_token"])
+            written.append("telegram_bot_token")
         if form.cleaned_data.get("smtp_password"):
             makerspace.set_smtp_password(form.cleaned_data["smtp_password"])
+            written.append("smtp_password")
         makerspace.smtp_port = form.cleaned_data.get("smtp_port") or 587
         makerspace.smtp_use_tls = bool(form.cleaned_data.get("smtp_use_tls"))
         makerspace.smtp_use_ssl = bool(form.cleaned_data.get("smtp_use_ssl"))
         makerspace.save(
             update_fields=[
-                *text_fields,
-                "telegram_bot_token",
-                "smtp_password",
+                *written,
                 "smtp_port",
                 "smtp_use_tls",
                 "smtp_use_ssl",

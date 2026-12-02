@@ -8,10 +8,10 @@ from rest_framework.views import APIView
 
 from apps.accounts.staff_identity import person_q
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.makerspaces.servability import servable_queryset
 from .display import present_rows
-from .policy import require_staff
+from .policy import require_enabled
 from .privacy import settings_for, update_settings
 from .serializers import (
     PresenceCurrentSerializer, PresencePrivacySerializer, PresenceRosterPageSerializer, PresenceRosterSerializer,
@@ -23,8 +23,9 @@ from .schema import ERRORS
 
 def staff_space(request, makerspace_id, *, settings=False):
     action = rbac.Action.MANAGE_MAKERSPACE if settings else rbac.Action.MANAGE_MEMBERS
-    space = get_object_or_404(rbac.scope_by_action(request.user, action, servable_queryset(), field="id"), pk=makerspace_id)
-    require_staff(request.user, space, settings=settings)
+    space = get_object_or_404(rbac.scope_by_action_or_local_staff(request.user, action, servable_queryset(), field="id"), pk=makerspace_id)
+    require_enabled(space)
+    require_action(request.user, action, space.pk)
     return space
 
 
@@ -53,6 +54,8 @@ class PresenceRosterView(StaffPresenceView):
     def get(self, request, makerspace_id):
         space = staff_space(request, makerspace_id)
         rows = rbac.scope_by_action(request.user, rbac.Action.MANAGE_MEMBERS, present_rows(space))
+        from apps.makerspaces.member_unit_scope import narrow_user_queryset
+        rows = narrow_user_queryset(rows, request.user, space.pk, "account_id", rbac.Action.MANAGE_MEMBERS)  # decision 963
         page = PageNumberPagination()
         response = page.get_paginated_response(PresenceRosterSerializer(page.paginate_queryset(rows, request), many=True).data)
         policy = settings_for(space)
@@ -68,6 +71,8 @@ class StaffPresenceStartView(StaffPresenceView):
         serializer.is_valid(raise_exception=True)
         values = dict(serializer.validated_data)
         account = scoped_account(space, values.pop("account_id"))
+        from apps.makerspaces.member_unit_scope import require_user_in_scope
+        require_user_in_scope(request.user, space.pk, account.pk, rbac.Action.MANAGE_MEMBERS)  # decision 963
         row = staff_check_in(request.user, account, space, **values)
         return Response(PresenceSessionSerializer(row).data, status=201)
 
@@ -79,6 +84,8 @@ class StaffPresenceEndView(StaffPresenceView):
         serializer = StaffPresenceEndSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         account = scoped_account(space, serializer.validated_data["account_id"], present=True)
+        from apps.makerspaces.member_unit_scope import require_user_in_scope
+        require_user_in_scope(request.user, space.pk, account.pk, rbac.Action.MANAGE_MEMBERS)  # decision 963
         end_session(account, space, actor=request.user)
         policy = settings_for(space)
         return Response({"active": False, "session": None, "personal_opt_out_allowed": policy.allow_personal_opt_out,

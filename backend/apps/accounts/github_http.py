@@ -84,7 +84,7 @@ def _json_request(method, url, *, headers, data=None):
         ):
             raise GithubUnavailable()
         return json.loads(body)
-    except (requests.RequestException, Urllib3HTTPError, OSError, ValueError, TypeError):
+    except (GithubUnavailable, requests.RequestException, Urllib3HTTPError, OSError, ValueError, TypeError):
         # Never log the response body, request headers, token, code or client secret.
         logger.warning("github_http_unavailable", extra={"operation": method})
         raise GithubUnavailable() from None

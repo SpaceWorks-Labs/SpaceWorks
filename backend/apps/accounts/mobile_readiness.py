@@ -48,7 +48,7 @@ def registration_readiness(row, *, social, push, mobile_enabled, has_hosts):
         if row.platform == "apple" and provider_login_enabled("apple"):
             login["apple"] = item(social and row.app_id in (social.apple_native_app_ids or []),
                                   "Include this bundle ID in Apple native app IDs in Platform social auth settings.")
-        for provider in OidcProvider.objects.filter(is_enabled=True).order_by("pk"):
+        for provider in OidcProvider.objects.filter(is_enabled=True, kind="oidc").order_by("pk"):  # hosted kinds: browser only
             login[f"oidc:{provider.slug}"] = item(provider.is_configured,
                 "Enabled OIDC provider needs its client ID, HTTPS issuer and JWKS URL.")
     if row.platform == "android":

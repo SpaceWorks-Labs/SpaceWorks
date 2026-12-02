@@ -1,6 +1,6 @@
 """Real lock contention must serialize sign-in with departure and refresh."""
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from datetime import timedelta
 from threading import Event
 

@@ -1,4 +1,5 @@
 from django.db import transaction
+from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
@@ -20,6 +21,13 @@ class LoginSerializer(TokenObtainPairSerializer):
     """
 
     token_class = SpaceWorksRefreshToken
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # SimpleJWT declares both credentials unbounded. The identifier is a username, email or phone
+        # (254 is the longest valid email); 4096 is the repo-wide password ceiling.
+        self.fields[self.username_field] = serializers.CharField(write_only=True, max_length=254)
+        self.fields["password"] = serializers.CharField(write_only=True, max_length=4096, style={"input_type": "password"})
 
     def validate(self, attrs):
         # Django/axes records failed password attempts during authenticate(). Commit

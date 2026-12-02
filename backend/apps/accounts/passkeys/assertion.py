@@ -84,6 +84,8 @@ def finish_login(request, ceremony_id, credential):
         surface = ("verification_only" if user.self_registered_at is not None and user.email_verified_at is None
                    else "member")
         session = browser_session(user, request, surface)
+        from apps.accounts.login_risk import record_success
+        record_success(request, user, method="passkey", web=True)
         audit.record(user, "auth.passkey_login_succeeded", target=user)
     return session
 

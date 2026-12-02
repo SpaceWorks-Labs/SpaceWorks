@@ -34,7 +34,8 @@ def test_staff_role_admits_its_space_only(spaces):
     api = bearer_client(manager)
     assert api.get(settings_url(a)).status_code == 200
     refused = api.get(settings_url(b))
-    assert refused.status_code == 403
+    # Decisions 481/494(1)/614: no standing in B on a makerspace-id path conceals as not_found.
+    assert refused.status_code == 404
 
 
 def test_community_membership_never_reaches_staff_routes(spaces):

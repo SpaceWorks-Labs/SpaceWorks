@@ -29,5 +29,8 @@ class StaffInvitation(models.Model):
 
     @property
     def email(self):
+        from apps.encryption.events_admission import require_grant, strict_active
+        if strict_active():
+            require_grant(tenant_id=self.makerspace_id, account_id=self.account_id)
         from apps.makerspaces.secrets import decrypt_value
         return decrypt_value(self.email_ciphertext)

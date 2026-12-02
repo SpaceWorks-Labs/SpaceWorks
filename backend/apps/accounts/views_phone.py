@@ -5,7 +5,7 @@ the enumeration reasoning. The only status that distinguishes anything is 404 wh
 SMS is not configured at all, which is deployment state, not account state.
 """
 
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import OpenApiResponse, extend_schema, PolymorphicProxySerializer
 from apps.accounts.serializers_mfa import MFAChallengeResponseSerializer, MFACompletedSerializer
 from rest_framework import status
@@ -46,7 +46,7 @@ from apps.accounts.throttles import (
     PhoneOtpRequestThrottle,
 )
 
-SMS_UNAVAILABLE = {"detail": "Phone sign-in is not available on this deployment."}
+SMS_UNAVAILABLE = {"detail": gettext_lazy("Phone sign-in is not available on this deployment.")}
 
 
 def _phone_login_available():
@@ -250,7 +250,7 @@ class PhoneUnlinkView(APIView):
 
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(
+    @extend_schema(request=None,
         tags=["Auth"],
         summary="Unlink the phone number",
         responses={200: PhoneStatusSerializer, **errors(401, 403, 409)},

@@ -28,7 +28,8 @@ def update_preference(account, space, hide_on_display):
     from .services import _lock_account
     with tenant_write(space.pk):
         require_account(account, space)
-        account, space = _lock_account(account, space)
+        # A preference is account-owned; it must not provision the space's settings row (decision 533).
+        account, space = _lock_account(account, space, provision_settings=False)
         row, _ = PresencePreference.objects.update_or_create(
             account=account, makerspace=space, defaults={"hide_on_display": hide_on_display})
         # Save each current row so the same transactional cache invalidation runs.

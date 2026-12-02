@@ -2,6 +2,7 @@
 
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from apps.core.input_bounds import MaxItemsValidator
 
 
 @extend_schema_field({
@@ -22,7 +23,8 @@ from rest_framework import serializers
     ],
 }, component_name="DeviceAttestationPayload")
 class AttestationPayloadField(serializers.JSONField):
-    pass
+    # A top-level object (platform proof) or key list; the largest documented shape has three keys.
+    default_validators = [MaxItemsValidator(50)]
 
 
 ATTESTATION_DESCRIPTION = (

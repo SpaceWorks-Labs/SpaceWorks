@@ -37,6 +37,9 @@ ROUTE_CLASSES = MappingProxyType({
     **{name: MEMBERSHIP_ONLY for name, methods, target in PROGRAMME_ROUTES
        if "library" in name or "tenant-admin" in name},
     "events-programme-series-guests": DELEGABLE,
+    # FIX-EVENTS-2 (1078): an organisation governor holds no staff role, so this cross-event read is delegable;
+    # `surface_policy._delegated` admits governance seats alone and the view's own governance gate decides.
+    "events-programme-admin-organization-insights": DELEGABLE,
     **{name: (DELEGABLE if surface == "delegable" else MEMBERSHIP_ONLY)
        for name, methods, target, surface in REIMBURSEMENT_ROUTES if surface != "member"},
     # Release 2 (one account per person): U-B's staff-roles API and S-A's MFA reset

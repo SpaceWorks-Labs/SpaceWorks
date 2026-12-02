@@ -26,7 +26,12 @@ ALL_TRACKS_ALLOWLIST = ("backup/", "tenant_migration/", "data_export/", "makersp
                         # Membership PRESENCE in one makerspace (decision 63: staff live on the staff track, so
                         # both tracks count) - a payment subject, or an incident reporter/assignee. Each read is
                         # filtered by makerspace and decides no authority.
-                        "payments/subject_validation.py", "maintenance/incidents/")
+                        "payments/subject_validation.py", "maintenance/incidents/",
+                        # Decision 960 lanes. Authority-summary notices find the spaces a person's retained rows (either
+                        # track) touch, to pick whom to tell; the activity feed resolves a member id from an audit row to
+                        # a user id for the page link (filtered by the row's makerspace); a grouping value attaches to
+                        # the membership row itself after `unit_scope.require_member_in_scope` (same as member_unit_assign).
+                        "accounts/authority_summary_notices.py", "audit/views_activity.py", "groupings/assign.py")
 
 
 def test_default_manager_and_reverse_relations_are_community_only():

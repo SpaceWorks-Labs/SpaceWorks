@@ -44,7 +44,7 @@ class StaffInvitationDeliverySerializer(StaffInvitationSerializer):
 
 class StaffInvitationAcceptSerializer(serializers.Serializer):
     token = serializers.CharField(min_length=20, max_length=200, write_only=True)
-    makerspace_slug = serializers.SlugField()
+    makerspace_slug = serializers.SlugField(max_length=50)
     code = serializers.CharField(max_length=16, required=False, default="", allow_blank=True, write_only=True,
                                  help_text="Omit on the first call; then send the 6-digit code emailed to the "
                                            "invitation address.")

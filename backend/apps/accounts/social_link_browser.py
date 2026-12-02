@@ -15,7 +15,7 @@ from django.conf import settings
 from apps.accounts.github_browser import github_settings, start_github_attempt
 from apps.accounts.github_http import github_claims
 from apps.accounts.login_methods import social_login_enabled
-from apps.accounts.models_oidc import provider_for_slug, slug_from_provider_key
+from apps.accounts.models_oidc import redirect_provider_for_slug as provider_for_slug, slug_from_provider_key
 from apps.accounts.oidc_browser_attempts import consume_attempt, start_attempt
 from apps.accounts.oidc_browser_http import OidcProviderUnavailable, discover, exchange_code
 from apps.accounts.services_social_identity import SocialResolutionError, resolve_social_identity

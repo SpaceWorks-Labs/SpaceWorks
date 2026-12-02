@@ -1,6 +1,6 @@
 import queue
 import time
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 
 import pytest
 from django.contrib.auth.tokens import default_token_generator

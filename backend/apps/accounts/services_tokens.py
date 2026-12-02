@@ -70,7 +70,8 @@ def revoke_device_grant(grant):
 
     User.objects.select_for_update(no_key=True).get(pk=grant.user_id)
     now = timezone.now()
-    DeviceGrant.objects.filter(pk=grant.pk).update(
+    # Never rewrite the stamp of a grant that already ended: revoked_at is the evidence of when.
+    DeviceGrant.objects.filter(pk=grant.pk).exclude(status=DeviceGrant.Status.REVOKED).update(
         status=DeviceGrant.Status.REVOKED, revoked_at=now
     )
     for family in grant.refresh_families.filter(revoked_at__isnull=True):

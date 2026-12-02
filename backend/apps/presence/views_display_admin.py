@@ -55,6 +55,7 @@ class DisplayListClaimView(StaffPresenceView):
                                "codes (per person, and `display_claim_throttled` per space).")
     def post(self, request, makerspace_id):
         space = staff_space(request, makerspace_id, settings=True)
+        display_pairing.require_display(space)  # 1190(5): the switch is checked before the body is validated
         serializer = DisplayClaimSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = dict(serializer.validated_data)
@@ -66,6 +67,7 @@ class DisplayDetailView(StaffPresenceView):
     @extend_schema(tags=["Space displays"], request=DisplayConfigSerializer, responses={200: DisplayAdminSerializer, **ERRORS})
     def patch(self, request, makerspace_id, pk):
         space = staff_space(request, makerspace_id, settings=True)
+        display_pairing.require_display(space)  # 1190(5): the switch is checked before the body is validated
         serializer = DisplayConfigSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         row = display_pairing.update(request.user, space, pk, dict(serializer.validated_data))
@@ -86,6 +88,7 @@ class DisplayProvisionView(StaffPresenceView):
                                "returned here and by New address only; lists never show it again.")
     def post(self, request, makerspace_id):
         space = staff_space(request, makerspace_id, settings=True)
+        display_pairing.require_display(space)  # 1190(5): the switch is checked before the body is validated
         serializer = DisplayConfigSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         row, _secret = display_pairing.provision(request.user, space, dict(serializer.validated_data))

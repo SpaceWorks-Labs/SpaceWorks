@@ -100,7 +100,7 @@ def _challenge(user, token, makerspace_slug):
             expires_at=now + TTL, last_sent_at=now)
         address, space = row.email, row.makerspace.name
     transaction.on_commit(lambda: _send_code(address, code, space))
-    return {"challenge_required": True, "detail": "We emailed a 6-digit code to the invitation address."}
+    return {"challenge_required": True, "detail": gettext("We emailed a 6-digit code to the invitation address.")}
 
 
 def _send_code(address, code, space_name):
@@ -133,10 +133,10 @@ def _complete(user, token, makerspace_slug, code):
             challenge.consumed_at = timezone.now()
             challenge.save(update_fields=["consumed_at"])
             membership = _grant(user, row)
+            from apps.accounts.staff_role_notices import notify_granted
+            notify_granted(membership)
     if failed:
         raise ValidationError({"detail": gettext("That code is not right or has expired."), "code": "proof_failed"})
-    from apps.accounts.staff_role_notices import notify_granted
-    notify_granted(membership)
     space = row.makerspace
     return {"challenge_required": False, "detail": f"You now have a staff role at {space.name}.",
             "makerspace": {"id": space.pk, "slug": space.slug, "name": space.name}}

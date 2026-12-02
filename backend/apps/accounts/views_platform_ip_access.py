@@ -126,7 +126,7 @@ class IPAccessRuleDetailView(RecentReauthenticationMixin, APIView):
             "via": "console", "created": False, "action": rule.action, "changed_fields": changed})
         return Response(IPAccessRuleSerializer(rule).data)
 
-    @extend_schema(tags=TAGS, summary="Delete a platform IP rule", responses={204: None, **errors(401, 403, 404)})
+    @extend_schema(request=None, tags=TAGS, summary="Delete a platform IP rule", responses={204: None, **errors(401, 403, 404)})
     def delete(self, request, pk):
         rule = get_object_or_404(IPAccessRule, pk=pk)
         audit.record(request.user, "platform.ip_rule_deleted", target=rule,

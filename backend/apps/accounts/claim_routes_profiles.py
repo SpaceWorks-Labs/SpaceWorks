@@ -55,6 +55,21 @@ _GLOBAL_PROFILE_METHODS = {
     "member-global-profile-achievements": ("GET", "HEAD", "POST"),
     "member-global-profile-achievement-detail": ("PATCH", "DELETE"),
     "member-global-profile-project-import": ("GET", "HEAD", "POST"),
+    # Decisions 978-982: member projects are account-level; the space directory and gallery read other members.
+    "member-projects": ("GET", "HEAD", "POST"),
+    "member-project-teammate-search": ("GET", "HEAD"),
+    "member-project": ("GET", "HEAD", "PATCH", "DELETE"),
+    "member-project-teammates": ("POST",),
+    "member-project-notices": ("GET", "HEAD", "POST"),
+    "member-project-invite": ("POST", "DELETE"),
+    "member-project-block": ("DELETE",),
+    "member-project-teammate": ("DELETE",),
+    "member-project-banner": ("PUT", "DELETE"),
+    "member-project-gallery": ("POST",),
+    "member-project-gallery-image": ("DELETE",),
+    "member-skills-directory": ("GET", "HEAD"),
+    "member-skills-suggestions": ("GET", "HEAD"),
+    "member-space-projects": ("GET", "HEAD"),
 }
 for _name, _methods in _GLOBAL_PROFILE_METHODS.items():
     for _method in _methods:

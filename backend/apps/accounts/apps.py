@@ -6,6 +6,14 @@ class AccountsConfig(AppConfig):
     name = "apps.accounts"
 
     def ready(self):
+        from apps.integrations.security_purpose import register as register_security_purpose
+        register_security_purpose()
+        from .security_alert_delivery import register as register_security_alert_delivery
+        register_security_alert_delivery()
+        from .authority_notices import register as register_authority_notices
+        register_authority_notices()
+        from .authority_notice_signals import register as register_authority_notice_signals
+        register_authority_notice_signals()
         from apps.accounts import checks  # noqa: F401 -- register URL drift guard
         # D2 owns the single transition hook registry. D4 registers claim-code
         # revocation into it; D5 will extend this same hook with live-session cleanup.

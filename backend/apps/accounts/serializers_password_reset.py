@@ -5,8 +5,8 @@ from rest_framework import serializers
 
 
 class ChangePasswordSerializer(serializers.Serializer):
-    current_password = serializers.CharField(write_only=True)
-    new_password = serializers.CharField(write_only=True)
+    current_password = serializers.CharField(write_only=True, max_length=4096)
+    new_password = serializers.CharField(write_only=True, max_length=4096)
 
 
 class RecoveryContextSerializer(serializers.Serializer):
@@ -34,15 +34,15 @@ class ForgotPasswordRequestSerializer(RecoveryContextSerializer):
 class OtpResetPasswordConfirmSerializer(RecoveryContextSerializer):
     code = serializers.RegexField(r"^\d{6}$", write_only=True)
     new_password = serializers.CharField(
-        write_only=True, allow_blank=True, trim_whitespace=False
+        write_only=True, allow_blank=True, trim_whitespace=False, max_length=4096
     )
 
 
 class LegacyResetPasswordConfirmSerializer(serializers.Serializer):
-    uid = serializers.CharField()
-    token = serializers.CharField(write_only=True)
+    uid = serializers.CharField(max_length=64)
+    token = serializers.CharField(write_only=True, max_length=512)
     new_password = serializers.CharField(
-        write_only=True, allow_blank=True, trim_whitespace=False
+        write_only=True, allow_blank=True, trim_whitespace=False, max_length=4096
     )
 
 
@@ -51,10 +51,10 @@ class ResetPasswordConfirmSerializer(RecoveryContextSerializer):
 
     email = serializers.CharField(required=False, max_length=254)
     code = serializers.RegexField(r"^\d{6}$", required=False, write_only=True)
-    uid = serializers.CharField(required=False)
-    token = serializers.CharField(required=False, write_only=True)
+    uid = serializers.CharField(required=False, max_length=64)
+    token = serializers.CharField(required=False, write_only=True, max_length=512)
     new_password = serializers.CharField(
-        write_only=True, allow_blank=True, trim_whitespace=False
+        write_only=True, allow_blank=True, trim_whitespace=False, max_length=4096
     )
 
     def validate(self, attrs):

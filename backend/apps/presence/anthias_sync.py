@@ -10,7 +10,7 @@ import logging
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import transaction
+from django.db import connection, transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
@@ -22,6 +22,15 @@ from .models_anthias import AnthiasAssetLink, AnthiasPlayer
 
 logger = logging.getLogger(__name__)
 ASSET_YEARS = 10
+SYNC_LOCK_NAMESPACE = 0x414E5448  # "ANTH": advisory-lock namespace for one player's sync
+
+
+def _claim_player_sync(player):
+    """Transaction-scoped advisory lock per player: a second overlapping sync backs off instead of racing the
+    first one into duplicate remote assets and a duplicate link row (fix839)."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT pg_try_advisory_xact_lock(%s, %s)", [SYNC_LOCK_NAMESPACE, player.pk])
+        return bool(cursor.fetchone()[0])
 
 
 def anthias_enabled(space):
@@ -105,6 +114,8 @@ def sync_player(player, actor=None):
     with tenant_write(space.pk):
         if not anthias_enabled(space):
             return player
+        if not _claim_player_sync(player):
+            return player  # another sync of this player is running; it brings the player in step
         try:
             client = AnthiasClient(player)
             player.api_version, player.anthias_version = client.detect()

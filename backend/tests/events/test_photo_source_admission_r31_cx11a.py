@@ -165,11 +165,11 @@ def test_ineligible_previous_source_can_be_cleared_or_replaced_with_both_tenant_
     @contextmanager
     def declared(*args, **kwargs):
         scopes.append(set(kwargs["tenant_ids"]))
-        with original(*args, **kwargs):
+        with original(*args, **kwargs) as admitted:  # the command yields (event, locks) and the caller unpacks it
             from apps.events.programme_locks import current_locks
             held = current_locks(event.pk)
             held_scopes.append((set(held.tenant_ids), set(held.account_ids)))
-            yield
+            yield admitted
 
     before = AuditLog.objects.filter(makerspace=space, action="event.presentation_updated").count()
     with monkeypatch.context() as timing:

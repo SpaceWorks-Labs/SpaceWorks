@@ -98,3 +98,6 @@ def apply(matrix):
             entry["roles"] = list(ROLES[key])
         if key in TENANCY and entry["tenancy"] == UNCOVERED and "tenancy" not in entry["na"]:
             entry["tenancy"] = list(TENANCY[key])
+    from .ef2_evidence import apply as _apply_ef2  # EVT-FINISH-2 (decision 1232): chained, fills only what is still open
+
+    _apply_ef2(matrix)

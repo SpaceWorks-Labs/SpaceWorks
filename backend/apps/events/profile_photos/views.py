@@ -1,5 +1,5 @@
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
+from rest_framework.exceptions import NotFound
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -21,7 +21,9 @@ def private(response):
 
 
 def owner_event(request, makerspace_id, pk):
-    event = get_object_or_404(Event.objects.select_related("makerspace"), pk=pk, makerspace_id=makerspace_id)
+    event = Event.objects.select_related("makerspace").filter(pk=pk, makerspace_id=makerspace_id).first()
+    if event is None:  # the bare NotFound a caller without standing gets, so a missing id is not told apart by its text (733)
+        raise NotFound()
     require_owner_event(event, request.user)
     return event
 

@@ -32,6 +32,8 @@ MISSING = 999999991
 OP = "33333333-3333-4333-8333-333333333333"
 # Opt-in only. The warm test runner cannot forward env vars, so a local, untracked flag file is the same opt-in.
 DISCOVER = os.environ.get("SWEEP_SUB_DISCOVER") == "1" or (HERE / ".sweep_sub_discover").exists()
+if DISCOVER and os.environ.get("FLOW_GUARD_RELEASE") == "1":  # a leftover flag must never empty the release gate (1235)
+    raise RuntimeError("sweep discovery mode is on (env var or flag file) under FLOW_GUARD_RELEASE=1; remove it")
 TARGETS = [tuple(t) for t in json.loads((HERE / "sweep_events_sub_targets.json").read_text(encoding="utf-8"))]
 _PINS = json.loads((HERE / "sweep_events_sub_expected.json").read_text(encoding="utf-8")) if not DISCOVER else {}
 PINS, UNBUILT = _PINS.get("pins", {}), _PINS.get("unbuilt", {})
@@ -179,7 +181,12 @@ def test_carried_citations_still_qualify():
     for name, method in carried["roles"]:
         assert (name, method) in old.STAFF, f"{name} is no longer in the EVT-GAP-A staff roles sweep"
         obs = {label: old.EXPECTED[f"{label}|{name}|{method}"] for label in ("anon", "member", "machine")}
-        assert [obs["anon"][0], obs["member"][0], obs["machine"][0]] == [401, 403, 403], (name, obs)
+        # The exact per-route answers are pinned in sweep_events_expected.json; this only re-checks the promotion rule.
+        # A plain member is refused under one of two decided contracts: event_authority's missing-id 404 (733/1204), or
+        # the uniform 403 surface_policy gives every caller without standing on event-ID staff routes (506/625).
+        assert tuple(obs["anon"][:2]) == (401, "not_authenticated"), (name, obs)
+        assert tuple(obs["member"][:2]) in {(404, "not_found"), (403, "permission_denied")}, (name, obs)
+        assert tuple(obs["machine"][:2]) == (403, "permission_denied"), (name, obs)
         assert not any(f"{label}|{name}|{method}" in old.KNOWN for label in obs), name
     for name, method in carried["tenancy"]:
         assert (name, method) in [k for k in old.STAFF if old._scoped(k)], f"{name} is no longer in the tenancy sweep"

@@ -22,6 +22,9 @@ pytestmark = pytest.mark.django_db(transaction=True)
 def test_virtual_context_get_is_repeatable_and_has_no_domain_writes(stage_env):
     env = stage_env
     row = definition(env)
+    from apps.makerspaces.models import MakerspaceMembership
+    MakerspaceMembership.objects.create(user=env.owner, makerspace=env.space, role="custom", status="active",
+                                        assigned_role=env.space.roles.get(slug="member"))  # standing in the space (1204)
     request = APIRequestFactory().get("/context/", {"creation_operation_id": str(uuid4())})
     force_authenticate(request, user=env.owner)
     for _ in range(2):

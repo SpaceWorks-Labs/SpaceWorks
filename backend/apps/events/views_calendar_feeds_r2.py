@@ -107,7 +107,9 @@ class PersonalFeedSettingsView(APIView):
     def delete(self, request, makerspace_id, kind):
         space = _space(makerspace_id, kind)
         with tenant_write(space.pk):
-            tokens.revoke(space, request.user, kind)
+            revoked = tokens.revoke(space, request.user, kind)
+        if not revoked:  # nothing of theirs to revoke: someone with no standing here is told what a missing space says (733)
+            _require_personal_surface(request.user, space)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

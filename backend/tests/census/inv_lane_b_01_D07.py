@@ -133,10 +133,9 @@ REVIEWED_PAIRS = {
         _NF, _NF, "apps/events/views_ticketing_claims.py:159-161 (series lookup in that space: No EventSeries) vs views_ticketing_orders.py:48 (missing space: No Makerspace)"),
     ("member-series-passes", "POST", "makerspace_id"): (
         _NF, _NF, "apps/events/views_ticketing_claims.py:159-161 (series lookup in that space: No EventSeries) vs views_ticketing_orders.py:48 (missing space: No Makerspace)"),
-    # FINDING (CEN-BF): the revoke does not apply the personal-surface rule of decision 1113 that the GET and POST apply, so a space where the
-    # caller has no standing answers 204 (and writes nothing) while a missing id answers 404 feature_disabled: apps/events/views_calendar_feeds_r2.py:91-95.
-    ("member-personal-calendar-feed", "DELETE", "makerspace_id"): (
-        (204, None), (404, "feature_disabled"), "apps/events/views_calendar_feeds_r2.py:91-95 (revoke: no personal-surface check) vs :56-63"),
+    # FIXED (EVT-FINISH-2, decision 1232): the revoke (member-personal-calendar-feed DELETE) now applies the personal-surface rule of
+    # decision 1113 when the caller has no live link of their own, so a space where they have no standing answers the identical 404
+    # a missing id gets; the generic identical-refusal check applies and the reviewed (204, 404) pair is gone.
     ("public-event-website", "GET", "makerspace_slug"): (_NF, _NF, _PUBLIC + "apps/events/website_visibility.py:43-54 (event lookup in that space)"),
     ("public-event-website-image", "GET", "makerspace_slug"): (_NF, _NF, _PUBLIC + "apps/events/website_visibility.py:43-54 (event lookup in that space)"),
     ("public-event-website-schedule", "GET", "makerspace_slug"): (_NF, _NF, _PUBLIC + "apps/events/website_visibility.py:43-54 (event lookup in that space)"),

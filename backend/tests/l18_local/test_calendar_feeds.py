@@ -48,6 +48,8 @@ def test_shift_feed_has_only_my_approved_shifts_and_rotation_revocation_and_swit
     from tests.events.programme.contributions.helpers import setup_shift
     from tests.l18_local.helpers import client
     space, event, _posting, shift, users, roles, _adapter = setup_shift(settings)
+    from tests.events.collab_helpers import make_member
+    make_member(space, user=users[0])  # decision 1113: a personal calendar link needs standing in the space (a membership)
     mine = EventShiftSignup.objects.create(event=event, makerspace=space, shift=shift, assignment=roles[0],
                                            member=users[0], state="approved")
     EventShiftSignup.objects.create(event=event, makerspace=space, shift=shift, assignment=roles[1],

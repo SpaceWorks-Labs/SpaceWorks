@@ -1,5 +1,4 @@
 """Shared authenticated, private stage HTTP boundary; no implicit creation on GET."""
-from django.shortcuts import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -71,7 +70,9 @@ def member_event(request, pk, makerspace_id, *, action=None, stage_form_id=None)
     request.user = carry_claim_context(original, User.objects.get(pk=original.pk))
     request.user.native_device_session = is_native_session(original)
     require_member_account(request.user)
-    event = get_object_or_404(Event.objects.select_related("makerspace"), pk=pk, makerspace_id=makerspace_id)
+    event = Event.objects.select_related("makerspace").filter(pk=pk, makerspace_id=makerspace_id).first()
+    if event is None:  # the bare 404 a caller with no standing gets below, so a missing id is not told apart by its text (733)
+        raise NotFound()
     from apps.events.member_standing import require_event_standing
     require_event_standing(request.user, event)  # no standing: the 404 an absent id gets, before any sub-object (1204)
     require_active_principal(request.user, event.makerspace)

@@ -51,6 +51,8 @@ OTHER = sorted(set(ROUTES) - set(STAFF))
 EXPECTED_FILE = Path(__file__).with_name("sweep_events_expected.json")
 # The warm test runner cannot forward env vars, so a local, untracked flag file is the same opt-in.
 DISCOVER = os.environ.get("SWEEP_DISCOVER") == "1" or Path(__file__).with_name(".sweep_discover").exists()
+if DISCOVER and os.environ.get("FLOW_GUARD_RELEASE") == "1":  # a leftover flag must never empty the release gate (1235)
+    raise RuntimeError("sweep discovery mode is on (env var or flag file) under FLOW_GUARD_RELEASE=1; remove it")
 EXPECTED = None if DISCOVER else json.loads(EXPECTED_FILE.read_text(encoding="utf-8"))  # a missing pin is an error
 KNOWN = json.loads(Path(__file__).with_name("sweep_events_known.json").read_text(encoding="utf-8"))
 REFUSALS = (401, 403, 404)

@@ -1,10 +1,11 @@
 import { t } from "@lingui/core/macro";
+import { RouteLink } from "../../components/ui/RouteLink";
 import { OverflowMenu, RelativeTime, StatusPill, type Action, type DataTableColumn } from "../../components/ui";
 import { PaymentDueBadge } from "./PaymentDueBadge";
 import { paymentAccess } from "./paymentAccess";
 import { formatMoney, PAYMENT_STATUSES, PAYMENT_SUBJECTS, settlementLabel, type PaymentRow, type RefundRow } from "./paymentsApi";
 
-export function paymentColumns({ access, pending, amendPending, run, onAmend, onRefund, onCorrectRefund, onPayLink, onReminder }: {
+export function paymentColumns({ access, pending, amendPending, run, onAmend, onRefund, onCorrectRefund, onPayLink, onReminder, payerHref }: {
   access: (row: PaymentRow) => ReturnType<typeof paymentAccess>;
   pending: boolean; amendPending: boolean;
   run: (action: "mark-offline" | "waive", ids: number[], bulk: boolean) => void;
@@ -14,9 +15,18 @@ export function paymentColumns({ access, pending, amendPending, run, onAmend, on
   onPayLink?: (row: PaymentRow) => void;
   /** Decision 242(b): the own-area queue's one-off email nudge, offered for charges an account owes. */
   onReminder?: { send: (row: PaymentRow) => void; available: (row: PaymentRow) => boolean; pending: boolean };
+  /** DEEP-UX-3: the payer's member 360 (undefined when the viewer cannot open it). */
+  payerHref?: (memberId: number) => string | undefined;
 }): DataTableColumn<PaymentRow>[] {
   return [
     { key: "subject_label", header: t`Subject`, render: row => <span className="font-semibold text-ink">{row.subject_label}</span> },
+    { key: "member_name", header: t`Payer`, render: row => {
+      if (!row.member_id) return <span className="text-muted">{t`No account`}</span>;
+      const name = row.member_name || t`Member #${row.member_id}`;
+      const href = payerHref?.(row.member_id);
+      return href ? <RouteLink className="font-semibold underline [overflow-wrap:anywhere]" href={href}>{name}</RouteLink>
+        : <span className="[overflow-wrap:anywhere]">{name}</span>;
+    } },
     // Its own column again, so saved column choices that include Type keep it.
     { key: "subject_type", header: t`Type`, render: row => <span className="text-muted">{labelFor(PAYMENT_SUBJECTS, row.subject_type)}</span> },
     { key: "status", header: t`Status`, render: row => <StatusPill label={labelFor(PAYMENT_STATUSES, row.status)} tone={row.status === "pending" ? "warn" : row.status.startsWith("paid_") ? "success" : "neutral"} /> },

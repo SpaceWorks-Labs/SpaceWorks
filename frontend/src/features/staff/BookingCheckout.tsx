@@ -5,6 +5,7 @@ import { StatusPill } from "../../components/ui";
 import { DepartureForm, DepartureSummary } from "../bookings/DepartureForm";
 import { useRecordDeparture } from "./bookingQueueApi";
 import type { Booking } from "./bookingsApi";
+import { bookingRefusalText } from "../bookings/bookingRefusals";
 
 const CHECKOUT_OPENS_MS = 30 * 60 * 1000;
 
@@ -30,6 +31,6 @@ export function BookingCheckout({ makerspaceId, spaceId, booking }: { makerspace
 /** Mounted only when opened, so a request card holds no mutation until staff start a check-out. */
 function StaffCheckoutForm({ makerspaceId, spaceId, bookingId, onDone }: { makerspaceId: number; spaceId: number; bookingId: number; onDone: () => void }) {
   const record = useRecordDeparture(makerspaceId, spaceId);
-  return <DepartureForm audience="staff" pending={record.isPending} error={record.error?.message}
+  return <DepartureForm audience="staff" pending={record.isPending} error={record.error ? bookingRefusalText(record.error) ?? record.error.message : undefined}
     onSubmit={input => record.mutate({ bookingId, ...input }, { onSuccess: onDone })} />;
 }

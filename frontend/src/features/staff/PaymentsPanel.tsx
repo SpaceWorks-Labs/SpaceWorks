@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { useLocation } from "react-router-dom";
 import { useTransitionNavigate } from "../../lib/motion";
-import { Callout, DataTable, type Action } from "../../components/ui";
+import { Callout, ConfirmDialog, DataTable, type Action } from "../../components/ui";
 import { ListLayout } from "../../components/layouts";
 import { capabilityOn } from "../../lib/features";
 import { paymentColumns } from "./PaymentsRows";
@@ -30,10 +30,13 @@ import { PaymentsPanelDialogs } from "./PaymentsPanelDialogs";
 import { TestModeBadge, usePaymentTestModeQuery } from "./paymentTestMode";
 import { AreaPaymentGroups } from "./areaPayments/AreaPaymentGroups";
 import { AreaClaimsList } from "./areaPayments/AreaClaimsList";
+import { CashDeskSection, cashDeskViews } from "./PaymentsCashDesk";
 import {
   areaErrorText, areaKeys, areaLabel, areaPaymentsApi, ownedAreas, type AreaKey, type AreaQueueRow,
 } from "./areaPayments/areaPaymentsApi";
 import { isRetryable } from "../../lib/api/errors";
+import { useDebouncedValue } from "../../lib/useDebouncedValue";
+import { useCrossLink } from "./crossLinks/staffHref";
 
 type PaymentAction = "mark-offline" | "waive";
 
@@ -50,7 +53,7 @@ export function PaymentsPanel({ makerspaceId, makerspaceName, actorActions = [],
 }) {
   const location = useLocation();
   const navigate = useTransitionNavigate();
-  const { makerspace } = useContext(StaffListContext);
+  const { makerspace, actorId, ownerName } = useContext(StaffListContext);
   const [documentsOpen, setDocumentsOpen] = useState(false);
   const finance = isSuperadmin || actorActions.includes("view_finance");
   // The handout desk with record_payment keeps the recording ledger; nobody else gets it.
@@ -60,21 +63,30 @@ export function PaymentsPanel({ makerspaceId, makerspaceName, actorActions = [],
   const prefix = embedded ? "pay_" : "";
   useEffect(() => { setDocumentsOpen(false); }, [makerspaceId, forRecording, areaMode]);
   const queryClient = useQueryClient();
-  const list = useUrlListState({ status: "pending", subject_type: "", due_state: "", area: "", view: "", ordering: "due_at", page: "1" }, prefix);
+  const list = useUrlListState({ status: "pending", subject_type: "", due_state: "", area: "", view: "", payer: "", q: "", ordering: "due_at", page: "1" }, prefix);
+  // DEEP-UX-3: `payer` (a user id; not `member`, which opens the 360 drawer on any tab) arrives from the member 360; `q` searches payer and charge, debounced so typing is one fetch.
+  const search = useDebouncedValue((list.values.q ?? "").trim(), 300);
+  const crossLink = useCrossLink();
   // `?payment=<id>` (search, schedule): that charge, whatever its status.
   const linkedPayment = Number(new URLSearchParams(location.search).get(`${prefix}payment`)) || 0;
-  const status = linkedPayment ? "" : list.values.status;
   const subject = areaMode ? "" : list.values.subject_type;
   const dueState = list.values.due_state;
   const areaFilter = area ?? list.values.area;
   // An area filter on the finance ledger reads the queue too.
   const useQueue = areaMode || Boolean(areaFilter);
+  // UX-PRO-FIX-2 (DEEP-UX-3 A11): a Refunded view on the finance ledger, across every status.
+  const showRefunded = !useQueue && !forRecording && !linkedPayment && list.values.view === "refunded";
+  const status = linkedPayment || showRefunded ? "" : list.values.status;
+  const person = { member: list.values.payer, q: search, ...(showRefunded ? { refunded: "true" } : {}) };
   const claimsOn = capabilityOn(makerspace, "billing.offline_claims");
   const makerChecker = capabilityOn(makerspace, "billing.maker_checker");
   const paymentSettings = usePaymentTestModeQuery(makerspaceId);
   const testMode = paymentSettings.data?.test_mode === true; // Parity C20
-  const showClaims = claimsOn && list.values.view === "claims";
-  const filters = { area: areaFilter, status: status || "all", subject_type: subject, due_state: dueState, ordering: list.values.ordering, page: list.page };
+  // Decision 1115 (F-23): the cash desk's collection sheet, cash in hand and offline-payments queue live here.
+  const cashViews = cashDeskViews(makerspace, actorActions, isSuperadmin);
+  const cashView = cashViews.find(view => view.key === list.values.view)?.key;
+  const showClaims = (claimsOn && list.values.view === "claims") || Boolean(cashView);
+  const filters = { area: areaFilter, status: status || "all", subject_type: subject, due_state: dueState, ordering: list.values.ordering, page: list.page, ...person };
   const [correctingRefund, setCorrectingRefund] = useState<{ paymentId: number; refund: RefundRow } | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
   const [conflict, setConflict] = useState("");
@@ -83,15 +95,20 @@ export function PaymentsPanel({ makerspaceId, makerspaceName, actorActions = [],
   const [payLinkRow, setPayLinkRow] = useState<PaymentRow | null>(null);
   const payments = useQuery({
     queryKey: useQueue ? areaKeys.list(makerspaceId, filters)
-      : [...paymentListKey(makerspaceId, status, subject, forRecording, dueState), list.page, list.values.ordering],
-    queryFn: () => useQueue ? areaPaymentsApi.list(makerspaceId, filters)
-      : staffRequest<Paginated<PaymentRow>>(paymentListPath(makerspaceId, status, subject, forRecording, dueState) + `${status || subject || forRecording || dueState ? "&" : "?"}page=${list.page}&ordering=${encodeURIComponent(list.values.ordering)}`),
+      : [...paymentListKey(makerspaceId, status, subject, forRecording, dueState, person), list.page, list.values.ordering],
+    queryFn: () => {
+      if (useQueue) return areaPaymentsApi.list(makerspaceId, filters);
+      const path = paymentListPath(makerspaceId, status, subject, forRecording, dueState, person);
+      return staffRequest<Paginated<PaymentRow>>(`${path}${path.includes("?") ? "&" : "?"}page=${list.page}&ordering=${encodeURIComponent(list.values.ordering)}`);
+    },
     enabled: !showClaims,
   });
   useEffect(() => { setSelected([]); }, [makerspaceId, list.query]);
   // Marking paid offline is a two-step now: the API requires a receipt, so the click
   // opens the form rather than firing the mutation.
   const [settling, setSettling] = useState<{ ids: number[]; bulk: boolean } | null>(null);
+  // Waiving forgives a debt for good, so it is confirmed first (brief E: irreversible steps say so).
+  const [waiving, setWaiving] = useState<{ ids: number[]; bulk: boolean } | null>(null);
   // A receipt correction appends a new receipt; the payment itself stays settled.
   const [amending, setAmending] = useState<PaymentRow | null>(null);
   const amend = useMutation({
@@ -118,7 +135,7 @@ export function PaymentsPanel({ makerspaceId, makerspaceName, actorActions = [],
     onError: (error) => {
       setNotice("");
       if (error instanceof StructuredApiError && error.status === 409) {
-        setConflict(areaErrorText(error) || "This payment was already reconciled.");
+        setConflict(areaErrorText(error) || t`This payment was already reconciled.`);
         void payments.refetch();
       }
     },
@@ -134,13 +151,15 @@ export function PaymentsPanel({ makerspaceId, makerspaceName, actorActions = [],
       setSettling({ ids, bulk });
       return;
     }
-    mutation.mutate({ action, ids, bulk });
+    setWaiving({ ids, bulk });
   };
   const columns = paymentColumns({ access, pending: mutation.isPending, amendPending: amend.isPending, run,
     onAmend: setAmending, onRefund: setRefundRow,
     onCorrectRefund: (paymentId, refund) => setCorrectingRefund({ paymentId, refund }), onPayLink: setPayLinkRow,
     onReminder: areaMode ? { send: row => reminder.mutate(row), pending: reminder.isPending,
-      available: row => Boolean((row as AreaQueueRow).member_id) } : undefined });
+      available: row => Boolean((row as AreaQueueRow).member_id) } : undefined,
+    payerHref: memberId => crossLink("members", { member: memberId }) });
+  const payerName = list.values.payer ? payments.data?.results.find(row => String(row.member_id) === list.values.payer)?.member_name : undefined;
   const statuses = [["pending", t`To collect`], ["paid_online", t`Paid online`], ["paid_offline", t`Paid in person`], ["waived", t`Waived`], ["canceled", t`Cancelled`], ["", t`All`]];
   const tab = (key: string, label: string, patch: Record<string, string | null>, count?: number) => {
     const params = new URLSearchParams(location.search);
@@ -151,8 +170,10 @@ export function PaymentsPanel({ makerspaceId, makerspaceName, actorActions = [],
   };
   const statusTabs = statuses.filter(([value]) => !forRecording || ["pending", "paid_offline", ""].includes(value))
     .map(([value, label]) => tab(value || "all", label, { status: value, view: null, ...(value !== "pending" ? { due_state: null } : {}) },
-      !showClaims && status === value ? payments.data?.count : undefined));
-  const tabs = claimsOn && !forRecording ? [...statusTabs, tab("claims", t`Say they paid`, { view: "claims", status: null })] : statusTabs;
+      !showClaims && !showRefunded && status === value ? payments.data?.count : undefined));
+  const refundedTab = !useQueue && !forRecording ? [tab("refunded", t`Refunded`, { view: "refunded", status: "", due_state: null }, showRefunded ? payments.data?.count : undefined)] : [];
+  const tabs = [...statusTabs, ...refundedTab, ...(claimsOn && !forRecording ? [tab("claims", t`Say they paid`, { view: "claims", status: null })] : []),
+    ...cashViews.map(view => tab(view.key, view.label, { view: view.key, status: null }))];
   const bulkActions: Action[] = [];
   if (selected.length && selected.every(id => payments.data?.results.some(row => row.id === id && row.status === "pending" && access(row).record))) bulkActions.push({ label: t`Mark paid in person`, pending: mutation.isPending, onClick: () => run("mark-offline", selected, true) });
   if (selected.length && selected.every(id => payments.data?.results.some(row => row.id === id && row.status === "pending" && access(row).waive))) bulkActions.push({ label: t`Waive`, pending: mutation.isPending, onClick: () => run("waive", selected, true) });
@@ -174,18 +195,20 @@ export function PaymentsPanel({ makerspaceId, makerspaceName, actorActions = [],
     state={showClaims ? { status: "ready" } : payments.isLoading ? { status: "loading" } : payments.error && !payments.data
       ? { status: "error", error: isRetryable(payments.error) ? (t`Couldn't load payments. Try again.`) : (payments.error instanceof Error ? payments.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(payments.error) ? () => { void payments.refetch(); } : undefined } : { status: "ready" }}
     isEmpty={!showClaims && payments.data?.count === 0}
-    empty={{ message: status === "pending" ? t`Nothing to collect. Every charge here is paid or waived.` : t`No payments yet. Charges appear here when someone books, registers or borrows.` }}
-    filtered={Boolean(list.values.subject_type || dueState || list.values.area)} filteredEmpty={{ message: t`No matching payments. Try another filter.`, action: { label: t`Clear filters`, onClick: () => list.update({ subject_type: "", due_state: "", area: "" }) } }}
-    tabs={tabs} activeTab={showClaims ? "claims" : status || "all"}
+    empty={{ message: showRefunded ? t`No refunded charges yet. Charges with money sent back appear here.` : status === "pending" ? t`Nothing to collect. Every charge here is paid or waived.` : t`No payments yet. Charges appear here when someone books, registers or borrows.` }}
+    filtered={Boolean(list.values.subject_type || dueState || list.values.area || list.values.payer || search)} filteredEmpty={{ message: list.values.payer && !search ? t`This person has no charges in this view. Try the All tab.` : t`No matching payments. Try another filter.`, action: { label: t`Clear filters`, onClick: () => list.update({ subject_type: "", due_state: "", area: "", payer: "", q: "" }) } }}
+    tabs={tabs} activeTab={cashView ?? (showClaims ? "claims" : showRefunded ? "refunded" : status || "all")}
     filters={showClaims ? undefined : { toolbar: <div className="grid min-w-0 gap-3">
       {forRecording ? null : <AreaPaymentGroups makerspaceId={makerspaceId} pinned={area} active={areaFilter}
         onSelect={value => list.update({ area: value })} />}
-      <PaymentsFilters list={list} makerspaceId={makerspaceId} eventOnly={areaMode}
+      <PaymentsFilters list={list} makerspaceId={makerspaceId} eventOnly={areaMode} payerName={payerName}
         areas={area || forRecording ? undefined : ownedAreas(actorActions, finance)} />
     </div> }}
     bulkBar={{ count: selected.length, actions: bulkActions, onClear: () => setSelected([]) }}
     pagination={showClaims ? undefined : { page: list.page, count: payments.data?.count ?? 0, pageSize: 24, onChange: list.setPage }}
-    body={showClaims ? { kind: "rows", rows: <AreaClaimsList makerspaceId={makerspaceId} area={areaFilter || undefined} /> }
+    body={cashView ? { kind: "rows", rows: <CashDeskSection view={cashView} makerspaceId={makerspaceId} space={makerspace}
+        self={actorId ? { id: actorId, name: ownerName } : undefined} /> }
+      : showClaims ? { kind: "rows", rows: <AreaClaimsList makerspaceId={makerspaceId} area={areaFilter || undefined} /> }
       : { kind: "table", table: <DataTable listState={list} columns={columns} data={(payments.data?.results ?? []).filter(row => !linkedPayment || row.id === linkedPayment)}
       selectedIds={selected} onSelectionChange={ids => setSelected(ids.map(Number))} emptyTitle={t`No matching payments`} /> }}
     detail={<>
@@ -194,6 +217,12 @@ export function PaymentsPanel({ makerspaceId, makerspaceName, actorActions = [],
       {amend.error && !amending ? <p role="alert" className="mb-3 text-sm text-danger">{amend.error.message}</p> : null}
       {conflict ? <div role="alert"><Callout size="inline" tone="warn" lead={t`Someone else updated this charge. Refreshed.`} body={conflict} /></div> : null}
       {mutation.error && !conflict && !settling ? <p role="alert" className="mb-3 text-sm text-danger">{areaErrorText(mutation.error)}</p> : null}
+      <ConfirmDialog open={waiving !== null} tone="danger" pending={mutation.isPending}
+        title={waiving && waiving.ids.length > 1 ? t`Waive ${waiving.ids.length} charges?` : t`Waive this charge?`}
+        confirmLabel={t`Waive`} cancelLabel={t`Keep it owed`}
+        message={t`The payer will no longer owe this money and it cannot be collected later. This cannot be undone.`}
+        onCancel={() => setWaiving(null)}
+        onConfirm={() => { if (waiving) mutation.mutate({ action: "waive", ids: waiving.ids, bulk: waiving.bulk }, { onSettled: () => setWaiving(null) }); }} />
       <PaymentsPanelDialogs makerspaceId={makerspaceId} documentsOpen={finance && documentsOpen} onCloseDocuments={() => setDocumentsOpen(false)}
         settling={settling} settle={{ pending: mutation.isPending, error: mutation.error?.message, cancel: () => setSettling(null),
           confirm: settlement => settling && mutation.mutate({ action: "mark-offline", ids: settling.ids, bulk: settling.bulk, settlement }) }}

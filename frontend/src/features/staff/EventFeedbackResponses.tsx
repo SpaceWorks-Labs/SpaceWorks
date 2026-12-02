@@ -1,4 +1,4 @@
-import { formatLocale } from "../../lib/format";
+import { formatDateTime } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 
@@ -22,7 +22,7 @@ export function EventFeedbackResponses({ eventId, makerspaceId, responseCount, c
     {responses.error ? <p className="mt-2 text-sm text-danger">{eventErrorText(responses.error)}</p> : null}
     {responses.data?.results.map((response) => <article key={response.id} className="mt-2 rounded-lg border border-line p-3 text-sm">
       <p className="font-medium text-ink">{response.identity?.name ?? t`Anonymous response`}</p>
-      <p className="text-xs text-muted">{new Date(response.created_at).toLocaleString(formatLocale())}</p>
+      <p className="text-xs text-muted">{formatDateTime(response.created_at)}</p>
       <dl className="mt-2 grid gap-1">{response.answers.answers.map((answer) => <div key={answer.id}><dt className="eyebrow">{answer.label}</dt><dd className="whitespace-pre-wrap text-ink">{Array.isArray(answer.value) ? answer.value.join(", ") : String(answer.value)}</dd></div>)}</dl>
       {response.certificate && canManageCertificates ? <EventCertificateActions certificate={response.certificate} eventId={eventId} makerspaceId={makerspaceId} /> : null}
     </article>)}

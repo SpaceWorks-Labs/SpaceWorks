@@ -1,4 +1,4 @@
-/** Inventory journey (0.12.0): a direct handout returned damaged can be sent to repairs from its row. */
+/** Inventory journey (1.0.0): a direct handout returned damaged can be sent to repairs from its row. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";

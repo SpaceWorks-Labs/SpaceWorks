@@ -33,7 +33,8 @@ describe("settings hub search", () => {
 
   it("offers only sections on the page and tabs the actor may open", () => {
     const ids = hubEntries(["general"], ["api"]).map(entry => entry.id);
-    expect(ids).toEqual(["general", "tab:api"]);
+    // Decision 1093: the fields of a section on the page are searchable too, and land on that field.
+    expect(ids).toEqual(["general", "field:profile-timezone", "field:profile-currency", "field:profile-country", "tab:api"]);
   });
 
   it("filters as you type and jumps to an on-page section", () => {
@@ -43,7 +44,7 @@ describe("settings hub search", () => {
     document.body.appendChild(target);
     fireEvent.change(screen.getByRole("searchbox", { name: "Search settings" }), { target: { value: "telegram" } });
     const results = within(screen.getByRole("region", { name: "Search results" }));
-    fireEvent.click(results.getByRole("link", { name: /Communication channels/ }));
+    fireEvent.click(results.getByRole("link", { name: /Chat alerts/ }));
     expect(target.scrollIntoView).toHaveBeenCalledWith({ block: "start" });
     target.remove();
   });

@@ -46,7 +46,7 @@ export function EventMoneySettings({ makerspaceId }: { makerspaceId: number }) {
     <button className="desk-button mt-2" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{t`Configure prize tax and payees`}</button>
     {expanded ? <SettingsQueryState query={settings} resource={t`event money settings`}><>
       {settings.error || save.error ? <p role="alert" className="text-danger">{(settings.error || save.error)?.message}</p> : null}
-      {draft && data ? <form className="mt-3 grid gap-4" onSubmit={event => { event.preventDefault(); save.mutate(payloadFrom(draft, data.version)); }}>
+      {draft && data ? <form className="mt-3 grid gap-4" onSubmit={event => { event.preventDefault(); if (!save.isPending) save.mutate(payloadFrom(draft, data.version)); }}>
         <fieldset className="grid gap-3"><legend className="font-semibold">{t`Prize tax (TDS)`}</legend>
           <label className="flex min-h-11 items-start gap-3">
             <input type="checkbox" className="mt-1" checked={draft.prize_tds_enabled} onChange={event => setDraft({ ...draft, prize_tds_enabled: event.target.checked })} />

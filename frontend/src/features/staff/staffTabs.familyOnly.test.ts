@@ -3,7 +3,7 @@ import { filterTabsByEnabledModules } from "./staffTabs";
 import { getStaffAccess } from "./staffAccess";
 import { spaceManagerActions } from "../../test/staffActor";
 
-const core = ["public_inventory", "request_workflow", "staff_admin", "qr_management", "evidence_uploads", "scanner"];
+const core = ["public_inventory", "request_workflow", "staff_admin", "qr_management", "evidence_uploads", "scanner", "reports"];  // M1: accountability needs the reports module (on by default)
 const allTabs = getStaffAccess(spaceManagerActions, false, false).allowedTabs;
 const loans = ["requests", "inventory", "categories", "needsfix", "ledger", "accountability", "warranty", "direct", "scanner"];
 

@@ -17,10 +17,13 @@ import {
   filterTabsByEnabledModules,
   readStoredStaffTab,
   keptStaffSubPath,
+  staffMakerspaceSlugFromPath,
   staffSubPathFromPath,
   staffTabPath,
+  SUPERADMIN_GLOBAL_TABS,
   tabFromStaffPath,
 } from "./staffTabs";
+import { isOrganizationDerived, MEMBERSHIP_ONLY_TABS, spaceRoleLabel, tabCarriesSpace, tabsForSpaceAuthority, withSpaceHint, workLandingTab } from "./spaceAuthority";
 import type { StaffAuthUser } from "../../lib/api";
 import type { Makerspace } from "./panels/shared";
 
@@ -87,7 +90,13 @@ export function StaffWorkspace({
     singleTenantLocked && activeMakerspace
       ? [activeMakerspace]
       : makerspaces;
-  const moduleAllowedTabs = filterTabsByEnabledModules(allowedTabs, activeMakerspace, isSuperadmin ? undefined : actions);
+  const activeMembership = user.makerspaces.find((item) => item.id === selected);
+  // UI-TENANCY P1-1: an organization-derived entry never sees the membership-only pages the server refuses it.
+  const orgDerived = !isSuperadmin && isOrganizationDerived(activeMembership);
+  const moduleAllowedTabs = tabsForSpaceAuthority(
+    filterTabsByEnabledModules(allowedTabs, activeMakerspace, isSuperadmin ? undefined : actions),
+    isSuperadmin ? undefined : activeMembership,
+  );
   const routeTab = tabFromStaffPath(location.pathname, guestOnly);
   const routeTabDenied =
     !!routeTab && STAFF_TAB_KEYS.includes(routeTab) && !moduleAllowedTabs.includes(routeTab);
@@ -97,7 +106,7 @@ export function StaffWorkspace({
     : moduleAllowedTabs.includes(defaultTab)
       ? defaultTab
       // Decision 217: a module-hidden home falls back by the same per-role landing order.
-      : staffLandingTab(moduleAllowedTabs) ?? defaultTab;
+      : (orgDerived ? workLandingTab(moduleAllowedTabs) : undefined) ?? staffLandingTab(moduleAllowedTabs) ?? defaultTab;
   // Without this the redirect below strips `/admin/machines/12-laser` back to
   // `/admin/machines` on every load, because the two strings differ -- so a per-type deep
   // link could never survive its first render. The rule lives in `keptStaffSubPath` so it
@@ -114,35 +123,58 @@ export function StaffWorkspace({
   // Super Admin is GLOBAL authority and must win over any local membership row: a superuser who
   // also holds a membership would otherwise be announced as "Member". The deleted sidebar
   // prioritised it the same way.
-  const activeMembership = user.makerspaces.find((item) => item.id === selected);
-  const activeRoleName = isSuperadmin
-    ? "Super Admin"
-    : activeMembership?.role_names?.join(" + ") || activeMembership?.role_name;
+  const activeRoleName = isSuperadmin ? t`Super Admin` : spaceRoleLabel(activeMembership);
+  // UI-TENANCY P2-2: a space switch keeps the tab (useConsoleSession), but a tab the new space
+  // does not allow lands on the role's home; only a typed or bookmarked URL shows the denial.
+  const routeState = location.state as { spaceSwitch?: boolean; unavailableTab?: string; otherSpace?: boolean } | null;
+  const spaceSwitch = Boolean(routeState?.spaceSwitch);
 
   // A stale hardware bookmark for a machine-only actor returns to their allowed tab.
   const normalizedDeniedTabs = new Set(["requests"]);
   const normalizeDenied = routeTabDenied && !!routeTab && (
-    normalizedDeniedTabs.has(routeTab) || (isSuperadmin && routeTab === "dashboard")
+    normalizedDeniedTabs.has(routeTab) || spaceSwitch || (isSuperadmin && routeTab === "dashboard")
+    || (orgDerived && MEMBERSHIP_ONLY_TABS.includes(routeTab))
   );
-  if ((!routeTabDenied || normalizeDenied) && location.pathname !== activeTabPath) {
+  // P2-4: the platform pages are not this space's, so the "working in" warning stays off them.
+  const platformPage = SUPERADMIN_GLOBAL_TABS.includes(activeTab) || activeTab === "organizations";
+  const spaceName = activeMakerspace?.name ?? "";
+  // UX rule empty-nav-state / back-stack-integrity: a page that is not open here is explained, not silently swapped.
+  const explainRedirect = routeTabDenied && (spaceSwitch || (orgDerived && MEMBERSHIP_ONLY_TABS.includes(routeTab)));
+  // P3-2: the superadmin's URL has no slug, so it names the chosen space in `for_space` instead.
+  const hintSlug = isSuperadmin && !singleTenantLocked && activeMakerspace && tabCarriesSpace(activeTab, SUPERADMIN_GLOBAL_TABS)
+    ? activeMakerspace.slug : "";
+  const search = hintSlug ? withSpaceHint(location.search || "?", hintSlug).replace(/^\/[^?#]*/, "") : location.search;
+  // P3-3: a person's link to a space they do not staff opens their selected space; say so, without
+  // naming or confirming the other space (the server lists only the spaces this account may open).
+  const routeSlug = staffMakerspaceSlugFromPath(location.pathname, guestOnly);
+  const otherSpace = !isSuperadmin && !singleTenantLocked && !!activeMakerspace && !!routeSlug && routeSlug !== activeMakerspace.slug;
+  if ((!routeTabDenied || normalizeDenied) && (location.pathname !== activeTabPath || search !== location.search)) {
     // Hashes are dropped (W15), except that a pre-split `/admin/settings#section` bookmark
     // keeps its anchor so the Settings panel can open the subpage that now holds it.
     const hash = routeTab === "settings" && activeTab === "settings" ? location.hash : "";
-    return <Navigate replace to={activeTabPath + location.search + hash} />;
+    const state = explainRedirect || otherSpace ? { ...(explainRedirect ? { unavailableTab: routeTab } : {}), ...(otherSpace ? { otherSpace: true } : {}) } : undefined;
+    return <Navigate replace to={activeTabPath + search + hash} state={state} />;
   }
+  const unavailablePage = routeState?.unavailableTab ? TAB_LABELS[routeState.unavailableTab] ?? routeState.unavailableTab : "";
+  const herePage = TAB_LABELS[activeTab] ?? activeTab;
 
   return (
-    <StaffListContext.Provider value={{ ownerName: user.username, actorId: user.id, canShare: canManageMakerspace, actions, isSuperadmin, makerspace: activeMakerspace }}>
+    <StaffListContext.Provider value={{ ownerName: user.username, actorId: user.id, canShare: canManageMakerspace, actions, isSuperadmin, orgDerived, makerspace: activeMakerspace }}>
     <StaffHelpContext.Provider value={{ makerspace: activeMakerspace, singleTenant: singleTenantLocked, platform: isSuperadmin }}>
       <StaffShell activeMakerspace={activeMakerspace} allowedTabs={moduleAllowedTabs} activeTab={routeTabDenied ? "" : activeTab}
         guestOnly={guestOnly} singleTenantLocked={singleTenantLocked} handoutOnly={handoutOnly} grantOnly={grantOnly} user={user}
         roleName={activeRoleName} isSuperadmin={isSuperadmin} makerspaces={makerspaces} setSelected={setSelected}
         setTab={setTab} signOut={signOut} actions={actions}>
         {notice}
+        {routeState?.otherSpace && !routeTabDenied ? <div role="status" className="mb-4"><Callout size="inline" tone="warn"
+          lead={t`You don't have access to that space; showing ${spaceName}.`} /></div> : null}
+        {unavailablePage && !routeTabDenied ? <div role="status" className="mb-4"><Callout size="inline" tone="warn"
+          lead={t`${unavailablePage} isn't open to you in ${spaceName}.`}
+          body={orgDerived && MEMBERSHIP_ONLY_TABS.includes(routeState?.unavailableTab ?? "") ? t`Your access here comes through an organization, and that page is for the space's own staff. You're on ${herePage} instead.` : t`You're on ${herePage} instead.`} /></div> : null}
         {/* #115: say plainly whose space this is; Lane C's PII banner is the action that opens or
             closes the window (the Users tab already renders it, so it is not shown twice there). */}
-        {isSuperadmin && activeMakerspace && actions.length > 0 ? <div className="mb-4 grid gap-3"><Callout size="inline" tone="warn"
-          lead={`Working in ${activeMakerspace.name} as the platform superadmin.`}
+        {isSuperadmin && activeMakerspace && actions.length > 0 && !platformPage ? <div className="mb-4 grid gap-3"><Callout size="inline" tone="warn"
+          lead={t`Working in ${spaceName} as the platform superadmin.`}
           body={t`Every change is audited in this space.`} />
           {activeTab !== "users" ? <PiiAccessBanner key={`pii:${activeMakerspace.id}`} makerspaceId={activeMakerspace.id} compact /> : null}</div> : null}
         {routeTabDenied ? <PageHeader title={t`Page unavailable`} /> : null}

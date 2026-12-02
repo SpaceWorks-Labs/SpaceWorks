@@ -21,7 +21,10 @@ export function BillingDocumentsSettings({ makerspaceId }: { makerspaceId: numbe
   useEffect(() => { if (policy.data) { setDraft(policy.data); setCodes(JSON.stringify(policy.data.account_codes, null, 2)); } }, [policy.data]);
   const save = useMutation({
     mutationFn: () => {
-      const account_codes: unknown = JSON.parse(codes);
+      let account_codes: unknown;
+      try { account_codes = JSON.parse(codes); } catch {
+        throw new Error(t`The account codes are not valid JSON. Check the braces and quotes, for example {"income": "4000"}.`);
+      }
       return staffRequest<Billing>(path, { method: "PATCH", body: JSON.stringify({
         number_prefix: draft?.number_prefix, bill_prefix: draft?.bill_prefix,
         payment_instructions: draft?.payment_instructions, legal_name: draft?.legal_name, address: draft?.address,

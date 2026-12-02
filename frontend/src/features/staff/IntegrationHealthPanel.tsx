@@ -20,6 +20,7 @@ import { DeploymentPanel } from "../deployment/DeploymentPanel";
 import type { TenantDeploymentSummary } from "../deployment/types";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
+import { prefersReducedMotion } from "../../lib/motion";
 
 type HealthStatus = "ok" | "warn" | "error" | "unknown";
 
@@ -100,7 +101,7 @@ export function IntegrationHealthPanel({ makerspace, isSuperadmin = false }: { m
           {/* The Telegram card (superadmin only) sits on this same page, so jump to it in place. */}
           {isSuperadmin ? <button className="desk-button" type="button" onClick={() => {
             const card = document.getElementById("telegram-settings");
-            card?.scrollIntoView({ behavior: "smooth", block: "start" });
+            card?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
             card?.focus({ preventScroll: true });
           }}>{t`Telegram test`}</button> : null}
         </div>

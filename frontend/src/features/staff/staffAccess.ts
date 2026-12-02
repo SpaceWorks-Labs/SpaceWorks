@@ -2,7 +2,7 @@ import { AUDIT_AREA_ACTIONS, canReadAudit } from "./panels/auditAreas";
 import { ownsAreaCharges, ownsLoanCharges } from "./paymentAccess";
 const ALL_TABS = [
   "platform-dashboard", "platform-spaces", "platform-inbox", "platform-access", "platform-security", "platform-data", "platform-limits", "usage",
-  "dashboard", "notifications", "channels", "requests", "direct", "handover", "inventory", "needsfix", "categories", "machines", "events", "organized", "granted", "bookings", "members", "cards", "tobuy", "transfers",
+  "dashboard", "decisions", "notifications", "channels", "requests", "direct", "handover", "inventory", "needsfix", "categories", "machines", "events", "organized", "granted", "bookings", "members", "cards", "tobuy", "transfers",
   "stocktake", "containers", "ledger", "reports", "accountability", "warranty", "bulk", "qr", "scanner", "api", "settings", "security", "emailtemplates", "users", "platform", "audit",
   "devices", "email-logs", "payments", "refunds", "finance", "organizations", "organization-analytics", "modules", "exports", "backups", "migration",
   "consumables", "repairs", "incidents",
@@ -14,11 +14,16 @@ const ALL_TABS = [
 ] as const;
 
 export const STAFF_TAB_KEYS: readonly string[] = ALL_TABS;
+// DEEP-UX-5 (owner-approved, decision 955): the unified Requests hub (operations/requests_hub) opens for any
+// action that decides one of its types; the server narrows every type to the actions the actor holds.
+const HUB_ACTIONS = ["accept_request", "reject_request", "issue_request", "return_request", "manage_members", "manage_events",
+  "manage_bookings", "manage_machines", "collect_service_request", "work_repairs", "edit_inventory", "view_finance",
+  "record_payment", "manage_makerspace", "manage_shop", "manage_donations", "approve_card_designs"];
 
 // What a superadmin sees before choosing a space (surface_policy.PLATFORM_ROUTES). Once a
 // space is chosen they also hold every action there (owner decision #115) and see exactly
 // that space's Space-Manager tabs; `StaffApp` passes `superadmin_actions` only then.
-// People & access, Security and Data & recovery (0.12.0) are platform pages that open
+// People & access, Security and Data & recovery (1.0.0) are platform pages that open
 // without a chosen space, like the dashboard and Spaces (features/staff/platformConsole/).
 const PLATFORM_TABS = ["platform-dashboard", "platform-spaces", "platform-inbox", "platform-access", "platform-security", "platform-data", "platform-limits", "users", "security", "organizations", "modules", "backups", "migration", "platform", "platform-analytics"];
 /** Platform pages a multi-space deployment shows; a single-tenant console has none of them. */
@@ -30,13 +35,11 @@ export { TAB_LABELS } from "./staffTabLabels";
 // `filterTabsByEnabledModules` in staffTabs.ts -- because two maps naming the same tab
 // is how a tab ends up gated in the sidebar but not on the route, or vice versa.
 /**
- * `isMachineOnly` is SERVER-derived (`is_machine_only` on the membership) and must not be
- * re-derived from `actions`: a null-`assigned_role` legacy membership is scope-exempt and
- * cannot be expressed here, and holding `manage_machines` is a different question from
- * being narrowed by machine scope. The backend refuses the notification inbox for exactly
- * this actor, so a locally-guessed value would render a tab that 403s on every request.
+ * The fourth positional parameter is retained only so existing call sites keep their
+ * argument order; it is ignored. The notification inbox is the per-recipient v2 inbox,
+ * which admits machine-only staff, so no tab here depends on machine scope any more.
  *
- * `hasOrganizations` is the auth payload's `has_organizations` (0.12.0 audit row 9): the
+ * `hasOrganizations` is the auth payload's `has_organizations` (1.0.0 audit row 9): the
  * cross-venue Organizations group is shown only to a person in at least one organization.
  * It defaults to true so a payload without the flag keeps the old behaviour.
  */
@@ -44,7 +47,7 @@ export function getStaffAccess(
   actions: readonly string[],
   isSuperadmin: boolean,
   singleTenantLocked: boolean,
-  _isMachineOnly = false,
+  _legacyMachineOnly = false,
   hasEventGrants = false,
   hasBookingGrants = false,
   hasOrganizations = true,
@@ -70,10 +73,15 @@ export function getStaffAccess(
   // default. Organization-derived grants may hold only the scan action, so keep
   // this gate action-based rather than assuming a local role's catalogue grants.
   const canUseMemberCards = canManageMembers || has("manage_member_cards") || has("scan_member_cards");
-  // Parity O-B1: the unit tree. Managing implies viewing (rbac IMPLIED_ACTIONS); both live inside the
-  // Members tab and Settings, so neither opens a tab of its own.
+  // Parity O-B1: the unit tree. Managing implies viewing (rbac IMPLIED_ACTIONS); the tree lives in Members › Units
+  // and Settings. A role holding only a unit action opens the Members tab, which then shows the unit tree alone.
   const canManageMemberUnits = isSuperadmin || has("manage_member_units");
   const canViewMemberUnits = canManageMemberUnits || has("view_member_units");
+  // UI-FIX-ROLES M2: a custom role holding only the ID-programme or card-design-approval action still needs a page.
+  // The `cards` tab hosts both sections (programmes, card design); `members` hosts the unit tree.
+  const canViewIdProgrammes = has("view_id_programmes") || has("manage_id_programmes");
+  const canApproveCardDesigns = has("approve_card_designs");
+  const canOpenCardPages = canUseMemberCards || canViewIdProgrammes || canApproveCardDesigns;
   const canIssueDirectLoan = has("issue_direct_loan");
   const canSeeHardware = ["accept_request", "reject_request", "assign_box", "issue_request", "issue_direct_loan", "return_request"].some((action) => actions.includes(action));
   const canUseToBuy = has("edit_inventory") || has("manage_printing") || has("manage_machines") || has("manage_makerspace");
@@ -95,13 +103,15 @@ export function getStaffAccess(
   const canCollectServiceRequests = has("collect_service_request") || canManageMachines;
   const printingOnly = canSeePrinting && !canEditInventory && !canManageMakerspace;
   // Audit IN11 (decision 248): the desk reads the Ledger ("who has what") read-only; no exports (224(d)).
-  // Decision 550: a standalone Fundraising assignment opens only its own area.
+  // Decision 550: a standalone Fundraising assignment opens only its own area (plus its personal channels, M5).
   const fundraisingOnly = !isSuperadmin && actions.length === 1 && has("manage_donations");
-  const baseTabs = fundraisingOnly ? (["donations"] as const) : handoutOnly ? (["dashboard", "requests", "direct", "handover", "payments", "notifications", "channels", "ledger", "granted"] as const) : ALL_TABS;
+  // UI-FIX-ROLES M5: personal delivery channels admit any actor with effective actions on the server
+  // (notification_api_access.contract_space), so the narrowest console still reaches them.
+  const baseTabs = fundraisingOnly ? (["donations", "decisions", "channels"] as const) : handoutOnly ? (["dashboard", "decisions", "requests", "direct", "handover", "payments", "notifications", "channels", "ledger", "granted"] as const) : ALL_TABS;
   const grantOnly = !isSuperadmin && actions.length === 0 && hasGrants;
   // Central organization governance is independent of makerspace actions. An
   // event grant adds a workspace without replacing that existing global surface.
-  // Role-screen audit 0.12.0: the organizer list and organization analytics are served to
+  // Role-screen audit 1.0.0: the organizer list and organization analytics are served to
   // any active person (OrganizedEventListView is IsActiveStaff), so an organization member
   // with no space role reaches them too instead of a console with only Organizations.
   const organizationTabs = hasOrganizations ? ORGANIZATION_TABS : ["organizations"];
@@ -132,7 +142,9 @@ export function getStaffAccess(
     if (tabName === "transfers") return canEditInventory || isSuperadmin;
     if (tabName === "containers") return canManageQr;
     if (tabName === "qr") return canManageQr;
-    if (tabName === "scanner") return canManageQr;
+    // M4: resolving a label needs only view_inventory on the server; the panel keeps register, rebind and revoke behind manage_qr.
+    // The handover desk keeps its fixed counter layout (baseTabs above): its issue/return flow has its own scan step.
+    if (tabName === "scanner") return canManageQr || canViewInventory;
     if (tabName === "audit") return canReadAuditLog;
     // Decision 224(a): the accountability page is the people area's (MANAGE_MEMBERS; the Space
     // Manager holds it); view_audit alone no longer opens it.
@@ -161,10 +173,14 @@ export function getStaffAccess(
       || ["work_repairs", "run_maintenance", "set_service_state"].some(has);
     // #223(k): the Space Manager or any area reader (incidents/scope.py); the server narrows every row.
     if (tabName === "incidents") return canManageMakerspace || INCIDENT_READER_ACTIONS.some(has);
-    if (tabName === "machines") return canManageMachines;
+    // Decision 1119(a): manage_printing alone (the retired Print Manager's grant) is the printer type's managing
+    // action, so the server lists those printers (machines/access `can_see_machines`, tier 2) and the dashboard's
+    // print tiles link here. The service queue inside stays on manage_machines, which is what its endpoints check.
+    if (tabName === "machines") return canSeePrinting;
     // Decision 242(k): a layer exists for each of these (operations/schedule.available_layers); the server narrows rows.
+    // DEEP-UX-6: the `loans` layer (due-back dates) is served on return_request or view_inventory (operations/schedule_loans.py).
     if (tabName === "schedule") return canManageMakerspace || canManageBookings || canManageEvents || canManageMachines
-      || canEditInventory || ["work_repairs", "run_maintenance"].some(has);
+      || canEditInventory || canViewInventory || ["work_repairs", "run_maintenance", "return_request"].some(has);
     if (tabName === "events") return canManageEvents;
     // Organizer authority is per event and cross-venue; selected-space actions cannot
     // describe it. Superadmins are excluded because the organizer endpoint excludes them.
@@ -178,8 +194,8 @@ export function getStaffAccess(
     if (tabName === "organization-analytics") return !isSuperadmin && !singleTenantLocked;
     if (tabName === "organizations") return !singleTenantLocked;
     if (tabName === "bookings") return canManageBookings;
-    if (tabName === "members") return canManageMembers;
-    if (tabName === "cards") return canUseMemberCards;
+    if (tabName === "members") return canManageMembers || canViewMemberUnits;
+    if (tabName === "cards") return canOpenCardPages;
     // Decision 242(a): every charge owner gets their own-area queue (PaymentsPanel area mode);
     // finance staff keep the whole ledger. The handout desk stays narrow (217(b), decision 259): it opens
     // Payments for LOAN charges only (the deposit and late fees its issue/return actions own), or the
@@ -204,6 +220,7 @@ export function getStaffAccess(
     // the Fundraising role's and finance staff's (payments/donations/gates.py); never an area manager's.
     if (tabName === "donations") return canViewFinance || has("manage_donations") || canManageMakerspace;
     if (tabName === "requests") return canSeeHardware;
+    if (tabName === "decisions") return isSuperadmin || HUB_ACTIONS.some(has);
     return true;
   });
   return {
@@ -221,6 +238,8 @@ export function getStaffAccess(
     canManageQr,
     canManageMakerspace,
     canUseMemberCards,
+    canViewIdProgrammes,
+    canApproveCardDesigns,
     canManageMembers,
     canManageMemberUnits,
     canViewMemberUnits,

@@ -22,7 +22,7 @@ it("keeps the home reachable for a collecting-only handover actor", () => {
 });
 
 it("allows the active-loans destination in handover navigation under the server's queue action", () => {
-  expect(visibleRequestTabs(true, ["issue_request", "return_request"])).toEqual(["accepted", "active", "history"]);
+  expect(visibleRequestTabs(true, ["issue_request", "return_request"])).toEqual(["accepted", "active", "overdue", "history"]);  // the Overdue queue is a narrowing of Active loans under the same action
   expect(visibleRequestTabs(true, ["return_request"])).toEqual([]);
   expect(visibleRequestTabs(true, ["accept_request"])).not.toContain("pending");
 });

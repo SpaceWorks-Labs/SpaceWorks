@@ -112,7 +112,7 @@ export function ImportUploadResume({ job, driving }: { job: ImportJob; driving: 
   const { upload } = useImportArchiveUpload();
   const active = driving || upload.isPending;
   const received = job.upload_received_bytes.toLocaleString(formatLocale());
-  const total = job.upload_total_bytes?.toLocaleString(formatLocale()) ?? "unknown";
+  const total = job.upload_total_bytes?.toLocaleString(formatLocale()) ?? t`unknown`;
   return (
     <div className="mt-3 rounded-md border border-line bg-bg p-3">
       <p className="text-sm text-ink" aria-live="polite">

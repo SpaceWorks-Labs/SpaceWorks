@@ -5,6 +5,7 @@ import { staffRequest, staffRequestBlob } from "../../../lib/api";
 import { CommandSession } from "../../events/hackathonAdmission/transport";
 import type { LayerDocument, Stock } from "./layout";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { eventErrorText } from "../eventUi";
 
 export type InstalledSeed = { id: number; event_id: number; event_version: number; kind: string; document: LayerDocument; stock: Stock | null };
 type Seed = { seed_id: string; seed_version: number; document: LayerDocument };
@@ -34,6 +35,6 @@ export function SeedPicker({ eventId, version, kind, stock, onInstall }: {
       <button className="desk-button" type="button" disabled={version === undefined} onClick={() => install.mutate(seed)}>{t`Install design`}</button>
     </div>)}
     {url ? <><iframe className="h-80 w-full border border-line" src={url} title={t`Default design sample PDF`} /><button className="desk-button" type="button" onClick={() => setUrl(null)}>{t`Close sample`}</button></> : null}
-    {error ? <p role="alert" className="text-sm text-danger">{error.message}</p> : null}
+    {error ? <p role="alert" className="text-sm text-danger">{eventErrorText(error)}</p> : null}
   </fieldset>;
 }

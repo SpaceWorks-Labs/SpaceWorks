@@ -74,7 +74,7 @@ function ImportJobCard({ job: listedJob, pairing, drivingUpload, active, phase }
   });
   const job = detail.data ?? listedJob;
   const sourceReceipt = parseReceipt(sourceReceiptText);
-  const tenantName = targetName.trim() || job.source_makerspace_name || "imported tenant";
+  const tenantName = targetName.trim() || job.source_makerspace_name || t`imported tenant`;
   const verification = useQuery({
     queryKey: tenantMigrationKeys.verification(job.id),
     queryFn: () => getVerification(job.id),
@@ -194,7 +194,7 @@ function VerificationReportView({ report, loading, error }: { report?: Verificat
       {report ? <>
         <p className="mt-2 text-sm text-ink">{t`Target makerspace ${report.target_makerspace_id} · ${report.identities_linked} linked · ${report.identities_created} walk-ins · ${report.external_references_created} external references`}</p>
         <div className="mt-2 grid gap-2 @2xl:grid-cols-3">
-          {(["imported", "resolved", "dropped"] as const).map((key) => <div className="rounded border border-line bg-bg p-2" key={key}><p className="eyebrow">{key}</p><pre className="mt-1 overflow-auto text-xs text-muted">{JSON.stringify(report[key], null, 2)}</pre></div>)}
+          {(["imported", "resolved", "dropped"] as const).map((key) => <div className="rounded border border-line bg-bg p-2" key={key}><p className="eyebrow">{{ imported: t`imported`, resolved: t`resolved`, dropped: t`dropped` }[key]}</p><pre className="mt-1 overflow-auto text-xs text-muted">{JSON.stringify(report[key], null, 2)}</pre></div>)}
         </div>
       </> : null}
     </section>

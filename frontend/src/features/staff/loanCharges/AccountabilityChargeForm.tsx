@@ -12,8 +12,9 @@ import { BoxArt } from "../../../components/BoxSpinner";
 const AMOUNT = /^\d+(\.\d{1,3})?$/;
 
 export function rowTitle(row: Pick<LoanAccountabilityRow, "issue_type" | "quantity" | "item_label">) {
-  const what = row.issue_type === "missing" ? "lost" : "damaged";
-  return `${row.item_label || "Item"} · ${row.quantity} ${what}`;
+  const label = row.item_label || t`Item`;
+  const { quantity } = row;
+  return row.issue_type === "missing" ? t`${label} · ${quantity} lost` : t`${label} · ${quantity} damaged`;
 }
 
 /**
@@ -38,13 +39,14 @@ export function AccountabilityChargeForm({ makerspaceId, requestId, currency, ro
   });
   const save = () => {
     const value = amount.trim();
-    const found = noCharge ? null : !AMOUNT.test(value) ? "Enter an amount like 12.50, or choose No charge."
-      : Number(value) <= 0 ? "Choose No charge instead of a zero amount." : null;
+    const found = noCharge ? null : !AMOUNT.test(value) ? t`Enter an amount like 12.50, or choose No charge.`
+      : Number(value) <= 0 ? t`Choose No charge instead of a zero amount.` : null;
     setProblem(found);
     if (!found) mutation.mutate();
   };
   const error = problem ?? (mutation.error ? chargeErrorMessage(mutation.error) : null);
-  const saveLabel = noCharge ? "Save: no charge" : `Save charge of ${formatMoney(amount.trim() || "0", currency)}`;
+  const shown = formatMoney(amount.trim() || "0", currency);
+  const saveLabel = noCharge ? t`Save: no charge` : t`Save charge of ${shown}`;
 
   return <form aria-label={rowTitle(row)} className="grid gap-3 rounded-xl border border-line p-4"
     onSubmit={event => { event.preventDefault(); save(); }}>

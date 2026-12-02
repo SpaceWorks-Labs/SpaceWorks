@@ -1,3 +1,4 @@
+import { ItemEligibility } from "./eligibility/ItemEligibility";
 import { t } from "@lingui/core/macro";
 import { BookableSpaceForm, valuesForSpace } from "./BookableSpaceForm";
 import { BookingCloneControl } from "./BookingCloneControl";
@@ -33,6 +34,7 @@ export function BookingSpaceSettings({ makerspaceId, space, access, update }: {
       : access.edit ? <BookingDetailsEditor key={space.updated_at} space={space} pending={update.isPending} onSubmit={payload => update.mutate(payload)} />
       : <p className="whitespace-pre-wrap text-sm text-muted">{space.description || t`Use your assigned resource permissions.`}</p>}
     {!space.is_active ? <p className="text-sm text-muted">{t`This space is inactive and read-only.`}</p> : null}
+    {access.manager ? <ItemEligibility makerspaceId={makerspaceId} area="booking" itemKey={`room:${space.id}`} /> : null}
     {access.manager || access.edit ? <BookingSpaceImage makerspaceId={makerspaceId} space={space} /> : null}
     {access.manager ? <PriceOverrideCard makerspaceId={makerspaceId} targetType="bookable_space" targetId={space.id} /> : null}
     {access.manager && space.clone_enabled ? <BookingCloneControl space={space} /> : null}

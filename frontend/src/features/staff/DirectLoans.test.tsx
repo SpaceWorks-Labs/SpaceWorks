@@ -31,3 +31,11 @@ it("opens the issue form as a task from the on-loan list", () => {
   fireEvent.click(screen.getByRole("button", { name: "Close task" }));
   expect(screen.queryByRole("dialog")).toBeNull();
 });
+it("opens one handout from a ?loan= link and clears it back to the desk (UX-PRO-FIX-2)", () => {
+  mount("/admin/direct?loan=42");
+  expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ key: ["direct-loans", 1, "one", "42"], path: "/admin/makerspace/1/direct-loans?id=42" }));
+  expect(screen.getByText("This handout isn't in this space, or you can no longer see it.")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Returned" })).toHaveAttribute("href", "?handout=returned");
+  fireEvent.click(screen.getByRole("button", { name: "Show every handout" }));
+  expect(list).toHaveBeenLastCalledWith(expect.objectContaining({ path: "/admin/makerspace/1/direct-loans?status=checked_out" }));
+});

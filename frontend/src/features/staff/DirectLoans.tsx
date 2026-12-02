@@ -1,4 +1,3 @@
-import { QueryErrors } from "../../components/ui/QueryErrors";
 import { t } from "@lingui/core/macro";
 import { KitChecklistCapture, useKitChecklist } from "../inventory/KitChecklist";
 import { featureEnabled } from "../../lib/features";
@@ -17,25 +16,28 @@ import { DirectLoanList, type DirectLoan } from "./DirectLoanList";
 import { invalidateInventoryViews } from "./queryInvalidation";
 import { DirectLoanReturnModal } from "./DirectLoanReturnModal";
 import { DamageChargeDialog } from "./loanCharges/DamageChargeStep";
-import { type Makerspace, useStaffGet } from "./StaffPanels";
+import { type Makerspace } from "./StaffPanels";
 import { MemberClaimCodes } from "./MemberClaimCodes";
 import { DirectLoanCompactWork } from "./DirectLoanCompactWork";
 import { useDirectLoanReturn } from "./useDirectLoanReturn";
 import { useDirectLoanContainer } from "./useDirectLoanContainer";
 import {
   labelForTarget,
-  type DirectLoanMemberResponse,
   type LineDraft,
   type ProductOption,
   type QrResolveResponse,
   type ScannedPayload,
 } from "./DirectLoansTypes";
+import { lendingRefusalText } from "./lendingRefusals";
+import { eligibilityMessage } from "../../lib/eligibilityCopy";
 import { isRetryable } from "../../lib/api/errors";
 
 export function DirectLoans({ makerspace }: { makerspace: Makerspace }) {
   const queryClient = useQueryClient();
   const [guided, setGuided] = useState(false);
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  // DEEP-UX-3 A14 (UX-PRO-FIX-2): `?loan=<id>` is a stable link to one handout, whatever tab it is on.
+  const loanId = /^\d+$/.test(params.get("loan") ?? "") ? params.get("loan") : null;
   const rawTab = params.get("handout");
   const tab = rawTab === "returned" || rawTab === "claim-codes" ? rawTab : "on-loan";
   const status = tab === "returned" ? "returned" : "checked_out";
@@ -70,27 +72,13 @@ export function DirectLoans({ makerspace }: { makerspace: Makerspace }) {
     setIssueUploadKey((key) => key + 1);
   }, [makerspace.id, resetContainer]);
   const returnFlow = useDirectLoanReturn(makerspace);
-  const products = useStaffGet<{ results: ProductOption[] }>(
-    ["inventory-all", makerspace.id],
-    `/admin/makerspace/${makerspace.id}/inventory?page_size=1000`,
-  );
-  // The endpoint is a DRF ListAPIView, so it answers with the paginated envelope, not a
-  // bare array — the same unwrap `useDirectLoanContainer` does. Typing it as an
-  // array made `.map` a runtime TypeError that took the whole panel down with it.
-  const members = useStaffGet<DirectLoanMemberResponse>(
-    ["direct-loan-members", makerspace.id],
-    `/admin/makerspace/${makerspace.id}/direct-loan-members?page_size=1000`,
-  );
-  const memberOptions = Array.isArray(members.data)
-    ? members.data
-    : members.data?.results ?? [];
-  const activeProducts = (products.data?.results ?? []).filter((product) => !product.is_archived);
-  const productById = new Map(activeProducts.map((product) => [product.id, product]));
+  // Each item line finds its product by server search (UX-PRO R1); the picked rows are kept here.
+  const [productById, setProductById] = useState(() => new Map<number, ProductOption>());
   const loans = usePaginatedQuery<DirectLoan>({
     // Unfiltered lists keep the original key so every existing invalidation still reaches them.
-    key: ["direct-loans", makerspace.id, status, ...(loanFilters ? [loanFilters] : [])],
-    path: `/admin/makerspace/${makerspace.id}/direct-loans?status=${status}${loanFilters}`,
-    resetKey: `${makerspace.id}:${status}${loanFilters}`,
+    key: loanId ? ["direct-loans", makerspace.id, "one", loanId] : ["direct-loans", makerspace.id, status, ...(loanFilters ? [loanFilters] : [])],
+    path: loanId ? `/admin/makerspace/${makerspace.id}/direct-loans?id=${loanId}` : `/admin/makerspace/${makerspace.id}/direct-loans?status=${status}${loanFilters}`,
+    resetKey: loanId ? `${makerspace.id}:one:${loanId}` : `${makerspace.id}:${status}${loanFilters}`,
     enabled: tab !== "claim-codes",
   });
   const pastedQrPayloads = qrPayloads.split("\n").map((value) => value.trim()).filter(Boolean);
@@ -149,6 +137,10 @@ export function DirectLoans({ makerspace }: { makerspace: Makerspace }) {
   const updateLine = (key: number, patch: Partial<LineDraft>) => {
     setLineRows((rows) => rows.map((line) => (line.key === key ? { ...line, ...patch } : line)));
   };
+  const pickProduct = (key: number, product: ProductOption | null) => {
+    if (product) setProductById((known) => new Map(known).set(product.id, product));
+    updateLine(key, { productId: product ? String(product.id) : "" });
+  };
   const removeLine = (key: number) => {
     setLineRows((rows) => rows.filter((line) => line.key !== key));
   };
@@ -176,32 +168,32 @@ export function DirectLoans({ makerspace }: { makerspace: Makerspace }) {
   };
 
   const compactWork = <DirectLoanCompactWork
-    borrower={{ makerspaceId: makerspace.id, borrowerId, onBorrowerIdChange: setBorrowerId, memberOptions, membersLoading: members.isLoading, membersError: members.error?.message }}
+    borrower={{ makerspaceId: makerspace.id, borrowerId, onBorrowerIdChange: setBorrowerId }}
     container={container.field}
-    items={{ lineRows, activeProducts, productById, productsLoading: products.isLoading, onAdd: addLine, onUpdate: updateLine, onRemove: removeLine }}
+    items={{ lineRows, makerspaceId: makerspace.id, productById, onAdd: addLine, onUpdate: updateLine, onPick: pickProduct, onRemove: removeLine }}
     qr={{ scanned, qrPayloads, onOpenScanner: () => setShowScanner(true), onRemoveScanned: removeScanned, onQrPayloadsChange: setQrPayloads }}
     evidence={{ uploadKey: issueUploadKey, makerspaceId: makerspace.id, disabled: issue.isPending, onUploaded: setIssueEvidenceId, remark: issueRemark, onRemarkChange: setIssueRemark }}>
         <KitChecklistCapture checklist={kits} />
         {issueEvidenceId === null ? <p className="mt-3 text-sm text-muted">{t`Upload an issue photo before issuing.`}</p> : null}
         {!hasIssueContent ? <p className="mt-3 text-sm text-muted">{t`Add at least one item, QR payload, or container before issuing.`}</p> : null}
-        {issue.error ? <p className="mt-3 text-sm text-danger">{issue.error.message}</p> : null}
-        {products.error ? <p className="mt-3 text-sm text-danger">{products.error.message}</p> : null}
-        {container.error ? <p className="mt-3 text-sm text-danger">{container.error.message}</p> : null}
+        {issue.error ? <p role="alert" className="mt-3 text-sm text-danger">{eligibilityMessage(issue.error) ?? lendingRefusalText(issue.error)}</p> : null}
         {showScanner ? <QrScanner onScan={handleScan} onClose={() => setShowScanner(false)} /> : null}
         {container.scanning ? <QrScanner onScan={payload => void container.scan(payload)} onClose={container.closeScanner} /> : null}
   </DirectLoanCompactWork>;
   const shown = loans.results;
-  const tabHref = (key: string) => { const next = new URLSearchParams(params); next.set("handout", key); return `?${next}`; };
-  return <><QueryErrors queries={[products, members, container]} />{<ListLayout standalone={false}
+  const tabHref = (key: string) => { const next = new URLSearchParams(params); next.set("handout", key); next.delete("loan"); return `?${next}`; };
+  const clearLoan = () => setParams(current => { current.delete("loan"); return current; });
+  return <>{<ListLayout standalone={false}
     header={{ title: t`Direct handout`, subtitle: t`Lend tools straight from the shelf, without a request.`, primary: { label: t`New handout`, icon: "Plus", onClick: () => setGuided(true) } }}
     state={tab === "claim-codes" ? { status: "ready" } : { status: loans.isLoading || loans.isPlaceholderData ? "loading" : loans.isError ? "error" : "ready", error: isRetryable(loans.error) ? (t`Couldn't load direct handouts. Try again.`) : (loans.error instanceof Error ? loans.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(loans.error) ? () => void loans.refetch() : undefined }}
     tabs={[{ key: "on-loan", label: t`On loan`, count: tab === "on-loan" ? loans.count : undefined, href: tabHref("on-loan") }, { key: "returned", label: t`Returned`, count: tab === "returned" ? loans.count : undefined, href: tabHref("returned") }, { key: "claim-codes", label: t`Claim codes`, href: tabHref("claim-codes") }]} activeTab={tab}
-    isEmpty={tab !== "claim-codes" && !shown.length} filtered={Boolean(term || overdue)}
-    filters={tab === "claim-codes" ? undefined : { search: { label: t`Search borrowers`, value: search, onChange: setSearch },
+    isEmpty={tab !== "claim-codes" && !shown.length} filtered={Boolean(term || overdue || loanId)}
+    filters={tab === "claim-codes" ? undefined : loanId ? { chips: [{ key: "loan", label: t`Handout #${loanId}`, onRemove: clearLoan }], onClear: clearLoan } : { search: { label: t`Search borrowers`, value: search, onChange: setSearch },
       views: tab === "on-loan" ? <button type="button" className={overdueOnly ? "desk-button-primary" : "desk-button"} aria-pressed={overdueOnly} onClick={() => setOverdueOnly(value => !value)}>{t`Overdue only`}</button> : undefined }}
-    filteredEmpty={{ message: t`No handouts match these filters.`, action: { label: t`Clear filters`, onClick: () => { setSearch(""); setOverdueOnly(false); } } }}
+    filteredEmpty={loanId ? { message: t`This handout isn't in this space, or you can no longer see it.`, action: { label: t`Show every handout`, onClick: clearLoan } }
+      : { message: t`No handouts match these filters.`, action: { label: t`Clear filters`, onClick: () => { setSearch(""); setOverdueOnly(false); } } }}
     empty={{ message: tab === "returned" ? t`No direct handouts returned yet.` : t`No tools are out on direct handout. Start one with New handout above.`, action: tab === "returned" ? undefined : { label: t`New handout`, onClick: () => setGuided(true) } }}
-    body={{ kind: "rows", rows: tab === "claim-codes" ? <MemberClaimCodes makerspaceId={makerspace.id} members={memberOptions} /> : <DirectLoanList loans={shown} onReturn={returnFlow.openReturnModal} makerspaceId={makerspace.id} modules={makerspace.enabled_modules} unavailable={makerspace.unavailable_apps} /> }}
+    body={{ kind: "rows", rows: tab === "claim-codes" ? <MemberClaimCodes makerspaceId={makerspace.id} /> : <DirectLoanList loans={shown} onReturn={returnFlow.openReturnModal} makerspaceId={makerspace.id} modules={makerspace.enabled_modules} unavailable={makerspace.unavailable_apps} /> }}
     pagination={tab === "claim-codes" ? undefined : { page: loans.page, pageSize: loans.pageSize, count: loans.count, onChange: loans.setPage }}
     detail={<>
       {guided ? <DirectHandoverWizard key={makerspace.id} makerspace={makerspace} onClose={() => setGuided(false)} compactWork={compactWork} compactAction={{ label: t`Issue direct handout`, disabled: !canIssue, pending: issue.isPending, onClick: () => issue.mutate() }} /> : null}

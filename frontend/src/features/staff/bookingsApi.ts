@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { ApiPath } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
+import { StructuredApiError } from "../../lib/api/errors";
 import type { CustomAnswerSnapshot, CustomFormSchema } from "../forms/customFormTypes";
 import type { PaymentSummary } from "./PaymentReconcileActions";
 import type { BookingDeparture } from "../bookings/DepartureForm";
@@ -220,5 +221,7 @@ export function useBookingAction(makerspaceId: number, spaceId?: number) {
       { method: "POST", body: JSON.stringify((action === "reject" || action === "cancel") && reason ? { reason } : {}) },
     ),
     onSuccess: async () => { await invalidate(); await queryClient.invalidateQueries({ queryKey: ["booking-queue"] }); },
+    // UI-EDIT-A: a 409 means the booking changed state elsewhere; refresh so the drawer offers what is possible now.
+    onError: async (error) => { if (error instanceof StructuredApiError && error.status === 409) { await invalidate(); await queryClient.invalidateQueries({ queryKey: ["booking-queue"] }); } },
   });
 }

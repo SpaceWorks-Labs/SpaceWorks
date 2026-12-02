@@ -1,4 +1,4 @@
-import { formatLocale } from "../../lib/format";
+import { formatDateTime } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import { eventPermissionLabel } from "./eventStaffPermissions";
 import { useState } from "react";
@@ -88,7 +88,7 @@ export function EventStaffAccess({ target }: { target: StaffGrantTarget }) {
         const state = row.revoked_at ? "Revoked" : row.redeemed_at ? "Redeemed" : new Date(row.expires_at).getTime() <= Date.now() ? "Expired" : "Pending";
         return <article key={row.id} className={`${rowCard} sm:flex sm:flex-wrap sm:items-center sm:justify-between`}>
           <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="title-section">{t`Invitation #${row.id}`}</p><StatusBadge status={state.toLowerCase()} label={({ Pending: t`Pending`, Redeemed: t`Redeemed`, Revoked: t`Revoked`, Expired: t`Expired` } as Record<string, string>)[state] ?? state} /></div>
-            <p className="mt-1 text-sm text-muted">{t`Expires ${new Date(row.expires_at).toLocaleString(formatLocale())}`}</p>
+            <p className="mt-1 text-sm text-muted">{t`Expires ${formatDateTime(row.expires_at)}`}</p>
             {inviteLimitText(row, tracks) ? <p className="text-sm text-muted">{inviteLimitText(row, tracks)}</p> : null}</div>
           {state === "Pending" ? <button className="desk-button-danger-outline justify-self-start" type="button" disabled={pending} onClick={() => revokeInvite.mutate(row.id)}>{t`Revoke invitation #${row.id}`}</button> : null}
         </article>;

@@ -56,5 +56,6 @@ export const RepairsPanel = lazy(() => import("./repairs/RepairsPanel").then((m)
 export const IncidentRegister = lazy(() => import("../incidents/IncidentRegister").then((m) => ({ default: m.IncidentRegister })));
 export const ConsumablesPanel = lazy(() => import("./panels/ConsumablesPanel").then((m) => ({ default: m.ConsumablesPanel })));
 export const ShopPanel = lazy(() => import("./shop/ShopPanel").then((m) => ({ default: m.ShopPanel })));
+export const RequestsHub = lazy(() => import("../requestsHub/RequestsHub").then((m) => ({ default: m.RequestsHub })));
 export const DonationsArea = lazy(() => import("./sponsors/DonationsArea").then((m) => ({ default: m.DonationsArea })));
 

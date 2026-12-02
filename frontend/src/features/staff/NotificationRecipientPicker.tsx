@@ -69,7 +69,7 @@ export function NotificationRecipientPicker({
       </p>
 
       {data.isLoading ? <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" /> : null}
-      {!data.isLoading && features.length === 0 ? (
+      {data.isSuccess && features.length === 0 ? (
         <p className="mt-3 text-sm text-muted">
           {t`None of the modules with selectable recipients are installed.`}</p>
       ) : null}

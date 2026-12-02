@@ -17,6 +17,7 @@ export function EventDeleteDraft({ event, makerspaceId, onDeleted }: { event: St
   const invalidate = useEventInvalidation(makerspaceId);
   const remove = useMutation({
     mutationFn: () => staffRequest<void>(staffPath(EVENT_DETAIL_PATH, { id: event.id }), { method: "DELETE" }),
+    // A refusal (409: sign-ups, orders or charges arrived) reloads the event so the screen shows why it now stays.
     onSuccess: async () => { setOpen(false); toast(t`Draft “${event.title}” deleted.`); await invalidate(); onDeleted(); },
   });
   if (event.status !== "draft") return null;
@@ -31,6 +32,6 @@ export function EventDeleteDraft({ event, makerspaceId, onDeleted }: { event: St
     <button type="button" className="desk-button-danger-outline justify-self-start" disabled={signedUp > 0 || remove.isPending} onClick={() => { remove.reset(); setOpen(true); }}>{t`Delete draft…`}</button>
     <ConfirmDialog open={open} tone="danger" title={t`Delete “${event.title}”?`} pending={remove.isPending}
       message={t`The draft, its settings and its cover are removed. This cannot be undone.`} confirmLabel={t`Delete draft`} cancelLabel={t`Keep draft`}
-      onCancel={() => setOpen(false)} onConfirm={() => remove.mutate(undefined, { onError: () => setOpen(false) })} />
+      onCancel={() => setOpen(false)} onConfirm={() => remove.mutate(undefined, { onError: () => { setOpen(false); void invalidate(); } })} />
   </section>;
 }

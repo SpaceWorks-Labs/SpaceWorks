@@ -21,7 +21,7 @@ export function RevokeWaiverDialog({ makerspaceId, requestId, waiver, onClose }:
   });
   const close = () => { if (!mutation.isPending) onClose(); };
   const submit = () => {
-    const found = reason.trim() ? null : "Give a reason. It is kept with the revocation for the audit trail.";
+    const found = reason.trim() ? null : t`Give a reason. It is kept with the revocation for the audit trail.`;
     setProblem(found);
     if (!found) mutation.mutate();
   };

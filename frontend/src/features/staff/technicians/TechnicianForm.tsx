@@ -1,9 +1,11 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { Modal } from "../../../components/ui";
+import { ConfirmDialog, Modal } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
+import { placeFieldErrors } from "../../../lib/api/errors";
+import { wireFieldErrors } from "../fieldErrorWiring";
 import { useSubjectOptions } from "../repairs/subjectsApi";
 import {
   CHANNEL_LABELS, useArchiveTechnician, useOptInLink, useSaveTechnician, useWithdrawConsent,
@@ -35,8 +37,12 @@ export function TechnicianForm({ makerspaceId, technician, canSetCoverage, onClo
   const has = (row: CoverageRow) => coverage.some(item => item.kind === row.kind && (item.id ?? null) === (row.id ?? null));
   const flip = (row: CoverageRow) => setCoverage(current => has(row)
     ? current.filter(item => !(item.kind === row.kind && (item.id ?? null) === (row.id ?? null))) : [...current, row]);
+  // UX-B: a 400 sits on the field it names; anything else (channels, coverage, a refusal) stays in the alert.
+  const placed = placeFieldErrors(save.error, ["name", "email", "phone", "telegram_handle", "notes", "person_id"]);
+  const wire = wireFieldErrors(placed.on, useId());
   const field = (name: keyof typeof form, label: string, type = "text") => <label className="eyebrow grid gap-1">{label}
-    <input className="desk-input" type={type} value={form[name]} onChange={event => setForm(current => ({ ...current, [name]: event.target.value }))} /></label>;
+    <input className="desk-input" type={type} value={form[name]} onChange={event => setForm(current => ({ ...current, [name]: event.target.value }))}
+      {...wire(name).control} />{wire(name).message}</label>;
   const ready = kind === "in_house" && !technician ? !!person : !!form.name.trim();
   return <Modal open title={technician ? technician.name : t`Add technician`} onClose={onClose}>
     <form className="grid gap-3" onSubmit={event => {
@@ -52,11 +58,11 @@ export function TechnicianForm({ makerspaceId, technician, canSetCoverage, onClo
           {value === "external" ? t`Outside contractor (no account)` : t`Someone on staff`}</label>)}
       </fieldset> : null}
       {!technician && kind === "in_house" ? <label className="eyebrow grid gap-1">{t`Person`}<select className="desk-input" value={person}
-        onChange={event => setPerson(event.target.value)}><option value="">{t`Choose`}</option>
+        onChange={event => setPerson(event.target.value)} {...wire("person_id").control}><option value="">{t`Choose`}</option>
         {(candidates.data ?? []).map(row => <option key={row.person_id} value={row.person_id}>{row.name}{row.is_technician ? " (Technician)" : ""}</option>)}
-      </select></label> : field("name", "Name")}
-      <div className="grid gap-3 sm:grid-cols-2">{field("email", "Email", "email")}{field("phone", "Phone (for WhatsApp or SMS)", "tel")}</div>
-      {field("telegram_handle", "Telegram handle (optional)")}
+      </select>{wire("person_id").message}</label> : field("name", t`Name`)}
+      <div className="grid gap-3 sm:grid-cols-2">{field("email", t`Email`, "email")}{field("phone", t`Phone (for WhatsApp or SMS)`, "tel")}</div>
+      {field("telegram_handle", t`Telegram handle (optional)`)}
       <fieldset className="flex flex-wrap gap-4 text-sm"><legend className="eyebrow mb-1">{t`Send repairs by`}</legend>
         {CHANNELS.map(channel => <label key={channel} className="flex min-h-11 items-center gap-2">
           <input type="checkbox" checked={channel === "email" || channels.includes(channel)} disabled={channel === "email"}
@@ -72,9 +78,9 @@ export function TechnicianForm({ makerspaceId, technician, canSetCoverage, onClo
           checked={has({ kind: "room", id: row.id })} onChange={() => flip({ kind: "room", id: row.id })} />{row.label}</label>)}
       </fieldset> : <p className="text-sm text-muted">{t`Only the Space Manager sets what an in-house technician covers.`}</p>}
       <label className="eyebrow grid gap-1">{t`Notes`}<textarea className="desk-input min-h-20" value={form.notes}
-        onChange={event => setForm(current => ({ ...current, notes: event.target.value }))} /></label>
+        onChange={event => setForm(current => ({ ...current, notes: event.target.value }))} {...wire("notes").control} />{wire("notes").message}</label>
       {technician ? <TechnicianExtras technician={technician} onArchived={onClose} /> : null}
-      {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
+      {placed.general ? <p role="alert" className="text-sm text-danger">{placed.general}</p> : null}
       <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
         <button type="button" className="desk-button-ghost" onClick={onClose}>{t`Cancel`}</button>
         <button type="submit" className="desk-button-primary" disabled={!ready || save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save`}</button>
@@ -88,18 +94,23 @@ function TechnicianExtras({ technician, onArchived }: { technician: Technician; 
   const withdraw = useWithdrawConsent();
   const archive = useArchiveTechnician();
   const [sent, setSent] = useState<OptInLink | null>(null);
+  // UX-B: archiving and withdrawing chat consent are confirmed and guarded against a double click.
+  const [confirmArchive, setConfirmArchive] = useState(false);
   return <div className="grid gap-2 rounded-xl border border-line p-3 text-sm">
     <div className="flex flex-wrap gap-2">
       <button type="button" className="desk-button-ghost" disabled={link.isPending}
         onClick={() => link.mutate(technician.id, { onSuccess: setSent })}>{t`Send chat opt-in link`}</button>
       {(["telegram", "whatsapp", "sms"] as const).filter(channel => technician.consent[channel]).map(channel =>
-        <button key={channel} type="button" className="desk-button-ghost" onClick={() => withdraw.mutate({ id: technician.id, channel })}>
+        <button key={channel} type="button" className="desk-button-ghost" disabled={withdraw.isPending} onClick={() => withdraw.mutate({ id: technician.id, channel })}>
           {t`Stop ${CHANNEL_LABELS()[channel]}`}</button>)}
-      {!technician.is_archived ? <button type="button" className="desk-button-danger"
-        onClick={() => archive.mutate(technician.id, { onSuccess: onArchived })}>{t`Archive`}</button> : null}
+      {!technician.is_archived ? <button type="button" className="desk-button-danger" disabled={archive.isPending}
+        onClick={() => setConfirmArchive(true)}>{t`Archive`}</button> : null}
+      <ConfirmDialog open={confirmArchive} tone="danger" title={t`Archive ${technician.name}?`} confirmLabel={t`Archive`} pending={archive.isPending} error={archive.error}
+        message={t`They can no longer be assigned repairs or maintenance. Their past work stays on the record.`}
+        onCancel={() => setConfirmArchive(false)} onConfirm={() => archive.mutate(technician.id, { onSuccess: () => { setConfirmArchive(false); onArchived(); } })} />
     </div>
     {sent ? <p className="break-words">{sent.emailed ? t`Emailed. ` : ""}{t`Link: `}<span className="code-text">{sent.url}</span>.
-      For Telegram they send <span className="code-text">{sent.telegram_start}</span> {t` to your space's bot.`}</p> : null}
+      {t`For Telegram they send`} <span className="code-text">{sent.telegram_start}</span> {t`to your space's bot.`}</p> : null}
     {link.error || withdraw.error || archive.error ? <p role="alert" className="text-danger">
       {(link.error ?? withdraw.error ?? archive.error)?.message}</p> : null}
   </div>;

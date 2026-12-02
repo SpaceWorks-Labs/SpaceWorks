@@ -2,10 +2,11 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Card } from "../../components/ui";
+import { Card, Field, FormErrorSummary } from "../../components/ui";
 import { staffRequest, StructuredApiError } from "../../lib/api";
+import { fieldErrors } from "../../lib/api/errors";
 import { admissionStateLabel } from "../members/membershipLabels";
-import { CustomFormFields } from "../forms/CustomFormFields";
+import { ApplicationFormFields } from "../members/ApplicationFormFields";
 import { customAnswerErrors, validateCustomAnswers, type CustomAnswers } from "../forms/customFormTypes";
 import type { AdmissionRequest, PublicAdmission } from "../members/membershipAdmissionApi";
 import { useStaffChargesOn } from "./useStaffChargesOn";
@@ -57,8 +58,8 @@ export function WalkInMemberForm({
         }),
       }),
     onSuccess: (member) => {
-      // The dropdown reads this query, so it has to be refetched before the new member
-      // can be selected — selecting an id the options don't contain leaves the select blank.
+      // The borrower picker reads this query, so it has to be refetched before the new member
+      // can be selected — selecting an id the options don't contain leaves the picker empty.
       const refresh = queryClient.invalidateQueries({ queryKey: ["direct-loan-members", makerspaceId] });
       // Decision 223 (i): the space may register walk-ins on a guest pass instead of a membership.
       if ("guest_pass_id" in member) setGuestPass(member);
@@ -78,6 +79,8 @@ export function WalkInMemberForm({
     },
   });
 
+  // UX-PRO S1: a refused submit shows each message under its own field, with a focused summary.
+  const errors = fieldErrors(create.error);
   if (!open) {
     return (
       <>
@@ -110,41 +113,24 @@ export function WalkInMemberForm({
       {admission.data?.default_plan ? <p className="mt-2 text-sm text-ink">{t`Default plan: ${admission.data.default_plan.name}${chargesOn ? ` · ${formatPrice(admission.data.default_plan.amount, admission.data.default_plan.currency)}` : ""}`}</p> : null}
       {chargesOn && admission.data && Number(admission.data.joining_fee) > 0 ? <p className="mt-2 text-sm text-ink">{t`Joining fee: ${formatMoney(admission.data.joining_fee, admission.data.joining_fee_currency ?? "")}`}</p> : null}
       {chargesOn && admission.data?.payment_timing === "before_activation" ? <p className="mt-2 text-sm text-muted">{t`Any admission charge must be settled before membership activates.`}</p> : null}
-      <label className="mt-3 block text-sm font-medium text-ink" htmlFor="walk-in-name">
-        {t`Name`}</label>
-      <input
-        id="walk-in-name"
-        className="desk-input mt-1 w-full"
-        value={displayName}
-        onChange={(event) => setDisplayName(event.target.value)}
-      />
+      <div className="mt-3"><FormErrorSummary error={create.error} fields={{ display_name: { id: "walk-in-name", label: t`Name` },
+        email: { id: "walk-in-email", label: t`Email` }, phone: { id: "walk-in-phone", label: t`Phone` } }} /></div>
+      <Field className="mt-3" label={t`Name`} error={errors.display_name}>
+        <input id="walk-in-name" className="desk-input w-full" autoComplete="off" value={displayName}
+          onChange={(event) => setDisplayName(event.target.value)} />
+      </Field>
       <div className="mt-2 grid gap-2 md:grid-cols-2">
-        <div>
-          <label className="block text-sm font-medium text-ink" htmlFor="walk-in-email">
-            {t`Email `}<span className="font-normal text-muted">(optional)</span>
-          </label>
-          <input
-            id="walk-in-email"
-            className="desk-input mt-1 w-full"
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-ink" htmlFor="walk-in-phone">
-            {t`Phone `}<span className="font-normal text-muted">(optional)</span>
-          </label>
-          <input
-            id="walk-in-phone"
-            className="desk-input mt-1 w-full"
-            value={phone}
-            onChange={(event) => setPhone(event.target.value)}
-          />
-        </div>
+        <Field label={t`Email`} optional error={errors.email}>
+          <input id="walk-in-email" className="desk-input w-full" type="email" autoComplete="off" value={email}
+            onChange={(event) => setEmail(event.target.value)} />
+        </Field>
+        <Field label={t`Phone`} optional error={errors.phone}>
+          <input id="walk-in-phone" className="desk-input w-full" type="tel" inputMode="tel" autoComplete="off" value={phone}
+            onChange={(event) => setPhone(event.target.value)} />
+        </Field>
       </div>
-      <div className="mt-3"><CustomFormFields schema={admission.data?.application_schema ?? null} answers={answers} onChange={setAnswers} errors={{ ...answerErrors, ...customAnswerErrors(create.error instanceof StructuredApiError ? create.error.body.application_answers : null) }} disabled={create.isPending} /></div>
-      {create.error ? (
+      <div className="mt-3"><ApplicationFormFields makerspaceId={makerspaceId} mode="desk" scope={{ planId: admission.data?.default_plan?.id }} schema={admission.data?.application_schema ?? null} answers={answers} onChange={setAnswers} errors={{ ...answerErrors, ...customAnswerErrors(create.error instanceof StructuredApiError ? create.error.body.application_answers : null) }} disabled={create.isPending} /></div>
+      {create.error && !Object.keys(errors).length ? (
         <p className="mt-2 text-sm text-danger" role="alert">
           {create.error instanceof Error ? create.error.message : t`Unable to add the walk-in.`}
         </p>

@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 
 import { StatusPill } from "../../components/ui";
-import { formatLocale } from "../../lib/format";
+import { formatDateTime } from "../../lib/format";
 
 /** Decision 216: a room outage, machine repair or closure meeting a linked reservation. Never applied. */
 export type VenueConflict = {
@@ -28,7 +28,7 @@ function copy(code: VenueConflict["code"], machine: boolean) {
 
 function span(row: VenueConflict) {
   if (!row.starts_at || !row.ends_at) return "";
-  const format = (value: string) => new Date(value).toLocaleString(formatLocale());
+  const format = (value: string) => formatDateTime(value);
   return `${format(row.starts_at)} – ${format(row.ends_at)}`;
 }
 

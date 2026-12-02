@@ -70,22 +70,22 @@ describe("domain settings dialogs", () => {
 
 describe("personal notification channel entry points", () => {
   const space = { id: 7, name: "Forge", enabled_modules: ["notifications"], enabled_features: [] } as unknown as Makerspace;
-  it("gives staff a My channels dialog in the inbox", () => {
+  it("gives staff a My notification channels dialog in the inbox", () => {
     wrap(<NotificationInbox makerspace={space} />);
-    fireEvent.click(screen.getByRole("button", { name: "My channels" }));
+    fireEvent.click(screen.getByRole("button", { name: "My notification channels" }));
     expect(screen.getByRole("dialog", { name: "My notification channels" })).toBeVisible();
     expect(screen.getByText("my settings staff")).toBeVisible();
   });
 
-  it("keeps the announcement primary and moves My channels to the overflow", () => {
+  it("keeps the announcement primary and moves My notification channels to the overflow", () => {
     wrap(<NotificationInbox makerspace={{ ...space, enabled_features: ["membership.broadcasts"] }} canManageMembers />);
     expect(screen.getByRole("button", { name: "Send announcement" })).toBeInTheDocument();
-    expect(screen.getByText("overflow: My channels")).toBeInTheDocument();
+    expect(screen.getByText("overflow: My notification channels")).toBeInTheDocument();
   });
 
   it("keeps personal channels available without the inbox module", () => {
     wrap(<NotificationInbox makerspace={{ ...space, enabled_modules: [] }} />);
-    fireEvent.click(screen.getByRole("button", { name: "My channels" }));
+    fireEvent.click(screen.getByRole("button", { name: "My notification channels" }));
     expect(screen.getByRole("dialog", { name: "My notification channels" })).toBeVisible();
     expect(screen.getByText("my settings staff")).toBeVisible();
   });

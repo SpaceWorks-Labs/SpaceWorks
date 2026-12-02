@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MemberClaimCodes, type ClaimableMember } from "./MemberClaimCodes";
@@ -30,11 +30,28 @@ const ISSUED = {
   qr_svg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
 };
 
+// UX-PRO-FIX-2 R1: walk-ins are searched on the server (`walk_in=true`), which leaves out
+// account holders and guest-pass holders; this fake answers the way the endpoint does.
+const walkIns = (path: string) => {
+  const url = new URL(path, "http://x");
+  const term = (url.searchParams.get("q") ?? "").toLowerCase();
+  const userId = url.searchParams.get("user_id");
+  return { count: 1, results: MEMBERS.filter((member) => member.is_walk_in && member.membership_id !== null
+    && (!userId || String(member.user_id) === userId) && member.display_name.toLowerCase().includes(term)) };
+};
+const answer = (claims: unknown[]) => (path: string, options?: RequestInit) =>
+  options?.method === "POST" ? Promise.resolve(ISSUED)
+    : path.includes("direct-loan-members") ? Promise.resolve(walkIns(path)) : Promise.resolve(claims);
+
+async function chooseWalkIn(name: string) {
+  const input = screen.getByRole("combobox", { name: "Walk-in member" });
+  fireEvent.focus(input); fireEvent.change(input, { target: { value: name } });
+  fireEvent.mouseDown(await screen.findByRole("option", { name: new RegExp(`^${name}`) }));
+}
+
 beforeEach(() => {
   staffRequest.mockReset();
-  staffRequest.mockImplementation((_path: string, options?: RequestInit) =>
-    options?.method === "POST" ? Promise.resolve(ISSUED) : Promise.resolve([]),
-  );
+  staffRequest.mockImplementation(answer([]));
 });
 
 function renderPanel() {
@@ -43,36 +60,41 @@ function renderPanel() {
   });
   render(
     <QueryClientProvider client={client}>
-      <MemberClaimCodes makerspaceId={7} members={MEMBERS} />
+      <MemberClaimCodes makerspaceId={7} />
     </QueryClientProvider>,
   );
 }
 
 describe("MemberClaimCodes", () => {
   it("revokes an active code and clears the displayed secret", async () => {
-    staffRequest.mockImplementation((_path: string, options?: RequestInit) => options?.method === "POST" ? Promise.resolve(ISSUED) : Promise.resolve([ISSUED]));
+    staffRequest.mockImplementation(answer([ISSUED]));
     renderPanel();
-    fireEvent.change(screen.getByLabelText("Walk-in member"), { target: { value: "11" } });
+    await chooseWalkIn("Counter");
     fireEvent.click(screen.getByText("Issue claim code"));
     await screen.findByText(ISSUED.code);
     fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
+    expect(staffRequest).not.toHaveBeenCalledWith("/admin/makerspaces/7/member-claim-codes/41/revoke", expect.anything());
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Revoke" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/7/member-claim-codes/41/revoke", { method: "POST" }));
     await waitFor(() => expect(screen.queryByText(ISSUED.code)).toBeNull());
   });
   it("shows load errors without claiming the list is empty", async () => {
     staffRequest.mockRejectedValue(new Error("Claim codes unavailable")); renderPanel();
     expect(screen.getByText("Loading active claim codes…")).toBeVisible();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't load claim codes. Try again.");
+    // The walk-in picker reports its own failed search too, so look for the claim-code alert among them.
+    await waitFor(() => expect(screen.getAllByRole("alert").some((alert) => alert.textContent?.includes("Couldn't load claim codes. Try again."))).toBe(true));
     expect(screen.queryByText("No active claim codes.")).toBeNull();
   });
   it("offers only walk-ins and renders the one-time code, QR, and expiry", async () => {
     renderPanel();
     await screen.findByText("No active claim codes.");
 
-    expect(screen.getByRole("option", { name: "Counter Guest" })).toBeVisible();
-    expect(screen.queryByRole("option", { name: "Account Holder" })).toBeNull();
-    expect(screen.queryByRole("option", { name: "Pass Walk-in" })).toBeNull();
-    fireEvent.change(screen.getByLabelText("Walk-in member"), { target: { value: "11" } });
+    fireEvent.focus(screen.getByRole("combobox", { name: "Walk-in member" }));
+    expect(await screen.findByRole("option", { name: /^Counter Guest/ })).toBeVisible();
+    expect(screen.queryByRole("option", { name: /^Account Holder/ })).toBeNull();
+    expect(screen.queryByRole("option", { name: /^Pass Walk-in/ })).toBeNull();
+    expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/7/direct-loan-members?walk_in=true");
+    await chooseWalkIn("Counter");
     fireEvent.click(screen.getByRole("button", { name: "Issue claim code" }));
 
     expect(await screen.findByText(ISSUED.code)).toBeVisible();

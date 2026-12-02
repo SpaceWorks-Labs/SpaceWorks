@@ -96,7 +96,7 @@ export function ApiClientsTelegramSettings({ makerspace }: { makerspace: Makersp
           <input
             id="telegram-token" className="desk-input"
             placeholder={settings.data?.telegram_bot_token_set ? t`Telegram bot token set` : undefined}
-            type="password"
+            type="password" maxLength={79}
             value={settingsForm.telegram_bot_token}
             onChange={(event) =>
               setSettingsForm({ ...settingsForm, telegram_bot_token: event.target.value })
@@ -116,15 +116,15 @@ export function ApiClientsTelegramSettings({ makerspace }: { makerspace: Makersp
       </button>
       {settings.isLoading ? <LogoLoader size={48} className="min-h-24 py-3" /> : null}
       {settings.error ? <ErrorBlock error={isRetryable(settings.error) ? (new Error(t`Couldn't load Telegram settings. Try again.`)) : settings.error} onRetry={isRetryable(settings.error) ? () => { void settings.refetch(); } : undefined} /> : null}
-      {saveSettings.error ? <p className="mt-2 text-sm text-danger">{saveSettings.error.message}</p> : null}
-      {clearTelegramToken.error ? <p className="mt-2 text-sm text-danger">{clearTelegramToken.error.message}</p> : null}
+      {saveSettings.error ? <ErrorBlock className="mt-2" error={saveSettings.error} /> : null}
+      {clearTelegramToken.error ? <ErrorBlock className="mt-2" error={clearTelegramToken.error} /> : null}
       {testTelegram.data ? (
-        <p className={`mt-2 text-sm ${testTelegram.data.delivered ? "text-muted" : "text-danger"}`}>
+        <p role={testTelegram.data.delivered ? undefined : "alert"} className={`mt-2 text-sm ${testTelegram.data.delivered ? "text-muted" : "text-danger"}`}>
           {testTelegram.data.delivered ? t`Telegram delivered: yes` : testTelegram.data.detail ? t`Telegram delivered: no - ${testTelegram.data.detail}` : t`Telegram delivered: no`}
         </p>
       ) : null}
-      {testTelegram.error ? <p className="mt-2 text-sm text-danger">{testTelegram.error.message}</p> : null}
-      <DangerZone title={t`Clear Telegram token`} consequence="Stops Telegram alerts for this makerspace until a new token is saved."
+      {testTelegram.error ? <ErrorBlock className="mt-2" error={testTelegram.error} /> : null}
+      <DangerZone title={t`Clear Telegram token`} consequence={t`Stops Telegram alerts for this makerspace until a new token is saved.`}
         action={{ label: t`Clear Telegram token`, disabled: !settings.data?.telegram_bot_token_set || clearTelegramToken.isPending, onClick: () => setConfirmClear(true) }} />
       <ConfirmDialog open={confirmClear} title={t`Clear Telegram token?`} message={t`Telegram alerts will stop until a new token is saved.`} confirmLabel={t`Clear token`} tone="danger"
         pending={clearTelegramToken.isPending} onCancel={() => setConfirmClear(false)} onConfirm={() => { clearTelegramToken.mutate(); setConfirmClear(false); }} />

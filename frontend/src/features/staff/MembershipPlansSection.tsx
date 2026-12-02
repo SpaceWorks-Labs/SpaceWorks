@@ -2,9 +2,10 @@ import { t } from "@lingui/core/macro";
 import { useContext, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { EmptyState, Field, ListRow, StatusPill } from "../../components/ui";
+import { placeFieldErrors } from "../../lib/api/errors";
+import { ConfirmDialog, EmptyState, Field, ListRow, StatusPill } from "../../components/ui";
 import {
-  PLAN_INTERVALS,
+  planIntervals,
   createPlan,
   listPlans,
   membershipPlanKeys,
@@ -23,9 +24,13 @@ import { PlanPriceNote } from "./pricing/PricingNote";
 import { useStaffChargesOn } from "./useStaffChargesOn";
 import { MembershipRenewalFields, emptyRenewal, planRenewal, renewalInput, validateRenewal } from "./MembershipRenewalFields";
 import { MembershipPlanRulesFields, emptyRules, rulesFromPlan, rulesInput, validateRules } from "./MembershipPlanRulesFields";
+import { useSmartGroups } from "./groupings/groupingsApi";
+import { PaymentRenewalFields, emptyPaymentRenewal, paymentRenewalFromPlan, paymentRenewalInput, validatePaymentRenewal } from "./MembershipPlanPaymentRenewalFields";
 import { MembershipIncludedHoursFields, emptyIncludedHours, includedHoursInput, planIncludedHours, validateIncludedHours } from "./MembershipIncludedHoursFields";
 import { StaffListContext } from "./StaffListContext";
 import { PlanUnitsField } from "./units/PlanUnitsField";
+import { RouteLink } from "../../components/ui/RouteLink";
+import { useCrossLink } from "./crossLinks/staffHref";
 import { PlanSacField, planSacOn, validatePlanSac } from "../finance/PlanSacField";
 import { EMPTY_JOIN_FIELDS, JoinFieldsSection, joinPlanFields, joinPlanInput, type JoinPlanFields } from "./JoinFieldsSection";
 import { LogoLoader } from "../../components/LogoLoader";
@@ -81,10 +86,14 @@ function toForm(plan: MembershipPlan): PlanForm {
 }
 
 export function MembershipPlansSection({ makerspaceId, features = [] }: { makerspaceId: number; features?: string[] }) {
+  const eligibilityHref = useCrossLink()("settings", {}, "eligibility");
   const planRulesOn = features.includes("membership.plan_rules");
+  const groupingsOn = features.includes("membership.groupings");
+  const smartGroups = useSmartGroups(makerspaceId, groupingsOn && planRulesOn);
   const publicPlansOn = features.includes("membership.public_plans");
   const sacOn = planSacOn(features);
   const [rules, setRules] = useState(emptyRules);
+  const [paymentRenewal, setPaymentRenewal] = useState(emptyPaymentRenewal);
   const [hours, setHours] = useState(emptyIncludedHours);
   // Included hours apply only while the space runs bookings (machine time also needs machines).
   const modules = useContext(StaffListContext).makerspace?.enabled_modules ?? [];
@@ -92,11 +101,12 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
   const client = useQueryClient();
   const plans = useQuery({ queryKey: membershipPlanKeys.plans(makerspaceId), queryFn: () => listPlans(makerspaceId) });
   const [editing, setEditing] = useState<MembershipPlan | null>(null);
+  const [archiving, setArchiving] = useState<MembershipPlan | null>(null);
   const [form, setForm] = useState<PlanForm>(EMPTY);
   const [problem, setProblem] = useState<string | null>(null);
   const [renewal, setRenewal] = useState(emptyRenewal);
   const refresh = () => client.invalidateQueries({ queryKey: membershipPlanKeys.plans(makerspaceId) });
-  const planInput = () => ({ ...toInput(form), ...renewalInput(renewal), ...rulesInput(rules, planRulesOn, publicPlansOn), ...includedHoursInput(hours, pools), ...(sacOn ? { sac_code: (form.sac_code ?? "").trim() } : {}), ...joinPlanInput(form.join ?? EMPTY_JOIN_FIELDS, features) }) as MembershipPlanInput;
+  const planInput = () => ({ ...toInput(form), ...renewalInput(renewal), ...rulesInput(rules, planRulesOn, publicPlansOn), ...(planRulesOn ? paymentRenewalInput(paymentRenewal) : {}), ...includedHoursInput(hours, pools), ...(sacOn ? { sac_code: (form.sac_code ?? "").trim() } : {}), ...joinPlanInput(form.join ?? EMPTY_JOIN_FIELDS, features) }) as MembershipPlanInput;
   const save = useMutation({
     mutationFn: () => {
       const input = planInput();
@@ -107,6 +117,7 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
       setForm(EMPTY);
       setRenewal(emptyRenewal);
       setRules(emptyRules);
+      setPaymentRenewal(emptyPaymentRenewal);
       setHours(emptyIncludedHours);
       refresh();
     },
@@ -125,7 +136,7 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
   // #184: with membership charges off no price is asked for or shown (stored values stay as they are).
   const chargesOn = useStaffChargesOn("membership", makerspaceId);
   const submit = async () => {
-    const next = validatePlanForm(form) ?? validateRenewal(renewal) ?? validateRules(rules) ?? (pools.booking ? validateIncludedHours(hours) : null) ?? (sacOn ? validatePlanSac(form.sac_code ?? "") : null);
+    const next = validatePlanForm(form) ?? validateRenewal(renewal) ?? validateRules(rules) ?? (planRulesOn ? validatePaymentRenewal(paymentRenewal) : null) ?? (pools.booking ? validateIncludedHours(hours) : null) ?? (sacOn ? validatePlanSac(form.sac_code ?? "") : null);
     setProblem(next);
     if (next) return;
     if (editing && !(await drop.check(`/admin/membership-plans/${editing.id}`, "PATCH", planInput()))) return;
@@ -136,6 +147,7 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
     setForm(toForm(plan));
     setRenewal(planRenewal(plan));
     setRules(rulesFromPlan(plan));
+    setPaymentRenewal(paymentRenewalFromPlan(plan));
     setHours(planIncludedHours(plan));
     setProblem(null);
   };
@@ -144,20 +156,26 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
     setForm(EMPTY);
     setRenewal(emptyRenewal);
     setRules(emptyRules);
+    setPaymentRenewal(emptyPaymentRenewal);
     setHours(emptyIncludedHours);
     setProblem(null);
   };
-  const error = problem ?? (save.error ? planErrorText(save.error, "Could not save the plan.") : null)
-    ?? (toggleActive.error ?? archive.error ? planErrorText(toggleActive.error ?? archive.error, "Could not update the plan.") : null);
+  // FLOW-MEMBER (decision 1133): `plan_currency_mismatch` (400 on `currency`) belongs under the Currency box, not in the general alert.
+  const placed = placeFieldErrors(save.error, ["currency"], planErrorText(save.error, t`Could not save the plan.`));
+  const currencyError = placed.on("currency");
+  const error = problem ?? (save.error ? (currencyError ? placed.general || null : planErrorText(save.error, t`Could not save the plan.`)) : null)
+    ?? (toggleActive.error ?? archive.error ? planErrorText(toggleActive.error ?? archive.error, t`Could not update the plan.`) : null);
 
   return (
     <Panel title={t`Membership plans`}>
       <p className="mb-3 text-sm text-muted">
         {t`Plans price a membership term. Members are put on a plan from the roster ("Terms"); a plan with terms cannot be deleted, only deactivated.`}</p>
+      {eligibilityHref ? <p className="mb-3 text-sm text-muted">{t`Who may book, borrow or register by plan is set under `}
+        <RouteLink href={eligibilityHref} className="font-semibold text-accent-ink underline-offset-2 hover:underline">{t`Settings, Who can use`}</RouteLink>.</p> : null}
       <PlanPriceNote makerspaceId={makerspaceId} />
       {chargesOn ? null : <p className="mb-3 text-sm text-muted">{t`Membership charges are off in this space, so membership is free.`}</p>}
       {plans.isLoading ? <LogoLoader label={t`Loading plans…`} size={48} className="min-h-16 py-3" /> : null}
-      {plans.isError ? <p className="text-sm text-danger" role="alert">{planErrorText(plans.error, "Could not load plans.")}</p> : null}
+      {plans.isError ? <p className="text-sm text-danger" role="alert">{planErrorText(plans.error, t`Could not load plans.`)}</p> : null}
       {plans.data?.length === 0 ? <EmptyState message={t`No plans yet. Add your first membership plan below.`} /> : null}
       {plans.data?.map((plan) => (
         <ListRow key={plan.id} title={plan.name} identity={{ kind: "icon", icon: "Calendar", tone: "accent" }}
@@ -169,8 +187,8 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
             <button className="desk-button" type="button" disabled={toggleActive.isPending} onClick={() => toggleActive.mutate(plan)}>
               {plan.is_active ? t`Deactivate` : t`Activate`}
             </button>
-            <button className="desk-button" type="button" disabled={archive.isPending} onClick={() => archive.mutate(plan)}>
-              {plan.archived_at ? t`Restore` : t`Archive`}
+            <button className="desk-button" type="button" disabled={archive.isPending} onClick={() => plan.archived_at ? archive.mutate(plan) : setArchiving(plan)}>
+              {plan.archived_at ? t`Restore` : t`Archive…`}
             </button>
           </div>} />
       ))}
@@ -187,7 +205,7 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
         </Field>
         <Field label={t`Interval`}>
           <select className="desk-input max-w-full" value={form.interval} onChange={(event) => set("interval", event.target.value as PlanInterval)}>
-            {PLAN_INTERVALS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            {planIntervals().map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </Field>
         <Field label={t`Custom days`} hint={form.interval === "custom_days" ? undefined : t`Only for a custom interval.`}>
@@ -205,7 +223,7 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
         {chargesOn ? <><Field label={t`Amount`}>
           <input className="desk-input" inputMode="decimal" value={form.amount} onChange={(event) => set("amount", event.target.value)} />
         </Field>
-        <Field label={t`Currency`}>
+        <Field label={t`Currency`} error={currencyError}>
           <input className="desk-input" maxLength={3} value={form.currency} onChange={(event) => set("currency", event.target.value.toLowerCase())} />
         </Field></> : null}
         {sacOn ? <PlanSacField value={form.sac_code ?? ""} onChange={(value) => set("sac_code", value)} /> : null}
@@ -217,12 +235,18 @@ export function MembershipPlansSection({ makerspaceId, features = [] }: { makers
         </div>
         <MembershipRenewalFields value={renewal} chargesOn={chargesOn} onChange={(value) => { setRenewal(value); setProblem(null); }} />
         <MembershipPlanRulesFields value={rules} onChange={(value) => { setRules(value); setProblem(null); }} planRulesOn={planRulesOn} publicPlansOn={publicPlansOn} chargesOn={chargesOn} />
+        {planRulesOn ? <PaymentRenewalFields value={paymentRenewal} plans={plans.data ?? []} selfId={editing?.id} chargesOn={chargesOn} smartGroups={groupingsOn ? smartGroups.data ?? [] : undefined} onChange={(value) => { setPaymentRenewal(value); setProblem(null); }} /> : null}
         <JoinFieldsSection value={form.join ?? EMPTY_JOIN_FIELDS} features={features} onChange={(value) => set("join", value)} />
         <MembershipIncludedHoursFields value={hours} pools={pools} onChange={(value) => { setHours(value); setProblem(null); }} />
       </form>
       {editing && features.includes("membership.units") ? <div className="mt-4"><PlanUnitsField key={editing.id} makerspaceId={makerspaceId} planId={editing.id} planName={editing.name} /></div> : null}
       {error ? <p className="mt-2 text-sm text-danger" role="alert">{error}</p> : null}
       {drop.dialog}
+      {/* UX-PRO M3: archiving changes what people can join, so it asks first; restoring does not. */}
+      <ConfirmDialog open={archiving !== null} title={t`Archive ${archiving?.name ?? ""}?`}
+        message={t`New members can no longer choose this plan. Current members keep it, and you can restore it later.`}
+        confirmLabel={t`Archive plan`} pending={archive.isPending} onCancel={() => setArchiving(null)}
+        onConfirm={() => { if (archiving) archive.mutate(archiving, { onSettled: () => setArchiving(null) }); }} />
     </Panel>
   );
 }

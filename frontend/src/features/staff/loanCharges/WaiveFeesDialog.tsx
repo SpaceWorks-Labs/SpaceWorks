@@ -47,8 +47,8 @@ export function WaiveFeesDialog({ makerspaceId, requestId, charges, onClose }: {
     setProblem(null);
   };
   const submit = () => {
-    const found = !chosen.length ? "Choose at least one fee to waive."
-      : !reason.trim() ? "Give a reason. It is kept with the waiver for the audit trail." : null;
+    const found = !chosen.length ? t`Choose at least one fee to waive.`
+      : !reason.trim() ? t`Give a reason. It is kept with the waiver for the audit trail.` : null;
     setProblem(found);
     if (!found) mutation.mutate();
   };

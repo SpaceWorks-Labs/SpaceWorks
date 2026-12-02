@@ -13,9 +13,10 @@ vi.mock("./eventCheckInOfflineStore", () => ({
   saveOfflineRoster: async (scope: string, roster: OfflineRoster) => { const s = { roster, operations: [], conflicts: [], lastSyncedAt: null, badgeReceipts: [] }; store.set(scope, s); return s; },
   queueOfflineCheckIn: async (scope: string, op: QueuedCheckIn) => { const s = store.get(scope) as OfflineCheckInState; const n = { ...s, operations: [...s.operations, op] }; store.set(scope, n); return n; },
   queueBadgeReceipt: async (scope: string, receipt: unknown) => { const s = store.get(scope) as OfflineCheckInState; const n = { ...s, badgeReceipts: [...(s.badgeReceipts ?? []), receipt] }; store.set(scope, n); return n; },
-  applySyncResults: async (scope: string, results: Array<{ operation_id: string; outcome: string }>, at: string) => {
+  applySyncResults: async (scope: string, results: Array<{ operation_id: string; outcome: string }>, at: string, sent: Array<{ operation_id?: string }> = []) => {
     const s = store.get(scope) as OfflineCheckInState;
-    const n = { ...s, operations: [], badgeReceipts: [], conflicts: results.filter((r) => r.outcome !== "applied"), lastSyncedAt: at }; store.set(scope, n); return n; },
+    const done = new Set(results.map((r) => r.operation_id)); const sentIds = new Set(sent.map((r) => r.operation_id));
+    const n = { ...s, operations: s.operations.filter((o) => !done.has(o.operation_id)), badgeReceipts: (s.badgeReceipts ?? []).filter((r) => !sentIds.has((r as { operation_id?: string }).operation_id)), conflicts: results.filter((r) => r.outcome !== "applied"), lastSyncedAt: at }; store.set(scope, n); return n; },
   wipeOfflineState: async (scope: string) => { store.delete(scope); },
 }));
 vi.mock("../../components/card-print", () => ({ usePrintReceipts: () => ({ record }) }));
@@ -251,13 +252,50 @@ describe("synchronize", () => {
     expect(onSynchronized).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/Last sync/)).not.toHaveTextContent("never");
   });
-  it.each([400, 403, 410])("a %s on sync wipes the device", async (status) => {
+  it.each([403, 410])("a %s on sync wipes the device", async (status) => {
     seed({ operations: [queued] });
     synchronize.mockRejectedValue(new StructuredApiError(status, { detail: "Lease expired", code: "lease_expired" }));
     await mount();
     fireEvent.click(screen.getByRole("button", { name: "Synchronize" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Lease expired");
     expect(store.has(SCOPE)).toBe(false);
+  });
+  it("a 400 on sync keeps the queue and shows the message", async () => {
+    seed({ operations: [queued] });
+    synchronize.mockRejectedValue(new StructuredApiError(400, { detail: "Invalid batch", code: "invalid" }));
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Synchronize" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Invalid batch");
+    expect((store.get(SCOPE) as OfflineCheckInState).operations).toHaveLength(1);
+  });
+  const many = (n: number): QueuedCheckIn[] => Array.from({ length: n }, (_, i) => ({ operation_id: `op-${i}`, checkin_token: "TOKEN-ONE", reported_occurred_at: "2026-11-01T00:00:00Z" }));
+  const applied = (ops: QueuedCheckIn[]): SyncResponse => ({ recorded_at: "2026-11-02T00:00:00Z", results: ops.map((o) => ({ operation_id: o.operation_id, outcome: "applied" })) as never });
+  it("sends 450 queued operations as three sequential requests of 200, 200 and 50, then invalidates once", async () => {
+    const ops = many(450);
+    seed({ operations: ops });
+    synchronize.mockImplementation(async (_r: unknown, batch: QueuedCheckIn[]) => applied(batch));
+    const onSynchronized = vi.fn();
+    await mount({ onSynchronized });
+    fireEvent.click(screen.getByRole("button", { name: "Synchronize" }));
+    await waitFor(() => expect(onSynchronized).toHaveBeenCalledTimes(1));
+    expect(synchronize.mock.calls.map((c) => (c[1] as QueuedCheckIn[]).length)).toEqual([200, 200, 50]);
+    expect(synchronize.mock.calls.flatMap((c) => (c[1] as QueuedCheckIn[]).map((o) => o.operation_id))).toEqual(ops.map((o) => o.operation_id));
+    expect((store.get(SCOPE) as OfflineCheckInState).operations).toHaveLength(0);
+  });
+  it("a failure on batch 2 keeps batches 2 and 3 queued and does not resend batch 1", async () => {
+    const ops = many(450);
+    seed({ operations: ops });
+    synchronize.mockImplementationOnce(async (_r: unknown, batch: QueuedCheckIn[]) => applied(batch))
+      .mockRejectedValueOnce(new StructuredApiError(400, { detail: "Invalid batch", code: "invalid" }));
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Synchronize" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Invalid batch");
+    expect(synchronize).toHaveBeenCalledTimes(2);
+    expect((store.get(SCOPE) as OfflineCheckInState).operations.map((o) => o.operation_id)).toEqual(ops.slice(200).map((o) => o.operation_id));
+    synchronize.mockImplementation(async (_r: unknown, batch: QueuedCheckIn[]) => applied(batch));
+    fireEvent.click(screen.getByRole("button", { name: "Synchronize" }));
+    await waitFor(() => expect((store.get(SCOPE) as OfflineCheckInState).operations).toHaveLength(0));
+    expect(synchronize.mock.calls.slice(2).map((c) => (c[1] as QueuedCheckIn[]).length)).toEqual([200, 50]);
   });
   it("keeps queued check-ins on a transient failure, with a generic fallback message", async () => {
     seed({ operations: [queued] });

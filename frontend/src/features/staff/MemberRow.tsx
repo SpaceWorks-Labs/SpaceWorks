@@ -37,12 +37,15 @@ export function MemberRow({ makerspaceId, member, roles, onAuthRefresh, canManag
   const [open, setOpen] = useState(false);
   const active = member.status === "active";
   const manageable = canManageMakerspace || roles.some((role) => role.id === member.assigned_role?.id);
-  const displayName = member.user.display_name || member.user.username || "Member";
-  const roleNames = member.roles.map((role) => role.name).join(" + ") || "Member";
+  const displayName = member.user.display_name || member.user.username || t`Member`;
+  const roleNames = member.roles.map((role) => role.name).join(" + ") || t`Member`;
+  // DEEP-UX-3: whole translated phrases, and the membership status as words rather than its code.
+  const waiver = member.waiver_required ? (member.waiver_current ? t`Waiver current` : t`Waiver needed`) : t`Waiver not required`;
+  const statusLabel = member.status === "active" ? t`Active` : member.status === "revoked" ? t`Revoked` : (member.status ?? t`Unknown`);
   return <><ListRow title={displayName} identity={{ kind: "avatar", name: displayName, seed: String(member.user.id) }} onClick={() => setOpen(true)}
-    meta={<><span className="[overflow-wrap:anywhere]">{member.user.email || member.user.username}</span> {t` · ${roleNames} · Waiver `}{member.waiver_required ? (member.waiver_current ? "current" : "needed") : t`not required`}</>}
+    meta={<><span className="[overflow-wrap:anywhere]">{member.user.email || member.user.username}</span> {` · ${roleNames} · ${waiver}`}</>}
     right={<div className="flex flex-wrap items-center gap-2">
-      <StatusPill label={member.status ?? t`Unknown`} tone={active ? "success" : "neutral"} />
+      <StatusPill label={statusLabel} tone={active ? "success" : "neutral"} />
       {membershipEnabled ? <StatusPill tone={member.verified_at ? "success" : "neutral"} label={member.verified_at ? t`Verified` : t`Not verified`} /> : null}
       {/* Who owes money is roster-level information: amount, Mark offline and Waive stay on the row. */}
       {canViewFinance && member.payment?.status === "pending" ? <PaymentReconcileActions makerspaceId={makerspaceId} payment={member.payment}
@@ -55,7 +58,7 @@ export function MemberRow({ makerspaceId, member, roles, onAuthRefresh, canManag
       ]} /> : null}
     </div>} />
     <DetailLayout presentation="drawer" open={open} onClose={() => setOpen(false)} title={displayName}
-      identity={{ kind: "avatar", name: displayName, seed: String(member.user.id) }} status={<StatusPill label={member.status ?? t`Unknown`} tone={active ? "success" : "neutral"} />}
+      identity={{ kind: "avatar", name: displayName, seed: String(member.user.id) }} status={<StatusPill label={statusLabel} tone={active ? "success" : "neutral"} />}
       state={{ status: "ready" }} main={<div className="grid gap-4">
         {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
         {/* Only a Space Manager edits the role set; a manage_members actor sees it read-only. */}
@@ -73,7 +76,7 @@ export function MemberRow({ makerspaceId, member, roles, onAuthRefresh, canManag
         {canViewFinance && member.payment?.status !== "pending" ? <PaymentReconcileActions makerspaceId={makerspaceId} payment={member.payment} canRecordPayment={canRecordPayment || canManageMakerspace} canWaive={canManageMakerspace} invalidateKeys={[["members", makerspaceId]]} /> : null}
         {/* Mounted only while the drawer is open, so the roster never fetches one history per row. */}
         {open ? <MemberEventsSection makerspaceId={makerspaceId} userId={member.user.id} /> : null}
-        {open ? <MemberActivitySection makerspaceId={makerspaceId} userId={member.user.id} /> : null}
+        {open ? <MemberActivitySection makerspaceId={makerspaceId} userId={member.user.id} showPerson={false} /> : null}
         {open && active ? <MemberMachineAccessSection makerspaceId={makerspaceId} userId={member.user.id} name={displayName} /> : null}
       </div>}
       danger={active && manageable ? [{ title: t`Revoke membership`, consequence: "Remove this member's access to the space. A reason is required.", action: { label: t`Revoke`, onClick: () => { setOpen(false); onRevoke(); } } }] : []} />

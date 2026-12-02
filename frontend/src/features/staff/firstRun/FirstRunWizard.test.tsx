@@ -105,3 +105,29 @@ it("marks a step the server already reports as done", () => {
   mount({ ...none, logo_set: true });
   expect(screen.getByText("Done")).toBeVisible();
 });
+
+it("guards a double click on Save and continue and labels the save in flight (UX-B 1.0.0)", async () => {
+  let release: (value: unknown) => void = () => {};
+  staffRequest.mockImplementation((_path: string, init?: RequestInit) => init?.method === "PATCH" ? new Promise(resolve => { release = resolve; }) : Promise.resolve({}));
+  mount();
+  fireEvent.change(screen.getByLabelText("Space name"), { target: { value: "Forge Lab" } });
+  const save = screen.getByRole("button", { name: "Save and continue" });
+  fireEvent.click(save);
+  fireEvent.click(save);
+  expect(await screen.findByRole("button", { name: "Saving…" })).toBeDisabled();
+  expect(staffRequest.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(1);
+  release({});
+  expect(await screen.findByRole("heading", { name: "Add your logo" })).toBeVisible();
+});
+
+it("disables Save and continue when the hours could not load, and the step says to skip (UX-B 1.0.0)", async () => {
+  const { apiError } = await import("../../../lib/api/errors");
+  staffRequest.mockImplementation((path: string) => path.endsWith("/profile") ? Promise.reject(apiError(500, {})) : Promise.resolve({}));
+  localStorage.clear();
+  mount();
+  fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
+  fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
+  expect(await screen.findByText(/Couldn't load your hours/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Save and continue" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Skip for now" })).toBeEnabled();
+});

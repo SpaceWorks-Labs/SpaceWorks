@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { staffRequest } from "../../lib/api";
 import { EventDefaultsSettings } from "./EventDefaultsSettings";
 
-vi.mock("../../lib/api", () => ({ staffRequest: vi.fn() }));
+vi.mock("../../lib/api", async original => ({ ...(await original<object>()), staffRequest: vi.fn() }));
 const feature = "events.organization_audience";
 const audience = "participating_organizations";
 const path = "/admin/makerspaces/7";

@@ -12,6 +12,7 @@ import { MobileAppsSection } from "./platformParity/MobileAppsSection";
 import { LOGIN_METHODS } from "./platformParity/providerSpecs";
 import { Provider, ProvidersSection } from "./platformParity/ProvidersSection";
 import { SsoSection } from "./platformParity/SsoSection";
+import { InstallTimeSignIn } from "./platformParity/InstallTimeSignIn";
 import { sectionHref } from "./platformConsole/PlatformSectionPage";
 import { ModuleDefaultsSection } from "./platformConsole/PlatformDefaultsSections";
 import { SettingsSectionNav } from "./SettingsSectionNav";
@@ -23,7 +24,7 @@ import { LegalPagesEditor } from "../legal/LegalPagesEditor";
 type Props = { platformHosting: boolean; unavailableApps?: readonly string[] };
 type Section = { key: string; label: string; description: string; rows: ReactNode };
 
-// Sections that moved to their own platform page in 0.12.0: an old `?section=` link still lands on them.
+// Sections that moved to their own platform page in 1.0.0: an old `?section=` link still lands on them.
 const MOVED: Record<string, string> = {
   accounts: "/admin/platform-access?section=accounts",
   "ip-access": "/admin/platform-security?section=ip-access",
@@ -46,7 +47,7 @@ export function PlatformSettingsPanel({ platformHosting }: Props) {
   const sections: Section[] = [
     { key: "sign-in", label: t`Sign-in providers`, description: t`Google, GitHub and other accounts people can sign in with, and which sign-in methods are offered.`,
       rows: <><PlatformSocialAuthPanel embedded />
-        <section aria-label={t`Sign-in methods`} className="grid gap-3 py-4"><h3 className="title-panel">{t`Sign-in methods`}</h3><Provider spec={LOGIN_METHODS} /></section></> },
+        <section aria-label={t`Sign-in methods`} className="grid gap-3 py-4"><h3 className="title-panel">{t`Sign-in methods`}</h3><Provider spec={LOGIN_METHODS()} /><InstallTimeSignIn /></section></> },
     { key: "sso", label: t`Single sign-on`, description: t`Let an organization's own identity provider sign its people in.`, rows: <SsoSection /> },
     { key: "feature-defaults", label: t`Feature defaults`, description: t`What a new space starts with and how many spaces use each feature.`, rows: <ModuleDefaultsSection /> },
     ...(platformHosting ? [{ key: "stripe", label: t`Stripe Connect`, description: t`Let hosted spaces take card payments through the platform's Stripe account.`,

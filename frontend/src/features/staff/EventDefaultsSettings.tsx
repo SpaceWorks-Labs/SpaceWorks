@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SettingsRow } from "../../components/ui";
 import { AudienceOptions } from "./EventAudienceOptions";
 import { staffRequest } from "../../lib/api";
+import { eventErrorText } from "./eventUi";
 
 type Audience = "members" | "accounts" | "invite" | "participating_organizations";
 type Settings = { event_default_registration_audience: Audience; enabled_features: string[] };
@@ -33,7 +34,7 @@ export function EventDefaultsSettings({ makerspaceId }: { makerspaceId: number }
         <AudienceOptions value={audience} organizationAudienceEnabled={organizationAudienceEnabled} />
       </select>
       {audienceDisabled ? <p className="text-sm text-muted">{t`Enable the Participating organizations audience in Features to use Selected organizations as the default, or choose another audience.`}</p> : null}
-      {query.error || save.error ? <p role="alert" className="text-sm text-danger">{(save.error ?? query.error)?.message}</p> : null}
+      {query.error || save.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(save.error ?? query.error)}</p> : null}
       <button className="desk-button-primary justify-self-start" type="submit" disabled={!draft || save.isPending || audienceDisabled}>{t`Save event defaults`}</button>
       {save.isSuccess ? <p role="status" className="text-sm text-muted">{t`Event defaults saved.`}</p> : null}
     </form>

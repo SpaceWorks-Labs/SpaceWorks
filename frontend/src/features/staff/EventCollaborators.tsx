@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { sentenceCase } from "../../lib/sentenceCase";
-import { Card, EmptyState } from "../../components/ui";
+import { ActionControl, Card, EmptyState } from "../../components/ui";
 
 import { PartnerMakerspacePicker } from "./EventPartnerPickers";
 import {
@@ -64,13 +64,9 @@ export function EventCollaborators({ visible = true,
                 </p>
                 <p className="mt-1 text-sm text-muted">{statusLabel()[row.status] ?? sentenceCase(row.status)}</p>
               </div>
-              <button
-                type="button"
-                className="desk-button-danger-outline"
-                disabled={remove.isPending}
-                onClick={() => remove.mutate(row.id)}
-              >
-                {t`Remove`}</button>
+              <ActionControl action={{ label: t`Remove`, tone: "danger", disabled: remove.isPending,
+                confirm: { title: t`Remove ${row.makerspace_name}?`, message: t`Their members can no longer register for this event through the partnership. Invite them again to undo this.`, confirmLabel: t`Remove partner` },
+                onClick: () => remove.mutate(row.id) }} />
             </li>
           ))}
         </ul>

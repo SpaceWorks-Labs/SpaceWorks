@@ -2,9 +2,9 @@ import { t } from "@lingui/core/macro";
 import { Field } from "../../../components/ui";
 import type { CustomField, FieldType, FieldVisibility } from "./types";
 
-const TYPES: Record<FieldType, string> = { short_text: "Short text", long_text: "Long text", choice: "Choice", url: "Link (URL)" };
-const VISIBILITY: Record<FieldVisibility, string> = { staff_and_judges: "Staff and judges", staff_only: "Staff only",
-  public: "Public (choice fields also filter the gallery)" };
+const TYPES = (): Record<FieldType, string> => ({ short_text: t`Short text`, long_text: t`Long text`, choice: t`Choice`, url: t`Link (URL)` });
+const VISIBILITY = (): Record<FieldVisibility, string> => ({ staff_and_judges: t`Staff and judges`, staff_only: t`Staff only`,
+  public: t`Public (choice fields also filter the gallery)` });
 
 /** #178 custom required fields per stage, with S7 visibility. */
 export function CustomFieldsEditor({ value, onChange, label }: { value: CustomField[]; onChange: (next: CustomField[]) => void; label: string }) {
@@ -17,10 +17,10 @@ export function CustomFieldsEditor({ value, onChange, label }: { value: CustomFi
         maxLength={40} value={field.key} onChange={e => update(index, { key: slug(e.target.value) })} /></Field>
       <Field label={t`Question ${index + 1} answer type`}><select className="desk-input min-h-11" value={field.type}
         onChange={e => update(index, { type: e.target.value as FieldType })}>
-        {Object.entries(TYPES).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></Field>
+        {Object.entries(TYPES()).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></Field>
       <Field label={t`Who can read question ${index + 1}`}><select className="desk-input min-h-11" value={field.visible_to}
         onChange={e => update(index, { visible_to: e.target.value as FieldVisibility })}>
-        {Object.entries(VISIBILITY).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></Field>
+        {Object.entries(VISIBILITY()).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></Field>
       {field.type === "choice" ? <Field label={t`Question ${index + 1} choices`} hint={t`Separate choices with commas (at least two).`}>
         <input className="desk-input min-h-11" value={field.choices.join(", ")}
           onChange={e => update(index, { choices: e.target.value.split(",").map(part => part.trim()).filter(Boolean) })} /></Field> : null}

@@ -4,7 +4,7 @@ import { SettingsRow } from "../../components/ui";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { StatusPill as Badge, ListRow, OverflowMenu, EmptyState } from "../../components/ui";
+import { StatusPill as Badge, ConfirmDialog, ListRow, OverflowMenu, EmptyState } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import { type Makerspace, useStaffGet } from "./StaffPanels";
 
@@ -29,6 +29,7 @@ export function KioskStationSettings({ makerspace }: { makerspace: Makerspace })
   const [kind, setKind] = useState<KioskStation["kind"]>("handover");
   const [secret, setSecret] = useState<KioskStation | null>(null);
   const [revealFor, setRevealFor] = useState<KioskStation | null>(null);
+  const [rotateFor, setRotateFor] = useState<KioskStation | null>(null);
   const [password, setPassword] = useState("");
   const refresh = () => queryClient.invalidateQueries({ queryKey: key });
 
@@ -60,10 +61,6 @@ export function KioskStationSettings({ makerspace }: { makerspace: Makerspace })
   }
 
   return <SettingsRow label={t`Kiosk stations`} helper={t`A Station PIN only unlocks the kiosk. Every handover still needs a signed-in staff operator, and is recorded against that person.`}><div className="@container grid min-w-0 gap-4">
-    <div className="grid max-w-2xl gap-2">
-
-
-    </div>
     <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={submit}>
       <label className="grid gap-1 text-sm">{t`Name`}<input id="kiosk-station-name" className="desk-input" required maxLength={160} value={name} onChange={(event) => setName(event.target.value)} /></label>
       <label className="grid gap-1 text-sm">{t`Kind`}<select className="desk-input max-w-full" value={kind} onChange={(event) => setKind(event.target.value as KioskStation["kind"])}>
@@ -84,9 +81,9 @@ export function KioskStationSettings({ makerspace }: { makerspace: Makerspace })
     <ul className="mt-4 grid gap-2">
       {(stations.data ?? []).map(station => <li key={station.id}>
         <ListRow title={station.name} meta={<span className="flex flex-wrap items-center gap-2">
-          <Badge label={station.kind} /><Badge label={station.enabled ? t`Enabled` : t`Disabled`} tone={station.enabled ? "success" : "warn"} />
+          <Badge label={station.kind === "scanner" ? t`Scanner` : t`Handover`} /><Badge label={station.enabled ? t`Enabled` : t`Disabled`} tone={station.enabled ? "success" : "warn"} />
         </span>} right={<div className="flex flex-wrap items-center gap-2">
-          <button className="desk-button" type="button" disabled={rotate.isPending} onClick={() => rotate.mutate(station.id)}>{station.enabled ? t`Rotate PIN` : t`Re-enable with new PIN`}</button>
+          <button className="desk-button" type="button" disabled={rotate.isPending} onClick={() => station.enabled ? setRotateFor(station) : rotate.mutate(station.id)}>{station.enabled ? t`Rotate PIN` : t`Re-enable with new PIN`}</button>
           {station.enabled ? <OverflowMenu label={t`Actions for ${station.name}`} actions={[
             { label: t`Reveal PIN`, onClick: () => { setRevealFor(station); setPassword(""); } },
             { label: t`Disable`, tone: "danger", onClick: () => disable.mutate(station.id), pending: disable.isPending,
@@ -101,5 +98,10 @@ export function KioskStationSettings({ makerspace }: { makerspace: Makerspace })
       <button className="desk-button" type="button" onClick={() => setRevealFor(null)}>{t`Cancel`}</button>
       {reveal.isError ? <p className="text-sm text-danger" role="alert">{t`The PIN could not be revealed. Check your password, or rotate the PIN instead.`}</p> : null}
     </form> : null}
+    <ConfirmDialog open={rotateFor !== null} tone="danger" pending={rotate.isPending} confirmLabel={t`Rotate PIN`}
+      title={t`Rotate the PIN for ${rotateFor?.name ?? ""}?`}
+      message={t`The current PIN stops working at once. Anyone using this station must enter the new PIN, which is shown once.`}
+      onCancel={() => setRotateFor(null)}
+      onConfirm={() => rotateFor && rotate.mutate(rotateFor.id, { onSettled: () => setRotateFor(null) })} />
   </div></SettingsRow>;
 }

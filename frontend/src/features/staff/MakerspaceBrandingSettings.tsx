@@ -103,7 +103,7 @@ export function MakerspaceBrandingSettings({ makerspace, settings, loading }: Pr
             <SettingsEditorActions dirty={registeredNameChanged} onDiscard={() => setRegisteredNameInput(currentRegisteredName)} pending={updateRegisteredName.isPending} disabled={registeredNameSaveDisabled} />
           </div>
           {updateRegisteredName.error ? (
-            <p className="text-sm text-danger">{updateRegisteredName.error.message}</p>
+            <p role="alert" className="text-sm text-danger">{updateRegisteredName.error.message}</p>
           ) : null}
         </form></SettingsRow>
     <SettingsRow label={t`Public display name`} helper={t`Leave blank to use the registered name.`}><form
@@ -132,7 +132,7 @@ export function MakerspaceBrandingSettings({ makerspace, settings, loading }: Pr
           <SettingsEditorActions dirty={displayNameChanged} onDiscard={() => setDisplayNameInput(currentDisplayName)} pending={updateDisplayName.isPending} disabled={displayNameSaveDisabled} />
         </div>
         {updateDisplayName.error ? (
-          <p className="text-sm text-danger">{updateDisplayName.error.message}</p>
+          <p role="alert" className="text-sm text-danger">{updateDisplayName.error.message}</p>
         ) : null}
         </form></SettingsRow>
     <MakerspaceThemeSettings makerspace={makerspace} settings={settings} loading={loading} />

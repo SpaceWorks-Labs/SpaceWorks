@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { staffRequest } from "../../lib/api";
+import { StructuredApiError } from "../../lib/api/errors";
 import { WalkInMemberForm } from "./WalkInMemberForm";
 import type { PublicAdmission } from "../members/membershipAdmissionApi";
 import { expectNoA11yViolations } from "../../test/axe";
@@ -16,6 +17,23 @@ function show() {
 }
 beforeEach(() => { vi.mocked(staffRequest).mockReset(); });
 describe("walk-in admission gates", () => {
+  it("shows a refused submit under each field and focuses the summary that links to them (UX-PRO S1)", async () => {
+    vi.mocked(staffRequest).mockImplementation((_path, options) => (options?.method === "POST"
+      ? Promise.reject(new StructuredApiError(400, { email: ["Enter a valid email address."], phone: ["Enter a valid phone number."] }))
+      : Promise.resolve(settings)) as ReturnType<typeof staffRequest>);
+    show();
+    expect(screen.getByLabelText("Phone (optional)")).toHaveAttribute("type", "tel");
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Jo" } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Add walk-in" })).toBeEnabled());
+    fireEvent.click(screen.getByRole("button", { name: "Add walk-in" }));
+    const summary = (await screen.findByText("Check the highlighted fields")).parentElement!;
+    await waitFor(() => expect(summary).toHaveFocus());
+    expect(screen.getByLabelText("Email (optional)")).toHaveAccessibleDescription("Enter a valid email address.");
+    expect(screen.getByLabelText("Phone (optional)")).toHaveAttribute("aria-invalid", "true");
+    fireEvent.click(screen.getByRole("link", { name: "Phone: Enter a valid phone number." }));
+    expect(screen.getByLabelText("Phone (optional)")).toHaveFocus();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
   it("selects an active walk-in only after the borrower list refreshes", async () => {
     vi.mocked(staffRequest).mockImplementation((_path, options) => Promise.resolve(options?.method === "POST" ? { user_id: 8, display_name: "Jo", username: "walkin_jo" } : settings) as ReturnType<typeof staffRequest>);
     const { created } = show();

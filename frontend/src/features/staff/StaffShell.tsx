@@ -11,6 +11,7 @@ import type { Makerspace } from "./panels/shared";
 import { CommandPalette } from "./CommandPalette";
 import { sidebarSections } from "./sidebarSections";
 import { useUnreadNotificationsQuery } from "./useUnreadNotifications";
+import { useRequestsHubTotal } from "../requestsHub/requestsHubApi";
 import { collectionResults, machineKeys, type MachineCollection, type MachineType } from "./machinesApi";
 import { machineTypeSegment, staffTabPath, SUPERADMIN_GLOBAL_TABS } from "./staffTabs";
 import { visibleRequestTabs } from "./panels/requestTabs";
@@ -21,6 +22,7 @@ import { spaceNotice, usePlatformNotices } from "../platformNotices/platformNoti
 import { useCachedQueryData } from "../../lib/useCachedQueryData";
 import { staffBottomNav } from "./staffBottomNav";
 import { nounOf, nounTitleOf, spaceKindOf } from "../../lib/spaceNoun";
+import { spaceRoleLabel, switcherLabel, tabCarriesSpace, withSpaceHint } from "./spaceAuthority";
 
 type Props = { activeMakerspace?: Makerspace; allowedTabs: readonly string[]; activeTab: string;
   guestOnly: boolean; singleTenantLocked: boolean; handoutOnly: boolean; grantOnly?: boolean; user: StaffAuthUser;
@@ -33,6 +35,8 @@ export function StaffShell(props: Props) {
   const location = useLocation();
   const unreadQuery = useUnreadNotificationsQuery(space?.id, !!space && allowedTabs.includes("notifications"));
   const unread = unreadQuery.isError ? 0 : Math.max(0, unreadQuery.data?.count ?? 0);
+  const hubQuery = useRequestsHubTotal(space?.id, !!space && allowedTabs.includes("decisions"));
+  const hubTotal = hubQuery.isError ? 0 : Math.max(0, hubQuery.data ?? 0);
   // The console has no tenant bootstrap: publish the active space's delight switches.
   const spaceFeatures = space?.enabled_features ?? null;
   useEffect(() => {
@@ -50,7 +54,10 @@ export function StaffShell(props: Props) {
     ? notices.data?.spaces.find(row => row.state === "suspended") : undefined;
   const pausedNotice = space ? spaceNotice(notices.data, { id: space.id })
     : (routeSlug ? spaceNotice(notices.data, { slug: decodeURIComponent(routeSlug) }) : onlyPaused);
-  const path = (tab: string, subPath = "") => consoleSessionHref(staffTabPath(tab, guestOnly, props.isSuperadmin ? undefined : space?.slug, singleTenantLocked, subPath), props.isSuperadmin ? "platform" : currentSessionContext());
+  const basePath = (tab: string, subPath = "") => consoleSessionHref(staffTabPath(tab, guestOnly, props.isSuperadmin ? undefined : space?.slug, singleTenantLocked, subPath), props.isSuperadmin ? "platform" : currentSessionContext());
+  // UI-TENANCY P3-2: the superadmin's links name the chosen space, so a copied link opens that space.
+  const path = (tab: string, subPath = "") => props.isSuperadmin && space && !singleTenantLocked && tabCarriesSpace(tab, SUPERADMIN_GLOBAL_TABS)
+    ? withSpaceHint(basePath(tab, subPath), space.slug) : basePath(tab, subPath);
   // `requests` passes the tab gate for any hardware action, but each queue needs accept_request or
   // issue_request. With neither, the page would be a dead end: hide it and open the front desk instead.
   const noQueues = !visibleRequestTabs(guestOnly || props.handoutOnly, props.actions, props.isSuperadmin).length;
@@ -61,10 +68,12 @@ export function StaffShell(props: Props) {
   // Full-access staff (Space Manager, superadmin) get the task-grouped menu; narrower roles
   // keep their existing, already short one.
   const spaceManager = !!space && (props.isSuperadmin || props.actions.includes("manage_makerspace"));
-  const nav = sidebarSections(tabs, activeTab, path, props.setTab, props.handoutOnly, spaceManager);
+  const nav = sidebarSections(tabs, activeTab, path, props.setTab, props.handoutOnly, spaceManager,
+    !!space?.enabled_modules?.includes("membership"));
   let activeKey = activeTab;
   for (const section of nav) for (const item of [...section.items, ...section.more ?? []]) {
-    if (item.key === "notifications") { item.badge = unread; item.badgeLabel = "unread"; }
+    if (item.key === "notifications") { item.badge = unread; item.badgeLabel = t`unread`; }
+    if (item.key === "decisions" && hubTotal) { item.badge = hubTotal; item.badgeLabel = t`waiting`; }
     if (item.key === "requests" && allowedTabs.includes("dashboard") && dashboard) {
       item.badge = (dashboard.pending_requests ?? 0) + (dashboard.awaiting_issue ?? 0);
     }
@@ -86,19 +95,28 @@ export function StaffShell(props: Props) {
   const noun = nounOf(space);
   const switchLabel = space ? t`Switch ${noun}` : t`Switch space`;
   const publicPage = space ? [{ label: t`View public page ↗`, href: singleTenantLocked ? "/" : `/m/${space.slug}` }] : [];
+  // UI-TENANCY P2-3: each entry says what the person is in that space and which one is open.
+  const spaceEntry = (row: Makerspace) => ({ onClick: () => props.setSelected(row.id), label: switcherLabel(row.name,
+    props.isSuperadmin ? undefined : spaceRoleLabel(user.makerspaces.find(entry => entry.id === row.id)), row.id === space?.id) });
+  // P2-5: a platform page covers every space, so the chip says so instead of implying the chosen space's data.
+  const platformPage = props.isSuperadmin && (SUPERADMIN_GLOBAL_TABS.includes(activeTab) || activeTab === "organizations");
   const menu = !singleTenantLocked ? [
-    ...(props.makerspaces.length > 1 ? props.makerspaces.map(row => ({ label: row.name, onClick: () => props.setSelected(row.id) })) : []),
+    ...(props.makerspaces.length > 1 ? props.makerspaces.map(spaceEntry) : []),
     ...(props.isSuperadmin ? [{ label: switchLabel, onClick: () => props.setSelected(null) }] : []), ...publicPage,
   ] : [];
   const hasGrants = Boolean(user.event_grants?.length || user.booking_grants?.length);
   // A grant-only console (event/booking grants, no makerspace actions) has no makerspace-wide
   // search, commands or job tray: those read makerspace-scoped data the account cannot see.
   const makerspaceTools = !!space && !props.grantOnly;
-  const workspace: ShellWorkspace | undefined = space ? { name: space.name, subtitle: [spaceKindOf(space) === "organization" ? nounTitleOf(space) : "", space.public_code || space.slug, props.roleName].filter(Boolean).join(" · "),
+  // UX-D (decision 1100): before choosing a space the superadmin still gets Ctrl/Cmd-K for pages and platform
+  // settings; record search needs a space, so it is off there.
+  const platformSearch = !space && props.isSuperadmin && !singleTenantLocked;
+  const workspace: ShellWorkspace | undefined = space ? { name: space.name, subtitle: platformPage ? t`Super Admin · platform page, all spaces`
+      : [spaceKindOf(space) === "organization" ? nounTitleOf(space) : "", space.public_code || space.slug, props.roleName].filter(Boolean).join(" · "),
     avatar: { kind: "avatar", name: space.name, seed: space.slug }, menu, locked: singleTenantLocked || props.makerspaces.length === 1 } : props.isSuperadmin ? {
-      name: "Choose a space", subtitle: t`Super Admin`, avatar: { kind: "icon", icon: "Settings", tone: "neutral" },
-      menu: props.makerspaces.map(row => ({ label: row.name, onClick: () => props.setSelected(row.id) })),
-    } : hasGrants ? { name: "Assigned resources", subtitle: t`Resource staff`, avatar: { kind: "icon", icon: "Calendar", tone: "neutral" }, menu: [], locked: true }
+      name: t`Choose a space`, subtitle: t`Super Admin`, avatar: { kind: "icon", icon: "Settings", tone: "neutral" },
+      menu: props.makerspaces.map(spaceEntry),
+    } : hasGrants ? { name: t`Assigned resources`, subtitle: t`Resource staff`, avatar: { kind: "icon", icon: "Calendar", tone: "neutral" }, menu: [], locked: true }
     : undefined;
   // #195: the superadmin is never shown the paused page; they get the warning banner instead.
   if (!props.isSuperadmin && pausedNotice?.state === "suspended") {
@@ -111,10 +129,10 @@ export function StaffShell(props: Props) {
   return <>
     <AppShell variant="staff" workspace={workspace} nav={nav} activeKey={activeKey}
       compactNav={props.handoutOnly || bottomNav ? "bottom-tabs" : "drawer"} bottomNav={bottomNav} footerLinks={publicPage}
-      search={makerspaceTools ? { label: t`Search and commands`, shortcut: "mod+k", onOpen: () => setPaletteOpen(true) } : undefined}
+      search={makerspaceTools || platformSearch ? { label: t`Search and commands`, shortcut: "mod+k", onOpen: () => setPaletteOpen(true) } : undefined}
       status={makerspaceTools ? <JobTrayPill makerspaceId={space.id} /> : null}
       user={{ name: user.username, role: props.roleName, menu: [{ label: t`Account & two-step sign-in`, href: `/mfa?context=${encodeURIComponent(currentSessionContext())}` },
-        // Personal delivery channels belong with the account, not the space's menu (0.12.0 row 10).
+        // Personal delivery channels belong with the account, not the space's menu (1.0.0 row 10).
         ...(space && tabs.includes("channels") ? [{ label: t`My notification channels`, href: path("channels") }] : []),
         // #196: platform accounts cannot hold personal tokens, so only people get the link.
         ...(props.isSuperadmin ? [] : [{ label: t`API access & connected apps`, href: "/account/api-access" }]), ...(!singleTenantLocked && props.isSuperadmin && props.makerspaces.length === 1 ? [{ label: switchLabel, onClick: () => props.setSelected(null) }] : [])], onSignOut: () => void props.signOut() }}>
@@ -123,11 +141,14 @@ export function StaffShell(props: Props) {
       {makerspaceTools ? <div className="mb-4 empty:hidden lg:hidden"><JobTrayPill makerspaceId={space.id} /></div> : null}
       <SuperadminSpaceGuard notice={props.isSuperadmin && space ? spaceNotice(notices.data, { id: space.id }) : undefined} />
       <PlatformNoticeBanners data={notices.data} space={space ? { id: space.id } : undefined} />
-      <QueryErrors queries={[unreadQuery]} />
+      <QueryErrors queries={[unreadQuery, hubQuery]} />
       {props.children}
     </AppShell>
     {makerspaceTools && space ? <CommandPalette key={space.id} makerspaceId={space.id} makerspaceSlug={space.slug} allowedTabs={allowedTabs}
       guestOnly={guestOnly} singleTenantLocked={singleTenantLocked} ownerName={user.username} actions={props.actions}
-      isSuperadmin={props.isSuperadmin} open={paletteOpen} onOpenChange={setPaletteOpen} /> : null}
+      isSuperadmin={props.isSuperadmin} space={space} platformHosting={Boolean(space.platform_hosting)} open={paletteOpen} onOpenChange={setPaletteOpen} />
+      : platformSearch ? <CommandPalette key="platform" makerspaceId={0} makerspaceSlug="" allowedTabs={allowedTabs} guestOnly={guestOnly}
+        singleTenantLocked={singleTenantLocked} ownerName={user.username} actions={props.actions} isSuperadmin recordSearch={false}
+        platformHosting={Boolean(props.makerspaces[0]?.platform_hosting)} open={paletteOpen} onOpenChange={setPaletteOpen} /> : null}
   </>;
 }

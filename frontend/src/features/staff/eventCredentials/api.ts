@@ -12,7 +12,7 @@ import type { DesignStock as Stock } from "./badgeStocks";
 /** `parameters` is a v2 layout (stored revisions) or a Studio v3 certificate document (new saves, decision 315). */
 export type DesignInput = { parameters: LayerDocument | CardDocument; artwork_id: number | null };
 export type CertificateDesign = { id: number | null; parameters: LayerDocument | LegacyDocument | CardDocument; artwork_id: number | null; event_version: number;
-  certificate_kind?: string; uses_default?: boolean; own_designs?: string[] };
+  certificate_kind?: string; uses_default?: boolean; own_designs?: string[]; revisions?: { id: number; created_at: string }[] };
 const key = (eventId: number, kind = "") => ["events", "credentials", eventId, "certificate-design", kind, ...sessionScope()] as const;
 
 /** One design per certificate kind ("" = the event default); kinds without their own fall back to it. */

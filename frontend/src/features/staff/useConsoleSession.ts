@@ -8,6 +8,7 @@ import {
 } from "../../lib/api";
 import { contextForRoute, consoleSessionHref, offlineSessionPrefix } from "../../lib/api/sessionContext";
 import { useTenant } from "../../lib/tenant";
+import { accountStatusRefusal } from "../../lib/api/errors";
 import { useLiveUpdates } from "../../lib/useLiveUpdates";
 import { isMfaChallenge, type MfaChallenge, type MfaCompleted } from "../auth/mfaApi";
 import { consoleSpaceIds, isSuperadminUser } from "./consoleAccess";
@@ -16,9 +17,10 @@ import { type Makerspace, useStaffGet } from "./panels/shared";
 import { type RecoveryState } from "./RecoveryQuarantinePanel";
 import {
   persistSelectedMakerspace, persistStaffTab, readStoredMakerspace, staffBasePath, staffMakerspaceSlugFromPath,
-  staffTabPath, tabFromStaffPath,
+  staffTabPath, SUPERADMIN_GLOBAL_TABS, tabFromStaffPath,
 } from "./staffTabs";
 import { useSuperadminSpaceHint } from "./useSuperadminSpaceHint";
+import { tabCarriesSpace, withSpaceHint } from "./spaceAuthority";
 
 /**
  * The console's session (one account per person). A person signs in once (MemberAuthPanel)
@@ -42,6 +44,14 @@ export function useConsoleSession(guestOnly: boolean) {
     queryClient.setQueryData<StaffAuthUser | null>(["staff", "me"], value);
   }, [queryClient]);
   const [mfaChallenge, setMfaChallenge] = useState<MfaChallenge>();
+  // UX-D: a restricted or suspended person may sign in (decision 361) but every staff call answers a typed 401;
+  // without this the console silently dropped back to the sign-in form and the person never learned why.
+  const [accountLimited, setAccountLimited] = useState<{ state: "restricted" | "suspended"; detail: string } | null>(null);
+  const noteLimited = useCallback((error: unknown) => {
+    const state = accountStatusRefusal(error);
+    if (state) setAccountLimited({ state, detail: error instanceof Error ? error.message : "" });
+    return Boolean(state);
+  }, []);
   const [selected, setSelectedState] = useState<number | null>(() => readStoredMakerspace(context));
   const [oidcCallback] = useState(() => ["code", "state", "error"].some(key => new URLSearchParams(window.location.search).has(key)));
   const routeMakerspaceSlug = staffMakerspaceSlugFromPath(location.pathname, guestOnly);
@@ -86,7 +96,7 @@ export function useConsoleSession(guestOnly: boolean) {
       const startedAt = signInEpoch.current;
       const refreshed = await refreshAccessToken(context);
       let next: StaffAuthUser | null = null;
-      if (refreshed) next = await fetchMe(context).catch(() => null);
+      if (refreshed) next = await fetchMe(context).catch((error: unknown) => { noteLimited(error); return null; });
       // This restore may have been asked before the person typed their password (the tenant resolving
       // re-runs it). If a sign-in landed while it waited, its answer is stale: clearing the token or the
       // user now would drop a correct sign-in back to the form.
@@ -97,7 +107,7 @@ export function useConsoleSession(guestOnly: boolean) {
       setRestoring(false);
     })();
     return () => { active = false; };
-  }, [context, hydrateUser, oidcCallback, setUser]);
+  }, [context, hydrateUser, noteLimited, oidcCallback, setUser]);
 
   // Only the platform console has its own sign-in; people use the one person sign-in.
   const login = useMutation({
@@ -111,7 +121,10 @@ export function useConsoleSession(guestOnly: boolean) {
     },
   });
   const mfaCompleted = (result: MfaCompleted) => { setMfaChallenge(undefined); setAccessToken(result.access, context); hydrateUser(result.user); };
-  const personAuthenticated = async () => { hydrateUser(await fetchMe(context)); };
+  const personAuthenticated = async () => {
+    try { setAccountLimited(null); hydrateUser(await fetchMe(context)); }
+    catch (error) { if (!noteLimited(error)) throw error; }
+  };
 
   const makerspaces = useStaffGet<Makerspace[]>(["staff", "makerspaces"], "/admin/makerspaces", Boolean(user) && !user?.must_change_password);
   const recovery = useQuery({
@@ -132,7 +145,10 @@ export function useConsoleSession(guestOnly: boolean) {
     const space = consoleMakerspaces.find(item => item.id === id);
     if (space?.slug && !guestOnly) {
       const currentTab = tabFromStaffPath(location.pathname, guestOnly);
-      navigate(consoleSessionHref(staffTabPath(currentTab, guestOnly, platform ? undefined : space.slug), context));
+      // The flag lets StaffWorkspace land on the role's home when this tab is not open in the new space (UI-TENANCY P2-2).
+      const href = consoleSessionHref(staffTabPath(currentTab, guestOnly, platform ? undefined : space.slug), context);
+      // P3-2: the superadmin's URL names the space it now shows, so a reload or a shared link opens the same one.
+      navigate(platform && tabCarriesSpace(currentTab, SUPERADMIN_GLOBAL_TABS) ? withSpaceHint(href, space.slug) : href, { state: { spaceSwitch: true } });
     }
   }, [consoleMakerspaces, context, guestOnly, location.pathname, navigate, platform, setSelected, singleTenantLocked]);
   const activeMakerspace = useMemo(() => consoleMakerspaces.find(item => item.id === selected), [consoleMakerspaces, selected]);
@@ -149,12 +165,12 @@ export function useConsoleSession(guestOnly: boolean) {
     try { await logout(context); }
     finally {
       await wipeOfflineScopes(offlineSessionPrefix(context)).catch(() => undefined);
-      setUser(null); setSelected(null); queryClient.clear();
+      setUser(null); setSelected(null); setAccountLimited(null); queryClient.clear();
     }
   };
 
   return {
-    activeMakerspace, chooseMakerspace, consoleMakerspaces, login, mfaChallenge, setMfaChallenge, mfaCompleted,
+    accountLimited, activeMakerspace, chooseMakerspace, consoleMakerspaces, login, mfaChallenge, setMfaChallenge, mfaCompleted,
     makerspaces, personAuthenticated, platform, queryClient, recovery, refreshAuthUser, restoring, routeMakerspace,
     routeMakerspaceSlug, selected, setTab, setUser, signOut, singleTenantLocked, tenant, user,
   };

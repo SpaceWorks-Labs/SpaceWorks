@@ -25,7 +25,7 @@ export function MakerspacePublicSiteSettings({ makerspace, loading }: { makerspa
     <p className="text-xs text-muted">{t`Controls directory visibility, browser embed keys and public machine pages. The inventory catalogue has its own switch.`}</p>
     <label className="grid gap-2 text-sm font-semibold">{t`Primary homepage shortcut`}<select className="desk-input max-w-full" value={makerspace.public_landing_page ?? "auto"} disabled={loading || update.isPending}
         onChange={(event) => update.mutate({ public_landing_page: event.target.value as Makerspace["public_landing_page"] })}>
-        {[["auto", "Automatic"], ["inventory", "Inventory"], ["events", "Events"], ["bookings", "Bookings"], ["machines", "Machines"], ["membership", "Membership"]].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        {[["auto", t`Automatic`], ["inventory", t`Inventory`], ["events", t`Events`], ["bookings", t`Bookings`], ["machines", t`Machines`], ["membership", t`Membership`]].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
     </label>
     <p className="text-xs text-muted">{t`The homepage is an overview of your space. This choice puts an available area first in its shortcuts. Inventory has its own page; a disabled area is never offered.`}</p>

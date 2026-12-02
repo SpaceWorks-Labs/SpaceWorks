@@ -1,4 +1,5 @@
 import { QueryErrors } from "../../../components/ui/QueryErrors";
+import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -18,6 +19,8 @@ export function PublicFirebaseSettings() {
   const save = useMutation({ mutationFn: (config: FirebasePublic | null) => staffRequest<State>(path, { method: "PATCH", body: JSON.stringify({ config }) }),
     onSuccess: () => { void client.invalidateQueries({ queryKey: ["platform-firebase-web-settings"] }); void client.invalidateQueries({ queryKey: ["audit"] }); } });
   const [draft, setDraft] = useState<FirebasePublic | null>(null);
+  // UX-B: clearing switches off web push and Firebase telemetry for every space, so it is confirmed first.
+  const [confirmClear, setConfirmClear] = useState(false);
   useEffect(() => { if (query.data) setDraft(query.data.config ?? empty()); }, [query.data]);
   if (query.isPending) return <LogoLoader label={t`Loading Firebase web settings…`} />;
   if (query.error) return <QueryErrors queries={[query]} />;
@@ -39,7 +42,10 @@ export function PublicFirebaseSettings() {
       <input className="desk-input" value={draft[field.key]} required={field.required} onChange={event => setDraft({ ...draft, [field.key]: event.target.value })} />
     </label>)}
     <div className="flex flex-wrap gap-2"><button type="button" className="desk-button-primary" disabled={save.isPending || incomplete} onClick={() => save.mutate(draft)}>{t`Save Firebase web settings`}</button>
-      <button type="button" className="desk-button" disabled={save.isPending || !query.data?.configured} onClick={() => save.mutate(null)}>{t`Clear Firebase web settings`}</button></div>
+      <button type="button" className="desk-button" disabled={save.isPending || !query.data?.configured} onClick={() => setConfirmClear(true)}>{t`Clear Firebase web settings`}</button></div>
+    <ConfirmDialog open={confirmClear} tone="danger" title={t`Clear Firebase web settings?`} confirmLabel={t`Clear`} pending={save.isPending} error={save.error}
+      message={t`Browser notifications, Firebase Analytics and Performance stop for every space on this platform until the settings are entered again.`}
+      onCancel={() => { setConfirmClear(false); save.reset(); }} onConfirm={() => save.mutate(null, { onSuccess: () => setConfirmClear(false) })} />
     {save.error ? <p role="alert">{save.error instanceof StructuredApiError ? save.error.message : t`Could not save Firebase web settings.`}</p> : null}
     {save.isSuccess ? <p role="status">{t`Firebase web settings saved.`}</p> : null}
   </section>;

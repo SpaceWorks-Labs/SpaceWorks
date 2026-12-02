@@ -29,6 +29,8 @@ import {
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
+const SYNC_BATCH = 200;
+
 export function OfflineCheckInOperator({
   scope: resourceScope,
   download,
@@ -149,15 +151,28 @@ export function OfflineCheckInOperator({
     const queuedReceipts = state?.badgeReceipts ?? [];
     if (!state || (!state.operations.length && !queuedReceipts.length)) return;
     setBusy(true); setError(null);
+    const results: SyncResponse["results"] = [];
+    const sentReceipts: BadgeReceipt[] = [];
     try {
-      const response = await synchronize(state.roster, state.operations, queuedReceipts);
-      setState(await applySyncResults(scope, response.results, response.recorded_at, queuedReceipts));
+      // The server refuses more than 200 operations or receipts per request, so a long offline queue goes in
+      // sequential batches. Each confirmed batch is removed from local state at once: a later failure keeps
+      // only the unsent and failed work, and nothing confirmed is sent twice.
+      const batches = Math.max(Math.ceil(state.operations.length / SYNC_BATCH), Math.ceil(queuedReceipts.length / SYNC_BATCH));
+      for (let index = 0; index < batches; index += 1) {
+        const from = index * SYNC_BATCH;
+        const receiptBatch = queuedReceipts.slice(from, from + SYNC_BATCH);
+        const response = await synchronize(state.roster, state.operations.slice(from, from + SYNC_BATCH), receiptBatch);
+        results.push(...response.results); sentReceipts.push(...receiptBatch);
+        setState(await applySyncResults(scope, results, response.recorded_at, sentReceipts));
+      }
       await onSynchronized?.();
     } catch (cause) {
-      if (cause instanceof StructuredApiError && [400, 403, 410].includes(cause.status)) {
+      // Only a revoked or expired lease invalidates the whole device; a refused batch (400) keeps the queue.
+      if (cause instanceof StructuredApiError && [403, 410].includes(cause.status)) {
         await wipeOfflineState(scope); setState(null);
       }
       setError(cause instanceof Error ? cause.message : t`Could not synchronize check-ins.`);
+      if (results.length || sentReceipts.length) void onSynchronized?.();
     } finally { setBusy(false); }
   }
 

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { FlowLayout } from "../../components/layouts";
 
@@ -38,13 +38,14 @@ export function SettlementDialog({
 
   return (
     <FlowLayout presentation="dialog" open state={{ status: "ready" }} onCancel={() => { if (!pending) onCancel(); }}
-      title={title ?? t`Record payment${count > 1 ? ` for ${count} charges` : ""}`}
+      title={title ?? (count > 1 ? plural(count, { one: "Record payment for # charge", other: "Record payment for # charges" }) : t`Record payment`)}
       steps={[{ key: "receipt", label: t`Payment receipt`, state: "current" }]} current="receipt"
       footer={{ next: { label: title ? t`Save correction` : t`Save receipt`, pending,
         disabled: !receivedValid, onClick: () => onConfirm({ method, reference, received_at: new Date(receivedAt).toISOString() }) } }}
       work={<>
       <p className="mt-1 text-sm text-muted">
-        {t`How and when the money arrived. This is kept as a permanent receipt.`}</p>
+        {title ? t`Corrections never overwrite: the original receipt is kept and this correction is added after it.`
+          : t`How and when the money arrived. This is kept as a permanent receipt.`}</p>
       <div className="@container mt-3"><div className="grid gap-3 @2xl:grid-cols-3">
         <label className="block text-sm">
           <span className="eyebrow">{t`Method`}</span>

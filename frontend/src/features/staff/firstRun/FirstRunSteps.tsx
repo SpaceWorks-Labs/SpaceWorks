@@ -1,6 +1,6 @@
 import { LogoLoader } from "../../../components/LogoLoader";
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorText, Field } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
@@ -13,7 +13,19 @@ import type { Makerspace } from "../panels/shared";
 import { BoxArt } from "../../../components/BoxSpinner";
 
 /** Each step saves through the same endpoint its Settings page uses, then refreshes setup progress. */
-type StepProps = { makerspace: Makerspace; onSaved: () => void };
+/** `onStatus` lets the wizard footer show a pending save and disable "Save and continue" while no form can save (UX-B). */
+export type StepStatus = { pending: boolean; blocked: boolean };
+type StepProps = { makerspace: Makerspace; onSaved: () => void; onStatus?: (status: StepStatus) => void };
+
+function useReportStatus(onStatus: StepProps["onStatus"], pending: boolean, blocked: boolean) {
+  useEffect(() => { onStatus?.({ pending, blocked }); }, [onStatus, pending, blocked]);
+}
+
+/** Mutation state reaches React a tick after `mutate`, so a second click in that tick needs a ref, not `isPending`. */
+function useOnce() {
+  const busy = useRef(false);
+  return { start: () => { if (busy.current) return false; busy.current = true; return true; }, done: () => { busy.current = false; } };
+}
 
 function useRefresh(space: number) {
   const client = useQueryClient();
@@ -26,17 +38,20 @@ function useRefresh(space: number) {
 
 const message = (error: unknown) => error instanceof Error ? error.message : t`Something went wrong. Try again.`;
 
-export function NameStep({ makerspace, onSaved }: StepProps) {
+export function NameStep({ makerspace, onSaved, onStatus }: StepProps) {
   const refresh = useRefresh(makerspace.id);
   const [name, setName] = useState(makerspace.name);
+  const once = useOnce();
   const save = useMutation({
     mutationFn: () => staffRequest(`/admin/makerspaces/${makerspace.id}`, { method: "PATCH", body: JSON.stringify({ name: name.trim() }) }),
     onSuccess: () => { refresh(); onSaved(); },
+    onSettled: once.done,
   });
+  useReportStatus(onStatus, save.isPending, false);
   return <form id="first-run-step" className="grid gap-3" onSubmit={event => {
     event.preventDefault();
     if (name.trim() === makerspace.name.trim()) onSaved();
-    else if (name.trim()) save.mutate();
+    else if (name.trim() && once.start()) save.mutate();
   }}>
     <Field label={t`Space name`} hint={t`You can change it later in Settings › Profile & location.`}>
       <input className="desk-input w-full" required maxLength={200} value={name} disabled={save.isPending} onChange={event => setName(event.target.value)} />
@@ -54,13 +69,14 @@ export function LogoStep({ makerspace }: StepProps) {
   </div>;
 }
 
-export function HoursStep({ makerspace, onSaved }: StepProps) {
+export function HoursStep({ makerspace, onSaved, onStatus }: StepProps) {
   const refresh = useRefresh(makerspace.id);
   const client = useQueryClient();
   const path = `/admin/makerspace/${makerspace.id}/profile`;
   const profile = useQuery({ queryKey: ["makerspace-profile", makerspace.id], queryFn: () => staffRequest<MakerspaceProfile>(path) });
   const [hours, setHours] = useState(() => hoursDraft({}));
   const [invalid, setInvalid] = useState<string | null>(null);
+  const once = useOnce();
   useEffect(() => {
     if (!profile.data) return;
     const current = hoursDraft(profile.data.opening_hours);
@@ -73,14 +89,16 @@ export function HoursStep({ makerspace, onSaved }: StepProps) {
   const save = useMutation({
     mutationFn: () => staffRequest<MakerspaceProfile>(path, { method: "PATCH", body: JSON.stringify({ opening_hours: serializeHours(hours) }) }),
     onSuccess: updated => { client.setQueryData(["makerspace-profile", makerspace.id], updated); refresh(); onSaved(); },
+    onSettled: once.done,
   });
+  useReportStatus(onStatus, save.isPending, !profile.isSuccess);
   if (profile.isPending) return <LogoLoader label={t`Loading your hours…`} />;
   if (profile.error) return <ErrorText message={t`Couldn't load your hours. Skip this step and set them later in Settings.`} />;
   return <form id="first-run-step" className="grid gap-3" onSubmit={event => {
     event.preventDefault();
     const problem = validateHours(hours);
     setInvalid(problem);
-    if (!problem) save.mutate();
+    if (!problem && once.start()) save.mutate();
   }}>
     <p className="text-sm text-muted">{t`Times use ${profile.data.timezone}. Change the timezone in Settings › Profile & location.`}</p>
     <MakerspaceHoursEditor value={hours} onChange={value => { setHours(value); setInvalid(null); }} />
@@ -120,6 +138,7 @@ export function StaffStep({ makerspace }: StepProps) {
     </fieldset>
     <button type="submit" className="desk-button w-fit" disabled={!ready || invite.isPending}>{invite.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send invitation`}</button>
     {invite.error ? <ErrorText message={staffRoleErrorText(invite.error)} /> : null}
+    {email.trim() && !invite.isPending ? <p className="text-sm text-warn-ink">{t`This invitation isn't sent yet. Press Send invitation before you finish, or it won't be sent.`}</p> : null}
     {notice ? <p role="status" className="text-sm">{notice}</p> : null}
     {sent.length ? <p className="text-sm text-muted">{t`Invited so far: ${sent.join(", ")}`}</p> : null}
   </form>;

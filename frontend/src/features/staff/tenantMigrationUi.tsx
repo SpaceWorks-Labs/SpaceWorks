@@ -33,7 +33,7 @@ export function StatusPill({ children, tone = "neutral" }: {
   children: React.ReactNode;
   tone?: "neutral" | "success" | "danger" | "warn";
 }) {
-  const text = typeof children === "string" ? children.replace(/_/g, " ").toLowerCase() : "migration status";
+  const text = typeof children === "string" ? children.replace(/_/g, " ").toLowerCase() : t`migration status`;
   return <Pill tone={tone} label={text.charAt(0).toUpperCase() + text.slice(1)} />;
 }
 

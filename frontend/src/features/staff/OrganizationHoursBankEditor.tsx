@@ -9,6 +9,7 @@ import {
   useOrganizationHoursBank, useOrganizationHoursLedger, useOrganizationHoursWrites, type HoursPeriod,
 } from "./organizationHoursApi";
 import { BoxArt } from "../../components/BoxSpinner";
+import { organizationHoursRefusalText } from "./organizationHoursRefusals";
 
 const MAX_HOURS = 100000;
 const toMinutes = (hours: string) => Math.round(Number(hours) * 60);
@@ -71,7 +72,7 @@ export function OrganizationHoursBankEditor({ makerspaceId, organizationId }: { 
       <div className="flex items-end">
         <button type="submit" className="desk-button-primary w-full sm:w-fit" disabled={!allowanceReady || saveAllowance.isPending}>
           {saveAllowance.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save allowance`}</button></div>
-      {saveAllowance.error ? <p role="alert" className="text-sm text-danger sm:col-span-3">{saveAllowance.error.message}</p> : null}
+      {saveAllowance.error ? <p role="alert" className="text-sm text-danger sm:col-span-3">{organizationHoursRefusalText(saveAllowance.error)}</p> : null}
     </form>
     {data.configured ? <form className="grid gap-3 sm:grid-cols-3" onSubmit={adjustSubmit}>
       <Field label={t`Grant or adjust (hours, negative to remove)`}>

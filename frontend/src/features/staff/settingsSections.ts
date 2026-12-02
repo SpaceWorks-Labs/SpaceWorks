@@ -16,11 +16,11 @@ export type SettingsGroup = { key: string; label: string; items: readonly string
 
 export const settingsGroups = (): readonly SettingsGroup[] => [
   { key: "space", label: t`Space`, items: ["overview", "general", "branding", "public-page", "public-stats"] },
-  { key: "people", label: t`People`, items: ["tab:users", "membership", "units", "guest-passes", "community", "presence"] },
+  { key: "people", label: t`People`, items: ["tab:users", "membership", "units", "groupings", "eligibility", "guest-passes", "visitor-waiver", "community", "joining", "wallet", "eraser", "presence", "displays"] },
   { key: "areas", label: t`Areas`, items: ["tab:modules", "features", "lending", "materials", "events", "bookings", "tab:shop/settings"] },
   { key: "money", label: t`Money`, items: ["money", "pricing", "tab:donations/profile"] },
   { key: "communication", label: t`Communication`, items: ["notifications", "channels", "email", "tab:emailtemplates", "tab:email-logs"] },
-  { key: "integrations", label: t`Integrations`, items: ["integrations", "health", "tab:api"] },
+  { key: "integrations", label: t`Integrations`, items: ["integrations", "health", "tab:analytics", "tab:api"] },
   { key: "administration", label: t`Administration`, items: ["privacy", "hosting", "tab:security", "tab:audit", "tab:exports", "tab:backups", "tab:usage", "tab:migration"] },
 ];
 

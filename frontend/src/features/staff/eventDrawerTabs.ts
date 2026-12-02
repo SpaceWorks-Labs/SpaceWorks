@@ -3,30 +3,72 @@ import { useOpsTabs } from "./opsPresentation";
 import type { StaffEvent } from "./eventsApi";
 import type { eventAccess } from "./eventStaffPermissions";
 
-/** Everything past the day-of-event work, in the order the "More" tab lists it. */
+/**
+ * Everything past the day-of-event work, grouped into the event's sub-areas. `?eventTab=more`
+ * opens the hub (EventMoreHub) listing each group; a section's sub-navigation shows only its group.
+ */
+export const MORE_GROUPS = ["guests", "programme", "people", "setup"] as const;
+export type MoreGroup = typeof MORE_GROUPS[number];
 export const MORE_SECTIONS = [
-  { key: "tickets", label: t`Tickets & invites` },
-  { key: "speakers", label: t`Speakers` },
-  { key: "feedback", label: t`Feedback` },
-  { key: "broadcasts", label: t`Broadcasts` },
-  { key: "analytics", label: t`Analytics` },
-  { key: "website", label: t`Website` },
-  { key: "team", label: t`Team` },
-  { key: "settings", label: t`Settings` },
-  { key: "applications", label: t`Applications` },
-  { key: "programme-teams", label: t`Teams and projects` },
-  { key: "judging", label: t`Judging` },
-  { key: "mentor-desk", label: t`Mentor Desk` },
-  { key: "volunteers", label: t`Volunteers` },
-  { key: "certificates", label: t`Certificates and ID cards` },
-  { key: "programme-setup", label: t`Programme setup` },
-  { key: "stage-forms", label: t`Stage forms` },
-  { key: "reimbursements", label: t`Travel support` },
-  // Lane L21a: the event crew and extra check-in lists (swag, meals, workshops).
-  { key: "crew", label: t`Crew` },
-  { key: "checkin-lists", label: t`Check-in lists` },
+  { key: "tickets", group: "guests" },
+  { key: "broadcasts", group: "guests" },
+  { key: "feedback", group: "guests" },
+  // Lane L21a: extra check-in lists (swag, meals, workshops).
+  { key: "checkin-lists", group: "guests" },
+  { key: "applications", group: "programme" },
+  { key: "programme-teams", group: "programme" },
+  { key: "judging", group: "programme" },
+  { key: "mentor-desk", group: "programme" },
+  { key: "stage-forms", group: "programme" },
+  { key: "programme-setup", group: "programme" },
+  { key: "team", group: "people" },
+  // Lane L21a: the event crew.
+  { key: "crew", group: "people" },
+  { key: "volunteers", group: "people" },
+  { key: "speakers", group: "people" },
+  { key: "reimbursements", group: "people" },
+  { key: "settings", group: "setup" },
+  { key: "website", group: "setup" },
+  { key: "certificates", group: "setup" },
+  { key: "analytics", group: "setup" },
 ] as const;
 export type MoreSection = typeof MORE_SECTIONS[number]["key"];
+
+/** Labels are built at render time so a language switch re-translates them. */
+export function moreSectionLabel(key: MoreSection): string {
+  switch (key) {
+    case "tickets": return t`Tickets & invites`;
+    case "broadcasts": return t`Broadcasts`;
+    case "feedback": return t`Feedback`;
+    case "checkin-lists": return t`Check-in lists`;
+    case "applications": return t`Applications`;
+    case "programme-teams": return t`Teams and projects`;
+    case "judging": return t`Judging`;
+    case "mentor-desk": return t`Mentor Desk`;
+    case "stage-forms": return t`Stage forms`;
+    case "programme-setup": return t`Programme setup`;
+    case "team": return t`Team`;
+    case "crew": return t`Crew`;
+    case "volunteers": return t`Volunteers`;
+    case "speakers": return t`Speakers`;
+    case "reimbursements": return t`Travel support`;
+    case "settings": return t`Settings`;
+    case "website": return t`Website`;
+    case "certificates": return t`Certificates and ID cards`;
+    case "analytics": return t`Analytics`;
+  }
+}
+
+export function moreGroupLabel(group: MoreGroup): string {
+  switch (group) {
+    case "guests": return t`Guests and tickets`;
+    case "programme": return t`Programme`;
+    case "people": return t`People`;
+    case "setup": return t`Setup and results`;
+  }
+}
+
+export const moreGroupOf = (key: MoreSection): MoreGroup => MORE_SECTIONS.find(section => section.key === key)!.group;
 
 /** Credential tools keep their independent switches and the existing event grants. */
 export function eventCredentialTools(event: StaffEvent | undefined, access: ReturnType<typeof eventAccess>, features: readonly string[]) {
@@ -89,26 +131,36 @@ export function eventDrawerSurfaces(event: StaffEvent | undefined, access: Retur
 }
 
 type Choice = { key: string; label: string; count?: number };
+export type MoreSectionLink = { key: MoreSection; label: string; href: string; group: MoreGroup };
 
 /**
  * Top tabs are Overview, Registrations, Check-in and More. Each More section keeps its own
  * `eventTab` value, so links written before the More tab existed (`?eventTab=tickets`,
- * `?eventTab=settings`, …) still open the right section, and `?eventTab=more` opens the first.
+ * `?eventTab=settings`, …) still open the right section. `?eventTab=more` opens the hub of
+ * sub-areas, or the only section when the viewer holds just one. A section's sub-navigation
+ * lists the sections of its own group, so the row stays short.
  */
 export function useEventDrawerTabs(top: Choice[], sections: Record<MoreSection, boolean>, credentialsLabel?: string) {
-  const available = MORE_SECTIONS.filter((section) => sections[section.key]).map((section) =>
-    section.key === "certificates" && credentialsLabel ? { ...section, label: credentialsLabel } : section);
+  const available = MORE_SECTIONS.filter((section) => sections[section.key]).map((section) => ({
+    key: section.key as MoreSection, group: section.group as MoreGroup,
+    label: section.key === "certificates" && credentialsLabel ? credentialsLabel : moreSectionLabel(section.key) }));
   const more = available.length ? [{ key: "more", label: t`More` }] : [];
   const ops = useOpsTabs("eventTab", [...top, ...more, ...available], "overview");
-  const section = ops.active === "more" ? available[0]?.key
+  const section = ops.active === "more" ? available.length === 1 ? available[0].key : undefined
     : available.find((choice) => choice.key === ops.active)?.key;
+  const group = section ? moreGroupOf(section) : undefined;
   const topKeys = new Set([...top, ...more].map((choice) => choice.key));
-  const sectionKeys = new Set<string>(available.map((choice) => choice.key));
+  const groupKeys = new Set<string>(available.filter((choice) => choice.group === group).map((choice) => choice.key));
+  const links: MoreSectionLink[] = available.map((choice) => ({ ...choice, href: ops.href(choice.key) }));
   return {
-    active: section ? "more" : ops.active,
-    section: section as MoreSection | undefined,
+    active: section || ops.active === "more" ? "more" : ops.active,
+    section,
+    group,
     tabs: ops.tabs.filter((tab) => topKeys.has(tab.key)),
-    sectionTabs: ops.tabs.filter((tab) => sectionKeys.has(tab.key)),
+    sectionTabs: ops.tabs.filter((tab) => groupKeys.has(tab.key)),
+    /** Every held section with its link, for the More hub. */
+    links,
+    hubHref: ops.href("more"),
     select: ops.select,
     onClickCapture: ops.onClickCapture,
   };

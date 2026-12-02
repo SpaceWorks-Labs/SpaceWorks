@@ -5,7 +5,6 @@ import { capabilityOn } from "../../lib/features";
 import { MyNotificationSettings } from "../notifications/MyNotificationSettings";
 import { Suspense, type ReactNode } from "react";
 
-import { ListLayout } from "../../components/layouts";
 import type { StaffAuthUser } from "../../lib/api";
 import { featureEnabled } from "../../lib/features";
 import { getStaffAccess, REFUND_SUBJECT_ACTIONS } from "./staffAccess";
@@ -16,15 +15,14 @@ import { PlatformSpaceBreadcrumb } from "./platformConsole/PlatformSpaceBreadcru
 import { StaffPlatformTabContent } from "./StaffPlatformTabContent";
 import type { Makerspace } from "./panels/shared";
 import { StaffPanelErrorBoundary } from "./StaffPanelErrorBoundary";
-import { PlatformProgrammeDashboard } from "./eventProgramme/PlatformProgrammeDashboard";
-import { PLATFORM_CONSOLE_PAGES, PlatformConsoleContent } from "./platformConsole/platformConsolePages";
-import { GrantedResourcesPanel } from "./GrantedResourcesPanel";
+import { spacelessTabContent } from "./StaffSpacelessTabContent";
 import { ConsumablesPanel, IncidentRegister, RepairsPanel, SchedulePanel } from "./StaffTabLoaders";
 import { AllowedTabsContext } from "./areaOverview/allowedTabsContext";
 import { ConsoleMemberActivity } from "./memberActivity/ConsoleMemberActivity";
-import { ShopPanel, PlatformSpacesPanel, DonationsArea } from "./StaffTabLoaders";
+import { ShopPanel, DonationsArea, RequestsHub } from "./StaffTabLoaders";
+import { LimitedPeopleTab } from "./panels/LimitedPeoplePages";
 
-import { PaymentsPanel, RefundQueue, FinancePanel, EventPayoutsSection, DevicesPanel, DashboardPanel, NotificationInbox, DirectLoans, Inventory, Ledger, MachinesPanel, EventsPanel, OrganizedEventsPanel, OrganizationAnalyticsPanel, OrganizationsPanel, BookingsPanel, MembersPanel, MemberCardsPanel, QrTools, RequestsPanel, OperationsReports, AuditLog, BulkImport, ScannerPanel, ContainersPanel, StocktakePanel, StockTransferPanel, ProcurementPanel, WarrantyPanel, AccountabilityPanel, Categories, NeedsFixTab, HandoverConsole } from "./StaffTabLoaders";
+import { PaymentsPanel, RefundQueue, FinancePanel, EventPayoutsSection, DevicesPanel, DashboardPanel, NotificationInbox, DirectLoans, Inventory, Ledger, MachinesPanel, EventsPanel, OrganizedEventsPanel, OrganizationAnalyticsPanel, BookingsPanel, MembersPanel, MemberCardsPanel, QrTools, RequestsPanel, OperationsReports, AuditLog, BulkImport, ScannerPanel, ContainersPanel, StocktakePanel, StockTransferPanel, ProcurementPanel, WarrantyPanel, AccountabilityPanel, Categories, NeedsFixTab, HandoverConsole } from "./StaffTabLoaders";
 
 export function StaffTabContent({
   activeMakerspace,
@@ -84,37 +82,9 @@ export function StaffTabContent({
   singleTenantLocked?: boolean;
   lockedMakerspaceId?: number;
 }) {
-  if (activeTab === "platform-dashboard" && isSuperadmin && !singleTenantLocked) {
-    return <StaffPanelErrorBoundary resetKey="platform-dashboard"><Suspense fallback={<LogoLoader label={t`Loading panel`} />}><PlatformProgrammeDashboard /></Suspense></StaffPanelErrorBoundary>;
-  }
-  if (activeTab === "platform-spaces" && isSuperadmin && !singleTenantLocked) {
-    return <StaffPanelErrorBoundary resetKey="platform-spaces"><Suspense fallback={<LogoLoader label={t`Loading panel`} />}><PlatformSpacesPanel /></Suspense></StaffPanelErrorBoundary>;
-  }
-  // The other platform pages (People & access, Security, Data & recovery, Settings, Analytics) need no chosen space.
-  if (PLATFORM_CONSOLE_PAGES.includes(activeTab) && isSuperadmin && !singleTenantLocked) {
-    return <StaffPanelErrorBoundary resetKey={activeTab}><Suspense fallback={<LogoLoader label={t`Loading panel`} />}>
-      <PlatformConsoleContent activeTab={activeTab} activeMakerspace={activeMakerspace} makerspaces={makerspaces} currentUser={currentUser} onAuthRefresh={onAuthRefresh} />
-    </Suspense></StaffPanelErrorBoundary>;
-  }
-  if (activeTab === "organizations") {
-    return <StaffPanelErrorBoundary resetKey="organizations"><Suspense fallback={<LogoLoader label={t`Loading panel`} />}><OrganizationsPanel isSuperadmin={isSuperadmin} makerspaces={makerspaces} /></Suspense></StaffPanelErrorBoundary>;
-  }
-  if (activeTab === "granted" && (currentUser.event_grants?.length || currentUser.booking_grants?.length)) {
-    if (singleTenantLocked && lockedMakerspaceId === undefined) return <ListLayout header={{ title: t`Assigned resources` }} state={{ status: "ready" }}
-      isEmpty empty={{ message: t`Unable to resolve this makerspace.` }} body={{ kind: "rows", rows: null }} />;
-    return <StaffPanelErrorBoundary resetKey="granted"><Suspense fallback={<LogoLoader label={t`Loading panel`} />}><GrantedResourcesPanel eventGrants={currentUser.event_grants} bookingGrants={Boolean(currentUser.booking_grants?.length)} bookingGrantList={currentUser.booking_grants} makerspaceId={singleTenantLocked ? lockedMakerspaceId : undefined} /></Suspense></StaffPanelErrorBoundary>;
-  }
-  // Cross-venue organizer pages read no space: an organization member without a space role opens them too.
-  if (!activeMakerspace && activeTab === "organized" && !isSuperadmin) {
-    return <StaffPanelErrorBoundary resetKey="organized"><Suspense fallback={<LogoLoader label={t`Loading panel`} />}><OrganizedEventsPanel /></Suspense></StaffPanelErrorBoundary>;
-  }
-  if (!activeMakerspace && activeTab === "organization-analytics" && !isSuperadmin && !singleTenantLocked) {
-    return <StaffPanelErrorBoundary resetKey="organization-analytics"><Suspense fallback={<LogoLoader label={t`Loading panel`} />}><OrganizationAnalyticsPanel makerspaces={makerspaces} /></Suspense></StaffPanelErrorBoundary>;
-  }
-  if (!activeMakerspace) {
-    return <ListLayout header={{ title: t`No makerspace` }} state={{ status: "ready" }}
-      isEmpty empty={{ message: t`Assign a makerspace to this account.` }} body={{ kind: "rows", rows: null }} />;
-  }
+  // Platform pages, organization pages, assigned resources and the no-space message (StaffSpacelessTabContent.tsx).
+  const spaceless = spacelessTabContent({ activeTab, activeMakerspace, makerspaces, isSuperadmin, currentUser, onAuthRefresh, singleTenantLocked, lockedMakerspaceId });
+  if (spaceless !== null || !activeMakerspace) return spaceless;
   const makerspaceKey = activeMakerspace.id;
   // A platform superadmin has no membership row; inside a chosen space they hold every action (#115).
   const actorActions = isSuperadmin ? currentUser.superadmin_actions ?? []
@@ -134,7 +104,7 @@ export function StaffTabContent({
         <DevicesPanel key={makerspaceKey} makerspaceId={makerspaceKey} />
       ) : null}
       {activeTab === "dashboard" ? (
-        <DashboardPanel key={makerspaceKey} makerspace={activeMakerspace} canManageMakerspace={canManageMakerspace} allowedTabs={allowedTabs} actions={actorActions} isSuperadmin={isSuperadmin} progress={progress} singleTenantLocked={singleTenantLocked} guestOnly={guestOnly} />
+        <DashboardPanel key={makerspaceKey} makerspace={activeMakerspace} canManageMakerspace={canManageMakerspace} allowedTabs={allowedTabs} actions={actorActions} isSuperadmin={isSuperadmin} progress={progress} singleTenantLocked={singleTenantLocked} guestOnly={guestOnly} otherSpaces={isSuperadmin || singleTenantLocked ? [] : makerspaces.filter(space => space.id !== makerspaceKey && currentUser.makerspaces.some(entry => entry.id === space.id && entry.actions.length > 0 && entry.source !== "organization"))} />
       ) : null}
       {activeTab === "notifications" ? (
         <NotificationInbox key={makerspaceKey} makerspace={activeMakerspace} canManageMembers={has("manage_members")} />
@@ -143,6 +113,7 @@ export function StaffTabContent({
         <h1 className="title-panel mb-4">{t`My notification channels`}</h1>
         <MyNotificationSettings key={makerspaceKey} makerspaceId={makerspaceKey} />
       </section> : null}
+      {activeTab === "decisions" && allowedTabs.includes("decisions") ? <RequestsHub key={makerspaceKey} makerspace={activeMakerspace} allowedTabs={allowedTabs} guestOnly={guestOnly} singleTenantLocked={singleTenantLocked} /> : null}
       {activeTab === "requests" ? (
         <RequestsPanel
           key={makerspaceKey}
@@ -213,6 +184,7 @@ export function StaffTabContent({
       {activeTab === "cards" && canUseMemberCards ? (
         <MemberCardsPanel key={makerspaceKey} makerspaceId={activeMakerspace.id} enabledFeatures={activeMakerspace.enabled_features ?? []} />
       ) : null}
+      <LimitedPeopleTab activeTab={activeTab} makerspace={activeMakerspace} actions={actorActions} isSuperadmin={isSuperadmin} allowedTabs={allowedTabs} />
       {activeTab === "payments" && (has("view_finance") || has("record_payment") || ownsAreaCharges(actorActions)) ? <PaymentsPanel key={makerspaceKey} makerspaceId={activeMakerspace.id} makerspaceName={activeMakerspace.name} actorActions={actorActions} isSuperadmin={isSuperadmin} /> : null}
       {activeTab === "refunds" && allowedTabs.includes("refunds") ? <RefundQueue key={makerspaceKey} makerspaceId={activeMakerspace.id}
         makerspaceName={activeMakerspace.name} canEditPolicy={canManageMakerspace} enabledFeatures={activeMakerspace.enabled_features ?? []}
@@ -283,7 +255,7 @@ export function StaffTabContent({
       ) : null}
       {activeTab === "bulk" && canEditInventory ? <BulkImport key={makerspaceKey} makerspace={activeMakerspace} /> : null}
       {activeTab === "qr" && canManageQr ? <QrTools key={makerspaceKey} makerspace={activeMakerspace} /> : null}
-      {activeTab === "scanner" && canManageQr ? (
+      {activeTab === "scanner" && (canManageQr || has("view_inventory")) ? (
         <ScannerPanel
           key={makerspaceKey}
           makerspace={activeMakerspace}

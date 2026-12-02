@@ -168,14 +168,14 @@ export default function EventCheckInScanner({
   const blockedReason = !resolved || confirmable
     ? null
     : resolved.status === "waitlisted"
-      ? "Waitlisted registrations cannot be checked in until they are promoted."
+      ? t`Waitlisted registrations cannot be checked in until they are promoted.`
       : resolved.status === "attended"
-        ? "This registration is already checked in."
+        ? t`This registration is already checked in.`
         : resolved.status === "cancelled"
-          ? "This registration was cancelled, so it cannot be checked in."
+          ? t`This registration was cancelled, so it cannot be checked in.`
           : resolved.event_status === "cancelled"
-            ? "This event was cancelled, so attendance cannot be confirmed."
-            : `Attendance cannot be confirmed while this event is ${resolved.event_status}.`;
+            ? t`This event was cancelled, so attendance cannot be confirmed.`
+            : t`Attendance cannot be confirmed while this event is ${opsStatusLabel(resolved.event_status ?? "").toLowerCase()}.`;
 
   // Attendance tools (print the attended badge, correct a mistaken check-in) apply to the guest just
   // confirmed and to a scanned code that was already checked in. They carry the correction, so the

@@ -27,3 +27,12 @@ it("uses the shared staff request path for reauthentication and reports a reject
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(api).toHaveBeenCalledWith("/admin/platform/firebase-web-settings", expect.objectContaining({ method: "PATCH" }));
 });
+it("asks before clearing the platform-wide settings and names what stops (UX-B 1.0.0)", async () => {
+  api.mockResolvedValue({ configured: true, config }); mount(); await screen.findByDisplayValue("project");
+  fireEvent.click(screen.getByText("Clear Firebase web settings"));
+  const dialog = await screen.findByRole("dialog", { name: "Clear Firebase web settings?" });
+  expect(dialog.textContent).toContain("Browser notifications");
+  expect(api.mock.calls.filter(([, init]) => init?.method === "PATCH")).toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+  await waitFor(() => expect(api).toHaveBeenCalledWith("/admin/platform/firebase-web-settings", { method: "PATCH", body: JSON.stringify({ config: null }) }));
+});

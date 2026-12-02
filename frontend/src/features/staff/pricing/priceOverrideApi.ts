@@ -81,7 +81,7 @@ export const SOURCE_WORDS: Record<string, string> = {
   none: t`not priced`,
 };
 
-export const sourceWords = (source: string) => SOURCE_WORDS[source] ?? "not priced";
+export const sourceWords = (source: string) => SOURCE_WORDS[source] ?? t`not priced`;
 
 export const UNIT_WORDS: Record<string, string> = {
   item: t`per item`, item_day: t`per item per day`, hour: t`per hour`, material_unit: t`per unit of material`,

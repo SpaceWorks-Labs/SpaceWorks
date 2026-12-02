@@ -5,6 +5,7 @@ import { staffRequest } from "../../../lib/api";
 import type { LayerDocument } from "./layout";
 import type { CardDocument } from "../../../components/card-designer/cardTypes";
 import { CertificateLibraryEditor } from "./CertificateLibraryEditor";
+import { eventErrorText } from "../eventUi";
 
 type LibraryRow = { id: number; name: string; version: number };
 type Revision = { id: number; parameters: LayerDocument | CardDocument; artwork_id: number | null };
@@ -42,7 +43,7 @@ export function CertificateLibrary({ makerspaceId, eventId, document, eventVersi
       {revisions.data?.results.map((revision) => <button key={revision.id} type="button" className="desk-button" disabled={copy.isPending || eventVersion === undefined} onClick={() => copy.mutate(revision.id)}>{t`Copy revision ${revision.id} to this event`}</button>)}
       <button type="button" className="desk-button" disabled={!selected || !eventRevisionId || !name.trim() || capture.isPending} onClick={() => capture.mutate(true)}>{t`Append saved event design and artwork as a library revision`}</button>
       {copy.isSuccess || save.isSuccess ? <p role="status" className="text-sm text-success-ink">{t`Template saved. Issued certificates keep their original design.`}</p> : null}
-      {error ? <p role="alert" className="text-sm text-danger">{error.message}</p> : null}
+      {error ? <p role="alert" className="text-sm text-danger">{eventErrorText(error)}</p> : null}
     </div>
   </details>;
 }

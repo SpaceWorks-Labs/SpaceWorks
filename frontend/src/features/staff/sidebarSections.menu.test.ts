@@ -38,7 +38,7 @@ describe("Space Manager menu (task groups)", () => {
       "manage_events", "manage_bookings", "manage_members", "view_audit", "view_finance", "accept_request", "issue_request",
       "issue_direct_loan", "manage_devices"], false, false);
     const nav = sidebarSections(access.allowedTabs, "dashboard", undefined, undefined, false, true);
-    expect(nav.map(section => section.label)).toEqual(["Today", "People", "Inventory & loans", "Machines", "Events", "Bookings", "Shop", "Money", "Insights", "Space settings"]);
+    expect(nav.map(section => section.label)).toEqual(["Today", "People", "Inventory", "Machines", "Events", "Bookings", "Shop", "Money", "Insights", "Organizations", undefined]);
     const people = nav.find(section => section.key === "people")!;
     expect(people.items[0]).toMatchObject({ key: "users", label: "Staff & roles" });
     const inventory = nav.find(section => section.key === "inventory")!;
@@ -52,14 +52,17 @@ describe("Space Manager menu (task groups)", () => {
     const nav = sidebarSections(all, "api", undefined, undefined, false, true);
     const family = nav.find(section => section.key === "settings")!.items[0];
     expect(family.children?.map(item => item.key)).toEqual(["settings", "security", "emailtemplates", "email-logs", "api", "exports", "backups", "usage", "modules", "migration"]);
-    expect(family.children?.[0].label).toBe("All settings");
+    expect(family.children?.[0].label).toBe("Settings");
   });
 
-  it("leaves every other role's menu unchanged", () => {
+  it("leaves every other role on the generic menu, under the same Today heading (UX-FIX-2 P2-1)", () => {
     for (const actions of [["view_inventory", "edit_inventory"], ["manage_events"], ["manage_bookings"], ["manage_machines"]]) {
       const tabs = getStaffAccess(actions, false, false).allowedTabs;
       expect(JSON.stringify(sidebarSections(tabs, "dashboard"))).toEqual(JSON.stringify(sidebarSections(tabs, "dashboard", undefined, undefined, false, false)));
-      expect(sidebarSections(tabs, "dashboard").map(section => section.key)).not.toContain("today");
+      const keys = sidebarSections(tabs, "dashboard").map(section => section.key);
+      expect(keys[0]).toBe("today");
+      expect(keys).not.toContain("home");
+      expect(keys).not.toContain("desk");
     }
   });
 });
@@ -67,10 +70,9 @@ describe("Space Manager menu (task groups)", () => {
 describe("superadmin platform menu (SA-4, decision 285)", () => {
   const platformTabs = ["platform-dashboard", "platform-spaces", "platform-access", "platform-inbox", "platform-analytics",
     "platform-limits", "platform-data", "platform-security", "platform"];
-  it("uses the /control/ group names in their order, then platform settings", () => {
+  it("lists the pages in /control/ group order under one Platform heading (UX-FIX-2 P2-5)", () => {
     const nav = sidebarSections(platformTabs, "platform-dashboard");
-    expect(nav.map(section => section.label)).toEqual(["Overview", "Spaces", "People & roles", "Messaging & notifications",
-      "Integrations & analytics", "Limits & hosting", "Data & recovery", "Security & audit", "Platform settings"]);
+    expect(nav.map(section => section.label)).toEqual(["Platform"]);
     expect(nav.flatMap(section => section.items.map(item => item.key))).toEqual(platformTabs);
   });
 });

@@ -3,7 +3,7 @@ import { useTransitionNavigate } from "../../lib/motion";
 import { staffPathState } from "./staffTabs";
 
 /**
- * A console tab's internal view kept in the URL path (0.12.0 row 15): `/m/lab/admin/shop/pos`,
+ * A console tab's internal view kept in the URL path (1.0.0 row 15): `/m/lab/admin/shop/pos`,
  * `/admin/finance/disputes`. Every view can then be bookmarked, shared and reloaded. The
  * caller owns the list of views: an absent or unknown `segment` falls back to its default,
  * because some views appear only after a query settles (Finance's access check). The tab

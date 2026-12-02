@@ -103,7 +103,7 @@ function BookingActions({ booking, onAction, undoEnabled }: { booking: Booking; 
     ] : [];
   return <div className="flex flex-wrap items-center justify-end gap-3">
     {primary ? <button className="desk-button" type="button" onClick={() => onAction(primary.action)}>{primary.label}</button> : null}
-    {overflow.length ? <OverflowMenu label={"Actions for " + booking.name} actions={overflow} /> : null}
+    {overflow.length ? <OverflowMenu label={t`Actions for ${booking.name}`} actions={overflow} /> : null}
   </div>;
 }
 

@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import type { ApiPath } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
+import { StructuredApiError } from "../../lib/api/errors";
 import type { CustomAnswers } from "../forms/customFormTypes";
 import { useSpaceInvalidation, type BookableSpace, type Booking } from "./bookingsApi";
 
@@ -18,6 +19,9 @@ export function useEditBooking(makerspaceId: number, spaceId: number, bookingId:
         method: kind === "details" ? "PATCH" : "POST", body: JSON.stringify(body),
       });
     }, onSuccess: invalidate,
+    // UI-EDIT-A: a refused move or edit (the booking changed state, or the slot was taken) refreshes the list so the
+    // drawer shows the booking as it is now; a price change keeps the list as is and asks for confirmation instead.
+    onError: (error) => { if (error instanceof StructuredApiError && error.status === 409 && error.code !== "price_changed") void invalidate(); },
   });
 }
 

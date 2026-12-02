@@ -15,7 +15,7 @@ describe("platform workspace before a space is chosen", () => {
   it("offers only platform operations and defaults to the platform dashboard", () => {
     const access = getStaffAccess([], true, false);
     // Spaces (c83723fb) and Analytics (7623e0da, L25) are platform tabs too.
-    // People & access, Platform security and Data & recovery joined them in 0.12.0.
+    // People & access, Platform security and Data & recovery joined them in 1.0.0.
     expect(access.allowedTabs).toEqual(["platform-dashboard", "platform-spaces", "platform-inbox", "platform-access", "platform-security", "platform-data",
       "platform-limits", "users", "security", "organizations", "modules", "backups", "migration", "platform", "platform-analytics"]);
     expect(access.defaultTab).toBe("platform-dashboard");
@@ -38,7 +38,10 @@ describe("platform workspace before a space is chosen", () => {
     const navigation = within(screen.getByRole("navigation", { name: "Staff sections" }));
     expect(navigation.queryByRole("link", { name: "Inventory" })).toBeNull();
     expect(navigation.queryByRole("link", { name: "Payments" })).toBeNull();
-    expect(screen.queryByRole("button", { name: /search and commands/i })).toBeNull();
+    // Decision 1100: the superadmin's Ctrl/Cmd-K also works before a space is chosen (pages and platform settings).
+    // The shell draws its usual trigger (sidebar, plus the phone top bar), exactly as inside a space; record search
+    // stays off, so no space-scoped search, job or inbox request is made.
+    expect(screen.getAllByRole("button", { name: /search and commands/i }).length).toBeGreaterThan(0);
     expect(mocks.request.mock.calls.some(([url]) => /\/search|\/jobs|notification-inbox/.test(url))).toBe(false);
   });
 
@@ -53,7 +56,7 @@ describe("platform workspace before a space is chosen", () => {
 describe("platform workspace inside a chosen space (#115)", () => {
   it("holds every action and opens the space's tenant tabs next to the platform ones", () => {
     const access = getStaffAccess(SUPERADMIN, true, false);
-    for (const tab of ["dashboard", "requests", "inventory", "reports", "ledger", "settings", "emailtemplates", "email-logs",
+    for (const tab of ["dashboard", "decisions", "requests", "inventory", "reports", "ledger", "settings", "emailtemplates", "email-logs",
       "exports", "members", "payments", "audit", "platform-dashboard", "platform", "modules"]) expect(access.allowedTabs).toContain(tab);
     expect(access.canSeeHardware).toBe(true);
     expect(access.canViewFinance).toBe(true);
@@ -66,7 +69,9 @@ describe("platform workspace inside a chosen space (#115)", () => {
       user: user({ is_superuser: true, role: "superadmin", kind: "platform", makerspaces: [] }) });
     expect(screen.getByTestId("tab")).toHaveTextContent("reports");
     const navigation = within(screen.getByRole("navigation", { name: "Staff sections" }));
-    expect(navigation.getByRole("link", { name: "Requests" })).toHaveAttribute("href", "/admin/requests?context=platform");
+    expect(navigation.getByRole("link", { name: "Borrow requests" })).toHaveAttribute("href", "/admin/requests?context=platform&for_space=lab");
+    // DEEP-UX-5: the unified hub carries the chosen space like every other tenant page.
+    expect(navigation.getByRole("link", { name: "Requests" })).toHaveAttribute("href", "/admin/decisions?context=platform&for_space=lab");
     expect(screen.getAllByRole("button", { name: /search and commands/i }).length).toBeGreaterThan(0);
     expect(screen.getByText("Working in Community Lab as the platform superadmin.")).toBeInTheDocument();
   });

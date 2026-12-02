@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
 import type { DepartureInput, DepartureOutcome } from "../bookings/DepartureForm";
@@ -18,13 +18,33 @@ export const queueKeys = {
   issues: (makerspaceId: number) => ["booking-issues", makerspaceId] as const,
 };
 
-/** Requests across every space this actor manages reservations for (newest decisions first in the UI). */
-export function useBookingQueue(makerspaceId: number, status: QueueStatus, page: number, space?: number) {
-  const query = new URLSearchParams({ status, page: String(page), ordering: status === "pending" ? "created_at" : "starts_at" });
+/** DEEP-UX-4 time windows: `upcoming` (not over yet), `today` (space-local day), `past` (already over). */
+export type QueueWindow = "" | "upcoming" | "today" | "past";
+export type QueueFilters = { status: QueueStatus; page: number; space?: number; window?: QueueWindow; q?: string };
+/** `status_counts` counts every status under the other filters (space, window, search). */
+export type QueuePage = Paginated<Booking> & { status_counts?: Partial<Record<BookingStatus, number>> };
+
+/** Review queues read oldest request first; upcoming bookings soonest first; past ones newest first. */
+export function queueOrdering(status: QueueStatus, window?: QueueWindow) {
+  if (status === "pending") return "created_at";
+  return window === "past" || status === "completed" || status === "no_show" ? "-starts_at" : "starts_at";
+}
+
+/**
+ * Requests across every space this actor manages reservations for. Reusable by any list that
+ * shows booking work (filters are props, the key carries the space id); a booking's stable
+ * detail URL is `bookings?space=<space_id>&booking=<id>`.
+ */
+export function useBookingQueue(makerspaceId: number, filters: QueueFilters) {
+  const { status, page, space, window = "", q = "" } = filters;
+  const query = new URLSearchParams({ status, page: String(page), ordering: queueOrdering(status, window) });
   if (space) query.set("space", String(space));
+  if (window) query.set("window", window);
+  if (q.trim()) query.set("q", q.trim());
   return useQuery({
-    queryKey: [...queueKeys.queue(makerspaceId), status, page, space ?? ""],
-    queryFn: () => staffRequest<Paginated<Booking>>(`/admin/makerspaces/${makerspaceId}/bookings/?${query}`),
+    queryKey: [...queueKeys.queue(makerspaceId), status, page, space ?? "", window, q.trim()],
+    queryFn: () => staffRequest<QueuePage>(`/admin/makerspaces/${makerspaceId}/bookings/?${query}`),
+    placeholderData: keepPreviousData,
   });
 }
 

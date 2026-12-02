@@ -10,8 +10,8 @@ import type { DiscountForm } from "./discountForm";
 
 type MemberRow = { id: number; user: { id: number; username: string; display_name: string } };
 
-const AUDIENCES: [DiscountForm["audience"], string][] = [
-  ["all_members", "All members"], ["plan", "Members on a plan"], ["member", "One member"],
+const audienceChoices = (): [DiscountForm["audience"], string][] => [
+  ["all_members", t`All members`], ["plan", t`Members on a plan`], ["member", t`One member`],
 ];
 
 /** Who gets the discount: everyone, a plan's members (from the plans list) or one member (by search). */
@@ -30,7 +30,7 @@ export function DiscountAudienceFields({ makerspaceId, form, problems, membershi
   });
   const options = (members.data?.results ?? []).map(row => ({
     id: row.user.id, label: row.user.display_name || row.user.username, detail: `@${row.user.username}` }));
-  const audiences = AUDIENCES.filter(([value]) => value !== "plan" || membershipOn || form.audience === "plan");
+  const audiences = audienceChoices().filter(([value]) => value !== "plan" || membershipOn || form.audience === "plan");
   return <div className="grid gap-3">
     <fieldset className="grid gap-1">
       <legend className="text-sm font-semibold text-ink">{t`Who gets it`}</legend>

@@ -2,6 +2,7 @@
 // upload a file, or paste the link of a Google Sheet shared as "anyone with the link".
 // The server fetches the sheet's CSV export and runs the same preview as for a file.
 import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useId, useState } from "react";
 import { Link, Sheet } from "lucide-react";
 
@@ -14,8 +15,8 @@ const SHEET_LINK = /^https:\/\/docs\.google\.com\/spreadsheets\/(?:u\/\d{1,2}\/)
 /** "" when the link looks like a Google Sheet; otherwise what to fix. The server checks it again. */
 export function sheetLinkProblem(url: string) {
   const value = url.trim();
-  if (!value) return "Paste the sheet's link.";
-  return SHEET_LINK.test(value) ? "" : "Use a Google Sheets link that starts with https://docs.google.com/spreadsheets/.";
+  if (!value) return t`Paste the sheet's link.`;
+  return SHEET_LINK.test(value) ? "" : t`Use a Google Sheets link that starts with https://docs.google.com/spreadsheets/.`;
 }
 
 export function SourcePicker({ value, onChange }: { value: ImportSource; onChange: (value: ImportSource) => void }) {
@@ -31,8 +32,8 @@ export function SheetLinkField({ url, onUrl }: { url: string; onUrl: (url: strin
   return <div className="grid gap-3">
     <div className="flex items-start gap-3 rounded-control border border-line bg-surface p-3 text-sm text-muted">
       <Sheet aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-ink" />
-      <p>{t`In Google Sheets choose `}<strong className="text-ink">{t`Share`}</strong> {t` and set General access to${" "}`}<strong className="text-ink">{t`Anyone with the link · Viewer`}</strong>. SpaceWorks reads the first tab (or the tab in the
-        link) straight from Google when you preview and again when you import, and keeps no copy. Private sheets cannot be read.</p>
+      <p><Trans>In Google Sheets choose <strong className="text-ink">Share</strong> and set General access to <strong className="text-ink">Anyone with the link · Viewer</strong>. SpaceWorks reads the first tab (or the tab in the
+        link) straight from Google when you preview and again when you import, and keeps no copy. Private sheets cannot be read.</Trans></p>
     </div>
     <div className="grid gap-2">
       <label htmlFor={`${id}-input`} className="text-sm font-semibold text-ink">{t`Sheet link`}</label>

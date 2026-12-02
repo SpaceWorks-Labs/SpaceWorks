@@ -30,7 +30,7 @@ const MODULE_TABS: Record<string, string[]> = {
   notifications: ["notifications"], machines: ["machines"], devices: ["devices"], machine_service: ["handover"],
   events: ["events"], bookings: ["bookings"], membership: ["cards"], stock_transfers: ["transfers"],
   stocktake: ["stocktake"], containers: ["containers"], bulk_import: ["bulk"], qr_print_batches: ["qr"],
-  scanner: ["scanner"], reports: ["reports"], shop: ["shop"],
+  scanner: ["scanner"], reports: ["reports", "accountability"], shop: ["shop"], // M1: accountability needs reports
 };
 
 describe("staff navigation with one module off", () => {

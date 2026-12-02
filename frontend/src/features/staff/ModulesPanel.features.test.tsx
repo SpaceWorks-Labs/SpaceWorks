@@ -39,7 +39,7 @@ async function openEvents() {
   fireEvent.click(within(card).getByRole("button", { name: /^Features:/ }));
   return card;
 }
-beforeEach(() => request.mockReset());
+beforeEach(() => { request.mockReset(); });
 
 it("lets staff enable organization audiences while preserving other features and refreshing settings", async () => {
   const invalidate = mount();

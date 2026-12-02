@@ -34,7 +34,7 @@ export function EventPromosPanel({ visible = true,  eventId, disabled = false }:
     {rows.data?.results.length === 0 ? <p className={panelEmpty}>{t`No promo codes yet.`}</p> : null}
     {rows.data?.results.length ? <ul className="grid gap-3">{rows.data.results.map((row) => <li key={row.id} className={panelRow}>
       <div className="min-w-0"><p className="title-section">{t`Promo ${row.id}`}</p>
-        <p className="mt-1 text-sm tabular-nums text-muted">{t`${row.percent_off ? `${row.percent_off}%` : row.amount_off} discount · ${row.uses}/${row.max_uses} uses`}</p></div>
+        <p className="mt-1 text-sm tabular-nums text-muted">{row.percent_off ? t`${row.percent_off}% discount · ${row.uses}/${row.max_uses} uses` : t`${row.amount_off} off · ${row.uses}/${row.max_uses} uses`}</p></div>
       {row.revoked_at ? <StatusPill label={t`Revoked`} /> : <button className="desk-button-danger-outline" type="button" disabled={disabled || revoke.isPending} onClick={() => revoke.mutate(row.id)}>{t`Revoke promo ${row.id}`}</button>}
     </li>)}</ul> : null}
     <EventPanelPager page={page} setPage={setPage} count={rows.data?.count} previous={rows.data?.previous} next={rows.data?.next} />

@@ -1,14 +1,18 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Card, StatusPill } from "../../components/ui";
-import { useEventTicketing, type StaffTicket } from "./eventTicketingApi";
+import { ticketPrice, useEventTicketing, type StaffTicket } from "./eventTicketingApi";
 import { EventPanelPager } from "./EventPanelPager";
+import { eventErrorText } from "./eventUi";
 import { panelEmpty, panelField, panelInput } from "./eventPanelStyles";
 import { EventTicketRow } from "./EventTicketRow";
 import { useStaffChargesOn } from "./useStaffChargesOn";
 import { LogoLoader } from "../../components/LogoLoader";
 
-export function EventTicketsPanel({ visible = true,  eventId, disabled = false, readOnly = false }: { visible?: boolean;  eventId: number; disabled?: boolean;
+
+export function EventTicketsPanel({ visible = true,  eventId, disabled = false, readOnly = false, currency }: { visible?: boolean;  eventId: number; disabled?: boolean;
+  /** The event's charge currency, so prices go through the shared money formatter. */
+  currency?: string;
   /** A21: registration staff read the ticket types; only event managers add or change them. */
   readOnly?: boolean }) {
   const [page, setPage] = useState(1);
@@ -35,22 +39,22 @@ export function EventTicketsPanel({ visible = true,  eventId, disabled = false, 
       <label className={panelField}>{t`Sales end`}<input className={panelInput} type="datetime-local" value={end} disabled={disabled} onChange={(e) => setEnd(e.target.value)} /></label>
       <button className="desk-button-primary justify-self-start" type="submit" disabled={disabled || create.isPending}>{t`Add ticket type`}</button>
     </form></Card>}
-    {error ? <p role="alert" className="text-sm text-danger">{error.message}</p> : null}
+    {error ? <p role="alert" className="text-sm text-danger">{eventErrorText(error)}</p> : null}
     {rows.isLoading ? <LogoLoader label={t`Loading ticket types…`} size={48} className="min-h-16 py-3" /> : null}
     {rows.data?.results.length === 0 ? <p className={panelEmpty}>{t`No ticket types yet.`}</p> : null}
-    {rows.data?.results.length ? <ul className="grid gap-3">{rows.data.results.map((row) => readOnly ? <ReadOnlyTicket key={row.id} row={row} showPrice={chargesOn} />
-      : <EventTicketRow key={row.id} row={row} eventId={eventId} disabled={disabled} />)}</ul> : null}
+    {rows.data?.results.length ? <ul className="grid gap-3">{rows.data.results.map((row) => readOnly ? <ReadOnlyTicket key={row.id} row={row} showPrice={chargesOn} currency={currency} />
+      : <EventTicketRow key={row.id} row={row} eventId={eventId} disabled={disabled} currency={currency} />)}</ul> : null}
     <EventPanelPager page={page} setPage={setPage} count={rows.data?.count} previous={rows.data?.previous} next={rows.data?.next} />
   </section>;
 }
 
-function ReadOnlyTicket({ row, showPrice }: { row: StaffTicket; showPrice: boolean }) {
+function ReadOnlyTicket({ row, showPrice, currency }: { row: StaffTicket; showPrice: boolean; currency?: string }) {
   const sold = row.registration_count ?? 0;
   return <li className="grid gap-1 rounded-lg border border-line bg-panel p-3 text-sm">
     <span className="flex flex-wrap items-center gap-2"><strong className="text-ink">{row.name}</strong>
       {row.is_active === false ? <StatusPill tone="neutral" label={t`Not on sale`} /> : null}</span>
     <span className="text-muted">{row.audience === "member" ? t`Active members` : t`All accounts`}
       {" · "}{row.capacity ? t`${sold} of ${row.capacity} taken` : t`${sold} taken, no limit`}
-      {showPrice ? <>{" · "}{t`Price ${row.amount}`}</> : null}</span>
+      {showPrice ? <>{" · "}{t`Price ${ticketPrice(row.amount, currency)}`}</> : null}</span>
   </li>;
 }

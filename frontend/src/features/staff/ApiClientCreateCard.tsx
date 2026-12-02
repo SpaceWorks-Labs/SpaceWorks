@@ -111,7 +111,7 @@ export function ApiClientCreateCard({
         >
           {isPending ? <><BoxArt size={16} mono />{t`Creating…`}</> : t`Create API client`}
         </button>
-        {error ? <p className="mt-2 text-sm text-danger">{error.message}</p> : null}
+        {error ? <ErrorBlock className="mt-2" error={error} /> : null}
         {oneTimeSecret ? <ApiClientSecretReveal secret={oneTimeSecret.client_secret} onDismiss={onDismissSecret} /> : null}
       </article>
     );
@@ -153,7 +153,7 @@ export function ApiClientCreateCard({
         <p className="mt-2 text-sm text-muted">
           {t`Request submitted. A superadmin will review and share the key with you securely.`}</p>
       ) : null}
-      {error ? <p className="mt-2 text-sm text-danger">{error.message}</p> : null}
+      {error ? <ErrorBlock className="mt-2" error={error} /> : null}
     </article>
   );
 }

@@ -34,18 +34,18 @@ export function toForm(rule: PriceDiscount): DiscountForm {
 
 export function validateDiscount(form: DiscountForm): Record<string, string> {
   const problems: Record<string, string> = {};
-  if (!form.name.trim()) problems.name = "Give the discount a name.";
-  if (form.audience === "plan" && !form.plan) problems.plan = "Choose the plan whose members get this discount.";
-  if (form.audience === "member" && !form.member) problems.member = "Choose the member who gets this discount.";
+  if (!form.name.trim()) problems.name = t`Give the discount a name.`;
+  if (form.audience === "plan" && !form.plan) problems.plan = t`Choose the plan whose members get this discount.`;
+  if (form.audience === "member" && !form.member) problems.member = t`Choose the member who gets this discount.`;
   const value = form.value.trim();
   if (form.kind === "percent") {
     const percent = Number(value);
-    if (!/^\d+(\.\d{1,2})?$/.test(value) || percent <= 0 || percent > 100) problems.value = "Enter a percentage above 0 and up to 100.";
+    if (!/^\d+(\.\d{1,2})?$/.test(value) || percent <= 0 || percent > 100) problems.value = t`Enter a percentage above 0 and up to 100.`;
   } else if (!/^\d{1,10}(\.\d{1,3})?$/.test(value) || Number(value) <= 0) {
-    problems.value = "Enter an amount above 0, with no more decimals than the currency has.";
+    problems.value = t`Enter an amount above 0, with no more decimals than the currency has.`;
   }
   if (form.starts_at && form.ends_at && new Date(form.ends_at) <= new Date(form.starts_at)) {
-    problems.ends_at = "The end must be after the start.";
+    problems.ends_at = t`The end must be after the start.`;
   }
   return problems;
 }

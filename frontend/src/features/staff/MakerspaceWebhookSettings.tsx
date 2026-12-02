@@ -147,6 +147,6 @@ function ProviderCard({ configured, label, makerspaceId, provider }: ProviderCar
           {clearWebhook.error.message}
         </p>
       ) : null}
-    <SettingsResetAction label={t`Clear ${label} webhook`} consequence="Remove this saved webhook. Alerts will stop reaching this destination until it is configured again." pending={clearWebhook.isPending} disabled={!configured || pending} onConfirm={() => clearWebhook.mutateAsync()} /></section>
+    <SettingsResetAction label={t`Clear ${label} webhook`} consequence={t`Remove this saved webhook. Alerts will stop reaching this destination until it is configured again.`} pending={clearWebhook.isPending} disabled={!configured || pending} onConfirm={() => clearWebhook.mutateAsync()} /></section>
   );
 }

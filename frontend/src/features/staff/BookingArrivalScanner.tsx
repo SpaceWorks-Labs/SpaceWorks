@@ -9,6 +9,7 @@ import { waiverStateLabel } from "./checkInLabels";
 import { staffRequest } from "../../lib/api";
 import type { BookingArrival as GeneratedArrival } from "../../generated/api";
 import { DepartureForm, type DepartureInput } from "../bookings/DepartureForm";
+import { bookingRefusalText } from "../bookings/bookingRefusals";
 
 /** Phase 2 adds the check-out projection; hand-typed until the client is regenerated. */
 type BookingArrival = GeneratedArrival & { departed_at?: string | null; can_depart?: boolean };
@@ -79,13 +80,13 @@ export function BookingArrivalScanner({ makerspaceId, spaceId }: { makerspaceId:
         </div>,
         next: canConfirm ? { label: t`Confirm arrival`, onClick: () => confirm.mutate(), disabled: busy, disabledReason: busy ? t`Wait for the current request to finish.` : undefined }
           : { label: t`Scan another`, onClick: clear },
-      } : error ? { title: t`Couldn’t record arrival`, tone: "danger", summary: error.message, next: { label: t`Scan another`, onClick: clear } } : undefined}
+      } : error ? { title: t`Couldn’t record arrival`, tone: "danger", summary: bookingRefusalText(error) ?? error.message, next: { label: t`Scan another`, onClick: clear } } : undefined}
       controls={result && (result.can_print_pass || result.can_reverse || canConfirm || result.can_depart) ? <div className="flex flex-wrap items-start gap-2">
         {canConfirm ? <button className="desk-button" type="button" disabled={busy} onClick={clear}>{t`Scan another`}</button> : null}
         {result.can_print_pass ? <BookingPassPrint key={result.booking_id} spaceId={spaceId} bookingId={result.booking_id} disabled={busy} /> : null}
         {result.can_reverse ? <button type="button" className="desk-button-danger" disabled={busy} onClick={() => reverse.mutate()}>{t`Reverse recorded arrival`}</button> : null}
         {result.can_depart ? <div className="w-full rounded-lg border border-line p-3">
-          <DepartureForm audience="staff" pending={depart.isPending} error={depart.error?.message} onSubmit={input => depart.mutate(input)} />
+          <DepartureForm audience="staff" pending={depart.isPending} error={depart.error ? bookingRefusalText(depart.error) ?? depart.error.message : undefined} onSubmit={input => depart.mutate(input)} />
         </div> : null}
       </div> : undefined} />
   </section>;

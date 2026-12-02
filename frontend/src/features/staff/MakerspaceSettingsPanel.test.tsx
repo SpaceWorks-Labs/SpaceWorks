@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { MakerspaceSettingsPanel } from "./MakerspaceSettingsPanel";
@@ -70,7 +70,9 @@ it("keeps one page heading and links every settings page as its own route", () =
   expect(screen.getByRole("heading", { level: 1, name: "Makerspace settings" })).toBeVisible();
   // Decision 255: grouped by the owner's mental model, Space → People → Areas → Money → Communication → Integrations → Administration.
   // Parity O-F1: "units" (Settings › People › Member units) sits beside Membership while that module is installed.
-  expect(navIds()).toEqual(["overview", "general", "branding", "public-page", "public-stats", "membership", "units", "features", "lending",
+  // UI audit P1-1 (UX-FIX-1): "joining" (Joining and the register) is in the People group, so it is reachable.
+  // UX-D P1: "groupings" and "eligibility" (Member groupings, Who can use) were built but missing from the nav.
+  expect(navIds()).toEqual(["overview", "general", "branding", "public-page", "public-stats", "membership", "units", "groupings", "eligibility", "joining", "features", "lending",
     "materials", "bookings", "money", "notifications", "channels", "integrations", "health", "privacy"]);
   expect(nav().getByRole("link", { name: "Overview" })).toHaveAttribute("aria-current", "page");
   for (const group of ["Space", "People", "Areas", "Money", "Communication", "Integrations", "Administration"]) expect(nav().getByRole("list", { name: group })).toBeInTheDocument();
@@ -122,18 +124,20 @@ it("offers a retry when makerspace settings cannot load", () => {
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(retry).toHaveBeenCalledOnce();
 });
-it("asks before leaving a page whose editor holds unsaved changes", () => {
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+it("asks before leaving a page whose editor holds unsaved changes", async () => {
+  // UX-PRO N3: an in-app ConfirmDialog, never window.confirm.
+  const confirm = vi.spyOn(window, "confirm");
   try {
     mount({ path: `${BASE}/general` });
     fireEvent.click(nav().getByRole("link", { name: "Payments & billing" }));
-    expect(confirm).toHaveBeenCalledOnce();
+    expect(await screen.findByRole("dialog", { name: "Leave without saving?" })).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
     expect(where()).toBe(`${BASE}/general`);
-    confirm.mockReturnValue(true);
     fireEvent.click(nav().getByRole("link", { name: "Payments & billing" }));
-    expect(where()).toBe(`${BASE}/money`);
-    confirm.mockClear();
-    fireEvent.click(nav().getByRole("link", { name: "Notifications" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Leave page" }));
+    await waitFor(() => expect(where()).toBe(`${BASE}/money`));
+    fireEvent.click(nav().getByRole("link", { name: "Notification settings" }));
+    expect(screen.queryByRole("dialog", { name: "Leave without saving?" })).toBeNull();
     expect(confirm).not.toHaveBeenCalled();
   } finally { confirm.mockRestore(); }
 });

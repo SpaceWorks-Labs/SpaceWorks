@@ -7,7 +7,7 @@ import { sidebarSections } from "./sidebarSections";
 import { STAFF_TAB_KEYS } from "./staffAccess";
 import { filterTabsByEnabledModules, TAB_FEATURES, TAB_MODULES } from "./staffTabs";
 
-// Module audit 0.12.0: the staff console's module/feature gates, checked against the code's OWN maps
+// Module audit 1.0.0: the staff console's module/feature gates, checked against the code's OWN maps
 // (TAB_MODULES / TAB_FEATURES) so a tab added to either is covered without editing this file.
 const MODULES = moduleKeys() as string[];
 const LIVE_FEATURES = FEATURE_DEFINITIONS.map(feature => feature.key).filter(key => !RETIRED_FEATURES.has(key));

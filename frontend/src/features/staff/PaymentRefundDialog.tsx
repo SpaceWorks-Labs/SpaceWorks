@@ -21,10 +21,10 @@ import { currencyExponent, paymentMethodLabel } from "../../lib/money";
 // two staff refunding at once both pass here and one of them gets `refund_exceeds_balance`.
 export function validateRefundAmount(raw: string, remaining: number): string | null {
   const trimmed = raw.trim();
-  if (!/^\d+(\.\d{1,3})?$/.test(trimmed)) return "Enter an amount with no more decimals than the currency has.";
+  if (!/^\d+(\.\d{1,3})?$/.test(trimmed)) return t`Enter an amount with no more decimals than the currency has.`;
   const amount = Number(trimmed);
-  if (amount <= 0) return "Refund amount must be greater than zero.";
-  if (amount > remaining) return "Refund amount cannot exceed the remaining balance.";
+  if (amount <= 0) return t`Refund amount must be greater than zero.`;
+  if (amount > remaining) return t`Refund amount cannot exceed the remaining balance.`;
   return null;
 }
 

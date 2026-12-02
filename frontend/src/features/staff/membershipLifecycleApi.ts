@@ -9,7 +9,7 @@ export type Standing = "upcoming" | "active" | "ending_soon" | "grace" | "ended"
 export type WorklistRow = {
   id: number; name: string; email: string; member_number: string; pii_masked?: boolean;
   desk: { term_id: number; plan_id: number; plan_name: string; ends_at: string; grace_ends_at: string;
-    standing: Standing; renewal_payment_status: string; reminded_today: boolean };
+    standing: Standing; renewal_payment_status: string; reminded_today: boolean; renewal_approval_pending?: boolean };
 };
 export type RegisterRow = {
   /** Parity O-B2: the membership (bulk actions and per-row results key on it) and its unit code. */
@@ -28,6 +28,8 @@ export type InviteLink = {
   id: number; label: string; plan: number | null; plan_name: string; max_uses: number; uses: number;
   /** Parity O-B1: the unit the link preselects (`membership.units`). */
   unit?: number | null;
+  /** Decision 975: `{ "<dimension id>": value id }` presets (`membership.groupings`). */
+  grouping_values?: Record<string, number>;
   expires_at: string | null; revoked_at: string | null; live: boolean; created_at: string; code?: string;
 };
 export type MemberRecord = { state_code: string; gstin: string; staff_notes: string; source: string; member_number: string; pii_masked?: boolean };
@@ -81,7 +83,7 @@ export const lifecycleApi = {
   createTitle: (id: number, input: Partial<MemberTitle>) => staffRequest<MemberTitle>(`${space(id)}/membership-titles`, json("POST", input)),
   archiveTitle: (titleId: number) => staffRequest<MemberTitle>(`/admin/membership-titles/${titleId}`, { method: "DELETE" }),
   invites: (id: number) => staffRequest<InviteLink[]>(`${space(id)}/membership-invite-links`),
-  createInvite: (id: number, input: { label: string; plan_id: number | null; max_uses: number; expires_at: string | null; unit_id?: number | null }) =>
+  createInvite: (id: number, input: { label: string; plan_id: number | null; max_uses: number; expires_at: string | null; unit_id?: number | null; grouping_values?: Record<string, number> }) =>
     staffRequest<InviteLink>(`${space(id)}/membership-invite-links`, json("POST", input)),
   revokeInvite: (linkId: number) => staffRequest<InviteLink>(`/admin/membership-invite-links/${linkId}/revoke`, { method: "POST" }),
   bulkDecide: (id: number, requestIds: number[], decision: "approve" | "reject", reason = "") =>

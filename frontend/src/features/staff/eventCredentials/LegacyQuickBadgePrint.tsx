@@ -14,7 +14,7 @@ export function LegacyQuickBadgePrint({ eventId, registrationId, name, onClose }
   const design = useQuery({ queryKey: ['event-badge-desk-design', eventId, ...sessionScope()], retry: false, gcTime: 0, staleTime: 0,
     queryFn: () => staffRequest<BadgeDesignResult>(`/admin/events/${eventId}/badges/desk-design/`) })
   const print = useDeskPrint(eventId)
-  return <><QuickPrintSheet open canPrint name={name} pending={print.isPending || design.isPending} printDisabled={!design.data || design.data.event_version === undefined} error={design.error ? "Save a current desk design before printing this ID card." : print.error?.message} onSkip={onClose}
+  return <><QuickPrintSheet open canPrint name={name} pending={print.isPending || design.isPending} printDisabled={!design.data || design.data.event_version === undefined} error={design.error ? t`Save a current desk design before printing this ID card.` : print.error?.message} onSkip={onClose}
     onEdit={() => { onClose(); setParams(previous => { const next = new URLSearchParams(previous); next.set('eventTab', 'certificates'); return next }) }}
     onPrint={() => {
       const row = design.data

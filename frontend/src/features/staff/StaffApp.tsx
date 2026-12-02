@@ -6,6 +6,7 @@ import { onMfaEnrollmentRequired } from "../../lib/api/mfaEnrollment";
 import { MfaFlow } from "../auth/MfaFlow";
 import { MemberAuthPanel } from "../members/MemberAuthPanel";
 import { ChangePasswordGate } from "./ChangePasswordGate";
+import { AccountLimitedPage } from "./AccountLimitedPage";
 import { consoleSpaceIds, hasConsoleAccess, isSuperadminUser, mfaGate } from "./consoleAccess";
 import { MakerspacePicker } from "./MakerspacePicker";
 import { PlatformSignInPanel } from "./PlatformSignInPanel";
@@ -16,6 +17,7 @@ import { MfaEnrollmentScreen, MfaGraceBanner, NoStaffRoleScreen } from "./StaffG
 import { StaffWorkspace } from "./StaffWorkspace";
 import { SUPERADMIN_GLOBAL_TABS, tabFromStaffPath } from "./staffTabs";
 import { useConsoleSession } from "./useConsoleSession";
+import { spaceRoleLabel } from "./spaceAuthority";
 
 /** A whole-screen status between sign-in and the console: the shell is not up yet, so this owns the landmark. */
 function StaffLoading({ message, restoring = false }: { message: string; restoring?: boolean }) {
@@ -46,6 +48,8 @@ export function StaffApp({ guestOnly = false }: { guestOnly?: boolean }) {
   // MfaFlow is a whole page (CenteredCardLayout owns the main landmark and the h1).
   if (session.mfaChallenge) return <MfaFlow key={session.mfaChallenge.challenge} challenge={session.mfaChallenge} onComplete={session.mfaCompleted} onCancel={() => session.setMfaChallenge(undefined)} />;
   if (!user && session.platform) return <PlatformSignInPanel error={session.login.error?.message} isPending={session.login.isPending} onSubmit={session.login.mutate} />;
+  if (!user && session.accountLimited) return <AccountLimitedPage state={session.accountLimited.state} detail={session.accountLimited.detail}
+    memberHref={memberHref} onSignOut={() => { void session.signOut(); }} />;
   if (!user) {
     return <MemberAuthPanel eyebrow={guestOnly ? t`Front desk` : t`Staff console`} loginTitle={t`Sign in to the staff console`} makerspaceSlug={session.routeMakerspaceSlug ?? ""}
       onAuthenticated={() => { void session.personAuthenticated(); }}
@@ -63,7 +67,7 @@ export function StaffApp({ guestOnly = false }: { guestOnly?: boolean }) {
   const gate = enrolmentRequired ? "required" : mfaGate(user);
   if (gate === "required") return <MfaEnrollmentScreen memberHref={memberHref} onSignOut={session.signOut} />;
   const routeTab = tabFromStaffPath(location.pathname, guestOnly);
-  const globalRoute = routeTab === "organizations" || (isSuperadmin && SUPERADMIN_GLOBAL_TABS.includes(routeTab))
+  const globalRoute = ["organizations", "organized", "organization-analytics"].includes(routeTab) || (isSuperadmin && SUPERADMIN_GLOBAL_TABS.includes(routeTab))
     || (!isSuperadmin && consoleSpaceIds(user).size === 0);
   if (isSuperadmin && recovery.data?.mode === "quarantined") {
     return <RecoveryQuarantinePanel state={recovery.data} onAcknowledged={(next) => {
@@ -81,7 +85,8 @@ export function StaffApp({ guestOnly = false }: { guestOnly?: boolean }) {
   // person whose spaces have no console row goes straight to their granted resources).
   if (!singleTenantLocked && !globalRoute && !activeMakerspace && (isSuperadmin || consoleMakerspaces.length > 1)) {
     return <MakerspacePicker makerspaces={consoleMakerspaces} loading={makerspaces.isLoading} username={user.username}
-      person={!isSuperadmin} onSelect={session.chooseMakerspace} onSignOut={session.signOut} />;
+      person={!isSuperadmin} onSelect={session.chooseMakerspace} onSignOut={session.signOut}
+      roleFor={isSuperadmin ? undefined : id => spaceRoleLabel(user.makerspaces.find(entry => entry.id === id))} />;
   }
   // #183B: the front-desk console is the `guest_handover` surface; off means it is not there.
   if (guestOnly && activeMakerspace && !(activeMakerspace.enabled_modules ?? []).includes("guest_handover")) {

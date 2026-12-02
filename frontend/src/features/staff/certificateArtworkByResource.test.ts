@@ -5,7 +5,7 @@ vi.mock("../../lib/api", async () => ({ ...await vi.importActual<typeof import("
 
 import { certificateArtworkByResource } from "./eventsCertificateDesignerApi";
 
-beforeEach(() => blob.mockReset());
+beforeEach(() => { blob.mockReset(); });
 
 describe("old certificate image layers", () => {
   it("read their artwork by resource id inside the event, so no session upload is needed", async () => {

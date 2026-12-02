@@ -1,10 +1,10 @@
-import { formatLocale } from "../../lib/format";
+import { formatDate } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Field, StatusPill } from "../../components/ui";
+import { ActionControl, Field, StatusPill } from "../../components/ui";
 import { DetailLayout } from "../../components/layouts/DetailLayout";
 import {
   cancelTerm,
@@ -19,11 +19,15 @@ import { useStaffChargesOn } from "./useStaffChargesOn";
 import { formatMoney } from "./paymentsApi";
 import { MemberLifecycleDetails } from "./membershipLifecycle/MemberLifecycleDetails";
 import { StaffIncludedHours } from "./memberActivity/StaffIncludedHours";
+import { StaffMemberPause } from "../community/pause/StaffMemberPause";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
 
 /** Mount with `key={membershipId}`; the plan choice is per dialog, not per panel. */
+const termStatusLabel = (status: string) => ({ active: t`Active`, expired: t`Expired`, cancelled: t`Cancelled` } as Record<string, string>)[status] ?? status;
+const termKindLabel = (kind: string) => ({ new: t`New`, renewal: t`Renewal`, reinstatement: t`Reinstatement` } as Record<string, string>)[kind] ?? kind;
+
 export function MemberTermsDialog({
   makerspaceId,
   membershipId,
@@ -104,24 +108,26 @@ export function MemberTermsDialog({
               <div>
                 <p className="font-semibold text-ink">{term.plan_name}</p>
                 <p className="text-xs text-muted">
-                  {new Date(term.starts_at).toLocaleDateString(formatLocale())} – {term.is_lifetime ? "lifetime" : new Date(term.ends_at).toLocaleDateString(formatLocale())}
-                  {term.kind ? ` · ${term.kind}` : ""}{chargesOn && term.price != null ? ` · ${formatMoney(term.price, term.currency || "usd")}` : ""}
+                  {formatDate(term.starts_at)} – {term.is_lifetime ? t`lifetime` : formatDate(term.ends_at)}
+                  {term.kind ? ` · ${termKindLabel(term.kind)}` : ""}{chargesOn && term.price != null ? ` · ${formatMoney(term.price, term.currency || "usd")}` : ""}
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <StatusPill tone={term.status === "active" ? "success" : term.status === "expired" ? "neutral" : "warn"} label={term.status} />
+                <StatusPill tone={term.status === "active" ? "success" : term.status === "expired" ? "neutral" : "warn"} label={termStatusLabel(term.status)} />
                 {term.status === "active" ? (
-                  <button className="desk-button" type="button" disabled={cancel.isPending} onClick={() => cancel.mutate(term.id)}>
-                    {t`Cancel term`}</button>
+                  <ActionControl action={{ label: t`Cancel term`, tone: "danger", disabled: cancel.isPending,
+                    confirm: { title: t`Cancel this term?`, message: t`The membership term ends now and no renewal is raised from it. Charges already recorded stay. Start a new term to undo this.`, confirmLabel: t`Cancel term` },
+                    onClick: () => cancel.mutate(term.id) }} />
                 ) : null}
               </div>
             </li>
           ))}
         </ul>
       ) : null}
-      {terms.isError ? <p className="mt-3 text-sm text-danger" role="alert">{planErrorText(terms.error, "Could not load terms.")}</p> : null}
-      {error ? <p className="mt-3 text-sm text-danger" role="alert">{planErrorText(error, "Could not update the term.")}</p> : null}
+      {terms.isError ? <p className="mt-3 text-sm text-danger" role="alert">{planErrorText(terms.error, t`Could not load terms.`)}</p> : null}
+      {error ? <p className="mt-3 text-sm text-danger" role="alert">{planErrorText(error, t`Could not update the term.`)}</p> : null}
       {userId ? <StaffIncludedHours className="mt-4" makerspaceId={makerspaceId} userId={userId} /> : null}
+      <StaffMemberPause makerspaceId={makerspaceId} membershipId={membershipId} features={features} />
       <MemberLifecycleDetails membershipId={membershipId} makerspaceId={makerspaceId} features={features} />
     </>} />
   );

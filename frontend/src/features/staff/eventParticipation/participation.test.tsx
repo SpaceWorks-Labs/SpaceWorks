@@ -72,6 +72,8 @@ describe("the private attendance reply page", () => {
     expect(await screen.findByText(/your place goes to someone else/)).toBeTruthy();
     fireEvent.change(screen.getByLabelText(/A note for the organisers/), { target: { value: "away" } });
     fireEvent.click(screen.getByRole("button", { name: "No, I can't come" }));
+    // UX-A: answering No on a place that frees up now confirms first.
+    fireEvent.click(await screen.findByRole("button", { name: "Yes, give up my place" }));
     await waitFor(() => expect(screen.getByText(/released for someone on the waitlist/)).toBeTruthy());
     expect(request).toHaveBeenLastCalledWith("/member/events/3/attendance/", expect.objectContaining({ method: "POST" }));
   });

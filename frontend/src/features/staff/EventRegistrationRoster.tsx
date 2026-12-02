@@ -85,8 +85,8 @@ export function EventRegistrationRoster({ visible = true, event, makerspaceId, o
     <h3 id="registrations-title" className="title-section mb-2">{t`Registrations `}<span className="tabular-nums">({rows.data?.count ?? fallbackCount})</span></h3>
     {rows.isLoading ? <LogoLoader size={48} className="min-h-32 py-3" /> : null}
     {rows.error ? <p className="text-sm text-danger">{eventErrorText(rows.error)}</p> : null}
-    {ticketsOn ? <TicketedFiltersBar eventId={event.id} value={filters} onChange={next => { setFilters(next); setPage(1); }} />
-      : <RegistrationFiltersBar value={filters} tickets={[]} onChange={next => { setFilters(next); setPage(1); }} />}
+    {ticketsOn ? <TicketedFiltersBar eventId={event.id} value={filters} counts={event.registration_counts} onChange={next => { setFilters(next); setPage(1); }} />
+      : <RegistrationFiltersBar value={filters} tickets={[]} counts={event.registration_counts} onChange={next => { setFilters(next); setPage(1); }} />}
     <GuestCsvButton eventId={event.id} status={filters.status} q={q} />
     {access.registrations ? <BulkDecisionBar title={t`Decide several registrations`} decisions={[{ key: "approve", label: t`Approve` }, { key: "reject", label: t`Reject`, danger: true }]}
       rows={(rows.data?.results ?? []).filter(row => row.status === "pending_approval").map(row => ({ id: row.id, label: `${row.name} · ${row.email}` }))}

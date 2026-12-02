@@ -20,3 +20,17 @@ it("renews through the staff route and refreshes queues and timeline", async () 
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["request-timeline", 12] });
   });
 });
+
+// UI-EDIT-A (decision 1121): each renewal refusal says why and what staff can do instead, never the English detail.
+it.each([
+  ["renewal_limit", /reached its renewal limit\. Change the due date instead/],
+  ["request_waiting", /Another borrower is waiting/],
+  ["loan_not_active", /Only a loan that is out with a due date/],
+])("explains a %s refusal in staff words", async (code, copy) => {
+  const { StructuredApiError } = await import("../../lib/api/errors");
+  request.mockRejectedValue(new StructuredApiError(400, { code: [code], detail: ["Server English."] }));
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}><StaffLoanRenew makerspaceId={7} requestId={12} /></QueryClientProvider>);
+  fireEvent.click(screen.getByRole("button", { name: "Renew loan" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(copy);
+  expect(screen.queryByText(/Server English/)).not.toBeInTheDocument();
+});

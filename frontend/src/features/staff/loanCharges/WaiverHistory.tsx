@@ -1,10 +1,10 @@
-import { formatLocale } from "../../../lib/format";
+import { formatDateTime } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { COMPONENT_LABELS, type LoanFeeWaiver } from "./loanChargesApi";
 import { StatusPill } from "../../../components/ui";
 
 export function formatWhen(value: string) {
-  return new Date(value).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" });
+  return formatDateTime(value);
 }
 
 function coveredText(waiver: LoanFeeWaiver) {

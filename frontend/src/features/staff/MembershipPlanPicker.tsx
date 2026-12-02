@@ -16,7 +16,7 @@ export function MembershipPlanPicker({ makerspaceId, value, onChange }: {
     <option value="">{t`No plan`}</option>{active.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}{chargesOn ? ` · ${formatMoney(plan.amount, plan.currency)}` : ""}</option>)}
   </select></Field>
     {plans.isPending ? <LogoLoader label={t`Loading approval plans…`} size={48} className="min-h-16 py-3" /> : null}
-    {plans.isError ? <p role="alert" className="text-sm text-danger">{planErrorText(plans.error, "Unable to load plans.")}</p> : null}
+    {plans.isError ? <p role="alert" className="text-sm text-danger">{planErrorText(plans.error, t`Unable to load plans.`)}</p> : null}
     {plans.isSuccess && !active.length ? <p className="text-sm text-muted">{t`No active plans. Approval can continue without a plan.`}</p> : null}
   </div>;
 }

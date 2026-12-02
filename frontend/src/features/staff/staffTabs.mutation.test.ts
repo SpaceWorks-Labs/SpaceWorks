@@ -117,7 +117,7 @@ describe("staff tab constants and small helpers", () => {
     expect(TAB_MODULES).toEqual({
       direct: ["public_inventory"], notifications: ["notifications"], machines: ["machines"], devices: ["devices"], handover: ["machine_service"],
       events: ["events"], bookings: ["bookings"], cards: ["membership"], transfers: ["stock_transfers"], stocktake: ["stocktake"],
-      containers: ["containers"], bulk: ["bulk_import"], qr: ["qr_print_batches"], scanner: ["scanner"], reports: ["reports"], shop: ["shop"], analytics: ["analytics"],
+      containers: ["containers"], bulk: ["bulk_import"], qr: ["qr_print_batches"], scanner: ["scanner"], reports: ["reports"], accountability: ["reports"], shop: ["shop"], analytics: ["analytics"],
     });
     expect(TAB_FEATURES).toEqual({
       tobuy: ["inventory.tobuy", "machines.tobuy"], warranty: ["inventory.warranty", "machines.warranty"],

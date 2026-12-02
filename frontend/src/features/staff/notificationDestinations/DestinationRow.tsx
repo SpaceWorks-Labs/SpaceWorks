@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { StatusPill as Badge, ListRow, OverflowMenu } from "../../../components/ui";
@@ -44,10 +44,10 @@ export function DestinationRow({
   // Parity A10: a signed webhook's secret is rotated here, never re-shown.
   const rotatable = destination.channel === "webhook";
   const row = <ListRow title={destination.label} meta={<span className="flex flex-wrap items-center gap-2">
-    <Badge label={destination.channel} />
+    <Badge label={CHANNELS.find(channel => channel.key === destination.channel)?.label ?? destination.channel} />
     <Badge label={destination.credential_set ? t`Configured` : t`No credential`} tone={destination.credential_set ? "success" : "danger"} />
     {destination.is_active ? null : <Badge label={t`Paused`} tone="warn" />}
-    <span>{scopeCount === 0 ? t`Everything` : `${scopeCount} scoped`}</span>
+    <span>{scopeCount === 0 ? t`Everything` : plural(scopeCount, { one: "Limited to # machine, type or category", other: "Limited to # machines, types or categories" })}</span>
   </span>} right={<div className="flex flex-wrap gap-2">
     <button className="desk-button" onClick={() => setEditing(true)} type="button">{t`Edit`}</button>
     <OverflowMenu label={t`Actions for ${destination.label}`} actions={[

@@ -178,6 +178,9 @@ describe("technician extras", () => {
   it("archives and closes, but offers no archive for an already archived technician", async () => {
     const { onClose } = mount({ technician: tech() });
     fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    // UX-B 1.0.0: archiving is confirmed first; the archive itself is unchanged.
+    const { within } = await import("@testing-library/react");
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Archive Ravi Repairs?" })).getByRole("button", { name: "Archive" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(writes[0]).toMatchObject({ path: "/admin/technicians/4", method: "DELETE" });
   });
@@ -190,5 +193,19 @@ describe("technician extras", () => {
     mount({ technician: tech() });
     fireEvent.click(screen.getByRole("button", { name: "Send chat opt-in link" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Opt-in blocked");
+  });
+});
+
+describe("archiving a technician (UX-B 1.0.0)", () => {
+  it("asks first, says what happens, and archives once", async () => {
+    const { onClose } = mount({ technician: tech() });
+    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    const { within } = await import("@testing-library/react");
+    const dialog = await screen.findByRole("dialog", { name: "Archive Ravi Repairs?" });
+    expect(within(dialog).getByText(/can no longer be assigned repairs or maintenance/)).toBeInTheDocument();
+    expect(writes).toHaveLength(0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Archive" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(writes.filter(write => write.method === "DELETE" && write.path === "/admin/technicians/4")).toHaveLength(1);
   });
 });

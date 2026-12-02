@@ -9,7 +9,7 @@ import { eventErrorText } from "./eventUi";
 import { BoxArt } from "../../components/BoxSpinner";
 
 export type SpeakerSection = { slug: string; title: string };
-const RELATION = { member: "Member", staff: "Staff", registrant: "Registered for this event" } as const;
+const RELATION = () => ({ member: t`Member`, staff: t`Staff`, registrant: t`Registered for this event` }) as const;
 
 /** Links an optional website speaker profile; offered only when the event website has one. */
 function SectionSelect({ sections, value, onChange, disabled }: { sections: SpeakerSection[]; value: string; onChange: (slug: string) => void; disabled: boolean }) {
@@ -31,7 +31,7 @@ export function AssignSpeakerForm({ eventId, sections, disabled }: { eventId: nu
   const [checkIn, setCheckIn] = useState(true);
   const candidates = useSpeakerCandidates(eventId, term);
   const assign = useAssignSpeaker(eventId);
-  const options = (term.length >= 2 ? candidates.data?.results ?? [] : []).map((row) => ({ id: row.id, label: row.display_name || row.username, detail: `${row.username} · ${RELATION[row.relation] ?? row.relation}` }));
+  const options = (term.length >= 2 ? candidates.data?.results ?? [] : []).map((row) => ({ id: row.id, label: row.display_name || row.username, detail: `${row.username} · ${RELATION()[row.relation] ?? row.relation}` }));
   return <Card><form className="grid gap-4" aria-label={t`Assign a speaker`} onSubmit={(e) => {
     e.preventDefault();
     if (!picked) return;
@@ -77,8 +77,8 @@ export function InviteSpeakerForm({ eventId, sections, disabled }: { eventId: nu
       <output className="break-all code-text">{claimUrl}</output>
       <div className="flex flex-wrap gap-2">
         <button className="desk-button" type="button" onClick={async () => {
-          try { await navigator.clipboard.writeText(claimUrl); setCopied("Link copied."); }
-          catch { setCopied("Copy failed. Select the link and copy it."); }
+          try { await navigator.clipboard.writeText(claimUrl); setCopied(t`Link copied.`); }
+          catch { setCopied(t`Copy failed. Select the link and copy it.`); }
         }}>{t`Copy link`}</button>
         <button className="desk-button" type="button" onClick={() => setClaimUrl("")}>{t`Hide link`}</button>
       </div>

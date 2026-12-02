@@ -5,6 +5,7 @@ import { SegmentedControl } from "../../../components/ui";
 import type { PriceOverrideComponent, PriceOverrideWrite } from "./priceOverrideApi";
 import { sourceWords, UNIT_WORDS } from "./priceOverrideApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { formatMoney } from "../../../lib/money";
 
 type Mode = PriceOverrideComponent["mode"];
 
@@ -15,7 +16,7 @@ const MODES: { value: Mode; label: string }[] = [
 const validAmount = (value: string) => value.trim() !== "" && Number.isFinite(Number(value)) && Number(value) >= 0;
 
 export function effectiveText(row: PriceOverrideComponent, currency: string) {
-  return t`Effective: ${currency.toUpperCase()} ${row.effective_amount} (${sourceWords(row.effective_source)})`;
+  return t`Effective: ${formatMoney(row.effective_amount, currency)} (${sourceWords(row.effective_source)})`;
 }
 
 /** One price component of an item: Inherit / Free / Custom, with its effective price and source. */

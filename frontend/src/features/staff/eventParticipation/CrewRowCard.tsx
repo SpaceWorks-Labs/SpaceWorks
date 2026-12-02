@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useState, type DragEvent } from "react";
 import { ArrowDown, ArrowUp, EyeOff, GripVertical, Pencil } from "lucide-react";
-import { StatusBadge, StatusPill } from "../../../components/ui";
+import { ActionControl, StatusBadge, StatusPill } from "../../../components/ui";
 import type { CrewKind, CrewRow } from "./api";
 
 export const CREW_KINDS: CrewKind[] = ["organiser", "volunteer", "mentor", "judge"];
@@ -50,7 +50,9 @@ export function CrewRowCard({ row, kinds, pending, onDecide, onRemove, onSave, r
         {row.state === "applied" ? <>
           <button type="button" className="desk-button min-h-11" disabled={pending} onClick={() => onDecide(true)}>{t`Approve`}</button>
           <button type="button" className="desk-button min-h-11" disabled={pending} onClick={() => onDecide(false)}>{t`Decline`}</button>
-        </> : <button type="button" className="desk-button min-h-11" disabled={pending} onClick={onRemove}>{t`Remove`}</button>}
+        </> : <ActionControl className="min-h-11" action={{ label: t`Remove`, tone: "danger", disabled: pending,
+          confirm: { title: t`Remove from the crew?`, message: t`They leave this event's crew and its shifts. Their past work stays on record.`, confirmLabel: t`Remove` },
+          onClick: onRemove }} />}
       </div>
     </div>
     {edit ? <form className="mt-3 grid gap-3 border-t border-line pt-3 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); save(); }}

@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
 import type { LayerDocument } from "./layout";
 import type { CardDocument } from "../../../components/card-designer/cardTypes";
+import { eventErrorText } from "../eventUi";
 
 type Template = { id: number; name: string; version: number; archived: boolean };
 type Upload = { id: number; upload_url: string; headers: Record<string, string> };
@@ -38,7 +39,7 @@ export function CertificateLibraryEditor({ makerspaceId, templateId, document }:
     parameters: document, artwork_id: artwork,
   }) }), onSuccess: () => { setArtwork(null); void client.invalidateQueries({ queryKey: listKey }); } });
   if (detail.isLoading) return <LogoLoader label={t`Loading template…`} />;
-  if (!detail.data) return detail.error ? <p role="alert" className="text-sm text-danger">{detail.error.message}</p> : null;
+  if (!detail.data) return detail.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(detail.error)}</p> : null;
   const value = name ?? detail.data.name;
   const error = upload.error || save.error;
   return <fieldset className="grid gap-3 rounded-control border border-line p-3" disabled={detail.data.archived}>
@@ -53,6 +54,6 @@ export function CertificateLibraryEditor({ makerspaceId, templateId, document }:
     <button type="button" className="desk-button justify-self-start" disabled={!value.trim() || save.isPending || upload.isPending} onClick={() => save.mutate()}>
       {t`Save draft layout as a new template revision`}</button>
     {save.isSuccess ? <p role="status" className="text-sm text-success-ink">{t`Template updated. Earlier revisions and event copies are unchanged.`}</p> : null}
-    {error ? <p role="alert" className="text-sm text-danger">{error.message}</p> : null}
+    {error ? <p role="alert" className="text-sm text-danger">{eventErrorText(error)}</p> : null}
   </fieldset>;
 }

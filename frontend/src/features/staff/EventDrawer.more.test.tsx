@@ -88,12 +88,32 @@ describe("event drawer tabs", () => {
     expect(screen.getByText(panel)).toBeInTheDocument();
   });
 
-  it("opens the first available section from the More tab and lists every held section", () => {
+  it("opens a hub of sub-areas from the More tab, listing every held section by group", () => {
     show("more");
-    expect(current("More sections")).toBe("Tickets & invites");
-    expect(labels("More sections")).toEqual(["Tickets & invites", "Speakers", "Feedback", "Team", "Settings", "Stage forms"]);
-    fireEvent.click(within(nav("More sections")).getByRole("link", { name: "Speakers" }));
+    expect(screen.queryByRole("navigation", { name: "More sections" })).toBeNull();
+    const group = (name: string) => within(screen.getByRole("region", { name })).getAllByRole("link").map((link) => link.querySelector("span")?.textContent);
+    expect(group("Guests and tickets")).toEqual(["Tickets & invites", "Feedback"]);
+    expect(group("Programme")).toEqual(["Stage forms"]);
+    expect(group("People")).toEqual(["Team", "Speakers"]);
+    expect(group("Setup and results")).toEqual(["Settings"]);
+    fireEvent.click(within(screen.getByRole("region", { name: "People" })).getByRole("link", { name: /Speakers/ }));
     expect(screen.getByText("Speakers panel")).toBeInTheDocument();
+  });
+
+  it("shows only the open section's group in the sub-navigation, with a way back to the hub", () => {
+    show("tickets");
+    expect(labels("More sections")).toEqual(["Tickets & invites", "Feedback"]);
+    const trail = nav("Event sub-area");
+    expect(trail).toHaveTextContent("Guests and tickets");
+    fireEvent.click(within(trail).getByRole("link", { name: "All event tools" }));
+    expect(screen.getByRole("region", { name: "People" })).toBeInTheDocument();
+  });
+
+  it("opens the only held section directly instead of a one-entry hub", () => {
+    show("more", { ticketing_features: [], can_manage_staff: false, staff_permissions: ["publish_schedule"] });
+    expect(screen.queryByRole("region", { name: "Setup and results" })).toBeNull();
+    expect(current("More sections")).toBe("Settings");
+    expect(screen.getByText("Full settings form")).toBeInTheDocument();
   });
 
   it.each([

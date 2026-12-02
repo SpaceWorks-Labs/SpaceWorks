@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 import { staffRequest } from "../../../lib/api";
 import { Card, StatusBadge } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
+import { eventErrorText } from "../eventUi";
 import { adminBase, useStaffCommand, type CheckInList, type ListEligibility } from "./api";
 
 export const LIST_REASONS = (): Record<string, string> => ({
@@ -66,7 +67,7 @@ export function CheckInListRow({ eventId, list, canManage, first, last, onMove, 
         </>}
       </div>
     </div>
-    {command.error ? <p role="alert" className="text-sm text-danger">{command.error.message}</p> : null}
+    {command.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(command.error)}</p> : null}
     {open && !list.archived ? <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); collect(); }}>
       <label className="grid gap-1 text-sm text-ink">{t`Registration number`}<input className="desk-input" inputMode="numeric" required value={registration}
         onChange={e => { setRegistration(e.target.value.replace(/\D/g, "")); setResult(null); scan.reset(); }} /></label>
@@ -76,8 +77,8 @@ export function CheckInListRow({ eventId, list, canManage, first, last, onMove, 
       <div role="status" aria-live="polite" className="text-sm">
         {result ? <span className="text-ink">{t`${result.name}: ${result.used} of ${result.allowed} collected.`}
           {checked ? result.reason ? ` ${LIST_REASONS()[result.reason] ?? result.reason}` : t` Can collect now.` : ""}</span> : null}
-        {lookup.error ? <span className="text-danger">{lookup.error.message}</span> : null}
-        {scan.error ? <span className="text-danger">{LIST_REASONS()[scanCode] ?? scan.error.message}</span> : null}
+        {lookup.error ? <span className="text-danger">{eventErrorText(lookup.error)}</span> : null}
+        {scan.error ? <span className="text-danger">{LIST_REASONS()[scanCode] ?? eventErrorText(scan.error)}</span> : null}
       </div>
     </form> : null}
   </div></Card></li>;

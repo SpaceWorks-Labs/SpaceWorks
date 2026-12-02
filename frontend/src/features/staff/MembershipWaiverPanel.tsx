@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Field } from "../../components/ui";
+import { ActionControl, Field } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import { Panel } from "./panels/shared";
 import { LogoLoader } from "../../components/LogoLoader";
@@ -30,7 +30,9 @@ function WaiverForm({ makerspaceId, current }: { makerspaceId: number; current: 
     <Field label={t`Waiver version`}><input className="desk-input" maxLength={64} value={version} onChange={(event) => setVersion(event.target.value)} /></Field>
     <Field label={t`Waiver text`}><textarea className="desk-input min-h-28" value={body} onChange={(event) => setBody(event.target.value)} /></Field>
     <div className="flex flex-wrap gap-2"><button className="desk-button-primary" disabled={!version.trim() || !body.trim() || save.isPending || version.trim() === current.version} onClick={() => save.mutate(false)}>{save.isPending ? t`Saving…` : t`Publish waiver`}</button>
-      {current.has_waiver ? <button className="desk-button" disabled={save.isPending} onClick={() => save.mutate(true)}>{t`Deactivate waiver`}</button> : null}</div>
+      {current.has_waiver ? <ActionControl action={{ label: t`Deactivate waiver`, tone: "danger", disabled: save.isPending,
+        confirm: { title: t`Deactivate the waiver?`, message: t`New members join without accepting a waiver. Acceptances already given stay on record. Publish a waiver again to turn it back on.`, confirmLabel: t`Deactivate waiver` },
+        onClick: () => save.mutate(true) }} /> : null}</div>
     {save.isError ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
   </div>;
 }

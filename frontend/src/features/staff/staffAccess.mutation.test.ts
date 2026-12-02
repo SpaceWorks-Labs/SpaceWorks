@@ -11,6 +11,7 @@ import { REFUND_SUBJECT_ACTIONS, STAFF_TAB_KEYS, getStaffAccess, staffLandingTab
  * `staffAccess.mutation.fixture.json` holds a hash of its COMPLETE result for every single action, every action beside a
  * handful of pivot actions, and every flag combination. Any change to who sees which tab changes a hash.
  * A deliberate permission change regenerates it:  UPDATE_STAFF_ACCESS_FIXTURE=1 npx vitest run src/features/staff/staffAccess.mutation.test.ts
+ * Regenerated for decision 1119(a): manage_printing without manage_machines now opens the `machines` tab.
  */
 const FIXTURE = new URL("./staffAccess.mutation.fixture.json", import.meta.url);
 const SOURCE = readFileSync(new URL("./staffAccess.ts", import.meta.url), "utf8");
@@ -72,7 +73,7 @@ describe("staffLandingTab and the tab/action tables", () => {
     expect(staffLandingTab([])).toBeUndefined();
   });
   it("pins the tab key list and the refund subject authorities", () => {
-    expect(hash(STAFF_TAB_KEYS.join(","))).toBe(hash("platform-dashboard,platform-spaces,platform-inbox,platform-access,platform-security,platform-data,platform-limits,usage,dashboard,notifications,channels,requests,direct,handover,inventory,needsfix,categories,machines,events,organized,granted,bookings,members,cards,tobuy,transfers,stocktake,containers,ledger,reports,accountability,warranty,bulk,qr,scanner,api,settings,security,emailtemplates,users,platform,audit,devices,email-logs,payments,refunds,finance,organizations,organization-analytics,modules,exports,backups,migration,consumables,repairs,incidents,schedule,shop,donations,analytics,platform-analytics"));
+    expect(hash(STAFF_TAB_KEYS.join(","))).toBe(hash("platform-dashboard,platform-spaces,platform-inbox,platform-access,platform-security,platform-data,platform-limits,usage,dashboard,decisions,notifications,channels,requests,direct,handover,inventory,needsfix,categories,machines,events,organized,granted,bookings,members,cards,tobuy,transfers,stocktake,containers,ledger,reports,accountability,warranty,bulk,qr,scanner,api,settings,security,emailtemplates,users,platform,audit,devices,email-logs,payments,refunds,finance,organizations,organization-analytics,modules,exports,backups,migration,consumables,repairs,incidents,schedule,shop,donations,analytics,platform-analytics"));
     expect([...REFUND_SUBJECT_ACTIONS]).toEqual(["issue_request", "return_request", "manage_shop", "manage_donations"]);
   });
   it("defaults: no event or booking grants, an organization member, and the machine-only flag is ignored", () => {

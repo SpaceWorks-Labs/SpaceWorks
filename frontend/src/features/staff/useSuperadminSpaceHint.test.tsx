@@ -15,18 +15,25 @@ function Probe({ user, setSelected, context = "platform" as const }: { user: Sta
 }
 
 describe("useSuperadminSpaceHint", () => {
-  it("opens the hinted space for the superadmin and drops the hint", () => {
+  it("opens the hinted space for the superadmin and keeps it as the canonical for_space (UI-TENANCY P3-2)", () => {
     const setSelected = vi.fn();
     render(<MemoryRouter initialEntries={["/admin/reports?context=platform&space=beta"]}><Probe user={platform} setSelected={setSelected} /></MemoryRouter>);
     expect(setSelected).toHaveBeenCalledWith(9);
-    expect(screen.getByRole("status")).toHaveTextContent("/admin/reports?context=platform");
+    expect(screen.getByRole("status")).toHaveTextContent("/admin/reports?context=platform&for_space=beta");
   });
 
   it("reads the collision-free for_space hint the platform overview sends (#183A)", () => {
     const setSelected = vi.fn();
     render(<MemoryRouter initialEntries={["/admin/bookings?context=platform&for_space=4"]}><Probe user={platform} setSelected={setSelected} /></MemoryRouter>);
     expect(setSelected).toHaveBeenCalledWith(4);
-    expect(screen.getByRole("status")).toHaveTextContent("/admin/bookings?context=platform");
+    expect(screen.getByRole("status")).toHaveTextContent("/admin/bookings?context=platform&for_space=alpha");
+  });
+
+  it("drops a hint that names no listed space, selecting nothing", () => {
+    const setSelected = vi.fn();
+    render(<MemoryRouter initialEntries={["/admin/reports?context=platform&for_space=ghost"]}><Probe user={platform} setSelected={setSelected} /></MemoryRouter>);
+    expect(setSelected).not.toHaveBeenCalled();
+    expect(screen.getByRole("status").textContent).toBe("/admin/reports?context=platform");
   });
 
   it("ignores the hint outside the platform context and for staff", () => {

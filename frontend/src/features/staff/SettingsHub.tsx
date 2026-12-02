@@ -1,6 +1,6 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { plural, t } from "@lingui/core/macro";
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { CheckCircle2, Circle, Users } from "lucide-react";
 
@@ -10,6 +10,8 @@ import type { Makerspace } from "./panels/shared";
 import { hubEntries, searchHub, setupChecklist, type HubEntry, type HubTarget } from "./settingsHubCatalog";
 import { SettingsAuthorityCard } from "./SettingsAuthorityCard";
 import { SearchField } from "../../components/ui/SearchField";
+import { StaffListContext } from "./StaffListContext";
+import { focusSettingTarget, withQuery } from "./settingsDeepLink";
 
 type Props = { makerspace: Makerspace; sectionIds: readonly string[]; allowedTabs: readonly string[];
   tabHref: (tab: string, view?: string) => string;
@@ -25,9 +27,12 @@ function jump(section: string) {
 }
 
 function Destination({ target, tabHref, sectionHref, children }: { target: HubTarget; tabHref: Props["tabHref"]; sectionHref?: Props["sectionHref"]; children: ReactNode }) {
-  if ("tab" in target) return <Link className={linkClass} to={tabHref(target.tab, target.view)}>{children}</Link>;
-  if (sectionHref) return <Link className={linkClass} to={sectionHref(target.section)}>{children}</Link>;
-  return <a className={linkClass} href={`#${target.section}`} onClick={event => { event.preventDefault(); jump(target.section); }}>{children}</a>;
+  if ("tab" in target) return <Link className={linkClass} to={withQuery(tabHref(target.tab, target.view), target.query)}>{children}</Link>;
+  // Decision 1093: a field result carries its id as the hash; the settings nav focuses it on arrival.
+  const hash = target.anchor ? `#${target.anchor}` : "";
+  if (sectionHref) return <Link className={linkClass} to={`${sectionHref(target.section)}${hash}`}>{children}</Link>;
+  return <a className={linkClass} href={`#${target.anchor ?? target.section}`} onClick={event => { event.preventDefault();
+    if (!target.anchor || !focusSettingTarget(target.anchor)) jump(target.section); }}>{children}</a>;
 }
 
 /**
@@ -39,7 +44,11 @@ export function SettingsHub({ makerspace, sectionIds, allowedTabs, tabHref, sect
   const [query, setQuery] = useState("");
   const notifications = sectionIds.includes("channels");
   const channels = useChannels(makerspace.id, notifications);
-  const entries = hubEntries(sectionIds, allowedTabs);
+  // Decision 1093: with the console's actions known, each entry must also pass its own rbac and module gate.
+  const staff = useContext(StaffListContext);
+  const entries = hubEntries(sectionIds, allowedTabs, staff.actions ? { actions: staff.actions, isSuperadmin: Boolean(staff.isSuperadmin),
+    // This page is the Settings tab, so the actor holds it even if the caller's list omits it.
+    allowedTabs: [...allowedTabs, "settings"], space: makerspace, hostingAvailable: sectionIds.includes("hosting") } : undefined);
   const results = searchHub(entries, query);
   const checklist = setupChecklist(makerspace, { channelsReady: notifications && channels.data
     ? channels.data.results.some(row => row.enabled) : undefined });

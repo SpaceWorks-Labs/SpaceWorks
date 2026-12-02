@@ -60,8 +60,10 @@ export function BulkCertificates({ eventId }: { eventId: number }) {
             onClick={() => issue.mutate({ plan, publish }, { onSuccess: (value) => { setBatchId(value.id); reset(); } })}>{t`Issue certificates`}</button>
         </> : null}
       </div> : null}
-      {batch.data ? <p role="status" className="text-sm text-ink">{batch.data.state === "completed" ? t`Done` : t`Issuing`}: {batch.data.completed} of {batch.data.total} issued{batch.data.failures.length ? t`, ${batch.data.failures.length} need review` : ""}.
-        Certificates waiting for a signatory's approval are issued as soon as they approve.</p> : null}
+      {batch.data ? <p role="status" className="text-sm text-ink">{batch.data.state === "completed"
+        ? batch.data.failures.length ? t`Done: ${batch.data.completed} of ${batch.data.total} issued, ${batch.data.failures.length} need review.` : t`Done: ${batch.data.completed} of ${batch.data.total} issued.`
+        : batch.data.failures.length ? t`Issuing: ${batch.data.completed} of ${batch.data.total} issued, ${batch.data.failures.length} need review.` : t`Issuing: ${batch.data.completed} of ${batch.data.total} issued.`}
+        {" "}{t`Certificates waiting for a signatory's approval are issued as soon as they approve.`}</p> : null}
       {error ? <p role="alert" className="text-sm text-danger">{error.message}</p> : null}
       <IssuedCertificatesList eventId={eventId} />
       <CertificatePublicationControls eventId={eventId} />

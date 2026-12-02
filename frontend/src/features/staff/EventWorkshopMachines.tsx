@@ -4,7 +4,7 @@ import { useContext, useState } from "react";
 
 import { ConfirmDialog, PagePager } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
-import { formatLocale } from "../../lib/format";
+import { formatDateTime } from "../../lib/format";
 import { bookingAccess } from "./bookingStaffPermissions";
 import type { BookableSpace, Booking, Paginated } from "./bookingsApi";
 import { VenueConflictList, type VenueConflict } from "./EventVenueConflicts";
@@ -28,7 +28,7 @@ type Listing = { event_window: Window; event_status: string; results: Row[]; wit
 type Props = { makerspaceId: number; eventId: number; readOnly: boolean; request: Request; queryKey: readonly unknown[] };
 
 function span(window: Window) {
-  const format = (value: string) => new Date(value).toLocaleString(formatLocale());
+  const format = (value: string) => formatDateTime(value);
   return `${format(window.starts_at)} – ${format(window.ends_at)}`;
 }
 

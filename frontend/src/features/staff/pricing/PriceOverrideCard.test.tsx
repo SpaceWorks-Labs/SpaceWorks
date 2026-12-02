@@ -39,8 +39,8 @@ describe("PriceOverrideCard", () => {
   it("shows each component's mode and its effective price in words", async () => {
     vi.mocked(staffRequest).mockResolvedValue(card());
     show(<PriceOverrideCard makerspaceId={3} targetType="inventory_product" targetId={7} />);
-    expect(await screen.findByText("Effective: INR 200.00 (space default)")).toBeVisible();
-    expect(screen.getByText("Effective: INR 0.00 (free for this item)")).toBeVisible();
+    expect(await screen.findByText("Effective: ₹200.00 (space default)")).toBeVisible();
+    expect(screen.getByText("Effective: ₹0.00 (free for this item)")).toBeVisible();
     expect(screen.getByRole("radiogroup", { name: "Refundable deposit price" })).toBeVisible();
     expect(staffRequest).toHaveBeenCalledWith("/admin/makerspace/3/pricing/overrides/inventory_product/7");
   });
@@ -57,7 +57,7 @@ describe("PriceOverrideCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save refundable deposit" }));
     await waitFor(() => expect(staffRequest).toHaveBeenLastCalledWith("/admin/makerspace/3/pricing/overrides/inventory_product/7",
       { method: "PUT", body: JSON.stringify({ component: "deposit", mode: "custom", amount: "350" }) }));
-    expect(await screen.findByText("Effective: INR 350.00 (this item's own price)")).toBeVisible();
+    expect(await screen.findByText("Effective: ₹350.00 (this item's own price)")).toBeVisible();
     expect(screen.getByText("Price saved.")).toBeInTheDocument();
   });
 

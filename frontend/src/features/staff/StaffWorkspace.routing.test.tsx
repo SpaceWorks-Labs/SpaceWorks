@@ -60,8 +60,8 @@ describe("StaffWorkspace route contracts", () => {
     expect(screen.getByRole("link", { name: "Organizations" })).toHaveAttribute("href", "/admin/organizations?context=platform");
     expect(screen.getByRole("link", { name: "Platform dashboard" })).toHaveAttribute("href", "/admin/platform-dashboard?context=platform");
     // #115: inside a chosen space the superadmin's tenant links keep the platform context too.
-    expect(screen.getByRole("link", { name: "Items" })).toHaveAttribute("href", "/admin/inventory?context=platform");
-    expect(screen.getByRole("link", { name: "Staff & roles" })).toHaveAttribute("href", "/admin/users?context=platform");
+    expect(screen.getByRole("link", { name: "Items" })).toHaveAttribute("href", "/admin/inventory?context=platform&for_space=lab");
+    expect(screen.getByRole("link", { name: "Staff & roles" })).toHaveAttribute("href", "/admin/users?context=platform&for_space=lab");
   });
   it("W25 unknown slug canonicalises to selected workspace", () => {
     renderWorkspace("/m/ghost/admin/inventory"); expect(location()).toBe("/m/lab/admin/inventory");

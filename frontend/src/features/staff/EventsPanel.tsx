@@ -1,5 +1,5 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
-import { formatDateTime, formatLocale } from "../../lib/format";
+import { formatDateTime } from "../../lib/format";
 import { plural, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 
@@ -38,7 +38,7 @@ import { EventInsightsCard, spaceInsightsPath } from "./eventProgramme/EventInsi
 export { EventDrawer };
 
 function dateRange(event: StaffEvent) {
-  return `${new Date(event.starts_at).toLocaleString(formatLocale())} – ${new Date(event.ends_at).toLocaleString(formatLocale())}`;
+  return `${formatDateTime(event.starts_at)} – ${formatDateTime(event.ends_at)}`;
 }
 
 export function EventsPanel({ makerspaceId, enabledFeatures = [], enabledModules = [], publicSiteEnabled = false }: {

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { expectNoA11yViolations } from "../../test/axe";
@@ -104,7 +104,8 @@ describe("MemberTermsDialog", () => {
     );
 
     expect(await screen.findByRole("dialog")).toBeVisible();
-    expect(await screen.findByText("expired")).toBeVisible();
+    // Decision 1121: term states read as words, not raw enums.
+    expect(await screen.findByText("Expired")).toBeVisible();
     // Only the active plan is offered; the inactive Summer pass is not.
     expect(screen.getByRole("combobox", { name: "Plan" })).not.toHaveTextContent("Summer pass");
 
@@ -115,6 +116,9 @@ describe("MemberTermsDialog", () => {
     ));
 
     fireEvent.click(screen.getByRole("button", { name: "Cancel term" }));
+    // Decision 1121: cancelling a term confirms first and says what it changes.
+    expect(screen.getByRole("dialog", { name: "Cancel this term?" })).toHaveTextContent("The membership term ends now");
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Cancel this term?" })).getByRole("button", { name: "Cancel term" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(
       "/admin/membership-terms/5/cancel",
       { method: "POST" },

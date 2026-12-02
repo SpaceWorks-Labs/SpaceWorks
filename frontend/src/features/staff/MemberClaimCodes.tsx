@@ -4,13 +4,14 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
-import { Card, EmptyState, ErrorBlock, ListRow, RelativeTime, StatusPill } from "../../components/ui";
+import { Card, ConfirmDialog, EmptyState, ErrorBlock, ListRow, RelativeTime, StatusPill } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
+import { BorrowerPicker } from "./handover/LoanPickers";
 
 export type ClaimableMember = {
-  /** Null for a live guest-pass holder (0.12.0), who borrows without a membership. */
+  /** Null for a live guest-pass holder (1.0.0), who borrows without a membership. */
   membership_id: number | null;
   user_id: number;
   display_name: string;
@@ -34,19 +35,16 @@ type ClaimCode = {
 
 type IssuedClaimCode = ClaimCode & { code: string; qr_svg: string };
 
-export function MemberClaimCodes({
-  makerspaceId,
-  members,
-}: {
-  makerspaceId: number;
-  members: ClaimableMember[];
-}) {
+export function MemberClaimCodes({ makerspaceId }: { makerspaceId: number }) {
   const queryClient = useQueryClient();
   const queryKey = ["member-claim-codes", makerspaceId];
   const [membershipId, setMembershipId] = useState("");
+  const [walkInUserId, setWalkInUserId] = useState("");
   const [issued, setIssued] = useState<IssuedClaimCode | null>(null);
+  const [revokeClaim, setRevokeClaim] = useState<ClaimCode | null>(null);
   useEffect(() => {
     setMembershipId("");
+    setWalkInUserId("");
     setIssued(null);
   }, [makerspaceId]);
   const active = useQuery({
@@ -81,9 +79,6 @@ export function MemberClaimCodes({
       void queryClient.invalidateQueries({ queryKey });
     },
   });
-  // A claim code binds a membership, so guest-pass holders (no membership) are never offered.
-  const walkIns = members.filter((member): member is ClaimableMember & { membership_id: number } =>
-    member.is_walk_in && member.membership_id !== null);
   const error = issue.error ?? revoke.error;
 
   return (
@@ -92,21 +87,12 @@ export function MemberClaimCodes({
       <p className="text-sm text-muted">
         {t`Issue only while the walk-in is physically present. Hand over the code or QR; never email or text it.`}</p>
       <div className="mt-3 flex flex-col gap-2 md:flex-row">
-        <select
-          aria-label={t`Walk-in member`}
-          className="desk-input w-full"
-          value={membershipId}
-          onChange={(event) => setMembershipId(event.target.value)}
-        >
-          <option value="">{t`Select an eligible walk-in`}</option>
-          {walkIns.map((member) => (
-            <option key={member.membership_id} value={member.membership_id}>
-              {member.display_name || member.username}
-            </option>
-          ))}
-        </select>
+        {/* UX-PRO-FIX-2 R1: search walk-ins on the server instead of a select of the first page.
+            A claim code binds a membership, so a pick without one (a guest-pass holder) is not usable. */}
+        <div className="min-w-0 flex-1"><BorrowerPicker makerspaceId={makerspaceId} label={t`Walk-in member`} walkIn value={walkInUserId}
+          onChange={(userId, member) => { setWalkInUserId(userId); setMembershipId(member?.membership_id ? String(member.membership_id) : ""); }} /></div>
         <button
-          className="desk-button-primary"
+          className="desk-button-primary self-end"
           type="button"
           disabled={!membershipId || issue.isPending}
           onClick={() => issue.mutate()}
@@ -114,7 +100,6 @@ export function MemberClaimCodes({
           {issue.isPending ? <><BoxArt size={16} mono />{t`Issuing…`}</> : t`Issue claim code`}
         </button>
       </div>
-      {!walkIns.length ? <EmptyState message={t`No eligible walk-ins in this member list.`} /> : null}
       {issued ? (
         <div className="mt-4 grid gap-4 rounded-lg border border-line bg-surface p-4 md:grid-cols-[1fr_180px]">
           <div>
@@ -135,13 +120,17 @@ export function MemberClaimCodes({
           <ListRow key={claim.id} title={claim.member_display_name}
             identity={{ kind: "avatar", name: claim.member_display_name, seed: String(claim.membership_id) }}
             meta={<span className="flex flex-wrap items-center gap-2"><StatusPill label={t`Active`} tone="success" /><span>{t`Expires `}<RelativeTime date={claim.expires_at} /></span></span>}
-            right={<button className="desk-button" type="button" disabled={revoke.isPending} onClick={() => revoke.mutate(claim.id)}>{t`Revoke`}</button>} />
+            right={<button className="desk-button" type="button" disabled={revoke.isPending} onClick={() => setRevokeClaim(claim)}>{t`Revoke`}</button>} />
         ))}
         {active.isLoading ? <LogoLoader label={t`Loading active claim codes…`} size={48} className="min-h-16 py-3" /> : null}
         {active.isSuccess && !active.data?.length ? <EmptyState message={t`No active claim codes.`} /> : null}
       </div>
       {active.error ? <ErrorBlock error={active.error} resource={t`claim codes`} onRetry={isRetryable(active.error) ? () => void active.refetch() : undefined} /> : null}
       {error ? <p className="mt-3 text-sm text-danger" role="alert">{error.message}</p> : null}
+      <ConfirmDialog open={revokeClaim !== null} tone="danger" title={t`Revoke this claim code?`}
+        message={t`${revokeClaim?.member_display_name ?? ""} will no longer be able to use it. Issue a new code if they still need one.`}
+        confirmLabel={t`Revoke`} pending={revoke.isPending} onCancel={() => setRevokeClaim(null)}
+        onConfirm={() => { if (revokeClaim) revoke.mutate(revokeClaim.id, { onSettled: () => setRevokeClaim(null) }); }} />
     </Card>
   );
 }

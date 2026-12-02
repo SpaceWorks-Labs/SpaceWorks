@@ -33,18 +33,20 @@ const ROLE_ACTIONS: Record<string, string[]> = {
 const PERSONAL = ["notifications", "channels", "organized", "organization-analytics", "organizations", "api"];
 
 const EXPECTED: Record<string, { landing: string; tabs: string[] }> = {
-  inventory_manager: { landing: "dashboard", tabs: ["dashboard", "requests", "direct", "inventory", "needsfix", "categories",
+  inventory_manager: { landing: "dashboard", tabs: ["dashboard", "decisions", "requests", "direct", "inventory", "needsfix", "categories",
     "tobuy", "transfers", "stocktake", "containers", "ledger", "reports", "warranty", "bulk", "qr",
     "scanner", "emailtemplates", "audit", "refunds", "finance", "consumables", "repairs", "incidents", "schedule", "payments", "accountability"] },
-  machine_manager: { landing: "dashboard", tabs: ["dashboard", "handover", "machines", "tobuy", "reports", "warranty",
+  machine_manager: { landing: "dashboard", tabs: ["dashboard", "decisions", "handover", "machines", "tobuy", "reports", "warranty",
     "emailtemplates", "refunds", "finance", "consumables", "repairs", "audit", "incidents", "schedule", "payments"] },
-  event_manager: { landing: "dashboard", tabs: ["dashboard", "events", "reports", "emailtemplates", "payments", "refunds", "finance", "audit", "incidents", "schedule"] },
-  booking_manager: { landing: "dashboard", tabs: ["dashboard", "bookings", "reports", "emailtemplates", "payments", "refunds", "finance", "repairs", "audit", "incidents", "schedule"] },
+  event_manager: { landing: "dashboard", tabs: ["dashboard", "decisions", "events", "reports", "emailtemplates", "payments", "refunds", "finance", "audit", "incidents", "schedule"] },
+  booking_manager: { landing: "dashboard", tabs: ["dashboard", "decisions", "bookings", "reports", "emailtemplates", "payments", "refunds", "finance", "repairs", "audit", "incidents", "schedule"] },
   // Decision 242(i): the dashboard now serves the Technician and the Shop Manager, so they land on it.
   // Decision 242(a): every charge owner (not the Technician) gets their own-area Payments queue.
-  technician: { landing: "dashboard", tabs: ["dashboard", "reports", "repairs", "audit", "schedule"] },
-  shop_manager: { landing: "dashboard", tabs: ["dashboard", "reports", "payments", "refunds", "finance", "shop", "audit"] },
-  fundraising: { landing: "donations", tabs: ["donations"] },
+  technician: { landing: "dashboard", tabs: ["dashboard", "decisions", "reports", "repairs", "audit", "schedule"] },
+  shop_manager: { landing: "dashboard", tabs: ["dashboard", "decisions", "reports", "payments", "refunds", "finance", "shop", "audit"] },
+  // UI-FIX-ROLES M5: Fundraising keeps its personal delivery channels.
+  // DEEP-UX-5: every role here decides at least one hub type, so each gets the unified Requests hub (`decisions`).
+  fundraising: { landing: "donations", tabs: ["donations", "decisions", "channels"] },
 };
 
 // #219(e-1): area roles open the Audit tab without view_audit (the server narrows rows to
@@ -79,7 +81,7 @@ describe("decision 217: per-role console", () => {
     expect(getStaffAccess(["view_audit"], false, false).allowedTabs).not.toContain("accountability");
   });
 
-  // Final audit 0.12.0: retargeting Accountability to manage_members must not drop the lending
+  // Final audit 1.0.0: retargeting Accountability to manage_members must not drop the lending
   // area's own dashboard tiles. Overdue loans open the ledger, problem reports the repair desk.
   it("points the Inventory Manager's lending tiles at tabs it can open", () => {
     const access = tabsFor("inventory_manager");
@@ -103,7 +105,7 @@ describe("decision 217: per-role console", () => {
   it("keeps Handover on the narrow counter console", () => {
     const access = tabsFor("handover");
     expect(access.handoutOnly).toBe(true);
-    expect(access.allowedTabs).toEqual(["dashboard", "requests", "direct", "handover", "payments", "notifications", "channels", "ledger"]);
+    expect(access.allowedTabs).toEqual(["dashboard", "decisions", "requests", "direct", "handover", "payments", "notifications", "channels", "ledger"]);
     expect(access.defaultTab).toBe("dashboard");
   });
 
@@ -135,7 +137,7 @@ describe("decision 217: per-role console", () => {
   });
 });
 
-// Role-screen audit 0.12.0 (owner: "each role sees only what they manage"). The console a
+// Role-screen audit 1.0.0 (owner: "each role sees only what they manage"). The console a
 // role actually gets once module and capability switches are applied, its landing page,
 // its sidebar headings, and the out-of-area destinations that must stay absent.
 const MODULES = ["public_inventory", "request_workflow", "staff_admin", "scanner", "qr_management", "evidence_uploads",
@@ -158,14 +160,14 @@ const navKeys = (nav: ShellSection[]) => nav.flatMap(section => [...section.item
 
 describe("role-screen audit: sidebar per role, all modules on", () => {
   it.each([
-    ["inventory_manager", ["home", "Front desk", "Inventory", "Money", "Insights", "Organizations", "Tools"]],
-    ["machine_manager", ["home", "Front desk", "Machines", "Money", "Insights", "Organizations", "Tools"]],
-    ["event_manager", ["home", "Events", "Money", "Insights", "Organizations", "Tools"]],
-    ["booking_manager", ["home", "Bookings", "Money", "Insights", "Organizations", "Tools"]],
-    ["technician", ["home", "Maintenance", "Insights", "Organizations", "Tools"]],
-    ["shop_manager", ["home", "Shop", "Money", "Insights", "Organizations", "Tools"]],
+    ["inventory_manager", ["Today", "Inventory", "Money", "Insights", "Organizations", "Tools"]],
+    ["machine_manager", ["Today", "Machines", "Money", "Insights", "Organizations", "Tools"]],
+    ["event_manager", ["Today", "Events", "Money", "Insights", "Organizations", "Tools"]],
+    ["booking_manager", ["Today", "Bookings", "Money", "Insights", "Organizations", "Tools"]],
+    ["technician", ["Today", "Maintenance", "Insights", "Organizations", "Tools"]],
+    ["shop_manager", ["Today", "Shop", "Money", "Insights", "Organizations", "Tools"]],
     ["handover", ["desk"]],
-    ["space_manager", ["Today", "People", "Inventory & loans", "Machines", "Events", "Bookings", "Shop", "Money", "Insights", "Space settings"]],
+    ["space_manager", ["Today", "People", "Inventory", "Machines", "Events", "Bookings", "Shop", "Money", "Insights", "Organizations", "settings"]],
   ])("%s gets only its own areas as headings", (role, expected) => {
     expect(headings(consoleFor(role).nav)).toEqual(expected);
   });
@@ -179,15 +181,15 @@ describe("role-screen audit: sidebar per role, all modules on", () => {
     expect(section("technician", "maintenance")?.items.map(item => item.key)).toEqual(["repairs"]);
   });
 
-  it("keeps money out of the Front desk heading", () => {
+  it("keeps money out of the Today heading", () => {
     for (const role of ["inventory_manager", "machine_manager"]) {
-      const desk = consoleFor(role).nav.find(section => section.key === "desk")!;
+      const desk = consoleFor(role).nav.find(section => section.key === "today")!;
       expect(desk.items.map(item => item.key).filter(key => ["payments", "refunds", "finance"].includes(key)), role).toEqual([]);
     }
   });
 
   it("lays the handover desk out as its counter pages (four bottom tabs plus More on a phone)", () => {
-    expect(navKeys(consoleFor("handover").nav)).toEqual(["dashboard", "requests", "direct", "handover", "payments", "notifications", "ledger"]);
+    expect(navKeys(consoleFor("handover").nav)).toEqual(["dashboard", "decisions", "requests", "direct", "handover", "payments", "notifications", "ledger"]);
   });
 });
 
@@ -426,7 +428,83 @@ describe("member units (parity O-F1)", () => {
     }
     const withUnits = getStaffAccess(["manage_member_units", "view_member_units"], false, false).allowedTabs;
     expect([...withUnits].sort()).toEqual([...getStaffAccess(["view_member_units"], false, false).allowedTabs].sort());
-    expect(withUnits).not.toContain("members");
     expect(withUnits).not.toContain("settings");
+  });
+
+  // UI-FIX-ROLES M2: a role holding only a unit action reaches the unit tree through the Members tab.
+  it("opens the Members tab for a unit-only role without opening the staff roster", () => {
+    for (const actions of [["view_member_units"], ["manage_member_units", "view_member_units"]]) {
+      const access = getStaffAccess(actions, false, false);
+      expect(access.allowedTabs, actions.join()).toContain("members");
+      expect(access.canManageMembers).toBe(false);
+      for (const tab of ["users", "settings", "cards"]) expect(access.allowedTabs).not.toContain(tab);
+    }
+  });
+});
+
+// UI-FIX-ROLES M2: ID-programme and card-design-approval actions each reach the Cards tab on their own.
+describe("ID programmes and card-design approval (M2)", () => {
+  it.each([["view_id_programmes"], ["manage_id_programmes"], ["approve_card_designs"]])("%s alone opens Cards", action => {
+    const access = getStaffAccess([action], false, false);
+    expect(access.allowedTabs).toContain("cards");
+    expect(access.canUseMemberCards).toBe(false);
+    expect(access.allowedTabs).not.toContain("members");
+  });
+
+  it("keeps Cards closed for an unrelated action", () => {
+    expect(getStaffAccess(["view_shop"], false, false).allowedTabs).not.toContain("cards");
+  });
+
+  it("hides Cards when the membership module is off, as for every card holder", () => {
+    const tabs = getStaffAccess(["approve_card_designs"], false, false).allowedTabs;
+    expect(filterTabsByEnabledModules(tabs, { enabled_modules: ["reports"], enabled_features: [] })).not.toContain("cards");
+    expect(filterTabsByEnabledModules(tabs, { enabled_modules: ["membership"], enabled_features: [] })).toContain("cards");
+  });
+});
+
+// UI-FIX-ROLES M3 / M4: view-only inventory staff read the scanner; edit-only staff are not shown write-only tabs.
+describe("inventory read access (M3, M4)", () => {
+  it("opens the Scanner for view_inventory without manage_qr, but not QR tools or Containers", () => {
+    const tabs = getStaffAccess(["view_inventory"], false, false).allowedTabs;
+    expect(tabs).toContain("scanner");
+    for (const tab of ["qr", "containers"]) expect(tabs).not.toContain(tab);
+  });
+
+  it("keeps the Scanner closed with neither view_inventory nor manage_qr, and for the narrow handover desk", () => {
+    expect(getStaffAccess(["edit_inventory"], false, false).allowedTabs).not.toContain("scanner");
+    expect(tabsFor("handover").allowedTabs).not.toContain("scanner");
+  });
+
+  it("still opens QR tools and Containers only for manage_qr", () => {
+    const tabs = getStaffAccess(["manage_qr"], false, false).allowedTabs;
+    expect(tabs).toEqual(expect.arrayContaining(["qr", "containers", "scanner"]));
+  });
+
+  // The server expands edit_inventory to view_inventory (rbac IMPLIED_ACTIONS), so /auth/me always sends both.
+  it("shows the Inventory tab beside the write tabs for the effective edit grant", () => {
+    const tabs = getStaffAccess(["edit_inventory", "view_inventory"], false, false).allowedTabs;
+    expect(tabs).toEqual(expect.arrayContaining(["inventory", "categories", "needsfix", "bulk", "stocktake", "transfers"]));
+  });
+});
+
+// UI-FIX-ROLES M1 / M5.
+describe("module gate and personal channels (M1, M5)", () => {
+  it("hides Accountability with the reports module off and shows it with it on", () => {
+    const tabs = tabsFor("inventory_manager").allowedTabs;
+    expect(tabs).toContain("accountability");
+    expect(filterTabsByEnabledModules(tabs, { enabled_modules: ["scanner"], enabled_features: ["loans.enabled"] })).not.toContain("accountability");
+    expect(filterTabsByEnabledModules(tabs, { enabled_modules: ["reports"], enabled_features: ["loans.enabled"] })).toContain("accountability");
+  });
+
+  it("gives the Fundraising-only console its personal channels beside Donations", () => {
+    const access = tabsFor("fundraising");
+    expect(access.allowedTabs).toEqual(["donations", "decisions", "channels"]);
+    expect(access.defaultTab).toBe("donations");
+  });
+});
+
+describe("member units (parity O-F1), continued", () => {
+  it("leaves the area roles' unit flags untouched", () => {
+    expect(tabsFor("inventory_manager").canViewMemberUnits).toBe(false);
   });
 });

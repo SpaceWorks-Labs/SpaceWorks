@@ -37,7 +37,7 @@ export function PricingSettings({ makerspace, canManageMakerspace = true }: { ma
       onChange={setActive}>
       {/* #184: a domain whose charges are off is free, so its rate card gives way to one line (the switches stay in feature settings). */}
       {staffChargesOn(makerspace, active as PricingDomain) ? <PricingDomainCard key={active} makerspaceId={makerspace.id} domain={active} />
-        : <p className="text-sm text-muted">{domains.find(entry => entry.domain === active)?.label ?? t`This area`} {t` charges are off in this space, so it is free.`}</p>}
+        : <p className="text-sm text-muted">{t`${domains.find(entry => entry.domain === active)?.label ?? t`This area`}: charges are off in this space, so it is free.`}</p>}
     </Tabs>
     {discountsOn ? <DiscountsPanel makerspaceId={makerspace.id}
       currency={code} domains={[...domains.map(entry => entry.domain), ...(modules.includes("shop") ? ["shop" as PricingDomain] : [])]}

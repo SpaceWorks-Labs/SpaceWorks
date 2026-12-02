@@ -7,8 +7,9 @@ import { formatDate } from "../../lib/format";
 import { EvidenceUpload } from "./panels/EvidenceUpload";
 import { QuantityStepper } from "./QuantityStepper";
 import { WalkInMemberForm } from "./WalkInMemberForm";
+import { BorrowerPicker, ProductSearchPicker, useBorrower } from "./handover/LoanPickers";
+import { ContainerSearchPicker, type ContainerPick } from "./panels/SearchPickers";
 import type {
-  ContainerOption,
   DirectLoanMember,
   LineDraft,
   ProductOption,
@@ -28,42 +29,16 @@ export function borrowerOptionLabel(member: DirectLoanMember): string {
   return guest ? `${name} · ${guest}` : name;
 }
 
-export function DirectLoanBorrowerFields({
-  makerspaceId,
-  borrowerId,
-  onBorrowerIdChange,
-  memberOptions,
-  membersLoading,
-  membersError,
-}: {
+export function DirectLoanBorrowerFields({ makerspaceId, borrowerId, onBorrowerIdChange }: {
   makerspaceId: number;
   borrowerId: string;
   onBorrowerIdChange: (value: string) => void;
-  memberOptions: DirectLoanMember[];
-  membersLoading: boolean;
-  membersError?: string;
 }) {
+  const member = useBorrower(makerspaceId, borrowerId);
   return (
     <>
-      <label className="block text-sm font-medium text-ink" htmlFor="direct-loan-borrower">
-        {t`Borrowing member`}</label>
-      <select
-        id="direct-loan-borrower"
-        className="desk-input mt-1 w-full"
-        value={borrowerId}
-        disabled={membersLoading}
-        onChange={(event) => onBorrowerIdChange(event.target.value)}
-      >
-        <option value="">{t`Select an active member`}</option>
-        {memberOptions.map((member) => (
-          <option key={member.user_id} value={member.user_id}>
-            {borrowerOptionLabel(member)}
-          </option>
-        ))}
-      </select>
-      {membersError ? <p className="mt-2 text-sm text-danger">{membersError}</p> : null}
-      <DirectLoanBorrowerExtras key={borrowerId} makerspaceId={makerspaceId}
-        member={memberOptions.find((member) => String(member.user_id) === borrowerId)} onBorrowerIdChange={onBorrowerIdChange} />
+      <BorrowerPicker makerspaceId={makerspaceId} label={t`Borrowing member`} value={borrowerId} onChange={(userId) => onBorrowerIdChange(userId)} />
+      <DirectLoanBorrowerExtras key={borrowerId} makerspaceId={makerspaceId} member={member} onBorrowerIdChange={onBorrowerIdChange} />
     </>
   );
 }
@@ -98,64 +73,42 @@ export function DirectLoanBorrowerExtras({ makerspaceId, member, onBorrowerIdCha
   );
 }
 
-export function DirectLoanContainerField({
-  containerId,
-  onContainerIdChange,
-  containerOptions,
-  containersLoading,
-  scanError,
-  onScanClick,
-}: {
+export function DirectLoanContainerField({ makerspaceId, containerId, onContainerChange, scanError, onScanClick }: {
+  makerspaceId: number;
   containerId: string;
-  onContainerIdChange: (value: string) => void;
-  containerOptions: ContainerOption[];
-  containersLoading: boolean;
+  onContainerChange: (id: string, container: ContainerPick | null) => void;
   scanError: string;
   onScanClick: () => void;
 }) {
+  // UX-PRO-FIX-2 R3: search the space's active containers on the server instead of a select of all of them.
   return (
-    <>
-      <label className="mt-4 block text-sm font-medium text-ink" htmlFor="direct-loan-container">{t`Container (optional)`}</label>
-      <div className="mt-1 flex flex-col gap-2 md:flex-row">
-        <select
-          id="direct-loan-container"
-          className="desk-input w-full"
-          value={containerId}
-          disabled={containersLoading}
-          onChange={(e) => onContainerIdChange(e.target.value)}
-        >
-          <option value="">{t`No container`}</option>
-          {containerOptions.map((container) => (
-            <option key={container.id} value={container.id}>{container.label}</option>
-          ))}
-        </select>
-        <button
-          type="button"
-          className="desk-button"
-          onClick={onScanClick}
-        >
-          {t`Scan container`}</button>
+    <div className="mt-4 grid gap-2">
+      <div className="flex flex-col gap-2 md:flex-row md:items-end">
+        <div className="min-w-0 flex-1"><ContainerSearchPicker makerspaceId={makerspaceId} label={t`Container (optional)`} activeOnly
+          value={containerId} onChange={onContainerChange} /></div>
+        <button type="button" className="desk-button" onClick={onScanClick}>{t`Scan container`}</button>
       </div>
-      {scanError ? <p className="mt-1 text-sm text-danger">{scanError}</p> : null}
-    </>
+      {scanError ? <p className="text-sm text-danger">{scanError}</p> : null}
+    </div>
   );
 }
 
 export function DirectLoanItemLines({
   lineRows,
-  activeProducts,
+  makerspaceId,
   productById,
-  productsLoading,
   onAdd,
   onUpdate,
+  onPick,
   onRemove,
 }: {
   lineRows: LineDraft[];
-  activeProducts: ProductOption[];
+  makerspaceId: number;
   productById: Map<number, ProductOption>;
-  productsLoading: boolean;
   onAdd: () => void;
   onUpdate: (key: number, patch: Partial<LineDraft>) => void;
+  /** A product chosen in a line's server-search picker (UX-PRO R1), or null when cleared. */
+  onPick: (key: number, product: ProductOption | null) => void;
   onRemove: (key: number) => void;
 }) {
   return (
@@ -170,15 +123,8 @@ export function DirectLoanItemLines({
           const selectedIndividual = selectedLineProduct?.tracking_mode === "individual";
           return (
             <div key={line.key} className="grid gap-2 @xl:grid-cols-[minmax(0,1fr)_auto_auto] @xl:items-center">
-              <select aria-label={t`Product`} className="desk-input" value={line.productId} disabled={productsLoading} onChange={(e) => onUpdate(line.key, { productId: e.target.value })}>
-                <option value="">{t`Inventory item`}</option>
-                {activeProducts.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.name} | {product.tracking_mode} | {product.available_quantity} available
-                    {product.storage_location ? t` - Shelf: ${product.storage_location}` : ""}
-                  </option>
-                ))}
-              </select>
+              <ProductSearchPicker makerspaceId={makerspaceId} label={t`Product`} value={selectedLineProduct ?? null}
+                onChange={(product) => onPick(line.key, product)} />
               <QuantityStepper aria-label={t`Quantity`} label="quantity" min={1} value={line.quantity} disabled={selectedIndividual} onValueChange={(value) => onUpdate(line.key, { quantity: value })} />
               <button className="desk-button" type="button" onClick={() => onRemove(line.key)}>{t`Remove`}</button>
               {selectedLineProduct ? <p className="text-xs text-muted @xl:col-span-3">{selectedLineProduct.tracking_mode}{selectedIndividual ? t` | scan unit QR` : ""}</p> : null}

@@ -9,8 +9,7 @@ import { DiscountScopeFields } from "./DiscountScopeFields";
 import { EMPTY_DISCOUNT, toBody, toForm, validateDiscount, type DiscountForm } from "./discountForm";
 import { pricingApi, pricingError, type PriceDiscount, type PricingDomain } from "./pricingApi";
 
-export const DISCOUNT_RULES = "Only the single best automatic discount applies, then an event promo code. Deposits, late, "
-  + "damage and lost fees are never discounted unless you name them.";
+export const discountRules = () => t`Only the single best automatic discount applies, then an event promo code. Deposits, late, damage and lost fees are never discounted unless you name them.`;
 
 /** Create or change one member discount rule. */
 export function DiscountEditor({ makerspaceId, rule, currency, domains, membershipOn, onDone }: {
@@ -36,7 +35,7 @@ export function DiscountEditor({ makerspaceId, rule, currency, domains, membersh
   };
   return <FormPageLayout state={{ status: "ready" }} width="narrow"
     back={{ label: t`Back to discounts`, onClick: onDone }}
-    header={{ title: rule ? t`Edit ${rule.name}` : t`New member discount`, subtitle: DISCOUNT_RULES, headingLevel: 2 }}
+    header={{ title: rule ? t`Edit ${rule.name}` : t`New member discount`, subtitle: discountRules(), headingLevel: 2 }}
     submit={{ label: rule ? t`Save discount` : t`Create discount`, pending: save.isPending, pendingLabel: t`Saving…`, onClick: submit }}
     cancel={{ label: t`Cancel`, onClick: onDone }}
     form={<div className="grid gap-4">

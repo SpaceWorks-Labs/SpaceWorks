@@ -46,6 +46,7 @@ import { type Makerspace } from "./StaffPanels";
 import { MakerspaceLoanPolicySettings } from "./MakerspaceLoanPolicySettings";
 import { LoanReservationPolicySettings } from "./LoanReservationPolicySettings";
 import { ChannelSetupPanel } from "../notifications/ChannelSetupPanel";
+import { ReminderMessagingPanel } from "../notifications/ReminderMessagingPanel";
 import { PlatformCredentialsPanel } from "../notifications/PlatformCredentialsPanel";
 import { ChannelDeliveryLog } from "../notifications/ChannelDeliveryLog";
 import { PresencePrivacySettings } from "../presence/PresencePrivacySettings";
@@ -55,6 +56,8 @@ import { useHostingAvailability } from "../hosting/hostingApi";
 import { HostingInvitations } from "./HostingInvitations";
 import { communitySettingsSections } from "../community/settings/communitySettingsSections";
 import { unitsSettingsSections } from "./units/unitsSettingsSection";
+import { groupingsSettingsSections } from "./groupings/groupingsSettingsSection";
+import { eligibilitySettingsSections } from "./eligibility/eligibilitySettingsSection";
 import { joinRegisterSettingsSections } from "./membershipLifecycle/joinRegisterSettings";
 import { WALLET_SWITCHES, walletSettingsSections } from "../walletCredentials/walletSettingsSection";
 import { eraserSettingsSections } from "../cardEraser/eraserSettingsSection";
@@ -64,7 +67,7 @@ type Input = { makerspace: Makerspace; settings?: Makerspace; loading: boolean; 
 
 /**
  * Every section of Makerspace settings with its existing editors, moved out of the panel
- * unchanged when the page was split into routed subpages (0.12.0). The permission and
+ * unchanged when the page was split into routed subpages (1.0.0). The permission and
  * module gates (#183B: a section for a module that is off is absent, not empty) decide
  * which sections exist; `SETTINGS_GROUPS` only decides where each one sits in the nav.
  */
@@ -180,6 +183,8 @@ export function useMakerspaceSettingsSections({ makerspace, settings, loading, i
     // Decision 223: Settings › Guest passes and Settings › Community, each behind its capabilities.
     ...communitySettingsSections(settings ?? makerspace, canManageMakerspace),
     ...unitsSettingsSections(settings ?? makerspace, canManageMakerspace), // parity O-F1: Settings › People › Member units
+    ...groupingsSettingsSections(settings ?? makerspace, canManageMakerspace), // decision 960: Settings › People › Member groupings
+    ...eligibilitySettingsSections(settings ?? makerspace, canManageMakerspace), // decision 977: Settings › Who can use
     ...joinRegisterSettingsSections(settings ?? makerspace, canManageMakerspace), // parity O-F2: Settings › People › Joining
     ...(canManageMakerspace && enabledModules.includes("presence") ? [{ id: "presence", title: t`Presence privacy`,
       rows: <PresencePrivacySettings key={makerspace.id} makerspaceId={makerspace.id} slug={makerspace.slug} /> }] : []),
@@ -201,13 +206,14 @@ export function useMakerspaceSettingsSections({ makerspace, settings, loading, i
     </> },
     ...(capabilityOn(settings ?? makerspace, "charges.pricing") ? [{ id: "pricing", title: t`Pricing`,
       rows: <PricingSettings key={makerspace.id} makerspace={settings ?? makerspace} /> }] : []),
-    { id: "notifications", title: t`Notifications`, rows: <>{staffEmail}
+    { id: "notifications", title: t`Notification settings`, rows: <>{staffEmail}
       {canManageMakerspace && enabledModules.includes("notifications") ? <NotificationTimingSettings key={makerspace.id} makerspaceId={makerspace.id} /> : null}
       <NotificationMuteMatrix makerspaceId={makerspace.id} /><NotificationRecipientPicker makerspaceId={makerspace.id} />
       <NotificationDestinations availableChannels={enabledModules} makerspaceId={makerspace.id} />
       {canManageMakerspace ? <SpaceChatTemplates makerspace={makerspace} /> : null}
+      {canManageMakerspace && enabledModules.includes("notifications") ? <ReminderMessagingPanel key={`reminders-${makerspace.id}`} makerspaceId={makerspace.id} /> : null}
     </> },
-    ...(canManageMakerspace ? [{ id: "channels", title: t`Communication channels`,
+    ...(canManageMakerspace ? [{ id: "channels", title: t`Chat alerts`,
       description: t`Choose the mediums this space uses and set up their credentials. Staff and members can only pick channels you turn on here.`,
       rows: <><PlatformCredentialsPanel key={`platform:${makerspace.id}`} makerspaceId={makerspace.id} enabledModules={enabledModules}
         walletOn={WALLET_SWITCHES.some(key => capabilityOn(settings ?? makerspace, key))} />

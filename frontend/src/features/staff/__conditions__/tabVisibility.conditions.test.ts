@@ -46,6 +46,8 @@ const VISIBLE_TO: Record<string, string> = {
   organizations: "SM,IM,MM,EM,BM,TE,SH,SA,SAs,NoRole", organized: "SM,IM,MM,EM,BM,TE,SH,NoRole",
   "organization-analytics": "SM,IM,MM,EM,BM,TE,SH,NoRole", incidents: "SM,IM,MM,EM,BM,SAs", shop: "SM,SH,SAs",
   analytics: "SM,SAs", granted: "",
+  // Decision 955: the unified Requests hub opens for any action that decides one of its types (staffAccess HUB_ACTIONS).
+  decisions: "SM,IM,MM,EM,BM,HO,TE,SH,SAs",
   // Decisions 242/259: Dashboard also serves TE and SH; Ledger is read-only for HO (IN11); Accountability is read-only
   // for IM (IN8); Payments is every charge owner's own-area queue, the desk's limited to loan charges.
   // Decision 242(k): every role that runs a schedule layer (operations/schedule.available_layers).

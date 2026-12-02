@@ -13,7 +13,7 @@ describe("member cards tab", () => {
     expect(TAB_LABELS.cards).toBe("Member cards");
   });
 
-  // Skipped 0.12.0: TAB_GROUPS removed (open item B6); kept per decision 244.
+  // Skipped 1.0.0: TAB_GROUPS removed (open item B6); kept per decision 244.
   it.skip("sits beside Members in the Members group", () => {
     const TAB_GROUPS: { label: string; tabs: string[] }[] = [];
     expect(TAB_GROUPS.find((group) => group.label === "Members")?.tabs).toEqual([

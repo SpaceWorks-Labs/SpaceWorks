@@ -9,7 +9,7 @@ import { spaceManagerActions } from "../../test/staffActor";
 // Decision 254: every on/off pattern of the six areas must give a coherent staff console, public site and member area.
 const AREAS = ["inventory", "machines", "events", "bookings", "shop", "membership"] as const;
 type Area = typeof AREAS[number];
-const CORE = ["staff_admin", "notifications", "member_accounts", "public_inventory", "request_workflow", "qr_management", "evidence_uploads", "scanner"];
+const CORE = ["staff_admin", "notifications", "member_accounts", "public_inventory", "request_workflow", "qr_management", "evidence_uploads", "scanner", "reports"];  // M1: the accountability page needs the reports module, which is on by default
 const AREA_MODULES: Record<Area, string[]> = {
   inventory: ["containers", "stocktake", "bulk_import", "qr_print_batches", "stock_transfers", "guest_handover"],
   machines: ["machines", "machine_service"], events: ["events"], bookings: ["bookings"], shop: ["shop"], membership: ["membership"],

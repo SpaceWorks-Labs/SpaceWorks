@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { currencyExponent, formatMinorMoney } from "../../../lib/money";
 import type { LineDraft, PricingDraft } from "./pricingDraft";
 
@@ -56,39 +57,45 @@ export function workedExample(domain: string, draft: PricingDraft, currency: str
     const notes: string[] = [];
     const lending = draft.lending;
     if (!free && lending?.deposit_mode === "fixed" && (toCents(lending.deposit_amount, currency) ?? 0) > 0) {
-      notes.push(`Plus a refundable deposit of ${money(toCents(lending.deposit_amount, currency) ?? 0, currency)} per loan.`);
-    } else if (!free && lending?.deposit_mode === "per_product") notes.push("Plus each item's own refundable deposit.");
+      const deposit = money(toCents(lending.deposit_amount, currency) ?? 0, currency);
+      notes.push(t`Plus a refundable deposit of ${deposit} per loan.`);
+    } else if (!free && lending?.deposit_mode === "per_product") notes.push(t`Plus each item's own refundable deposit.`);
     const late = toCents(lending?.late_per_day, currency) ?? 0;
     if (!free && late > 0) {
       const lateCap = toCents(lending?.late_cap, currency) ?? 0;
-      notes.push(`Each day late after ${whole(lending?.grace_days)} grace days adds ${money(late, currency)}`
-        + `${lateCap > 0 ? `, up to ${money(lateCap, currency)}` : ""}.`);
+      const graceDays = whole(lending?.grace_days), perDay = money(late, currency), upTo = money(lateCap, currency);
+      notes.push(lateCap > 0 ? t`Each day late after ${graceDays} grace days adds ${perDay}, up to ${upTo}.`
+        : t`Each day late after ${graceDays} grace days adds ${perDay}.`);
     }
-    if (free) return { lead: "Loans are free: a 3-day loan of 1 item costs nothing.", notes };
+    if (free) return { lead: t`Loans are free: a 3-day loan of 1 item costs nothing.`, notes };
     const perDay = find(draft, "rental_per_day");
     const total = amount(find(draft, "rental_per_loan")) + lineCents(amount(perDay), 3, 1, cap(perDay), step);
-    return { lead: `A 3-day loan of 1 item costs ${money(total, currency)} in rental.`, notes };
+    const rental = money(total, currency);
+    return { lead: t`A 3-day loan of 1 item costs ${rental} in rental.`, notes };
   }
   if (domain === "machines") {
-    if (free) return { lead: "Machines are free: a 90-minute job costs nothing.", notes: [] };
+    if (free) return { lead: t`Machines are free: a 90-minute job costs nothing.`, notes: [] };
     const time = find(draft, "time");
     const billed = billedMinutes(90, whole(time?.billing_increment), whole(time?.minimum));
     const material = amount(find(draft, "material"));
     const total = lineCents(amount(time), billed, 60, null, step) + lineCents(material, 10, 1, null, step) + amount(find(draft, "per_job"));
-    const notes = billed !== 90 && amount(time) > 0 ? [`Machine time is billed as ${billed} minutes.`] : [];
-    return { lead: `A 90-minute job${material > 0 ? " using 10 units of material" : ""} costs ${money(total, currency)}.`, notes };
+    const notes = billed !== 90 && amount(time) > 0 ? [t`Machine time is billed as ${billed} minutes.`] : [];
+    const cost = money(total, currency);
+    return { lead: material > 0 ? t`A 90-minute job using 10 units of material costs ${cost}.` : t`A 90-minute job costs ${cost}.`, notes };
   }
   if (domain === "bookings") {
-    if (free) return { lead: "Bookings are free: a 2-hour booking costs nothing.", notes: [] };
+    if (free) return { lead: t`Bookings are free: a 2-hour booking costs nothing.`, notes: [] };
     const hourly = find(draft, "per_hour");
     const billed = billedMinutes(120, whole(hourly?.billing_increment));
     const total = amount(find(draft, "per_booking")) + lineCents(amount(hourly), billed, 60, cap(hourly), step);
-    return { lead: `A 2-hour booking costs ${money(total, currency)}.`, notes: [] };
+    const cost = money(total, currency);
+    return { lead: t`A 2-hour booking costs ${cost}.`, notes: [] };
   }
   if (domain === "events") {
     const price = amount(find(draft, "per_registration"));
-    return { lead: free || price <= 0 ? "New events start free." : `New events start at ${money(price, currency)} per registration.`,
-      notes: ["Published events keep their own price."] };
+    const start = money(price, currency);
+    return { lead: free || price <= 0 ? t`New events start free.` : t`New events start at ${start} per registration.`,
+      notes: [t`Published events keep their own price.`] };
   }
   return null;
 }

@@ -1,4 +1,5 @@
-import { formatLocale } from "../../lib/format";
+import { ItemEligibility } from "./eligibility/ItemEligibility";
+import { formatDateTime } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import { opsStatusLabel } from "./opsPresentation";
 import { audienceLabels } from "./EventAudienceOptions";
@@ -47,13 +48,14 @@ export function EventAtAGlance({ event, onCheckIn }: { event: StaffEvent; onChec
   const eventDay = new Date(event.starts_at); eventDay.setHours(0, 0, 0, 0);
   const days = Math.round((eventDay.getTime() - today.getTime()) / 86_400_000);
   return <div className="grid gap-6">
+    <ItemEligibility makerspaceId={event.makerspace_id} area="event" itemKey={`event:${event.id}`} />
     <Card><h2 className="title-panel mb-4">{t`At a glance`}</h2>
       <dl className="grid gap-4 text-sm">
-        <div><dt className="text-muted">{t`When`}</dt><dd>{new Date(event.starts_at).toLocaleString(formatLocale())} → {new Date(event.ends_at).toLocaleString(formatLocale())} · {event.timezone_name}</dd></div>
+        <div><dt className="text-muted">{t`When`}</dt><dd>{formatDateTime(event.starts_at)} → {formatDateTime(event.ends_at)} · {event.timezone_name}</dd></div>
         <div><dt className="text-muted">{t`Where`}</dt><dd>{event.location || t`Location to be confirmed`}</dd></div>
         <div><dt className="text-muted">{t`Who can join`}</dt><dd>{audienceLabel(event)} · {event.is_public ? t`Public listing` : t`Private event`}</dd></div>
         {chargesOn ? <div><dt className="text-muted">{t`Price`}</dt><dd>{event.currency ? formatPrice(event.payment_amount, event.currency) : Number(event.payment_amount) === 0 ? t`Free` : event.payment_amount}</dd></div> : null}
-        <div><dt className="text-muted">{t`Registration`}</dt><dd>{event.registration_open ? t`Open` : t`Closed`}{event.effective_registration_cutoff_at ? t` · Closes ${new Date(event.effective_registration_cutoff_at).toLocaleString(formatLocale())}` : ""}</dd></div>
+        <div><dt className="text-muted">{t`Registration`}</dt><dd>{event.registration_open ? t`Open` : t`Closed`}{event.effective_registration_cutoff_at ? t` · Closes ${formatDateTime(event.effective_registration_cutoff_at)}` : ""}</dd></div>
       </dl>
     </Card>
     {onCheckIn && event.status === "published" && event.offline_checkin_enabled && days >= 0 && days <= 1 ? <Card><h2 className="title-panel">{t`Get ready for the door`}</h2><p className="my-3 text-sm text-muted">{t`Download the guest list before the event so check-in works without a connection.`}</p><button className="desk-button" type="button" onClick={onCheckIn}>{t`Prepare check-in`}</button></Card> : null}

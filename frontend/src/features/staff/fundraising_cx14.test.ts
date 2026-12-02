@@ -5,9 +5,9 @@ import { getStaffAccess, staffLandingTab, TAB_LABELS } from "./staffAccess";
 import { filterTabsByEnabledModules } from "./staffTabs";
 
 describe("decision 550: Fundraising navigation and the combined switch", () => {
-  it.each([false, true])("shows exactly one area in a tenant console (locked=%s)", locked => {
+  it.each([false, true])("shows exactly one area plus personal channels in a tenant console (locked=%s)", locked => {
     const access = getStaffAccess(["manage_donations"], false, locked);
-    expect(access.allowedTabs).toEqual(["donations"]);
+    expect(access.allowedTabs).toEqual(["donations", "decisions", "channels"]); // M5: personal channels stay reachable; the requests hub opens for manage_donations (HUB_ACTIONS)
     expect(access.defaultTab).toBe("donations");
     expect(TAB_LABELS.donations).toBe("Fundraising");
   });
@@ -17,10 +17,10 @@ describe("decision 550: Fundraising navigation and the combined switch", () => {
     const access = getStaffAccess(actions, false, false);
     const off = { enabled_modules: [], enabled_features: ["finance.sponsors"] };
     expect(capabilityOn(off, "finance.sponsors")).toBe(false);
-    expect(filterTabsByEnabledModules(access.allowedTabs, off, actions)).toEqual([]);
+    expect(filterTabsByEnabledModules(access.allowedTabs, off, actions)).toEqual(["decisions", "channels"]);
     const on = { ...off, enabled_features: [...off.enabled_features, "finance.donations"] };
     const tabs = filterTabsByEnabledModules(access.allowedTabs, on, actions);
-    expect(tabs).toEqual(["donations"]);
+    expect(tabs).toEqual(["donations", "decisions", "channels"]);
     expect(staffLandingTab(tabs)).toBe("donations");
     expect(capabilityOn(on, "finance.sponsors")).toBe(true);
     expect(off.enabled_features).toEqual(["finance.sponsors"]);

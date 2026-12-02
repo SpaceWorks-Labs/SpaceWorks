@@ -79,7 +79,7 @@ function MakerspaceEmailEditor({ makerspace }: { makerspace: Makerspace }) {
             /* A changed SMTP setting clears the verified test, so re-read it. */
             onSave={() => editor.save.mutate(undefined, { onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["makerspace-settings", makerspace.id] }); } })} />
           {editor.form.provider === "smtp" ? <SettingsResetAction label={t`Clear SMTP password`}
-            consequence="Remove the saved SMTP password. Email delivery may stop until a replacement is saved."
+            consequence={t`Remove the saved SMTP password. Email delivery may stop until a replacement is saved.`}
             pending={editor.clearPassword.isPending} disabled={!editor.settings.data?.smtp_password_set || editor.save.isPending}
             onConfirm={() => editor.clearPassword.mutateAsync()} /> : null}
           {editor.clearPassword.error ? <p className="text-sm text-danger" role="alert">{editor.clearPassword.error.message}</p> : null}

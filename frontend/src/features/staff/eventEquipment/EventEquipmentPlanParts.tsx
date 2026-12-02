@@ -48,7 +48,8 @@ function resultText(row: PlanResult) {
   if (row.code === "event_only_product") return t`Not created: an item is lent only through events.`;
   if (row.code === "not_found") return t`Not created: this registration is no longer eligible.`;
   if (row.code === "lock_busy") return t`Not created: the system was busy. Run the plan again to retry.`;
-  return row.code ? t`Not created (${row.code}).` : t`Not created.`;
+  // Decision 1103 (F-14): an unknown refusal code is never shown; the row keeps it in `data-error-code`.
+  return t`Not created. Check the request details and run the plan again.`;
 }
 
 /** One line per participant, so a partial success is visible person by person. */
@@ -56,7 +57,7 @@ export function PlanResults({ results, people }: { results: PlanResult[]; people
   const failed = results.filter((row) => row.outcome === "error").length;
   return <section className="grid gap-2" aria-label={t`Plan results`}>
     <h5 className="font-semibold text-ink">{t`Results`}</h5>
-    <ul className="grid gap-1 text-sm">{results.map((row) => <li key={row.registration_id} className="flex flex-wrap items-center gap-2">
+    <ul className="grid gap-1 text-sm">{results.map((row) => <li key={row.registration_id} className="flex flex-wrap items-center gap-2" data-error-code={row.code || undefined}>
       <StatusPill tone={row.outcome === "error" ? "danger" : "success"} label={row.outcome === "error" ? t`Failed` : t`Done`} />
       <span className="min-w-0 [overflow-wrap:anywhere]"><strong>{people[row.registration_id] ?? t`Registration #${row.registration_id}`}</strong>: {resultText(row)}</span>
     </li>)}</ul>

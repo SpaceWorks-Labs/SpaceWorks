@@ -2,7 +2,7 @@ import { formatLocale } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 
-import { ErrorText, Field, SettingsSection, StatusPill, PagePager } from "../../components/ui";
+import { ConfirmDialog, ErrorText, Field, SettingsSection, StatusPill, PagePager } from "../../components/ui";
 import { BookingPermissionFields } from "./BookingPermissionFields";
 import { useBookingStaffGrantActions, useBookingStaffGrants, useBookingStaffInvites, type BookingStaffGrant, type StaffGrantTarget } from "./bookingStaffGrantsApi";
 import { bookingPermissionLabel, type BookingPermission } from "./bookingStaffPermissions";
@@ -18,6 +18,8 @@ export function BookingStaffAccess({ target }: { target: StaffGrantTarget }) {
   const [invitePage, setInvitePage] = useState(1);
   const [link, setLink] = useState("");
   const [editing, setEditing] = useState<BookingStaffGrant | null>(null);
+  // UX-PRO K6: revoking an account or an invitation asks first.
+  const [revoking, setRevoking] = useState<{ kind: "grant" | "invite"; id: number; name: string } | null>(null);
   const grants = useBookingStaffGrants(target, grantPage);
   const invites = useBookingStaffInvites(target, invitePage);
   const { invite, update, revoke, revokeInvite } = useBookingStaffGrantActions(target);
@@ -53,7 +55,7 @@ export function BookingStaffAccess({ target }: { target: StaffGrantTarget }) {
         }}><BookingPermissionFields legend={t`Permissions for account #${grant.user}`} value={editing.permissions} disabled={pending} onChange={(next) => setEditing({ ...editing, permissions: next })} />
           <div className="flex flex-wrap gap-2"><button className="desk-button-primary" disabled={pending || !editing.permissions.length}>{t`Save permissions`}</button><button className="desk-button" type="button" onClick={() => setEditing(null)}>{t`Cancel`}</button></div>
         </form> : <p className="text-sm text-muted">{grant.permissions.map(bookingPermissionLabel).join(", ")}</p>}
-        {!grant.revoked_at ? <div className="flex flex-wrap gap-2"><button className="desk-button" type="button" disabled={pending} onClick={() => setEditing({ ...grant })}>{t`Edit account #${grant.user}`}</button><button className="desk-button-danger-outline" type="button" disabled={pending} onClick={() => revoke.mutate(grant.id)}>{t`Revoke account #${grant.user}`}</button></div> : null}
+        {!grant.revoked_at ? <div className="flex flex-wrap gap-2"><button className="desk-button" type="button" disabled={pending} onClick={() => setEditing({ ...grant })}>{t`Edit account #${grant.user}`}</button><button className="desk-button-danger-outline" type="button" disabled={pending} onClick={() => setRevoking({ kind: "grant", id: grant.id, name: t`account #${grant.user}` })}>{t`Revoke account #${grant.user}`}</button></div> : null}
       </li>)}</ul>
       <PageControls page={grantPage} previous={grants.data?.previous} next={grants.data?.next} onPage={setGrantPage} label={t`Staff grants`} />
     </div>
@@ -65,11 +67,20 @@ export function BookingStaffAccess({ target }: { target: StaffGrantTarget }) {
           <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="font-semibold text-ink">{t`Invitation #${row.id}`}</p>
             <StatusPill label={({ Pending: t`Pending`, Redeemed: t`Redeemed`, Revoked: t`Revoked`, Expired: t`Expired` } as Record<string, string>)[state] ?? state} tone={state === "Pending" ? "warn" : state === "Redeemed" ? "success" : "neutral"} /></div>
             <p className="mt-1 text-muted">{t`Expires ${new Date(row.expires_at).toLocaleString(formatLocale())}`}</p></div>
-          {state === "Pending" ? <button className="desk-button-danger-outline" type="button" disabled={pending} onClick={() => revokeInvite.mutate(row.id)}>{t`Revoke invitation #${row.id}`}</button> : null}
+          {state === "Pending" ? <button className="desk-button-danger-outline" type="button" disabled={pending} onClick={() => setRevoking({ kind: "invite", id: row.id, name: t`invitation #${row.id}` })}>{t`Revoke invitation #${row.id}`}</button> : null}
         </li>;
       })}</ul>
       <PageControls page={invitePage} previous={invites.data?.previous} next={invites.data?.next} onPage={setInvitePage} label={t`Invitations`} />
     </div>
+    <ConfirmDialog open={revoking !== null} tone="danger" title={t`Revoke ${revoking?.name ?? ""}?`}
+      message={revoking?.kind === "invite" ? t`The invitation link stops working. You can send a new invitation later.`
+        : t`This person loses the delegated operations for this resource straight away.`}
+      confirmLabel={t`Revoke`} pending={revoke.isPending || revokeInvite.isPending} onCancel={() => setRevoking(null)}
+      onConfirm={() => {
+        if (!revoking) return;
+        const done = { onSettled: () => setRevoking(null) };
+        if (revoking.kind === "grant") revoke.mutate(revoking.id, done); else revokeInvite.mutate(revoking.id, done);
+      }} />
   </SettingsSection>;
 }
 

@@ -3,13 +3,14 @@ import { useState } from "react";
 
 import { ConfirmDialog, StatusPill } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
-import { useTicketTypeChanges, type StaffTicket, type StaffTicketPatch, type TicketOrderFields } from "./eventTicketingApi";
+import { ticketPrice, useTicketTypeChanges, type StaffTicket, type StaffTicketPatch, type TicketOrderFields } from "./eventTicketingApi";
 import { usePriceDropOn } from "./priceDrop/priceDropApi";
 import { usePriceDropCheck } from "./priceDrop/usePriceDropCheck";
 import { useStaffChargesOn } from "./useStaffChargesOn";
 import { panelField, panelInput } from "./eventPanelStyles";
 import { eventErrorText } from "./eventUi";
 import { BoxArt } from "../../components/BoxSpinner";
+
 
 const local = (value: string | null) => {
   if (!value) return "";
@@ -20,7 +21,7 @@ const iso = (value: string) => value ? new Date(value).toISOString() : null;
 const referenced = (error: unknown) => error instanceof StructuredApiError && error.status === 409 && error.code === "ticket_type_referenced";
 
 /** One ticket type: inline edit, and delete that falls back to deactivating a type already in use. */
-export function EventTicketRow({ row, eventId, disabled }: { row: StaffTicket; eventId: number; disabled: boolean }) {
+export function EventTicketRow({ row, eventId, disabled, currency }: { row: StaffTicket; eventId: number; disabled: boolean; currency?: string }) {
   const { update, remove } = useTicketTypeChanges(eventId);
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -50,7 +51,8 @@ export function EventTicketRow({ row, eventId, disabled }: { row: StaffTicket; e
   return <li className="grid min-w-0 gap-3 rounded-2xl border border-line bg-panel p-4">
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
       <div className="min-w-0"><p className="title-section break-words">{row.name}</p>
-        <p className="mt-1 text-sm tabular-nums text-muted">{chargesOn ? `${row.amount} · ` : ""}{row.audience} · {row.capacity || t`Unlimited`} {t` places · ${row.registration_count ?? 0} registered`}</p></div>
+        <p className="mt-1 text-sm tabular-nums text-muted">{chargesOn ? `${ticketPrice(row.amount, currency)} · ` : ""}{row.audience === "member" ? t`Active members` : t`All accounts`} · {row.capacity
+          ? t`${row.capacity} places · ${row.registration_count ?? 0} registered` : t`Unlimited places · ${row.registration_count ?? 0} registered`}</p></div>
       <div className="flex flex-wrap items-center gap-2">
         {!active ? <StatusPill label={t`Inactive`} /> : null}
         {!disabled && !editing ? <><button className="desk-button" type="button" onClick={open}>{t`Edit ${name}`}</button>

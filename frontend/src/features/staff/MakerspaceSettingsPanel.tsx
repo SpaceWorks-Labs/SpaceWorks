@@ -8,7 +8,8 @@ import { SettingsLayout, type SettingsLayoutSection } from "../../components/lay
 import { useQuery } from "@tanstack/react-query";
 import type { MakerspaceArchiveRequest } from "../../generated/api";
 
-import { ErrorBlock, Modal } from "../../components/ui";
+import { ConfirmDialog, ErrorBlock, Modal } from "../../components/ui";
+import { useTransitionNavigate } from "../../lib/motion";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { staffRequest } from "../../lib/api";
 import { MakerspaceArchiveRequestPanel } from "./MakerspaceArchiveRequestPanel";
@@ -44,6 +45,8 @@ export function MakerspaceSettingsPanel({ makerspace, isSuperadmin, canManageMak
   const location = useLocation();
   const content = useRef<HTMLDivElement>(null);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [leaveTo, setLeaveTo] = useState<string | null>(null);
+  const navigate = useTransitionNavigate();
   const settings = useStaffGet<Makerspace>(
     ["makerspace-settings", makerspace.id],
     `/admin/makerspaces/${makerspace.id}`,
@@ -80,8 +83,12 @@ export function MakerspaceSettingsPanel({ makerspace, isSuperadmin, canManageMak
   const section = sections.find(item => item.id === requested);
   const titles = Object.fromEntries(ids.map(id => [id, sections.find(item => item.id === id)?.title ?? id]));
   // Every editor keeps its own unsaved draft; leaving the page would drop it silently.
-  const canLeave = () => !content.current?.querySelector("[data-settings-unsaved]")
-    || window.confirm(t`You have unsaved changes. Leave this page?`);
+  // UX-PRO N3: ask in an in-app dialog (themed, translated, works in installed apps), not window.confirm.
+  const canLeave = (to: string) => {
+    if (!content.current?.querySelector("[data-settings-unsaved]")) return true;
+    setLeaveTo(to);
+    return false;
+  };
   const shown: SettingsLayoutSection = section
     ? { ...section, description: section.description ?? settingsSectionHelp(section.id), rows: <div ref={content} className="min-w-0">
       <AreaConsoleLink section={section.id} allowedTabs={allowedTabs} tabHref={tabHref} />{section.rows as ReactNode}</div> }
@@ -106,5 +113,8 @@ export function MakerspaceSettingsPanel({ makerspace, isSuperadmin, canManageMak
     <Modal open={archiveOpen} onClose={() => setArchiveOpen(false)} title={t`Archive this ${noun}`} size="xl">
       <MakerspaceArchiveRequestPanel makerspaceId={makerspace.id} canManageMakerspace={canManageMakerspace} />
     </Modal>
+    <ConfirmDialog open={leaveTo !== null} tone="danger" title={t`Leave without saving?`}
+      message={t`You have unsaved changes on this page. They will be lost.`} confirmLabel={t`Leave page`} cancelLabel={t`Keep editing`}
+      onCancel={() => setLeaveTo(null)} onConfirm={() => { const to = leaveTo; setLeaveTo(null); if (to) navigate(to); }} />
   </>}</>;
 }

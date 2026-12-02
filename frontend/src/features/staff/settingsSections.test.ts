@@ -113,7 +113,7 @@ describe("settings visibility per role", () => {
   it("gives handover staff and members no settings at all", () => {
     const handover = getStaffAccess(ROLES.Handover, false, false);
     expect(keys(sidebarSections(handover.allowedTabs, "dashboard", undefined, undefined, handover.handoutOnly))).not.toContain("api");
-    // Role-screen audit 0.12.0: an organization member also reaches the organizer pages the server serves them.
+    // Role-screen audit 1.0.0: an organization member also reaches the organizer pages the server serves them.
     expect(getStaffAccess(ROLES.Member, false, false).allowedTabs).toEqual(["organizations", "organized", "organization-analytics"]);
     expect(getStaffAccess(ROLES.Member, false, false, false, false, false, false).allowedTabs).toEqual(["organizations"]);
   });

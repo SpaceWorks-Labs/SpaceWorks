@@ -198,7 +198,7 @@ describe("MembersPanel request queue", () => {
     expect(await screen.findByText("No members on this page. Invite someone or try another filter.")).toBeVisible();
     fireEvent.click(screen.getByRole("tab", { name: /^Invitations/ }));
     fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(await screen.findByText("No membership requests on this page.")).toBeVisible();
+    expect(await screen.findByText("No membership requests yet. New applications and invitations appear here.")).toBeVisible();
     expect(staffRequest).toHaveBeenCalledWith(expect.stringContaining("/admin/memberships?makerspace_id=3&page=2"));
     expect(staffRequest).toHaveBeenCalledWith(expect.stringContaining("/admin/membership-requests?makerspace_id=3&page=2"));
   });
@@ -209,7 +209,8 @@ describe("MembersPanel request queue", () => {
       <MembersPanel makerspaceId={3} membershipEnabled={false} actorActions={["manage_makerspace"]} isSuperadmin onAuthRefresh={() => {}} />
     </QueryClientProvider></MemoryRouter>);
     fireEvent.click(await screen.findByRole("tab", { name: /^Invitations/ }));
-    fireEvent.change(screen.getByLabelText("Request state"), { target: { value: "invited" } });
+    // DEEP-UX-3: the state filter is a radiogroup of named stages.
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: "Request state" })).getByRole("radio", { name: "Invited" }));
     fireEvent.change(await screen.findByLabelText("Request sort"), { target: { value: "created_at" } });
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/membership-requests?makerspace_id=3&page=1&state=invited&ordering=created_at"));
     expect(staffRequest.mock.calls.filter(([url]) => url.startsWith("/admin/memberships?"))

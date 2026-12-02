@@ -5,11 +5,15 @@ import { StructuredApiError, staffRequest } from "../../lib/api";
 // `src/generated/api.ts` once the backend schema snapshot is refreshed and swap these out.
 export type PlanInterval = "monthly" | "yearly" | "custom_days";
 export type PlanType = "rolling" | "financial_year" | "fixed_end" | "lifetime";
+// FEAT-RENEWAL: how a plan is paid, and the plan a renewal moves into (every given condition must hold).
+export type PaymentMode = "free" | "online_or_hand" | "hand_only";
+export type RenewInto = { target_plan_id: number; age_at_least?: number; after_years?: number };
 
-export const PLAN_INTERVALS: [PlanInterval, string][] = [
-  ["monthly", "Monthly"],
-  ["yearly", "Yearly"],
-  ["custom_days", "Custom number of days"],
+/** Built when shown (not at import), so the labels follow the active language. */
+export const planIntervals = (): [PlanInterval, string][] => [
+  ["monthly", t`Monthly`],
+  ["yearly", t`Yearly`],
+  ["custom_days", t`Custom number of days`],
 ];
 
 export type MembershipPlan = {
@@ -51,6 +55,14 @@ export type MembershipPlan = {
   join_photo?: "off" | "optional" | "required";
   join_phone?: "hidden" | "optional" | "required";
   join_state?: "hidden" | "optional" | "required";
+  payment_mode?: PaymentMode;
+  payment_instructions?: string;
+  renewal_requires_approval?: boolean;
+  renewal_reask_answers?: boolean;
+  renewal_reask_photo?: boolean;
+  renewal_extra_grace_days?: number;
+  renew_into?: RenewInto | null;
+  renewal_smart_group?: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -133,6 +145,11 @@ export function cancelTerm(termId: number) {
   return staffRequest<MembershipTerm>(`/admin/membership-terms/${termId}/cancel`, { method: "POST" });
 }
 
+/** Staff approve a renewal the plan holds for approval; the next renewal sweep opens the successor term. */
+export function approveRenewal(termId: number) {
+  return staffRequest<MembershipTerm>(`/admin/membership-terms/${termId}/approve-renewal`, { method: "POST" });
+}
+
 export function listInvitationRequests(makerspaceId: number) {
   return staffRequest<InvitationRequest[]>(`/admin/makerspaces/${makerspaceId}/invitation-requests`);
 }
@@ -152,7 +169,7 @@ export function declineInvitationRequest(requestId: number) {
 
 export function planIntervalLabel(plan: Pick<MembershipPlan, "interval" | "custom_days">) {
   if (plan.interval === "custom_days") return t`Every ${plan.custom_days ?? "?"} days`;
-  return PLAN_INTERVALS.find(([value]) => value === plan.interval)?.[1] ?? plan.interval;
+  return planIntervals().find(([value]) => value === plan.interval)?.[1] ?? plan.interval;
 }
 
 /** DRF field errors arrive as `{field: ["msg"]}`; flatten them so one line shows every problem. */

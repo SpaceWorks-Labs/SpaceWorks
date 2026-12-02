@@ -24,7 +24,7 @@ function HookProbe() {
 
 beforeEach(() => { staffRequest.mockReset(); staffRequest.mockResolvedValue([]); });
 
-describe("routed Shop and Finance views (0.12.0 row 15)", () => {
+describe("routed Shop and Finance views (1.0.0 row 15)", () => {
   it("keeps the view segment through console canonicalisation", () => {
     expect(staffTabPath("shop", false, "lab", false, "pos")).toBe("/m/lab/admin/shop/pos");
     expect(staffTabPath("finance", false, undefined, true, "disputes")).toBe("/admin/finance/disputes");

@@ -6,9 +6,11 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CustomFormBuilder } from "../forms/CustomFormBuilder";
 import { upgradeLegacyForm } from "../forms/upgradeLegacyForm";
+import type { FormSchemaV2 } from "../forms/types";
 import { admissionKeys, admissionSettings, saveAdmissionSettings, type AdmissionRecipe, type AdmissionSettings, type JoinMode, type PaymentTiming } from "../members/membershipAdmissionApi";
 import { listPlans, membershipPlanKeys } from "./membershipPlansApi";
 import { MembershipAdmissionExtras } from "./MembershipAdmissionExtras";
+import { MembershipJoinOrderSettings } from "./MembershipJoinOrderSettings";
 import { useStaffChargesOn } from "./useStaffChargesOn";
 import { formatMoney } from "../../lib/money";
 
@@ -75,8 +77,12 @@ export function MembershipAdmissionSettings({ makerspaceId, features = [] }: { m
         </div>
         <label className="min-h-11 flex gap-2 text-sm text-ink"><input type="checkbox" checked={value.vouch_replaces_approval} onChange={(event) => update("vouch_replaces_approval", event.target.checked)} />{t`Vouches replace staff approval`}</label>
       </fieldset>
+      <MembershipJoinOrderSettings value={value} features={features} makerspaceId={makerspaceId} onChange={(next) => { setDraft(next); save.reset(); }} />
       <MembershipAdmissionExtras value={value} features={features} onChange={(next) => { setDraft(next); save.reset(); }} />
-      <CustomFormBuilder value={value.application_schema} memberCard onChange={(schema) => update("application_schema", schema)} legend={t`Membership application questions`} emptyMessage={t`No application questions. Applicants submit their verified account identity.`} />
+      {/* Decision 989: the v2 builder offers a file question (private upload, reviewers open it) for an application. */}
+      {value.application_schema && !Array.isArray(value.application_schema)
+        ? <CustomFormBuilder value={value.application_schema as unknown as FormSchemaV2} context="application" memberCard onChange={(schema) => update("application_schema", schema as unknown as AdmissionSettings["application_schema"])} legend={t`Membership application questions`} emptyMessage={t`No application questions. Applicants submit their verified account identity.`} />
+        : <CustomFormBuilder value={value.application_schema} memberCard onChange={(schema) => update("application_schema", schema)} legend={t`Membership application questions`} emptyMessage={t`No application questions. Applicants submit their verified account identity.`} />}
       {Array.isArray(value.application_schema) || !value.application_schema ? <div className="grid gap-1">
         {/* Parity O-F2: section headings, conditions and printable answers need the v2 form (the field holds either shape). */}
         <button className="desk-button justify-self-start" type="button" onClick={() => update("application_schema", upgradeLegacyForm(value.application_schema, `membership-join-${makerspaceId}`) as unknown as AdmissionSettings["application_schema"])}>{t`Switch to the new form builder`}</button>

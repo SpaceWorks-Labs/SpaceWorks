@@ -56,7 +56,7 @@ it.each([
 });
 it.each([true, false])("renders one platform settings screen with platform hosting=%s", platformHosting => {
   const input = props([], "platform", { isSuperadmin: true });
-  // 0.12.0: platform settings open without a chosen space, through the platform console content.
+  // 1.0.0: platform settings open without a chosen space, through the platform console content.
   render(<MemoryRouter><PlatformConsoleContent activeTab="platform" makerspaces={[{ ...input.activeMakerspace!, platform_hosting: platformHosting }]}
     currentUser={input.currentUser} onAuthRefresh={() => {}} /></MemoryRouter>);
   // #190 (48a7e674): the screen also learns which tombstoned apps hide their sections.

@@ -100,7 +100,7 @@ describe("event schedule permissions", () => {
 
   it.each(["publish_schedule", "edit_details"])("gates occurrence resets for %s", (permission) => {
     show([permission], occurrence);
-    // 0.12.0: the reset buttons use plain names (EventSettings overrideFieldLabel), not the raw field keys.
+    // 1.0.0: the reset buttons use plain names (EventSettings overrideFieldLabel), not the raw field keys.
     const visible = permission === "publish_schedule" ? ["start time", "end time"] : ["title", "time zone"];
     const hidden = permission === "publish_schedule" ? ["title", "time zone"] : ["start time", "end time"];
     const fieldKey: Record<string, string> = { "start time": "starts_at", "end time": "ends_at", title: "title", "time zone": "timezone_name" };

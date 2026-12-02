@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { staffRequest } from "../../lib/api";
 import { CenteredCardLayout } from "../../components/layouts";
 import { PasswordStrength } from "../auth/PasswordStrength";
+import { PasswordInput } from "../auth/PasswordInput";
 type ChangePasswordGateProps = {
   username: string;
   onChanged: () => void;
@@ -50,34 +51,34 @@ export function ChangePasswordGate({ username, onChanged, onSignOut }: ChangePas
           aria-hidden="true"
         />
         <label className="mt-5 block text-sm font-semibold" htmlFor="change-current-password">{t`Current password`}</label>
-        <input
-          className="desk-input mt-1 w-full"
-          type="password"
+        <div className="mt-1"><PasswordInput
+          className="w-full"
           id="change-current-password"
           autoComplete="current-password"
           value={currentPassword}
           onChange={(e) => setCurrentPassword(e.target.value)}
-        />
+        /></div>
         <label className="mt-3 block text-sm font-semibold" htmlFor="change-new-password">{t`New password`}</label>
-        <input
-          className="desk-input mt-1 w-full"
-          type="password"
+        <div className="mt-1"><PasswordInput
+          className="w-full"
           id="change-new-password"
           autoComplete="new-password"
           value={newPassword}
           onChange={(e) => setNewPassword(e.target.value)}
-        />
+        /></div>
         <PasswordStrength password={newPassword} />
         <label className="mt-3 block text-sm font-semibold" htmlFor="change-confirm-password">{t`Confirm new password`}</label>
-        <input
-          className="desk-input mt-1 w-full"
-          type="password"
+        <div className="mt-1"><PasswordInput
+          className="w-full"
           id="change-confirm-password"
           autoComplete="new-password"
           value={confirm}
           onChange={(e) => setConfirm(e.target.value)}
-        />
-        {mismatch ? <p className="mt-3 text-sm text-danger">{t`Passwords do not match.`}</p> : null}
+          aria-invalid={mismatch}
+          aria-describedby={mismatch ? "change-confirm-error" : undefined}
+        /></div>
+        {/* UX-PRO A5: the mismatch is tied to the confirm field, and every password can be revealed. */}
+        {mismatch ? <p id="change-confirm-error" className="mt-3 text-sm text-danger">{t`Passwords do not match.`}</p> : null}
         {mutation.error ? (
           <p className="mt-3 text-sm text-danger">{(mutation.error as Error).message}</p>
         ) : null}

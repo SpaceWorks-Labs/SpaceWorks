@@ -39,14 +39,16 @@ describe("organized events", () => {
     "qr_management", "evidence_uploads",
   ];
 
-  it("maps organized-event routes with and without a makerspace slug", () => {
+  it("maps organized-event routes to one global URL; an old space-scoped link still resolves", () => {
+    // UI-TENANCY P2-7: a cross-venue page is global, so a selected space does not prefix it.
     expect(staffTabPath("organized", false)).toBe("/admin/organized-events");
-    expect(staffTabPath("organized", false, "forge")).toBe("/m/forge/admin/organized-events");
+    expect(staffTabPath("organized", false, "forge")).toBe("/admin/organized-events");
+    expect(staffTabPath("organization-analytics", false, "forge")).toBe("/admin/organization-analytics");
     expect(tabFromStaffPath("/admin/organized-events", false)).toBe("organized");
     expect(tabFromStaffPath("/m/forge/admin/organized-events", false)).toBe("organized");
   });
 
-  // Skipped 0.12.0: TAB_GROUPS removed (open item B6); kept per decision 244.
+  // Skipped 1.0.0: TAB_GROUPS removed (open item B6); kept per decision 244.
   it.skip("places the tab immediately after Events in the Events group", () => {
     const TAB_GROUPS: { label: string; tabs: string[] }[] = [];
     expect(TAB_GROUPS.find((group) => group.label === "Events")?.tabs)
@@ -171,7 +173,8 @@ describe("job handover", () => {
   it("keeps the T handover queue home and personal channels for a collect-only role", () => {
     const { allowedTabs, handoutOnly, defaultTab } = access(["collect_service_request"]);
 
-    expect(allowedTabs).toEqual(["dashboard", "handover", "notifications", "channels"]);
+    // DEEP-UX-5: collect_service_request decides machine pickups, so the unified Requests hub (`decisions`) opens too.
+    expect(allowedTabs).toEqual(["dashboard", "decisions", "handover", "notifications", "channels"]);
     // Still handover-only, so the console stays narrow rather than opening up.
     expect(handoutOnly).toBe(true);
     // Not "requests": a collect-only role cannot open it, and defaulting there would

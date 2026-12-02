@@ -25,7 +25,7 @@ describe("CommandPalette", () => {
       <CommandPalette makerspaceId={7} makerspaceSlug="lab" allowedTabs={["dashboard", "notifications", "handover"]} actions={[]} ownerName="m" guestOnly={false} singleTenantLocked={false} open onOpenChange={() => {}} />
     </QueryClientProvider></MemoryRouter>);
     const input = await screen.findByRole("combobox");
-    for (const [term, option] of [["inbox", "Go to Inbox"], ["home", "Go to Dashboard"], ["dashboard", "Go to Dashboard"], ["pickups", "Go to Pickups (Handover)"], ["handover", "Go to Pickups (Handover)"]]) {
+    for (const [term, option] of [["inbox", "Go to Inbox"], ["home", "Go to Dashboard"], ["dashboard", "Go to Dashboard"], ["pickups", "Go to Pickups"], ["handover", "Go to Pickups"]]) {
       fireEvent.change(input, { target: { value: term } });
       expect(screen.getByRole("option", { name: option })).toBeInTheDocument();
     }

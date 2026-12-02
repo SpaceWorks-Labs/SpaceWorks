@@ -146,7 +146,7 @@ function ApiClientRow({ client, scopeOptions, scopesLoading, updatePending, upda
       footer={{ secondary: [{ label: t`Discard`, onClick: () => { setSelected(client.scopes); setEditing(false); } }],
         primary: { label: t`Save scopes`, pending: updatePending, disabled: !grantable.length || !changed,
           onClick: () => onScopesUpdate(client.id, grantable) } }}
-      main={<div className="grid gap-4">{hasLegacy ? <Callout size="card" tone="warn" lead="Legacy v1 access" body={t`Select explicit replacement scopes and save. Viewing this client never changes its access.`} /> : null}
+      main={<div className="grid gap-4">{hasLegacy ? <Callout size="card" tone="warn" lead={t`Legacy v1 access`} body={t`Select explicit replacement scopes and save. Viewing this client never changes its access.`} /> : null}
         <ApiClientScopePicker options={clientScopeOptions} selected={selected} onChange={setSelected} disabled={updatePending} />
         {updateError || scopesError ? <ErrorBlock error={(updateError ?? scopesError)!} /> : null}</div>} /> : null}
     <ConfirmDialog open={confirm !== null} title={CONFIRM[confirm ?? "rotate"].title}

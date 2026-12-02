@@ -9,7 +9,7 @@ const ORG_TABS = ["organizations", "organized", "organization-analytics"];
 
 beforeEach(() => { setRouteSessionContext("person"); resetShellMocks(); });
 
-describe("Organizations group visibility (0.12.0 row 9)", () => {
+describe("Organizations group visibility (1.0.0 row 9)", () => {
   it("hides the cross-venue group for staff with no organization", () => {
     const tabs = getStaffAccess(["edit_inventory", "view_inventory"], false, false, false, false, false, false).allowedTabs;
     for (const tab of ORG_TABS) expect(tabs).not.toContain(tab);
@@ -41,7 +41,7 @@ describe("Organizations group visibility (0.12.0 row 9)", () => {
   });
 });
 
-describe("My channels placement (0.12.0 row 10)", () => {
+describe("My channels placement (1.0.0 row 10)", () => {
   it("is no longer a sidebar destination", () => {
     for (const section of [...SIDEBAR_SECTIONS, ...SPACE_MANAGER_SECTIONS]) expect([...section.tabs, ...section.more ?? []]).not.toContain("channels");
     const flat = sidebarSections(["dashboard", "notifications", "channels"], "dashboard", undefined, undefined, true);

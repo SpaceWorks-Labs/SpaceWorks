@@ -97,7 +97,7 @@ describe("modules console tab", () => {
   });
 });
 
-describe("shared tabs follow the actor's own area switches (role-screen audit 0.12.0)", () => {
+describe("shared tabs follow the actor's own area switches (role-screen audit 1.0.0)", () => {
   const space = (features: string[]) => ({ enabled_modules: ["machines", "bookings"], enabled_features: ["loans.enabled", ...features] });
   it("hides Repairs from a Booking Manager when only machine repairs are on", () => {
     expect(filterTabsByEnabledModules(["repairs"], space(["machines.repairs"]), ["manage_bookings"])).toEqual([]);

@@ -12,10 +12,11 @@ import { ImportFilePicker, ImportIntro, ImportMapping, ImportPreviewTable } from
 import { SheetLinkField, SourcePicker, sheetLinkProblem, type ImportSource } from "./SheetSource";
 import { ImportUnitFields, appendImportUnit, type ImportUnitChoice } from "../units/ImportUnitFields";
 
-const FIELDS: [string, string][] = [
-  ["email", "Email (required)"], ["name", "Name"], ["phone", "Phone"], ["member_number", "Member number used before"],
-  ["plan", "Plan (name)"], ["starts_on", "Term start"], ["ends_on", "Term end"], ["state_code", "State code"],
-  ["gstin", "GSTIN"], ["notes", "Staff notes"], ["record_only", "Record only (yes/no)"],
+// Built when shown (not at import), so the column names follow the active language.
+const fields = (): [string, string][] => [
+  ["email", t`Email (required)`], ["name", t`Name`], ["phone", t`Phone`], ["member_number", t`Member number used before`],
+  ["plan", t`Plan (name)`], ["starts_on", t`Term start`], ["ends_on", t`Term end`], ["state_code", t`State code`],
+  ["gstin", t`GSTIN`], ["notes", t`Staff notes`], ["record_only", t`Record only (yes/no)`],
 ];
 type Step = "upload" | "preview" | "result";
 
@@ -58,7 +59,8 @@ export function MemberImportWizard({ makerspaceId, open, onClose, sheetsEnabled 
   const apply = useMutation({
     mutationFn: () => lifecycleApi.importStep(makerspaceId, "apply",
       appendImportUnit(form({ source, file, url, sheetSha: preview.data?.sheet_sha256 }, mapping, recordOnly, skip), unitsEnabled ? unit : { unitId: null, verify: false })) as Promise<ImportResult>,
-    onSuccess: () => { setStep("result"); void client.invalidateQueries({ queryKey: lifecycleKeys.imported(makerspaceId) }); },
+    // UX-B: imported members join the register and the roster, so both refresh with the imported list.
+    onSuccess: () => { setStep("result"); for (const queryKey of [lifecycleKeys.imported(makerspaceId), ["membership-l4", makerspaceId, "register"], ["members", makerspaceId]]) void client.invalidateQueries({ queryKey }); },
   });
   const reset = () => { setStep("upload"); setFile(null); setUrl(""); setSource("file"); setMapping({}); setRecordOnly([]); setSkip([]); setUnit({ unitId: null, verify: false }); preview.reset(); apply.reset(); onClose(); };
   const fresh = () => { setMapping({}); preview.reset(); apply.reset(); };
@@ -74,15 +76,15 @@ export function MemberImportWizard({ makerspaceId, open, onClose, sheetsEnabled 
     URL.revokeObjectURL(link.href);
   };
   const steps = (["upload", "preview", "result"] as Step[]).map((key, index, all) => ({
-    key, label: { upload: "Choose and map", preview: "Preview", result: "Result" }[key],
+    key, label: { upload: t`Choose and map`, preview: t`Preview`, result: t`Result` }[key],
     state: (key === step ? "current" : all.indexOf(step) > index ? "done" : "todo") as "done" | "current" | "todo",
   }));
   const failure = preview.error ?? apply.error;
   return <FlowLayout presentation="dialog" open={open} title={t`Import members`}
-    subject={`${sheetsEnabled ? "CSV, Excel or a public Google Sheet" : "CSV or Excel"}, read on the server. Nobody is linked until they accept.`}
+    subject={sheetsEnabled ? t`CSV, Excel or a public Google Sheet, read on the server. Nobody is linked until they accept.` : t`CSV or Excel, read on the server. Nobody is linked until they accept.`}
     steps={steps} current={step} onCancel={reset} state={{ status: "ready" }}
-    leaveGuard={step === "preview" ? "Leave without importing? Nothing has been saved yet." : undefined}
-    error={failure ? { size: "inline", tone: "danger", lead: "Import problem", body: errorText(failure) } : undefined}
+    leaveGuard={step === "preview" ? t`Leave without importing? Nothing has been saved yet.` : undefined}
+    error={failure ? { size: "inline", tone: "danger", lead: t`Import problem`, body: errorText(failure) } : undefined}
     result={step === "result" && result ? { tone: "success", title: t`Import finished`,
       summary: <>{t`Invited ${result.counts.invited ?? 0}, record only ${result.counts.record_only ?? 0}, updated ${result.counts.updated ?? 0}, skipped ${result.counts.skipped ?? 0}.`}</>,
       next: { label: t`Done`, onClick: reset }, undo: { label: t`Download result CSV`, onClick: download } } : undefined}
@@ -100,7 +102,7 @@ export function MemberImportWizard({ makerspaceId, open, onClose, sheetsEnabled 
       {unitsEnabled ? <ImportUnitFields makerspaceId={makerspaceId} value={unit} onChange={setUnit} /> : null}
     </div>
       : <div className="grid gap-5">
-        <ImportMapping fields={FIELDS} headers={preview.data?.headers ?? []} mapping={mapping} onMapping={setMapping}
+        <ImportMapping fields={fields()} headers={preview.data?.headers ?? []} mapping={mapping} onMapping={setMapping}
           pending={preview.isPending} onRefresh={() => preview.mutate()} />
         <ImportPreviewTable preview={preview.data} recordOnly={recordOnly} skip={skip} onRecordOnly={setRecordOnly} onSkip={setSkip} />
       </div>} />;

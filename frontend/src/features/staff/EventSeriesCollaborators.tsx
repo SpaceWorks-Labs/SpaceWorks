@@ -2,10 +2,14 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { ActionControl } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
+import { eventErrorText } from "./eventUi";
 import { eventSeriesKeys } from "./eventSeriesApi";
 import { eventKeys } from "./eventsApi";
 import { organizedEventKeys } from "./organizedEventsApi";
+
+const statusLabel = (status: string) => ({ invited: t`Invited — waiting for them to accept`, accepted: t`Accepted`, declined: t`Declined` } as Record<string, string>)[status] ?? status;
 
 type Collaborator = {
   id: number; makerspace_name: string; makerspace_slug: string; status: string;
@@ -40,8 +44,10 @@ export function EventSeriesCollaborators({ visible = true,  seriesId, makerspace
   return <section aria-labelledby="series-collaborators-title">
     <h3 id="series-collaborators-title" className="title-section">{t`Series partners`}</h3>
     <p className="mt-1 text-sm text-muted">{t`One accepted invitation applies to every current and future occurrence.`}</p>
-    <ul className="mt-3 space-y-2 text-sm">{rows.map((row) => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 break-words">{row.makerspace_name} ({row.makerspace_slug}) · {row.status}</span><button className="desk-button text-danger" type="button" disabled={remove.isPending} onClick={() => remove.mutate(row.id)}>{t`Remove`}</button></li>)}</ul>
+    <ul className="mt-3 space-y-2 text-sm">{rows.map((row) => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2"><span className="min-w-0 break-words">{row.makerspace_name} ({row.makerspace_slug}) · {statusLabel(row.status)}</span><ActionControl action={{ label: t`Remove`, tone: "danger", disabled: remove.isPending,
+      confirm: { title: t`Remove ${row.makerspace_name}?`, message: t`They stop co-hosting every occurrence of this series. Invite them again to undo this.`, confirmLabel: t`Remove partner` },
+      onClick: () => remove.mutate(row.id) }} /></li>)}</ul>
     <div className="mt-3 flex flex-wrap items-end gap-2"><label className="grid gap-1 text-sm font-semibold text-ink">{t`Makerspace slug`}<input className="desk-input" value={slug} onChange={(e) => setSlug(e.target.value)} /></label><button className="desk-button" type="button" disabled={!slug.trim() || replace.isPending} onClick={() => replace.mutate(Array.from(new Set([...rows.map((row) => row.makerspace_slug), slug.trim().toLowerCase()])), { onSuccess: () => setSlug("") })}>{t`Invite`}</button></div>
-    {query.error || replace.error || remove.error ? <p className="mt-2 text-sm text-danger" role="alert">{t`Could not update series partners.`}</p> : null}
+    {query.error || replace.error || remove.error ? <p className="mt-2 text-sm text-danger" role="alert">{eventErrorText(remove.error ?? replace.error ?? query.error)}</p> : null}
   </section>;
 }

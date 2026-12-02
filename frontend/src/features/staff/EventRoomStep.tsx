@@ -45,7 +45,7 @@ export function EventRoomStep({ makerspaceId, start, end, capacity, value, onCha
   const eligible = (rooms.data?.results ?? []).filter(room => room.is_active && room.kind !== "machine" && room.machine == null);
   const room = eligible.find(row => row.id === value.space_id);
   // An organizer without the booking role cannot list `spaces/`; a room request reads the
-  // id/name/capacity-only room choices instead (0.12.0), so "Request a room" is never empty for them.
+  // id/name/capacity-only room choices instead (1.0.0), so "Request a room" is never empty for them.
   const useChoices = !isSuperadmin && !actions?.includes("manage_bookings") && value.mode === "request";
   const choices = useEventRoomChoices(makerspaceId, useChoices);
   const options: Omit<EventRoomChoice, "status">[] = useChoices ? choices.data?.results ?? []

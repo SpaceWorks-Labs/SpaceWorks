@@ -3,13 +3,13 @@ import { CoverPhotoEditor } from "./eventProgramme/CoverPhotoEditor";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { staffRequest } from "../../lib/api";
-import { Field, SettingsSection, StatusPill } from "../../components/ui";
+import { ActionControl, Field, SettingsSection, StatusPill } from "../../components/ui";
 import type { EventWebsite, WebsiteTarget } from "../events/websiteTypes";
 import { PublicEventWebsite } from "../events/PublicEventWebsite";
 import { EventWebsiteSections } from "./EventWebsiteSections";
 import { EventWebsiteSchedule } from "./EventWebsiteSchedule";
 import { useEventWebsite, useWebsiteAsset, useWebsiteRelease, useWebsiteSave, websiteKey } from "./eventWebsiteApi";
-import { eventErrorText } from "./eventUi";
+import { eventErrorCode, eventErrorText } from "./eventUi";
 import { PageImage } from "../publicPages/PageImage";
 import { EventWebsiteLayout } from "./EventWebsiteLayout";
 import { websiteDraftPreview, type InheritedCover } from "../events/websiteDraftPreview";
@@ -68,7 +68,7 @@ function WebsiteDraftEditor({ target, canEdit, canPublish, status, inheritedImag
       {draft && !query.error ? <button className="desk-button" type="button" aria-pressed={preview} onClick={() => setPreview(!preview)}>{preview ? t`Hide draft preview` : t`Preview draft sections`}</button> : null}
     </div>
     {query.isLoading ? <div role="status" className="grid gap-3"><span className="sr-only">{t`Loading website…`}</span><LogoLoader size={48} className="min-h-24 py-3" /><LogoLoader size={48} className="min-h-48 py-3" /></div> : null}
-    {error ? <p role="alert" className="text-sm text-danger">{eventErrorText(error)}</p> : null}
+    {error ? <p role="alert" className="text-sm text-danger" data-error-code={eventErrorCode(error)}>{eventErrorText(error)}</p> : null}
     {query.error && isRetryable(query.error) ? <button className="desk-button justify-self-start" type="button" onClick={() => query.refetch()}>{t`Retry website`}</button> : null}
     {draft && !query.error ? <div className="grid min-w-0 gap-6">
       <p className="text-sm text-ink">{draft.released ? t`Website released` : t`Website unreleased`}{draft.inherited ? t` · Inherited from series; saving creates a private occurrence override.` : ""}</p>
@@ -112,7 +112,11 @@ function WebsiteDraftEditor({ target, canEdit, canPublish, status, inheritedImag
           <button className="desk-button justify-self-start sm:col-span-2" type="submit" disabled={pending || dirty || Boolean(replaceId && draft.inherited)}>{asset.isPending ? <><BoxArt size={16} mono />{t`Uploading…`}</> : t`Upload image (up to 5 MB)`}</button>
           {draft.assets?.length ? <ul className="grid gap-2 sm:col-span-2" aria-label={t`Website images`}>{draft.assets.map((image) => <li key={image.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-line p-3">
             <span className="min-w-0 break-words text-sm text-ink">{image.alt_text}</span>
-            <button className="desk-button-danger-outline" type="button" disabled={pending || dirty || draft.inherited || image.pinned} onClick={() => asset.mutate(image.id)}>{t`Delete ${image.alt_text}`}{image.pinned ? t` (retained by a revision)` : ""}</button>
+            <ActionControl action={{ label: image.pinned ? t`Delete ${image.alt_text} (retained by a revision)` : t`Delete ${image.alt_text}`, tone: "danger",
+              disabled: pending || dirty || draft.inherited || image.pinned,
+              disabledReason: image.pinned ? t`A saved revision uses this image, so it is kept.` : dirty ? t`Save or discard your changes first.` : undefined,
+              confirm: { title: t`Delete this image?`, message: t`It is removed from the event website. This cannot be undone.`, confirmLabel: t`Delete image` },
+              onClick: () => asset.mutate(image.id) }} />
           </li>)}</ul> : null}
         </form>
       </SettingsSection> : null}

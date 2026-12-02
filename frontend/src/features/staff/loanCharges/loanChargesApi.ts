@@ -21,26 +21,27 @@ export type WaiverComponent = "rental" | "late" | "damage" | "lost";
 
 /** The four loan fees a waiver can cover. The refundable deposit is never one of them. */
 export const WAIVER_COMPONENTS: ReadonlyArray<readonly [WaiverComponent, string, string]> = [
-  ["rental", "Rental", "loan_rental"],
-  ["late", "Late fee", "loan_late_fee"],
-  ["damage", "Damage", "loan_damage"],
-  ["lost", "Lost item", "loan_lost"],
+  ["rental", t`Rental`, "loan_rental"],
+  ["late", t`Late fee`, "loan_late_fee"],
+  ["damage", t`Damage`, "loan_damage"],
+  ["lost", t`Lost item`, "loan_lost"],
 ];
 
 export const COMPONENT_LABELS: Record<string, string> = Object.fromEntries(
   WAIVER_COMPONENTS.map(([key, label]) => [key, label]),
 );
 
-const STATUS: Record<string, [string, "success" | "warn" | "neutral" | "info"]> = {
-  pending: ["Pending", "warn"],
-  paid_online: ["Paid online", "success"],
-  paid_offline: ["Paid in person", "success"],
-  waived: ["Waived", "info"],
-  canceled: ["Canceled", "neutral"],
-};
+// A function, so the words follow the active locale (a module-level `t` is read once at import).
+const STATUS = (): Record<string, [string, "success" | "warn" | "neutral" | "info"]> => ({
+  pending: [t`Pending`, "warn"],
+  paid_online: [t`Paid online`, "success"],
+  paid_offline: [t`Paid in person`, "success"],
+  waived: [t`Waived`, "info"],
+  canceled: [t`Canceled`, "neutral"],
+});
 
 export function chargeStatus(status: string) {
-  return STATUS[status] ?? [status, "neutral" as const];
+  return STATUS()[status] ?? [status.replace(/_/g, " "), "neutral" as const];
 }
 
 /** Only these loan states can carry charges: a pending or rejected request owes nothing. */

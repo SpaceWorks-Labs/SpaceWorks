@@ -31,7 +31,7 @@ export function PricingCurrency({ makerspaceId, canEdit }: { makerspaceId: numbe
     onSubmit={event => { event.preventDefault(); if (valid && dirty) save.mutate(); }}>
     <Coins aria-hidden="true" size={20} className="mb-3 text-muted" />
     <Field label={t`Currency for new charges`} hint={t`Three-letter code, like INR or USD. Existing charges keep their currency.`}
-      error={value && !valid && (left || value.length >= 3) ? "Enter a three-letter currency code." : undefined}>
+      error={value && !valid && (left || value.length >= 3) ? t`Enter a three-letter currency code.` : undefined}>
       <input className="desk-input w-28 uppercase" maxLength={3} value={value} disabled={!canEdit || save.isPending}
         onBlur={() => setLeft(true)} onChange={event => { setValue(event.target.value.toUpperCase()); save.reset(); }} />
     </Field>

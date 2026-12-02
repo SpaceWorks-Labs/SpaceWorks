@@ -108,7 +108,7 @@ export function MakerspaceLocationSettings({ makerspace, settings, loading }: Pr
             {t`Open in Maps ↗`}</a>
         ) : null}
         {updateLocation.error ? (
-          <p className="text-sm text-danger">{updateLocation.error.message}</p>
+          <p role="alert" className="text-sm text-danger">{updateLocation.error.message}</p>
         ) : null}
       </form>
     </div></SettingsRow>

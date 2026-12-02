@@ -44,6 +44,8 @@ export const TAB_MODULES: Record<string, string[]> = {
   qr: ["qr_print_batches"],
   scanner: ["scanner"],
   reports: ["reports"],
+  // M1: the backend (operations/accountability_access.py) refuses the page with 404 unless `reports` is on.
+  accountability: ["reports"],
   // L22: the per-space shop is its own module, off by default.
   shop: ["shop"],
   analytics: ["analytics"],
@@ -66,7 +68,7 @@ export const TAB_FEATURES: Record<string, string[]> = {
   incidents: ["safety.incidents"],
 };
 
-// Role-screen audit 0.12.0: a shared tab needs a switch in an area the ACTOR works in (the
+// Role-screen audit 1.0.0: a shared tab needs a switch in an area the ACTOR works in (the
 // server narrows rows to those areas, so a Booking Manager would otherwise open an always-empty
 // Repairs page). Actors with none of these actions (Space Manager, Technician) keep any-switch.
 const AREA_SWITCHES: Record<string, Record<string, string[]>> = {
@@ -183,7 +185,7 @@ export function staffBasePath(guestOnly: boolean) {
 // that behaviour is deliberate: a stale deep link to `/admin/inventory/whatever` should land
 // on the inventory tab, not 404. Relaxing it globally would change how every existing
 // bookmark resolves, so the exception is opt-in: machine-type pages and the routed
-// Settings subpages (`/admin/settings/<section>`, 0.12.0), machine-type views
+// Settings subpages (`/admin/settings/<section>`, 1.0.0), machine-type views
 // (`/admin/machines/<id-slug>/<view>`) and the Shop and Finance views (`/admin/shop/pos`,
 // `/admin/finance/disputes`; useRoutedSubTab.ts).
 // `platform-limits/<id>` opens one space's limits; `platform/spaces/<id>/limits` (inbox notices) redirects there.
@@ -191,7 +193,9 @@ const TABS_WITH_SUBPATHS = new Set(["machines", "settings", "shop", "finance", "
 /** The superadmin's platform pages: they open without a chosen space (no picker, no slug). */
 export const SUPERADMIN_GLOBAL_TABS: readonly string[] = ["platform-dashboard", "platform-spaces", "platform-inbox", "platform-access",
   "platform-security", "platform-data", "platform-limits", "platform", "platform-analytics"];
-const GLOBAL_TABS = new Set(["organizations", "granted", ...SUPERADMIN_GLOBAL_TABS]);
+// UI-TENANCY P2-7: the cross-venue organization pages are global too, so /admin/organized-events and
+// /admin/organization-analytics open without the picker and keep one URL whichever space is selected.
+const GLOBAL_TABS = new Set(["organizations", "organized", "organization-analytics", "granted", ...SUPERADMIN_GLOBAL_TABS]);
 
 export function staffTabPath(
   tab: string,

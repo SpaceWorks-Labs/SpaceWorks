@@ -25,18 +25,22 @@ import { EventDeleteDraft } from "./EventDeleteDraft";
 import type { EventFormValues } from "./EventFormFields";
 import type { StaffEvent } from "./eventsApi";
 import type { eventAccess } from "./eventStaffPermissions";
-import type { eventDrawerSurfaces, MoreSection } from "./eventDrawerTabs";
+import type { eventDrawerSurfaces, MoreGroup, MoreSection, MoreSectionLink } from "./eventDrawerTabs";
+import { EventMoreHub, EventMoreTrail } from "./EventMoreHub";
 
 type WebsitePublication = { publish_website: boolean; website_revision?: number } | undefined;
 
 /**
- * The drawer's "More" tab: every section past the day-of-event work, behind one sub-navigation.
+ * The drawer's "More" tab: every section past the day-of-event work. With no section open it is a
+ * hub of sub-areas (EventMoreHub); an open section shows the way back plus its group's sub-navigation.
  * Some panels stay mounted while another section shows — exactly as when each was its own tab —
  * so an unsaved draft or the "publish website with event" choice never goes stale.
  */
-export function EventDrawerMore({ event, makerspaceId, access, surfaces, section, sectionTabs, readOnly, onWebsitePublication, settings, onDeleted }: {
+export function EventDrawerMore({ event, makerspaceId, access, surfaces, section, sectionTabs, readOnly, onWebsitePublication, settings, onDeleted, hub }: {
   event: StaffEvent; makerspaceId: number; access: ReturnType<typeof eventAccess>;
   surfaces: ReturnType<typeof eventDrawerSurfaces>; section: MoreSection | undefined; sectionTabs: Tab[]; readOnly: boolean;
+  /** Present while the More tab is open: the hub's links, the open section's group and the hub link. */
+  hub?: { open: boolean; links: MoreSectionLink[]; group?: MoreGroup; href: string };
   onWebsitePublication: (value: WebsitePublication) => void;
   /** Close the drawer after an empty draft is deleted (B9). */
   onDeleted?: () => void;
@@ -47,11 +51,13 @@ export function EventDrawerMore({ event, makerspaceId, access, surfaces, section
   const { ticketing, sections } = surfaces;
   const websiteTarget = { kind: "events" as const, id: eventId, makerspaceId };
   return <>
+    {hub?.open ? <EventMoreHub links={hub.links} /> : null}
+    {section && hub?.group ? <EventMoreTrail group={hub.group} hubHref={hub.href} /> : null}
     {section ? <Tabs tabs={sectionTabs} activeKey={section} label={t`More sections`} /> : null}
     {surfaces.invites ? <EventInvitesPanel key={`invites:${eventId}`} visible={section === "tickets"} eventId={eventId} disabled={readOnly} /> : null}
-    {surfaces.ticketTypes ? <EventTicketsPanel key={`ticket-types:${eventId}`} visible={section === "tickets"} eventId={eventId} disabled={readOnly} readOnly={surfaces.ticketTypesReadOnly} /> : null}
+    {surfaces.ticketTypes ? <EventTicketsPanel key={`ticket-types:${eventId}`} visible={section === "tickets"} eventId={eventId} disabled={readOnly} readOnly={surfaces.ticketTypesReadOnly} currency={event.currency} /> : null}
     {surfaces.promos ? <EventPromosPanel key={`promos:${eventId}`} visible={section === "tickets"} eventId={eventId} disabled={readOnly} /> : null}
-    {section === "tickets" && access.manager ? <EventOrderTools eventId={eventId} features={ticketing} manager={access.manager} disabled={readOnly}
+    {section === "tickets" && access.manager ? <EventOrderTools eventId={eventId} features={ticketing} manager={access.manager} disabled={readOnly} currency={event.currency}
       makerspaceId={makerspaceId} exportsOn={(event.report_features ?? []).includes("exports")} /> : null}
     {sections.speakers && section === "speakers" ? <EventSpeakersPanel eventId={eventId} makerspaceId={makerspaceId} websiteEnabled={sections.website} disabled={readOnly} /> : null}
     {section === "feedback" ? access.edit ? <>

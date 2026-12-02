@@ -8,7 +8,7 @@ describe("organization governance", () => {
   it("gives a governance-only central actor one global workspace", () => {
     const access = getStaffAccess([], false, false);
 
-    // Role-screen audit 0.12.0: plus the cross-venue organizer pages (OrganizedEventListView is IsActiveStaff).
+    // Role-screen audit 1.0.0: plus the cross-venue organizer pages (OrganizedEventListView is IsActiveStaff).
     expect(access.allowedTabs).toEqual(["organizations", "organized", "organization-analytics"]);
     expect(access.defaultTab).toBe("organizations");
     expect(staffTabPath("organizations", false, "forge")).toBe("/admin/organizations");

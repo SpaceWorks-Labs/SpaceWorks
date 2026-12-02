@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { staffRequest } from "../../lib/api";
 import { MembershipWaiverPanel } from "./MembershipWaiverPanel";
@@ -14,6 +14,9 @@ describe("MembershipWaiverPanel", () => {
     fireEvent.change(screen.getByLabelText("Waiver version"), { target: { value: "v2" } }); fireEvent.click(screen.getByText("Publish waiver"));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/waiver", { method: "PUT", body: JSON.stringify({ version: "v2", body: "Be careful" }) }));
     await waitFor(() => expect(screen.getByText("Deactivate waiver")).toBeEnabled()); fireEvent.click(screen.getByText("Deactivate waiver"));
+    // Decision 1121: deactivating confirms first and says what changes.
+    expect(screen.getByRole("dialog", { name: "Deactivate the waiver?" })).toHaveTextContent("New members join without accepting a waiver.");
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Deactivate waiver" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/waiver", { method: "PUT", body: JSON.stringify({ clear: true }) }));
   });
   it("explains when no waiver is active", async () => { vi.mocked(staffRequest).mockResolvedValue({ has_waiver: false }); show(); expect(await screen.findByText("No active waiver.")).toBeVisible(); });

@@ -120,7 +120,7 @@ export function EventDrawer({ eventId, makerspaceId, onClose, onOpenSeries, enab
         identity={event ? { kind: "date", date: event.starts_at } : undefined}
         status={event ? <StatusBadge domain="event" status={event.status} label={opsStatusLabel(event.status)} /> : undefined}
         meta={event ? [...(recurring ? [recurring] : []), event.is_public ? t`Public` : t`Private`, event.location, (event.capacity ? t`${event.registration_counts.registered + event.registration_counts.attended} / ${event.capacity} going` : t`${event.registration_counts.registered + event.registration_counts.attended} / unlimited going`)] : undefined}
-        state={opsQueryState(eventQuery, "event")} tabs={tabs.tabs} activeTab={tabs.active}
+        state={opsQueryState(eventQuery, t`this event`)} tabs={tabs.tabs} activeTab={tabs.active}
         actions={{ primary: event?.status === "draft" && access.publish ? { label: t`Publish`, confirms: true, onClick: () => setConfirm("publish") }
           : event?.status === "published" && access.checkIn ? { label: t`Open check-in`, targetsTab: "checkin", onClick: () => tabs.select("checkin") }
           : event?.status === "completed" && sections.feedback && tabs.section !== "feedback" ? { label: t`View feedback`, onClick: () => tabs.select("feedback") } : undefined,
@@ -132,16 +132,17 @@ export function EventDrawer({ eventId, makerspaceId, onClose, onOpenSeries, enab
         aside={event && tabs.active === "overview" ? <EventAtAGlance event={event} onCheckIn={checkable && access.checkIn ? () => tabs.select("checkin") : undefined} /> : undefined}
         main={event ? <div className="grid gap-6">
           {tabs.section && sections[tabs.section] ? <ScreenHelp screen={`events.${tabs.section}`} /> : null}
+          {/* Event home: what needs doing first, then the numbers, then the details and linked records. */}
           {tabs.active === "overview" ? <>
-            {canSaveEssentials ? <EventEssentialsEditor event={event} access={access} values={values} setValues={setValues} save={saveOccurrence} pending={update.isPending} /> : null}
-            <EventOrganizationAudience event={event} pending={update.isPending} onReconfigure={access.edit ? () => update.mutate({ registration_audience: "participating_organizations" }) : undefined} />
             <EventReadinessPanel eventId={eventId} />
             {access.checkIn ? <EventDayPanel eventId={eventId} /> : null}
+            <EventOverview event={event} onRegistrations={access.registrations ? () => tabs.select("registrations") : undefined} />
+            {canSaveEssentials ? <EventEssentialsEditor event={event} access={access} values={values} setValues={setValues} save={saveOccurrence} pending={update.isPending} /> : null}
+            <EventOrganizationAudience event={event} pending={update.isPending} onReconfigure={access.edit ? () => update.mutate({ registration_audience: "participating_organizations" }) : undefined} />
+            <EventCrossLinks makerspaceId={makerspaceId} eventId={event.id} />
             <EventEquipmentDesk makerspaceId={makerspaceId} eventId={event.id} canEditWindow={access.edit && !readOnly} />
             <EquipmentSubjectReport tenant={makerspaceId} kind="event" id={event.id} />
             <RelatedFactsPanel tenant={makerspaceId} kind="event" id={event.id} />
-            <EventCrossLinks makerspaceId={makerspaceId} eventId={event.id} />
-            <EventOverview event={event} onRegistrations={access.registrations ? () => tabs.select("registrations") : undefined} />
           </> : null}
           <div hidden={tabs.active !== "overview"} className="grid gap-4">
             {access.publish && bookingsOn ? <EventVenueSummary makerspaceId={makerspaceId} eventId={event.id} active={tabs.active === "overview"} /> : null}
@@ -154,7 +155,7 @@ export function EventDrawer({ eventId, makerspaceId, onClose, onOpenSeries, enab
             <EventStaffLists eventId={event.id} makerspaceId={makerspaceId} canSaveViews={access.manager} features={enabledFeatures} lists={["guests"]} /></EventDisclosure> : null}
           {surfaces.checkInTab ? <EventCheckInTab event={event} makerspaceId={makerspaceId} active={tabs.active === "checkin"} checkable={checkable} canManageStation={access.manager} /> : null}
           <EventDrawerMore event={event} makerspaceId={makerspaceId} access={access} surfaces={surfaces} section={tabs.section} sectionTabs={tabs.sectionTabs}
-            readOnly={readOnly} onWebsitePublication={setWebsitePublication} onDeleted={onClose}
+            hub={{ open: tabs.active === "more" && !tabs.section, links: tabs.links, group: tabs.group, href: tabs.hubHref }} readOnly={readOnly} onWebsitePublication={setWebsitePublication} onDeleted={onClose}
             settings={{ values, setValues, save: () => { void saveOccurrence(); }, pending: update.isPending, invalidate: invalidateEvent, resetField: field => update.mutate({ inherit_fields: [field] }), complete: () => setConfirm("complete") }} />
           {tabs.section && sections[tabs.section] ? <EventProgrammePanel event={event} makerspaceId={makerspaceId} section={tabs.section} access={access} features={enabledFeatures} /> : null}
           {(tabs.section === "stage-forms" || tabs.section === "reimbursements") && sections[tabs.section]

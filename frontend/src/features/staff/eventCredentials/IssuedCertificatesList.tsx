@@ -1,4 +1,4 @@
-import { formatLocale } from "../../../lib/format";
+import { formatDate } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -9,6 +9,7 @@ import { CERTIFICATE_KINDS } from "./designer/samples";
 import { savePng, useIssued, type IssuedRow } from "./issueApi";
 import { EventPanelPager } from "../EventPanelPager";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { eventErrorText } from "../eventUi";
 
 const REASONS = [{ value: "staff_revoked", label: t`Withdrawn by organisers` }, { value: "attendance_corrected", label: t`Records corrected` },
   { value: "event_cancelled", label: t`Event cancelled` }];
@@ -28,7 +29,8 @@ function Row({ row, eventId, onChanged }: { row: IssuedRow; eventId: number; onC
   return <li className="grid gap-2 rounded-control border border-line p-3">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0"><p className="font-semibold text-ink">{row.recipient_name}</p>
-        <p className="text-sm text-muted">{t`${row.kind_title}${row.award ? ` · ${row.award}` : ""} · issued ${new Date(row.issued_at).toLocaleDateString(formatLocale())} · revision ${row.revision}`}</p></div>
+        <p className="text-sm text-muted">{row.award ? t`${row.kind_title} · ${row.award} · issued ${formatDate(row.issued_at)} · revision ${row.revision}`
+          : t`${row.kind_title} · issued ${formatDate(row.issued_at)} · revision ${row.revision}`}</p></div>
       <StatusPill label={row.status === "revoked" ? t`Revoked` : row.status === "active" ? t`Issued` : row.status === "failed" ? t`Failed` : t`Preparing`} tone={TONES[row.status] ?? "neutral"} />
     </div>
     <div className="flex flex-wrap items-center gap-2">
@@ -43,7 +45,7 @@ function Row({ row, eventId, onChanged }: { row: IssuedRow; eventId: number; onC
           <Ban size={16} aria-hidden="true" />{t`Revoke`}</button></> : null}
       {row.status === "revoked" ? <button type="button" className="desk-button-success" disabled={act.isPending} onClick={() => act.mutate("reissue")}><RotateCcw size={16} aria-hidden="true" />{t`Reissue`}</button> : null}
     </div>
-    {act.error ? <p role="alert" className="text-sm text-danger">{act.error.message}</p> : null}
+    {act.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(act.error)}</p> : null}
     <ConfirmDialog open={confirming} tone="danger" title={t`Revoke this certificate?`} confirmLabel={t`Revoke`}
       message={t`Revoke ${row.recipient_name}'s certificate? The verification page will show it as withdrawn.`}
       onCancel={() => setConfirming(false)} onConfirm={() => { setConfirming(false); act.mutate("revoke"); }} />
@@ -58,12 +60,12 @@ export function IssuedCertificatesList({ eventId }: { eventId: number }) {
   const query = useIssued(eventId, page, kind);
   return <section className="grid gap-3" aria-labelledby="issued-certificates">
     <div className="flex flex-wrap items-end justify-between gap-2">
-      <h4 id="issued-certificates" className="font-semibold text-ink">{t`Issued certificates${query.data ? ` (${query.data.count})` : ""}`}</h4>
+      <h4 id="issued-certificates" className="font-semibold text-ink">{query.data ? t`Issued certificates (${query.data.count})` : t`Issued certificates`}</h4>
       <label className="grid gap-1 text-sm">{t`Kind`}<select className="desk-input" value={kind} onChange={(event) => { setKind(event.target.value); setPage(1); }}>
         <option value="">{t`All kinds`}</option>{CERTIFICATE_KINDS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
     </div>
     {query.isLoading ? <LogoLoader label={t`Loading issued certificates…`} size={48} className="min-h-16 py-3" /> : null}
-    {query.error ? <p role="alert" className="text-sm text-danger">{query.error.message}</p> : null}
+    {query.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(query.error)}</p> : null}
     {query.data && !query.data.results.length ? <p className="text-sm text-muted">{t`Nothing issued yet.`}</p> : null}
     <ul className="grid gap-2">{query.data?.results.map((row) => <Row key={row.id} row={row} eventId={eventId}
       onChanged={() => { void client.invalidateQueries({ queryKey: ["events", "credentials", eventId, "issued"] }); }} />)}</ul>

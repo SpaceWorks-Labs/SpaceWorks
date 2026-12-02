@@ -8,6 +8,7 @@ import { type LayerDocument } from "./layout";
 import { badgeDesignFile, blankBadge, CUSTOM_RANGE_MM, DESIGN_STOCKS, isSeedable, parseBadgeDesignFile, stockSize,
   validCustomSide, type DesignStock } from "./badgeStocks";
 import { SeedPicker } from "./SeedPicker";
+import { eventErrorText } from "../eventUi";
 import { LayerEditor } from "./LayerEditor";
 
 type Seed = { seed_id: string; document: LayerDocument };
@@ -95,6 +96,6 @@ export function DeskBadgePanel({ eventId, eventVersion, registrationIds, canEdit
       }}><Printer size={16} aria-hidden="true" />{t`Prepare ${registrationIds.length} ID cards`}</button></div> : null}
     {preview ? <><iframe src={preview} className="mt-3 h-96 w-full border border-line" title={t`Print-ready event ID cards`} /><a className="desk-button mt-2" href={preview} download="event-id-cards.pdf">{t`Download print PDF`}</a></> : null}
     {failures.length ? <p role="alert" className="mt-2 text-sm text-warn-ink">{t`Cards were not printed for registrations ${failures.map((row) => `#${row.registration_id}`).join(", ")}. Review their current eligibility before trying again.`}</p> : null}
-    {error || importError ? <p role="alert" className="mt-2 text-sm text-danger">{importError || error?.message}</p> : null}
+    {error || importError ? <p role="alert" className="mt-2 text-sm text-danger">{importError || eventErrorText(error)}</p> : null}
   </details>;
 }

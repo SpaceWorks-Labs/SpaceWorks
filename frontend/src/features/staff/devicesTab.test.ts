@@ -12,7 +12,7 @@ describe("Devices tab matches the identity API authority available in lane 7a", 
     expect(getStaffAccess([], true, false).allowedTabs).not.toContain("devices");
     expect(TAB_LABELS.devices).toBe("Devices");
   });
-  // Skipped 0.12.0: TAB_GROUPS removed (open item B6); kept per decision 244.
+  // Skipped 1.0.0: TAB_GROUPS removed (open item B6); kept per decision 244.
   it.skip("places Devices in the Machines group", () => {
     const TAB_GROUPS: { label: string; tabs: string[] }[] = [];
     expect(TAB_GROUPS.find((g) => g.label === "Machines")?.tabs).toContain("devices");

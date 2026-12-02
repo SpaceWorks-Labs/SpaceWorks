@@ -1,3 +1,4 @@
+import { formatPrice } from "../../lib/money";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../lib/api";
 import type { Paginated } from "./eventsApiTypes";
@@ -64,3 +65,6 @@ export async function eventOptions<T>(path: string): Promise<T[]> {
     if (!response.next) return result;
   }
 }
+
+/** A ticket, add-on or pass price through the one money formatter; with no known currency (an older payload) the bare amount stays. */
+export const ticketPrice = (amount: string, currency?: string) => currency ? formatPrice(amount, currency) : amount;

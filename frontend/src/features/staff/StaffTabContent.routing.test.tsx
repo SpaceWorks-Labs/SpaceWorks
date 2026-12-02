@@ -8,7 +8,7 @@ import type { ComponentProps } from "react";
 const { probe, names } = vi.hoisted(() => ({ names: ["PaymentsPanel", "RefundQueue", "FinancePanel", "EventPayoutsSection", "DevicesPanel", "DashboardPanel", "NotificationInbox", "DirectLoans", "Inventory", "Ledger",
   "MachinesPanel", "EventsPanel", "OrganizedEventsPanel", "OrganizationAnalyticsPanel", "OrganizationsPanel", "BookingsPanel", "MembersPanel", "MemberCardsPanel", "QrTools", "RequestsPanel",
   "OperationsReports", "AuditLog", "BulkImport", "ScannerPanel", "ContainersPanel", "StocktakePanel", "StockTransferPanel", "ProcurementPanel", "WarrantyPanel", "AccountabilityPanel",
-  "Categories", "NeedsFixTab", "HandoverConsole", "ConsumablesPanel", "IncidentRegister", "RepairsPanel", "SchedulePanel", "ShopPanel", "PlatformSpacesPanel", "DonationsArea"],
+  "Categories", "NeedsFixTab", "HandoverConsole", "ConsumablesPanel", "IncidentRegister", "RepairsPanel", "SchedulePanel", "ShopPanel", "PlatformSpacesPanel", "DonationsArea", "RequestsHub"],
   probe: (name: string) => (props: Record<string, unknown>) => {
     const safe = Object.fromEntries(Object.entries(props).filter(([, value]) => ["string", "number", "boolean"].includes(typeof value)
       || (Array.isArray(value) && value.every((item) => typeof item === "string"))));
@@ -300,6 +300,18 @@ describe("operations tabs", () => {
     show("schedule", { canManageMakerspace: false, guestOnly: true, singleTenantLocked: true });
     expect(await probeProps("SchedulePanel")).toMatchObject({ groupByArea: false, guestOnly: true, singleTenantLocked: true });
   });
+  it("the Requests hub (DEEP-UX-5) opens for a hub action and carries the lock, never for view_inventory alone", async () => {
+    const { unmount } = show("decisions", { guestOnly: true, singleTenantLocked: true });
+    expect(await probeProps("RequestsHub")).toMatchObject({ guestOnly: true, singleTenantLocked: true });
+    expect(JSON.parse(screen.getByTestId("panel:RequestsHub").textContent ?? "{}").allowedTabs).toContain("decisions");
+    unmount();
+    const second = show("decisions", staff(["record_payment"]));
+    await screen.findByTestId("panel:RequestsHub");
+    second.unmount();
+    show("decisions", staff(["view_inventory"]));
+    await screen.findByTestId("panel:AreaAllowances");
+    absent("RequestsHub");
+  });
   it("consumables carry the edit flag; shop and donations the superadmin flag", async () => {
     const { unmount } = show("consumables", { canEditInventory: false });
     expect(await probeProps("ConsumablesPanel")).toMatchObject({ canEditInventory: false });
@@ -337,7 +349,7 @@ describe("operations tabs", () => {
     absent("BulkImport");
   });
   it("QR-family tabs need manage-QR", async () => {
-    for (const [tab, name] of [["containers", "ContainersPanel"], ["qr", "QrTools"], ["scanner", "ScannerPanel"]] as const) {
+    for (const [tab, name] of [["containers", "ContainersPanel"], ["qr", "QrTools"]] as const) {
       const on = show(tab);
       await screen.findByTestId(`panel:${name}`);
       on.unmount();
@@ -346,6 +358,18 @@ describe("operations tabs", () => {
       absent(name);
       off.unmount();
     }
+  });
+  it("the scanner opens for manage-QR or view-inventory (UI-FIX-ROLES M4), never for neither", async () => {
+    const manager = show("scanner");
+    await screen.findByTestId("panel:ScannerPanel");
+    manager.unmount();
+    const resolver = show("scanner", staff(["view_inventory"], { canManageQr: false }));
+    await screen.findByTestId("panel:ScannerPanel");
+    resolver.unmount();
+    const neither = show("scanner", staff(["view_audit"], { canManageQr: false }));
+    await screen.findByTestId("panel:AreaAllowances");
+    absent("ScannerPanel");
+    neither.unmount();
   });
   it("the ledger can export unless the actor is a handout-only desk", async () => {
     const { unmount } = show("ledger");

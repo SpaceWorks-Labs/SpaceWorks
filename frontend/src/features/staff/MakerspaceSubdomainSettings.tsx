@@ -108,7 +108,7 @@ export function MakerspaceSubdomainSettings({ makerspace, settings }: Props) {
           <p className="text-sm text-muted">{t`Request pending review`}</p>
         ) : null}
         {submitRequest.error ? (
-          <p className="text-sm text-danger">{submitRequest.error.message}</p>
+          <p role="alert" className="text-sm text-danger">{submitRequest.error.message}</p>
         ) : null}
         {requests.error ? <ErrorBlock error={isRetryable(requests.error) ? (new Error(t`Couldn't load subdomain. Try again.`)) : requests.error} onRetry={isRetryable(requests.error) ? () => { void requests.refetch(); } : undefined} /> : null}
 
@@ -138,5 +138,5 @@ function statusTone(status: SubdomainRequest["status"]) {
 }
 
 function statusLabel(status: SubdomainRequest["status"]) {
-  return status.charAt(0).toUpperCase() + status.slice(1);
+  return status === "approved" ? t`Approved` : status === "rejected" ? t`Rejected` : t`Pending`;
 }

@@ -104,7 +104,7 @@ function EventCardList({ eventId, designId, makerspaceId }: { eventId: number; d
         {JOB_LABELS.zip}</button>
       {makerspaceId && rows.length ? <BulkPhotoUploadButton makerspaceId={makerspaceId} kind="event_card" eventId={eventId} onDone={() => void refresh()} /> : null}
     </div>
-    {issue.data ? <p role="status" className="text-sm text-muted">{issue.data.issued} issued, {issue.data.revoked} withdrawn.</p> : null}
+    {issue.data ? <p role="status" className="text-sm text-muted">{t`${issue.data.issued} issued, ${issue.data.revoked} withdrawn.`}</p> : null}
     {[issue.error, revoke.error, role.error, startJob.error, cards.error].find(Boolean) ? <ErrorBlock error={[issue.error, revoke.error, role.error, startJob.error, cards.error].find(Boolean)} /> : null}
     <CardJobList listPath={jobsPath} />
     <SheetPreviewDialog open={previewing} onClose={() => setPreviewing(false)} filter={printFilter} jobsPath={jobsPath}

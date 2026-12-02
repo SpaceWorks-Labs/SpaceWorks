@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { Callout, DetailDrawer, ErrorText, KeyValueCard, RelativeTime } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
@@ -11,6 +12,11 @@ import { TypedConfirmDialog } from "./TypedConfirmDialog";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
 
+/** The row-level security banner for a mode other than `enforce` (the backend sends report, off or inactive). */
+const rlsLead = (mode: string) => mode === "report" ? t`Row-level security is only reporting.`
+  : mode === "off" ? t`Row-level security is off.` : mode === "inactive" ? t`Row-level security is inactive.`
+    : t`Row-level security is ${mode}.`;
+
 /** One space's encryption keys: versions, rotations with live progress, and its archives on a retired backup key (#190). */
 export function SpaceKeysDrawer({ card, onClose }: { card: HealthCard; onClose: () => void }) {
   const keys = useSpaceKeys(card.id);
@@ -21,19 +27,19 @@ export function SpaceKeysDrawer({ card, onClose }: { card: HealthCard; onClose: 
   return <DetailDrawer open title={t`Keys of ${card.name}`} onClose={onClose}>
     {keys.isLoading ? <LogoLoader size={48} className="min-h-40 py-3" /> : keys.isError || !data
       ? <ErrorText resource={t`this space's keys`} onRetry={isRetryable(keys.error) ? () => { void keys.refetch(); } : undefined} /> : <div className="grid gap-6">
-      {data.rls_mode !== "enforce" ? <Callout size="inline" tone="warn" lead={`Row-level security is ${data.rls_mode}.`}
+      {data.rls_mode !== "enforce" ? <Callout size="inline" tone="warn" lead={rlsLead(data.rls_mode)}
         body={t`The database does not yet stop a cross-space read on this deployment.`} /> : null}
       <KeyValueCard title={t`Keys`} items={[
-        { label: t`Data key version`, value: data.active_dek_version ?? "None yet" },
-        { label: t`Search key version`, value: data.search_key_version ?? "Deployment key" },
+        { label: t`Data key version`, value: data.active_dek_version ?? t`None yet` },
+        { label: t`Search key version`, value: data.search_key_version ?? t`Deployment key` },
         { label: t`Browser key last rotated`, value: data.publishable_key_rotated_at
-          ? <RelativeTime date={data.publishable_key_rotated_at} exact /> : "Never" },
+          ? <RelativeTime date={data.publishable_key_rotated_at} exact /> : t`Never` },
         ...(data.previous_publishable_key_valid_until ? [{ label: t`Old browser key works until`,
           value: <RelativeTime date={data.previous_publishable_key_valid_until} exact /> }] : []),
       ]} />
       <section aria-labelledby="space-key-actions" className="grid gap-3">
         <h3 id="space-key-actions" className="title-panel">{t`Rotate`}</h3>
-        <p className="text-sm text-muted">{t`Each one asks you to type `}<code>{card.slug}</code> {t` and confirm your sign-in. It is recorded in this space's audit log.`}</p>
+        <p className="text-sm text-muted"><Trans>Each one asks you to type <code>{card.slug}</code> and confirm your sign-in. It is recorded in this space's audit log.</Trans></p>
         <div className="flex flex-wrap gap-2">{keyActions().map(row => {
           const blocked = Boolean(data.running) && row.action !== "rotate_publishable_key";
           const off = Boolean(row.needsPii) && !data.pii_encryption_enabled;
@@ -51,7 +57,7 @@ export function SpaceKeysDrawer({ card, onClose }: { card: HealthCard; onClose: 
         <StaleArchivesList card={card} rows={data.stale_archives} />
       </section>
     </div>}
-    {chosen ? <TypedConfirmDialog title={chosen.label} confirmLabel={chosen.label} expected={card.slug} what="space's web address name"
+    {chosen ? <TypedConfirmDialog title={chosen.label} confirmLabel={chosen.label} expected={card.slug} what={t`space's web address name`}
       message={chosen.message} pending={rotate.isPending} error={rotate.error} onCancel={() => setAction(null)}
       onConfirm={typed => rotate.mutate({ action: chosen.action, confirm_slug: typed },
         { onSuccess: () => { toast(t`${chosen.label}: started.`); setAction(null); } })} /> : null}

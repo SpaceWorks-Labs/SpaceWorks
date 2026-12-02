@@ -23,6 +23,7 @@ export function MakerspacePicker({
   onSelect,
   onSignOut,
   person = false,
+  roleFor,
 }: {
   /** A person with staff roles in several spaces (one account per person) rather than the superadmin. */
   person?: boolean;
@@ -31,6 +32,8 @@ export function MakerspacePicker({
   username: string;
   onSelect: (id: number) => void;
   onSignOut: () => void;
+  /** UI-TENANCY P2-3: what the person is in each space (role, or organization access). */
+  roleFor?: (id: number) => string | undefined;
 }) {
   const [search, setSearch] = useState("");
   const now = new Date();
@@ -50,12 +53,12 @@ export function MakerspacePicker({
     stats={[]} progress={<label className="grid gap-2 text-sm font-semibold">{mixed ? t`Find a space` : t`Find a makerspace`}<SearchField className="desk-input" aria-label={t`Name, code or slug`} placeholder={t`Name, code or slug`} value={search} onChange={event => setSearch(event.target.value)} /></label>}
     main={[{ title: mixed ? t`Your spaces` : t`Your makerspaces`, isEmpty: !matches.length, empty: { message: makerspaces.length ? t`No spaces match. Try another name, code or slug.` : person ? t`You don't hold a staff role in any makerspace yet.` : t`No makerspaces exist yet. Create one on the platform console's Spaces page.`, action: makerspaces.length || person ? undefined : { label: t`Create a makerspace`, href: consoleSessionHref("/admin/platform-spaces", "platform") } }, content: <div className="grid gap-3 sm:grid-cols-2">{matches.map(space => <ListRow key={space.id} title={space.name}
       identity={{ kind: "icon", icon: "Building2", tone: "accent" }}
-      meta={<SpaceRowMeta space={space} />}
+      meta={<SpaceRowMeta space={space} role={roleFor?.(space.id)} />}
       onClick={() => onSelect(space.id)} />)}</div> }]} />;
 }
 
-function SpaceRowMeta({ space }: { space: Makerspace }) {
+function SpaceRowMeta({ space, role }: { space: Makerspace; role?: string }) {
   const code = space.public_code ?? space.slug;
   const noun = nounOf(space);
-  return <>{t`${code} · Operate this ${noun} →`}</>;
+  return <>{role ? t`${code} · ${role} · Operate this ${noun} →` : t`${code} · Operate this ${noun} →`}</>;
 }

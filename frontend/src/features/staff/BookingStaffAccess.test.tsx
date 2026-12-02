@@ -45,6 +45,8 @@ describe("booking staff access management", () => {
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/booking-staff-grants/7/", expect.objectContaining({ method: "PATCH" })));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save permissions" })).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Revoke account #42" }));
+    expect(request).not.toHaveBeenCalledWith("/admin/booking-staff-grants/7/revoke/", expect.anything()); // UX-PRO K6
+    fireEvent.click(await screen.findByRole("button", { name: "Revoke" }));
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/booking-staff-grants/7/revoke/", expect.objectContaining({ method: "POST" })));
   });
   it("has accessible permission fields and management controls", async () => {

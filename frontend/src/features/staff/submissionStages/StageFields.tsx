@@ -5,8 +5,8 @@ import { CustomFieldsEditor } from "./CustomFieldsEditor";
 import { cleanForMode, fromInput, modeAllows, toInput } from "./stageDraft";
 import type { ContentMode, StageDraft, StagePlan } from "./types";
 
-const MODES: Record<ContentMode, string> = { files_and_links: "Files and links", files_only: "Files only",
-  links_only: "Links only", presentation: "Presentation (nothing to upload; a deck is optional)" };
+const MODES = (): Record<ContentMode, string> => ({ files_and_links: t`Files and links`, files_only: t`Files only`,
+  links_only: t`Links only`, presentation: t`Presentation (nothing to upload; a deck is optional)` });
 const MB = 1024 * 1024;
 
 type Props = { stage: StageDraft; index: number; last: boolean; plan: StagePlan; onChange: (next: StageDraft) => void };
@@ -22,7 +22,7 @@ export function StageFields({ stage, index, last, plan, onChange }: Props) {
       <Field label={t`Stage name`}><input className="desk-input min-h-11" maxLength={120} required value={stage.name} onChange={e => set({ name: e.target.value })} /></Field>
       <Field label={t`What teams submit`}><select className="desk-input min-h-11" value={stage.content_mode}
         onChange={e => onChange({ ...stage, ...cleanForMode({ ...stage, content_mode: e.target.value as ContentMode }) })}>
-        {Object.entries(MODES).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></Field>
+        {Object.entries(MODES()).map(([key, text]) => <option key={key} value={key}>{text}</option>)}</select></Field>
     </div>
     <Field label={t`Description for teams`}><textarea className="desk-input min-h-20" maxLength={2000} value={stage.description} onChange={e => set({ description: e.target.value })} /></Field>
     <fieldset className="grid gap-3 md:grid-cols-2"><legend className="font-semibold text-ink">{t`Window`}</legend>

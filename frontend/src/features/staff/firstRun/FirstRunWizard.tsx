@@ -1,10 +1,10 @@
 import { t } from "@lingui/core/macro";
-import { Suspense, useState } from "react";
+import { Suspense, useCallback, useState } from "react";
 import { Modal, ProgressBar, StatusPill } from "../../../components/ui";
 import type { Makerspace } from "../panels/shared";
 import type { SetupState } from "../setupChecklistState";
 import { ModulesPanel } from "../StaffTabLoaders";
-import { HoursStep, LogoStep, NameStep, StaffStep } from "./FirstRunSteps";
+import { HoursStep, LogoStep, NameStep, StaffStep, type StepStatus } from "./FirstRunSteps";
 import {
   WIZARD_STEPS, readWizardProgress, wizardStepDone, wizardStepHint, wizardStepTitle, writeWizardProgress,
   type WizardStepKey,
@@ -23,10 +23,13 @@ export function FirstRunWizard({ makerspace, owner, state, onClose }: {
 }) {
   const [step, setStep] = useState(() => readWizardProgress(owner, makerspace.id).step);
   const key = WIZARD_STEPS[step];
+  const [status, setStatus] = useState<StepStatus>({ pending: false, blocked: false });
+  const onStatus = useCallback((next: StepStatus) => setStatus(next), []);
   const last = step === WIZARD_STEPS.length - 1;
   const go = (next: number) => {
     const finished = next >= WIZARD_STEPS.length;
     writeWizardProgress(owner, makerspace.id, { step: finished ? step : next, finished, started: true });
+    setStatus({ pending: false, blocked: false });
     if (finished) onClose(); else setStep(next);
   };
   const done = wizardStepDone(key, state);
@@ -35,7 +38,7 @@ export function FirstRunWizard({ makerspace, owner, state, onClose }: {
     <div className="flex flex-wrap gap-2">
       {!last ? <button type="button" className="desk-button" onClick={() => go(step + 1)}>{t`Skip for now`}</button> : null}
       {SAVES.includes(key)
-        ? <button type="submit" form="first-run-step" className="desk-button-primary">{t`Save and continue`}</button>
+        ? <button type="submit" form="first-run-step" className="desk-button-primary" disabled={status.pending || status.blocked}>{status.pending ? t`Saving…` : t`Save and continue`}</button>
         : <button type="button" className="desk-button-primary" onClick={() => go(step + 1)}>{last ? t`Finish` : t`Continue`}</button>}
     </div>
   </div>;
@@ -50,9 +53,9 @@ export function FirstRunWizard({ makerspace, owner, state, onClose }: {
         {done ? <StatusPill tone="success" label={t`Done`} /> : null}
       </div>
       <p className="text-sm text-muted">{wizardStepHint(key)}</p>
-      {key === "name" ? <NameStep makerspace={makerspace} onSaved={() => go(step + 1)} /> : null}
+      {key === "name" ? <NameStep makerspace={makerspace} onStatus={onStatus} onSaved={() => go(step + 1)} /> : null}
       {key === "logo" ? <LogoStep makerspace={makerspace} onSaved={() => go(step + 1)} /> : null}
-      {key === "hours" ? <HoursStep makerspace={makerspace} onSaved={() => go(step + 1)} /> : null}
+      {key === "hours" ? <HoursStep makerspace={makerspace} onStatus={onStatus} onSaved={() => go(step + 1)} /> : null}
       {key === "areas" ? <Suspense fallback={<LogoLoader label={t`Loading areas…`} size={48} className="min-h-16 py-3" />}><ModulesPanel makerspaceId={makerspace.id} /></Suspense> : null}
       {key === "staff" ? <StaffStep makerspace={makerspace} onSaved={() => go(step + 1)} /> : null}
     </div>

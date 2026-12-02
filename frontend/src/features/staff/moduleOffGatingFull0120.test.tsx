@@ -1,5 +1,5 @@
 /**
- * Full per-module on/off audit, release 0.12.0 (decisions 218, 223, 225): every capability added
+ * Full per-module on/off audit, release 1.0.0 (decisions 218, 223, 225): every capability added
  * in 221-224 has no nav, tab, section or request while it (or its parent module) is off.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -40,7 +40,7 @@ const NEW_KEYS: [string, string | null][] = [
 describe("features.ts mirrors the new capabilities", () => {
   it.each(NEW_KEYS)("%s has parent %s and is off while that parent is off", (key, parent) => {
     expect(FEATURE_DEFINITIONS.find(feature => feature.key === key)?.parent_module).toBe(parent);
-    // Decision 319 (module audit 0.12.0): a retired switch reads off even when stored and its parent is on.
+    // Decision 319 (module audit 1.0.0): a retired switch reads off even when stored and its parent is on.
     expect(capabilityOn({ enabled_modules: parent ? [parent] : [], enabled_features: [key] }, key)).toBe(!RETIRED_FEATURES.has(key));
     expect(capabilityOn({ enabled_modules: parent ? [parent] : [], enabled_features: [] }, key)).toBe(false);
     if (parent) expect(capabilityOn({ enabled_modules: [], enabled_features: [key] }, key)).toBe(false);

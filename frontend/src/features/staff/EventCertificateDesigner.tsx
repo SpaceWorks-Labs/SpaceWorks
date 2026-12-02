@@ -5,12 +5,12 @@ import { eventErrorText } from "./eventUi";
 import { certificateArtworkByResource, useUploadCertificateArtwork } from "./eventsCertificateDesignerApi";
 import { CertificateStudio } from "./eventCredentials/CertificateStudio";
 import { certificateStudioValues, compileCertificateV2, LEGACY_ARTWORK } from "./eventCredentials/certificateLayout";
+import { studioDocumentOf } from "./eventCredentials/certificateStudioApi";
 import type { CardDocument } from "../../components/card-designer/cardTypes";
 import type { StudioAssets } from "../../components/card-designer/studioAssets";
 import { staffRequestBlob } from "../../lib/api";
 import { CertificateLibrary } from "./eventCredentials/CertificateLibrary";
-import { useDesign, type CertificateDesign } from "./eventCredentials/api";
-import { upgradeDocument } from "./eventCredentials/layout";
+import { useDesign } from "./eventCredentials/api";
 import { SeedPicker } from "./eventCredentials/SeedPicker";
 import { useQueryClient } from "@tanstack/react-query";
 import { BulkCertificates } from "./eventCredentials/BulkCertificates";
@@ -34,7 +34,7 @@ export function EventCertificateDesigner({ makerspaceId, eventId }: { makerspace
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   useEffect(() => { setDirty(false); setDraft(null); }, [kind]);
   useEffect(() => {
-    if (query.data && !dirty) setDraft({ parameters: toStudio(query.data), artwork_id: query.data.artwork_id });
+    if (query.data && !dirty) setDraft({ parameters: studioDocumentOf(query.data), artwork_id: query.data.artwork_id });
   }, [query.data, dirty]);
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
   const signatures = useMemo(() => Object.fromEntries([1, 2, 3].map((slot) => {
@@ -81,7 +81,8 @@ export function EventCertificateDesigner({ makerspaceId, eventId }: { makerspace
       {draft.artwork_id ? <button className="desk-button justify-self-start" type="button" onClick={() => edit({ ...draft, artwork_id: null })}>{t`Remove artwork from this design`}</button> : null}
       <SampleName value={sampleName} onChange={setSampleName} />
       <CertificateStudio document={draft.parameters} disabled={pending} onChange={studioChange} assets={assets} makerspaceId={makerspaceId}
-        values={certificateStudioValues(sampleName || "Priya Raman", kind, signatures)} />
+        values={certificateStudioValues(sampleName || "Priya Raman", kind, signatures)}
+        host={{ eventId, kind, artworkId: draft.artwork_id, sampleName, revisions: query.data?.revisions ?? [], currentRevision: query.data?.id ?? null }} />
       <div className="flex flex-wrap gap-2 border-t border-line pt-4">
         <button className="desk-button" type="button" disabled={pending} onClick={() => preview.mutate({ ...draft, parameters: asV3(draft.parameters), sample_name: sampleName },
           { onSuccess: (blob) => setPreviewUrl(URL.createObjectURL(blob)) })}>{preview.isPending ? <><BoxArt size={16} mono />{t`Rendering preview…`}</> : t`Preview exact PDF`}</button>
@@ -101,10 +102,3 @@ export function EventCertificateDesigner({ makerspaceId, eventId }: { makerspace
 }
 
 const asV3 = (document: CardDocument): CardDocument => ({ ...document, version: 3, kind: "certificate" });
-
-/** A stored revision as a Studio document: v3 as is; v2 (and the old v1 name box) compiled, never rewritten until saved. */
-function toStudio(design: CertificateDesign): CardDocument {
-  const parameters = design.parameters;
-  if (parameters.version === 3) return parameters as CardDocument;
-  return compileCertificateV2(upgradeDocument(parameters as Parameters<typeof upgradeDocument>[0]), design.artwork_id !== null);
-}

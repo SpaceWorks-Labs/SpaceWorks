@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ModulesPanel } from "./ModulesPanel";
 
-// Module audit 0.12.0: a switch the platform decides is shown LOCKED, with the reason, in the space's
+// Module audit 1.0.0: a switch the platform decides is shown LOCKED, with the reason, in the space's
 // Areas & add-ons screen. Behaviour only (roles, names, disabled state, reason wording by meaning), so
 // the assertions survive a visual redesign of the cards.
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));

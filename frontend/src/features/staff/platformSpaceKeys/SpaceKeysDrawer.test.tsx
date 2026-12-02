@@ -56,8 +56,8 @@ describe("CapabilityPurgeDrawer", () => {
   it("previews the rows and needs the capability key typed back", async () => {
     renderWith(<CapabilityPurgeDrawer card={card} onClose={() => {}} />);
     expect(await screen.findByText("Switched on")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Purge machines.tobuy data" }));
-    const dialog = await screen.findByRole("dialog", { name: "Purge machines.tobuy data" });
+    fireEvent.click(screen.getByRole("button", { name: "Purge Machine To-Buy data" }));
+    const dialog = await screen.findByRole("dialog", { name: "Purge Machine To-Buy data" });
     expect(within(dialog).getByText(/To-buy items: 3/)).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText("Type machines.tobuy to confirm"), { target: { value: "machines.tobuy" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Purge for good" }));

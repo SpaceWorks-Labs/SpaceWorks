@@ -1,4 +1,4 @@
-import { formatLocale } from "../../../lib/format";
+import { formatDate } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -6,12 +6,12 @@ import { BadgePercent } from "lucide-react";
 
 import { ListLayout } from "../../../components/layouts";
 import { ActionControl, ListRow, StatusPill } from "../../../components/ui";
-import { DISCOUNT_RULES, DiscountEditor } from "./DiscountEditor";
+import { discountRules, DiscountEditor } from "./DiscountEditor";
 import { describeDiscount } from "./discountForm";
 import { pricingApi, pricingError, pricingKeys, type PriceDiscount, type PricingDomain } from "./pricingApi";
 import { isRetryable } from "../../../lib/api/errors";
 
-const when = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString(formatLocale()) : "");
+const when = (iso?: string | null) => (iso ? formatDate(iso.length === 10 ? `${iso}T00:00:00` : iso) : "");
 
 function windowText(rule: PriceDiscount) {
   if (rule.starts_at && rule.ends_at) return t` · ${when(rule.starts_at)} to ${when(rule.ends_at)}`;
@@ -39,7 +39,7 @@ export function DiscountsPanel({ makerspaceId, currency, domains, membershipOn, 
   }
   const shown = (rules.data ?? []).filter(rule => (rule.archived_at !== null) === archived);
   return <ListLayout
-    header={{ title: t`Member discounts`, subtitle: DISCOUNT_RULES, headingLevel: 2,
+    header={{ title: t`Member discounts`, subtitle: discountRules(), headingLevel: 2,
       primary: canEdit ? { label: t`New discount`, onClick: () => setEditing("new") } : undefined }}
     state={rules.isLoading ? { status: "loading" } : rules.error
       ? { status: "error", error: pricingError(rules.error), onRetry: isRetryable(rules.error) ? () => { void rules.refetch(); } : undefined } : { status: "ready" }}

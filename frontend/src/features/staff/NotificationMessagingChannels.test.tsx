@@ -21,7 +21,7 @@ it("renders API channel labels, warns about missing enabled senders and updates 
   renderMessaging(<NotificationChannelPreferences makerspaceId={11} rules={rules} />);
   expect(screen.getByRole("columnheader", { name: "SMS" })).toBeInTheDocument();
   expect(screen.getByRole("columnheader", { name: "WhatsApp" })).toBeInTheDocument();
-  await screen.findByText("SMS needs sender setup or review under Communication channels.");
+  await screen.findByText("SMS needs sender setup or review under Chat alerts.");
   fireEvent.click(screen.getByLabelText("Enable WhatsApp for Hardware requests"));
   await waitFor(() => expect(writes).toEqual([{ preferences: [{ feature: "hardware_requests", channel: "whatsapp", enabled: true }] }]));
 });

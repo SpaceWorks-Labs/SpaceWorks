@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useContext, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { OverflowMenu, StatusPill } from "../../components/ui";
+import { ConfirmDialog, OverflowMenu, StatusPill } from "../../components/ui";
 import {
   formatMoney,
   invalidatePaymentViews,
@@ -42,6 +42,7 @@ export function PaymentReconcileActions({
   // Marking paid offline needs the receipt the API requires, so the button opens the
   // form rather than settling straight away.
   const [settling, setSettling] = useState(false);
+  const [waiving, setWaiving] = useState(false);
   const [notice, setNotice] = useState("");
   const makerChecker = capabilityOn(useContext(StaffListContext).makerspace, "billing.maker_checker");
   const mutation = useMutation({
@@ -77,7 +78,12 @@ export function PaymentReconcileActions({
           >
             {t`Mark offline`}</button> : null}
           {canWaive ? <OverflowMenu label={t`Payment actions`} actions={[{ label: t`Waive`, disabled: mutation.isPending,
-            onClick: () => mutation.mutate({ action: "waive" }) }]} /> : null}
+            onClick: () => setWaiving(true) }]} /> : null}
+          <ConfirmDialog open={waiving} tone="danger" pending={mutation.isPending} title={t`Waive this charge?`}
+            confirmLabel={t`Waive`} cancelLabel={t`Keep it owed`}
+            message={t`The payer will no longer owe this money and it cannot be collected later. This cannot be undone.`}
+            onCancel={() => setWaiving(false)}
+            onConfirm={() => mutation.mutate({ action: "waive" }, { onSettled: () => setWaiving(false) })} />
         </>
       ) : null}
       {notice ? <span role="status" className="w-full text-muted">{notice}</span> : null}

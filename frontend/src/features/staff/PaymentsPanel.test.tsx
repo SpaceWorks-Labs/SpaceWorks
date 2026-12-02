@@ -1,6 +1,6 @@
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../lib/api";
@@ -112,6 +112,7 @@ describe("PaymentsPanel", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "Select row 41" }));
     expect(screen.getByText("1 selected")).toBeVisible();
     fireEvent.click(screen.getAllByRole("button", { name: "Waive" })[0]);
+    fireEvent.click(within(await screen.findByRole("dialog", { name: /^Waive/ })).getByRole("button", { name: "Waive" }));
 
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(
       "/admin/makerspace/7/payments/bulk/waive",
@@ -140,6 +141,7 @@ describe("PaymentsPanel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Actions for Laser cutter booking" }));
     fireEvent.click(screen.getByRole("menuitem", { name: "Waive" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: /^Waive/ })).getByRole("button", { name: "Waive" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Payment status changed");
     await waitFor(() => expect(listRequests).toBe(2));

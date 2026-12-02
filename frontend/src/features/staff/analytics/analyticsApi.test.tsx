@@ -10,7 +10,7 @@ const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../../lib/api", () => ({ staffRequest }));
 
 describe("analytics login mutations", () => {
-  beforeEach(() => staffRequest.mockReset());
+  beforeEach(() => { staffRequest.mockReset(); });
 
   it.each<AnalyticsScope>([{ kind: "space", makerspaceId: 7 }, { kind: "platform" }])(
     "sends exact confirmation for create in $kind scope and refreshes server state",

@@ -7,10 +7,12 @@ const nav = () => within(screen.getByRole("navigation", { name: "Staff sections"
 // Can hand out directly, but holds neither accept_request nor issue_request, so no request queue renders.
 const directDesk = ["view_inventory", "issue_direct_loan", "upload_evidence", "record_payment"];
 describe("front desk without request queues", () => {
-  it("lands on Home with Direct handout available and hides Requests", () => {
+  it("lands on Home with Direct handout available and hides Borrow requests", () => {
     renderWorkspace("/admin", { actions: directDesk });
     expect(screen.getByTestId("location")).toHaveTextContent("/m/lab/admin/dashboard");
-    expect(nav().queryByRole("link", { name: "Requests" })).toBeNull();
+    expect(nav().queryByRole("link", { name: "Borrow requests" })).toBeNull();
+    // DEEP-UX-5: record_payment decides the hub's money types, so the unified Requests hub stays.
+    expect(nav().getByRole("link", { name: "Requests" })).toHaveAttribute("href", "/m/lab/admin/decisions");
     expect(nav().getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
     expect(nav().getByRole("link", { name: "Direct handout" })).toHaveAttribute("href", "/m/lab/admin/direct-handout");
   });
@@ -18,9 +20,9 @@ describe("front desk without request queues", () => {
     renderWorkspace("/m/lab/admin/requests", { actions: directDesk });
     expect(screen.getByTestId("location")).toHaveTextContent("/m/lab/admin/direct");
   });
-  it("keeps Requests for a role that holds a queue action", () => {
+  it("keeps Borrow requests for a role that holds a queue action", () => {
     renderWorkspace("/m/lab/admin/requests", { actions: [...directDesk, "issue_request"] });
     expect(screen.getByTestId("location")).toHaveTextContent("/m/lab/admin/requests");
-    expect(nav().getByRole("link", { name: "Requests" })).toBeInTheDocument();
+    expect(nav().getByRole("link", { name: "Borrow requests" })).toHaveAttribute("href", "/m/lab/admin/requests");
   });
 });

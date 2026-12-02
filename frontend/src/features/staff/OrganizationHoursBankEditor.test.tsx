@@ -64,3 +64,23 @@ it("gives an organization admin a read-only balance without actor names", async 
   expect(screen.getByText(/8 h left of 10 h/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Save allowance" })).not.toBeInTheDocument();
 });
+
+it("explains an allowance refused below the held hours, in plain words (decision 1136)", async () => {
+  const { StructuredApiError } = await import("../../lib/api/errors");
+  mock.request.mockImplementation(async (path: string, init?: { method?: string }) => {
+    if (init?.method === "PATCH") throw new StructuredApiError(409, { code: "organization_hours_below_held", detail: "raw", held_minutes: 150, minimum_allowance_minutes: 150 });
+    if (path.includes("/ledger/")) return page;
+    return bank;
+  });
+  wrap(<OrganizationHoursBankEditor makerspaceId={2} organizationId={5} />);
+  fireEvent.change(await screen.findByLabelText("Allowance (hours per period)"), { target: { value: "1" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save allowance" }));
+  expect(await screen.findByText(/2\.5 h are already booked this period, so the allowance can't go below 2\.5 h/)).toBeInTheDocument();
+});
+
+it("explains a period change refused while grants exist (decision 1136)", async () => {
+  const { organizationHoursRefusalText } = await import("./organizationHoursRefusals");
+  const { StructuredApiError } = await import("../../lib/api/errors");
+  expect(organizationHoursRefusalText(new StructuredApiError(409, { code: "organization_hours_period_has_grants", detail: "raw" })))
+    .toMatch(/reset period can't change yet/);
+});

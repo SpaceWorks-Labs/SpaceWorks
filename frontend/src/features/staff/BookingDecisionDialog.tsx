@@ -1,17 +1,20 @@
 import { t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 
-import { Modal } from "../../components/ui";
+import { ErrorBlock, Modal } from "../../components/ui";
 import { BoxArt } from "../../components/BoxSpinner";
+import { bookingRefusalError } from "../bookings/bookingRefusals";
 
 /** Reject (reason required) or cancel (reason optional) with text the requester will see. */
-export function BookingDecisionDialog({ action, bookerName, open, pending, onCancel, onConfirm }: {
+export function BookingDecisionDialog({ action, bookerName, open, pending, onCancel, onConfirm, error }: {
   action: "reject" | "cancel";
   bookerName: string;
   open: boolean;
   pending: boolean;
   onCancel: () => void;
   onConfirm: (reason: string) => void;
+  /** A refused decision stays in the dialog with the typed reason kept (UI-EDIT-A). */
+  error?: unknown;
 }) {
   const id = useId();
   const [reason, setReason] = useState("");
@@ -29,7 +32,7 @@ export function BookingDecisionDialog({ action, bookerName, open, pending, onCan
     </div>}>
       <form id={`${id}-form`} className="grid gap-3" noValidate onSubmit={event => {
         event.preventDefault(); setTouched(true);
-        if (!missing) { onConfirm(reason.trim()); setReason(""); setTouched(false); }
+        if (!missing) onConfirm(reason.trim());
       }}>
         <p className="text-sm">{action === "reject" ? t`Tell ${bookerName} why this request can't be approved.` : t`Cancel the booking for ${bookerName}.`}</p>
         <label htmlFor={`${id}-reason`} className="grid gap-1 text-sm">
@@ -38,6 +41,7 @@ export function BookingDecisionDialog({ action, bookerName, open, pending, onCan
             aria-invalid={touched && missing} onChange={event => setReason(event.target.value)} />
         </label>
         {touched && missing ? <p className="text-sm text-danger">{t`Add a reason so the requester knows what to do next.`}</p> : null}
+        {error ? <ErrorBlock error={bookingRefusalError(error) ?? error} /> : null}
       </form>
     </Modal>
   );

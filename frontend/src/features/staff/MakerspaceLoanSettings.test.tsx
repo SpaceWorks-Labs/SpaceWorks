@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../lib/api";
 import { expectNoA11yViolations } from "../../test/axe";
-import { DEPOSIT_REQUIRED_MESSAGE, issueErrorMessage } from "./issueErrors";
+import { issueErrorMessage } from "./issueErrors";
 import { MakerspaceLoanSettings, validateLoanForm, type LoanSettings } from "./MakerspaceLoanSettings";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
@@ -100,9 +100,12 @@ describe("MakerspaceLoanSettings with charges.pricing on", () => {
 describe("issueErrorMessage", () => {
   it("names the deposit gate for 409 deposit_required and falls through otherwise", () => {
     const deposit = new StructuredApiError(409, { detail: "The loan deposit must be settled before issue.", code: "deposit_required" });
-    expect(issueErrorMessage(deposit)).toBe(DEPOSIT_REQUIRED_MESSAGE);
+    expect(issueErrorMessage(deposit)).toMatch(/loan deposit for this request has not been paid.*mark it paid in Payments/);
+    // Decision 1121 (UI-EDIT-A): evidence_not_uploaded now has its own plain copy with the next step instead of the
+    // English-only server detail; an unknown refusal still falls through to the server's message.
     expect(issueErrorMessage(new StructuredApiError(409, { detail: "Evidence has not been uploaded.", code: "evidence_not_uploaded" })))
-      .toBe("Evidence has not been uploaded.");
+      .toBe("The photo hasn't finished uploading. Upload the photo again, then confirm.");
+    expect(issueErrorMessage(new StructuredApiError(409, { detail: "Server words.", code: "something_new" }))).toBe("Server words.");
     expect(issueErrorMessage("boom", "Request failed")).toBe("Request failed");
   });
 });

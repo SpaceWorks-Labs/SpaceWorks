@@ -74,7 +74,7 @@ export function NotificationChannelPreferences({ makerspaceId, rules }: Props) {
     if (messaging.isSuccess && (!config?.enabled || !config.personal_enabled || config.activation_hold || !config.sender_key)
       && rules.preferences.some(cell => cell.channel === channel && cell.enabled)) {
       const name = channelLabel(channel);
-      warnings.push(t`${name} needs sender setup or review under Communication channels.`);
+      warnings.push(t`${name} needs sender setup or review under Chat alerts.`);
     }
   }
 
@@ -84,7 +84,7 @@ export function NotificationChannelPreferences({ makerspaceId, rules }: Props) {
         {t`Notification channels per feature`}</h4>
       <p className="mt-2 text-sm text-muted">
         {t`Checked = enabled for that feature and channel. The Staff email notifications switch and per-member recipient toggles affect staff email only, not Telegram, Slack, or Mattermost.`}</p>
-      {rules.channels.some(channel => channel.key === "whatsapp") ? <p className="mt-2 text-sm text-muted">{t`WhatsApp also requires an approved template binding for each event and audience. Configure bindings under Communication channels.`}</p> : null}
+      {rules.channels.some(channel => channel.key === "whatsapp") ? <p className="mt-2 text-sm text-muted">{t`WhatsApp also requires an approved template binding for each event and audience. Configure bindings under Chat alerts.`}</p> : null}
       <SettingsQueryState query={settings} resource={t`channel setup`} />
       {hasMessaging ? <SettingsQueryState query={messaging} resource={t`messaging channel setup`} /> : null}
       <DataTable data={rules.features} getRowId={feature => feature.key} columns={[
@@ -93,7 +93,7 @@ export function NotificationChannelPreferences({ makerspaceId, rules }: Props) {
           render: (feature: NotificationRulesResponse["features"][number]) => {
             const checked = preferenceCell(rules.preferences, feature.key, channel.key)?.enabled ?? false;
             return <label className="inline-flex min-h-11 min-w-11 items-center justify-center">
-              <input className="h-4 w-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" aria-label={`${checked ? "Disable" : "Enable"} ${channel.label} for ${feature.label}`}
+              <input className="h-4 w-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" aria-label={checked ? t`Disable ${channel.label} for ${feature.label}` : t`Enable ${channel.label} for ${feature.label}`}
                 type="checkbox" checked={checked} disabled={updatePreference.isPending}
                 onChange={event => updatePreference.mutate({ feature: feature.key, channel: channel.key, enabled: event.target.checked })} />
             </label>;
@@ -155,19 +155,19 @@ function deliveryWarnings(
     preferences.some((cell) => cell.channel === channel && cell.enabled);
   const warnings: string[] = [];
   if (enabled("slack") && !settings.slack_webhook_url_set) {
-    warnings.push("Slack is enabled but its incoming webhook is not configured.");
+    warnings.push(t`Slack is enabled but its incoming webhook is not configured.`);
   }
   if (enabled("mattermost") && !settings.mattermost_webhook_url_set) {
-    warnings.push("Mattermost is enabled but its incoming webhook is not configured.");
+    warnings.push(t`Mattermost is enabled but its incoming webhook is not configured.`);
   }
   if (enabled("discord") && !settings.discord_webhook_url_set) {
-    warnings.push("Discord is enabled but its incoming webhook is not configured.");
+    warnings.push(t`Discord is enabled but its incoming webhook is not configured.`);
   }
   if (
     enabled("telegram") &&
     (!settings.telegram_bot_token_set || !settings.telegram_group_chat_id?.trim())
   ) {
-    warnings.push("Telegram is enabled but its bot token or group chat ID is not configured.");
+    warnings.push(t`Telegram is enabled but its bot token or group chat ID is not configured.`);
   }
   return warnings;
 }

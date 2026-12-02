@@ -1,5 +1,5 @@
 /**
- * Release 0.12.0 module on/off audit: each new cross-module panel renders nothing and fires no
+ * Release 1.0.0 module on/off audit: each new cross-module panel renders nothing and fires no
  * request while its owning module or capability is off, and asks again once it is back on.
  */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -37,7 +37,7 @@ beforeEach(() => {
   staffRequest.mockResolvedValue({ request_id: 9, lines: [], results: [], withheld: 0 });
 });
 
-describe("module-off gating of 0.12.0 panels", () => {
+describe("module-off gating of 1.0.0 panels", () => {
   it("member event equipment asks only with Events, the request workflow and loans on", () => {
     const on = { modules: ["events", "request_workflow"], features: ["loans.enabled"] };
     expect(memberEventEquipmentEnabled(on)).toBe(true);

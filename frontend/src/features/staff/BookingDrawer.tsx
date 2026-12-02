@@ -31,7 +31,9 @@ import { BookingResourceAnalytics } from "./BookingResourceAnalytics";
 import { BookingSpaceSettings } from "./BookingSpaceSettings";
 import { BookingDecisionDialog } from "./BookingDecisionDialog";
 import { BookingIssuesList } from "./BookingIssuesList";
+import { machineRefusalText } from "./machineRefusals";
 import { SpacePhotosSection } from "./SpacePhotosSection";
+import { bookingRefusalText } from "../bookings/bookingRefusals";
 
 /** Later lanes supply their separately authorized tab components through the `additionalTabs` slot. */
 export type BookingDrawerTab = { id: string; label: string; content: ReactNode };
@@ -39,12 +41,12 @@ type PendingAction = { booking: Booking; action: BookingAction };
 
 function actionLabel(action: BookingAction) {
   return {
-    restore: "Undo cancellation",
-    approve: "Approve",
-    reject: "Reject",
-    cancel: "Cancel booking",
-    complete: "Complete",
-    "no-show": "Mark no-show",
+    restore: t`Undo cancellation`,
+    approve: t`Approve`,
+    reject: t`Reject`,
+    cancel: t`Cancel booking`,
+    complete: t`Complete`,
+    "no-show": t`Mark no-show`,
   }[action];
 }
 
@@ -76,7 +78,8 @@ export function BookingDrawer({ makerspaceId, spaceId, onClose, recurringEnabled
   const setFilter = <K extends keyof BookingFilters>(key: K, value: BookingFilters[K]) => {
     list.setFilter(key, String(value ?? ""));
   };
-  const actionError = update.error || deactivate.error || action.error;
+  // UI-EDIT-A: a refused booking action shows inside its open dialog (which keeps the typed reason), not behind it.
+  const actionError = update.error || (confirmDeactivate ? null : deactivate.error) || (pendingAction ? null : action.error);
   // Each optional surface is a tab only when the space enables it AND this actor may use it.
   const optionalTabs: BookingDrawerTab[] = space ? [
     ...(space.checkin_enabled && (access.manager || space.staff_permissions?.includes("check_in")) ? [{
@@ -123,7 +126,7 @@ export function BookingDrawer({ makerspaceId, spaceId, onClose, recurringEnabled
           meta={space ? [space.location, space.effective_requester_notifications_enabled ? t`Requester emails on` : t`Requester emails off`] : undefined}
           actions={space?.is_active && access.reservations ? { primary: { label: t`New booking`, onClick: () => setCreateOpen(true) } } : undefined}
           danger={space?.is_active && access.manager && tabs.active === "settings" ? [{ title: t`Deactivate space`,
-            consequence: "The public page will hide this space and no new bookings can be submitted or approved.",
+            consequence: t`The public page will hide this space and no new bookings can be submitted or approved.`,
             action: { label: t`Deactivate space`, confirms: true, tone: "danger", onClick: () => setConfirmDeactivate(true) } }] : undefined}
           main={space ? <div className="grid gap-6">
             {tabs.active === "settings" ? <BookingSpaceSettings makerspaceId={makerspaceId} space={space} access={access} update={update} />
@@ -134,7 +137,8 @@ export function BookingDrawer({ makerspaceId, spaceId, onClose, recurringEnabled
               : <BookingRequests makerspaceId={makerspaceId} spaceId={spaceId} space={space} canReconcile={access.manager} bookings={bookings} list={list}
                 filters={filters} setFilter={setFilter} page={page} setPage={setPage}
                 onAction={(booking, nextAction) => setPendingAction({ booking, action: nextAction })} />}
-            {actionError ? <ErrorBlock error={actionError} /> : null}
+            {/* FLOW-MACH decision 1124: space_has_live_bookings (deactivate, machine re-point) reads as plain copy. */}
+            {actionError ? <ErrorBlock error={new Error(bookingRefusalText(actionError) ?? machineRefusalText(actionError))} /> : null}
           </div> : null} />
       </div>
       <Modal open={createOpen && access.reservations} onClose={() => setCreateOpen(false)} title={t`New booking`}>
@@ -146,20 +150,20 @@ export function BookingDrawer({ makerspaceId, spaceId, onClose, recurringEnabled
       <BookingDecisionDialog key={pendingAction ? `${pendingAction.booking.id}-${pendingAction.action}` : "none"}
         open={pendingAction?.action === "reject" || pendingAction?.action === "cancel"}
         action={pendingAction?.action === "reject" ? "reject" : "cancel"} bookerName={pendingAction?.booking.name ?? ""}
-        pending={action.isPending} onCancel={() => setPendingAction(null)}
+        pending={action.isPending} error={action.error} onCancel={() => { setPendingAction(null); action.reset(); }}
         onConfirm={reason => pendingAction && action.mutate({ bookingId: pendingAction.booking.id, action: pendingAction.action, reason },
-          { onSuccess: () => setPendingAction(null), onError: () => setPendingAction(null) })} />
+          { onSuccess: () => setPendingAction(null) })} />
       <ConfirmDialog
         open={pendingAction !== null && pendingAction.action !== "reject" && pendingAction.action !== "cancel"}
         title={pendingAction ? actionLabel(pendingAction.action) : t`Update booking`}
-        message={pendingAction ? actionLabel(pendingAction.action) + " for " + pendingAction.booking.name + "?" : ""}
+        message={pendingAction ? t`${actionLabel(pendingAction.action)} for ${pendingAction.booking.name}?` : ""}
         confirmLabel={pendingAction ? actionLabel(pendingAction.action) : t`Confirm`}
         tone={pendingAction?.action === "approve" || pendingAction?.action === "complete" || pendingAction?.action === "restore" ? "default" : "danger"}
-        pending={action.isPending}
-        onCancel={() => setPendingAction(null)}
-        onConfirm={() => pendingAction && action.mutate({ bookingId: pendingAction.booking.id, action: pendingAction.action }, { onSuccess: () => setPendingAction(null), onError: () => setPendingAction(null) })}
+        pending={action.isPending} error={action.error}
+        onCancel={() => { setPendingAction(null); action.reset(); }}
+        onConfirm={() => pendingAction && action.mutate({ bookingId: pendingAction.booking.id, action: pendingAction.action }, { onSuccess: () => setPendingAction(null) })}
       />
-      <ConfirmDialog open={confirmDeactivate} title={t`Deactivate space`} message={t`The public page will hide this space and no new bookings can be submitted or approved.`} confirmLabel={t`Deactivate`} tone="danger" pending={deactivate.isPending} onCancel={() => setConfirmDeactivate(false)} onConfirm={() => deactivate.mutate(undefined, { onSuccess: () => setConfirmDeactivate(false), onError: () => setConfirmDeactivate(false) })} />
+      <ConfirmDialog open={confirmDeactivate} title={t`Deactivate space`} message={t`The public page will hide this space and no new bookings can be submitted or approved.`} confirmLabel={t`Deactivate`} tone="danger" pending={deactivate.isPending} error={deactivate.error ? new Error(bookingRefusalText(deactivate.error) ?? machineRefusalText(deactivate.error)) : undefined} onCancel={() => { setConfirmDeactivate(false); deactivate.reset?.(); }} onConfirm={() => deactivate.mutate(undefined, { onSuccess: () => setConfirmDeactivate(false) })} />
     </>
   );
 }

@@ -110,9 +110,9 @@ export function EventRecipients({
         </div>
       ))}
 
-      {error ? <p className="text-sm text-danger">{error}</p> : null}
+      {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       {hasUnscopedRule ? (
-        <p className="text-sm text-danger">
+        <p role="alert" className="text-sm text-danger">
           {t`Each delegated rule needs at least one machine or machine type.`}</p>
       ) : null}
       <div className="flex flex-wrap gap-2">

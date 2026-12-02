@@ -7,7 +7,7 @@ import { useOrganizations } from "./organizationsApi";
 
 type PickerProps = { selected: PickerOption[]; onChange: (next: PickerOption[]) => void; disabled?: boolean; label?: string; helper?: string };
 
-const message = (error: unknown) => error instanceof Error ? error.message : error ? "Could not search." : null;
+const message = (error: unknown) => error instanceof Error ? error.message : error ? t`Could not search.` : null;
 
 /** Organizers are limited to the actor's own organizations: an organizer becomes a
  * co-manager of the event, so no organization is attached without one of its members. */

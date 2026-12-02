@@ -58,7 +58,7 @@ export type RoomResult = {
   orphan_booking_id?: number | null;
 };
 
-/** One room an organizer may pick in the room step, even without a booking role (0.12.0). Hand-typed. */
+/** One room an organizer may pick in the room step, even without a booking role (1.0.0). Hand-typed. */
 export type EventRoomChoice = {
   id: number;
   name: string;

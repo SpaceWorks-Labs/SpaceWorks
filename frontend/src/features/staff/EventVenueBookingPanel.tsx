@@ -7,7 +7,7 @@ import { useContext, useRef, useState } from "react";
 import { staffRequest, StructuredApiError } from "../../lib/api";
 import { getSessionOwner } from "../../lib/api/sessionTokens";
 import { useIntakeScope } from "../inventory/useIntakeScope";
-import { formatLocale } from "../../lib/format";
+import { formatDateTime } from "../../lib/format";
 import { StaffListContext } from "./StaffListContext";
 import { bookingAccess } from "./bookingStaffPermissions";
 import { StaffBookingReadiness } from "./BookingReadiness";
@@ -57,7 +57,7 @@ type LinkBody = {
 type Scope = { makerspaceId: number; eventId: number; readOnly: boolean; active?: boolean };
 
 function displayWindow(window: Window) {
-  const format = (value: string) => new Date(value).toLocaleString(formatLocale());
+  const format = (value: string) => formatDateTime(value);
   return `${format(window.starts_at)} – ${format(window.ends_at)}`;
 }
 

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { staffRequest, StructuredApiError } from "../../lib/api";
 import type { EventWebsite, WebsiteTarget } from "../events/websiteTypes";
@@ -62,7 +62,11 @@ describe("loading and error states", () => {
   it("shows a typed refusal with no retry", async () => {
     readError = new StructuredApiError(403, { detail: "Module disabled", code: "module_disabled" });
     show();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Module disabled (module_disabled)");
+    // Decision 1103 (F-14): the translated message only; the code stays in an attribute for support.
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/^Module disabled$/);
+    expect(alert).not.toHaveTextContent("module_disabled");
+    expect(alert).toHaveAttribute("data-error-code", "module_disabled");
     expect(screen.queryByRole("button", { name: "Preview draft sections" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Retry website" })).toBeNull();
   });
@@ -92,12 +96,14 @@ describe("save and release", () => {
     expect((put?.body as { sections: Array<{ title: string }> }).sections[0].title).toBe("Changed");
     expect(screen.getByLabelText("Title")).toHaveValue("Changed");
   });
-  it("surfaces a save failure as an alert with the typed code and keeps the draft", async () => {
+  it("surfaces a save failure as an alert with the message (code kept out of the text) and keeps the draft", async () => {
     writeError = new StructuredApiError(409, { detail: "Revision conflict", code: "revision_conflict" });
     show();
     await edit("Mine");
     fireEvent.click(screen.getByRole("button", { name: "Save website" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Revision conflict (revision_conflict)");
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(/^Revision conflict$/);
+    expect(alert).toHaveAttribute("data-error-code", "revision_conflict");
     expect(screen.getByLabelText("Title")).toHaveValue("Mine");
   });
   it("releases the saved draft with the current revision, then offers Unrelease", async () => {
@@ -198,6 +204,9 @@ describe("private website images", () => {
     const del = await screen.findByRole("button", { name: "Delete Poster" });
     expect(screen.getByRole("button", { name: /Delete Pinned art \(retained by a revision\)/ })).toBeDisabled();
     fireEvent.click(del);
+    // Decision 1121: deleting an image confirms first (it cannot be undone) and sends nothing before that.
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Delete this image?" })).getByRole("button", { name: "Delete image" }));
     await waitFor(() => expect(calls.find((c) => c.method === "DELETE")?.path).toBe(`${url}assets/7`));
   });
   it("uploads a described file, adding replace_id when replacing", async () => {

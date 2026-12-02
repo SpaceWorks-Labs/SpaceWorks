@@ -1,8 +1,10 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 
 import { Callout } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
+import { placeFieldErrors } from "../../../lib/api/errors";
+import { wireFieldErrors } from "../fieldErrorWiring";
 import { AnalyticsLoginCard } from "./AnalyticsLoginCard";
 import { AnalyticsProviderChoice } from "./AnalyticsProviderChoice";
 import { GrafanaSettings } from "./GrafanaSettings";
@@ -25,6 +27,7 @@ export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
   const [secret, setSecret] = useState("");
   const [dashboards, setDashboards] = useState<DashboardDraft[]>([]);
   const [details, setDetails] = useState(false);
+  const errorIds = useId();
   useEffect(() => {
     if (!connection.data) return;
     setUrl(connection.data.metabase_url);
@@ -38,6 +41,10 @@ export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
       body={connection.error instanceof StructuredApiError ? connection.error.message : t`Try again.`} />;
   }
   const data = connection.data;
+  // UX-B: a 400 sits on the field it names; anything else (the dashboard list, a refusal) stays in the alert.
+  const placed = placeFieldErrors(update.error, ["metabase_url", "embed_secret"],
+    update.error instanceof StructuredApiError ? "" : t`Try again.`);
+  const wire = wireFieldErrors(placed.on, errorIds);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     update.mutate({
@@ -58,12 +65,12 @@ export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
       {usesMetabase(data.provider) ? <form className="grid gap-3" onSubmit={submit} aria-label={t`Metabase connection`}>
         <label className="grid gap-1 text-sm font-semibold text-ink">
           {t`Metabase site URL`}<input className="desk-input" type="url" placeholder="https://metabase.example.org" value={url}
-            onChange={(event) => setUrl(event.target.value)} />
+            onChange={(event) => setUrl(event.target.value)} {...wire("metabase_url").control} />{wire("metabase_url").message}
         </label>
         <label className="grid gap-1 text-sm font-semibold text-ink">
           {t`Embedding secret key `}{data.embed_secret_set ? <span className="font-normal text-muted">{t`(set; leave blank to keep)`}</span> : null}
           <input className="desk-input" type="password" autoComplete="off" value={secret}
-            onChange={(event) => setSecret(event.target.value)} />
+            onChange={(event) => setSecret(event.target.value)} {...wire("embed_secret").control} />{wire("embed_secret").message}
         </label>
         <fieldset className="grid gap-2">
           <legend className="text-sm font-semibold text-ink">{t`Dashboards to show`}</legend>
@@ -86,8 +93,7 @@ export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
             <span>{t`Show member names and emails in the analytics views. Off keeps them masked; every other view only ever names a member by number.`}</span>
           </label>
         ) : <p className="text-sm text-muted">{t`The platform views cover every space and never include member names or emails.`}</p>}
-        {update.error ? <Callout size="inline" tone="danger" lead="Not saved."
-          body={update.error instanceof StructuredApiError ? update.error.message : t`Try again.`} /> : null}
+        {placed.general ? <div role="alert"><Callout size="inline" tone="danger" lead={t`Not saved.`} body={placed.general} /></div> : null}
         <div><button className="desk-button-primary" type="submit" disabled={update.isPending}>{t`Save connection`}</button></div>
       </form> : null}
       {usesGrafana(data.provider) ? <GrafanaSettings scope={scope} /> : null}

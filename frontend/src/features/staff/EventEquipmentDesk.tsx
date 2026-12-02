@@ -6,7 +6,7 @@ import { useContext, useState, type ContextType } from "react";
 import { StatusPill } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
 import { capabilityOn } from "../../lib/features";
-import { formatLocale } from "../../lib/format";
+import { formatDateTime } from "../../lib/format";
 import { HandoverWizard } from "./handover/HandoverWizard";
 import { LoanRepairsPanel } from "./loanRepairs/LoanRepairsPanel";
 import type { HardwareRequest } from "./panels/Queues";
@@ -27,7 +27,7 @@ function warningText({ product_name: name, code, count }: EquipmentWarning) {
   return t`${name}: requests awaiting review ask for ${count}, more than is available now.`;
 }
 
-const when = (value: string | null) => value ? new Date(value).toLocaleString(formatLocale()) : t`No due time`;
+const when = (value: string | null) => value ? formatDateTime(value) : t`No due time`;
 const holder = (row: Row) => row.requester_display || row.requester_username;
 const outstanding = (row: Row) => row.items.reduce((sum, item) => sum + Math.max(0, item.issued_quantity - item.returned_quantity - item.damaged_quantity - item.missing_quantity), 0);
 const items = (row: Row, key: "accepted_quantity" | "issued_quantity") => row.items.map(item => `${item.product_name} × ${item[key]}`).join(", ");
@@ -50,7 +50,7 @@ function DeskBody({ makerspace, eventId, canScanCards, canEditWindow }: { makers
     queryFn: ({ signal }) => staffRequest<Desk>(`/admin/makerspace/${makerspace.id}/events/${eventId}/equipment-desk`, { signal }),
   });
   if (desk.isPending) return <LogoLoader label={t`Loading event equipment…`} />;
-  // A 404 means no inventory or event authority here; the desk simply is not offered.
+  // A 403 or 404 means no inventory or event authority here; the desk simply is not offered.
   if (desk.isError) return null;
   const { summary, ready, out, closed } = desk.data;
   const damaged = closed.filter(row => row.items.some(item => item.damaged_quantity + item.missing_quantity > 0));

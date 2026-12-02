@@ -101,7 +101,10 @@ def remind(order_id):
     order = EventOrder.objects.select_related("makerspace", "event", "series").get(pk=order_id)
     stamped = EventOrder.objects.filter(pk=order.pk, reminded_at__isnull=True).update(reminded_at=timezone.now())
     if stamped and not feature_enabled(order.makerspace, "billing.reminders"):
-        order_notice(order, "order_payment_reminder", revision="reminder")
+        # The sweep is a caller-less worker: the envelope is a mapped row, written under one live system
+        # admission for the order's event or series (decision 1232).
+        from .notice_admission import run_admitted
+        run_admitted(_target(order), lambda: order_notice(order, "order_payment_reminder", revision="reminder"))
     return bool(stamped)
 
 

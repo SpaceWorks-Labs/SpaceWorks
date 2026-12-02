@@ -69,9 +69,16 @@ def legacy_email_eligible(campaign, account):
 
 @shared_task
 def event_broadcast_channels(campaign_id, cursor=0):
-    # Already queued legacy tasks must use the persisted campaign cursor too.
+    # Already queued legacy tasks must use the persisted campaign cursor too. This is an events task, so it
+    # runs in the strict scope with no caller: the batch reads the encrypted body and writes envelopes under one
+    # live system admission for the campaign's event (decision 1232). A gone event or module sends nothing.
     from apps.integrations.broadcasts_worker import broadcast_batch
-    return broadcast_batch("event_broadcast", campaign_id)
+    from .models_broadcasts import EventBroadcast
+    from .notice_admission import run_admitted
+    campaign = EventBroadcast.objects.select_related("event").filter(pk=campaign_id).first()
+    if campaign is None:
+        return None
+    return run_admitted(campaign.event, lambda: broadcast_batch("event_broadcast", campaign_id))
 
 
 def personal_source_eligible(envelope):

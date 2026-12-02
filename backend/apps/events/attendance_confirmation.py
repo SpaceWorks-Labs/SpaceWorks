@@ -67,14 +67,24 @@ def send(event, *, actor, kind):
 
 
 def deliver_round(round_id, *, limit=2000):
-    """The task body: one notice per unanswered, still-registered person, at most `limit`."""
-    from .notices_r2_l21a import attendance_notice
+    """The task body: one notice per unanswered, still-registered person, at most `limit`.
+
+    The Celery worker has no caller, so the envelopes (mapped, tenant-encrypted rows) are written under
+    ``run_admitted``: one live system admission for this event (decision 1232, the 583 seam). If the event or
+    the events module is gone the round is left queued: nothing is sent and nothing is claimed as sent.
+    """
+    from .notice_admission import run_admitted
     round_ = EventAttendanceRound.objects.select_related("event__makerspace").filter(pk=round_id).first()
     if round_ is None or round_.state == EventAttendanceRound.State.SENT:
         return 0
+    return run_admitted(round_.event, lambda: _deliver_admitted(round_, limit)) or 0
+
+
+def _deliver_admitted(round_, limit):
+    from .notices_r2_l21a import attendance_notice
     name = "attendance_reminder" if round_.kind == EventAttendanceRound.Kind.REMINDER else "attendance_confirmation"
-    replies = (EventAttendanceReply.objects.filter(event=round_.event, answer="", registration__in=_targets(round_.event))
-               .select_related("event__makerspace", "registration").order_by("pk")[:limit])
+    replies = list(EventAttendanceReply.objects.filter(event=round_.event, answer="", registration__in=_targets(round_.event))
+                   .select_related("event__makerspace", "registration").order_by("pk")[:limit])
     sent = 0
     for reply in replies:
         if attendance_notice(reply, name, revision=f"r{round_.pk}") is not None:

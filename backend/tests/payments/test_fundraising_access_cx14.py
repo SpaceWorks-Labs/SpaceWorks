@@ -78,8 +78,9 @@ def test_only_space_manager_changes_the_master_and_change_is_audited():
     selected = [key for key in space.enabled_features if key != "finance.donations"
                 and key not in {"finance.recurring_donations", "finance.tax_exempt_receipts", "payments.donations"}]
     denied = client_for(actor, space, False).patch(url, {"enabled_features": selected}, format="json")
-    assert denied.status_code == 404, denied.content
-    assert denied.json()["code"] == "not_found"
+    # Decisions 593/733/1204: the fundraising role is STAFF here, so lacking manage_makerspace is the 403, not a concealed 404.
+    assert denied.status_code == 403, denied.content
+    assert denied.json()["code"] == "permission_denied"
     manager_client = client_for(manager, space, False)
     response = manager_client.patch(url, {"enabled_features": selected}, format="json")
     assert response.status_code == 200, response.content

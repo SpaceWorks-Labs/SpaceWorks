@@ -21,6 +21,7 @@ PUBLIC = [(name, method, keys) for name, method, keys in (
     ("public-shop-email-code", "POST", ("shop.guest_checkout",)),
     ("public-shop-orders", "POST", ("charges.enabled", "charges.shop")),
     ("public-shop-order-status", "GET", ()),
+    ("public-shop-order-checkout", "POST", ()),
     ("public-shop-event-offers", "GET", ("events", "shop.event_pickup")),
 )]
 CASES = [(name, method, key, native) for name, method, keys in PUBLIC
@@ -44,7 +45,12 @@ def test_public_shop_route_seeded_result_and_independent_switches(name, method, 
         get_or_create_anonymous_requester(s.space)
         monkeypatch.setattr("apps.integrations.email.send_email_verification_otp", lambda *_args: True)
         body, audit, on = {"email": "g5-buyer@example.test"}, ("request.contact_code_sent",), (204, None)
-    if name == "public-shop-order-status":
+    if name == "public-shop-order-checkout":  # SHOP-FINISH 1238: the guest's restart link, rail and provider stubbed
+        for target in ("apps.shop.checkout", "apps.shop.gates", "apps.shop.checkout_restart"):
+            monkeypatch.setattr(target + ".online_rail", lambda *_args, **_kw: True)
+        monkeypatch.setattr("apps.payments.services.create_checkout_url", lambda *_args, **_kw: "https://pay.example/g5")
+        audit = ("shop.checkout_restarted",)
+    if name in {"public-shop-order-status", "public-shop-order-checkout"}:
         from apps.shop.notices import status_token
         order, _ = place_online_order(s.space, Buyer(None, "G5 guest", "guest@example.test", s.actor), {"lines": basket})
         kwargs["token"] = status_token(order)
@@ -82,6 +88,9 @@ def test_public_shop_route_seeded_result_and_independent_switches(name, method, 
             challenge = EmailVerificationChallenge.objects.get(email=email_key(s.space, body["email"]))
             assert challenge.consumed_at is None and challenge.failed_attempts == 0
             assert challenge.code_digest and challenge.expires_at > challenge.last_sent_at
+        elif name == "public-shop-order-checkout":
+            assert data == {"checkout_url": "https://pay.example/g5"}
+            assert ShopOrder.objects.get(pk=order.pk).status == "held"  # a guest order is held until paid
         elif name == "public-shop-order-status":
             assert (data["id"], data["status"], data["lines"][0]["variant_id"]) == (order.pk, "awaiting_payment", s.variant.pk)
         else:
@@ -90,10 +99,10 @@ def test_public_shop_route_seeded_result_and_independent_switches(name, method, 
             assert [r["id"] for r in data["products"][0]["variants"]] == [s.variant.pk]
 
     probes = []
-    if name == "public-shop-order-status":
+    if name in {"public-shop-order-status", "public-shop-order-checkout"}:
         bad = reverse(name, kwargs={**kwargs, "token": "forged"})
         # Public bearer contract: the shop gate is public; an invalid bearer never reveals an order.
-        probes = [(lambda w: s.buyer_client.get(bad), lambda disabled: off if disabled else (404, "not_found"), lambda r: None)]
+        probes = [(lambda w: getattr(s.buyer_client, method.lower())(bad), lambda disabled: off if disabled else (404, "not_found"), lambda r: None)]
     elif name == "public-shop-orders":
         # No account or confirmed contact: the public contract is an identity refusal,
         # not staff tenant standing. A disabled public surface keeps its public gate.

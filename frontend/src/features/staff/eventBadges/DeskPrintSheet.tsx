@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { PX_PER_MM, printNodes, type ReceiptOutcome } from "../../../components/card-print";
 import { Modal } from "../../../components/ui";
 import { DeskBadgeFace, deskSize } from "./DeskBadgeFace";
+import { DeskBadgeFaces, hasBackFace } from "./DeskBadgeFaces";
 import { designFor, type DeskBadge, type DeskBundle } from "./deskBadgeApi";
 
 const PREVIEW_MAX_PX = 300;
@@ -36,8 +37,9 @@ export function DeskPrintSheet({ badge, bundle, onPrinted, onSkip, onEdit }: {
     if (!chosen || state === "printing" || !printNode.current) return;
     setState("printing");
     await qrReady(printNode.current, Boolean(badge.checkin_payload));
-    const face = printNode.current.firstElementChild as HTMLElement | null;
-    const result = face ? await printNodes([face], { widthMm: size.widthMm, heightMm: size.heightMm }, { title: badge.name }) : "blocked";
+    // The front, then the back of a two-sided studio badge: one page each, in order, for a duplex printer.
+    const faces = Array.from(printNode.current.children) as HTMLElement[];
+    const result = faces.length ? await printNodes(faces, { widthMm: size.widthMm, heightMm: size.heightMm }, { title: badge.name }) : "blocked";
     if (result === "blocked") { setState("blocked"); return; }
     setReceipt(await onPrinted({ stock: chosen.design.stock, role: badge.role }));
     setState("sent");
@@ -64,13 +66,14 @@ export function DeskPrintSheet({ badge, bundle, onPrinted, onSkip, onEdit }: {
       <p className="text-sm text-ink">{t`${badge.name} is checked in.`}{badge.provisional ? t` This is a provisional badge.` : ""}</p>
       {chosen ? <DeskBadgeFace badge={badge} design={chosen.design} logos={bundle.logos} pxPerMm={previewScale} />
         : <p role="alert" className="text-sm text-danger">{t`No badge design is published for this event yet.`}</p>}
+      {chosen && hasBackFace(chosen.design) ? <p className="text-sm text-muted">{t`This badge has a back: it prints front, then back.`}</p> : null}
       {state === "blocked" ? <p role="alert" className="text-sm text-danger">{t`Your browser blocked the print window. Allow pop-ups for this site, then print again.`}</p> : null}
       {state === "sent" && receipt === "queued" ? <p role="status" className="text-sm text-muted">{t`Print recorded on this device. It will be sent when the connection is back.`}</p> : null}
       {state === "sent" && receipt === "lost" ? <p role="status" className="text-sm text-warn-ink">{t`The badge printed, but the print could not be recorded.`}</p> : null}
     </div>
     {/* The true-size copy the print window takes: off screen, never visible. */}
     <div ref={printNode} aria-hidden="true" className="pointer-events-none fixed -left-[10000px] top-0">
-      {chosen ? <DeskBadgeFace badge={badge} design={chosen.design} logos={bundle.logos} pxPerMm={PX_PER_MM} /> : null}
+      {chosen ? <DeskBadgeFaces badge={badge} design={chosen.design} logos={bundle.logos} pxPerMm={PX_PER_MM} /> : null}
     </div>
   </Modal>;
 }

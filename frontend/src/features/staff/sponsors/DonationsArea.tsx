@@ -7,6 +7,7 @@ import type { RefundCaseListResponse } from "../../../generated/api";
 import { staffRequest } from "../../../lib/api";
 import { capabilityOn } from "../../../lib/features";
 import { formatMoney } from "../../../lib/money";
+import { staffChargesOn } from "../useStaffChargesOn";
 import { useRoutedSubTab } from "../useRoutedSubTab";
 import { CampaignsEditor } from "./CampaignsEditor";
 import { DonationSettingsForm } from "./DonationSettingsForm";
@@ -81,6 +82,8 @@ export function DonationsArea({ makerspace, actions, isSuperadmin = false }: {
   const canEditProfile = isSuperadmin || has("manage_makerspace");
   const taxOn = capabilityOn(makerspace, "finance.tax_exempt_receipts");
   const donationsOn = capabilityOn(makerspace, "finance.donations");
+  // #184 G10: gifts and sponsor money are recorded only while `charges.enabled` and `charges.donations` are on.
+  const moneyOn = staffChargesOn(makerspace, "donations");
   const campaigns = useQuery({ queryKey: donationStaffKeys.campaigns(makerspace.id),
     queryFn: () => donationStaffApi.campaigns(makerspace.id), enabled: donationsOn });
   const sections = [
@@ -107,11 +110,11 @@ export function DonationsArea({ makerspace, actions, isSuperadmin = false }: {
     {needsCampaigns && campaigns.error ? <ErrorBlock error={campaigns.error} resource={t`campaigns`} onRetry={isRetryable(campaigns.error) ? () => void campaigns.refetch() : undefined} /> : null}
     {needsCampaigns && campaigns.isLoading ? <LogoLoader size={48} className="min-h-16 py-3" /> : null}
     {active === "overview" && campaigns.isSuccess ? <CampaignProgress campaigns={rows} /> : null}
-    {active === "gifts" && !campaigns.error ? <GiftsList makerspaceId={makerspace.id} campaigns={rows} canRecord={canRecord} taxOn={taxOn} /> : null}
+    {active === "gifts" && !campaigns.error ? <GiftsList makerspaceId={makerspace.id} campaigns={rows} canRecord={canRecord} taxOn={taxOn} moneyOn={moneyOn} /> : null}
     {active === "campaigns" && campaigns.isSuccess ? <CampaignsEditor makerspaceId={makerspace.id} campaigns={rows} canRecord={canRecord} /> : null}
     {active === "pledges" ? <PledgesList makerspaceId={makerspace.id} canRecord={canRecord} /> : null}
     {active === "donors" ? <DonorsList makerspaceId={makerspace.id} /> : null}
-    {active === "sponsors" ? <SponsorsSection makerspaceId={makerspace.id} canRecordPayment={canRecord} /> : null}
+    {active === "sponsors" ? <SponsorsSection makerspaceId={makerspace.id} canRecordPayment={canRecord} moneyOn={moneyOn} /> : null}
     {active === "refunds" ? <FundraisingRefunds makerspaceId={makerspace.id} canDecide={canRecord} /> : null}
     {active === "profile" ? <DonationSettingsForm makerspaceId={makerspace.id} taxOn={taxOn} canEdit={canEditProfile} /> : null}
   </section>;

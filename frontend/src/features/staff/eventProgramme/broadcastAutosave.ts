@@ -35,7 +35,7 @@ export function useDraftAutosave(tenant: number, event: number, saved: Broadcast
   const dirty = digest !== last.current;
   const ready = !!saved && saved.status === "draft" && dirty && draftComplete(draft) && !state.conflict;
   const flush = () => {
-    if (!ready) return;
+    if (!ready || last.current === digest) return;
     last.current = digest;
     setState(value => ({ ...value, saving: true, failed: false }));
     save.mutate({ operation_id: crypto.randomUUID(), expected_version: version.current, draft: content(draft) });

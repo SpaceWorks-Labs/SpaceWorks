@@ -32,8 +32,9 @@ export function readBadgeFile(text: string): { file: BadgeFile } | { problem: Ba
   return { file: { kind: kind as string, version: file.version, settings: settings as Record<string, unknown> } };
 }
 
-export function downloadBadgeFile(settings: BadgeSettings) {
-  const url = URL.createObjectURL(new Blob([exportBadgeFile(settings)], { type: "application/json" }));
+/** Saves the file the server's audited export route returned (decision 930: every export is on the audit log). */
+export function downloadBadgeFile(file: BadgeFile) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }));
   Object.assign(document.createElement("a"), { href: url, download: "badge-design.json" }).click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }

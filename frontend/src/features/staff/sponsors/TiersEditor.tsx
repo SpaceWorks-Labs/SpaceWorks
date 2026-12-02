@@ -4,8 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Card, EmptyState } from "../../../components/ui";
 import { formatMoney } from "../../../lib/money";
-import { financeError } from "../../finance/financeApi";
-import { sponsorApi, sponsorKeys, type Tier } from "./staffSponsorsApi";
+import { fundraisingError, sponsorApi, sponsorKeys, type Tier } from "./staffSponsorsApi";
 
 function TierPerks({ makerspaceId, tier, perks, canRecord }: {
   makerspaceId: number; tier: Tier; perks: { id: number; description: string; due_on: string | null }[]; canRecord: boolean;
@@ -23,7 +22,7 @@ function TierPerks({ makerspaceId, tier, perks, canRecord }: {
     {canRecord ? <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); add.mutate(); }}>
       <label className="grid flex-1 gap-1 text-sm font-semibold text-ink">{t`Add a perk every ${tier.name} sponsor gets`}<input className="desk-input" required maxLength={300} value={description} onChange={event => setDescription(event.target.value)} /></label>
       <button type="submit" className="desk-button" disabled={add.isPending}>{t`Add`}</button></form> : null}
-    {add.error ? <p role="alert" className="text-sm text-danger">{financeError(add.error)}</p> : null}
+    {add.error ? <p role="alert" className="text-sm text-danger">{fundraisingError(add.error)}</p> : null}
   </div></Card>;
 }
 
@@ -41,7 +40,8 @@ export function TiersEditor({ makerspaceId, canRecord }: { makerspaceId: number;
   });
   const templates = (tier: number) => (perks.data ?? []).filter(perk => perk.tier === tier && perk.sponsor === null);
   return <div className="grid gap-4">
-    {tiers.error ? <p role="alert" className="text-sm text-danger">{financeError(tiers.error)}</p> : null}
+    {tiers.isLoading ? <p className="text-sm text-muted" role="status">{t`Loading tiers…`}</p> : null}
+    {tiers.error ? <p role="alert" className="text-sm text-danger">{fundraisingError(tiers.error)}</p> : null}
     {tiers.data && !tiers.data.length ? <EmptyState message={t`No tiers yet. Tiers are optional.`} /> : null}
     {tiers.data?.map(tier => <TierPerks key={tier.id} makerspaceId={makerspaceId} tier={tier} perks={templates(tier.id)}
       canRecord={canRecord} />)}
@@ -53,8 +53,8 @@ export function TiersEditor({ makerspaceId, canRecord }: { makerspaceId: number;
         value={form.rank} onChange={event => setForm({ ...form, rank: event.target.value })} /></label>
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`Suggested amount`}<input className="desk-input" inputMode="decimal"
         value={form.amount} onChange={event => setForm({ ...form, amount: event.target.value })} /></label>
-      <button type="submit" className="desk-button" disabled={create.isPending}>{t`Add tier`}</button>
+      <button type="submit" className="desk-button" disabled={create.isPending}>{create.isPending ? t`Adding…` : t`Add tier`}</button>
     </form> : null}
-    {create.error ? <p role="alert" className="text-sm text-danger">{financeError(create.error)}</p> : null}
+    {create.error ? <p role="alert" className="text-sm text-danger">{fundraisingError(create.error)}</p> : null}
   </div>;
 }

@@ -16,9 +16,11 @@ export function policySentence(snapshot: unknown): string | null {
     case "no_policy_area": return t`Refunds here have no automatic policy. Decide the amount yourself.`;
     case "nothing_left": return t`Nothing is left to refund on this charge.`;
     case "policy": {
-      const band = value.band === "full" || value.band === "never_started" ? "the full amount" : value.band === "partial"
-        ? `${value.partial_percent}%` : value.band === "pro_rata" ? "the unused part of the term" : "nothing";
-      const fee = Number(value.fee_applied ?? 0) > 0 ? `, minus a ${value.fee_applied} cancellation fee` : "";
+      const percent = value.partial_percent;
+      const feeAmount = value.fee_applied;
+      const band = value.band === "full" || value.band === "never_started" ? t`the full amount` : value.band === "partial"
+        ? `${percent}%` : value.band === "pro_rata" ? t`the unused part of the term` : t`nothing`;
+      const fee = feeAmount != null && Number(feeAmount) > 0 ? t`, minus a ${feeAmount} cancellation fee` : "";
       if (value.area === "membership") {
         if (value.band === "never_started") return t`The renewal paid for a term that never started: the policy refunds the full amount${fee}.`;
         return t`Membership term cancelled: the policy refunds ${band}${fee}.`;
@@ -50,7 +52,7 @@ export function PolicySnapshotLine({ snapshot }: { snapshot: unknown }) {
 export function RefundCaseRow({ row, onOpen }: { row: RefundCase; onOpen?: () => void }) {
   const money = (value: string) => formatMoney(value, row.payment.currency);
   const shown = row.approved_amount ?? (Number(row.due_amount) > 0 ? row.due_amount : null);
-  return <ListRow title={`${row.payment.member_name || "Member"} · ${row.payment.subject_label}`} onClick={onOpen}
+  return <ListRow title={`${row.payment.member_name || t`Member`} · ${row.payment.subject_label}`} onClick={onOpen}
     meta={<span className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span>{REASON_LABELS[row.reason_code]}</span>
       {row.needs_finance_approval && row.status === "open" ? <span>{t`Space Manager or finance approves`}</span> : null}

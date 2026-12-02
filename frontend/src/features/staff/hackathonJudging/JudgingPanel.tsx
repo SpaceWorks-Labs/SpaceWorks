@@ -17,6 +17,10 @@ import { PrivateProgrammeBoundary } from '../../events/hackathonGallery/PrivateP
 import { LogoLoader } from '../../../components/LogoLoader';
 import { isRetryable } from "../../../lib/api/errors";
 
+/** Round lifecycle in words; the raw state stays the server's. */
+const roundStateLabel = (state: string | undefined) => state === 'open' ? t`Open for judging` : state === 'closed' ? t`Closed`
+  : state === 'finalized' ? t`Finalized` : t`Draft`;
+
 function methodText(round: Round) {
   const min = round.min_reviews;
   if (round.mode === 'pairwise') return t`Pairwise comparison · judges pick the better of two projects · At least ${min} comparisons per project.`;
@@ -73,9 +77,9 @@ function JudgingPanelContent({ scope, timezone = 'UTC', fullManager = false, gal
           : t`Unscored assignments may move to another judge. Scored work is never touched.`}</p></div>
     </fieldset>
     <p role="status" className="text-sm text-muted">{plan}</p>
-    {!query.isLoading && !query.data?.count ? <EmptyState title={t`No judging rounds yet`} description={t`Create a rubric or a top-three round to begin.`} /> : null}
+    {!query.isLoading && !query.error && !query.data?.count ? <EmptyState title={t`No judging rounds yet`} description={t`Create a rubric or a top-three round to begin.`} /> : null}
     {query.data?.results.map(round => <article key={round.id} className="grid gap-4 rounded-xl border border-line bg-panel p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="title-section">{round.key}</h3><StatusPill label={round.state ?? t`Draft`} /></div>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h3 className="title-section">{round.key}</h3><StatusPill label={roundStateLabel(round.state)} tone={round.state === 'open' ? 'info' : round.state === 'finalized' ? 'success' : 'neutral'} /></div>
       <p className="text-sm text-muted">{methodText(round)}</p>
       {round.mode === 'pairwise' && !pairwiseEnabled ? <p role="status" className="text-sm text-muted">{t`Pairwise judging is switched off for this space. The round and its comparisons are kept; switch it back on to continue.`}</p> : null}
       {round.closes_at ? <p className="text-sm">{t`Closes ${new Intl.DateTimeFormat(formatLocale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone }).format(new Date(round.closes_at))} (${timezone})`}</p> : null}

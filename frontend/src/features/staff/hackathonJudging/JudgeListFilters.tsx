@@ -5,7 +5,7 @@ import type { AssignmentPage, AssignmentState } from './api';
 import { SearchField } from "../../../components/ui/SearchField";
 
 export type JudgeFilters = { state: AssignmentState | ''; q: string };
-const STATE_LABELS = (): Record<AssignmentState, string> => ({ assigned: t`To score`, scored: t`Scored`, skipped: t`Skipped`,
+export const STATE_LABELS = (): Record<AssignmentState, string> => ({ assigned: t`To score`, scored: t`Scored`, skipped: t`Skipped`,
   recused: t`Recused`, invalidated: t`Withdrawn` });
 
 /** D13: filter a judge's own list by state (each option shows how many match the search) and search by title. */

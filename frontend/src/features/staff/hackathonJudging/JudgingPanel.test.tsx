@@ -206,7 +206,8 @@ describe("confirm dialogs and actions", () => {
     mount();
     fireEvent.click(await screen.findByRole("button", { name: "Close scoring" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm" }));
-    expect(await screen.findByText(/Round already open/)).toBeInTheDocument();
+    // Decision 1121: a version conflict (stale_version) reads as one plain sentence everywhere and says the latest is loaded.
+    expect(await screen.findByText(/Someone changed this while you were editing/)).toBeInTheDocument();
   });
 });
 

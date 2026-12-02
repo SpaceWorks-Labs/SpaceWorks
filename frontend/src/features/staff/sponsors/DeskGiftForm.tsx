@@ -3,13 +3,11 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Field, Modal } from "../../../components/ui";
-import { financeError } from "../../finance/financeApi";
+import { fieldErrors } from "../../../lib/api/errors";
+import { SETTLEMENT_METHODS } from "../paymentsApi";
 import { donationStaffApi, type DeskGiftInput, type StaffCampaign } from "./staffDonationsApi";
+import { fundraisingError } from "./staffSponsorsApi";
 import { BoxArt } from "../../../components/BoxSpinner";
-
-// `ManualSettlement.Method`: how the money reached the space.
-const SETTLEMENT_METHODS = [["cash", "Cash"], ["upi", "UPI"], ["bank_transfer", "Bank transfer"], ["card_machine", "Card machine"],
-  ["cheque", "Cheque"], ["other", "Other"]] as const;
 const now = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
 /** A gift handed over in person: the charge and its offline receipt in one go (maker-checker still applies). */
@@ -26,18 +24,22 @@ export function DeskGiftForm({ makerspaceId, campaigns, taxOn, onClose }: {
   });
   const set = (patch: Partial<DeskGiftInput>) => setForm(current => ({ ...current, ...patch }));
   const settle = (patch: Partial<DeskGiftInput["settlement"]>) => set({ settlement: { ...form.settlement, ...patch } });
+  // UX-8.3: a 400 names its field; the message sits on that field and the form keeps every value.
+  const problems = fieldErrors(save.error);
+  const general = save.error && !["amount", "donor_name", "donor_email", "donor_pan", "donor_address", "campaign"].some(key => problems[key])
+    ? fundraisingError(save.error) : "";
   return <Modal open onClose={onClose} title={t`Record a gift received in person`}>
     <form className="grid gap-3" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t`Amount`}><input className="desk-input tabular-nums" inputMode="decimal" required
+        <Field label={t`Amount`} error={problems.amount}><input className="desk-input tabular-nums" inputMode="decimal" required
           pattern="[0-9]+(\.[0-9]{1,2})?" value={form.amount} onChange={event => set({ amount: event.target.value })} /></Field>
         <Field label={t`Goes to`}><select className="desk-input" value={form.campaign ?? ""}
           onChange={event => set({ campaign: event.target.value ? Number(event.target.value) : null })}>
           <option value="">{t`General donation`}</option>
           {campaigns.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select></Field>
-        <Field label={t`Giver's name`}><input className="desk-input" required maxLength={200} value={form.donor_name}
+        <Field label={t`Giver's name`} error={problems.donor_name}><input className="desk-input" required maxLength={200} value={form.donor_name}
           onChange={event => set({ donor_name: event.target.value })} /></Field>
-        <Field label={t`Giver's email (optional)`}><input className="desk-input" type="email" value={form.donor_email}
+        <Field label={t`Giver's email (optional)`} error={problems.donor_email}><input className="desk-input" type="email" value={form.donor_email}
           onChange={event => set({ donor_email: event.target.value })} /></Field>
         <Field label={t`Method`}><select className="desk-input" value={form.settlement.method}
           onChange={event => settle({ method: event.target.value })}>
@@ -54,12 +56,12 @@ export function DeskGiftForm({ makerspaceId, campaigns, taxOn, onClose }: {
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(form.recognize_publicly)}
         onChange={event => set({ recognize_publicly: event.target.checked })} />{t`The giver agreed to be named on the campaign page`}</label>
       {form.wants_tax_receipt ? <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t`Giver's PAN (India 80G only)`} hint={t`Stored encrypted.`}><input className="desk-input uppercase" maxLength={12}
+        <Field label={t`Giver's PAN (India 80G only)`} hint={t`Stored encrypted.`} error={problems.donor_pan}><input className="desk-input uppercase" maxLength={12}
           autoComplete="off" value={form.donor_pan} onChange={event => set({ donor_pan: event.target.value })} /></Field>
-        <Field label={t`Giver's postal address`}><input className="desk-input" maxLength={500} value={form.donor_address}
+        <Field label={t`Giver's postal address`} error={problems.donor_address}><input className="desk-input" maxLength={500} value={form.donor_address}
           onChange={event => set({ donor_address: event.target.value })} /></Field>
       </div> : null}
-      {save.error ? <p role="alert" className="text-sm text-danger">{financeError(save.error)}</p> : null}
+      {general ? <p role="alert" className="text-sm text-danger">{general}</p> : null}
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="desk-button-ghost" onClick={onClose}>{t`Cancel`}</button>
         <button type="submit" className="desk-button" disabled={save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Record gift`}</button>

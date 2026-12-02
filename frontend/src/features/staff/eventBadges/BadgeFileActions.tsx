@@ -6,7 +6,7 @@ import { useRef, useState } from "react";
 import type { CardDesign, CardDocument } from "../../../components/card-designer/cardTypes";
 import { previewBlob } from "../../../components/card-designer/designerApi";
 import { ConfirmDialog } from "../../../components/ui";
-import { useConvertBadge, useImportBadge } from "./badgeApi";
+import { useConvertBadge, useExportBadge, useImportBadge } from "./badgeApi";
 import { downloadBadgeFile, readBadgeFile, type BadgeFileProblem } from "./badgeFile";
 import type { BadgeSettings } from "./badgeNormalize";
 import { BoxArt } from "../../../components/BoxSpinner";
@@ -19,14 +19,15 @@ function problemText(problem: BadgeFileProblem) {
   return t`That file isn't a badge design. Choose a .json file exported from the badge designer.`;
 }
 
-export function BadgeFileActions({ eventId, design, settings, longNames, canEdit, flush, adopt, onNotice, onConverted }: {
+export function BadgeFileActions({ eventId, design, settings, longNames, canEdit, flush, isSaved, adopt, onNotice, onConverted }: {
   eventId: number; design: CardDesign; settings: BadgeSettings; longNames: boolean; canEdit: boolean;
-  flush: () => Promise<void>; adopt: (design: CardDesign, record?: boolean) => void; onNotice: (notice: Notice) => void;
+  flush: () => Promise<void>; isSaved: () => boolean; adopt: (design: CardDesign, record?: boolean) => void; onNotice: (notice: Notice) => void;
   onConverted: () => void;
 }) {
   const fileInput = useRef<HTMLInputElement>(null);
   const importing = useImportBadge(eventId, design.id);
   const convert = useConvertBadge(eventId, design.id);
+  const exporting = useExportBadge(design.id, flush, isSaved);
   const [confirming, setConfirming] = useState(false);
   const [printing, setPrinting] = useState(false);
 
@@ -61,10 +62,19 @@ export function BadgeFileActions({ eventId, design, settings, longNames, canEdit
     }
   }
 
+  function exportFile() {
+    onNotice(null);
+    exporting.mutate(undefined, {
+      onSuccess: downloadBadgeFile,
+      onError: (failure) => onNotice({ tone: "danger", text: failure instanceof Error ? failure.message : t`The design couldn't be exported.` }),
+    });
+  }
+
+  // Exporting is an edit-authority route on the server (and is audited), so it sits with Import.
   return <div className="flex flex-wrap items-center gap-2">
-    <button type="button" className="desk-button-ghost min-h-11" title={t`Save this design as a file, to reuse it for another event`}
-      onClick={() => downloadBadgeFile(settings)}>{t`Export design`}</button>
     {canEdit ? <>
+      <button type="button" className="desk-button-ghost min-h-11" title={t`Save this design as a file, to reuse it for another event`}
+        disabled={exporting.isPending} onClick={exportFile}>{exporting.isPending ? <><BoxArt size={16} mono />{t`Exporting…`}</> : t`Export design`}</button>
       <button type="button" className="desk-button-ghost min-h-11" disabled={importing.isPending}
         onClick={() => fileInput.current?.click()}>{importing.isPending ? <><BoxArt size={16} mono />{t`Importing…`}</> : t`Import design`}</button>
       <input ref={fileInput} type="file" accept="application/json,.json" hidden aria-label={t`Badge design file`}

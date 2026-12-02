@@ -1,4 +1,4 @@
-import { formatLocale } from "../../../lib/format";
+import { formatTime } from "../../../lib/format";
 import { sentenceCase } from '../../../lib/sentenceCase';
 import { t } from "@lingui/core/macro";
 import { useState } from 'react'
@@ -37,7 +37,7 @@ export function MentorAttentionPanel({ scope }: { scope: EventScope }) {
         <div className="mt-3"><ActionControl action={{ label: t`Save nudge preference`, pending: command.isPending,
           onClick: () => command.mutate({ path: '/mentor-attention/mute/', version: row.attention_preference.version, fields: { minutes: Number(minutes) } }) }} /></div>
         {command.error ? <p role="alert" className="mt-2 text-danger">{errorText(command.error)}</p> : null}
-        <p className="mt-2 text-sm text-muted">{row.attention_preference.muted_until ? t`Muted until ${new Date(row.attention_preference.muted_until).toLocaleTimeString(formatLocale())}` : t`Nudges are enabled.`}</p>
+        <p className="mt-2 text-sm text-muted">{row.attention_preference.muted_until ? t`Muted until ${formatTime(row.attention_preference.muted_until)}` : t`Nudges are enabled.`}</p>
       </Card>
       {row.per_round.map(round => <Card key={round.round_id}><h2 className="title-section">{t`Round ${round.round_id}`}</h2><p>{t`${round.completed} visits complete`}{round.remaining === null ? '' : t` · ${round.remaining} teams still need a visit`}</p></Card>)}
       {row.attention.map(item => <Card key={`${item.team_id}:${item.reason}`}><h2 className="title-section">{t`Team ${item.team_id} needs a follow-up`}</h2><p>{t`${item.count} away visits`}</p></Card>)}

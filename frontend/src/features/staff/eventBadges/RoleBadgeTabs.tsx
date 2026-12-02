@@ -32,14 +32,20 @@ function RoleBody({ eventId, makerspaceId, row, info, label }: { eventId: number
   const start = useStartRoleBadge(eventId);
   const [confirmRestart, setConfirmRestart] = useState(false);
   const attendee = row.role === "attendee";
-  const begin = (restart = false) => start.mutate({ role: row.role, restart }, { onSettled: () => setConfirmRestart(false) });
+  const begin = (restart = false, engine?: "badge" | "studio") =>
+    start.mutate({ role: row.role, restart, engine }, { onSettled: () => setConfirmRestart(false) });
   const failure = start.error ? <ErrorBlock error={start.error} /> : null;
   if (row.format === "none" || !row.design_id) {
     return <div className="grid justify-items-start gap-2 rounded-xl border border-dashed border-line p-4">
       <p className="text-sm text-ink">{attendee ? t`This event has no badge design yet. Start from the Classic badge and adjust it.`
         : t`${label} badges use the attendee design, with their own label.`}</p>
-      <button type="button" className="desk-button-primary min-h-11" disabled={start.isPending} onClick={() => begin()}>
-        {attendee ? t`Start the badge design` : t`Give ${label} badges their own design`}</button>
+      <div className="flex flex-wrap gap-2">
+        {/* Both sides, brand kit, templates, version history and every studio tool: the badge on the same engine as ID cards. */}
+        <button type="button" className="desk-button-primary min-h-11" disabled={start.isPending} onClick={() => begin(false, "studio")}>
+          {attendee ? t`Start in the card studio (front and back)` : t`Give ${label} badges their own card-studio design`}</button>
+        <button type="button" className="desk-button min-h-11" disabled={start.isPending} onClick={() => begin()}>
+          {attendee ? t`Start the badge design` : t`Give ${label} badges their own design`}</button>
+      </div>
       {failure}
     </div>;
   }

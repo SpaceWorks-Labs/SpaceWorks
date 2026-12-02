@@ -46,6 +46,6 @@ export function MentorRoundSetup({ scope, initial, renderFormBuilder }: { scope:
     <Field label={t`Practice run UUID (blank for production)`}><input className="desk-input" value={practice} onChange={event => setPractice(event.target.value)} /></Field>
     {error || command.error ? <p role="alert" className="text-danger">{errorText(error ?? command.error)}</p> : null}
     <button type="submit" className="desk-button-primary min-h-11" disabled={command.isPending}>{t`Save round`}</button>
-  </form>{initial ? <div className="mt-4 flex flex-wrap gap-2">{(initial.state === 'draft' ? ['open', 'skip'] : initial.state === 'live' ? ['close'] : []).map(action => <ActionControl key={action} action={{ label: `${action[0].toUpperCase()}${action.slice(1)} round`, pending: command.isPending,
+  </form>{initial ? <div className="mt-4 flex flex-wrap gap-2">{(initial.state === 'draft' ? ['open', 'skip'] : initial.state === 'live' ? ['close'] : []).map(action => <ActionControl key={action} action={{ label: action === 'open' ? t`Open round` : action === 'skip' ? t`Skip round` : t`Close round`, pending: command.isPending,
     onClick: () => command.mutate({ path: `/mentor-rounds/${initial.id}/${action}/`, version: initial.version }) }} />)}</div> : null}</Card>
 }

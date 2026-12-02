@@ -31,6 +31,7 @@ export function useBroadcastTallies(tenant: number, event: number, campaign: num
 export function broadcastStatusLabel(status: string): string {
   switch (status) {
     case "draft": return t`Draft`;
+    case "scheduled": return t`Scheduled`;
     case "queued": return t`Queued`;
     case "sending": return t`Sending`;
     case "sent": return t`Sent`;

@@ -4,8 +4,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { DetailLayout } from '../../../components/layouts'
 import { Card, ErrorText, StatusBadge } from '../../../components/ui'
 import { CommandSession, readStaff } from '../../events/hackathonAdmission/transport'
+import { commandErrorText } from '../../events/programmeCommandErrors'
 import type { ReviewAssignment } from './types'
 import { isRetryable } from "../../../lib/api/errors";
+
+// A review assignment's state in words (never the raw code).
+const reviewStateLabel = (state: string) => ({ assigned: t`To review`, in_progress: t`In progress`, submitted: t`Submitted`,
+  recused: t`Recused`, cancelled: t`Cancelled`, expired: t`Expired` } as Record<string, string>)[state] ?? state.replace(/_/g, ' ')
 
 export function ReviewWorkbench({ eventId, reviewId }: { eventId: number; reviewId: number }) {
   const base = '/api/v1/admin/events/' + eventId + '/application-reviews/' + reviewId + '/'
@@ -24,14 +29,15 @@ export function ReviewWorkbench({ eventId, reviewId }: { eventId: number; review
   const current = review.data, editable = current?.allowed_actions.includes('submit')
   return <DetailLayout title={t`Review an application`} state={review.isLoading ? { status: 'loading' } : review.error
     ? { status: 'error', error: review.error.message, onRetry: isRetryable(review.error) ? () => { void review.refetch() } : undefined } : { status: 'ready' }}
-    status={current ? <StatusBadge status={current.state} label={current.state} /> : undefined}
+    status={current ? <StatusBadge status={current.state} label={reviewStateLabel(current.state)} /> : undefined}
     main={<div className="grid gap-5">
       {current?.state === 'recused' ? <p role="status" className="text-sm text-ink">{t`Your recusal is recorded. This application has been removed from your review.`}</p> : null}
-      {save.error ? <ErrorText message={save.error.message} /> : null}
+      {save.error ? <ErrorText message={commandErrorText(save.error)} /> : null}
       {current?.applications.map(application => <Card key={application.id}><h2 className="title-section">{application.alias}</h2>
         {application.blind_notice ? <p className="mt-2 text-sm text-muted">{application.blind_notice}</p> : null}
         <dl className="mt-4 grid gap-3">{application.answers.map(answer => <div key={answer.id}><dt className="text-sm font-semibold text-ink">{answer.label}</dt>
-          <dd className="whitespace-pre-wrap break-words text-sm text-ink">{typeof answer.value === 'string' ? answer.value : JSON.stringify(answer.value)}</dd></div>)}</dl>
+          <dd className="whitespace-pre-wrap break-words text-sm text-ink">{typeof answer.value === 'string' ? answer.value : Array.isArray(answer.value) ? answer.value.map(String).join(', ')
+            : typeof answer.value === 'boolean' ? (answer.value ? t`Yes` : t`No`) : answer.value == null ? '—' : JSON.stringify(answer.value)}</dd></div>)}</dl>
       </Card>)}
       {editable ? <form className="grid gap-4" onSubmit={event => { event.preventDefault(); save.mutate(false) }}>
         {current?.rubric.criteria.map(criterion => <fieldset disabled={save.isPending} className="grid gap-2 rounded-xl border border-line p-4" key={criterion.key}>

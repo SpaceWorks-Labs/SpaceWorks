@@ -25,7 +25,7 @@ function SponsorConsoleContent({ scope, sponsorId, sponsorName, renderProjectFil
   const [downloadError, setDownloadError] = useState<unknown>(null); const [pending, setPending] = useState(false);
   const denied = useClearOnAccessLoss(judgingKey(scope), [query.error, mutate.error, downloadError]);
   if (denied) return <ErrorBlock error={query.error || mutate.error || downloadError} />;
-  return <DetailLayout title={`${sponsorName} projects`} state={{ status: query.isLoading ? 'loading' : query.isError ? 'error' : 'ready',
+  return <DetailLayout title={t`${sponsorName} projects`} state={{ status: query.isLoading ? 'loading' : query.isError ? 'error' : 'ready',
     error: query.error?.message, onRetry: isRetryable(query.error) ? () => void query.refetch() : undefined }} main={<div className="grid gap-5">
       <p className="text-sm text-muted">{t`Only projects in your assigned sponsor tracks appear here. Résumés appear only with the participant’s current recruiting consent.`}</p>
       <Field label={t`Sponsor prize for a winner proposal`}><select className="desk-input min-h-11" value={prizeId} onChange={e => setPrizeId(e.target.value)}>

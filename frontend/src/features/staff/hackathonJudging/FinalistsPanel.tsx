@@ -40,7 +40,7 @@ export function FinalistsPanel({ scope, rounds }: { scope: Scope; rounds: Round[
       {plan ? <div className="grid gap-2" role="status"><p className="text-sm">{t`${plan.finalists.length} projects advance.`}{plan.tied_at_cutoff ? t` Projects tied at the cutoff are all included.` : ''}</p>
         <ol className="grid gap-1 text-sm">{plan.finalists.map(row => <li key={row.snapshot_id}>{row.source_rank ? `#${row.source_rank} · ` : ''}{row.title}</li>)}</ol></div> : null}
     </fieldset>}
-    {!list.isLoading && !list.data?.count ? <EmptyState title={t`No finalists yet`} description={t`Advanced finalists appear here, ready to publish.`} /> : null}
+    {!list.isLoading && !list.error && !list.data?.count ? <EmptyState title={t`No finalists yet`} description={t`Advanced finalists appear here, ready to publish.`} /> : null}
     {list.data?.results.map(row => <article key={row.id} className="grid gap-2 rounded-xl border border-line bg-panel p-4">
       <div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{t`${row.finalists.length} finalists`}</p>
         <StatusPill label={row.published_at ? t`Published` : row.current ? t`Current` : t`Replaced`} /></div>

@@ -8,8 +8,8 @@ const judgingWarningLabel = (code: string) => ({ low_judge_n: t`Few judges`, zer
 
 /** Pairwise rounds show valid comparisons, the CrowdBT mean as the score and its uncertainty. */
 export function CoverageTable({ rows, pairwise = false }: { rows: ResultRow[]; pairwise?: boolean }) {
-  const headers = pairwise ? ['Project snapshot', 'Comparisons', 'Score (mean)', 'Uncertainty', 'Rank', 'Coverage']
-    : ['Project snapshot', 'Views', 'Score', 'Rank', 'Coverage'];
+  const headers = pairwise ? [t`Project snapshot`, t`Comparisons`, t`Score (mean)`, t`Uncertainty`, t`Rank`, t`Coverage`]
+    : [t`Project snapshot`, t`Views`, t`Score`, t`Rank`, t`Coverage`];
   return <div className="overflow-x-auto rounded-xl border border-line"><table className="w-full text-left text-sm">
     <caption className="p-3 text-left font-semibold">{pairwise ? t`Valid comparisons and live standings (organisers only)` : t`Submitted nonconflicted views and results`}</caption>
     <thead><tr className="border-b border-line">{headers.map(label => <th key={label} scope="col" className="p-3">{label}</th>)}</tr></thead>

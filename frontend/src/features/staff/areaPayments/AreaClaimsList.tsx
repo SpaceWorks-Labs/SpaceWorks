@@ -1,8 +1,9 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { EmptyState, ErrorBlock } from "../../../components/ui";
+import { PagePager } from "../../../components/ui/PagePager";
 import { NoteDialog } from "../../finance/NoteDialog";
 import { MAKER_CHECKER_NOTICE } from "../PaymentReconcileActions";
 import { formatMoney, invalidatePaymentViews, settlementMethodLabel } from "../paymentsApi";
@@ -18,8 +19,9 @@ import { isRetryable } from "../../../lib/api/errors";
 export function AreaClaimsList({ makerspaceId, area }: { makerspaceId: number; area?: string }) {
   const client = useQueryClient();
   const [message, setMessage] = useState("");
+  const [page, setPage] = useState(1);
   const [rejecting, setRejecting] = useState<AreaClaim | null>(null);
-  const claims = useQuery({ queryKey: areaKeys.claims(makerspaceId, area), queryFn: () => areaPaymentsApi.claims(makerspaceId, area) });
+  const claims = useQuery({ queryKey: [...areaKeys.claims(makerspaceId, area), page], queryFn: () => areaPaymentsApi.claims(makerspaceId, area, page), placeholderData: keepPreviousData });
   const decide = useMutation({
     mutationFn: ({ claim, note }: { claim: AreaClaim; note?: string }) => note === undefined
       ? areaPaymentsApi.confirmClaim(makerspaceId, claim.id) : areaPaymentsApi.rejectClaim(makerspaceId, claim.id, note),
@@ -40,7 +42,7 @@ export function AreaClaimsList({ makerspaceId, area }: { makerspaceId: number; a
       <p className="text-sm text-muted">{t`Check the money reached your account before confirming. Confirming records the receipt. While a claim is open, online payment is paused for that member.`}</p>
     </div>
     {message ? <p role="status" className="text-sm text-ink">{message}</p> : null}
-    {decide.error ? <p role="alert" className="text-sm text-danger">{areaErrorText(decide.error)}</p> : null}
+    {decide.error && !rejecting ? <p role="alert" className="text-sm text-danger">{areaErrorText(decide.error)}</p> : null}
     {!rows.length ? <EmptyState message={t`No one is waiting. Claims show up here when a payer tells you they paid.`} /> : null}
     <ul className="grid gap-2">{rows.map(claim => <li key={claim.id} className="grid gap-2 rounded-xl border border-line bg-panel p-3">
       <p className="font-semibold text-ink [overflow-wrap:anywhere]">{claim.subject_label || t`Charge ${claim.payment_id}`}
@@ -52,7 +54,9 @@ export function AreaClaimsList({ makerspaceId, area }: { makerspaceId: number; a
         <button type="button" className="desk-button-ghost" disabled={decide.isPending} onClick={() => setRejecting(claim)}>{t`Not received`}</button>
       </div>
     </li>)}</ul>
+    <PagePager page={page} setPage={setPage} count={claims.data?.count} next={claims.data?.next} disabled={claims.isFetching} />
     {rejecting ? <NoteDialog title={t`Not received`} label={t`Tell the payer why (optional)`} confirmLabel={t`Mark not received`}
-      onClose={() => setRejecting(null)} onConfirm={note => { decide.mutate({ claim: rejecting, note }); setRejecting(null); }} /> : null}
+      pending={decide.isPending} error={decide.error ? areaErrorText(decide.error) : undefined}
+      onClose={() => { setRejecting(null); decide.reset(); }} onConfirm={note => decide.mutate({ claim: rejecting, note }, { onSuccess: () => setRejecting(null) })} /> : null}
   </section>;
 }

@@ -1,10 +1,12 @@
 // Server state for the event badge designer (TanStack Query). Routes are E-B1's
 // (backend apps/card_designs/views_badges.py); saving is the ordinary compare-and-swap design PUT.
+import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import type { CardDesign, CardDocument } from "../../../components/card-designer/cardTypes";
 import { designKey } from "../../../components/card-designer/designerApi";
 import { staffRequest } from "../../../lib/api";
+import type { BadgeFile } from "./badgeFile";
 import type { BadgeRole } from "./badgeLabels";
 import type { BadgeSettings } from "./badgeNormalize";
 
@@ -52,9 +54,10 @@ function useRefresh(eventId: number) {
 export function useStartRoleBadge(eventId: number) {
   const refresh = useRefresh(eventId);
   return useMutation({
-    mutationFn: ({ role, restart = false }: { role: BadgeRole; restart?: boolean }) =>
+    // `engine: "studio"` starts the badge in the card studio (every tool, front and back); without it the structured badge designer.
+    mutationFn: ({ role, restart = false, engine }: { role: BadgeRole; restart?: boolean; engine?: "badge" | "studio" }) =>
       staffRequest<{ design: CardDesign; created: boolean }>(`/admin/events/${eventId}/badge-designs/${role}`,
-        { method: "POST", body: JSON.stringify({ restart }) }),
+        { method: "POST", body: JSON.stringify(engine ? { restart, engine } : { restart }) }),
     onSuccess: (result) => refresh(result.design),
   });
 }
@@ -65,6 +68,21 @@ export function useImportBadge(eventId: number, designId: number) {
     mutationFn: (file: unknown) => staffRequest<BadgeImportResult>(`/admin/card-designs/${designId}/badge-import`,
       { method: "POST", body: JSON.stringify({ file }) }),
     onSuccess: (result) => refresh(result.design),
+  });
+}
+
+/**
+ * Export through the server route, which writes the `card_design.exported` audit entry (decision 930).
+ * `flush` first saves any unsaved edit, so the file is what is on screen; `isSaved` refuses to export an older
+ * server copy when that save did not land (offline, a conflict, a refusal).
+ */
+export function useExportBadge(designId: number, flush: () => Promise<void>, isSaved: () => boolean) {
+  return useMutation({
+    mutationFn: async () => {
+      await flush();
+      if (!isSaved()) throw new Error(t`Your latest changes aren't saved yet, so they can't be exported. Save them, then export again.`);
+      return staffRequest<BadgeFile>(`/admin/card-designs/${designId}/badge-export`);
+    },
   });
 }
 

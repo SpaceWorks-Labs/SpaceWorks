@@ -1,4 +1,4 @@
-import { formatLocale } from "../../../lib/format";
+import { formatDate, formatLocale } from "../../../lib/format";
 import { plural, t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { Card } from "../../../components/ui";
@@ -69,7 +69,7 @@ export function EventAnalyticsExtras({ makerspaceId, eventId }: { makerspaceId: 
     </dl>
     {data.series.length > 1 ? <div className="overflow-x-auto"><table className="w-full text-left text-sm"><caption className="mb-2 text-left font-semibold">{t`Turnout across the series`}</caption>
       <thead><tr><th scope="col" className="p-2">{t`Date`}</th><th scope="col" className="p-2">{t`Going`}</th><th scope="col" className="p-2">{t`Came`}</th></tr></thead>
-      <tbody>{data.series.map(row => <tr key={row.event_id}><th scope="row" className="p-2 font-normal">{new Date(row.starts_at).toLocaleDateString(formatLocale())}</th><td className="p-2 tabular-nums">{row.registered}</td><td className="p-2 tabular-nums">{row.attended}</td></tr>)}</tbody></table></div> : null}
+      <tbody>{data.series.map(row => <tr key={row.event_id}><th scope="row" className="p-2 font-normal">{formatDate(row.starts_at)}</th><td className="p-2 tabular-nums">{row.registered}</td><td className="p-2 tabular-nums">{row.attended}</td></tr>)}</tbody></table></div> : null}
     {data.submission_stages?.length ? <StageFunnel rows={data.submission_stages} /> : null}
     {data.short_link_visits ? <p className="text-sm">{plural(visits, { one: "Short link: # visit in the last 30 days. Only a daily count is kept, never who visited.", other: "Short link: # visits in the last 30 days. Only a daily count is kept, never who visited." })}</p> : null}
   </section></Card>;

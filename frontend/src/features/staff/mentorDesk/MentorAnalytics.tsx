@@ -5,10 +5,12 @@ import { Card } from '../../../components/ui'
 import type { EventScope } from '../../events/contributions/types'
 import { basePath, errorText, programmeKey, requestFor } from '../../events/contributions/api'
 import { isRetryable } from "../../../lib/api/errors";
+import { formatNumber } from "../../../lib/format";
 
 interface Distribution { n: number; average_seconds: number | null; median_seconds: number | null; p90_seconds: number | null }
 interface Analytics { completed_checkins: number; open_help: number; first_response: Distribution; help_duration: Distribution; visit_duration: Distribution; expired_leases: number; scope: 'own' | 'event' }
-const minutes = (value: number | null) => value === null ? 'No data yet' : `${(value / 60).toFixed(1)} min`
+const minutes = (value: number | null) => value === null ? t`No data yet`
+  : t`${formatNumber(value / 60, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} min`
 
 export function MentorAnalytics({ scope }: { scope: EventScope }) {
   const query = useQuery({ queryKey: [...programmeKey(scope, 'admin'), 'mentor-analytics'], retry: false,

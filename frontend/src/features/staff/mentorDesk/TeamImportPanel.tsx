@@ -1,4 +1,4 @@
-import { formatLocale } from "../../../lib/format";
+import { formatTime } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useRef, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
@@ -41,7 +41,7 @@ export function TeamImportPanel({ scope, canExport = false }: { scope: EventScop
     <p className="mb-4 text-sm text-muted">{t`Practice data cannot send notifications, enter production analytics, publish results, or issue certificates.`}</p>
     {(preview.error || commit.error || download.error) ? <p role="alert" className="mb-4 text-danger">{errorText(preview.error ?? commit.error ?? download.error)}</p> : null}
     {preview.data ? <div role="status" className="mb-4"><StatusPill label={preview.data.practice_run_id ? t`Practice` : t`Production`} tone="info" />
-      <p>{t`${preview.data.mapping_count} validated mappings · Preview expires ${new Date(preview.data.expires_at).toLocaleTimeString(formatLocale())}`}</p></div> : null}
+      <p>{t`${preview.data.mapping_count} validated mappings · Preview expires ${formatTime(preview.data.expires_at)}`}</p></div> : null}
     <div className="flex flex-wrap gap-3"><ActionControl action={{ label: t`Validate and preview`, pending: preview.isPending, disabled: !file,
       disabledReason: !file ? t`Select a mapping file first.` : undefined, onClick: () => preview.mutate() }} />
       {preview.data ? <ActionControl primary action={{ label: t`Commit import`, pending: commit.isPending,

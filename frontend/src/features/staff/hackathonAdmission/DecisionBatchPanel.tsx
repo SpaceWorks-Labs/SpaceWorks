@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Card, ErrorText, StatusBadge } from '../../../components/ui'
+import { commandErrorText } from '../../events/programmeCommandErrors'
 import { CommandSession, readStaff } from '../../events/hackathonAdmission/transport'
 import type { DecisionBatch, DecisionSelection } from './types'
 
@@ -24,7 +25,7 @@ export function DecisionBatchPanel({ eventId, selections, onReleased, resumeBatc
     <h2 className="title-section">{t`Review and release decisions`}</h2>
     <p className="text-sm text-muted">{t`Staging is private. Participants see a decision only after you release the batch. Offers reserve people, including every member of a sealed team.`}</p>
     <p className="text-sm text-ink">{t`${selections.length} selected application subjects.`}</p>
-    {action.error ? <ErrorText message={action.error.message} /> : null}
+    {action.error ? <ErrorText message={commandErrorText(action.error)} /> : null}
     {preview ? <p role="status" className="break-words text-sm text-muted">{t`The current capacity preview is ready. ${((preview.selection as { skipped?: unknown[] } | undefined)?.skipped?.length ?? 0)} selected groups do not fit the available offer places.`}</p> : null}
     {resumeBatchId && (!batch || batch.id !== resumeBatchId) ? <button className="desk-button" type="button" disabled={action.isPending} onClick={() => action.mutate('resume')}>{t`Resume private batch #${resumeBatchId}`}</button> : null}
     {!batch || batch.state !== 'draft' ? <div className="flex flex-wrap gap-2">

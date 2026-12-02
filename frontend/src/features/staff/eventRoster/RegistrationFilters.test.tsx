@@ -8,3 +8,12 @@ it("stacks the filter controls in one shrinkable column on a phone so selects ne
   expect(group).toHaveClass("grid-cols-1", "sm:grid-cols-3");
   for (const select of screen.getAllByRole("combobox")) expect(select).toHaveClass("w-full", "min-w-0", "max-w-full");
 });
+
+it("offers each status as a counted queue, with cancelled and rejected together (DEEP-UX-2)", () => {
+  const onChange = vi.fn();
+  render(<RegistrationFiltersBar value={{}} onChange={onChange} tickets={[]}
+    counts={{ pending_approval: 2, waitlisted: 1, registered: 5, attended: 3, cancelled: 1, rejected: 1 }} />);
+  expect(screen.getByRole("radio", { name: "All (13)" })).toHaveAttribute("aria-checked", "true");
+  screen.getByRole("radio", { name: "Cancelled or rejected (2)" }).click();
+  expect(onChange).toHaveBeenCalledWith({ status: "cancelled,rejected" });
+});

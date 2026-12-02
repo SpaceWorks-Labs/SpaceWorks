@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import { expectNoA11yViolations } from '../../../test/axe'
@@ -107,6 +107,9 @@ it('keeps invitation decline on the owner member surface', async () => {
   request.mockResolvedValue({ ...aggregate, state: 'declined' })
   mount(<RoleOwnerActions scope={scope} row={{ ...aggregate, state: 'proposed', allowed_actions: ['decline'], role: 'volunteer', posting_id: 12, save_intent: null }} completionReady onSaved={vi.fn()} />)
   fireEvent.click(screen.getByRole('button', { name: 'Decline role invitation' }))
+  // Decision 1121: declining confirms first; nothing is sent before that.
+  expect(request).not.toHaveBeenCalled()
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Decline this role?' })).getByRole('button', { name: 'Decline role invitation' }))
   await waitFor(() => expect(request).toHaveBeenCalledTimes(1))
   expect(request.mock.calls[0][0]).toBe('/member/makerspaces/9/events/42/role-applications/81/decline/')
   expect(JSON.parse(request.mock.calls[0][1].body)).not.toHaveProperty('member_id')

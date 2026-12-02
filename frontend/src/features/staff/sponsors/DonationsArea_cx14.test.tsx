@@ -76,7 +76,7 @@ describe("standalone Fundraising money journeys", () => {
       if (path.includes("events")) return { count: 0, results: [] };
       return [];
     });
-    expect(getStaffAccess(["manage_donations"], false, false).allowedTabs).toEqual(["donations"]);
+    expect(getStaffAccess(["manage_donations"], false, false).allowedTabs).toEqual(["donations", "decisions", "channels"]);  // the requests hub opens for manage_donations (HUB_ACTIONS); M5 keeps channels
     area(["finance.donations", "finance.sponsors"]);
     fireEvent.click(screen.getByRole("tab", { name: "Sponsors" }));
     fireEvent.click(await screen.findByRole("button", { name: /Roof sponsor/ }));

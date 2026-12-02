@@ -3,12 +3,14 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { StatusPill } from "../../../components/ui";
-import { financeError } from "../../finance/financeApi";
+import { formatDate } from "../../../lib/format";
+import { SETTLEMENT_METHODS } from "../paymentsApi";
 import { GIFT_STATUS, donationStaffApi, type StaffDonation } from "./staffDonationsApi";
+import { fundraisingError } from "./staffSponsorsApi";
 
 type Mode = "cancel" | "return" | "received" | null;
-const METHODS = [["cash", t`Cash`], ["upi", "UPI"], ["bank_transfer", t`Bank transfer`], ["card_machine", t`Card machine`],
-  ["cheque", t`Cheque`], ["other", t`Other`]] as const;
+// The receipt's received time defaults to now, in the browser's local wall clock for the datetime-local input.
+const localNow = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 
 /** One gift's status and what its owner may do: receipts, settling, a paid claim, cancel or return. */
 export function GiftActions({ makerspaceId, gift, canRecord, taxOn }: {
@@ -19,11 +21,13 @@ export function GiftActions({ makerspaceId, gift, canRecord, taxOn }: {
   const [reason, setReason] = useState("");
   const [method, setMethod] = useState("cash");
   const [reference, setReference] = useState("");
+  const [receivedAt, setReceivedAt] = useState(localNow);
+  const receivedValid = !Number.isNaN(new Date(receivedAt).getTime());
   const refresh = () => void client.invalidateQueries({ queryKey: ["staff-donations", makerspaceId] });
   const cancel = useMutation({ mutationFn: (reason: string) => donationStaffApi.cancel(makerspaceId, gift.id, reason), onSuccess: refresh });
   const back = useMutation({ mutationFn: (reason: string) => donationStaffApi.openReturn(makerspaceId, gift.id, reason), onSuccess: refresh });
   const received = useMutation({ mutationFn: () => donationStaffApi.markReceived(makerspaceId, gift.payment_id!, {
-    method, reference, received_at: new Date().toISOString() }), onSuccess: refresh });
+    method, reference, received_at: new Date(receivedAt).toISOString() }), onSuccess: refresh });
   const claim = useMutation({ mutationFn: (confirm: boolean) => donationStaffApi.decideClaim(makerspaceId, gift.id, confirm),
     onSuccess: refresh });
   const reissue = useMutation({ mutationFn: () => donationStaffApi.reissue(makerspaceId, gift.id), onSuccess: refresh });
@@ -33,7 +37,7 @@ export function GiftActions({ makerspaceId, gift, canRecord, taxOn }: {
   const pending = gift.status === "pending";
   return <div className="grid justify-items-end gap-2">
     <StatusPill label={GIFT_STATUS[gift.status].label} tone={GIFT_STATUS[gift.status].tone} />
-    {gift.open_claim ? <p className="text-xs text-muted">{t`Giver says they paid: reference ${gift.open_claim.reference} on ${gift.open_claim.paid_on}`}</p> : null}
+    {gift.open_claim ? <p className="text-xs text-muted">{t`Giver says they paid: reference ${gift.open_claim.reference} on ${formatDate(`${gift.open_claim.paid_on}T00:00:00`)}`}</p> : null}
     <div className="flex flex-wrap justify-end gap-2">
       {taxOn && gift.tax_receipt_number ? <button type="button" className="desk-button-ghost" disabled={pdf.isPending}
         onClick={() => pdf.mutate()}>{t`Tax receipt`}</button> : null}
@@ -53,10 +57,13 @@ export function GiftActions({ makerspaceId, gift, canRecord, taxOn }: {
     {mode === "received" ? <form className="flex flex-wrap items-end justify-end gap-2" aria-label={t`Mark this gift received`}
       onSubmit={event => { event.preventDefault(); received.mutate(undefined, { onSuccess: () => setMode(null) }); }}>
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`How it was paid`}<select className="desk-input" value={method}
-        onChange={event => setMethod(event.target.value)}>{METHODS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+        onChange={event => setMethod(event.target.value)}>{SETTLEMENT_METHODS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`Reference (optional)`}<input className="desk-input" maxLength={64}
         value={reference} onChange={event => setReference(event.target.value)} /></label>
-      <button type="submit" className="desk-button" disabled={received.isPending}>{t`Record as received`}</button>
+      <label className="grid gap-1 text-sm font-semibold text-ink">{t`Received`}<input className="desk-input" type="datetime-local" required
+        value={receivedAt} onChange={event => setReceivedAt(event.target.value)} /></label>
+      <button type="submit" className="desk-button" disabled={received.isPending || !receivedValid}>
+        {received.isPending ? t`Saving…` : t`Record as received`}</button>
     </form> : null}
     {mode === "cancel" || mode === "return" ? <form className="flex flex-wrap items-end justify-end gap-2"
       aria-label={mode === "cancel" ? t`Cancel this gift` : t`Return this gift`}
@@ -69,6 +76,6 @@ export function GiftActions({ makerspaceId, gift, canRecord, taxOn }: {
     </form> : null}
     {back.isSuccess ? <p role="status" className="text-xs text-muted">{t`Refund case opened. Decide it under Refunds.`}</p> : null}
     {reissue.isSuccess ? <p role="status" className="text-xs text-muted">{t`Receipt sent again.`}</p> : null}
-    {error ? <p role="alert" className="text-xs text-danger">{financeError(error)}</p> : null}
+    {error ? <p role="alert" className="text-xs text-danger">{fundraisingError(error)}</p> : null}
   </div>;
 }

@@ -1,10 +1,11 @@
-import { formatLocale } from "../../../lib/format";
+import { formatDate, localDateIn } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { financeError } from "../../finance/financeApi";
-import { sponsorApi, sponsorKeys, type Perk } from "./staffSponsorsApi";
+import { fundraisingError, sponsorApi, sponsorKeys, type Perk } from "./staffSponsorsApi";
+
+const day = (value: string) => formatDate(value.length === 10 ? `${value}T00:00:00` : value);
 
 function PerkRow({ makerspaceId, perk, canRecord }: { makerspaceId: number; perk: Perk; canRecord: boolean }) {
   const client = useQueryClient();
@@ -12,7 +13,7 @@ function PerkRow({ makerspaceId, perk, canRecord }: { makerspaceId: number; perk
     mutationFn: (fulfilled: boolean) => sponsorApi.fulfil(makerspaceId, perk.id, fulfilled),
     onSuccess: () => void client.invalidateQueries({ queryKey: ["staff-sponsor-perks", makerspaceId] }),
   });
-  const overdue = !perk.fulfilled_at && perk.due_on && new Date(perk.due_on) < new Date();
+  const overdue = !perk.fulfilled_at && perk.due_on && perk.due_on < localDateIn();
   return <li className="flex min-h-11 flex-wrap items-center gap-3 border-b border-line py-2 text-sm last:border-0">
     <label className="flex min-h-11 flex-1 items-center gap-2">
       <input type="checkbox" checked={Boolean(perk.fulfilled_at)} disabled={!canRecord || tick.isPending}
@@ -20,9 +21,9 @@ function PerkRow({ makerspaceId, perk, canRecord }: { makerspaceId: number; perk
       <span className={perk.fulfilled_at ? "text-muted line-through" : "text-ink"}>{perk.description}</span>
     </label>
     <span className={`text-xs ${overdue ? "text-danger" : "text-muted"}`}>
-      {perk.fulfilled_at ? t`Done ${new Date(perk.fulfilled_at).toLocaleDateString(formatLocale())}${perk.fulfilled_by_name ? ` by ${perk.fulfilled_by_name}` : ""}`
-        : perk.due_on ? (overdue ? t`Overdue since ${new Date(perk.due_on).toLocaleDateString(formatLocale())}` : t`Due ${new Date(perk.due_on).toLocaleDateString(formatLocale())}`) : t`No due date`}</span>
-    {tick.error ? <span role="alert" className="text-xs text-danger">{financeError(tick.error)}</span> : null}
+      {perk.fulfilled_at ? (perk.fulfilled_by_name ? t`Done ${day(perk.fulfilled_at)} by ${perk.fulfilled_by_name}` : t`Done ${day(perk.fulfilled_at)}`)
+        : perk.due_on ? (overdue ? t`Overdue since ${day(perk.due_on)}` : t`Due ${day(perk.due_on)}`) : t`No due date`}</span>
+    {tick.error ? <span role="alert" className="text-xs text-danger">{fundraisingError(tick.error)}</span> : null}
   </li>;
 }
 
@@ -38,15 +39,17 @@ export function SponsorPerks({ makerspaceId, sponsorId, canRecord }: { makerspac
   });
   return <section className="grid gap-3" aria-label={t`Perks`}>
     <h3 className="title-section">{t`Perks`}</h3>
+    {perks.isLoading ? <p className="text-sm text-muted" role="status">{t`Loading perks…`}</p> : null}
+    {perks.error ? <p role="alert" className="text-sm text-danger">{fundraisingError(perks.error)}</p> : null}
     {perks.data?.length ? <ul>{perks.data.map(perk => <PerkRow key={perk.id} makerspaceId={makerspaceId} perk={perk}
-      canRecord={canRecord} />)}</ul> : <p className="text-sm text-muted">{t`No perks yet.`}</p>}
+      canRecord={canRecord} />)}</ul> : perks.data ? <p className="text-sm text-muted">{t`No perks yet.`}</p> : null}
     {canRecord ? <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); add.mutate(); }}>
       <label className="grid flex-1 gap-1 text-sm font-semibold text-ink">{t`New perk`}<input className="desk-input" required maxLength={300}
         value={description} onChange={event => setDescription(event.target.value)} /></label>
       <label className="grid gap-1 text-sm font-semibold text-ink">{t`Due`}<input className="desk-input" type="date" value={due}
         onChange={event => setDue(event.target.value)} /></label>
-      <button type="submit" className="desk-button" disabled={add.isPending}>{t`Add`}</button>
+      <button type="submit" className="desk-button" disabled={add.isPending}>{add.isPending ? t`Adding…` : t`Add`}</button>
     </form> : null}
-    {add.error ? <p role="alert" className="text-sm text-danger">{financeError(add.error)}</p> : null}
+    {add.error ? <p role="alert" className="text-sm text-danger">{fundraisingError(add.error)}</p> : null}
   </section>;
 }

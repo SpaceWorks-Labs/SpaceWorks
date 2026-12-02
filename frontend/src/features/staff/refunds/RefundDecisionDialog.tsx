@@ -56,7 +56,7 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
   });
   const submit = () => {
     const found = mode === "decline"
-      ? (note.trim() ? null : "Tell the member why. They will see this note.")
+      ? (note.trim() ? null : t`Tell the member why. They will see this note.`)
       : validateRefundAmount(amount, balance) ?? (offline ? receipt.dateProblem() : null);
     setProblem(found);
     if (!found) mutation.mutate();
@@ -67,13 +67,13 @@ export function RefundDecisionDialog({ makerspaceId, refundCase, onClose, cancel
   const error = problem ?? (mutation.error ? caseErrorMessage(mutation.error) : null);
 
   return <FlowLayout presentation="dialog" open onCancel={() => { if (!mutation.isPending) onClose(); }}
-    state={{ status: "ready" }} title={t`Refund for ${refundCase.payment.member_name || "a member"}`}
+    state={{ status: "ready" }} title={refundCase.payment.member_name ? t`Refund for ${refundCase.payment.member_name}` : t`Refund for a member`}
     steps={[{ key: "decide", label: t`Decision`, state: "current" }]} current="decide"
     footer={{ next: { label, pending: mutation.isPending, pendingLabel: t`Saving decision…`, onClick: submit,
       disabled: mode === "approve" && balance <= 0 } }}
     work={<div className="grid gap-4">
       <KeyValueCard title={refundCase.payment.subject_label} items={[
-        { label: t`Paid`, value: `${money(refundCase.payment.amount)} · ${offline ? "in person" : "online"}` },
+        { label: t`Paid`, value: offline ? t`${money(refundCase.payment.amount)} · in person` : t`${money(refundCase.payment.amount)} · online` },
         { label: t`Policy says`, value: money(refundCase.due_amount) },
         { label: t`Left to refund`, value: money(refundCase.refundable_balance) },
         { label: t`Why`, value: REASON_LABELS[refundCase.reason_code] },

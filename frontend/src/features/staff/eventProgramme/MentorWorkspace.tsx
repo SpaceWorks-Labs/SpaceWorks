@@ -30,7 +30,8 @@ export function MentorWorkspace({ scope, manager, roundsEnabled, ownAssignmentId
   scope: EventScope; manager: boolean; roundsEnabled: boolean; ownAssignmentId?: number
 }) {
   const [page, setPage] = useState(1), [mentorId, setMentorId] = useState(ownAssignmentId ?? 0), [roundId, setRoundId] = useState(0)
-  const roles = useProgrammeList<RoleApplication>(scope, 'admin', '/roles/', page, false, manager)
+  // The mentor picker reads approved mentors only, on their own first page, so other roles and paging elsewhere never hide them.
+  const roles = useProgrammeList<RoleApplication & { member_name?: string }>(scope, 'admin', '/roles/', 1, false, manager, { role: 'mentor', state: 'approved' })
   const assignments = useProgrammeList<Mapping>(scope, 'admin', '/mentor-assignments/', page, false, manager)
   const rounds = useProgrammeList<Round>(scope, 'admin', '/mentor-rounds/', page, true, roundsEnabled)
   const categories = useProgrammeList<HelpType>(scope, 'admin', '/help-types/', page, false, manager)
@@ -39,7 +40,7 @@ export function MentorWorkspace({ scope, manager, roundsEnabled, ownAssignmentId
     queryFn: () => memberRequest<{ results: { key: string; label: string }[] }>(`/member/makerspaces/${scope.makerspaceId}/events/${scope.eventId}/help-topics/`) })
   const readiness = useProgrammeQuery<Readiness>(scope.eventId, 'readiness')
   const teams = manager ? (availableTeams.data?.results ?? []).map(row => ({ id: row.id, label: row.name })) : [...new Set(assignments.data?.results.map(row => row.team_id) ?? [])].map(id => ({ id, label: t`Team ${id}` }))
-  const mentors = (roles.data?.results ?? []).filter(row => row.role === 'mentor' && row.state === 'approved').map(row => ({ id: row.id, label: t`Mentor ${row.id}` }))
+  const mentors = (roles.data?.results ?? []).filter(row => row.role === 'mentor' && row.state === 'approved').map(row => ({ id: row.id, label: row.member_name ?? t`Mentor ${row.id}` }))
   const error = roles.error || assignments.error || categories.error || rounds.error || availableTeams.error || memberCategories.error
   return <div className="grid gap-5">
     {error ? <ErrorBlock error={error} onRetry={[roles.error, assignments.error, categories.error, rounds.error].filter(Boolean).some(isRetryable) ? () => { if (manager) { void roles.refetch(); void assignments.refetch() }; void categories.refetch(); if (roundsEnabled) void rounds.refetch() } : undefined} /> : null}

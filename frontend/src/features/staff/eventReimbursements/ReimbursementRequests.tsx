@@ -2,7 +2,9 @@ import { t } from "@lingui/core/macro";
 import { formatMinorMoney } from "../../../lib/money";
 import { reimbursementStateLabel, travelCategoryLabel } from "../../events/reimbursements/labels";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { ListLayout } from "../../../components/layouts";
+import { StatusBadge } from "../../../components/ui";
 import { Field } from "../../../components/ui/Field";
 import { Modal } from "../../../components/ui/Modal";
 import { commandError, type EventScope } from "../../events/stagedForms/privateQueries";
@@ -14,18 +16,28 @@ import { MinorAmountInput } from "../../forms/MinorAmountInput";
 import { ReasonSelect } from "./reasonCodes";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
+import { REQUEST_QUEUES, isQueue, queueCount, requestQueueEmpty, requestQueueLabel, statesOf, type RequestQueue } from "./reimbursementQueues";
 
+/** Support requests by queue (`?requestQueue=`): To decide first, then waitlisted, awarded and closed. */
 export function ReimbursementRequests({ scope }: { scope: EventScope }) {
+  const [params, setParams] = useSearchParams();
+  const queue: RequestQueue = isQueue(REQUEST_QUEUES, params.get("requestQueue")) ? params.get("requestQueue") as RequestQueue : "to_decide";
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<RequestReviewRow | null>(null);
-  const query = useRequestQueue(scope, page);
+  const query = useRequestQueue(scope, page, statesOf(REQUEST_QUEUES, queue));
+  const counts = query.data?.state_counts;
+  const changeQueue = (next: string) => { setPage(1); setParams(previous => { const values = new URLSearchParams(previous); values.set("requestQueue", next); return values; }); };
   return <ListLayout header={{ title: t`Support request screening`, subtitle: t`Offer awards within the approved policy and available budget.` }}
+    tabs={REQUEST_QUEUES.map(row => ({ key: row.key, label: requestQueueLabel(row.key), count: queueCount(REQUEST_QUEUES, counts, row.key) }))}
+    activeTab={queue} onTabChange={changeQueue}
     state={{ status: query.isPending ? "loading" : query.error ? "error" : "ready", error: isRetryable(query.error) ? (t`Requests could not be loaded.`) : (query.error instanceof Error ? query.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(query.error) ? () => void query.refetch() : undefined }}
-    isEmpty={query.data?.count === 0} empty={{ message: t`No support requests to review.` }} pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }}
+    isEmpty={query.data?.count === 0} empty={{ message: requestQueueEmpty(queue) }} pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }}
     body={{ kind: "rows", rows: query.data?.results.map(row => <article key={row.id} className="grid gap-3 rounded-2xl border border-line bg-panel p-5">
-      <h2 className="title-section">{row.owner_label}</h2><p>{t`${reimbursementStateLabel(row.state)} · estimated ${formatMinorMoney(row.estimated_total_minor, row.currency)}`}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="title-section">{row.owner_label}</h2>
+        <StatusBadge status={row.state} label={reimbursementStateLabel(row.state)} /></div><p>{t`Estimated ${formatMinorMoney(row.estimated_total_minor, row.currency)}`}</p>
       <p>{t`Categories: ${row.categories.map(travelCategoryLabel).join(", ")}`}</p>{row.budget ? <p>{t`Available in this pool: ${formatMinorMoney(row.budget.available_minor, row.currency)}.`}</p> : null}
-      {row.allowed_actions?.includes("request_decide") ? <button type="button" className="desk-button justify-self-start" onClick={() => setSelected(row)}>{t`Review request`}</button> : null}
+      {row.allowed_actions?.includes("request_decide") ? <button type="button" className="desk-button-primary justify-self-start" onClick={() => setSelected(row)}>{t`Review request`}</button>
+        : <p className="text-sm text-muted">{t`No decision needed from you.`}</p>}
       <BookedTravelActions scope={scope} row={row as unknown as ScreeningRow} /></article>) }}
     detail={selected && !query.error ? <AwardDecision key={`${selected.id}:${selected.version}`} scope={scope} row={selected} onClose={() => setSelected(null)} /> : null} />;
 }

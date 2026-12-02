@@ -1,13 +1,18 @@
-import { formatLocale } from "../../../lib/format";
+import { formatDateTime } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ListLayout } from '../../../components/layouts'
-import { ActionControl, Card, Field, StatusPill } from '../../../components/ui'
+import { ActionControl, Card, Field, SegmentedControl, StatusPill } from '../../../components/ui'
 import type { AdminSignup, EventScope, RoleApplication, Shift } from '../../events/contributions/types'
 import { errorText, useProgrammeCommand, useProgrammeDetail, useProgrammeList } from '../../events/contributions/api'
 import { contributionRoleLabel, contributionStateLabel, shiftActionLabel, shiftAttendanceLabel } from '../../events/contributions/labels'
 import { LogoLoader } from '../../../components/LogoLoader'
 import { isRetryable } from "../../../lib/api/errors";
+import { ROLE_QUEUES, isRoleQueue, roleQueueCount, roleQueueEmpty, roleQueueLabel, type RoleQueue } from './roleQueues'
+
+/** Staff role rows carry the contributor's name (staff list only). */
+type StaffRole = RoleApplication & { member_id?: number; member_name?: string }
 
 interface AdminShift extends Shift { signups: AdminSignup[] }
 
@@ -38,7 +43,12 @@ export function VolunteerManager({ scope, setupTools, renderRoleTools }: {
   const [tab, setTab] = useState('roles')
   const [page, setPage] = useState(1)
   const [selectedShift, setSelectedShift] = useState<number | null>(null)
-  const roles = useProgrammeList<RoleApplication>(scope, 'admin', '/roles/', page, false, tab === 'roles')
+  // Role applications by queue (`?roleQueue=`): To approve first, then approved, closed and all.
+  const [params, setParams] = useSearchParams()
+  const queue: RoleQueue = isRoleQueue(params.get('roleQueue')) ? params.get('roleQueue') as RoleQueue : 'to_approve'
+  const changeQueue = (next: string) => { setPage(1); setParams(previous => { const values = new URLSearchParams(previous); values.set('roleQueue', next); return values }) }
+  const roles = useProgrammeList<StaffRole>(scope, 'admin', '/roles/', page, false, tab === 'roles', { state: ROLE_QUEUES.find(row => row.key === queue)!.states.join(',') })
+  const counts = roles.data?.state_counts
   const shifts = useProgrammeList<Shift>(scope, 'admin', '/shifts/', page, false, tab === 'shifts')
   const command = useProgrammeCommand(scope, 'admin')
   const query = tab === 'roles' ? roles : shifts
@@ -46,18 +56,22 @@ export function VolunteerManager({ scope, setupTools, renderRoleTools }: {
     tabs={[{ key: 'roles', label: t`Applications and roles` }, { key: 'shifts', label: t`Shifts and hours` }, ...(setupTools ? [{ key: 'setup', label: t`Setup` }] : [])]} activeTab={tab}
     onTabChange={key => { setTab(key); setPage(1); setSelectedShift(null) }}
     state={tab === 'setup' ? { status: 'ready' } : query.isPending ? { status: 'loading' } : query.isError ? { status: 'error', error: errorText(query.error), onRetry: isRetryable(query.error) ? () => { void query.refetch() } : undefined } : { status: 'ready' }}
-    isEmpty={tab !== 'setup' && !query.data?.results.length} empty={{ message: t`No contributor records yet.` }}
+    isEmpty={tab === 'shifts' && !query.data?.results.length} empty={{ message: t`No shifts yet. Add shifts to a volunteer posting in Setup.` }}
     pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }}
     body={{ kind: 'rows', rows: <>{command.error ? <p role="alert" className="text-danger">{errorText(command.error)}</p> : null}
+      {tab === 'roles' ? <SegmentedControl label={t`Application queue`} value={queue} onChange={changeQueue}
+        options={ROLE_QUEUES.map(row => { const count = roleQueueCount(counts, row.key); return { value: row.key, label: count === undefined ? roleQueueLabel(row.key) : t`${roleQueueLabel(row.key)} (${count})` }; })} /> : null}
+      {tab === 'roles' && roles.data && !roles.data.results.length ? <p className="text-sm text-muted">{roleQueueEmpty(queue)}</p> : null}
       {tab === 'setup' ? setupTools : tab === 'roles' ? roles.data?.results.map(row => <Card key={row.id}><div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="title-section">{t`Application ${row.id} · ${contributionRoleLabel(row.role)}`}</h2><StatusPill label={contributionStateLabel(row.state)} tone="neutral" /></div>
+        <div><h2 className="title-section">{row.member_name ? t`${row.member_name} · ${contributionRoleLabel(row.role)}` : t`Application ${row.id} · ${contributionRoleLabel(row.role)}`}</h2><StatusPill label={contributionStateLabel(row.state)} tone="neutral" /></div>
         <div className="flex gap-2">{['applied', 'proposed'].includes(row.state) ? <ActionControl action={{ label: t`Approve`, pending: command.isPending,
           onClick: () => command.mutate({ path: `/roles/${row.id}/approve/`, version: row.version }) }} /> : null}
           {['approved', 'applied', 'proposed'].includes(row.state) ? <ActionControl action={{ label: t`Revoke role`, pending: command.isPending,
             confirm: { title: t`Revoke this role?`, message: t`Its role and future shift permissions will end. Contribution history stays on record.` },
             onClick: () => command.mutate({ path: `/roles/${row.id}/revoke/`, version: row.version }) }} /> : null}</div>
       </div>{renderRoleTools?.(row)}</Card>) : shifts.data?.results.map(row => <Card key={row.id}><div className="flex flex-wrap items-center justify-between gap-3"><div>
-        <h2 className="title-section">{row.task}</h2><p className="text-sm text-muted">{new Date(row.starts_at).toLocaleString(formatLocale())} · {row.kind === 'office_hours' ? t`Office hours` : t`Volunteer shift`}</p></div>
+        <h2 className="title-section">{row.task}</h2><p className="text-sm text-muted">{formatDateTime(row.starts_at)} · {row.kind === 'office_hours' ? t`Office hours` : t`Volunteer shift`}</p>
+        {row.available !== null ? <StatusPill label={row.available === 0 ? t`Full · ${row.capacity} places` : t`${row.capacity - row.available} of ${row.capacity} places taken`} tone={row.available === 0 ? 'success' : 'neutral'} /> : null}</div>
         <ActionControl action={{ label: t`View signups and hours`, onClick: () => setSelectedShift(selectedShift === row.id ? null : row.id) }} /></div>
         {selectedShift === row.id ? <ShiftSignups scope={scope} shiftId={row.id} /> : null}</Card>)}
     </> }} />

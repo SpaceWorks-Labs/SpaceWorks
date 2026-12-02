@@ -1,7 +1,15 @@
 import { t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 
+import { ErrorBlock } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
+import { isRetryable } from "../../../lib/api/errors";
+import { formatMoney } from "../../../lib/money";
+
+// `refund_policy_membership` / `refund_policy` bands, in words (never the raw code).
+const bandWords = (band: string) => band === "full" ? t`full refund window` : band === "partial" ? t`partial refund window`
+  : band === "pro_rata" ? t`unused part of the term` : band === "never_started" ? t`term not started`
+    : band === "none" ? t`no refund window` : band.replace(/_/g, " ");
 
 type Suggestion = { applies: boolean; suggested_amount: string | null; currency: string; band: string };
 
@@ -14,8 +22,10 @@ export function MembershipRefundExtras({ makerspaceId, caseId, keepMembership, o
     queryFn: () => staffRequest<Suggestion>(`/admin/makerspaces/${makerspaceId}/refund-cases/${caseId}/membership-suggestion`), retry: false });
   const data = suggestion.data;
   return <div className="grid gap-2">
-    {data?.applies && data.suggested_amount != null ? <p className="text-sm text-ink">{t`If cancelled today the membership policy suggests${" "}`}
-      <strong>{data.suggested_amount} {data.currency.toUpperCase()}</strong>{data.band ? ` (${data.band.replace("_", " ")})` : ""}.</p> : null}
+    {suggestion.isError ? <ErrorBlock error={suggestion.error} resource={t`the refund suggestion`} onRetry={isRetryable(suggestion.error) ? () => void suggestion.refetch() : undefined} /> : null}
+    {data?.applies && data.suggested_amount != null ? <p className="text-sm text-ink">{data.band
+      ? t`If cancelled today the membership policy suggests ${formatMoney(data.suggested_amount, data.currency)} (${bandWords(data.band)}).`
+      : t`If cancelled today the membership policy suggests ${formatMoney(data.suggested_amount, data.currency)}.`}</p> : null}
     <label className="flex min-h-11 items-center gap-2 text-sm">
       <input className="h-4 w-4" type="checkbox" checked={keepMembership} onChange={(event) => onKeepMembership(event.target.checked)} />
       {t`Keep the membership (do not end the term this payment bought)`}</label>

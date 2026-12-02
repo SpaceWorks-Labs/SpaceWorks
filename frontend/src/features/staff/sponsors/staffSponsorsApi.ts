@@ -1,5 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { staffRequest } from "../../../lib/api";
+import { StructuredApiError, isSurfaceOff } from "../../../lib/api/errors";
+import { financeError } from "../../finance/financeApi";
 
 // Hand-written mirrors of `apps/payments/donations/serializers_sponsors.py` (lane L18).
 export type Sponsor = {
@@ -78,6 +80,40 @@ export function sponsorPaymentStatusLabel(status: string): string {
     case "paid_offline": return t`Paid offline`;
     case "waived": return t`Waived`;
     case "canceled": return t`Cancelled`;
+    default: return status.replace(/_/g, " ");
+  }
+}
+
+/**
+ * The fundraising screens' refusal copy. A foreign or vanished tier, sponsor, event or perk id answers the one
+ * canonical 404 (decision 733/1084), whose bare "Not found." must not reach staff; a switched-off surface and the
+ * `charges_off` refusal (#184 G10) get member-language explanations. Everything else keeps `financeError`.
+ */
+export function fundraisingError(error: unknown): string {
+  if (isSurfaceOff(error)) return t`This part of fundraising is switched off for this space. A Space Manager turns it on under Features.`;
+  if (error instanceof StructuredApiError) {
+    if (error.code === "charges_off") return t`This space is not recording donation or sponsor money right now. A Space Manager turns on charges for donations under Features.`;
+    if (error.status === 404) return t`Something you picked (a tier, sponsor, event or perk) is no longer available in this space. Refresh the page and choose again.`;
+  }
+  return financeError(error);
+}
+
+/** Translated words for a pledge's period (a function, so a locale switch re-reads it). */
+export function pledgePeriodLabel(interval: string): string {
+  switch (interval) {
+    case "monthly": return t`monthly`;
+    case "quarterly": return t`quarterly`;
+    case "yearly": return t`yearly`;
+    default: return interval.replace(/_/g, " ");
+  }
+}
+
+/** Translated words for a pledge's status. */
+export function pledgeStatusLabel(status: string): string {
+  switch (status) {
+    case "active": return t`Active`;
+    case "paused": return t`Paused`;
+    case "cancelled": return t`Cancelled`;
     default: return status.replace(/_/g, " ");
   }
 }

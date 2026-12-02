@@ -1,6 +1,7 @@
 import { LogoLoader } from "../../../components/LogoLoader";
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
 import type { AuthUserPayload } from "../../../generated/api";
@@ -66,8 +67,22 @@ function StagePanel({ scope, event, access }: { scope: Scope; event: StaffEvent;
   </div>;
 }
 
+function supportViewFrom(params: URLSearchParams): SupportView {
+  const kind = params.get("support"), claim = Number(params.get("claim"));
+  if (kind === "claim" && claim > 0) return { kind: "claim", id: claim };
+  return kind === "claims" || kind === "programme" || kind === "staff-claim" ? { kind } : { kind: "requests" };
+}
+
 function SupportPanel({ scope, staffClaims }: { scope: Scope; staffClaims: boolean }) {
-  const [view, setView] = useState<SupportView>({ kind: "requests" });
+  // The view and the open claim live in the URL (`?support=claims&claim=12`) so a queue or claim has a stable link.
+  const [params, setParams] = useSearchParams();
+  const view = supportViewFrom(params);
+  const setView = (next: SupportView) => setParams(previous => {
+    const values = new URLSearchParams(previous);
+    values.set("support", next.kind);
+    if (next.kind === "claim") values.set("claim", String(next.id)); else values.delete("claim");
+    return values;
+  });
   const [receipt, setReceipt] = useState<number | null>(null);
   const tabs: { key: SupportView["kind"]; label: string }[] = [
     { key: "requests", label: t`Requests` }, { key: "claims", label: t`Claims` }, { key: "programme", label: t`Programme and budget` },

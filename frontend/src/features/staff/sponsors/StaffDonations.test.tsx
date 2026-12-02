@@ -16,7 +16,7 @@ vi.mock("../../../lib/api", async () => ({
 
 function wrap(node: ReactNode, path = "/admin/donations") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  // Both areas keep their section in the URL path (0.12.0 row 15), so they need a router.
+  // Both areas keep their section in the URL path (1.0.0 row 15), so they need a router.
   return render(<MemoryRouter initialEntries={[path]}><QueryClientProvider client={client}>{node}</QueryClientProvider></MemoryRouter>);
 }
 const gift = { id: 9, campaign: null, campaign_name: "", pledge: null, period_start: null, donor: null, is_guest: true,
@@ -70,7 +70,7 @@ describe("Donations area (decision 242 m)", () => {
 describe("GiftsList", () => {
   it("lists gifts with the masked PAN only and offers a return case on a received gift", async () => {
     wrap(<GiftsList makerspaceId={2} campaigns={[]} canRecord taxOn />);
-    expect(await screen.findByText(/INR 500.00 · Grace/)).toBeInTheDocument();
+    expect(await screen.findByText(/₹500.00 · Grace/)).toBeInTheDocument();
     expect(screen.getByText(/PAN ••••••234F/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Return…" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Why return it?" }), { target: { value: "Giver asked" } });
@@ -109,7 +109,7 @@ describe("GiftsList", () => {
 
   it("is read-only without donations authority", async () => {
     wrap(<GiftsList makerspaceId={2} campaigns={[]} canRecord={false} taxOn={false} />);
-    await screen.findByText(/INR 500.00 · Grace/);
+    await screen.findByText(/₹500.00 · Grace/);
     expect(screen.queryByRole("button", { name: "Record a gift" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Return…" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Download CSV" })).toBeInTheDocument();

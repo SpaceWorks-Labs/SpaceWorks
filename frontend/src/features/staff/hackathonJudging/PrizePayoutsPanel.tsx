@@ -24,7 +24,7 @@ export function PrizePayoutsPanel({ scope, claims = false }: { scope: Scope; cla
       <PrizeAwardCard key={award.id} scope={scope} award={award} claims={claims} recording={record.isPending} currency={currency}
         onRecord={fields => record.mutate(fields)} />)}</div>
       : <p className="text-sm text-muted" role="status">{t`Payouts open once results are published.`}</p>}
-    {!list.isLoading && !list.data?.count ? <EmptyState title={t`No payouts recorded`} description={t`Recorded payouts and reversals appear here.`} /> : null}
+    {!list.isLoading && !list.error && !list.data?.count ? <EmptyState title={t`No payouts recorded`} description={t`Recorded payouts and reversals appear here.`} /> : null}
     {list.data?.results.map(row => <PayoutRow key={row.id} row={row} busy={reverse.isPending}
       onReverse={reason => reverse.mutate({ id: row.id, reason })} />)}
   </section>;

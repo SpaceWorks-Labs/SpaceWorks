@@ -2,18 +2,24 @@ import { t } from "@lingui/core/macro";
 import { useState } from 'react';
 import { ConfirmDialog, ErrorBlock, Field, StatusPill } from '../../../components/ui';
 import { useDefinitions, useJudging } from './api';
+import { CoverageTable } from './CoverageTable';
 import { GalleryPublishPanel } from './GalleryPublishPanel';
 import { IntegrityFlag } from './IntegrityFlag';
-import type { Round, Scope } from './types';
+import type { ResultRow, Round, Scope } from './types';
 import { isRetryable } from "../../../lib/api/errors";
 
 type Award = { prize_id: number; snapshot_id: number; rank: number; public_requested: boolean; tie_reason: string };
+type PreviewRound = { id: number; rows: ResultRow[] };
+
+const resultStateLabel = (state: string | undefined) => state === 'published' ? t`Announced` : state === 'finalized' ? t`Finalized` : t`Draft`;
 export function ResultsPanel({ scope, rounds, galleryEnabled = false }: { scope: Scope; rounds: Round[]; galleryEnabled?: boolean }) {
   const { result, mutate } = useJudging(scope, true, true); const { prizes } = useDefinitions(scope);
   const [selected, setSelected] = useState<number[]>([]); const [awards, setAwards] = useState<Award[]>([]);
   const [integrity, setIntegrity] = useState(false); const [reason, setReason] = useState('');
-  const [preview, setPreview] = useState(''); const [confirm, setConfirm] = useState<'finalize' | 'publish' | 'unpublish' | null>(null);
+  const [preview, setPreview] = useState(''); const [previewRounds, setPreviewRounds] = useState<PreviewRound[]>([]); const [confirm, setConfirm] = useState<'finalize' | 'publish' | 'unpublish' | null>(null);
   const current = result.data;
+  const prizeName = (id: number) => prizes.data?.results.find(prize => prize.id === id)?.name ?? t`Prize ${id}`;
+  const roundName = (id: number) => rounds.find(round => round.id === id)?.key ?? t`Round ${id}`;
   const version = current?.version ?? 0;
   const snapshots = [...new Set(rounds.filter(row => selected.includes(row.id)).flatMap(row => row.rows.map(row => row.snapshot_id)))];
   const update = (index: number, patch: Partial<Award>) => setAwards(awards.map((row, i) => i === index ? { ...row, ...patch } : row));
@@ -26,17 +32,22 @@ export function ResultsPanel({ scope, rounds, galleryEnabled = false }: { scope:
       integrity_reviewed: integrity, ...(reason.trim() ? { reason: reason.trim() } : {}),
     };
     mutate.mutate({ suffix: `results/${suffix}/`, version, fields }, {
-      onSuccess: response => { setConfirm(null); setPreview(action === 'preview' ? JSON.stringify(response.rounds, null, 2) : saved(action)); },
+      onSuccess: response => {
+        setConfirm(null);
+        // The preview answers each selected round's calculation; it is shown as the same table the rounds use.
+        setPreviewRounds(action === 'preview' ? (response.rounds as PreviewRound[] | undefined) ?? [] : []);
+        setPreview(action === 'preview' ? t`Calculations preview. Nothing is frozen until you finalize.` : saved(action));
+      },
     });
   };
   if (result.isError) return <ErrorBlock error={result.error} onRetry={isRetryable(result.error) ? () => void result.refetch() : undefined} />;
   return <section className="grid gap-4 border-t border-line pt-6" aria-label={t`Result publication`}>
     <div className="flex flex-wrap items-center gap-3"><h3 className="title-section">{t`Finalize and announce results`}</h3>
-      <StatusPill label={current?.state ?? t`Draft`} /></div>
+      <StatusPill label={resultStateLabel(current?.state)} tone={current?.state === 'published' ? 'success' : 'neutral'} /></div>
     <p className="text-sm text-muted">{t`Finalizing freezes the calculations and awards. Announcing is a separate action. Corrections create a new revision.`}</p>
     {current?.sponsor_proposals?.length ? <div className="grid gap-2 rounded-xl border border-line p-3"><h4 className="font-semibold">{t`Sponsor winner proposals`}</h4>
       <p className="text-sm text-muted">{t`These are suggestions. The full event manager selects the final awards.`}</p>
-      <ul>{current.sponsor_proposals.map(proposal => <li key={proposal.id} className="text-sm">{t`Prize ${proposal.prize_id} · Project ${proposal.submission_snapshot_id}`}</li>)}</ul>
+      <ul>{current.sponsor_proposals.map(proposal => <li key={proposal.id} className="text-sm">{t`${prizeName(proposal.prize_id)} · Project ${proposal.submission_snapshot_id}`}</li>)}</ul>
     </div> : null}
     <fieldset className="grid gap-2" disabled={mutate.isPending}><legend className="mb-2 text-sm font-semibold">{t`Rounds to include`}</legend>
       {rounds.filter(row => row.state === 'finalized').map(row => <label key={row.id} className="flex min-h-11 items-center gap-3">
@@ -64,7 +75,9 @@ export function ResultsPanel({ scope, rounds, galleryEnabled = false }: { scope:
       {current?.state === 'published' ? <button type="button" className="desk-button-danger-outline min-h-11" disabled={mutate.isPending}
         onClick={() => setConfirm('unpublish')}>{t`Withdraw announcement`}</button> : null}
     </div>
-    <ErrorBlock error={mutate.error} /><p className="whitespace-pre-wrap break-words text-sm text-muted" role="status">{preview}</p>
+    <ErrorBlock error={mutate.error} /><p className="break-words text-sm text-muted" role="status">{preview}</p>
+    {previewRounds.map(round => <section key={round.id} className="grid gap-2" aria-label={t`Preview for ${roundName(round.id)}`}>
+      <h4 className="font-semibold">{roundName(round.id)}</h4><CoverageTable rows={round.rows} pairwise={rounds.find(row => row.id === round.id)?.mode === 'pairwise'} /></section>)}
     {mutate.error ? <p className="text-sm text-muted">{t`Your selections are retained. Refresh the server revision before reapplying a stale change.`}</p> : null}
     {galleryEnabled ? <GalleryPublishPanel scope={scope} snapshots={[...new Set(rounds.flatMap(row => row.rows.map(row => row.snapshot_id)))]} resultRevisionId={current?.id ?? null} /> : null}
     <ConfirmDialog open={confirm !== null} title={confirm === 'publish' ? t`Announce these results?` : confirm === 'unpublish' ? t`Withdraw the announced results?` : t`Freeze this result revision?`}

@@ -1,9 +1,10 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 
 import { DetailLayout, ListLayout } from "../../../components/layouts";
-import { CASE_STATUS_TABS, invalidateRefundViews, listRefundCases, refundCaseKey, type RefundCase } from "./refundsApi";
+import { CASE_STATUS_TABS, invalidateRefundViews, useRefundCases, type RefundCase } from "./refundsApi";
+import { useQueueParams } from "../useQueueParams";
 import { RefundCaseRow } from "./RefundCaseRow";
 import { RefundDecisionDialog } from "./RefundDecisionDialog";
 import { RefundPolicyPanel } from "./RefundPolicyPanel";
@@ -21,15 +22,15 @@ const DECIDABLE = new Set(["open", "approval_failed"]);
 export function RefundQueue({ makerspaceId, makerspaceName, canDecide, canEditPolicy, enabledFeatures = [] }: {
   makerspaceId: number; makerspaceName?: string; canDecide: boolean; canEditPolicy: boolean; enabledFeatures?: readonly string[];
 }) {
-  const [status, setStatus] = useState<string>("open");
-  const [page, setPage] = useState(1);
+  // DEEP-UX-3: tab and page live in the URL (`refund_status`, `refund_page`), so a queue view is a stable link.
+  const [queue, setQueue] = useQueueParams({ refund_status: "open", refund_page: "1" });
+  const status = queue.refund_status === "all" ? "" : queue.refund_status;
+  const page = Math.max(1, Number(queue.refund_page) || 1);
+  const setPage = (next: number) => setQueue({ refund_page: String(next) });
   const [deciding, setDeciding] = useState<RefundCase | null>(null);
   const [policyOpen, setPolicyOpen] = useState(false);
   const queryClient = useQueryClient();
-  const cases = useQuery({
-    queryKey: refundCaseKey(makerspaceId, status, page),
-    queryFn: () => listRefundCases(makerspaceId, status, page),
-  });
+  const cases = useRefundCases(makerspaceId, { status, page });
   const tabs = CASE_STATUS_TABS.map(([value, label]) => ({
     key: value || "all", label, count: status === value ? cases.data?.count : undefined,
   }));
@@ -40,7 +41,7 @@ export function RefundQueue({ makerspaceId, makerspaceName, canDecide, canEditPo
       ? { status: "error", error: isRetryable(cases.error) ? (t`Couldn't load refunds. Try again.`) : (cases.error instanceof Error ? cases.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(cases.error) ? () => { void cases.refetch(); } : undefined } : { status: "ready" }}
     isEmpty={cases.data?.count === 0}
     empty={{ message: status === "open" ? t`Nothing to decide. New refund requests and cancellations that owe money appear here.` : t`No refunds in this view yet.` }}
-    tabs={tabs} activeTab={status || "all"} onTabChange={(key) => { setStatus(key === "all" ? "" : key); setPage(1); }}
+    tabs={tabs} activeTab={status || "all"} onTabChange={(key) => setQueue({ refund_status: key, refund_page: "1" })}
     pagination={{ page, count: cases.data?.count ?? 0, pageSize: 24, onChange: setPage }}
     body={{ kind: "rows", rows: <>
       {/* Decision 242 / U5: decide several open cases together; an offline-paid case needs its own receipt, so it stops the batch. */}

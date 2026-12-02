@@ -5,10 +5,11 @@ import { staffRequest } from "../../../lib/api";
 import type { BadgeSettings } from "./badgeNormalize";
 
 export type DeskLayer = { id: string; kind: string; x_mm: number; y_mm: number; w_mm: number; h_mm: number } & Record<string, unknown>;
+export type DeskSide = { page_width_mm: number; page_height_mm: number; background?: { kind: string; colour?: string }; layers: DeskLayer[] };
 export type DeskDesign = {
   design_id: number; revision: number; stock: string;
-  document: { page_width_mm?: number; page_height_mm?: number; mono?: boolean; front: { page_width_mm: number; page_height_mm: number;
-    background?: { kind: string; colour?: string }; layers: DeskLayer[] } };
+  /** `back_enabled` + `back`: a badge made in the card studio may have a back, printed after its front (duplex). */
+  document: { page_width_mm?: number; page_height_mm?: number; mono?: boolean; back_enabled?: boolean; front: DeskSide; back?: DeskSide };
   /** Present for structured badge designs; null for free-canvas ones (drawn from `document`). */
   settings: BadgeSettings | null;
   /** Design image assets (free canvas) as data URLs, so the design prints with no network. */

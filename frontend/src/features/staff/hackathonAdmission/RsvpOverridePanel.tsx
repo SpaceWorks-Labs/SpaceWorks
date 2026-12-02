@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Card, ErrorText } from '../../../components/ui'
+import { commandErrorText } from '../../events/programmeCommandErrors'
 import { CommandSession } from '../../events/hackathonAdmission/transport'
 
 export function RsvpOverridePanel({ eventId, applicationId, version }: { eventId: number; applicationId: number; version: number }) {
@@ -21,6 +22,6 @@ export function RsvpOverridePanel({ eventId, applicationId, version }: { eventId
     <label className="grid gap-1 text-sm text-ink">{t`Participant decision`}<select className="desk-input" value={decision} onChange={e => setDecision(e.target.value)}>
       <option value="accept">{t`Accept`}</option><option value="decline">{t`Decline`}</option><option value="waitlist">{t`Choose waitlist`}</option></select></label>
     <button className="desk-button justify-self-start" type="button" disabled={action.isPending} onClick={() => action.mutate(false)}>{t`Record RSVP on behalf`}</button>
-    {action.error ? <ErrorText message={action.error.message} /> : null}
+    {action.error ? <ErrorText message={commandErrorText(action.error)} /> : null}
   </section></Card>
 }

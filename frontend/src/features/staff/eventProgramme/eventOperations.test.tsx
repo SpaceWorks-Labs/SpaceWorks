@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { staffRequest } from "../../../lib/api";
 import { EventAnalyticsExtras } from "./EventAnalyticsExtras";
@@ -67,6 +67,9 @@ describe("series invites (B12)", () => {
     vi.mocked(staffRequest).mockResolvedValue({ count: 1, next: null, previous: null, results: [{ id: 8, expires_at: null, revoked_at: null, created_at: "2026-11-11T10:00:00Z" }] });
     mount(<SeriesInvitesPanel seriesId={5} />);
     fireEvent.click(await screen.findByRole("button", { name: "Remove entry 8" }));
+    // Decision 1121: a destructive edit confirms first and nothing is sent before the confirm.
+    expect(staffRequest).not.toHaveBeenCalledWith("/admin/event-series-invites/8/revoke/", expect.anything());
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Remove entry" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/event-series-invites/8/revoke/", { method: "POST", body: "{}" }));
   });
 });

@@ -1,5 +1,5 @@
 import { plural, t } from "@lingui/core/macro";
-import type { QueryClient } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 
 import type {
   RefundCase, RefundCaseListResponse, RefundCaseStatusEnum, RefundPolicy,
@@ -12,8 +12,8 @@ export type { RefundCase, RefundPolicy };
 // A case records what a member MAY be owed. Money only moves on approve; the queue is
 // therefore a decision list, newest first, with the open ones as the default view.
 export const CASE_STATUS_TABS: ReadonlyArray<readonly [RefundCaseStatusEnum | "", string]> = [
-  ["open", "To decide"], ["approval_failed", "Provider refused"], ["approved", "Approved"],
-  ["declined", "Declined"], ["", "All"],
+  ["open", t`To decide`], ["approval_failed", t`Provider refused`], ["approved", t`Approved`],
+  ["declined", t`Declined`], ["", t`All`],
 ];
 
 export const CASE_STATUS_LABELS: Record<RefundCaseStatusEnum, string> = {
@@ -62,6 +62,17 @@ export function listRefundCases(makerspaceId: number, status: string, page: numb
   if (status) query.set("status", status);
   return staffRequest<RefundCaseListResponse>(`/admin/makerspace/${makerspaceId}/refund-cases?${query}`);
 }
+
+/**
+ * DEEP-UX-3: the refund queue as a reusable hook (the Requests hub lists "refunds to decide" with it).
+ * `status` "" is every case; the key starts with the space id, so `invalidateRefundViews` refreshes it.
+ */
+export function useRefundCases(makerspaceId: number, { status = "open", page = 1, enabled = true }: { status?: string; page?: number; enabled?: boolean } = {}) {
+  return useQuery({ queryKey: refundCaseKey(makerspaceId, status, page), queryFn: () => listRefundCases(makerspaceId, status, page), enabled });
+}
+
+/** The staff console URL of the refund queue on one status tab (a stable link for hubs and notices). */
+export const refundQueueQuery = (status = "open") => ({ refund_status: status || "all" });
 
 export type ApproveBody = { amount?: string; reason?: string; note?: string; receipt?: RefundReceipt; keep_membership?: boolean;
   /** Parity C18 (`events.refund_cancels_tickets`): also cancel the tickets an event charge paid for. */

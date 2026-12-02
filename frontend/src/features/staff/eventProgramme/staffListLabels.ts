@@ -23,3 +23,12 @@ export function optionLabel(filter: string, value: string) {
   };
   return labels[filter]?.[value] ?? value.replace(/_/g, " ");
 }
+
+/** F-18: translated column headers for the server's fixed column keys (`events/staff_list_specs.py`). Event-specific
+ *  extra columns (check-in list names) already arrive as their human labels and are shown as sent. */
+export const columnLabel = (key: string) => ({
+  id: t`ID`, name: t`Name`, email: t`Email`, phone: t`Phone`, status: t`Status`, ticket: t`Ticket`, registered_at: t`Registered`,
+  reply: t`Still coming?`, state: t`State`, members: t`Members`, eligibility_issue: t`Eligibility issue`, locked_at: t`Locked`,
+  team_id: t`Team`, title: t`Title`, triage: t`Eligibility`, submitted_at: t`Submitted`, prize: t`Prize`, rank: t`Rank`,
+  version: t`Version`, published: t`Published`, round: t`Round`, reviews: t`Reviews`, target: t`Target`,
+} as Record<string, string>)[key] ?? key;

@@ -5,6 +5,7 @@ import { MessageSquare } from 'lucide-react'
 import { staffRequest } from '../../../lib/api'
 import { StructuredApiError } from '../../../lib/api/errors'
 import { Card } from '../../../components/ui'
+import { commandErrorText } from '../../events/programmeCommandErrors'
 import type { EventScope } from '../../events/contributions/types'
 import { BoxArt } from '../../../components/BoxSpinner'
 
@@ -34,7 +35,7 @@ export function MentorAlertRooms({ scope }: { scope: EventScope }) {
         onChange={event => setChosen(event.target.checked ? [...chosen, room.id] : chosen.filter(id => id !== room.id))} />
       <span>{room.label} · {CHANNEL[room.channel]}{room.is_active ? '' : t` (switched off)`}</span></label>)}</fieldset>
       : <p className="text-sm">{t`This space has no chat rooms yet. Add one in notification settings first.`}</p>}
-    {save.error ? <p role="alert" className="text-sm text-danger">{save.error instanceof Error ? save.error.message : t`Could not save the rooms.`}</p> : null}
+    {save.error ? <p role="alert" className="text-sm text-danger">{commandErrorText(save.error)}</p> : null}
     {save.isSuccess ? <p role="status" className="text-sm">{t`Rooms saved.`}</p> : null}
     {rooms.length ? <button type="button" className="desk-button justify-self-start" disabled={save.isPending} onClick={() => save.mutate(chosen)}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save rooms`}</button> : null}
   </section></Card>

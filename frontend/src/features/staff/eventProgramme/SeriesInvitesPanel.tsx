@@ -1,7 +1,7 @@
 import { plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Card, EmptyState, ErrorText, PagePager, StatusPill } from "../../../components/ui";
+import { ActionControl, Card, EmptyState, ErrorText, PagePager, StatusPill } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
 import { formatDateTime } from "../../../lib/format";
 import type { Paginated } from "../eventsApiTypes";
@@ -69,8 +69,10 @@ export function SeriesInvitesPanel({ seriesId, disabled = false }: { seriesId: n
     {rows.data?.results.length ? <ul className="grid gap-2" aria-label={t`Allowlist entries`}>{rows.data.results.map(row => <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-panel p-3">
       <div className="min-w-0 text-sm"><p className="font-semibold text-ink">{t`Entry ${row.id}`}</p>
         <p className="tabular-nums text-muted">{t`Added ${formatDateTime(row.created_at)}`}{row.expires_at ? ` · ${t`ends ${formatDateTime(row.expires_at)}`}` : ""}</p></div>
-      {row.revoked_at ? <StatusPill label={t`Removed`} /> : <button type="button" className="desk-button-danger-outline" disabled={disabled || revoke.isPending}
-        onClick={() => revoke.mutate(row.id)}>{t`Remove entry ${row.id}`}</button>}
+      {row.revoked_at ? <StatusPill label={t`Removed`} /> : <ActionControl action={{ label: t`Remove entry ${row.id}`, tone: "danger",
+        disabled: disabled || revoke.isPending, pending: revoke.isPending && revoke.variables === row.id,
+        confirm: { title: t`Remove this entry?`, message: t`This person can no longer register through the series list. Add them again if you change your mind.`, confirmLabel: t`Remove entry` },
+        onClick: () => revoke.mutate(row.id) }} />}
     </li>)}</ul> : null}
     {revoke.error ? <p role="alert" className="text-sm text-danger">{eventErrorText(revoke.error)}</p> : null}
     <PagePager page={page} setPage={setPage} next={rows.data?.next} />

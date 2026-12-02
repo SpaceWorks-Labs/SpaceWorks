@@ -142,7 +142,7 @@ export function BadgeCanvas({ settings, values, pxPerMm, designId, qrValue = nul
         borderColor: "rgb(0 110 99 / 40%)" }} />
       {[...itemBoxes(compiled.layers)].map(([element, box]) => <div key={element} {...hitProps(element)}
         data-selected={interaction.selected === element ? "" : undefined}
-        className="absolute cursor-grab touch-none outline-offset-2 hover:outline hover:outline-1 hover:outline-[#006E63] focus-visible:outline-2 focus-visible:outline-[#006E63] data-[selected]:outline data-[selected]:outline-2 data-[selected]:outline-[#006E63]"
+        className="absolute cursor-grab touch-none outline-offset-2 hover:outline hover:outline-1 hover:outline-accent focus-visible:outline-2 focus-visible:outline-focus data-[selected]:outline data-[selected]:outline-2 data-[selected]:outline-accent"
         style={{ left: box.x * px, top: box.y * px, width: (box.right - box.x) * px, height: (box.bottom - box.y) * px,
           zIndex: interaction.selected === element ? 3 : 2 }} />)}
     </> : null}

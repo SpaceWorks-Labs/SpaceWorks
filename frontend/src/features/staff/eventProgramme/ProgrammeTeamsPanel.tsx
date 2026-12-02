@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
 import { ErrorBlock } from "../../../components/ui";
 import { CommandSession } from "../../events/hackathonAdmission/transport";
+import { commandErrorText } from "../../events/programmeCommandErrors";
 import { RotateCcw } from "lucide-react";
 import { sessionScope } from "./sessionScope";
 import { EventPanelPager } from "../EventPanelPager";
@@ -48,7 +49,7 @@ function ProjectCard({ eventId, row, onReinstate }: { eventId: number; row: Proj
     <ul>{row.assets.map(asset => <li key={asset.id}>{asset.kind}: {assetStateLabel(asset.state)} ({t`${asset.bytes} bytes`})</li>)}</ul>
     {row.allowed_actions.includes("triage") ? <><label className="grid gap-1">{t`Eligibility`}<select className="desk-input" value={triage} onChange={e => setTriage(e.target.value)}>{["pending", "eligible", "ineligible", "hidden"].map(value => <option key={value} value={value}>{triageLabel(value)}</option>)}</select></label>
       <label className="grid gap-1">{t`Reason`}<textarea className="desk-input" maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></label><button className="desk-button" disabled={!reason.trim() || save.isPending} onClick={() => save.mutate()}>{t`Save project review`}</button></> : null}
-    {save.error ? <p role="alert" className="text-danger">{save.error.message}</p> : null}
+    {save.error ? <p role="alert" className="text-danger">{commandErrorText(save.error)}</p> : null}
     {row.triage === "ineligible" && row.state !== "withdrawn" ? <div className="flex flex-wrap items-center gap-3 border-t border-line pt-3">
       <p className="text-sm text-muted">{t`Disqualified. Reinstating restores its judging assignments and earlier scores.`}</p>
       <button type="button" className="desk-button inline-flex min-h-11 items-center gap-2" onClick={onReinstate}>

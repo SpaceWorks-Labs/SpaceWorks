@@ -15,7 +15,7 @@ const AREA_TITLES: Record<RefundPolicy["area"], string> = { events: t`Events`, b
 export function RefundPolicyPanel({ makerspaceId, canEdit }: { makerspaceId: number; canEdit: boolean }) {
   const policies = useQuery({ queryKey: refundPolicyKey(makerspaceId), queryFn: () => listRefundPolicies(makerspaceId) });
   if (policies.isLoading) return <LogoLoader label={t`Loading refund policy…`} size={48} className="min-h-16 py-3" />;
-  if (policies.error || !policies.data) return <Callout size="inline" tone="danger" lead="Couldn't load the refund policy."
+  if (policies.error || !policies.data) return <Callout size="inline" tone="danger" lead={t`Couldn't load the refund policy.`}
     body={t`Try again in a moment.`} />;
   const defaults = policies.data.filter((row) => row.plan === null);
   const timed = defaults.filter((row) => row.area !== "membership");

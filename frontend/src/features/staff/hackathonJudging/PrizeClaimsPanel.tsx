@@ -25,7 +25,7 @@ export function PrizeClaimsPanel({ scope }: { scope: Scope }) {
       <p className="text-sm text-muted">{t`Where each winner asked to be paid. Details stay masked; revealing them is recorded in the audit log with your reason.`}</p></div></div>
     <ErrorBlock error={list.error || verify.error || reveal.error} />
     {shown ? <RevealBlock data={shown} onClose={() => { setShown(null); reveal.reset(); }} /> : null}
-    {!list.isLoading && !rows.length ? <EmptyState title={t`No claims yet`} description={t`Winners' shares and the details they give appear here.`} /> : null}
+    {!list.isLoading && !list.error && !rows.length ? <EmptyState title={t`No claims yet`} description={t`Winners' shares and the details they give appear here.`} /> : null}
     {rows.map(row => <ClaimRow key={row.share_id ?? `${row.award_id}-${row.member_id}`} row={row} currency={currency} busy={verify.isPending || reveal.isPending}
       onVerify={() => row.share_id && verify.mutate({ shareId: row.share_id, version: row.version })}
       onReveal={reason => row.share_id && reveal.mutate({ shareId: row.share_id, version: row.version, reason }, { onSuccess: setShown })} />)}

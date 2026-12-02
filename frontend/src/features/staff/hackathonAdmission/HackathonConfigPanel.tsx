@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { FormPageLayout } from '../../../components/layouts'
 import { ErrorText } from '../../../components/ui'
 import { CommandSession } from '../../events/hackathonAdmission/transport'
+import { commandErrorText } from '../../events/programmeCommandErrors'
 import { MlhPresetPicker, type ProgrammeMlhPreset } from './MlhPresetPicker'
 import { RubricEditor } from './RubricEditor'
 import { useHackathonConfig } from './useAdmissionAdmin'
@@ -39,7 +40,7 @@ export function HackathonConfigPanel({ eventId, FormEditor, mlhPresets }: { even
     state={query.isLoading ? { status: 'loading' } : query.error ? { status: 'error', error: query.error.message, onRetry: isRetryable(query.error) ? () => { void query.refetch() } : undefined } : { status: 'ready' }}
     submit={{ label: t`Save admission settings`, disabled: !dirty, pending: save.isPending, onClick: () => save.mutate() }}
     form={<div className="grid gap-6">
-      {save.error ? <ErrorText message={save.error.message} /> : null}
+      {save.error ? <ErrorText message={commandErrorText(save.error)} /> : null}
       {dirty ? <p role="status" className="rounded-xl border border-line p-3 text-sm text-ink">{t`You have unsaved changes.`}</p> : null}
       <label className="flex min-h-11 items-center gap-3 text-sm text-ink"><input type="checkbox" checked={draft.enabled ?? false} onChange={e => set('enabled', e.target.checked)} />{t`Enable hackathon applications`}</label>
       <fieldset className="grid gap-3"><legend className="title-section mb-3">{t`Review and RSVP`}</legend>

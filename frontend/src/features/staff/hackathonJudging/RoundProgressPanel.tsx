@@ -1,4 +1,4 @@
-import { formatLocale } from "../../../lib/format";
+import { formatDateTime } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useState } from 'react';
 import { ErrorBlock, Field } from '../../../components/ui';
@@ -37,7 +37,7 @@ export function RoundProgressPanel({ scope, rounds }: { scope: Scope; rounds: Ro
           : <p className="text-sm text-muted">{t`No outlier scores.`}</p>}</div>
       <div><h4 className="font-semibold">{t`Drafts saved but not submitted for over a day`}</h4>
         {data.stale_drafts.length ? <ul className="grid gap-1 text-sm">{data.stale_drafts.map(row =>
-          <li key={row.assignment_id}>{t`Judge ${row.judge_role_assignment_id}, project ${row.snapshot_id}, saved ${new Date(row.saved_at).toLocaleString(formatLocale())}`}</li>)}</ul>
+          <li key={row.assignment_id}>{t`Judge ${row.judge_role_assignment_id}, project ${row.snapshot_id}, saved ${formatDateTime(row.saved_at)}`}</li>)}</ul>
           : <p className="text-sm text-muted">{t`No stale drafts.`}</p>}</div>
     </div> : null}
   </section>;

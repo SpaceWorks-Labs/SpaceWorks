@@ -6,7 +6,8 @@ import { useRef, useState } from "react";
 
 import { enqueueReceipt, newReceipt, PX_PER_MM, printNodes, type PrintReceipt } from "../../../components/card-print";
 import { CardJobList, useStartCardJob } from "../../cards/cardJobs";
-import { DeskBadgeFace, deskSize } from "./DeskBadgeFace";
+import { deskSize } from "./DeskBadgeFace";
+import { DeskBadgeFaces } from "./DeskBadgeFaces";
 import { designFor, fetchDesk, sendDeskReceipts, STATUS_SETS, type BadgeReceipt, type DeskResponse, type StatusSet } from "./deskBadgeApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 
@@ -83,7 +84,7 @@ export function BulkBadgesPanel({ eventId, canPrint }: { eventId: number; canPri
     <div ref={pages} aria-hidden="true" className="pointer-events-none fixed -left-[10000px] top-0">
       {batch?.badges?.map((badge) => {
         const chosen = designFor(batch, badge.role);
-        return chosen ? <DeskBadgeFace key={badge.registration_id} badge={badge} design={chosen.design} logos={batch.logos} pxPerMm={PX_PER_MM} /> : null;
+        return chosen ? <DeskBadgeFaces key={badge.registration_id} badge={badge} design={chosen.design} logos={batch.logos} pxPerMm={PX_PER_MM} /> : null;
       })}
     </div>
   </section>;

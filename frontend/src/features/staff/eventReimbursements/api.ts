@@ -17,13 +17,17 @@ const pageOf = <Raw, View>(adapt: (raw: Raw) => View) => (raw: Page<Raw>): Page<
 const requestPage = pageOf(toRequestRow);
 const claimPage = pageOf(toClaimRow);
 
-export function useRequestQueue(scope: EventScope, page: number) {
-  return useAdapted<Page<Parameters<typeof toRequestRow>[0]>, Page<RequestReviewRow>>([...reimbursementAdminKey(scope), "requests", page],
-    `${reimbursementAdminPath(scope)}requests/?page=${page}`, requestPage);
+/** Lists answer `state_counts` (rows per state before the `?state=` filter) for the queue tabs. */
+type Counted<T> = Page<T> & { state_counts?: Record<string, number> };
+const listQuery = (page: number, states: readonly string[]) => `?page=${page}${states.length ? `&state=${states.join(",")}` : ""}`;
+
+export function useRequestQueue(scope: EventScope, page: number, states: readonly string[] = []) {
+  return useAdapted<Counted<Parameters<typeof toRequestRow>[0]>, Counted<RequestReviewRow>>([...reimbursementAdminKey(scope), "requests", page, states.join(",")],
+    `${reimbursementAdminPath(scope)}requests/${listQuery(page, states)}`, requestPage);
 }
-export function useClaimQueue(scope: EventScope, page: number) {
-  return useAdapted<Page<Parameters<typeof toClaimRow>[0]>, Page<ClaimQueueRow>>([...reimbursementAdminKey(scope), "claims", page],
-    `${reimbursementAdminPath(scope)}claims/?page=${page}`, claimPage);
+export function useClaimQueue(scope: EventScope, page: number, states: readonly string[] = []) {
+  return useAdapted<Counted<Parameters<typeof toClaimRow>[0]>, Counted<ClaimQueueRow>>([...reimbursementAdminKey(scope), "claims", page, states.join(",")],
+    `${reimbursementAdminPath(scope)}claims/${listQuery(page, states)}`, claimPage);
 }
 export function useClaimReview(scope: EventScope, id: number) {
   return useAdapted<Parameters<typeof toClaimReview>[0], ClaimReviewDetail>([...reimbursementAdminKey(scope), "claim", id],

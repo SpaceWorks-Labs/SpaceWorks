@@ -5,7 +5,7 @@ import { EmptyState, ErrorBlock, Field, Pagination, StatusPill } from '../../../
 import { useAssignments } from './api';
 import { PairwiseDesk } from './PairwiseDesk';
 import { ScoreNextBar } from './ScoreNextBar';
-import { JudgeListFilters, type JudgeFilters } from './JudgeListFilters';
+import { JudgeListFilters, type JudgeFilters, STATE_LABELS } from './JudgeListFilters';
 import { PrivateProgrammeBoundary } from '../../events/hackathonGallery/PrivateProgrammeBoundary';
 import { StructuredApiError } from '../../../lib/api';
 import type { Assignment, Scope } from './types';
@@ -54,7 +54,7 @@ export function JudgeAssignmentEditor({ assignment: row, onSubmit, pending, erro
   const rankValid = ranks.length > 0 && ranks.every(value => value > 0) && new Set(ranks).size === ranks.length;
   const rubricValid = row.configuration.criteria.every(c => Number.isInteger(scores[c.key]) && scores[c.key] >= 1 && scores[c.key] <= 5);
   return <article className="grid gap-4 rounded-xl border border-line bg-panel p-4" aria-label={t`Judge ${row.title}`}>
-    <div className="flex flex-wrap items-center gap-3"><h2 className="title-section">{row.title}</h2><StatusPill label={row.state ?? t`Assigned`} /></div>
+    <div className="flex flex-wrap items-center gap-3"><h2 className="title-section">{row.title}</h2><StatusPill label={row.state ? STATE_LABELS()[row.state as keyof ReturnType<typeof STATE_LABELS>] ?? row.state.replace(/_/g, ' ') : t`To score`} /></div>
     <p className="whitespace-pre-wrap break-words text-sm">{row.description}</p>{renderAssets(row.asset_ids)}
     {row.mode === 'pairwise' ? <p className="text-sm text-muted">{t`You compare this project in the pairwise desk above. Declare a conflict here if you find one later.`}</p>
     : row.mode === 'weighted_1_5' ? <fieldset className="grid gap-4" disabled={pending || !row.allowed_actions.includes('score')}>

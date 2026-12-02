@@ -53,14 +53,16 @@ export type AreaClaim = {
   created_at: string; via_pay_link: boolean;
 };
 export type AreaPayLink = { url: string; expires_at: string; emailed: boolean };
-export type QueueFilters = { area?: string; status?: string; subject_type?: string; due_state?: string; ordering?: string; page?: number };
+export type QueueFilters = { area?: string; status?: string; subject_type?: string; due_state?: string; ordering?: string; page?: number;
+  /** DEEP-UX-3: one payer (user id) or a payer/charge search. */
+  member?: string; q?: string };
 
 const base = (makerspaceId: number) => `/admin/makerspace/${makerspaceId}/payments`;
 const post = (body?: unknown): RequestInit => ({ method: "POST", ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 
 export function areaQueuePath(makerspaceId: number, filters: QueueFilters) {
   const query = new URLSearchParams();
-  for (const key of ["area", "status", "subject_type", "due_state", "ordering"] as const) {
+  for (const key of ["area", "status", "subject_type", "due_state", "ordering", "member", "q"] as const) {
     if (filters[key]) query.set(key, filters[key]!);
   }
   if (filters.page && filters.page > 1) query.set("page", String(filters.page));
@@ -78,7 +80,13 @@ export const areaKeys = {
 export const areaPaymentsApi = {
   list: (id: number, filters: QueueFilters) => staffRequest<Paginated<AreaQueueRow>>(areaQueuePath(id, filters)),
   summary: (id: number) => staffRequest<{ groups: AreaGroup[] }>(`${base(id)}/area-queue/summary`),
-  claims: (id: number, area?: string) => staffRequest<Paginated<AreaClaim>>(`${base(id)}/area-queue/claims${area ? `?area=${encodeURIComponent(area)}` : ""}`),
+  claims: (id: number, area?: string, page = 1) => {
+    const query = new URLSearchParams();
+    if (area) query.set("area", area);
+    if (page > 1) query.set("page", String(page));
+    const qs = query.toString();
+    return staffRequest<Paginated<AreaClaim>>(`${base(id)}/area-queue/claims${qs ? `?${qs}` : ""}`);
+  },
   confirmClaim: (id: number, claim: number) => staffRequest<AreaClaim>(`${base(id)}/area-queue/claims/${claim}/confirm`, post()),
   rejectClaim: (id: number, claim: number, note: string) =>
     staffRequest<AreaClaim>(`${base(id)}/area-queue/claims/${claim}/reject`, post({ note })),

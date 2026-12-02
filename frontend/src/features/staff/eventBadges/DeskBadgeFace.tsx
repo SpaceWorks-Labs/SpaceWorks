@@ -10,9 +10,11 @@ export function deskSize(design: DeskDesign) {
   return { widthMm: design.document.front.page_width_mm, heightMm: design.document.front.page_height_mm };
 }
 
-function FreeCanvasFace({ badge, design, logos, pxPerMm }: { badge: DeskBadge; design: DeskDesign; logos: DeskBundle["logos"]; pxPerMm: number }) {
+type Face = "front" | "back";
+
+function FreeCanvasFace({ badge, design, logos, pxPerMm, face }: { badge: DeskBadge; design: DeskDesign; logos: DeskBundle["logos"]; pxPerMm: number; face: Face }) {
   const { widthMm, heightMm } = deskSize(design);
-  const front = design.document.front;
+  const front = (face === "back" ? design.document.back : design.document.front) ?? design.document.front;
   const qr = useQrImage(badge.checkin_payload);
   const values = badgeValues(badge);
   const live = { photo: badge.photo ?? null, logos, assets: design.assets ?? {}, desk_qr: null, verify_qr: null };
@@ -28,8 +30,8 @@ function FreeCanvasFace({ badge, design, logos, pxPerMm }: { badge: DeskBadge; d
   </div>;
 }
 
-export function DeskBadgeFace({ badge, design, logos, pxPerMm }: { badge: DeskBadge; design: DeskDesign; logos: DeskBundle["logos"]; pxPerMm: number }) {
-  if (!design.settings) return <FreeCanvasFace badge={badge} design={design} logos={logos} pxPerMm={pxPerMm} />;
+export function DeskBadgeFace({ badge, design, logos, pxPerMm, face = "front" }: { badge: DeskBadge; design: DeskDesign; logos: DeskBundle["logos"]; pxPerMm: number; face?: Face }) {
+  if (!design.settings) return <FreeCanvasFace badge={badge} design={design} logos={logos} pxPerMm={pxPerMm} face={face} />;
   // A logo the event has no picture for is drawn empty, as it prints; the rest use the data URLs.
   const absent = Object.entries(logos).filter(([, url]) => !url).map(([source]) => source);
   // No check-in payload (a provisional badge): print no QR rather than the designer's placeholder pattern.

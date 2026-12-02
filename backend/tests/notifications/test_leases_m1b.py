@@ -1,5 +1,5 @@
 """Real DB worker races: one claim, no expiry resend, fenced provider completion."""
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from datetime import timedelta
 from threading import Barrier, Event
 

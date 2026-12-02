@@ -31,6 +31,7 @@ class ChatTemplateSerializer(serializers.ModelSerializer):
         model = ChatTemplate
         fields = ("id", "feature", "event", "text_body", "is_active", "updated_at")
         read_only_fields = ("id", "updated_at")
+        extra_kwargs = {"text_body": {"max_length": 10000}}
 
     def validate(self, attrs):
         feature = attrs.get("feature", getattr(self.instance, "feature", None))
@@ -98,7 +99,7 @@ class ChatTemplateDetailBase(APIView):
                      meta={"via": "console", "feature": row.feature, "event": row.event})
         return Response(ChatTemplateSerializer(row).data)
 
-    @extend_schema(tags=TAGS, summary="Remove a chat template (the event goes back to the built-in text)",
+    @extend_schema(request=None, tags=TAGS, summary="Remove a chat template (the event goes back to the built-in text)",
                    responses={204: None, **errors(401, 403, 404)})
     def delete(self, request, makerspace_id, pk):
         row = self._row(makerspace_id, pk)

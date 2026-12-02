@@ -21,20 +21,22 @@ def eligible(envelope, channel, endpoint=None):
     from apps.makerspaces.models import MakerspaceMembership
     from apps.accounts import rbac
     user, space = envelope.recipient, envelope.makerspace
+    from .security_purpose import designated, eligible as security_eligible
+    security = designated(envelope) and security_eligible(envelope)
     user.refresh_from_db()
-    if not user.is_active or user.access_status != "active" or user.is_tenant_dump_stub or user.deletion_requested_at:
+    if not security and (not user.is_active or user.access_status != "active" or user.is_tenant_dump_stub or user.deletion_requested_at):
         return False
     if not module_enabled(space, channel):
         return False
-    if envelope.audience != "staff" and not has_tenant_tie(user, space):
+    if not security and envelope.audience != "staff" and not has_tenant_tie(user, space):
         return False
     # The opt-out lives on the row of the track this envelope addresses.
     track = MakerspaceMembership.Track.STAFF if envelope.audience == "staff" else MakerspaceMembership.Track.COMMUNITY
     membership = rbac.scope_notification_policy(MakerspaceMembership.track_manager(track).all(),
         makerspace_id=space.pk).filter(user=user).first()
-    if membership and (membership.status == "revoked" or not membership.receives_notifications):
+    if not security and membership and (membership.status == "revoked" or not membership.receives_notifications):
         return False
-    if not personal_enabled(space, user.pk, envelope.feature, channel, event=envelope.event):
+    if not security and not personal_enabled(space, user.pk, envelope.feature, channel, stream=envelope.stream, event=envelope.event):
         return False
     config = ChannelConfiguration.objects.filter(makerspace=space, channel=channel,
         enabled=True, personal_enabled=True, activation_hold=False).first()
@@ -105,7 +107,8 @@ def send_sms(delivery):
     if allowed is None:
         return ProviderResult(False, error_code="template_required")
     context = {key: envelope.context[key] for key in allowed if key in envelope.context}
-    content = prepare_sms(render_sms(envelope.feature, envelope.event, audience, context))
+    from .reminder_wording import sms_text
+    content = prepare_sms(sms_text(envelope) or render_sms(envelope.feature, envelope.event, audience, context))
     NotificationDelivery.objects.filter(pk=delivery.pk).update(estimated_segments=content.estimated_segments)
     from .notification_resolution import eligible as source_eligible
     from .messaging.protections import recipient_hash

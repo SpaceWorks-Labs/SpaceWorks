@@ -76,5 +76,5 @@ def safe_error(result):
     allowed = {"timeout", "rate_limited", "unavailable", "blocked", "invalid_endpoint",
                "template_required", "not_configured", "provider_error", "quota_exceeded", "unsupported",
                "document_render_failed", "document_size_exceeded", "document_not_authorized",
-               "ambiguous_timeout", "connection_failed", "invalid_response", "attempts_exhausted"}
+               "unknown_provider_outcome", "ambiguous_timeout", "connection_failed", "invalid_response", "attempts_exhausted"}
     return result.error_code if result.error_code in allowed else "provider_error"

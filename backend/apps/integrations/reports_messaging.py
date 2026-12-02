@@ -23,7 +23,7 @@ def messaging_row(channel, *, period=None, measurement="delivery_cohort", **dime
     }
 
 
-def messaging_rows(space, *, grain="day", date_range=None):
+def messaging_rows(space, *, grain="day", date_range=None, actor=None):
     date_range = calendar_range(date_range, space)
     rows = []
     for channel in CHANNELS:
@@ -41,7 +41,7 @@ def messaging_rows(space, *, grain="day", date_range=None):
                                       abandoned_webhook_count=count))
         from apps.operations.reports_notification_consent import consented_members
         rows.append(messaging_row(channel, measurement="current_consent_snapshot",
-                                  consented_member_count=consented_members(space, channel)))
+                                  consented_member_count=consented_members(space, channel, actor)))
     return rows
 
 

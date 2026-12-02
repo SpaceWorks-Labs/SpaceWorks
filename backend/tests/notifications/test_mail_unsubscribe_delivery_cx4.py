@@ -17,7 +17,8 @@ from tests.notifications.test_broadcasts import url, world
 from tests.return_helpers import authenticated_client
 from tests.test_notification_families_f3 import family_world
 
-pytestmark = pytest.mark.django_db
+# Canonical envelope mail must be sent after commit (delivery.send refuses an open atomic block).
+pytestmark = pytest.mark.django_db(transaction=True)
 BASE = "https://makers.example"
 
 

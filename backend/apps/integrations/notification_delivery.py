@@ -2,7 +2,7 @@
 from datetime import timedelta
 from random import randint
 
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from .models_contract import NotificationDelivery as Delivery
@@ -54,7 +54,13 @@ def _ensure_deliveries(envelope, *, fallback=False, allow_email=True):
                 sender = None
         from .notification_sender import configuration_sender_key
         from .messaging.protections import recipient_hash
-        Delivery.objects.get_or_create(envelope=envelope, channel=target.channel, defaults={
+        from .reminder_routing import is_single_route
+        # A routed reminder sends ONE message: the partial unique index lets only one live leg exist.
+        routed = target.channel != "in_app" and is_single_route(envelope)
+        try:
+            with transaction.atomic():
+                Delivery.objects.get_or_create(envelope=envelope, channel=target.channel, defaults={
+                "single_route": routed,
                 "target_key": f"endpoint:{endpoint.pk}" if endpoint else target.channel,
                 "makerspace": envelope.makerspace, "endpoint": endpoint,
                 "provider": config.provider if config else "builtin",
@@ -66,56 +72,12 @@ def _ensure_deliveries(envelope, *, fallback=False, allow_email=True):
                 "recipient_phone_hash": recipient_hash("phone", envelope.recipient.phone_e164 if target.channel == "sms" else endpoint.destination)
                     if target.channel in {"sms", "whatsapp"} else "",
             })
+        except (IntegrityError, Delivery.DoesNotExist):
+            continue
     return envelope.deliveries.all()
 
 
-@guarded(sending=True)
-def claim(delivery_id):
-    from django.conf import settings
-    now = timezone.now()
-    with transaction.atomic():
-        row = Delivery.objects.select_for_update().get(pk=delivery_id)
-        if row.historical or row.state in SUCCESS | {"skipped", "held"}:
-            if row.state in SUCCESS and row.claim_until and row.claim_until <= now:
-                # A callback proved acceptance while this attempt's lease was live.
-                # That is not an unknown outcome: progress never drops back to held,
-                # but the stale lease is cleared so recovery stops re-selecting it.
-                row.claim_until, row.next_attempt_at = None, None
-                row.save(update_fields=["claim_until", "next_attempt_at", "updated_at"])
-            return None
-        if row.state == "failed" and not row.retryable:
-            return None
-        if getattr(settings, "SPACEWORKS_DEPLOYMENT_PROFILE", "full") == "free" and row.claim_until is not None:
-            return None  # Expiry cannot prove the old provider attempt stopped.
-        if row.claim_until and row.claim_until > now:
-            return None
-        if row.claim_until and row.claim_until <= now and row.channel in {"sms", "whatsapp", "native_push"}:
-            row.state, row.retryable, row.last_error = "held", False, "unknown_provider_outcome"
-            row.claim_until, row.next_attempt_at = None, None
-            row.save(update_fields=["state", "retryable", "last_error", "claim_until", "next_attempt_at", "updated_at"])
-            return None
-        if row.attempt_count >= MAX_ATTEMPTS:
-            row.state, row.retryable, row.claim_until, row.next_attempt_at = "failed", False, None, None
-            row.last_error = "attempt_budget_exhausted"
-            row.save()
-            return None
-        if row.claim_until and row.claim_until <= now:
-            row.ambiguous_count += 1
-            if row.ambiguous_count >= 2:
-                row.state, row.retryable, row.claim_until, row.next_attempt_at = "failed", False, None, None
-                row.last_error = "timeout"
-                row.save()
-                return None
-        if row.next_attempt_at and row.next_attempt_at > now:
-            return None
-        row.claim_until = now + timedelta(minutes=5)
-        row.attempt_count += 1
-        if row.provider == "meta":
-            # The next signed attempt has its own provider message. Old callbacks
-            # cannot bind to it by ID or by their previous attempt reference.
-            row.provider_id = ""
-        row.save(update_fields=["claim_until", "provider_id", "attempt_count", "ambiguous_count", "updated_at"])
-    return row
+from .notification_delivery_claim import claim  # noqa: E402,F401
 
 
 @guarded(sending=True)
@@ -130,6 +92,9 @@ def send(delivery_id):
 
 def _send(delivery_id):
     bounded.check()
+    from .notification_personal_quiet import defer
+    if defer(delivery_id):
+        return
     row = claim(delivery_id)
     if row is None:
         return
@@ -150,6 +115,8 @@ def _send(delivery_id):
     try:
         from .notification_sources import render
         rendered = render(envelope)
+        from .reminder_wording import apply_wording
+        rendered = apply_wording(envelope, row.channel, rendered)
         if row.channel not in {"in_app", "native_push"}:
             from .notification_links import external_links
             rendered = external_links(envelope.makerspace, rendered)
@@ -192,7 +159,8 @@ def _send(delivery_id):
     except Exception as exc:
         ambiguous = type(exc).__name__ in {"Timeout", "ReadTimeout", "ConnectTimeout", "ReadTimeoutError"}
         from django.conf import settings
-        if getattr(settings, "SPACEWORKS_DEPLOYMENT_PROFILE", "full") == "free" and row.channel != "email":
+        if row.channel in {"telegram", "slack", "mattermost", "discord"} or (
+                getattr(settings, "SPACEWORKS_DEPLOYMENT_PROFILE", "full") == "free" and row.channel != "email"):
             # Only explicit provider results prove a definite rejection. An
             # unexpected transport exception may follow remote acceptance.
             ambiguous = True
@@ -224,7 +192,7 @@ def record_result(row, result):
             return current
         from django.conf import settings
         if (getattr(settings, "SPACEWORKS_DEPLOYMENT_PROFILE", "full") == "free"
-                and current.channel != "email" and result.ambiguous and current.state not in SUCCESS):
+                and current.channel not in {"email", "telegram", "slack", "mattermost", "discord"} and result.ambiguous and current.state not in SUCCESS):
             bounded.check()
             current.state, current.retryable = "failed", False
             current.next_attempt_at, current.last_error = None, "acceptance_uncertain"
@@ -232,9 +200,10 @@ def record_result(row, result):
             # Keep claim_until as an unresolved receipt, regardless of its age.
             current.save(update_fields=["state", "retryable", "next_attempt_at", "last_error",
                                         "ambiguous_count", "updated_at"])
+            from .operation_failure_hooks import delivery as observe_delivery
+            observe_delivery(current)
             return current
-        if (getattr(settings, "SPACEWORKS_DEPLOYMENT_PROFILE", "full") == "free"
-                and current.channel == "email" and result.error_code == "email_deferred"
+        if (current.channel == "email" and result.error_code == "email_deferred"
                 and current.state not in SUCCESS):
             # The durable EmailLog owns provider attempts; waiting for quota is not a personal attempt.
             bounded.check()
@@ -260,7 +229,7 @@ def record_result(row, result):
         current.claim_until = None
         current.provider_id = result.provider_id or current.provider_id
         current.ambiguous_count += int(result.ambiguous)
-        addressed_hold = result.ambiguous and current.channel in {"sms", "whatsapp", "native_push"}
+        addressed_hold = result.ambiguous and current.channel in {"sms", "whatsapp", "native_push", "telegram", "slack", "mattermost", "discord", "email"}
         retry = result.retryable and not addressed_hold and current.attempt_count < MAX_ATTEMPTS and current.ambiguous_count < 2
         current.state = ("sent" if current.provider == "builtin" else "accepted") if result.accepted else "retrying" if retry else "failed"
         current.retryable = bool(retry and not result.accepted)
@@ -281,6 +250,8 @@ def record_result(row, result):
     if current.channel == "whatsapp" and not (result.accepted or result.ambiguous or current.provider_id):
         from .messaging.correlation import release_canonical_probe
         release_canonical_probe(current)
+    from .operation_failure_hooks import delivery as observe_delivery
+    observe_delivery(current)
     if current.state == "failed":
         fallback_if_exhausted(current.envelope)
     return current
@@ -288,6 +259,12 @@ def record_result(row, result):
 
 def fallback_if_exhausted(envelope):
     if envelope.source_kind == "migration.history":
+        return
+    from .reminder_routing import exhausted, is_single_route
+    if is_single_route(envelope):
+        # One message per reminder: the NEXT channel opens only after every opened leg ended dead.
+        if exhausted(envelope):
+            ensure_deliveries(envelope)
         return
     rows = envelope.deliveries.exclude(channel="email")
     if not rows.filter(state__in=SUCCESS).exists() and not rows.filter(state__in=["retrying", "held"]).exists():

@@ -10,14 +10,13 @@ from django.db import connections, transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from apps.events.services_bulk_invites import bulk_invites
 from apps.integrations.delivery_services import retry_delivery
 from apps.integrations.dispatch_delivery import _deliver
 from apps.integrations.dispatch_outbox import dispatch_email
 from apps.integrations.models import EmailLog
 from apps.integrations.services import EmailRetryError, retry_email_log
 from apps.tenant_migration.gate_locks import SOURCE_GATE_LOCK_NAMESPACE
-from tests.events.lane_d_helpers import fixture, smtp
+from tests.events.lane_d_helpers import fixture, invite, smtp
 
 pytestmark = pytest.mark.django_db
 
@@ -33,7 +32,7 @@ def test_email_task_reuses_boundary_without_application_lock_or_smtp_transaction
     from apps.integrations.tasks import deliver_email_task
 
     space, actor, user, event, registration = fixture(monkeypatch)
-    bulk_invites(event, actor, [user.email])
+    invite(event, actor, [user.email])
     log = EmailLog.objects.get(source_kind="event_invitation")
     secondary = connections["default"].copy()
     send = smtp(monkeypatch)
@@ -84,7 +83,7 @@ def test_invitation_retries_reconstruct_empty_stored_bodies(
         monkeypatch.setattr("apps.integrations.tasks.deliver_email_task.delay",
                             Mock(side_effect=OSError("broker offline")))
     with django_capture_on_commit_callbacks(execute=True):
-        bulk_invites(event, actor, [user.email])
+        invite(event, actor, [user.email])
     log = EmailLog.objects.get(source_kind="event_invitation")
     send = smtp(monkeypatch)
     if failure == "smtp":
@@ -115,13 +114,13 @@ def test_invitation_retries_reconstruct_empty_stored_bodies(
 @pytest.mark.parametrize("route", ["delivery", "email", "flush"])
 def test_invitation_retry_rechecks_revocation(monkeypatch, django_capture_on_commit_callbacks, route):
     space, actor, user, event, registration = fixture(monkeypatch)
-    bulk_invites(event, actor, [user.email])
+    invite(event, actor, [user.email])
     log = EmailLog.objects.get(source_kind="event_invitation")
     log.status = "failed"
     log.save(update_fields=["status"])
-    invite = event.invites.get()
-    invite.revoked_at = timezone.now()
-    invite.save(update_fields=["revoked_at"])
+    row = event.invites.get()  # not `invite`: that name is the imported helper
+    row.revoked_at = timezone.now()
+    row.save(update_fields=["revoked_at"])
     send = smtp(monkeypatch)
     enqueue = lambda pk: _deliver(EmailLog.objects.get(pk=pk))
     monkeypatch.setattr("apps.integrations.services._enqueue", enqueue)

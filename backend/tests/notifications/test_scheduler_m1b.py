@@ -35,3 +35,12 @@ def test_delivery_and_sweep_are_registered_celery_tasks_with_source_gate_coverag
         assert task.name in TASK_INTERNAL_PARTICIPANTS
         assert callable(task.run)
         assert task.app.tasks[task.name] is task._get_current_object()
+
+
+def test_security_mail_recovery_has_the_same_five_minute_schedule_in_both_runners():
+    task = "apps.accounts.tasks_security_alerts.recover_security_alerts_task"
+    entry = settings.CELERY_BEAT_SCHEDULE["recover-security-alerts"]
+    assert (entry["task"], entry["schedule"]._orig_minute, entry["schedule"]._orig_hour) == (task, "*/5", "*")
+    assert [row for row in SCHEDULED_TASKS if row[0] == "recover-security-alerts"] == [
+        ("recover-security-alerts", task, 5)]
+    assert task in {entry.target for entry in validate_task_coverage()}

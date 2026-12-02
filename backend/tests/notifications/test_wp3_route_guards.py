@@ -30,7 +30,9 @@ def test_wp3_openapi_declares_requests_responses_and_errors():
     for path, methods in operations.items():
         for method in methods:
             operation = schema['paths'][path][method]
-            assert {'400', '403', '404'} <= operation['responses'].keys(), (path, method)
+            # Decision 1119(c): the signed bounce callback answers a missing space as 403, so it declares no 404.
+            required = {'400', '403'} if path.endswith('/bounce-webhook') else {'400', '403', '404'}
+            assert required <= operation['responses'].keys(), (path, method)
             if method in {'post', 'patch'} and 'calendar/' not in path:
                 assert 'requestBody' in operation, (path, method)
             assert any(code.startswith('2') for code in operation['responses'])

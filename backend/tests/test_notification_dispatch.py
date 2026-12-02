@@ -279,14 +279,18 @@ def test_managed_null_and_minus_one_are_unlimited(unlimited, monkeypatch):
 
 
 def test_self_host_ignores_zero_cap_without_counter(monkeypatch):
+    # Decisions 281 addendum / 328a: nothing is enforced on a self-host until a limit is SET; a limit the
+    # superadmin sets applies to an own or hosted space alike, so a stored zero is no longer ignored.
     space = configure(make_space("notification-self-host"), "slack")
-    space.resource_limit_overrides = {"slack": 0}
-    space.save(update_fields=["resource_limit_overrides"])
     monkeypatch.setattr(limits, "is_self_host", lambda: True)
     monkeypatch.setattr("apps.integrations.webhooks.send_webhook", Mock(return_value=True))
 
     assert dispatch(space, sync=True).status == NotificationDeliveryStatus.SENT
     assert not DailyNotificationCounter.objects.exists()
+
+    space.resource_limit_overrides = {"slack": 0}
+    space.save(update_fields=["resource_limit_overrides"])
+    assert dispatch(space, sync=True).status == NotificationDeliveryStatus.FAILED
 
 
 def test_telegram_global_token_fallback_is_configured(settings, monkeypatch):

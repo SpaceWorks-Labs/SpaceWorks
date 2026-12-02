@@ -3,6 +3,7 @@
 from django.utils.translation import gettext
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
+from apps.core.input_bounds import bounded_json_dict
 
 from .mail_providers.config import PROVIDERS, validate_config
 from .smtp_validation import validate_smtp_settings
@@ -62,7 +63,7 @@ def apply_provider_update(instance, attrs):
 
 class EmailProviderFields(serializers.Serializer):
     email_provider = serializers.ChoiceField(choices=["", "inherit", *PROVIDERS], required=False)
-    email_provider_config = serializers.DictField(write_only=True, required=False)
+    email_provider_config = bounded_json_dict(50, write_only=True, required=False)
     email_provider_configured = serializers.SerializerMethodField()
 
     def get_email_provider_configured(self, instance):

@@ -5,6 +5,7 @@ from django.db import transaction
 
 from apps.accounts import rbac
 from apps.integrations.models import EmailLog, NotificationDeliveryLog
+from apps.integrations.delivery_lease import LeaseLost, lease_save
 from apps.integrations.delivery_content import content, recipient_address
 from apps.integrations.notify import NotificationResult
 from apps.integrations.timing_dispatch import RELEASING
@@ -66,14 +67,20 @@ def dispatch(space, row, message, now, tz):
     if log is None:
         return NotificationResult(False)
     if quiet_until(space, 'email' if kind == 'email' else log.channel, now):
-        defer_log(log, kind=kind, now=now)
+        try:
+            defer_log(log, kind=kind, now=now)
+        except LeaseLost:
+            return NotificationResult(False)
         return NotificationResult(True)
     from .delivery_sources import finished, prepare
     # Sources resolve live recipients as well as content. Suppression must use
     # that address, rather than the account address captured before quiet hours.
     if (isinstance(log, EmailLog) and not prepare(log)) or not _allowed(log, space):
         log.status, log.error = 'skipped', 'notification_disabled_before_release'
-        log.save(update_fields=['status', 'error', 'updated_at'])
+        try:
+            lease_save(log, ['status', 'error', 'updated_at'])
+        except LeaseLost:
+            return NotificationResult(False)
         finished(log)
         return NotificationResult(False)
     token = RELEASING.set(True)
@@ -107,7 +114,10 @@ def _digest(space, row, now):
     # A disabled digest must not be converted to ordinary quiet-hours email.
     if digests_enabled and quiet:
         for log in queryset.iterator():
-            defer_log(log, kind='email', now=now)
+            try:
+                defer_log(log, kind='email', now=now)
+            except LeaseLost:
+                continue
         return NotificationResult(True)
     groups = {}
     # Bound each batch. Tail gets its own reminder identity rather than disappearing.
@@ -116,7 +126,10 @@ def _digest(space, row, now):
             from .delivery_sources import digestible, prepare
             if not digestible(log) or never_deferred(log.stream, log.event):
                 # Campaign and safety mail keep their ordinary delivery policy.
-                if quiet and defer_log(log, kind='email', now=now):
+                try:
+                    if quiet and defer_log(log, kind='email', now=now):
+                        continue
+                except LeaseLost:
                     continue
                 token = RELEASING.set(True)
                 try:
@@ -134,7 +147,12 @@ def _digest(space, row, now):
                 groups.setdefault((family, recipient_address(log), log.audience), []).append(log)
             log.status = 'skipped'
             log.error = 'included_in_daily_digest' if allowed else 'notification_disabled_before_release'
-            log.save(update_fields=['status', 'error', 'updated_at'])
+            try:
+                lease_save(log, ['status', 'error', 'updated_at'])
+            except LeaseLost:
+                if allowed:
+                    groups[(family, recipient_address(log), log.audience)].remove(log)
+                continue
         token = RELEASING.set(True)
         summaries = []
         try:

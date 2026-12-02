@@ -82,10 +82,14 @@ def call(credentials, url, payload=None):
         logger.warning("whatsapp_twilio_rejected", extra={"status": exc.code, "error_code": result.error_code})
         return None, result
     except (TimeoutError, socket.timeout):
+        logger.warning("whatsapp_twilio_failed", extra={
+            "channel": "whatsapp", "operation": "request", "error_code": "timeout"})
         return None, ProviderResult(False, retryable=True, error_code="timeout", sanitized_error="timeout", ambiguous=True)
     except error.URLError as exc:
         timed_out = isinstance(exc.reason, (TimeoutError, socket.timeout))
         name = "timeout" if timed_out else "unavailable"
+        logger.warning("whatsapp_twilio_failed", extra={
+            "channel": "whatsapp", "operation": "request", "error_code": name})
         # A dropped connection can occur after Twilio accepted a POST too.
         return None, ProviderResult(False, retryable=True, error_code=name, sanitized_error=name,
                                     ambiguous=payload is not None)

@@ -69,6 +69,8 @@ def apply_callback(configuration, event, *, observation=None):
             row.claim_until = None
             row.provider_id = event.provider_id
             row.save(update_fields=["state", "provider_id", "retryable", "next_attempt_at", "claim_until", "updated_at"])
+            from .operation_failure_hooks import delivery as observe_delivery
+            observe_delivery(row)
             from apps.audit.services import record
             record(None, "notification.delivery_observed", makerspace=row.makerspace, target=row,
                 meta={"channel": row.channel, "state": row.state})

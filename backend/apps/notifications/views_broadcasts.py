@@ -1,4 +1,3 @@
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, OpenApiParameter
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
@@ -6,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.admin_api.permissions import gate_local_action
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.platform import feature_enabled
@@ -33,8 +33,9 @@ class BroadcastCreateView(APIView):
     def get(self, request, makerspace_id):
         from apps.makerspaces.models import MembershipPlan
         from apps.makerspaces.platform import module_enabled
-        space = get_object_or_404(rbac.scope_by_action(request.user, rbac.Action.MANAGE_MEMBERS,
-                                                     Makerspace.objects.all(), field='pk'), pk=makerspace_id)
+        space = gate_local_action(request.user, rbac.Action.MANAGE_MEMBERS, Makerspace.objects.all(), field='pk',
+                                  before=lambda sid: require_broadcasts(Makerspace.objects.get(pk=sid)),
+                                  pk=makerspace_id)  # 593: 403 after the module and feature gates
         require_broadcasts(space)
         plans = rbac.scope_notification_policy(MembershipPlan.objects.all(), makerspace_id=space.pk).order_by('name', 'pk').values('id', 'name')
         machine_types = []
@@ -47,8 +48,9 @@ class BroadcastCreateView(APIView):
     @extend_schema(tags=['Member communication'], request=BroadcastInputSerializer,
                    responses={201: BroadcastResultSerializer, **errors(400, 401, 403, 404, 423, 503)})
     def post(self, request, makerspace_id):
-        space = get_object_or_404(rbac.scope_by_action(request.user, rbac.Action.MANAGE_MEMBERS,
-                                                     Makerspace.objects.all(), field='pk'), pk=makerspace_id)
+        space = gate_local_action(request.user, rbac.Action.MANAGE_MEMBERS, Makerspace.objects.all(), field='pk',
+                                  before=lambda sid: require_broadcasts(Makerspace.objects.get(pk=sid)),
+                                  pk=makerspace_id)  # 593: 403 after the module and feature gates
         require_broadcasts(space)
         serializer = BroadcastInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)

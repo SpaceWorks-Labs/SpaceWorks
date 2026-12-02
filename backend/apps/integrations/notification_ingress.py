@@ -217,7 +217,9 @@ def recover(limit=200):
         try:
             process(pk)
         except Exception as exc:
-            NotificationIngress.objects.filter(pk=pk).update(state="held", last_error="receipt_unavailable",
+            # Conditional: a concurrent worker may have processed the receipt since the read above (FIX-895).
+            NotificationIngress.objects.filter(pk=pk).exclude(state="processed").update(
+                state="held", last_error="receipt_unavailable",
                 next_attempt_at=timezone.now() + timedelta(minutes=5))
             logger.warning("notification_ingress_recovery_deferred", extra={"receipt_id": pk, "failure_type": type(exc).__name__})
     # Never wipe a retired verifier while a correlated receipt still needs replay.

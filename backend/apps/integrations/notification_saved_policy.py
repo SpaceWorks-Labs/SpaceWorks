@@ -14,12 +14,26 @@ def saved_selection(space, user, category):
     if table not in connection.introspection.table_names():
         return None
     with connection.cursor() as cursor:
-        cursor.execute(f"SELECT channels, email_fallback FROM {connection.ops.quote_name(table)} "
+        columns = {column.name for column in connection.introspection.get_table_description(cursor, table)}
+        event_column = "event_overrides" if "event_overrides" in columns else "'{}'"
+        quiet_column = "quiet_hours" if "quiet_hours" in columns else "'{}'"
+        cursor.execute(f"SELECT channels, email_fallback, {event_column}, {quiet_column} FROM {connection.ops.quote_name(table)} "
             "WHERE makerspace_id = %s AND user_id = %s AND category = %s", [space.pk, user.pk, category])
         row = cursor.fetchone()
     if row is None:
         return None
-    channels, fallback = row
+    channels, fallback, events, quiet = row
+    if isinstance(quiet, str):
+        try:
+            quiet = json.loads(quiet)
+        except ValueError:
+            quiet = {}
+    if isinstance(events, str):
+        try:
+            events = json.loads(events)
+        except ValueError:
+            events = {}
+    events = events if isinstance(events, dict) else {}
     if isinstance(channels, str):
         try:
             channels = json.loads(channels)
@@ -27,7 +41,7 @@ def saved_selection(space, user, category):
             channels = None
     if not isinstance(channels, list) or any(not isinstance(value, str) for value in channels):
         return SimpleNamespace(channels=[], email_fallback=False)
-    return SimpleNamespace(channels=channels, email_fallback=bool(fallback))
+    return SimpleNamespace(channels=channels, email_fallback=bool(fallback), event_overrides=events, quiet_hours=quiet)
 
 
 def opted_out(space, user_id, feature, channel):

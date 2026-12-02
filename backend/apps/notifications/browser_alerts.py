@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 
 from celery import shared_task
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)
@@ -113,12 +114,23 @@ def _deliver(row):
         except Exception:
             status = 0
         now = timezone.now()
-        if status in (200, 201, 202):
-            subscription.last_sent_at, subscription.failures = now, 0
-            sent += 1
-        else:
-            subscription.failures += 1
-            if status in (404, 410) or subscription.failures >= MAX_FAILURES:
-                subscription.revoked_at = now
-        subscription.save(update_fields=["last_sent_at", "failures", "revoked_at"])
+        # The push round-trip is slow, so the counter is applied to the row re-read under its lock: two overlapping
+        # deliveries to one subscription each add their failure instead of overwriting each other's snapshot.
+        with transaction.atomic():
+            current = BrowserAlertSubscription.objects.select_for_update().filter(pk=subscription.pk).first()
+            if current is None:
+                continue
+            if status in (200, 201, 202):
+                current.last_sent_at, current.failures = now, 0
+                sent += 1
+            else:
+                current.failures += 1
+                if status not in (404, 410):
+                    # Transport outage or push-service refusal: one sanitized diagnostic, no provider detail or endpoint.
+                    logger.warning("browser_alert_unavailable", extra={
+                        "row_id": row.pk, "subscription_id": subscription.pk, "status": status,
+                        "error_code": "browser_alert_unavailable"})
+                if status in (404, 410) or current.failures >= MAX_FAILURES:
+                    current.revoked_at = now
+            current.save(update_fields=["last_sent_at", "failures", "revoked_at"])
     return sent

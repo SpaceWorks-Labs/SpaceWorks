@@ -1,6 +1,6 @@
 """Unique sender claims and callback credentials retained for fourteen days."""
 from datetime import timedelta
-
+from django.utils.translation import gettext_lazy
 from django.db import IntegrityError, transaction
 from django.db.models import Case, IntegerField, Max, Q, Value, When
 from django.utils import timezone
@@ -13,7 +13,7 @@ from .locks import advisory_lock
 class SenderInUse(APIException):
     status_code = 409
     default_code = "sender_in_use"
-    default_detail = {"code": "sender_in_use", "detail": "This sender is reserved by another configuration."}
+    default_detail = {"code": "sender_in_use", "detail": gettext_lazy("This sender is reserved by another configuration.")}
 
 
 @transaction.atomic

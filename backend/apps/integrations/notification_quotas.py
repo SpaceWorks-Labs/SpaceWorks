@@ -16,13 +16,17 @@ def reserve(delivery):
         addressed = row.channel in {"sms", "whatsapp"}
         if addressed and row.quota_reserved_at:
             return True
-        day = timezone.now().date().isoformat()
+        from apps.makerspaces.local_time import to_local
+        day = to_local(delivery.makerspace, timezone.now()).date().isoformat()
         usage = (config.usage if config and config.usage.get("day") == day
             else {"day": day, "total": 0, "recipients": {}})
         key = str(delivery.envelope.recipient_id)
         personal = usage.get("recipients", {}).get(key, 0)
         if config and ((config.quotas.get("daily_limit") and usage["total"] >= config.quotas["daily_limit"])
                 or (config.quotas.get("recipient_daily_limit") and personal >= config.quotas["recipient_daily_limit"])):
+            from .operation_failure_policy import quota_warning
+            quota_warning(delivery.makerspace, "integration." + row.channel, day, usage["total"], config.quotas.get("daily_limit"))
+            quota_warning(delivery.makerspace, "integration." + row.channel + ".recipient", day, personal, config.quotas.get("recipient_daily_limit"))
             return False
         # Check both local limits BEFORE spending the deployment-wide reservation.
         if row.channel not in {"email", "in_app"} and not limits.reserve_notification_quota(delivery.makerspace, row.channel):
@@ -32,6 +36,9 @@ def reserve(delivery):
             usage["recipients"][key] = personal + 1
             config.usage = usage
             config.save(update_fields=["usage", "updated_at"])
+            from .operation_failure_policy import quota_warning
+            quota_warning(delivery.makerspace, "integration." + row.channel, day, usage["total"], config.quotas.get("daily_limit"))
+            quota_warning(delivery.makerspace, "integration." + row.channel + ".recipient", day, personal + 1, config.quotas.get("recipient_daily_limit"))
         if addressed:
             row.quota_reserved_at = timezone.now()
             row.save(update_fields=["quota_reserved_at", "updated_at"])

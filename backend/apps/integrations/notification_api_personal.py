@@ -129,18 +129,25 @@ class PersonalSelectionView(APIView):
         from .notification_availability import available_channels
         preferences = []
         for category in NotificationFeature.values:
-            channels, fallback = selected_policy(SimpleNamespace(makerspace=space, recipient=user,
+            channels, fallback = selected_policy(SimpleNamespace(source_kind="", makerspace=space, recipient=user,
                 recipient_id=user.pk, makerspace_id=space.pk, feature=category))
             preferences.append({"category": category, "channels": channels, "email_fallback": fallback,
                                 "available_channels": available_channels(space, category)})
-        return Response({"preferences": preferences})
+            from .notification_event_preferences import choices
+            from .notification_personal_policy import preference_for
+            saved = preference_for(space, user, category)
+            preferences[-1].update(events=choices(space, user, category),
+                                    event_overrides=getattr(saved, "event_overrides", {}) if saved else {},
+                                    quiet_hours=getattr(saved, "quiet_hours", {}) if saved else {})
+        from .notification_event_preferences import platform_choices
+        return Response({"preferences": preferences, "platform_events": platform_choices(user)})
 
     @extend_schema(tags=["Personal notification contract"], responses={200: PreferencesSerializer, **errors(400, 401, 403, 404)})
     def get(self, request, makerspace_id):
         return self.response(contract_space(request.user, makerspace_id), request.user)
 
     @extend_schema(tags=["Personal notification contract"], request=PreferencesSerializer,
-                   description="Replace selections for supplied categories only. Omitted categories retain saved choices or product defaults.",
+                   description="Replace selections for supplied categories only. Optional event_overrides are category-bound booleans; required email cannot be disabled. Omitted overrides remain saved. Versioned support readback declares reviewed media and unavailable-channel reasons, without promising source or endpoint eligibility. platform_preferences changes only optional authority events; security, governance and hosting routes are read-only. Choices never enable a disabled channel or remove consent/suppression checks.",
                    responses={200: PreferencesSerializer, **errors(400, 401, 403, 404, 423, 503)})
     @guarded(mutation=True)
     def put(self, request, makerspace_id):
@@ -170,7 +177,18 @@ class PersonalSelectionView(APIView):
                 ).update(enabled=True)
                 policy_rows(NotificationPreference, space).update_or_create(
                     makerspace=space, user=request.user, category=preference["category"],
-                    defaults={key: preference[key] for key in ("channels", "email_fallback")})
+                    defaults={key: preference[key] for key in ("channels", "email_fallback", "event_overrides", "quiet_hours") if key in preference})
+                if "quiet_hours" in preference:
+                    from .notification_personal_quiet import release
+                    release(space, user_id=request.user.pk, category=preference["category"])
+            if "platform_preferences" in serializer.validated_data:
+                from apps.accounts.models import User
+                locked = User.objects.select_for_update().get(pk=request.user.pk)
+                locked.optional_notice_events = {**locked.optional_notice_events,
+                    **serializer.validated_data["platform_preferences"]}
+                locked.save(update_fields=["optional_notice_events"])
+                request.user.optional_notice_events = locked.optional_notice_events
             audit.record(request.user, "notification.channel_preferences_updated", makerspace=space,
-                         target=space, meta={"categories": [p["category"] for p in preferences]})
+                         target=space, meta={"categories": [p["category"] for p in preferences],
+                             "platform_events": sorted(serializer.validated_data.get("platform_preferences", {}))})
         return self.response(space, request.user)

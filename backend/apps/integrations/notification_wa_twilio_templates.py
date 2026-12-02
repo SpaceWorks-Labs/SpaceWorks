@@ -23,8 +23,14 @@ def template_payload(config, event, audience, locale, context, *, document_url=N
         audience=audience, locale=locale, approved=True, needs_review=False).first()
     if binding is None or not sid(binding.template_name, "HX"):
         return None
+    from .security_purpose import security_template, template_body_allowed
+    if security_template(binding) and not template_body_allowed(binding, binding.validation_schema.get("security_body")):
+        return None
     names = binding.variables
     if not isinstance(names, list) or len(names) > 30 or len(set(names)) != len(names):
+        return None
+    from .notification_projection import whatsapp_binding_allowed
+    if not whatsapp_binding_allowed(event, audience, names, binding.feature):
         return None
     if (DOCUMENT_MEDIA in names) != (document_url is not None):
         return None
@@ -77,7 +83,8 @@ def approved_text_content(credentials, binding, content):
     body = text.get("body") if isinstance(text, dict) else None
     samples = content.get("variables") or {}
     positions = [str(index) for index in range(1, len(binding.variables) + 1)]
-    return (isinstance(body, str) and isinstance(samples, dict) and set(samples) == set(positions)
+    from .security_purpose import template_body_allowed
+    return (template_body_allowed(binding, body) and isinstance(body, str) and isinstance(samples, dict) and set(samples) == set(positions)
         and re.findall(r"\{\{\s*(.*?)\s*\}\}", body) == positions)
 
 
@@ -93,7 +100,7 @@ def refresh_approvals(config, credentials, actor, *, content_sids=None):
         raise ValidationError({"templates": gettext("At most 100 template bindings.")})
     if len({b.template_name for b in bindings if sid(b.template_name, "HX")}) > 5:
         raise ValidationError({"content_sids": gettext("Select at most five Content SIDs per refresh.")})
-    results, approvals, contents, unavailable = {}, {}, {}, 0
+    results, schemas, approvals, contents, unavailable = {}, {}, {}, {}, 0
     for binding in bindings:
         approved = False
         if sid(binding.template_name, "HX"):
@@ -116,6 +123,10 @@ def refresh_approvals(config, credentials, actor, *, content_sids=None):
                     approved = not content_error and (approved_document_content(config, credentials, binding, content)
                         if DOCUMENT_MEDIA in binding.variables else approved_text_content(credentials, binding, content))
         results[binding.pk] = approved
+        schemas[binding.pk] = {"body": binding.variables}
+        from .security_purpose import security_template
+        if approved and security_template(binding):
+            schemas[binding.pk]["security_body"] = content["types"]["twilio/text"]["body"]
     with tenant_write(config.makerspace_id), transaction.atomic():
         current = rbac.scope_notification_policy(ChannelConfiguration.objects.select_for_update(),
             makerspace_id=config.makerspace_id).get(pk=config.pk)
@@ -127,9 +138,10 @@ def refresh_approvals(config, credentials, actor, *, content_sids=None):
             # A concurrent settings edit may have replaced the bindings entirely.
             changed += WhatsAppTemplate.objects.filter(pk=binding.pk, configuration=current,
                 template_name=binding.template_name, variables=binding.variables).exclude(
-                approved=results[binding.pk], needs_review=not results[binding.pk]).update(
+                approved=results[binding.pk], needs_review=not results[binding.pk],
+                validation_schema=schemas[binding.pk]).update(
                     approved=results[binding.pk], needs_review=not results[binding.pk],
-                    provider_identity=current.integration_identity, validation_schema={"body": binding.variables})
+                    provider_identity=current.integration_identity, validation_schema=schemas[binding.pk])
         audit.record(actor, "notification.whatsapp_templates_refreshed", makerspace=current.makerspace,
             target=current, meta={"changed": changed, "unavailable": unavailable})
     return {"checked": len(bindings), "approved": sum(results.values()), "unavailable": unavailable}

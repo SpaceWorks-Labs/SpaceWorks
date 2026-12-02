@@ -19,6 +19,7 @@ A dotted key is a capability, a bare key a module, and `a|b` is live while eithe
 import logging
 
 from .notification_catalog_events_programme import MENTOR_HELP_PERSONAL_EVENT
+from .notification_catalog_money import REIMBURSEMENT_EVENTS
 from .notification_enums import NotificationFeature as F
 
 logger = logging.getLogger(__name__)
@@ -34,6 +35,7 @@ def _many(feature, events, source):
 
 
 EVENT_SOURCES = {
+    **_many(_EV, REIMBURSEMENT_EVENTS, "event_reimbursements"),
     # Lending: optional loan features each have their own switch.
     (_HW, "waitlist_offer"): "loans.waitlist",
     (_HW, "renewed"): "loans.renewals",
@@ -54,6 +56,7 @@ EVENT_SOURCES = {
     (_BK, "issue_reported"): "bookings.issue_reporting",
     (_BK, "repair_quote_pending"): "bookings.room_repairs",
     (_BK, "invitation"): "bookings.staff_grants",
+    (_BK, "arrival_reversed"): "bookings.checkin",
     (_BK, "hours_bank_low"): "bookings.organization_bookings",
     **_many(_BK, ("maintenance_due_soon", "maintenance_overdue"), "bookings.room_maintenance"),
     # Decision 216: each linked-change notice needs the OTHER side's module too.
@@ -79,6 +82,8 @@ EVENT_SOURCES = {
     (_EV, "approval_digest"): "events.approval_digest",
     (_EV, "mentor_help_alert"): "events.mentor_chat_alerts",
     (_EV, MENTOR_HELP_PERSONAL_EVENT): "events.mentoring",
+    **_many(_EV, ("submit", "amend", "withdraw", "lock", "judge_assigned", "assignment_invalidated",
+                  "results_published", "gallery_published", "gallery_withdrawn"), "events.hackathons"),
     **_many(_EV, ("application_submitted", "application_offered", "application_waitlisted",
                   "application_rejected", "application_confirmed", "application_declined",
                   "application_expired", "application_withdrawn"),
@@ -90,7 +95,7 @@ EVENT_SOURCES = {
     **_many(_EV, ("crew_invited", "crew_decided"), "events.crew"),
     (_EV, "finalists_announced"): "events.finalists",
     **_many(_EV, ("prize_payout_recorded", "prize_split_proposed", "prize_claim_verified", "prize_forfeited",
-                  "prize_recovery_opened"), "events.prize_payouts"),
+                  "prize_recovery_opened", "prize_fulfilled"), "events.prize_payouts"),
     # Submission stages (#178-#180) live inside hackathon programmes; People's choice has its own switch (#181).
     **_many(_EV, ("stage_deadline_reminder", "stage_shortlisted", "stage_not_shortlisted", "stage_promoted",
                   "judge_reminder"), "events.hackathons"),
@@ -106,6 +111,7 @@ EVENT_SOURCES = {
     (_MB, "join_followup"): "membership.join_funnel",
     **_many(_MB, ("erasure_approved", "erasure_rejected"), "membership.erasure"),
     (_MB, "guardian_consent_requested"): "membership.minors",
+    (_MB, "details_needed"): "membership.member_answers",
     (_MB, "profile_opened"): "membership",
     (_MB, "programme_card_decided"): "membership.id_programmes",
     (_MB, "event_card_issued"): "events.id_cards",
@@ -130,6 +136,9 @@ EVENT_SOURCES = {
     **_many(_CERT, ("granted", "revoked", "expiring", "expired"), "machines"),
 }
 
+from .notification_catalog_wiring import EVENT_SOURCES as _WIRING_SOURCES  # noqa: E402  decision 976
+EVENT_SOURCES.update(_WIRING_SOURCES)
+
 # Staff alerts (`emit_notification`), by the dotted prefix of their event key. Reminder
 # sweeps pass their own builder's event and are gated by their ReminderSource module and
 # capability before they reach the emitter, so they are listed in EMIT_EXEMPT instead.
@@ -141,6 +150,8 @@ EMIT_SOURCES = {
     "stocktake.": "stocktake",
     "email.": "email",
 }
+from .notification_catalog_safety import EMIT_SOURCES_SAFETY  # noqa: E402
+EMIT_SOURCES.update(EMIT_SOURCES_SAFETY)
 # `destination_auto_disabled` is delivery health for the notifications module itself.
 EMIT_EXEMPT = frozenset({"destination_auto_disabled"})
 

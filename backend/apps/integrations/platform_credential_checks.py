@@ -12,7 +12,7 @@ or the audit row.
   key is already checked when it is saved.
 """
 
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 import logging
 import re
 
@@ -28,7 +28,7 @@ TEST_TEXT = "Space Works test message: platform SMS is working."
 class ProviderNotConfigured(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_code = "provider_not_configured"
-    default_detail = {"code": "provider_not_configured", "detail": "Save complete credentials first."}
+    default_detail = {"code": "provider_not_configured", "detail": gettext_lazy("Save complete credentials first.")}
 
 
 class ProviderTestFailed(APIException):

@@ -1,5 +1,5 @@
 """Exercise actual confirmation attempts against the supported database cache."""
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Barrier
 from types import SimpleNamespace
 from uuid import uuid4

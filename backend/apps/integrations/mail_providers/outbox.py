@@ -32,6 +32,10 @@ def enqueue_inline_allowed(*, sync=False, persist_body=True):
 
 def claim_due(log, *, now=None):
     """Call inside existing locked _claim_log / manual-retry transaction."""
+    if log.source_kind == "notification.envelope":
+        from apps.integrations.notification_delivery import MAX_ATTEMPTS
+        if log.attempts >= MAX_ATTEMPTS:
+            return False
     if not free_profile():
         return True
     now = now or timezone.now()
@@ -45,21 +49,26 @@ def defer_delivery(log, reason):
     # Unknown acceptance needs reconciliation, not a blind second provider call.
     log.email_retryable = reason.retry_at is not None or reason.code == "email_tick_budget_exhausted"
     log.email_retry_at = reason.retry_at or timezone.now() + timedelta(minutes=10)
-    if getattr(log, "_timing_ineligible", False):
+    if (getattr(log, "_timing_ineligible", False) and log.source_kind != "events.ticket_claim"):
         # Short-lived redacted proofs never become tomorrow's notifications.
         log.status, log.email_retryable = EmailLog.Status.FAILED, False
-    log.save(update_fields=["status", "error", "email_retry_at", "email_retryable", "updated_at"])
+    from apps.integrations.delivery_lease import lease_save
+    lease_save(log, ["status", "error", "email_retry_at", "email_retryable", "updated_at"])
     audit.record(None, "email.budget_deferred", makerspace=log.makerspace, target=log,
                  meta={"reason": reason.code, "retryable": log.email_retryable})
     return log
 
 
 def failed_delivery(log, exc):
+    if log.source_kind == "notification.envelope" and (log.source_metadata.get("canonical_acceptance") in {"sending", "unknown"}
+            or log.source_metadata.get("canonical_acceptance") == "rejected" and not log.email_retryable):
+        log.email_retryable, log.email_retry_at = False, None
+        return
     from .delivery import definite_nonacceptance
     code = getattr(exc, "status_code", None)
     # Configuration/auth failures require intervention; transient failures back off.
     permanent = definite_nonacceptance(exc) and code != 429
-    log.email_retryable = not permanent and not getattr(log, "_timing_ineligible", False)
+    log.email_retryable = not permanent and not (getattr(log, "_timing_ineligible", False) and log.source_kind != "events.ticket_claim")
     log.email_retry_at = timezone.now() + timedelta(seconds=min(60 * 2 ** min(log.attempts, 8), 3600))
 
 

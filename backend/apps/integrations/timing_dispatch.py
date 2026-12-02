@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from apps.integrations.dispatch_policy import never_deferred
 from apps.integrations.quiet_hours import quiet_until
+from apps.integrations.delivery_lease import LeaseLost, lease_save
 
 logger = logging.getLogger(__name__)
 RELEASING = ContextVar('notification_timing_release', default=False)
@@ -16,7 +17,7 @@ RELEASING = ContextVar('notification_timing_release', default=False)
 def defer_log(log, *, kind, now=None):
     # Redacted sync-only bodies may contain live credentials. They cannot be
     # reconstructed from an outbox row and must never enter a deferred digest.
-    if getattr(log, '_timing_ineligible', False):
+    if getattr(log, '_timing_ineligible', False) or getattr(log, '_quiet_hours_exempt', False):
         return False
     if RELEASING.get() or not log.makerspace_id or never_deferred(log.stream if kind == 'email' else log.feature, log.event):
         return False
@@ -43,8 +44,10 @@ def defer_log(log, *, kind, now=None):
                                subject=subject, kind=marker, due_at=until)
             log.error = f'deferred:{marker}:{until.isoformat()}'
             log.status = 'pending'
-            log.save(update_fields=['error', 'status', 'updated_at'])
+            lease_save(log, ['error', 'status', 'updated_at'])
         return True
+    except LeaseLost:
+        raise
     except Exception:
         if getattr(log, 'source_kind', ''):
             # Optional source-backed content must not escape quiet hours when

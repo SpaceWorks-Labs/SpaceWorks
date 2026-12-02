@@ -81,7 +81,13 @@ def send_message(makerspace, text, destination=None):
             method="POST",
         )
         with urllib_request.urlopen(req, timeout=5) as response:
-            if response.status >= 400:
+            raw = response.read(65537)
+            if not 200 <= response.status < 300 or len(raw) > 65536:
+                raise TelegramDeliveryError("Telegram delivery failed.")
+            data = json.loads(raw)
+            result = data.get("result") if isinstance(data, dict) else None
+            message_id = result.get("message_id") if isinstance(result, dict) else None
+            if not isinstance(data, dict) or data.get("ok") is not True or type(message_id) is not int or message_id <= 0:
                 raise TelegramDeliveryError("Telegram delivery failed.")
     except Exception as exc:
         logger.warning(

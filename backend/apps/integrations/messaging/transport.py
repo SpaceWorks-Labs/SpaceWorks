@@ -1,6 +1,7 @@
 """Provider outcomes contain only IDs/codes; never log addresses or response bodies."""
 import errno
 import json
+import logging
 import socket
 from dataclasses import dataclass
 from urllib import error, request
@@ -41,6 +42,15 @@ def _code(value):
     return value if value.isdigit() and len(value) <= 16 else ""
 
 
+logger = logging.getLogger(__name__)
+
+
+def _failure(provider, **fields):
+    logger.warning("notification.messaging_request_failed", extra={
+        "provider": provider, "operation": "send", "error_code": fields["error_code"]})
+    return SendResult(**fields)
+
+
 def send_request(req, *, provider):
     try:
         from apps.integrations.notification_wa_twilio_http import NoRedirect
@@ -50,7 +60,7 @@ def send_request(req, *, provider):
                 (item.get("id", "") for item in (data.get("messages") or []) if isinstance(item, dict)), "",
             )
             if not isinstance(message_id, str) or not message_id or len(message_id) > 255:
-                return SendResult(error_code="invalid_response", retryable=True, ambiguous=True)
+                return _failure(provider, error_code="invalid_response", retryable=True, ambiguous=True)
             status = data.get("status", "accepted")
             return SendResult(message_id=message_id, provider_status=status if status in {
                 "queued", "accepted", "sending", "sent", "delivered", "read",
@@ -62,15 +72,15 @@ def send_request(req, *, provider):
         retryable = exc.code == 429 or exc.code >= 500 or code in {"20429", "130429", "131048", "131056"}
         # A Meta 5xx without an explicit Graph rejection could follow acceptance.
         ambiguous = provider == "meta" and exc.code >= 500 and not code
-        return SendResult(error_code=code or f"http_{exc.code}", retryable=retryable,
+        return _failure(provider, error_code=code or f"http_{exc.code}", retryable=retryable,
                           permanent=not retryable, ambiguous=ambiguous)
     except (error.URLError, OSError) as exc:
         reason = getattr(exc, "reason", exc)
         before_write = isinstance(reason, (socket.gaierror, ConnectionRefusedError)) or (
             isinstance(reason, OSError) and reason.errno in {errno.ECONNREFUSED, errno.ENETUNREACH, errno.EHOSTUNREACH}
         )
-        return SendResult(error_code="connection_failed" if before_write else "ambiguous_timeout",
+        return _failure(provider, error_code="connection_failed" if before_write else "ambiguous_timeout",
                           retryable=True, ambiguous=not before_write)
 
     except Exception:
-        return SendResult(error_code="invalid_response", retryable=True, ambiguous=True)
+        return _failure(provider, error_code="invalid_response", retryable=True, ambiguous=True)

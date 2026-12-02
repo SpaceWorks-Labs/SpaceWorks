@@ -58,7 +58,7 @@ class MattermostProvider:
 
     def send(self, delivery, rendered):
         return failure_result(self.channel, lambda: self.send_personal(delivery.endpoint,
-            message_text(rendered), str(delivery.pk)))
+            message_text(rendered), str(delivery.pk), envelope=delivery.envelope))
 
     def send_document(self, delivery, *, filename, pdf_bytes, caption):
         from .notification_chat_documents import mattermost_document
@@ -68,9 +68,9 @@ class MattermostProvider:
         self.config.refresh_from_db()
         return failure_result(self.channel, lambda: room(self.config, destination, text))
 
-    def send_personal(self, endpoint, text, key):
+    def send_personal(self, endpoint, text, key, *, envelope=None):
         self.config.refresh_from_db()
-        user = live_endpoint(self.config, endpoint)
+        user = live_endpoint(self.config, endpoint, envelope)
         creds = credentials_for(self.config)
         base = server_url(creds["server_url"])
         if base != self.config.integration_identity:
@@ -83,10 +83,12 @@ class MattermostProvider:
             raise ProviderFailure("invalid_endpoint")
         channel = mattermost_api(base, "POST", "/api/v4/channels/direct", token=creds["bot_token"],
                                  data=[bot["id"], user])
+        live_endpoint(self.config, endpoint, envelope)
         result = mattermost_api(base, "POST", "/api/v4/posts", token=creds["bot_token"], data={
             "channel_id": channel["id"], "message": text[:16383],
             "pending_post_id": uuid5(NAMESPACE_URL, f"spaceworks:mm:{self.config.pk}:{key}").hex})
-        return ProviderResult(True, provider_id=result["id"])
+        return (ProviderResult(True, provider_id=result["id"]) if result.get("id")
+                else ProviderResult(False, error_code="provider_error", ambiguous=True))
 
     def test(self, target):
         self.config.refresh_from_db()

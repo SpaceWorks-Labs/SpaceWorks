@@ -90,6 +90,21 @@ PERSONAL_ONLY_EVENTS = frozenset({
 # subject; none has a staff room body.
 from .notification_catalog_events_programme import PROGRAMME_EVENTS as _PROGRAMME_EVENTS
 PERSONAL_ONLY_EVENTS = PERSONAL_ONLY_EVENTS | frozenset(("events", event) for event in _PROGRAMME_EVENTS)
+from .notification_catalog_programme_updates import PROGRAMME_UPDATES
+from .notification_catalog_outcomes import HARDWARE_EVENTS, BOOKING_EVENTS
+from .notification_catalog_operations import EVENTS as OPERATION_EVENTS
+PERSONAL_ONLY_EVENTS |= frozenset((feature, event) for feature, events in (
+    ("events", PROGRAMME_UPDATES), ("hardware_requests", HARDWARE_EVENTS),
+    ("bookings", BOOKING_EVENTS), ("api_access", OPERATION_EVENTS)) for event in events)
+# Money and account authority sources address proved people, never a room.
+from .notification_catalog_money import REIMBURSEMENT_EVENTS, PAYOUT_EVENTS
+PERSONAL_ONLY_EVENTS |= frozenset((feature, event) for feature, events in (
+    ("events", REIMBURSEMENT_EVENTS), ("payments", PAYOUT_EVENTS),
+    ("api_access", ("staff_role_granted", "staff_role_changed", "staff_role_revoked", "authority_granted",
+        "authority_changed", "access_restricted", "access_restored", "security_login_new_device",
+        "security_password_changed", "security_mfa_changed", "security_account_locked"))) for event in events)
+from .notification_catalog_governance import LIMIT_EVENTS
+PERSONAL_ONLY_EVENTS |= frozenset(("api_access", event) for event in LIMIT_EVENTS)
 # Release 2 lanes: notices addressed to one person (an envelope with its own rendered body, or
 # a direct email carrying only that person's link). None has a staff leg or a room post.
 RELEASE_2_PERSONAL_EVENTS = frozenset({
@@ -109,7 +124,7 @@ RELEASE_2_PERSONAL_EVENTS = frozenset({
     # L21b, #178-#181: judging-source member notices and the winner's payout notice.
     *(("events", event) for event in (
         "finalists_announced", "prize_payout_recorded", "prize_split_proposed", "prize_claim_verified",
-        "prize_forfeited", "prize_recovery_opened", "peoples_choice_open", "stage_deadline_reminder",
+        "prize_forfeited", "prize_recovery_opened", "prize_fulfilled", "feedback_survey_opened", "peoples_choice_open", "stage_deadline_reminder",
         "stage_shortlisted", "stage_not_shortlisted", "stage_promoted", "judge_reminder")),
     # L18: the giver's receipt and pledge reminder (fanout staff=False, or a guest's direct email).
     ("payments", "donation_received"), ("payments", "pledge_due"),
@@ -127,16 +142,22 @@ RELEASE_2_PERSONAL_EVENTS = frozenset({
     ("hardware_requests", "pickup_expiring"),
     # Notifications audit 0.12.0: the named guardian's consent request (owner only; never names the minor).
     ("members", "guardian_consent_requested"),
+    # Join package (decision 10): the "complete your details" reminder (owner only; names the space, never a question).
+    ("members", "details_needed"),
     # Decision 303d: the one-time open-profile notice (owner only).
     ("members", "profile_opened"),
     # Parity O-B2: the applicant told staff asked for changes to their join request (owner only).
     ("members", "changes_requested"), ("members", "resubmitted"),
+    # Decision 975: the join-order notices (accepted / form reminder / hold go to the applicant; form_completed to staff).
+    ("members", "accepted_awaiting_form"), ("members", "form_reminder"), ("members", "held"), ("members", "form_completed"),
     # Device Adapter API: the operator told their session is about to end (owner only).
     ("devices", "adapter_session_ending"),
     # Decision 221(f): the reporter's repair-closed notice (owner only; rooms=False, staff=False).
     *((feature, "repair_closed") for feature in ("hardware_requests", "bookings", "maintenance")),
 })
-PERSONAL_ONLY_EVENTS = PERSONAL_ONLY_EVENTS | RELEASE_2_PERSONAL_EVENTS
+from .notification_catalog_wiring import CHAT_FIELDS as _WIRING_CHAT, PERSONAL_ONLY as _WIRING_PERSONAL  # decision 976
+EVENTS.update(_WIRING_CHAT)
+PERSONAL_ONLY_EVENTS = PERSONAL_ONLY_EVENTS | RELEASE_2_PERSONAL_EVENTS | _WIRING_PERSONAL
 
 
 def chat_only_entry(feature, event):

@@ -64,6 +64,9 @@ class NotificationDelivery(models.Model):
     billed_segments = models.PositiveSmallIntegerField(null=True)
     quota_reserved_at = models.DateTimeField(null=True)
     historical = models.BooleanField(default=False)
+    # Reminder routing sends ONE message: while one live (not failed/skipped) personal leg exists, no
+    # other channel may open for the envelope. The partial unique index below is the DB-level guard.
+    single_route = models.BooleanField(default=False)
     accepted_at = models.DateTimeField(null=True)
     sent_at = models.DateTimeField(null=True)
     delivered_at = models.DateTimeField(null=True)
@@ -84,5 +87,7 @@ class NotificationDelivery(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["envelope", "channel", "target_key"], name="uniq_envelope_delivery"),
             models.UniqueConstraint(fields=["envelope", "channel"], name="uniq_envelope_channel"),
+            models.UniqueConstraint(fields=["envelope"], name="uniq_single_route_live_leg",
+                condition=models.Q(single_route=True) & ~models.Q(state__in=["failed", "skipped"])),
         ]
         indexes = [models.Index(fields=["state", "next_attempt_at"], name="delivery_due_idx")]

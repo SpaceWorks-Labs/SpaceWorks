@@ -1,6 +1,7 @@
 """Browser-notification opt-in per person per space (X38). 404 while `notifications.web_push` is off."""
 
 from django.utils.translation import gettext
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
@@ -75,13 +76,22 @@ class BrowserAlertSubscriptionView(APIView):
         if not allowed_endpoint(data["endpoint"]) or "keys" not in data:
             raise ValidationError({"endpoint": gettext("Use a browser push subscription from a supported browser.")})
         with tenant_write(space.pk):
-            row = BrowserAlertSubscription.objects.filter(makerspace=space, user=request.user,
-                                                          endpoint_sha256=endpoint_hash(data["endpoint"])).first()
-            row = row or BrowserAlertSubscription(makerspace=space, user=request.user,
-                                                  endpoint_sha256=endpoint_hash(data["endpoint"]))
-            row.set_secrets(data["endpoint"], data["keys"]["auth"])
-            row.p256dh, row.revoked_at, row.failures = data["keys"]["p256dh"], None, 0
-            row.save()
+            # fix839: lock the existing row; if two first-time subscribes race, the unique constraint decides
+            # and the loser re-reads the winner's row under lock instead of failing with a 500.
+            mine = BrowserAlertSubscription.objects.filter(makerspace=space, user=request.user,
+                                                           endpoint_sha256=endpoint_hash(data["endpoint"]))
+            for attempt in (1, 2):
+                row = mine.select_for_update().first() or BrowserAlertSubscription(
+                    makerspace=space, user=request.user, endpoint_sha256=endpoint_hash(data["endpoint"]))
+                row.set_secrets(data["endpoint"], data["keys"]["auth"])
+                row.p256dh, row.revoked_at, row.failures = data["keys"]["p256dh"], None, 0
+                try:
+                    with transaction.atomic():
+                        row.save()
+                    break
+                except IntegrityError:
+                    if attempt == 2:
+                        raise
             audit.record(request.user, "notification.browser_alert_subscribed", makerspace=space, target=space)
         return self._state(request, space)
 

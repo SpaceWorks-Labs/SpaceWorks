@@ -105,9 +105,11 @@ def test_inventory_manager_sees_only_hardware_and_cannot_touch_printing():
     assert streams(listed) == {"hardware", "stock"}
 
     printing_url = detail_url(makerspace, "printing", "requester", "submitted")
-    assert client.get(printing_url).status_code == 404
-    assert client.patch(printing_url, full_payload("printing"), format="json").status_code == 404
-    assert client.post(
+    response = client.get(printing_url)
+    assert (response.status_code, response.data["code"]) == (403, "permission_denied")
+    response = client.patch(printing_url, full_payload("printing"), format="json")
+    assert (response.status_code, response.data["code"]) == (403, "permission_denied")
+    response = client.post(
         preview_url(makerspace),
         {
             "stream": "printing",
@@ -116,7 +118,8 @@ def test_inventory_manager_sees_only_hardware_and_cannot_touch_printing():
             **full_payload("printing"),
         },
         format="json",
-    ).status_code == 404
+    )
+    assert (response.status_code, response.data["code"]) == (403, "permission_denied")
 
     hardware_url = detail_url(makerspace, "hardware", "requester", "request_received")
     detail = client.get(hardware_url)
@@ -148,8 +151,10 @@ def test_machine_manager_sees_assigned_type_templates_and_cannot_touch_hardware(
     assert client.get(detail_url(makerspace, "printing", "requester", "submitted")).status_code == 404
 
     hardware_url = detail_url(makerspace, "hardware", "requester", "request_received")
-    assert client.get(hardware_url).status_code == 404
-    assert client.patch(hardware_url, full_payload(), format="json").status_code == 404
+    response = client.get(hardware_url)
+    assert (response.status_code, response.data["code"]) == (403, "permission_denied")
+    response = client.patch(hardware_url, full_payload(), format="json")
+    assert (response.status_code, response.data["code"]) == (403, "permission_denied")
 
 
 def test_space_manager_and_superadmin_see_both_streams_and_can_patch():
@@ -178,6 +183,7 @@ def test_space_manager_and_superadmin_see_both_streams_and_can_patch():
             "maintenance",
             "membership",
             "devices",
+            "accounts",
         }
 
         hardware = client.patch(
@@ -301,6 +307,11 @@ def test_preview_invalid_syntax_returns_400_not_500():
 
 def test_list_order_matches_stream_audience_key_sort():
     makerspace = make_space("email-api-ordering")
+    # This registry census deliberately installs every optional template source.
+    from tests.modules.switch_matrix_helpers import LIVE_FEATURES, MODULE_KEYS
+    makerspace.enabled_modules = sorted(MODULE_KEYS)
+    makerspace.enabled_features = sorted(LIVE_FEATURES)
+    makerspace.save(update_fields=["enabled_modules", "enabled_features"])
     manager = make_member(
         "email-api-ordering-manager",
         makerspace,

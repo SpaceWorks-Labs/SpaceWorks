@@ -6,6 +6,10 @@ class IntegrationsConfig(AppConfig):
     name = "apps.integrations"
 
     def ready(self):
+        from .governance_notice_delivery import register as register_governance
+        register_governance()
+        from .operation_failure_notifications import register as register_attention
+        register_attention()
         from .notification_diagnostics import register as register_diagnostics
         register_diagnostics()
         from .notification_wa_meta import register_meta_provider
@@ -27,3 +31,6 @@ class IntegrationsConfig(AppConfig):
         # Release 2 L2 (X37): invitations offered on the invitee's own chat channels.
         from .invite_chat import register as register_invite_chat
         register_invite_chat()
+        # FEAT-MESSAGING: live-revalidated sources for the three reminder nudges.
+        from .reminder_nudges import register as register_reminder_nudges
+        register_reminder_nudges()

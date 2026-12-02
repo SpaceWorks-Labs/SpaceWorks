@@ -4,7 +4,7 @@ The canonical WhatsApp probe barrier serializes on ``lock_whatsapp_sender`` befo
 any row lock: unmapped STOP, probe confirmation and probe claims (D1).
 """
 import threading
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from types import SimpleNamespace
 
 import pytest

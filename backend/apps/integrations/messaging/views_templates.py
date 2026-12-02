@@ -1,13 +1,12 @@
 """Tenant-owned approved template bindings; platform bindings stay in /control/."""
 from django.db import IntegrityError
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework.exceptions import APIException
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
-
+from django.utils.translation import gettext_lazy
 from apps.integrations.models import WhatsAppTemplateBinding
 from apps.openapi_errors import errors
 from .projections import PROJECTION_KEYS
@@ -18,7 +17,7 @@ from .views_settings import staff_space
 
 class BindingConflict(APIException):
     status_code = 409
-    default_detail = {"code": "binding_exists", "detail": "This event and audience already has a binding."}
+    default_detail = {"code": "binding_exists", "detail": gettext_lazy("This event and audience already has a binding.")}
 
 
 def _save(actor, space, values, pk=None):
@@ -50,22 +49,10 @@ class WhatsAppTemplateListView(APIView):
 
 
 class WhatsAppTemplateDetailView(APIView):
+    """Decision 1129(c): PATCH and DELETE called a retired writer (`deny_legacy_write`) that always raised, so they are removed and
+    answer 405. Template bindings are managed in /control/; there is no tenant-facing read of one binding either, so the route
+    declares no method."""
     permission_classes = [IsAuthenticated]
-
-    @extend_schema(tags=["Messaging"], request=WhatsAppBindingSerializer,
-                   responses={200: WhatsAppBindingSerializer, **errors(400, 401, 403, 404, 409, 410, 423, 503)})
-    def patch(self, request, makerspace_id, pk):
-        space = staff_space(request.user, makerspace_id)
-        row = get_object_or_404(WhatsAppTemplateBinding, makerspace=space, pk=pk)
-        serializer = WhatsAppBindingSerializer(row, data=request.data, partial=True)
-        serializer.is_valid(raise_exception=True)
-        return Response(WhatsAppBindingSerializer(_save(request.user, space, serializer.validated_data, pk)).data)
-
-    @extend_schema(tags=["Messaging"], responses={204: None, **errors(401, 403, 404, 410, 423, 503)})
-    def delete(self, request, makerspace_id, pk):
-        space = staff_space(request.user, makerspace_id)
-        save_binding(request.user, space, {}, pk, delete=True)
-        return Response(status=204)
 
 
 class WhatsAppTemplateCatalogView(APIView):

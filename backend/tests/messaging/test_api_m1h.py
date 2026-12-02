@@ -88,7 +88,7 @@ def test_all_messaging_routes_have_openapi_operations():
     assert "get" in paths["/api/v1/me/messaging"]
     assert "post" in paths["/api/v1/me/messaging/consent"]
     for suffix, methods in {"messaging-settings": {"get", "patch"}, "whatsapp-templates": {"get", "post"},
-                            "whatsapp-templates/{id}": {"patch", "delete"}, "whatsapp-templates/catalog": {"get"}}.items():
+                            "whatsapp-templates/catalog": {"get"}}.items():  # decision 1129(c): the detail route lost PATCH/DELETE
         path = f"/api/v1/admin/makerspace/{{makerspace_id}}/{suffix}"
         assert methods <= paths[path].keys()
 
@@ -108,3 +108,16 @@ def test_nonmember_and_missing_tenant_are_uniform_404(space, client):
     missing = client.get(url, {"makerspace": space.pk + 999999})
     assert denied.status_code == missing.status_code == 404
     assert denied.data == missing.data
+
+
+def test_whatsapp_template_detail_has_no_retired_writers():
+    """Decision 1129(c): PATCH and DELETE called a writer that always raised; they are gone and the route answers 405."""
+    from drf_spectacular.generators import SchemaGenerator
+    from tests.r2_superadmin_local.helpers import api, space, superadmin
+    paths = SchemaGenerator().get_schema(request=None, public=True)["paths"]
+    assert "/api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates/{id}" not in paths
+    lab = space("m1h-detail")
+    root = api(superadmin())
+    url = f"/api/v1/admin/makerspace/{lab.pk}/whatsapp-templates/1"
+    assert root.patch(url, {}, format="json").status_code == 405
+    assert root.delete(url).status_code == 405

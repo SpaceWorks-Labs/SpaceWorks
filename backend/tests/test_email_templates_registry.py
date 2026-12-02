@@ -58,6 +58,23 @@ def test_registry_declares_all_send_path_keys():
                  ("devices", "staff", "adapter_detection"), ("devices", "staff", "adapter_runout"),
                  # NCA audit 0.12.0: an adapter job report held for staff review.
                  ("devices", "staff", "adapter_job_review")}
+    # Decisions 602/605/608: private money, authority, programme and outcome editors.
+    from apps.integrations.notification_catalog_money import REIMBURSEMENT_KINDS, PAYOUT_KINDS, REVIEW_KINDS
+    from apps.integrations.notification_catalog_programme_updates import PROGRAMME_UPDATES
+    expected |= {("events", "requester", "reimb_" + event) for event in REIMBURSEMENT_KINDS}
+    expected |= {("events", "staff", "reimb_" + event) for event in REVIEW_KINDS}
+    expected |= {("payments", "requester", "payout_" + event) for event in PAYOUT_KINDS}
+    expected.add(("payments", "staff", "payout_payee_review_required"))
+    expected |= {("accounts", audience, event) for audience in ("staff", "requester") for event in (
+        "staff_role_granted", "staff_role_changed", "staff_role_revoked", "access_restricted",
+        "access_restored", "authority_changed")}
+    expected |= {(stream, audience, event) for stream, events in (
+        ("hardware", ("return_due_changed", "problem_report_triaged")),
+        ("bookings", ("arrival_reversed", "issue_resolved")))
+        for event in events for audience in ("requester", "staff")}
+    expected |= {("events", "requester", event) for event in PROGRAMME_UPDATES}
+    expected |= {("accounts", "staff", event) for event in (
+        "delivery_attention_required", "fanout_dead", "evidence_cleanup_failed", "quota_warning")}
     assert len(REGISTRY) == len(expected)
     assert all_send_keys() == expected
 

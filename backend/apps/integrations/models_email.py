@@ -5,6 +5,7 @@ from django.db import models
 from apps.integrations.email_templates_registry import validate_email_template_strings
 from apps.makerspaces.secrets import decrypt_value, encrypt_value
 from apps.encryption.mappers import ScopedPiiModelMixin
+from .operational_notice_settings import validate as validate_operational_notices
 
 class EmailTemplate(models.Model):
     class Stream(models.TextChoices):
@@ -20,6 +21,7 @@ class EmailTemplate(models.Model):
         PAYMENTS = "payments", "Payments"
         STOCK = "stock", gettext_noop("Stock and procurement")
         CERTIFICATIONS = "certifications", "Certifications"
+        ACCOUNTS = "accounts", gettext_noop("Staff authority")
 
     class Audience(models.TextChoices):
         REQUESTER = "requester", "Requester"
@@ -81,6 +83,7 @@ class PlatformEmailSettings(models.Model):
     smtp_use_tls = models.BooleanField(default=True)
     smtp_use_ssl = models.BooleanField(default=False)
     from_email = models.EmailField(blank=True)
+    operational_notices = models.JSONField(default=dict, blank=True, validators=[validate_operational_notices])
     updated_at = models.DateTimeField(auto_now=True)
 
     def set_smtp_password(self, raw):
@@ -165,8 +168,13 @@ class EmailLog(ScopedPiiModelMixin, models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     sent_at = models.DateTimeField(null=True, blank=True)
+    # Rotated by every claim/takeover; worker writes are conditional on it (delivery_lease.py).
+    lease_token = models.CharField(max_length=32, blank=True, default="")
 
     class Meta:
+        constraints = [models.UniqueConstraint(models.F("source_metadata__delivery_id"),
+            condition=models.Q(source_kind="notification.envelope", source_metadata__has_key="delivery_id"),
+            name="uniq_canonical_email_delivery")]
         ordering = ["-created_at"]
         indexes = [
             models.Index(fields=["makerspace", "-created_at"]),

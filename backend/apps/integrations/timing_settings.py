@@ -13,8 +13,14 @@ def update_policy(actor, space, values):
     serializer = TimingPolicySerializer(data=values, partial=True)
     from apps.makerspaces.settings_validation import validate_settings as validate
     validate(serializer)
+    if any(key.startswith("reimbursement.") for key in serializer.validated_data.get("event_options", {})):
+        from apps.makerspaces.guards import require_module
+        require_module(space, "events")
+        require_module(space, "event_reimbursements")
     with tenant_write(space.pk):
         space = require_module_locked(space, "notifications")
+        from apps.makerspaces.settings_authority import assert_setting_write
+        assert_setting_write(actor, space, "notifications", "notifications.timing")
         policy = NotificationTimingPolicy.objects.filter(makerspace=space).select_for_update().first()
         policy = policy or NotificationTimingPolicy(makerspace=space)
         changed = []
@@ -30,4 +36,7 @@ def update_policy(actor, space, values):
             policy.save()
             audit.record(actor, "notification.timing_updated", makerspace=space, target=policy,
                          meta={"fields": sorted(changed)})
+            if set(changed) & {"quiet_start", "quiet_end", "channels"}:
+                from .notification_personal_quiet import release
+                release(space)
     return policy

@@ -41,7 +41,7 @@ class SpaceChatTemplateListCreateView(_SpaceScoped, ChatTemplateListBase):
     patch=extend_schema(tags=TAGS, summary="Change one of this space's chat message templates", request=ChatTemplateSerializer,
                         responses={200: ChatTemplateSerializer, **errors(400, 401, 403, 404, 423)}),
     delete=extend_schema(tags=TAGS, summary="Remove a chat template (the event goes back to the built-in text)",
-                         responses={204: None, **errors(401, 403, 404, 423)}),
+                         request=None, responses={204: None, **errors(401, 403, 404, 423)}),
 )
 class SpaceChatTemplateDetailView(_SpaceScoped, ChatTemplateDetailBase):
     permission_classes = [IsActiveStaff]

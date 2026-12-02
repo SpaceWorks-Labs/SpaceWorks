@@ -136,7 +136,11 @@ def legacy(receipt, data):
     from apps.tenant_migration.gate_runtime import tenant_write
     with tenant_write(delivery.makerspace_id):
         if not delivery.provider_id:
-            NotificationDelivery.objects.filter(pk=delivery.pk).update(provider_id=data["message_id"])
+            # Conditional: a provider id set meanwhile by another receipt is never overwritten.
+            if not NotificationDelivery.objects.filter(pk=delivery.pk, provider_id="").update(provider_id=data["message_id"]):
+                current = NotificationDelivery.objects.filter(pk=delivery.pk).values_list("provider_id", flat=True).first()
+                if current != data["message_id"]:
+                    return False
             delivery.provider_id = data["message_id"]
         if receipt.provider == "meta" and not delivery.historical:
             from .notification_wa_meta_http import error_result

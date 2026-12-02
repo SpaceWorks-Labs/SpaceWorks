@@ -97,7 +97,7 @@ def test_whatsapp_window_is_strict_at_24_hours_and_refuses_future():
     ({"components": [{"type": "BODY", "text": "Booking {{1}}"}, {"type": "BUTTONS", "buttons": []}]}, False),
 ])
 def test_meta_approval_requires_exact_reviewed_positional_body(provider_template, expected):
-    binding = SimpleNamespace(variables=["booking.id"], feature="bookings")
+    binding = SimpleNamespace(variables=["booking.id"], feature="bookings", event="confirmed")
     assert document_header_approved(binding, provider_template) is expected
 
 

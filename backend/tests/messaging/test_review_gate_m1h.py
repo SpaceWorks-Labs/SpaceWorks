@@ -1,6 +1,6 @@
 """A queued migration must drain delivery, never block its inner transactions."""
 import time
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Event
 from unittest.mock import patch
 

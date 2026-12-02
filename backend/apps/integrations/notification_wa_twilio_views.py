@@ -60,15 +60,15 @@ class ApprovalThrottle(UserRateThrottle):
 
 
 class TwilioCallbackSerializer(serializers.Serializer):
-    AccountSid = serializers.CharField()
-    MessageSid = serializers.CharField()
-    From = serializers.CharField()
-    To = serializers.CharField()
-    Body = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    AccountSid = serializers.CharField(max_length=64)
+    MessageSid = serializers.CharField(max_length=64)
+    From = serializers.CharField(max_length=64)
+    To = serializers.CharField(max_length=64)
+    Body = serializers.CharField(required=False, allow_blank=True, write_only=True, max_length=4096)
     MessageStatus = serializers.ChoiceField(choices=["accepted", "queued", "sending", "sent", "delivered", "read",
                                                      "failed", "undelivered", "canceled"], required=False)
-    SmsStatus = serializers.CharField(required=False)
-    MessagingServiceSid = serializers.CharField(required=False)
+    SmsStatus = serializers.CharField(required=False, max_length=32)
+    MessagingServiceSid = serializers.CharField(required=False, max_length=64)
 
 
 class ApprovalResultSerializer(serializers.Serializer):

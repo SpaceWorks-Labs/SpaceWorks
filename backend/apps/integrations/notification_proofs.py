@@ -184,7 +184,9 @@ def _destination_event(configuration, event, *, identity_digest="", decision_at=
 
 @guarded(mutation=True)
 def revoke(endpoint, *, actor):
-    NotificationEndpoint.objects.filter(pk=endpoint.pk, revoked_at=None).update(
+    changed = NotificationEndpoint.objects.filter(pk=endpoint.pk, revoked_at=None).update(
         revoked_at=timezone.now(), verification_state="revoked")
+    if not changed:
+        return  # another revoke won the conditional update; its audit is the one record of this revocation
     audit.record(actor, "notification.endpoint_revoked", makerspace=endpoint.makerspace,
                  target=endpoint, meta={"channel": endpoint.channel})

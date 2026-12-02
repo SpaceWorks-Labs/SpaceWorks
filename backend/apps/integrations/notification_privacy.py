@@ -17,13 +17,13 @@ def prepare_channel_purge(makerspace, channel):
     """C calls before deleting channel/configuration/tenant rows, while its gate is held."""
     from .messaging.senders import retire_sender
     from .notification_sender import preserve_configuration
-    for config in ChannelConfiguration.objects.filter(makerspace=makerspace, channel=channel):
+    for config in ChannelConfiguration.objects.select_for_update().filter(makerspace=makerspace, channel=channel):
         preserve_configuration(config, retired=True)
         config.enabled, config.personal_enabled, config.activation_hold = False, False, True
         config.save(update_fields=["enabled", "personal_enabled", "activation_hold"])
     NotificationCredentialVersion.objects.filter(makerspace_reference=makerspace.pk,
         configuration__channel=channel, retired_at=None).update(retired_at=timezone.now())
-    for identity in MessagingSenderIdentity.objects.filter(makerspace=makerspace, channel=channel):
+    for identity in MessagingSenderIdentity.objects.select_for_update().filter(makerspace=makerspace, channel=channel):
         retire_sender(identity)
         identity.makerspace = None
         identity.tenant_reference = makerspace.pk

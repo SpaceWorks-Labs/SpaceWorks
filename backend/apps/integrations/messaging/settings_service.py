@@ -1,5 +1,5 @@
 """Credential writes and sender reservations commit together; audits name fields only."""
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 from apps.integrations.notification_cutover import guarded
 from django.db import transaction
 from rest_framework.exceptions import APIException, ValidationError
@@ -24,7 +24,7 @@ PUBLIC_FIELDS = ("use_platform_sender", "sms_account_sid", "sms_from_number",
 
 class MessagingCredentialsUnavailable(APIException):
     status_code = 503
-    default_detail = {"code": "messaging_credentials_unavailable", "detail": "Re-enter or clear the unreadable provider credential."}
+    default_detail = {"code": "messaging_credentials_unavailable", "detail": gettext_lazy("Re-enter or clear the unreadable provider credential.")}
 
 
 def read_secret(row, field):

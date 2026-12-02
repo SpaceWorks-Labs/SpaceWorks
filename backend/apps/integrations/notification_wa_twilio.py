@@ -29,10 +29,10 @@ class TwilioWhatsAppProvider:
                 and is_servable(config.makerspace) and module_enabled(config.makerspace, "whatsapp")
                 and not config.activation_hold)
 
-    def valid_endpoint(self, endpoint):
+    def valid_endpoint(self, endpoint, envelope=None):
         config = self.configuration
         from .models_endpoints import NotificationEndpoint
-        from .recipients_owners import eligible_owner
+        from .security_purpose import owner_allowed
         if not isinstance(endpoint, NotificationEndpoint):
             return False
         from .notification_addressed import endpoint_sendable
@@ -50,7 +50,7 @@ class TwilioWhatsAppProvider:
             and endpoint.integration_identity == config.integration_identity
             and endpoint.verification_state == "verified" and endpoint.verified_at
             and endpoint.consented_at and not endpoint.revoked_at
-            and eligible_owner(config.makerspace, endpoint.user_id))
+            and owner_allowed(config.makerspace, endpoint.user_id, envelope))
 
     def _send(self, destination, payload, delivery_id=None):
         try:
@@ -86,7 +86,7 @@ class TwilioWhatsAppProvider:
             return ProviderResult(False, error_code="invalid_endpoint")
         config = self.configuration
         endpoint = delivery.endpoint
-        if (not self.active() or not self.valid_endpoint(endpoint)
+        if (not self.active() or not self.valid_endpoint(endpoint, delivery.envelope)
                 or delivery.makerspace_id != config.makerspace_id or delivery.channel != "whatsapp"
                 or delivery.provider != "twilio" or delivery.integration_generation != config.generation
                 or delivery.integration_identity != config.integration_identity
@@ -94,15 +94,21 @@ class TwilioWhatsAppProvider:
                 or delivery.envelope.recipient_id != endpoint.user_id):
             return ProviderResult(False, error_code="invalid_endpoint")
         if in_session_window(endpoint):
-            body = rendered.get("text", "")
+            from .notification_projection import whatsapp_text
+            body = whatsapp_text(delivery.envelope)
+            if body is None:
+                return ProviderResult(False, error_code="template_required")
             if not isinstance(body, str) or not body.strip() or len(body) > 4096:
                 return ProviderResult(False, error_code="provider_error")
             payload = {"Body": body}
         else:
             from .notification_projection import whatsapp_template_context
             envelope = delivery.envelope
+            context = whatsapp_template_context(envelope)
+            if context is None:
+                return ProviderResult(False, error_code="template_required")
             payload = template_payload(config, envelope.event, envelope.audience,
-                envelope.context.get("locale", "en"), whatsapp_template_context(envelope))
+                envelope.context.get("locale", "en"), context)
             if payload is None:
                 return ProviderResult(False, error_code="template_required")
         return self._send(endpoint.destination, payload, delivery.pk)

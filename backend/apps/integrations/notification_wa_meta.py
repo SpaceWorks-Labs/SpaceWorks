@@ -45,11 +45,15 @@ class MetaWhatsAppProvider:
         envelope = delivery.envelope
         if envelope.recipient_id != endpoint.user_id or envelope.makerspace_id != config.makerspace_id:
             return failure("invalid_endpoint")
-        from .notification_projection import whatsapp_template_context
-        return self._send(endpoint, envelope.event, envelope.audience, whatsapp_template_context(envelope),
-                          rendered.get("text", ""), reference=client_reference(config, delivery))
+        from .notification_projection import whatsapp_template_context, whatsapp_text
+        context = whatsapp_template_context(envelope)
+        if context is None:
+            return failure("template_required")
+        return self._send(endpoint, envelope.event, envelope.audience, context,
+                          whatsapp_text(envelope), reference=client_reference(config, delivery),
+                          locale=envelope.context.get("locale", "en"))
 
-    def _send(self, endpoint, event, audience, context, text, *, reference=""):
+    def _send(self, endpoint, event, audience, context, text, *, reference="", locale="en"):
         if not self._live_target(endpoint):
             return failure("invalid_endpoint")
         if in_session_window(endpoint):
@@ -63,7 +67,7 @@ class MetaWhatsAppProvider:
             # Approval I/O can take seconds: a withdrawal/rotation during it wins.
             if not self._live_target(endpoint):
                 return failure("invalid_endpoint")
-            binding = bound_template(self.configuration, event, audience, context.get("locale", "en"))
+            binding = bound_template(self.configuration, event, audience, locale)
             content = template_content(binding, context)
             if content is None:
                 return failure("template_required")
@@ -72,7 +76,7 @@ class MetaWhatsAppProvider:
         return send_message(self.configuration, endpoint.destination, content)
 
     def _live_target(self, endpoint):
-        from .recipients_owners import eligible_owner
+        from .security_purpose import owner_allowed
         config = self.configuration
         generation, identity = config.generation, config.integration_identity
         try:
@@ -82,7 +86,8 @@ class MetaWhatsAppProvider:
             return False
         return bool(config.generation == generation and config.integration_identity == identity
             and self._ready() and self._endpoint_valid(endpoint)
-            and eligible_owner(config.makerspace, endpoint.user_id)
+            and owner_allowed(config.makerspace, endpoint.user_id,
+                getattr(getattr(self, "_delivery", None), "envelope", None))
             and self._current_sendable(endpoint))
 
     def _current_sendable(self, endpoint):

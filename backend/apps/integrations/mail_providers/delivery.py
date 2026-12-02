@@ -53,10 +53,10 @@ def provider_message_id(message):
 
 
 def send(log, message):
-    if free_profile() and connection.in_atomic_block:
+    if (free_profile() or log.source_kind == "notification.envelope") and connection.in_atomic_block:
         # A nested atomic block would retain the account lock until its outer
         # caller commits, including throughout the remote send.
-        raise ImproperlyConfigured("Free email must be sent after transaction commit.")
+        raise ImproperlyConfigured("Budgeted and canonical email must be sent after transaction commit.")
     # Resend retries retain content identity even as transport attempt count changes.
     message.message()  # Boundary validation before reserving any allowance.
     attachments = []
@@ -71,8 +71,10 @@ def send(log, message):
                  list(getattr(message, "alternatives", ())), attachments]
     content_key = hashlib.sha256(json.dumps(canonical, sort_keys=True).encode()).hexdigest()
     identity = f"{log.pk}:{log.retry_generation}:{log.attempts}:{content_key}"
+    key = (f"canonical:{log.source_metadata['delivery_id']}" if log.source_kind == "notification.envelope" else
+           f"{log.pk}:{log.retry_generation}:{content_key}")
     message.spaceworks_idempotency_key = "sw-" + hashlib.sha256(
-        f"{getattr(settings, 'SPACEWORKS_DEPLOYMENT_ID', '')}:{log.pk}:{log.retry_generation}:{content_key}".encode()).hexdigest()
+        f"{getattr(settings, 'SPACEWORKS_DEPLOYMENT_ID', '')}:{key}".encode()).hexdigest()
     receipt = None
     if free_profile():
         guard = execution_guard.get()
@@ -86,14 +88,19 @@ def send(log, message):
         if receipt.state == "accepted":
             message.spaceworks_provider_message_id = receipt.provider_message_id
             return 1  # Recovery after provider acceptance but before EmailLog save.
+    from ..notification_builtin import claim_email_attempt, settle_email_attempt
+    if not claim_email_attempt(log):
+        return 1
     try:
         if free_profile() and execution_guard.get():
             execution_guard.get()()
         count = message.send()
     except Exception as exc:
+        settle_email_attempt(log, "rejected" if definite_nonacceptance(exc) else "unknown")
         if receipt:
             settle(receipt, "released" if definite_nonacceptance(exc) else "uncertain", log=log)
         raise
+    settle_email_attempt(log, "accepted" if count == 1 else "rejected")
     if receipt:
         settle(receipt, "accepted" if count else "released", log=log,
                provider_message_id=provider_message_id(message))

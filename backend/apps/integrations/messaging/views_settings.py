@@ -1,11 +1,11 @@
 """Space-Manager messaging settings, scoped through RBAC."""
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.admin_api.permissions import gate_local_action
 from apps.accounts.reauthentication import require_recent_reauth
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import module_enabled
@@ -14,17 +14,23 @@ from .serializers import MessagingSettingsSerializer
 from .settings_service import save_settings, settings_payload
 
 
-def staff_space(actor, makerspace_id):
-    return get_object_or_404(rbac.scope_by_action(actor, rbac.Action.MANAGE_MAKERSPACE,
-                            Makerspace.objects.all(), field="pk"), pk=makerspace_id)
+def staff_space(actor, makerspace_id, before=None):
+    return gate_local_action(actor, rbac.Action.MANAGE_MAKERSPACE, Makerspace.objects.all(), field="pk",
+                             before=before, pk=makerspace_id)  # 593: local staff without the action get 403
 
 
-def settings_space(actor, makerspace_id):
-    space = staff_space(actor, makerspace_id)
+def _channels_on(space_id):
     # This shared configuration surface belongs to either addressed channel.
+    space = Makerspace.objects.get(pk=space_id)
     if not any(module_enabled(space, channel) for channel in ("sms", "whatsapp")):
         from apps.makerspaces.guards import module_off
         raise module_off("sms", "SMS and WhatsApp are turned off for this makerspace.")
+    return space
+
+
+def settings_space(actor, makerspace_id):
+    space = staff_space(actor, makerspace_id, before=_channels_on)
+    _channels_on(space.pk)
     return space
 
 

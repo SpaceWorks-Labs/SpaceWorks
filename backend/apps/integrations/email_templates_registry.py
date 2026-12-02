@@ -17,6 +17,11 @@ from .email_templates_registry_r2_l3 import build_entries as _build_r2_l3_entrie
 from .email_templates_registry_devices import build_entries as _build_device_entries
 from .email_templates_registry_research import build_entries as _build_research_entries
 from .email_templates_registry_documents import build_entries as _build_document_entries
+from .notification_catalog_money import template_entries as _build_money_entries
+from .notification_catalog_authority import template_entries as _build_authority_entries
+from .notification_catalog_outcomes import template_entries as _build_outcome_entries
+from .notification_catalog_programme_updates import template_entries as _build_programme_update_entries
+from .notification_catalog_operations import template_entries as _build_operation_entries
 from .email_templates_registry_defaults import (
     HARDWARE_REQUESTER_DEFAULTS,
     HARDWARE_STAFF_DEFAULTS,
@@ -33,7 +38,7 @@ from .email_templates_registry_service_notices import (
 )
 
 STREAMS = {"hardware", "printing", "events", "bookings", "maintenance", "membership",
-           "devices", "payments", "stock", "certifications"}
+           "devices", "payments", "stock", "certifications", "accounts"}
 AUDIENCES = {"requester", "staff"}
 
 
@@ -196,6 +201,11 @@ REGISTRY = {
     **_build_device_entries(),
     **_build_research_entries(),
     **_build_document_entries(),
+    **_build_money_entries(),
+    **_build_authority_entries(),
+    **_build_outcome_entries(),
+    **_build_programme_update_entries(),
+    **_build_operation_entries(),
     **_build_wp3_entries(),
     **_build_r2_l4_entries(),
     **_build_r2_l3_entries(),

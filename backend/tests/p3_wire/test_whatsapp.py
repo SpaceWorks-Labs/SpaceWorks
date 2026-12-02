@@ -36,7 +36,7 @@ def test_shared_window_and_twilio_choose_the_same_boundary(age, expected, monkey
     config = SimpleNamespace(pk=1, makerspace_id=2, generation=3, integration_identity="wa")
     provider = TwilioWhatsAppProvider(config)
     monkeypatch.setattr(provider, "active", lambda: True)
-    monkeypatch.setattr(provider, "valid_endpoint", lambda _: True)
+    monkeypatch.setattr(provider, "valid_endpoint", lambda endpoint, envelope=None: True)
     # send() reads the credentials first (466ad885d); this test is about the window, so they exist.
     monkeypatch.setattr(provider, "credentials", lambda: SimpleNamespace())
     # This test is about the 24-hour window, not live authority: stub the SimpleNamespace-incompatible gates.
@@ -46,12 +46,19 @@ def test_shared_window_and_twilio_choose_the_same_boundary(age, expected, monkey
     monkeypatch.setattr(provider, "_send", sent)
     template = Mock(return_value={"ContentSid": "HX123"})
     monkeypatch.setattr("apps.integrations.notification_wa_twilio.template_payload", template)
-    envelope = SimpleNamespace(makerspace_id=2, recipient_id=7, event="confirmed", audience="member", context={})
+    envelope = SimpleNamespace(makerspace_id=2, recipient_id=7, feature="bookings", event="confirmed",
+        audience="member", source_kind="bookings.lifecycle", context={"makerspace.name": "Workshop"})
     delivery = SimpleNamespace(pk=4, endpoint=endpoint, envelope=envelope, makerspace_id=2,
         channel="whatsapp", provider="twilio", integration_generation=3, integration_identity="wa")
-    assert provider.send(delivery, {"text": "Update"}).accepted
-    assert (sent.call_args.args[1] == {"Body": "Update"}) is expected
-    assert bool(template.call_count) is not expected
+    result = provider.send(delivery, {"text": "Private mail body"})
+    assert (result.accepted, result.provider_id, result.error_code) == (True, "provider-message", "")
+    if expected:
+        assert sent.call_args.args == (endpoint.destination,
+            {"Body": "Workshop: bookings confirmed. Please check your account."}, delivery.pk)
+        template.assert_not_called()
+    else:
+        template.assert_called_once_with(config, "confirmed", "member", "en", {"makerspace.name": "Workshop"})
+        assert sent.call_args.args == (endpoint.destination, {"ContentSid": "HX123"}, delivery.pk)
 
 
 @pytest.mark.django_db

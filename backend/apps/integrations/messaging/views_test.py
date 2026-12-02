@@ -28,8 +28,8 @@ class MessagingTestThrottle(UserRateThrottle):
 
 class MessagingTestSerializer(serializers.Serializer):
     channel = serializers.ChoiceField(choices=["sms", "whatsapp"])
-    feature = serializers.CharField(default="hardware_requests")
-    event = serializers.CharField(default="accepted")
+    feature = serializers.CharField(default="hardware_requests", max_length=64)
+    event = serializers.CharField(default="accepted", max_length=64)
 
     def validate(self, attrs):
         if (attrs["feature"], attrs["event"], "staff") not in PROJECTION_KEYS:

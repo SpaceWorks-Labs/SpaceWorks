@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from apps.integrations.models import EmailLog
 from apps.integrations.smtp_validation import sanitize_email_error
+from .delivery_lease import LeaseLost, assert_lease, lease_guarded, lease_save
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,7 @@ def _disabled_document_reason(log):
 
 
 @guarded()
+@lease_guarded
 def _deliver(log):
     if not sending_allowed():
         return log
@@ -54,6 +56,9 @@ def _deliver(log):
         with transaction.atomic():
             assert_mapped_write_allowed(log.makerspace_id)
 
+    from .dispatch_outbox import admit_held_email
+    if not admit_held_email(log):
+        return log
     from .delivery_sources import prepare, finished
     from .delivery_content import content, recipient_address
     from .dispatch_outbox import email_skip_reason
@@ -69,12 +74,12 @@ def _deliver(log):
     reason = _disabled_document_reason(log) if admitted else "delivery_source_no_longer_eligible"
     if reason:
         log.status, log.error = EmailLog.Status.SKIPPED, reason
-        log.save(update_fields=["status", "error", "updated_at"])
+        lease_save(log, ["status", "error", "updated_at"])
         finished(log)
         return log
     if not prepare(log):
         log.status, log.error = EmailLog.Status.SKIPPED, 'delivery_source_no_longer_eligible'
-        log.save(update_fields=['status', 'error', 'updated_at'])
+        lease_save(log, ['status', 'error', 'updated_at'])
         finished(log)
         return log
 
@@ -82,7 +87,7 @@ def _deliver(log):
         from apps.integrations.reminders_deferred import _allowed
         if not _allowed(log, log.makerspace):
             log.status, log.error = EmailLog.Status.SKIPPED, 'notification_disabled_before_release'
-            log.save(update_fields=['status', 'error', 'updated_at'])
+            lease_save(log, ['status', 'error', 'updated_at'])
             finished(log)
             return log
 
@@ -102,7 +107,7 @@ def _deliver(log):
     if reason:
         log.status = EmailLog.Status.SKIPPED
         log.error = reason
-        log.save(update_fields=["status", "error", "updated_at"])
+        lease_save(log, ["status", "error", "updated_at"])
         finished(log)
         return log
 
@@ -112,7 +117,7 @@ def _deliver(log):
         from apps.managed_hosting.platform_switch import platform_allowed
         if not uses_own_email(log.makerspace) and not platform_allowed(log.makerspace, "email"):
             log.status, log.error, log.provider_source = EmailLog.Status.SKIPPED, "platform_email_disabled", ""
-            log.save(update_fields=["status", "error", "provider_source", "updated_at"])
+            lease_save(log, ["status", "error", "provider_source", "updated_at"])
             finished(log)
             return log
 
@@ -122,15 +127,17 @@ def _deliver(log):
         from .mail_providers.budget_config import free_profile
         if defer_log(log, kind='email'):
             return log
+    except LeaseLost:
+        raise
     except Exception as exc:
         log.status, log.error = EmailLog.Status.FAILED, 'delivery_timing_unavailable'
         log.attempts += 1
-        log.save(update_fields=['status', 'error', 'attempts', 'updated_at'])
+        lease_save(log, ['status', 'error', 'attempts', 'updated_at'])
         finished(log)
         logger.error('source_delivery_timing_failed', extra={'email_log_id': log.pk, 'error_class': type(exc).__name__})
         return log
 
-    deferred = False
+    deferred = quota_refused = first_failure = False
     try:
         from apps.integrations.email import (
             makerspace_mail_connection,
@@ -141,7 +148,14 @@ def _deliver(log):
             connection, from_email = makerspace_mail_connection(log.makerspace)
         else:
             connection, from_email = platform_mail_connection()
-        log.provider_source = "platform" if connection is None else getattr(connection, "provider_source", "")
+        provider_source = getattr(connection, "provider_source", "platform")
+        # Connection creation does no transport I/O. Re-admit its current path
+        # before rendering/sending, and leave the claim untouched on refusal.
+        from .services import readmit_platform_slot
+        if not readmit_platform_slot(log, platform_path=provider_source == "platform"):
+            quota_refused = True
+            return log
+        log.provider_source = provider_source
         if free_profile():
             # Connection creation does no remote I/O. Bound the selected transport
             # before the provider is called; full paths retain their old timeout.
@@ -182,6 +196,7 @@ def _deliver(log):
                 renderer = render_typed if isinstance(reference, AttachmentReference) else render_attachment
                 msg.attach(*renderer(reference, makerspace_id=log.makerspace_id, recipient_id=log.recipient_id))
         from .mail_providers.delivery import send
+        assert_lease(log)  # holder check right before the outbound call; no DB lock is held
         send(log, msg)  # raises unless the transport accepted the message
         # Provider backends may expose an accepted-message ID; SMTP itself does not.
         message_id = getattr(msg, "provider_message_id", "") or getattr(msg, "spaceworks_provider_message_id", "")
@@ -189,8 +204,18 @@ def _deliver(log):
             message_id = getattr(getattr(msg, "anymail_status", None), "message_id", "")
         if isinstance(message_id, str) and len(message_id) <= 255:
             log.provider_message_id = message_id
+    except LeaseLost:
+        raise
     except Exception as exc:
         from .mail_providers.budget import BudgetDeferred
+        if log.source_kind == "accounts.security_alert":
+            from .mail_providers.delivery import definite_nonacceptance
+            refused = definite_nonacceptance(exc) or (isinstance(exc, BudgetDeferred)
+                and (exc.retry_at is not None or exc.code == "email_tick_budget_exhausted"))
+            log.source_metadata = {**log.source_metadata, "acceptance":
+                "definite_nonacceptance" if refused else "unknown"}
+            log.email_retryable = False
+            lease_save(log, ["source_metadata", "email_retryable", "updated_at"])
         if isinstance(exc, BudgetDeferred):
             from .mail_providers.outbox import defer_delivery
             deferred = True
@@ -205,21 +230,9 @@ def _deliver(log):
             "email_delivery_failed",
             extra={"email_log_id": log.pk, "error_class": type(exc).__name__},
         )
-        # Heads-up in the staff inbox on FIRST failure only (attempts is bumped in
-        # `finally` below, so 0 here means the initial delivery attempt) — avoids a
-        # row per retry. Fully fail-safe; never affects delivery.
-        if log.attempts == 0 and log.makerspace_id:
-            from apps.notifications.emit import emit_notification
-            from apps.operations.notifications_p2_alerts import email_failure_intent
-
-            emit_notification(
-                log.makerspace,
-                level="warning",
-                event="email.failed",
-                source_intent=email_failure_intent(log),
-                title=gettext("Email delivery failed"),
-                body=gettext('Email log #{pk} delivery failed.').format(pk=log.pk),
-            )
+        # First failure only (attempts is bumped in `finally`, so 0 here is the initial attempt): the staff
+        # heads-up is emitted below, after the lease-fenced save proves this worker still owns the row.
+        first_failure = log.attempts == 0 and bool(log.makerspace_id)
     else:
         log.status = EmailLog.Status.SENT
         log.error = ""
@@ -236,20 +249,36 @@ def _deliver(log):
             from .email_preferences import address_hash
             log.provider_recipient_hash = address_hash(log.makerspace_id, rendered.to_email)
     finally:
-        if not deferred:
+        if not deferred and not quota_refused:
             log.attempts += 1
-        log.save(
-            update_fields=[
-                "provider_source",
-                "provider_message_id",
-                "status",
-                "error",
-                "attempts",
-                "sent_at",
-                "updated_at",
-                "email_retry_at", "email_retryable", "provider_name",
-                "provider_recipient_hash",
-            ]
+        if not quota_refused:
+            lease_save(
+                log,
+                [
+                    "provider_source",
+                    "provider_message_id",
+                    "status",
+                    "error",
+                    "attempts",
+                    "sent_at",
+                    "updated_at",
+                    "email_retry_at", "email_retryable", "provider_name",
+                    "provider_recipient_hash",
+                ],
+            )
+    if first_failure:
+        from apps.notifications.emit import emit_notification
+        from apps.operations.notifications_p2_alerts import email_failure_intent
+
+        emit_notification(
+            log.makerspace,
+            level="warning",
+            event="email.failed",
+            source_intent=email_failure_intent(log),
+            title=gettext("Email delivery failed"),
+            body=gettext('Email log #{pk} delivery failed.').format(pk=log.pk),
         )
+    from .operation_failure_hooks import email as observe_email
+    observe_email(log)
     finished(log)
     return log

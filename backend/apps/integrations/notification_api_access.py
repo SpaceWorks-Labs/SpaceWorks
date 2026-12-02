@@ -1,7 +1,7 @@
 from django.utils.translation import gettext
 from django.apps import apps
 from django.shortcuts import get_object_or_404
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, NotFound
 
 from apps.accounts import rbac
 from apps.makerspaces.models import MakerspaceMembership
@@ -36,4 +36,4 @@ def contract_space(user, makerspace_id, *, manager=False):
         model = apps.get_model(label)
         if rbac.scope_notification_policy(model.objects.all(), makerspace_id=space.pk, field=tenant).filter(**{owner: user}).exists():
             return space
-    raise PermissionDenied()
+    raise NotFound("No Makerspace matches the given query.")  # identical to a missing id (decision 1082/1084)

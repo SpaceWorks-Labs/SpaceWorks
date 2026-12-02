@@ -46,7 +46,7 @@ def test_retry_budget_is_bounded(contract):
     assert row.envelope.deliveries.filter(channel="email").count() == 1
 
 
-def test_ambiguous_timeout_retries_once_then_falls_back(contract):
+def test_ambiguous_timeout_is_held_without_retry_or_fallback(contract):
     c = contract
     row = delivery(c)
     c.fake.results = [ProviderResult(False, retryable=True, error_code="timeout", ambiguous=True)] * 3
@@ -54,8 +54,9 @@ def test_ambiguous_timeout_retries_once_then_falls_back(contract):
         NotificationDelivery.objects.filter(pk=row.pk).update(next_attempt_at=timezone.now() - timedelta(seconds=1))
         send(row.pk)
     row.refresh_from_db()
-    assert row.attempt_count == 2 and row.state == "failed"
-    assert row.envelope.deliveries.filter(channel="email").count() == 1
+    assert (row.attempt_count, row.state, row.last_error, row.retryable) == (1, "held", "timeout", False)
+    assert len(c.fake.calls) == 1
+    assert row.envelope.deliveries.filter(channel="email").count() == 0
 
 
 def test_withdrawn_source_and_consent_block_queued_send(contract):
@@ -125,4 +126,5 @@ def test_crashed_last_attempt_exhausts_instead_of_staying_retrying(contract):
     row.save()
     assert claim(row.pk) is None
     row.refresh_from_db()
-    assert row.state == "failed" and row.claim_until is None
+    assert (row.state, row.last_error, row.claim_until, row.attempt_count) == (
+        "held", "unknown_provider_outcome", None, MAX_ATTEMPTS)

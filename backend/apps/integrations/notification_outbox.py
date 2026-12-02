@@ -94,10 +94,17 @@ def emit(*, makerspace, recipient, feature, stream, event, audience, dedup_key,
             for item in value:
                 check(item)
     check(context)
+    from .notification_catalog_programme_updates import descriptor
+    programme = descriptor(source_kind, event)
+    if programme:
+        context = {**context, "makerspace.name": makerspace.name}
     encoded = json.dumps(context)
     body = json.dumps(rendered or {})
     if len(encoded) > 16000 or len(body) > 100000:
         raise ValueError("Notification content is too large")
+    from .notification_money_timing import digest as money_digest
+    if timing_policy == "immediate" and money_digest(makerspace, recipient, feature, event, source_kind):
+        timing_policy = "digest"
     if never_deferred(stream, event):
         timing_policy, available_at = "immediate", None
     elif timing_policy == "digest":
@@ -142,22 +149,28 @@ def emit(*, makerspace, recipient, feature, stream, event, audience, dedup_key,
             raise ValueError("Notification dedup key belongs to another intent")
         recovered = not document_initial and reemit_disabled(envelope)
         if created or recovered:
+            if created and (programme or source_kind in {"event.reimbursement", "event.reimbursement.queue", "finance.event_payout",
+                    "finance.event_payout.review", "accounts.staff_role", "hardware.request", "hardware.outcome", "bookings.outcome"}):
+                from apps.audit.services import record
+                record(None, "notification.intent_created", makerspace=makerspace, target=envelope,
+                    meta={"event": event, "source_kind": source_kind, "source_id": str(source_id),
+                          "revision": str(revision), "recipient_id": recipient.pk})
             transaction.on_commit(lambda: enqueue(envelope.pk), robust=True)
     return envelope
 
 
 def ready(envelope, now=None):
     now = now or timezone.now()
+    from .security_purpose import designated, mailbox_attempted
+    if designated(envelope):
+        if not mailbox_attempted(envelope):
+            NotificationEnvelope.objects.filter(pk=envelope.pk).update(available_at=now + timedelta(seconds=30))
+            return False
+        return True
     if never_deferred(envelope.stream, envelope.event):
         return True
     if envelope.available_at and envelope.available_at > now:
         return False
-    from .quiet_hours import quiet_until
-    from .notification_resolution import resolve
-    channels = [target.channel for target in resolve(envelope)]
-    untils = [quiet_until(envelope.makerspace, channel, now) for channel in channels]
-    untils = [value for value in untils if value]
-    if untils:
-        NotificationEnvelope.objects.filter(pk=envelope.pk).update(available_at=max(untils))
-        return False
+    # Each delivery owns its quiet-window wake time. Deferring the whole envelope
+    # would hide the inbox record until a push/SMS/WhatsApp window ended.
     return True

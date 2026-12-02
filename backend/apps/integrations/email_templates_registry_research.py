@@ -15,7 +15,7 @@ FAMILY_EVENTS = {
                  "refund_request_declined", "refund_approval_failed",
                  # Lane L5: offline claims, maker-checker, capture flags, disputes.
                  "paid_claim_received", "paid_claim_confirmed", "paid_claim_rejected",
-                 "settlement_awaiting_confirmation", "capture_flagged", "dispute_opened"),
+                 "settlement_awaiting_confirmation", "capture_flagged", "dispute_opened", "manual_reminder"),
     "membership": ("approved", "declined", "renewal_due", "lapsed", "renewal_failed", "awaiting_payment", "payment_due",
                    "renewed", "grace_started", "cancelled"),
     "stock": ("low_stock", "procurement_received", "to_buy_created"),

@@ -16,6 +16,9 @@ def recipient_allowed(envelope):
 
 
 def device_allowed(device, envelope):
+    from apps.integrations.security_purpose import designated, device_allowed as security_device
+    if designated(envelope):
+        return security_device(device, envelope)
     grant, user = device.device_grant, envelope.recipient
     registration = grant.registration
     account_ok = (user.is_active and user.access_status == "active" and not user.is_tenant_dump_stub

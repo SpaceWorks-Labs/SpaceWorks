@@ -9,6 +9,7 @@ from apps.integrations.models import DailyEmailCounter, EmailLog
 from apps.integrations.smtp_validation import sanitize_email_error
 from apps.makerspaces import limits
 from .dispatch_policy import email_module_blocks
+from .delivery_sources import DeliverySource, register
 
 logger = logging.getLogger(__name__)
 
@@ -32,86 +33,105 @@ def email_skip_reason(makerspace, address, *, user_id=None, feature="", stream="
     )
 
 
-def _create_email_log(**values):
-    """Insert after admission, keeping the existing encryption write fence."""
+def _create_email_log(*, held_intent=None, **values):
+    """Insert, or admit the original redacted intent without duplicating it."""
     from apps.encryption.write_fence import assert_mapped_write_allowed
     with transaction.atomic():
         makerspace = values.get("makerspace")
         assert_mapped_write_allowed(None if makerspace is None else makerspace.id)
-        return EmailLog.objects.create(**values)
+        if values.get("source_kind") == "events.ticket_claim" and values.get("status") != EmailLog.Status.SKIPPED:
+            reserved = values.get("status", EmailLog.Status.PENDING) == EmailLog.Status.PENDING
+            values["source_metadata"] = {**values["source_metadata"], "quota_admission": "reserved" if reserved else "held"}
+            if reserved:
+                values["source_metadata"]["quota_month"] = timezone.now().date().replace(day=1).isoformat()
+        if held_intent is None:
+            return EmailLog.objects.create(**values)
+        values.setdefault("status", EmailLog.Status.PENDING)
+        values.setdefault("error", "")
+        values.setdefault("provider_source", "")
+        if values["status"] == EmailLog.Status.PENDING:
+            values["source_metadata"] = {**values["source_metadata"], "quota_admission": "reserved",
+                "quota_month": timezone.now().date().replace(day=1).isoformat()}
+        for field, value in values.items():
+            setattr(held_intent, field, value)
+        held_intent.save(update_fields=[*values, "updated_at"])
+        return held_intent
 
 
 def _create_platform_counted(makerspace, values):
-    """Create a platform-path email row, reserving the month's allowance (decision 281).
-
-    The row is stamped ``provider_source="platform"`` AT ENQUEUE, so queued-but-undelivered mail counts
-    toward the limit and a burst cannot overshoot it. The space row lock serialises the check and the
-    insert; a skipped or failed row stops counting, which releases the reservation.
-    """
+    """The same space lock serializes platform quota checking and reservation."""
     from apps.managed_hosting import platform_limits
     with transaction.atomic():
         type(makerspace).objects.select_for_update(no_key=True).get(pk=makerspace.pk)
         refusal = platform_limits.channel_refusal(makerspace, "email")
         if refusal:
-            return _create_email_log(**values, status=EmailLog.Status.SKIPPED, error=refusal)
+            # Held intents stay recoverable; an unchanged limit must refuse again.
+            status = EmailLog.Status.FAILED if values.get("held_intent") else EmailLog.Status.SKIPPED
+            return _create_email_log(**values, status=status, error=refusal)
         return _create_email_log(**values, provider_source="platform")
 
 
 def _reserve_email(values):
-    """Charge quotas only after document deduplication, before inserting its attempt."""
+    """Canonical credential-path and quota admission for new and resumed mail."""
+    from apps.encryption.write_fence import assert_mapped_write_allowed
+    from apps.managed_hosting import platform_limits
+    from apps.managed_hosting.enforcement import monthly_refusal, _month_start
+    from apps.managed_hosting.platform_switch import platform_allowed
     makerspace = values["makerspace"]
-    platform_path = False
-    if makerspace is not None and values["connection_kind"] == "makerspace":
-        # Decisions 240/281: a space without its own mail account uses the platform's ONLY while its
-        # Space Manager allows it; the monthly allowance is reserved below, when the row is created.
-        from apps.managed_hosting import platform_limits
-        from apps.managed_hosting.platform_switch import platform_allowed
+    if makerspace is None or values["connection_kind"] != "makerspace":
+        return _create_email_log(**values)
+    with transaction.atomic():
+        makerspace = type(makerspace).objects.select_for_update(no_key=True).get(pk=makerspace.pk)
+        assert_mapped_write_allowed(makerspace.pk)
+        values = {**values, "makerspace": makerspace}
         platform_path = not platform_limits.uses_own_email(makerspace)
+        held = values.get("held_intent") or values.get("source_kind") == "events.ticket_claim"
         if platform_path and not platform_allowed(makerspace, "email"):
-            return _create_email_log(**values, status=EmailLog.Status.SKIPPED,
+            return _create_email_log(**values, status=EmailLog.Status.FAILED if held else EmailLog.Status.SKIPPED,
                                      error="platform_email_disabled")
-    if (
-        makerspace is not None
-        and values["connection_kind"] == "makerspace"
-    ):
-        # Imported BEFORE the try: `except PiiWriteFenced` below names it, and a failure
-        # raised ahead of an in-try import (the quota lookup itself) would otherwise turn
-        # the intended logged fail-open into UnboundLocalError out of the mail path.
-        from apps.encryption.write_fence import (
-            PiiWriteFenced,
-            assert_mapped_write_allowed,
-        )
-
-        try:
-            limit = limits.resource_limit(makerspace, "email")
-            if limit is not None:
-                with transaction.atomic():
-                    assert_mapped_write_allowed(makerspace.id)
-                    counter, _ = DailyEmailCounter.objects.get_or_create(
-                        makerspace=makerspace,
-                        day=timezone.now().date(),
-                    )
-                    counter = DailyEmailCounter.objects.select_for_update().get(
-                        pk=counter.pk
-                    )
-                    if counter.count >= limit:
-                        return EmailLog.objects.create(**values, status=EmailLog.Status.FAILED,
-                                                       error="Daily email limit reached for this space.")
-                    counter.count = counter.count + 1
-                    counter.save(update_fields=["count"])
-        except PiiWriteFenced:
-            raise
-        except Exception:
-            logger.exception(
-                "daily_email_limit_check_failed",
-                extra={"makerspace_id": makerspace.pk},
-            )
-        from apps.managed_hosting.enforcement import monthly_refusal
-        refusal = monthly_refusal(makerspace, "email_monthly")  # #187A; None with plans off
+        # Unadmitted recoverable intents have never reserved a slot. Exclude
+        # them from the canonical month's usage, then reserve this one attempt.
+        month = _month_start()
+        intents = EmailLog.objects.filter(makerspace=makerspace, source_kind="events.ticket_claim")
+        unreserved = intents.filter(source_metadata__quota_admission="held", created_at__gte=month).count()
+        older = intents.filter(created_at__lt=month, source_metadata__quota_month=month.date().isoformat())
+        # A long pause keeps the original intent date. Its new reservation still
+        # consumes this month's allowance, for new mail as well as later resumes.
+        monthly_extra = older.exclude(status=EmailLog.Status.SKIPPED).count()
+        from django.db.models import Q
+        platform_extra = intents.filter(created_at__lt=month, provider_source="platform").filter(
+            Q(source_metadata__quota_month=month.date().isoformat()) |
+            Q(source_metadata__platform_quota_month=month.date().isoformat())).exclude(
+            status__in=(EmailLog.Status.FAILED, EmailLog.Status.SKIPPED)).count()
+        refusal = monthly_refusal(makerspace, "email_monthly", adding=1 - unreserved + monthly_extra)
         if refusal:
             return _create_email_log(**values, status=EmailLog.Status.FAILED, error=refusal)
-
-    return _create_platform_counted(makerspace, values) if platform_path else _create_email_log(**values)
+        if platform_path:
+            refusal = platform_limits.platform_refusal(makerspace, "platform_email_monthly", adding=1 + platform_extra)
+            if refusal:
+                platform_limits.note_reached(makerspace, "platform_email_monthly")
+                return _create_email_log(**values, status=EmailLog.Status.FAILED if held else EmailLog.Status.SKIPPED,
+                                         error=refusal)
+        try:
+            limit = limits.resource_limit(makerspace, "email")
+        except (ValueError, TypeError):
+            # A malformed override (settable via /control/) makes the lookup raise; fail
+            # open like reserve_notification_quota rather than refuse or drop the mail.
+            logger.exception("daily_email_limit_check_failed", extra={"makerspace_id": makerspace.pk})
+            limit = None
+        if limit is not None:
+            from apps.makerspaces.local_time import to_local
+            local_day = to_local(makerspace, timezone.now()).date()
+            counter = DailyEmailCounter.objects.select_for_update().filter(
+                makerspace=makerspace, day=local_day).first()
+            if (counter.count if counter else 0) >= limit:
+                return _create_email_log(**values, status=EmailLog.Status.FAILED,
+                                         error="Daily email limit reached for this space.")
+            if counter is None:
+                counter = DailyEmailCounter.objects.create(makerspace=makerspace, day=local_day)
+            counter.count += 1
+            counter.save(update_fields=["count"])
+        return _create_email_log(**values, **({"provider_source": "platform"} if platform_path else {}))
 
 
 def dispatch_email(
@@ -132,6 +152,7 @@ def dispatch_email(
     source_kind="",
     source_id=None,
     source_metadata=None,
+    recoverable=False,
 ):
     from apps.integrations.dispatch import _deliver
 
@@ -143,6 +164,8 @@ def dispatch_email(
         stream, event, audience = "platform", "platform_email", "system"
     if not persist_body and not sync:
         raise ValueError("persist_body=False requires sync=True")
+    if recoverable and (persist_body or not sync or source_kind != "events.ticket_claim"):
+        raise ValueError("Recoverable transient mail requires a registered claim source")
 
     # persist_body=False keeps the rendered body OUT of the stored row (e.g. password
     # reset emails embed a live recovery token in the body - persisting it would leave a
@@ -164,13 +187,28 @@ def dispatch_email(
     )
     reason = email_skip_reason(makerspace, to_email, user_id=recipient_id,
                                feature=feature, stream=stream, event=event)
+    if recoverable:
+        from apps.makerspaces.servability import is_servable
+        if makerspace is not None and not is_servable(makerspace) and not reason:
+            # Persist inside settlement; callbacks inherit no settlement permit.
+            # Ordinary outbox recovery retries this redacted source after unblock.
+            log_values["source_metadata"] = {**log_values["source_metadata"], "quota_admission": "held"}
+            return _create_email_log(**log_values, status=EmailLog.Status.FAILED, error="space_suspended")
     from .document_email_dispatch import reserve_document_log
-    handled, log = reserve_document_log(log_values, reason=reason)
+    from .notification_builtin import reserve_email_log
+    handled, log = reserve_email_log(log_values, reason=reason)
+    if not handled:
+        handled, log = reserve_document_log(log_values, reason=reason)
     if not handled:
         if reason:
             return _create_email_log(**log_values, status=EmailLog.Status.SKIPPED, error=reason)
         log = _reserve_email(log_values)
     if log is None or getattr(log, "_deduplicated", False) or log.status in {EmailLog.Status.FAILED, EmailLog.Status.SKIPPED}:
+        return log
+    if recoverable:
+        # The body is reconstructed by the source, never serialized to a broker
+        # or stored. Even eager delivery starts after the domain transaction.
+        transaction.on_commit(lambda lid=log.pk: _enqueue(lid), robust=True)
         return log
     if not persist_body:
         # In-memory only - _deliver's save(update_fields=...) excludes the body fields,
@@ -189,7 +227,7 @@ def dispatch_email(
     if not enqueue_inline_allowed(sync=sync, persist_body=persist_body):
         return log
     if sync:
-        if not persist_body:
+        if not persist_body and source_kind != "accounts.security_alert":
             # Secret-bearing mail leaves the request cycle too: sealed payload -> Celery worker (transient_mail).
             from .transient_mail import queue_email
             if queue_email(log, to_email=to_email, subject=subject, text_body=text_body, html_body=html_body):
@@ -222,3 +260,16 @@ def _enqueue(log_id):
             "email_enqueue_failed",
             extra={"email_log_id": log_id, "error_class": type(exc).__name__},
         )
+
+
+def _prepare_ticket_claim(log):
+    from django.apps import apps
+    from apps.separability.tombstones import app_is_tombstoned
+    if not apps.is_installed("apps.events") or app_is_tombstoned("events"):
+        return False
+    from apps.events.orders_attendees import prepare_invite
+    return prepare_invite(log)
+
+
+register("events.ticket_claim", DeliverySource(prepare=_prepare_ticket_claim, digestible=False))
+from .dispatch_admit import admit_held_email  # noqa: E402,F401  (re-export; defined in dispatch_admit.py)

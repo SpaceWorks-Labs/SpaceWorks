@@ -33,11 +33,16 @@ def policy_rows(model, space):
 
 
 def eligible(envelope):
+    from .security_purpose import designated, eligible as security_eligible
+    if designated(envelope):
+        return security_eligible(envelope)
     from apps.makerspaces.servability import is_servable
     from .recipients_owners import eligible_owner
     envelope.refresh_from_db()
     if not envelope.recipient_id:
         return False
+    if getattr(envelope, "source_kind", "") == "platform.hosting_invoice":
+        return source_eligible(envelope)
     space = envelope.makerspace
     space.refresh_from_db()
     owner_ok = eligible_owner(space, envelope.recipient_id)
@@ -65,6 +70,10 @@ def eligible(envelope):
     ):
         return False
     if envelope.audience == "staff" and envelope.source_kind != "notification.digest":
+        if envelope.source_kind in {"event.reimbursement.queue", "finance.event_payout.review"}:
+            # These registered sources resolve AND recheck exact review authority;
+            # an event delegate need not hold the general MANAGE_EVENTS action.
+            return True
         from .destinations import NotificationScope
         from .staff_notifications import staff_user_ids_for_feature
         return envelope.recipient_id in staff_user_ids_for_feature(
@@ -74,6 +83,10 @@ def eligible(envelope):
 
 
 def email_eligible(envelope):
+    from .notification_rules import is_requester_muted
+    if envelope.audience != "staff" and (envelope.source_kind in {"hardware.outcome", "bookings.outcome"} or envelope.feature == "events"):
+        if is_requester_muted(envelope.makerspace, envelope.stream, envelope.event):
+            return False
     from .notification_direct_mail import reserved
     if reserved(envelope):
         return False
@@ -137,10 +150,23 @@ def endpoint_eligible(endpoint, envelope):
 
 
 def selected_policy(envelope):
+    if getattr(envelope, "source_kind", "") == "platform.hosting_invoice":
+        return ["in_app"], False
     space, user = envelope.makerspace, envelope.recipient
     preference = preference_for(space, user, envelope.feature)
     if preference:
         return preference.channels, preference.email_fallback
+    from .notification_catalog_programme_updates import descriptor, GALLERY_EVENTS
+    if getattr(envelope, "source_kind", "") == "operations.attention":
+        return ["in_app"], False
+    if descriptor(getattr(envelope, "source_kind", ""), getattr(envelope, "event", "")):
+        return (["in_app"], False) if envelope.event in GALLERY_EVENTS else (["email", "in_app"], True)
+    if getattr(envelope, "source_kind", "") == "hardware.outcome" and envelope.audience == "staff":
+        return ["in_app"], False
+    if getattr(envelope, "source_kind", "") in {"accounts.staff_role", "accounts.authority_summary", "machines.operator_authority"}:
+        return ["email", "in_app"], True
+    if getattr(envelope, "source_kind", "") in {"event.reimbursement.queue", "finance.event_payout.review"}:
+        return ["in_app"], False
     if envelope.feature == "presence":
         return ["in_app", "native_push"], False
     addressed = consented_channels(space, user)
@@ -156,6 +182,21 @@ def selected_policy(envelope):
 
 
 def target_eligible(envelope, channel, endpoint=None):
+    if envelope.source_kind == "operations.attention" and channel != "in_app":
+        return False  # independent platform EmailLog owns the other leg
+    from .notification_catalog_programme_updates import descriptor
+    programme = descriptor(envelope.source_kind, envelope.event)
+    if programme and channel not in programme["media"]:
+        return False
+    from .security_purpose import designated, target_eligible as security_target
+    if designated(envelope):
+        return security_target(envelope, channel, endpoint)
+    if getattr(envelope, "source_kind", "") == "platform.hosting_invoice":
+        return channel == "in_app" and module_enabled(envelope.makerspace, "notifications") and feature_enabled(
+            envelope.makerspace, "notifications.member_inbox")
+    if not personal_enabled(envelope.makerspace, envelope.recipient_id, envelope.feature, channel,
+                            stream=envelope.stream, event=envelope.event):
+        return False
     from .notification_catalog import is_notification_enabled, receipt_email_default
     config = policy_rows(ChannelConfiguration, envelope.makerspace).filter(channel=channel).first()
     configured_off = config is not None and not (config.enabled and config.personal_enabled)
@@ -167,7 +208,8 @@ def target_eligible(envelope, channel, endpoint=None):
         return email_eligible(envelope) and (mandatory or receipt or is_notification_enabled(envelope.makerspace, envelope.feature, channel))
     if configured_off or not personal_enabled(envelope.makerspace, envelope.recipient_id, envelope.feature, channel):
         return False
-    if not is_notification_enabled(envelope.makerspace, envelope.feature, channel):
+    from .notification_catalog_outcomes import default_on
+    if not (default_on(envelope, channel) or is_notification_enabled(envelope.makerspace, envelope.feature, channel)):
         return False
     if channel in {"sms", "whatsapp"}:
         from .notification_addressed import eligible as addressed_eligible
@@ -189,6 +231,9 @@ def target_eligible(envelope, channel, endpoint=None):
 
 
 def resolve(envelope, *, fallback=False):
+    from .security_purpose import designated, resolve as security_resolve
+    if designated(envelope):
+        return security_resolve(envelope)
     if not eligible(envelope):
         return []
     channels, allow_fallback = selected_policy(envelope)
@@ -222,10 +267,13 @@ def resolve(envelope, *, fallback=False):
     mandatory = mandatory_email(envelope.stream, envelope.event)
     tenant = policy_rows(ChannelConfiguration, envelope.makerspace).filter(channel="email").first()
     may_fallback = allow_fallback and (tenant is None or tenant.email_fallback)
-    if (mandatory or (may_fallback and (not targets or fallback))) and target_eligible(envelope, "email"):
+    from .reminder_routing import choose, is_single_route
+    single = is_single_route(envelope)
+    # A routed reminder weighs email as the last candidate up front, not only after failures.
+    if (mandatory or (may_fallback and (not targets or fallback or single))) and target_eligible(envelope, "email"):
         if not any(t.channel == "email" for t in targets):
             targets.append(DeliveryTarget("email"))
-    return targets
+    return choose(envelope, targets, channels) if single else targets
 
 
 def whatsapp_template(delivery, now=None):

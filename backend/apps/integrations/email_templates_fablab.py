@@ -20,9 +20,11 @@ def _makerspace_bag(makerspace):
     )
 
 
-def _interval(starts_at, ends_at):
-    start = timezone.localtime(starts_at)
-    end = timezone.localtime(ends_at)
+def _interval(starts_at, ends_at, makerspace=None):
+    from apps.makerspaces.local_time import to_local
+    local = (lambda value: to_local(makerspace, value)) if makerspace is not None else timezone.localtime
+    start = local(starts_at)
+    end = local(ends_at)
     return (
         f"{formats.date_format(start, 'DATETIME_FORMAT')} to "
         f"{formats.date_format(end, 'DATETIME_FORMAT')}"
@@ -46,7 +48,7 @@ def events_context(event, event_name, registration=None, *, next_steps=""):
             id=event.pk,
             title=event.title,
             status=event.status,
-            when=_interval(event.starts_at, event.ends_at),
+            when=_interval(event.starts_at, event.ends_at, event.makerspace),
             location=event.location,
         ),
         registration=(
@@ -66,7 +68,7 @@ def bookings_context(booking, event_name, *, next_steps=""):
             id=booking.pk,
             status=booking.status,
             name=booking.name,
-            when=_interval(booking.starts_at, booking.ends_at),
+            when=_interval(booking.starts_at, booking.ends_at, booking.space.makerspace),
             space=bag(name=booking.space.name),
         ),
         next_steps=next_steps,

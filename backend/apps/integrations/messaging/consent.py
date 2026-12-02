@@ -1,5 +1,5 @@
 """Explicit per-tenant consent, serialized with phone changes and account deletion."""
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 from apps.accounts.staff_identity import has_staff_role
 from apps.integrations.notification_cutover import guarded
 from django.utils import timezone
@@ -20,7 +20,7 @@ from .ties import has_tenant_tie
 
 class VerifiedPhoneRequired(APIException):
     status_code = 409
-    default_detail = {"code": "phone_unverified", "detail": "Verify your phone before opting in."}
+    default_detail = {"code": "phone_unverified", "detail": gettext_lazy("Verify your phone before opting in.")}
 
 
 class _SenderChanged(Exception):

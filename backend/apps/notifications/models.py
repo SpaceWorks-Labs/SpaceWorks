@@ -5,6 +5,7 @@ from .models_preferences import NotificationPreference
 from .models_broadcasts import MemberBroadcast
 from .models_inbox import MemberNotificationPreference, NotificationInboxRow
 from .models_push import MemberPushDelivery
+from .models_notices import SpaceNotice, SpaceNoticeDismissal  # noqa: F401
 from .models_browser_alerts import BrowserAlertSubscription, NotificationEscalation
 from .models_browser_firebase import BrowserFirebaseInstallation, BrowserFirebaseRegistration
 

@@ -27,6 +27,12 @@ EVENT_CATALOG = {
     ("printing", "requester"): _mutable_events(PRINTING_REQUESTER_KEYS),
     ("printing", "staff"): _mutable_events(PRINTING_STAFF_KEYS),
 }
+from .notification_catalog_outcomes import HARDWARE_EVENTS, BOOKING_EVENTS
+from .notification_catalog_programme_updates import PROGRAMME_UPDATES
+EVENT_CATALOG[("events", "requester")] = PROGRAMME_UPDATES
+for _audience in ("requester", "staff"):
+    EVENT_CATALOG[("hardware", _audience)] += HARDWARE_EVENTS
+    EVENT_CATALOG[("bookings", _audience)] = EVENT_CATALOG.get(("bookings", _audience), ()) + BOOKING_EVENTS
 
 TARGETS = {
     MakerspaceMembership.Role.SPACE_MANAGER.value: "staff",

@@ -8,6 +8,7 @@ from .notification_tasks import deliver_envelope, sweep_notification_outbox  # n
 from celery import shared_task
 from django.db import transaction
 
+from apps.integrations.delivery_lease import new_token
 from apps.integrations.dispatch import _deliver
 from apps.integrations.health import record_worker_heartbeat
 from apps.integrations.models import (
@@ -52,6 +53,10 @@ def _retry_countdown(retries):
 
 
 def _claim_log(log_id):
+    from .dispatch_outbox import admit_held_email
+    candidate = EmailLog.objects.filter(pk=log_id).first()
+    if candidate is not None and not admit_held_email(candidate):
+        return None
     with transaction.atomic():
         candidate = EmailLog.objects.only("makerspace_id").filter(pk=log_id).first()
         if candidate is None:
@@ -77,7 +82,8 @@ def _claim_log(log_id):
             return None
         log.status = EmailLog.Status.SENDING
         log.error = ""
-        log.save(update_fields=["status", "error", "updated_at"])
+        log.lease_token = new_token()  # a takeover rotates it, fencing the previous holder out
+        log.save(update_fields=["status", "error", "lease_token", "updated_at"])
         return log
 
 
@@ -134,7 +140,8 @@ def _claim_notification_log(log_id):
             return None
         log.status = NotificationDeliveryStatus.SENDING
         log.error = ""
-        log.save(update_fields=["status", "error", "updated_at"])
+        log.lease_token = new_token()  # a takeover rotates it, fencing the previous holder out
+        log.save(update_fields=["status", "error", "lease_token", "updated_at"])
         return log
 
 from .tasks_messaging_settings import wipe_messaging_credentials_task  # noqa: F401

@@ -175,8 +175,8 @@ def _telegram_space(slug, monkeypatch, settings):
 
 
 class _Response(io.BytesIO):
-    def __init__(self, status):
-        super().__init__(b'{"ok": true}')
+    def __init__(self, status, body=b'{"ok": true, "result": {"message_id": 123}}'):
+        super().__init__(body)
         self.status = status
 
     def __enter__(self):
@@ -203,6 +203,20 @@ def test_telegram_marks_a_2xx_as_sent(monkeypatch, settings):
     assert log.status == NotificationDeliveryStatus.SENT
     assert seen["timeout"] == 5
     assert seen["url"].endswith(f"/bot{BOT_TOKEN}/sendMessage")
+
+
+@pytest.mark.parametrize("body", [
+    b'{"ok": true}', b'{"ok": true, "result": {"message_id": true}}', b'{"ok": false}',
+])
+def test_telegram_2xx_without_provider_acceptance_stays_failed(monkeypatch, settings, body):
+    space = _telegram_space("pf-tg-invalid-acceptance", monkeypatch, settings)
+    log = _log(space, _destination(space, "telegram"))
+    monkeypatch.setattr(telegram.urllib_request, "urlopen", lambda *_args, **_kwargs: _Response(200, body))
+    _deliver_notification(log)
+    log.refresh_from_db()
+    assert (log.status, log.error, log.attempts) == (
+        NotificationDeliveryStatus.FAILED, "notification_delivery_failed:TelegramDeliveryError", 1)
+    assert _should_retry_notification(log) is True
 
 
 @pytest.mark.parametrize("status", HTTP_FAILURES)

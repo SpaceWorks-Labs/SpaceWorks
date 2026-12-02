@@ -42,6 +42,7 @@ class ChannelSettingsView(APIView):
         return Response(ChannelSerializer(row).data)
 
     @extend_schema(tags=["Notification contract"], request=ChannelPatchSerializer,
+                   description="Space Manager configuration. Credential writes require recent session reauthentication. WhatsApp variables must use the reviewed event/audience projection, including feature-less legacy bindings; invalid keys return 400 unreviewed_projection on templates.variables. Approval is provider-owned; generation advances on credential, provider or identity replacement.",
                    responses={200: ChannelSerializer, **errors(400, 401, 403, 404, 409, 423, 503, e403=REAUTH_403)})
     def patch(self, request, makerspace_id, channel):
         space = contract_space(request.user, makerspace_id, manager=True)

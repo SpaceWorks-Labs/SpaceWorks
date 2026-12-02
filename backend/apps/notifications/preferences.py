@@ -33,7 +33,8 @@ def personal_enabled(makerspace, user_id, feature, channel, *, stream="", event=
 
         saved = saved_selection(makerspace, SimpleNamespace(pk=user_id), feature)
         return (not opted_out(makerspace, user_id, feature, channel)
-                and (saved is None or _selection_allows(saved, channel)))
+                and (saved is None or (getattr(saved, "event_overrides", {}).get(event, True) is not False
+                                      and _selection_allows(saved, channel))))
     # Stored opt-outs remain honoured even if the preference editor is later disabled.
     if rbac.scope_notification_policy(model.objects.all(), makerspace_id=makerspace.pk).filter(
         user_id=user_id, feature=feature, channel=channel, enabled=False,
@@ -42,7 +43,8 @@ def personal_enabled(makerspace, user_id, feature, channel, *, stream="", event=
     saved = rbac.scope_notification_policy(selection.objects.all(), makerspace_id=makerspace.pk).filter(
         user_id=user_id, category=feature,
     ).first()
-    return saved is None or _selection_allows(saved, channel)
+    return (saved is None or (getattr(saved, "event_overrides", {}).get(event, True) is not False
+                              and _selection_allows(saved, channel)))
 
 
 def _selection_allows(saved, channel):

@@ -65,18 +65,26 @@ class TelegramProvider:
     def verify_callback(self, request):
         return callback_event(self.configuration, request)
 
-    def _endpoint_current(self, endpoint):
+    def _endpoint_current(self, endpoint, envelope=None):
         from apps.makerspaces.platform import module_enabled
         from apps.makerspaces.servability import is_servable
-        from apps.notifications.inbox import eligible_owner
+        from .security_purpose import owner_allowed
         from .dispatch_channels import channel_module_blocks
         config = self.configuration
         config.refresh_from_db()
         endpoint.refresh_from_db()
+        if envelope is not None:
+            from .notification_resolution import eligible, target_eligible
+            if (envelope.routing_snapshot.get("telegram") != {"id": endpoint.pk,
+                    "generation": endpoint.integration_generation, "provider": endpoint.provider,
+                    "identity": endpoint.integration_identity}
+                    or not eligible(envelope) or not target_eligible(envelope, "telegram", endpoint)):
+                return False
         return bool(config.enabled and config.personal_enabled and config.channel == "telegram"
             and module_enabled(config.makerspace, "notifications")
             and not channel_module_blocks(config.makerspace, "telegram")
-            and is_servable(config.makerspace) and eligible_owner(config.makerspace, endpoint.user_id)
+            and not config.activation_hold
+            and is_servable(config.makerspace) and owner_allowed(config.makerspace, endpoint.user_id, envelope)
             and endpoint.configuration_id == config.pk
             and endpoint.makerspace_id == config.makerspace_id and endpoint.channel == "telegram"
             and endpoint.provider == config.provider == "telegram" and endpoint.verification_state == "verified"
@@ -86,8 +94,8 @@ class TelegramProvider:
             and re.fullmatch(r"[1-9][0-9]{0,19}", endpoint.destination)
             and endpoint.provider_subject == endpoint.destination)
 
-    def _dm(self, endpoint, text):
-        if not self._endpoint_current(endpoint):
+    def _dm(self, endpoint, text, envelope=None):
+        if not self._endpoint_current(endpoint, envelope):
             return ProviderResult(False, error_code="invalid_endpoint")
         result = send_text(self._token(), endpoint.destination, text)
         if result.error_code == "invalid_endpoint":
@@ -136,13 +144,13 @@ class TelegramProvider:
                         or delivery.integration_identity != self.configuration.integration_identity
                         or endpoint.user_id != delivery.envelope.recipient_id):
                     return ProviderResult(False, error_code="invalid_endpoint")
-                return self._dm(endpoint, rendered.get("text", ""))
+                return self._dm(endpoint, rendered.get("text", ""), delivery.envelope)
             # Even a staff recipient's personal envelope cannot fall through to a room.
             return ProviderResult(False, error_code="invalid_endpoint")
         except Exception as exc:
             logger.warning("telegram_provider_failed", extra={"configuration_id": self.configuration.pk,
                                                               "error_class": type(exc).__name__})
-            return ProviderResult(False, retryable=True, error_code="unavailable")
+            return ProviderResult(False, retryable=True, error_code="unavailable", ambiguous=True)
 
     def test(self, target):
         from .models_endpoints import NotificationEndpoint

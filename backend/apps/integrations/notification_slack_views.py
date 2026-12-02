@@ -2,6 +2,7 @@
 from django.utils.translation import gettext
 import json
 
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.core import signing
 from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiTypes
@@ -13,7 +14,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.accounts.reauthentication import require_recent_reauth
-from apps.makerspaces.guards import require_module
+from apps.makerspaces.guards import SurfaceOff, require_module
 from apps.makerspaces.servability import servable_queryset
 from .models_endpoints import ChannelConfiguration
 from .notification_api_access import contract_space
@@ -51,36 +52,44 @@ def provider_error():
 
 
 class ChatOAuthCallbackView(APIView):
-    permission_classes = [IsAuthenticated]
-    throttle_classes = [ChatUserThrottle]
+    """The provider's browser return. Decision 1129(a): it authenticates through the signed, single-use ``state`` (bound to the
+    installing actor, makerspace and configuration generation), never through an account session, and the surface is
+    PROVIDER_ONLY (`accounts/route_exemptions.py`). A tampered, expired, consumed or other-space state is refused identically."""
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ChatAnonThrottle]
     channel = ""
     http_method_names = ["get", "post", "options"]
 
-    @extend_schema(tags=["Chat notifications"], parameters=[OpenApiParameter("state", str, required=True),
+    @extend_schema(tags=["Chat notifications"], auth=[], parameters=[OpenApiParameter("state", str, required=True),
         OpenApiParameter("code", str, required=True)],
-        responses={200: CallbackStatusSerializer, **errors(400, 401, 403, 404, 429, 423, 503)})
+        responses={200: CallbackStatusSerializer, **errors(400, 403, 429, 423, 503)})
     def get(self, request, makerspace_id):
         return self.complete(request, makerspace_id, request.query_params)
 
-    @extend_schema(tags=["Chat notifications"], request=OAuthCallbackSerializer,
-        responses={200: CallbackStatusSerializer, **errors(400, 401, 403, 404, 429, 423, 503)},
-        description="Authenticated Slack installation completion only. Personal OAuth uses the personal challenge verify route.")
+    @extend_schema(tags=["Chat notifications"], auth=[], request=OAuthCallbackSerializer,
+        responses={200: CallbackStatusSerializer, **errors(400, 403, 429, 423, 503)},
+        description="Slack installation completion, authenticated by the signed state only. Personal OAuth uses the personal challenge verify route.")
     def post(self, request, makerspace_id):
         return self.complete(request, makerspace_id, request.data)
 
     def complete(self, request, makerspace_id, data):
-        config = configuration(makerspace_id, self.channel)
+        refusal = ValidationError({"proof": gettext("Invalid or expired OAuth state.")})
+        try:
+            config = configuration(makerspace_id, self.channel)  # the module switch (SurfaceOff) answers first, per decision 673
+        except Http404:
+            raise refusal from None  # a missing space or configuration looks like any other bad state
         if (not hasattr(data, "get") or not isinstance(data.get("code"), str)
                 or not isinstance(data.get("state"), str)
                 or not 1 <= len(data["code"]) <= 2048 or not 1 <= len(data["state"]) <= 512):
-            raise ValidationError({"proof": gettext("OAuth code and state are required.")})
+            raise refusal  # the same refusal, so a malformed return tells nothing about the space
         try:
             if self.channel == "slack":
                 from .notification_slack_oauth import SALT
                 from .notification_slack_oauth import read_state
                 value = signing.loads(data["state"], salt=SALT, max_age=600)
                 if value.get("purpose") == "install":
-                    read_state(config, data["state"], purpose="install", user_id=request.user.pk)
+                    read_state(config, data["state"], purpose="install")
                     from .notification_slack import complete_install
                     complete_install(config, data)
                     return self.success()
@@ -88,7 +97,7 @@ class ChatOAuthCallbackView(APIView):
         except (ProviderFailure, KeyError, TypeError, ValueError, AttributeError):
             return provider_error()
         except signing.BadSignature:
-            raise ValidationError({"proof": gettext("Invalid or expired OAuth state.")}) from None
+            raise refusal from None
         return self.success()
 
     def success(self):
@@ -104,21 +113,33 @@ class ChatInboundView(APIView):
     throttle_classes = [ChatAnonThrottle]
     channel = ""
 
+    @staticmethod
+    def refused():
+        return Response({"code": "invalid_signature", "detail": gettext("The request signature is not valid.")}, status=403)
+
     @extend_schema(tags=["Chat notifications"], request=OpenApiTypes.OBJECT, auth=[], parameters=[
         OpenApiParameter("X-Slack-Request-Timestamp", str, OpenApiParameter.HEADER),
         OpenApiParameter("X-Slack-Signature", str, OpenApiParameter.HEADER),
         OpenApiParameter("X-Signature-Timestamp", str, OpenApiParameter.HEADER),
         OpenApiParameter("X-Signature-Ed25519", str, OpenApiParameter.HEADER)],
-        responses={200: OpenApiTypes.OBJECT, **errors(400, 403, 404, 429)},
+        responses={200: OpenApiTypes.OBJECT, **errors(400, 403, 429)},
         description="Acknowledge-only callback. Slack v0 HMAC, Mattermost shared token, or Discord Ed25519 required.")
     def post(self, request, makerspace_id):
-        config = configuration(makerspace_id, self.channel)
-        try:
-            creds = config.get_credentials()
-        except Exception:
-            return provider_error()
         if len(request.body) > 1024 * 1024:
-            return Response({"code": "invalid_payload"}, status=400)
+            return Response({"code": "invalid_payload", "detail": gettext("The request body is not a valid payload.")}, status=400)
+        # Decision 1119(c): a missing space, a space without this channel and a wrong signature answer ONE refusal
+        # (as the Meta routes do), so an anonymous caller cannot learn which makerspace ids have the channel configured.
+        # The module switch (`SurfaceOff`, a DRF NotFound) still answers first, per decision 673; only "no such space / no such
+        # configuration" and unreadable credentials fold into the signature refusal.
+        try:
+            config = configuration(makerspace_id, self.channel)
+            creds = config.get_credentials()
+        except SurfaceOff:
+            raise
+        except Exception:  # Http404 (no space or configuration) and unreadable credentials
+            creds = None
+        if creds is None:
+            return self.refused()
         if self.channel == "slack":
             from .notification_slack import signed_request
             valid = signed_request(request, creds.get("signing_secret", ""))
@@ -130,14 +151,14 @@ class ChatInboundView(APIView):
             valid = (hasattr(request.data, "get") and bool(creds.get("webhook_token"))
                      and constant_time_compare(creds["webhook_token"], request.data.get("token", "")))
         if not valid:
-            return Response({"code": "invalid_signature"}, status=403)
+            return self.refused()
         # Slack and Discord payload parsing happens only after authenticity verification.
         try:
             data = json.loads(request.body) if self.channel == "discord" else request.data
             if not hasattr(data, "get"):
                 raise ValueError()
         except (ValueError, UnicodeError):
-            return Response({"code": "invalid_payload"}, status=400)
+            return Response({"code": "invalid_payload", "detail": gettext("The request body is not a valid payload.")}, status=400)
         if self.channel == "slack" and data.get("type") == "url_verification":
             return Response({"challenge": str(data.get("challenge", ""))[:512]})
         if self.channel == "discord":

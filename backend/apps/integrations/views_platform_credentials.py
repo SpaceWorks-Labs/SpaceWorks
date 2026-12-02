@@ -6,6 +6,7 @@ and one audit row per save naming the changed fields only -- the same action /co
 writes, marked ``via: console``. Secrets are never returned.
 """
 
+from django.db import transaction
 from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer
 from rest_framework import serializers
 from rest_framework.response import Response
@@ -17,7 +18,7 @@ from apps.audit import services as audit
 from apps.openapi_errors import errors
 
 from . import platform_credential_checks as checks
-from .platform_credentials import SPECS, current_row, form_data, payload, record_save
+from .platform_credentials import SPECS, current_row, form_data, locked_row, payload, record_save
 from .serializers_platform_credentials import (
     AttestationCredentialsUpdate, LoginMethodsUpdate, PlatformCredentialsSerializer, PushCredentialsUpdate, SmsCredentialsUpdate,
     SmsTestSerializer, WhatsAppCredentialsUpdate,
@@ -42,13 +43,16 @@ class _CredentialsView(RecentReauthenticationMixin, APIView):
         spec = SPECS[self.provider]
         body = self.update_serializer(data=request.data, partial=True)
         body.is_valid(raise_exception=True)
-        row = current_row(spec)
-        created = row.pk is None or not spec.model.objects.filter(pk=row.pk).exists()
-        form = spec.form(data=form_data(spec, row, body.validated_data), instance=row)
-        if not form.is_valid():
-            return Response(_form_errors(spec, form), status=400)
-        row = form.save()
-        record_save(request.user, spec.key, row, created, sorted(form.changed_data))
+        with transaction.atomic():
+            # The form is built on the row as it is NOW, under the lock: a stale copy would write today's values
+            # of every other column back over a concurrent save.
+            row = locked_row(spec)
+            created = row._state.adding
+            form = spec.form(data=form_data(spec, row, body.validated_data), instance=row)
+            if not form.is_valid():
+                return Response(_form_errors(spec, form), status=400)
+            row = form.save()
+            record_save(request.user, spec.key, row, created, sorted(form.changed_data))
         return Response(payload(spec, row))
 
 

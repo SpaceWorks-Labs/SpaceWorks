@@ -4,12 +4,20 @@ The legacy resolver supports attendance certificates. E installs its resolver fo
 the extended contribution/award subjects; generic transports keep the same seam.
 """
 import hashlib
+import logging
 import re
 from dataclasses import dataclass
 from typing import Callable
 from .notification_attachment_sources import AttachmentReference, DocumentDeliveryError
 
+logger = logging.getLogger(__name__)
 MAX_BYTES = 5 * 1024 * 1024
+
+
+def _render_failed(document):
+    """One sanitized diagnostic (ids only, never the key, bytes or provider text), then the typed refusal."""
+    logger.warning("document_render_failed", extra={
+        "certificate_id": document.certificate_id, "error_code": "document_render_failed"})
 
 
 @dataclass(frozen=True)
@@ -126,9 +134,12 @@ def render(reference, *, makerspace_id, recipient_id):
         pdf = body.read(document.size_bytes + 1)
         if len(pdf) != document.size_bytes or hashlib.sha256(pdf).hexdigest() != document.sha256:
             raise DocumentDeliveryError("document_render_failed")
-    except DocumentDeliveryError:
+    except DocumentDeliveryError as exc:
+        if str(exc) == "document_render_failed":
+            _render_failed(document)
         raise
     except Exception:
+        _render_failed(document)
         raise DocumentDeliveryError("document_render_failed") from None
     finally:
         if body is not None:

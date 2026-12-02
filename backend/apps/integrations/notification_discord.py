@@ -73,7 +73,7 @@ class DiscordProvider:
 
     def send(self, delivery, rendered):
         return failure_result(self.channel, lambda: self.send_personal(delivery.endpoint,
-            message_text(rendered), str(delivery.pk)))
+            message_text(rendered), str(delivery.pk), envelope=delivery.envelope))
 
     def send_document(self, delivery, *, filename, pdf_bytes, caption):
         from .notification_chat_documents import discord_document
@@ -87,9 +87,9 @@ class DiscordProvider:
         if self.config.integration_identity != f"{creds.get('application_id')}:{creds.get('guild_id')}":
             raise ProviderFailure("not_configured")
 
-    def send_personal(self, endpoint, text, key):
+    def send_personal(self, endpoint, text, key, *, envelope=None):
         self.config.refresh_from_db()
-        user = live_endpoint(self.config, endpoint)
+        user = live_endpoint(self.config, endpoint, envelope)
         creds = credentials_for(self.config)
         self.check_identity(creds)
         token = creds.get("bot_token")
@@ -99,9 +99,11 @@ class DiscordProvider:
         channel_id = channel["id"]
         if not str(channel_id).isdigit():
             raise ProviderFailure("provider_error")
+        live_endpoint(self.config, endpoint, envelope)
         result = api("POST", API + f"/channels/{channel_id}/messages", token=token, auth="Bot", data={
             "content": text[:2000], "allowed_mentions": {"parse": []}, "nonce": key, "enforce_nonce": True})
-        return ProviderResult(True, provider_id=result["id"])
+        return (ProviderResult(True, provider_id=result["id"]) if result.get("id")
+                else ProviderResult(False, error_code="provider_error", ambiguous=True))
 
     def test(self, target):
         self.config.refresh_from_db()

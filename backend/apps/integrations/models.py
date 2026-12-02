@@ -21,6 +21,7 @@ from .models_notifications import (
     NotificationPreference,
 )
 from .models_chat_templates import ChatTemplate
+from .models_reminder_routing import ReminderRoutingSettings, ReminderWording
 from .models_machine_templates import MachineTypeEmailTemplate
 from .models_destinations import (
     DestinationCategoryScope,
@@ -51,6 +52,8 @@ __all__ = [
     'CHANNEL_MODULE_KEYS',
     'ChatNotificationChannel',
     'ChatTemplate',
+    'ReminderRoutingSettings',
+    'ReminderWording',
     'DailyEmailCounter',
     'DailyNotificationCounter',
     'DailyOtpSmsCounter',
@@ -119,3 +122,5 @@ from .models_org_sender import OrganizationEmailSender  # noqa: E402
 __all__ += ["OrganizationEmailSender"]
 from .models_legal import PlatformLegalPage  # noqa: E402,F401  (parity E-B8)
 __all__ += ["PlatformLegalPage"]
+from .models_document_email import DocumentEmailIntent  # noqa: E402
+__all__ += ["DocumentEmailIntent"]

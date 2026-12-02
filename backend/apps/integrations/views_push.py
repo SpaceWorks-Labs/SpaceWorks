@@ -118,6 +118,8 @@ class PushDeviceDetailView(APIView):
         ).first()
         if device is None:
             return Response(status=404)
+        if not device.active:
+            return Response(status=204)  # idempotent: keep the first invalidation stamp and audit entry
         with transaction.atomic():
             device.active = False
             device.invalidated_at = timezone.now()

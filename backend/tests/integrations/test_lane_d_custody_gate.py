@@ -2,7 +2,7 @@
 
 import pytest as _legacy_pytest
 
-_legacy_pytest.skip('Not in release 0.12.0: apps.backup.custody_alarms, apps.backup.tenant_exit_custody_alarms, apps.backup.models.ArchiveCustodyAlarmDelivery, apps.backup.models.MakerspaceArchiveCustodyState (+3 more)', allow_module_level=True)
+_legacy_pytest.skip('Not in release 1.0.0: apps.backup.custody_alarms, apps.backup.tenant_exit_custody_alarms, apps.backup.models.ArchiveCustodyAlarmDelivery, apps.backup.models.MakerspaceArchiveCustodyState (+3 more)', allow_module_level=True)
 
 import pytest
 

@@ -222,7 +222,7 @@ def test_notification_rules_rbac_for_managers_superadmins_and_denied_staff():
 
     assert client_for(manager).get(url).status_code == 200
     assert client_for(superadmin).get(url).status_code == 200
-    assert client_for(inventory_manager).get(url).status_code == 404
+    assert client_for(inventory_manager).get(url).status_code == 403  # 593: local staff without the action
     assert client_for(suspended).get(url).status_code == 403
     archived_url = reverse("admin-notification-rules", kwargs={"makerspace_id": archived.id})
     assert client_for(archived_manager).get(archived_url).status_code == 404

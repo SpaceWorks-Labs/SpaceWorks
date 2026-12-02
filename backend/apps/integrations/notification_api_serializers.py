@@ -1,5 +1,5 @@
 """Frozen Phase-1a HTTP shapes; credentials and destinations are never readable."""
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 from collections.abc import Mapping
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
@@ -7,6 +7,7 @@ from drf_spectacular.utils import extend_schema_field, extend_schema_serializer
 from .models_contract import NotificationDelivery
 from .models_endpoints import ChannelConfiguration, NotificationEndpoint, PERSONAL_CHAT_CHANNELS, WhatsAppTemplate
 from .notification_enums import NotificationChannel, NotificationFeature
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class StrictSerializer(serializers.Serializer):
@@ -33,12 +34,10 @@ class TemplateSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         names = attrs.get("variables", [])
-        if attrs.get("feature"):
-            from .messaging.projections import PROJECTION_KEYS
-            audience = "member" if attrs["audience"] == "requester" else attrs["audience"]
-            allowed = PROJECTION_KEYS.get((attrs["feature"], attrs["event"], audience))
-            if allowed is None or set(names) - set(allowed):
-                raise serializers.ValidationError({"variables": gettext("Use reviewed context keys for this event and audience.")})
+        from .notification_projection import whatsapp_binding_allowed
+        if not whatsapp_binding_allowed(attrs["event"], attrs["audience"], names, attrs.get("feature", "")):
+            raise serializers.ValidationError({"variables": gettext("Use reviewed context keys for this event and audience.")},
+                code="unreviewed_projection")
         markers = {"__document_header__", "__document_media__"} & set(names)
         if markers and (len(markers) != 1 or len(names) != len(set(names))
                 or attrs.get("event") != "document_issued.document" or attrs.get("audience") == "staff"
@@ -99,9 +98,9 @@ class ChannelPatchSerializer(StrictSerializer):
     email_fallback = serializers.BooleanField(required=False)
     provider = serializers.ChoiceField(choices=["telegram", "slack", "mattermost", "discord", "twilio", "meta", "builtin", "webhook"], required=False)
     integration_identity = serializers.CharField(max_length=255, required=False)
-    credentials = serializers.DictField(child=serializers.CharField(max_length=8000), required=False, write_only=True)
+    credentials = serializers.DictField(child=serializers.CharField(max_length=8000), required=False, write_only=True, validators=[MaxItemsValidator(50)])
     quotas = QuotaSerializer(required=False)
-    templates = TemplateSerializer(many=True, required=False)
+    templates = TemplateSerializer(many=True, required=False, max_length=100)  # validate_templates refuses more than 100
 
     def validate_credentials(self, value):
         if len(value) > 20 or any(len(key) > 64 for key in value):
@@ -184,20 +183,44 @@ class ProofVerifySerializer(StrictSerializer):
 
 @extend_schema_serializer(component_name="ContractSelection")
 class SelectionSerializer(StrictSerializer):
+    from .notification_event_preferences import EventChoiceSerializer, QuietHoursField
+    event_overrides = serializers.DictField(child=serializers.BooleanField(), required=False,
+                                            validators=[MaxItemsValidator(500)])
+    quiet_hours = QuietHoursField(required=False,
+        help_text=gettext_lazy("Optional {start: HH:MM, end: HH:MM, timezone: IANA name}. Empty clears. Inbox records immediately; optional push/SMS/WhatsApp wait until quiet hours end. Security confirmations never defer."))
+    events = EventChoiceSerializer(many=True, read_only=True)
     category = serializers.ChoiceField(choices=NotificationFeature.values)
     channels = serializers.ListField(child=serializers.ChoiceField(choices=[c for c in NotificationChannel.values if c != "webhook"]), max_length=9)
     email_fallback = serializers.BooleanField(default=True)
     available_channels = serializers.ListField(child=serializers.CharField(), read_only=True)
+
+    def validate(self, attrs):
+        from .notification_event_preferences import validate
+        if "event_overrides" in attrs:
+            validate(attrs["category"], attrs["event_overrides"])
+        return attrs
 
     def validate_channels(self, value):
         if len(set(value)) != len(value):
             raise serializers.ValidationError(gettext("Duplicate channel."))
         return value
 
+    def validate_quiet_hours(self, value):
+        from .notification_personal_quiet import validate
+        return validate(value)
+
 
 @extend_schema_serializer(component_name="ContractPreferences")
 class PreferencesSerializer(StrictSerializer):
-    preferences = SelectionSerializer(many=True)
+    from .notification_event_preferences import EventChoiceSerializer
+    preferences = SelectionSerializer(many=True, max_length=500)
+    platform_events = EventChoiceSerializer(many=True, read_only=True)
+    platform_preferences = serializers.DictField(child=serializers.BooleanField(), required=False,
+                                                  validators=[MaxItemsValidator(50)])
+
+    def validate_platform_preferences(self, value):
+        from apps.accounts.platform_notice_preferences import validate
+        return validate(value)
 
     def validate_preferences(self, value):
         if len(value) > len(NotificationFeature.values) or len({p["category"] for p in value}) != len(value):

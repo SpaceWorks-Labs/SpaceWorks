@@ -80,6 +80,10 @@ def graph(configuration, method, resource, *, payload=None, params=None, files=N
         if 200 <= response.status_code < 300 and isinstance(data, dict) and "error" not in data:
             return ProviderResult(True), data
         if 200 <= response.status_code < 300 and not isinstance(data, dict):
+            logger.warning("notification.meta_request_failed", extra={
+                "configuration_id": configuration.pk, "generation": configuration.generation,
+                "channel": "whatsapp", "operation": "request",
+                "error_code": "provider_error", "retryable": True})
             return failure("provider_error", retryable=True, ambiguous=method == "POST"), None
         retry = response.headers.get("Retry-After", "")
         delay = min(int(retry), 3600) if isinstance(retry, str) and re.fullmatch(r"[0-9]{1,6}", retry) else None

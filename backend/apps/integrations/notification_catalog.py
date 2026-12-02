@@ -71,7 +71,9 @@ FEATURE_EVENTS = {
                 "renewal_due", "lapsed", "renewal_failed", "awaiting_payment", "payment_due",
                 "renewed", "grace_started", "cancelled", "broadcast", "joined", "verified", "invitation", "vouched",
                 # Parity O-B2: a join request sent back for changes (to the applicant) and resubmitted (to staff).
-                "changes_requested", "resubmitted"),
+                "changes_requested", "resubmitted",
+                # Decision 975: request-first form owed / reminder / hold (applicant), form handed back (staff).
+                "accepted_awaiting_form", "form_reminder", "held", "form_completed"),
     F.API_ACCESS: ("api_key_request_resolved", "subdomain_request_resolved", "email.failed", "scheduled_report",
                    "space_restore_completed", "space_restore_failed"),
     F.DEVICES: ("offline", "recovered",
@@ -85,12 +87,20 @@ FEATURE_EVENTS = {
                  "refund_due_opened", "refund_request_received", "refund_request_approved",
                  "refund_request_declined", "refund_approval_failed", "paid_claim_received", "paid_claim_confirmed",
                  "paid_claim_rejected", "settlement_awaiting_confirmation", "capture_flagged",
-                 "dispute_opened"),
+                 "dispute_opened", "manual_reminder"),
     F.STOCK: ("low_stock", "procurement_received", "scheduled", "completed", "to_buy_created"),
     F.CERTIFICATIONS: ("granted", "revoked", "expiring", "expired"),
 }
 from .notification_catalog_events_programme import PROGRAMME_EVENTS
 FEATURE_EVENTS[F.EVENTS] += PROGRAMME_EVENTS
+from .notification_catalog_programme_updates import PROGRAMME_UPDATES
+from .notification_catalog_outcomes import HARDWARE_EVENTS, BOOKING_EVENTS
+FEATURE_EVENTS[F.HARDWARE_REQUESTS] += HARDWARE_EVENTS
+FEATURE_EVENTS[F.BOOKINGS] += BOOKING_EVENTS
+from .notification_catalog_operations import EVENTS as OPERATION_EVENTS
+FEATURE_EVENTS[F.API_ACCESS] += OPERATION_EVENTS
+from .notification_catalog_governance import LIMIT_EVENTS
+FEATURE_EVENTS[F.API_ACCESS] += LIMIT_EVENTS
 # Release 2 L2 (X37): staff-grant invitations offered on the invitee's own chat channels.
 FEATURE_EVENTS[F.EVENTS] += ("invitation",)
 FEATURE_EVENTS[F.BOOKINGS] += ("invitation",)
@@ -119,6 +129,8 @@ FEATURE_EVENTS[F.EVENTS] += ("application_stage_advanced", "attendance_confirmat
 FEATURE_EVENTS[F.EVENTS] += ("finalists_announced", "prize_payout_recorded")
 # Decision 301 (prize review): the prize steps that told nobody.
 FEATURE_EVENTS[F.EVENTS] += ("prize_split_proposed", "prize_claim_verified", "prize_forfeited", "prize_recovery_opened")
+# Decision 628: a recorded prize hand-over tells its winner; opening the feedback survey tells the attendees.
+FEATURE_EVENTS[F.EVENTS] += ("prize_fulfilled", "feedback_survey_opened")
 # r2-peoples-choice (#181): People's choice voting opened (a per-event switch, off by default).
 FEATURE_EVENTS[F.EVENTS] += ("peoples_choice_open",)
 # Release 2 L22: the shop buyer's order notices and the shop staff's alerts (payments matrix).
@@ -155,8 +167,43 @@ FEATURE_EVENTS[F.BOOKINGS] += ("booking_loan_linked", "booking_loan_unlinked")
 FEATURE_EVENTS[F.BOOKINGS] += ("hours_bank_low",)
 # Notifications audit 0.12.0: a named guardian account is asked to sign the guardian consent (personal only).
 FEATURE_EVENTS[F.MEMBERS] += ("guardian_consent_requested",)
+# Join package (decision 10): the "complete your details" reminder (personal only).
+FEATURE_EVENTS[F.MEMBERS] += ("details_needed",)
 # Decision 303d: the one-time "your profile is now visible" notice (personal only).
 FEATURE_EVENTS[F.MEMBERS] += ("profile_opened",)
+from .notification_catalog_money import REIMBURSEMENT_EVENTS, PAYOUT_EVENTS
+FEATURE_EVENTS[F.EVENTS] += REIMBURSEMENT_EVENTS
+FEATURE_EVENTS[F.PAYMENTS] += PAYOUT_EVENTS
+FEATURE_EVENTS[F.API_ACCESS] += ("staff_role_granted", "staff_role_changed", "staff_role_revoked", "authority_granted", "authority_changed",
+                                 "access_restricted", "access_restored", "security_login_new_device",
+                                 "security_password_changed", "security_mfa_changed", "security_account_locked")
+FEATURE_EVENTS[F.EVENTS] += tuple(key for key in PROGRAMME_UPDATES if key not in FEATURE_EVENTS[F.EVENTS])
+
+# Decision 976 (COMP-1): operational notices that had no event (consumables, warranty, transfers, work orders, downtime,
+# supervised sessions, day passes).  Their families and default channels are the existing ones.
+from .notification_catalog_wiring import EVENTS as WIRING_EVENTS
+for _family, _events in WIRING_EVENTS.items():
+    FEATURE_EVENTS[_family] += _events
+
+# Platform-owned confirmations are catalogued but are not tenant preference cells.
+PLATFORM_EVENTS = {
+    "account." + event: {"channels": ("email", "sms", "whatsapp", "native_push", "telegram", "slack", "mattermost", "discord"), "mandatory": True}
+    for event in ("security_login_new_device", "security_password_changed", "security_mfa_changed",
+                  "security_account_locked", "access_restricted", "access_restored")
+}
+PLATFORM_EVENTS.update({key: {"channels": ("email", "sms", "whatsapp", "native_push", "telegram", "slack", "mattermost", "discord"), "mandatory": True}
+    for key in ("accounts.staff_role_changed", "accounts.staff_role_revoked", "organization.authority_changed")})
+PLATFORM_EVENTS["account.security_account_locked"]["channels"] = ("email",)
+PLATFORM_EVENTS.update({"platform.hosting_invoice_" + key: {"channels": ("email", "in_app"), "mandatory": False}
+    for key in ("issued", "paid", "voided", "due_soon", "overdue")})
+from .notification_catalog_governance import DESCRIPTORS as GOVERNANCE_DESCRIPTORS
+PLATFORM_EVENTS.update({item["key"]: {"channels": item["media"], "mandatory": False,
+    "default_on": True, "audience": item["audience"]} for item in GOVERNANCE_DESCRIPTORS
+    if item["event"] not in LIMIT_EVENTS})
+from .notification_catalog_operations import PLATFORM_EVENTS as OPERATOR_KEYS
+PLATFORM_OPERATOR_EVENTS = {"platform." + key: {"channels": ("email",), "mandatory": False,
+    "default_on": True, "audience": "superadmin"} for key in OPERATOR_KEYS + (
+        "evidence_cleanup_failed", "delivery_attention_required", "fanout_dead")}
 
 # Exact default on/off per (feature, channel). Preserves today's behavior: hardware/printing
 # email + hardware Telegram on; bookings email (Part J seam) + bookings Telegram on; Slack/

@@ -4,6 +4,9 @@ from .models_contract import NotificationDelivery
 
 
 def prepare(log):
+    from .document_email_dispatch import allow_document_attempt
+    if not allow_document_attempt(log):
+        return False
     from .notification_delivery import SUCCESS
     from .notification_resolution import eligible, resolve
     from .notification_sources import render
@@ -12,14 +15,16 @@ def prepare(log):
     states = ["retrying"]
     if free_profile() and log.email_retryable and log.error == "email_operator_reconciled":
         states.append("failed")
-    row = NotificationDelivery.objects.filter(pk=log.source_metadata.get("delivery_id"),
+    from django.db.models import Q
+    row = NotificationDelivery.objects.filter(Q(state__in=states) | Q(state="failed", retryable=True),
+        pk=log.source_metadata.get("delivery_id"),
         envelope_id=log.source_id, makerspace_id=log.makerspace_id,
-        envelope__recipient_id=log.recipient_id, channel="email", state__in=states).first()
+        envelope__recipient_id=log.recipient_id, channel="email").first()
     if row is None or not eligible(row.envelope):
         return False
     others = row.envelope.deliveries.exclude(channel="email")
     fallback = (others.exists() and not others.filter(state__in=SUCCESS).exists()
-                and not others.filter(state="retrying").exists())
+                and not others.filter(state__in=["retrying", "held"]).exists())
     if not any(target.channel == "email" for target in resolve(row.envelope, fallback=fallback)):
         return False
     from apps.hardware_requests.notifications_p2_email import render_email as equipment_email
@@ -53,8 +58,7 @@ def _attachments(envelope):
 
 
 def finished(log):
-    from .mail_providers.budget_config import free_profile
-    if not free_profile() or log.status != "sent":
+    if log.status != "sent":
         return
     from django.db import transaction
     from contextlib import nullcontext
@@ -83,11 +87,15 @@ def _finish_locked(log, audit, check):
     row = NotificationDelivery.objects.select_for_update().filter(pk=log.source_metadata.get("delivery_id"),
         envelope_id=log.source_id, makerspace_id=log.makerspace_id,
         envelope__recipient_id=log.recipient_id, channel="email").first()
-    if row is None or row.state not in {"retrying", "failed"}:
+    if row is None or row.state not in {"retrying", "failed", "held"}:
         return
     check()
     row.state, row.retryable, row.claim_until, row.next_attempt_at = "sent", False, None, None
     row.provider_id, row.last_error = f"email:{log.pk}", ""
-    row.save(update_fields=["state", "retryable", "claim_until", "next_attempt_at", "provider_id", "last_error", "updated_at"])
+    from django.utils import timezone
+    row.accepted_at = row.accepted_at or log.sent_at or timezone.now()
+    row.sent_at = row.sent_at or row.accepted_at
+    row.save(update_fields=["state", "retryable", "claim_until", "next_attempt_at", "provider_id", "last_error",
+                           "accepted_at", "sent_at", "updated_at"])
     audit.record(None, "notification.email_accepted", makerspace=log.makerspace, target=row,
                  meta={"delivery_id": row.pk, "email_log_id": log.pk})

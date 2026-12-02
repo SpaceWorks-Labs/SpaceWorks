@@ -100,6 +100,10 @@ def test_every_notification_event_has_a_valid_staff_chat_template():
 def test_personal_only_chat_exclusions_are_explicit_registered_events():
     from apps.integrations.chat_templates_catalog import PERSONAL_ONLY_EVENTS
     from apps.integrations.notification_catalog_events_programme import PROGRAMME_EVENTS
+    from apps.integrations.notification_catalog_programme_updates import PROGRAMME_UPDATES
+    from apps.integrations.notification_catalog_outcomes import HARDWARE_EVENTS, BOOKING_EVENTS
+    from apps.integrations.notification_catalog_operations import EVENTS as OPERATION_EVENTS
+    from apps.integrations.notification_catalog_money import REIMBURSEMENT_EVENTS, PAYOUT_EVENTS
 
     assert PERSONAL_ONLY_EVENTS == {
         ("members", "broadcast"), ("members", "invitation"),
@@ -110,6 +114,17 @@ def test_personal_only_chat_exclusions_are_explicit_registered_events():
         ("printing", "quote_reminder"), ("printing", "pickup_reminder"), ("hardware_requests", "waitlist_offer"),
         # The events programme's addressed notices have no staff room body.
         *(("events", event) for event in PROGRAMME_EVENTS),
+        # Decisions 605/608: private programme/outcome/attention notices have no room body.
+        *(("events", event) for event in PROGRAMME_UPDATES),
+        *(("hardware_requests", event) for event in HARDWARE_EVENTS),
+        *(("bookings", event) for event in BOOKING_EVENTS),
+        *(("api_access", event) for event in OPERATION_EVENTS),
+        *(("events", event) for event in REIMBURSEMENT_EVENTS),
+        *(("payments", event) for event in PAYOUT_EVENTS),
+        *(("api_access", event) for event in (
+            "staff_role_granted", "staff_role_changed", "staff_role_revoked", "authority_granted",
+            "authority_changed", "access_restricted", "access_restored", "security_login_new_device",
+            "security_password_changed", "security_mfa_changed", "security_account_locked")),
         # Release 2 personal notices (R3 AG1, classified from each producer: one recipient, no staff leg).
         ("events", "invitation"), ("bookings", "invitation"),
         *(("events", event) for event in (
@@ -118,8 +133,8 @@ def test_personal_only_chat_exclusions_are_explicit_registered_events():
             "registration_updated", "application_stage_advanced", "attendance_confirmation",
             "attendance_reminder", "crew_invited", "crew_decided", "finalists_announced",
             "prize_payout_recorded", "prize_split_proposed", "prize_claim_verified", "prize_forfeited",
-            "prize_recovery_opened", "peoples_choice_open", "stage_deadline_reminder", "stage_shortlisted",
-            "stage_not_shortlisted", "stage_promoted", "judge_reminder")),
+            "prize_recovery_opened", "prize_fulfilled", "feedback_survey_opened", "peoples_choice_open",
+            "stage_deadline_reminder", "stage_shortlisted", "stage_not_shortlisted", "stage_promoted", "judge_reminder")),
         ("payments", "donation_received"), ("payments", "pledge_due"),
         *(("payments", event) for event in (
             "shop_order_placed", "shop_order_paid", "shop_order_ready", "shop_order_lapsed",
@@ -133,8 +148,13 @@ def test_personal_only_chat_exclusions_are_explicit_registered_events():
         ("events", "event_booking_linked"), ("events", "event_loan_linked"), ("events", "event_loan_unlinked"),
         ("bookings", "booking_loan_linked"), ("bookings", "booking_loan_unlinked"),
         ("members", "guardian_consent_requested"), ("members", "profile_opened"), ("members", "changes_requested"), ("members", "resubmitted"),
+        ("members", "accepted_awaiting_form"), ("members", "form_reminder"), ("members", "held"), ("members", "form_completed"),
+        ("members", "details_needed"),  # join package (decision 10): the complete-your-details reminder
         ("devices", "adapter_session_ending"),
+        # COMP-1 (decision 976): one-recipient notices to the assignee / the supervisee, no staff room body.
+        ("maintenance", "work_order_assigned"), ("certifications", "supervised_session"),
         ("events", "pay_window_opened"), ("events", "pay_window_expired"),
+        ("api_access", "platform_limit.warning"), ("api_access", "platform_limit.reached"),
     }
     assert PERSONAL_ONLY_EVENTS <= {
         (feature, event) for feature, events in FEATURE_EVENTS.items() for event in events

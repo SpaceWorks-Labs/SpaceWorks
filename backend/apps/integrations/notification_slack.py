@@ -17,7 +17,7 @@ from .notification_slack_oauth import read_state, redirect_uri, state_for, pkce,
 def slack_api(method, *, token="", data=None):
     value = api("POST", f"https://slack.com/api/{method}", token=token, data=data)
     if value.get("ok") is not True:
-        if method == "files.completeUploadExternal" and value.get("ok") is not False:
+        if method in {"files.completeUploadExternal", "chat.postMessage"} and value.get("ok") is not False:
             raise ProviderFailure("timeout", retryable=True, ambiguous=True)
         error = value.get("error")
         if error in {"ratelimited", "rate_limited"}:
@@ -130,7 +130,7 @@ class SlackProvider:
 
     def send(self, delivery, rendered):
         return failure_result(self.channel, lambda: self.send_personal(delivery.endpoint,
-            message_text(rendered), str(delivery.pk)))
+            message_text(rendered), str(delivery.pk), envelope=delivery.envelope))
 
     def send_document(self, delivery, *, filename, pdf_bytes, caption):
         from .notification_chat_documents import slack_document
@@ -140,9 +140,9 @@ class SlackProvider:
         self.config.refresh_from_db()
         return failure_result(self.channel, lambda: room(self.config, destination, text))
 
-    def send_personal(self, endpoint, text, key):
+    def send_personal(self, endpoint, text, key, *, envelope=None):
         self.config.refresh_from_db()
-        user = live_endpoint(self.config, endpoint)
+        user = live_endpoint(self.config, endpoint, envelope)
         creds = credentials_for(self.config)
         token = creds.get("bot_token")
         if not token:
@@ -151,10 +151,12 @@ class SlackProvider:
                 or slack_api("auth.test", token=token).get("team_id") != creds.get("team_id")):
             raise ProviderFailure("invalid_endpoint")
         channel = slack_api("conversations.open", token=token, data={"users": user})["channel"]["id"]
+        live_endpoint(self.config, endpoint, envelope)
         result = slack_api("chat.postMessage", token=token, data={"channel": channel, "text": text[:40000],
             "client_msg_id": str(uuid5(NAMESPACE_URL, f"spaceworks:slack:{self.config.pk}:{key}")),
             "unfurl_links": False, "unfurl_media": False})
-        return ProviderResult(True, provider_id=result["ts"])
+        return (ProviderResult(True, provider_id=result["ts"]) if result.get("ts")
+                else ProviderResult(False, error_code="provider_error", ambiguous=True))
 
     def test(self, target):
         self.config.refresh_from_db()

@@ -42,7 +42,10 @@ def deliver_envelope(envelope_id):
             send(row.pk)
         fallback_if_exhausted(envelope)
         # A newly created email fallback can be sent in this run.
-        for row in bounded.items(envelope.deliveries.filter(channel="email", attempt_count=0)):
+        # A routed reminder's next channel can also open in this run.
+        from .reminder_routing import is_single_route
+        fresh = envelope.deliveries.filter(attempt_count=0, state="retrying") if is_single_route(envelope)             else envelope.deliveries.filter(channel="email", attempt_count=0)
+        for row in bounded.items(fresh):
             send(row.pk)
         bounded.check()
         mark_processed(envelope)
@@ -63,6 +66,11 @@ def runnable_deliveries(rows):
 
 @shared_task
 def sweep_notification_outbox():
+    from .operation_failure_policy import sweep as sweep_attention
+    try:
+        sweep_attention()
+    except Exception as exc:
+        logger.warning("operation_attention_sweep_unavailable", extra={"failure_type": type(exc).__name__})
     from django.apps import apps
     if apps.is_installed("apps.notifications"):
         from apps.notifications.browser_firebase_delivery import sweep_pending

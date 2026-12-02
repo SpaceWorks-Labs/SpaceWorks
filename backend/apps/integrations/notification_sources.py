@@ -29,6 +29,9 @@ def source_eligible(envelope):
 
 
 def render(envelope):
+    from .notification_catalog_programme_updates import descriptor, render as programme_render
+    if descriptor(envelope.source_kind, envelope.event):
+        return programme_render(envelope)
     if envelope.source_kind == "notification.digest":
         from .notification_digest import render_digest
         return render_digest(envelope)

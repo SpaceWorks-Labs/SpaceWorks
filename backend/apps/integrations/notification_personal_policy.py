@@ -13,9 +13,6 @@ def personal_enabled(makerspace, user_id, feature, channel, *, stream="", event=
     from apps.notifications.preferences import mandatory_email
     if channel == "email" and mandatory_email(stream, event):
         return True
-    if not apps.is_installed("apps.notifications"):
-        from .notification_saved_policy import opted_out
-        return not opted_out(makerspace, user_id, feature, channel)
     from apps.notifications.preferences import personal_enabled as allowed
     return allowed(makerspace, user_id, feature, channel, stream=stream, event=event)
 

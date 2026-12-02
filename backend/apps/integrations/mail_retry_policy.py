@@ -3,6 +3,8 @@ from django.utils import timezone
 
 
 def unresolved_acceptance(log):
+    if log.source_kind == "notification.envelope" and log.source_metadata.get("canonical_acceptance") in {"sending", "unknown"}:
+        return True
     from .mail_providers.budget_config import free_profile
     if not free_profile():
         return False

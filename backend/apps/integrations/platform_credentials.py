@@ -24,6 +24,7 @@ class Spec:
     public: tuple                                  # readable, writable plain fields
     secrets: dict = field(default_factory=dict)    # API name -> (form raw field, form clear field)
     test: str = ""                                 # "send" | "check" | ""
+    read_only: tuple = ()                          # returned in `values`, never writable through the API
 
     @property
     def model(self):
@@ -76,7 +77,8 @@ SPECS = {spec.key: spec for spec in (
          {"play_integrity_service_account": ("play_integrity_service_account_raw", "clear_play_integrity_credentials")}),
     # No secret: which ways in the deployment offers (validate_login_methods refuses a lock-out).
     Spec("login_methods", "platform.login_methods_updated",
-         ("password_enabled", "social_enabled", "phone_enabled", "self_registration_enabled", "passkeys_enabled")),
+         ("password_enabled", "social_enabled", "phone_enabled", "self_registration_enabled", "passkeys_enabled"),
+         read_only=("mfa_enabled", "clerk_enabled")),
 )}
 
 
@@ -102,6 +104,12 @@ def record_save(actor, key, row, created, changed_fields):
 def current_row(spec):
     """The singleton, or an unsaved default -- a read never creates the row."""
     return spec.model.objects.filter(pk=1).first() or spec.model()
+
+
+def locked_row(spec):
+    """Inside the caller's transaction: the singleton re-read FOR UPDATE, or an unsaved default (the insert then
+    collides on the fixed primary key instead of overwriting a concurrent first save)."""
+    return spec.model.objects.select_for_update().filter(pk=1).first() or spec.model()
 
 
 def form_data(spec, row, body):
@@ -144,7 +152,7 @@ def payload(spec, row):
                  "callback_url": webhook_urls("whatsapp")["callback"]}
     return {
         "provider": spec.key,
-        "values": {name: getattr(row, name) for name in spec.public},
+        "values": {name: getattr(row, name) for name in (*spec.public, *spec.read_only)},
         "secrets": secrets,
         "info": extra,
         "updated_at": row.updated_at if row.pk else None,

@@ -30,6 +30,7 @@ class ContractDeliveryListView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=["Notification contract"], parameters=[OpenApiParameter("page", int)],
+                   description="Shows retry/held/dead reasons and attempt metadata. Terminal external failures queue redacted manager attention. Platform cadence defaults to a six-hour integration/kind cooldown and 24-hour escalation. Unknown provider outcomes remain held for manual reconciliation; listing never resends work.",
                    responses={200: DeliveryPageSerializer, **errors(400, 401, 403, 404)})
     def get(self, request, makerspace_id):
         space = contract_space(request.user, makerspace_id)

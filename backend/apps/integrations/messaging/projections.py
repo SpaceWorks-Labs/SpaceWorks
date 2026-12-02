@@ -3,7 +3,8 @@
 No email body is reused: those contain names, contacts, tokens and free text.
 Unmapped events have no projection and therefore no addressed delivery.
 """
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_noop
+from apps.integrations.notification_catalog_money import REIMBURSEMENT_EVENTS, PAYOUT_EVENTS, template_key
 from datetime import date, datetime
 from decimal import Decimal
 
@@ -73,7 +74,25 @@ INBOX_ONLY_PROJECTIONS.update({
 # switch checks as every addressed message. `hours_bank_low` and `attendance_replied` are staff notices with
 # no email-registry entry and no entry here, so they have NO addressed projection by design.
 INBOX_ONLY_PROJECTIONS[("members", "guardian_consent_requested", "member")] = ("makerspace.name",)
+INBOX_ONLY_PROJECTIONS[("members", "details_needed", "member")] = ("makerspace.name",)  # join package, decision 10
 INBOX_ONLY_PROJECTIONS[("members", "profile_opened", "member")] = ()
+for _feature, _events in (("events", REIMBURSEMENT_EVENTS), ("payments", PAYOUT_EVENTS)):
+    for _event in _events:
+        _staff = _event in {"reimbursement.queue", "reimbursement.claim_submitted", "reimbursement.claim_appealed",
+                            "event_payout.payee_review_required"}
+        INBOX_ONLY_PROJECTIONS[(_feature, _event, "staff" if _staff else "member")] = ("makerspace.name",)
+
+
+from apps.integrations.security_purpose import ALERT_EVENTS, AUTHORITY_EVENTS, BODY as SECURITY_BODY
+from apps.integrations.notification_catalog_programme_updates import PROGRAMME_UPDATES, GALLERY_EVENTS
+from apps.integrations.notification_catalog_outcomes import HARDWARE_EVENTS, BOOKING_EVENTS
+for _feature, _events in (("events", PROGRAMME_UPDATES), ("hardware_requests", HARDWARE_EVENTS), ("bookings", BOOKING_EVENTS)):
+    for _event in _events:
+        if _event not in GALLERY_EVENTS:
+            for _audience in (("member",) if _feature == "events" else ("member", "staff")):
+                INBOX_ONLY_PROJECTIONS[(_feature, _event, _audience)] = ("makerspace.name",)
+for _event in ALERT_EVENTS | AUTHORITY_EVENTS:
+    INBOX_ONLY_PROJECTIONS[("api_access", _event, "member")] = ()
 
 
 def email_event(feature, event, audience):
@@ -82,12 +101,16 @@ def email_event(feature, event, audience):
     if audience == "member" and feature not in MEMBER_FAMILIES:
         return None
     key = HARDWARE_MEMBER_EVENTS.get(event) if feature == "hardware_requests" and audience == "member" else event
+    if event in REIMBURSEMENT_EVENTS + PAYOUT_EVENTS:
+        key = template_key(event)
     if feature == "hardware_requests" and event == "overdue_escalated" and audience == "staff":
         key = "return_reminder"
     return (STREAMS.get(feature, feature), AUDIENCES[audience], key) if key else None
 
 
 def allowed_keys(feature, event, audience):
+    if feature == "events" and event in GALLERY_EVENTS:
+        return None  # decision 605(d): gallery receipts are inbox-only
     if (feature, event, audience) in INBOX_ONLY_PROJECTIONS:
         return INBOX_ONLY_PROJECTIONS[(feature, event, audience)]
     mapped = email_event(feature, event, audience)
@@ -105,6 +128,18 @@ PROJECTION_KEYS = {(feature, event, audience): keys
 EVENT_NAME_MAPPING = {key: email_event(*key) for key in PROJECTION_KEYS}
 SMS_DEFAULT_TEXTS = {key: "{makerspace.name}: " + key[0].replace("_", " ") + " " + key[1].replace("_", " ")
                      + ". Please check your account." for key in PROJECTION_KEYS if key[1] != MENTOR_HELP_PERSONAL_EVENT}
+for _key in PROJECTION_KEYS:
+    if _key[1] in REIMBURSEMENT_EVENTS + PAYOUT_EVENTS:
+        SMS_DEFAULT_TEXTS[_key] = gettext_noop("{makerspace.name}: a reimbursement record needs your attention. Sign in to review it.")
+
+
+for _event in ALERT_EVENTS | AUTHORITY_EVENTS:
+    SMS_DEFAULT_TEXTS[("api_access", _event, "member")] = SECURITY_BODY
+for _key in PROJECTION_KEYS:
+    if _key[1] in PROGRAMME_UPDATES:
+        SMS_DEFAULT_TEXTS[_key] = gettext_noop("{makerspace.name}: an event record has an update. Sign in to review it.")
+    elif _key[1] in HARDWARE_EVENTS + BOOKING_EVENTS:
+        SMS_DEFAULT_TEXTS[_key] = gettext_noop("{makerspace.name}: a loan or booking record has an update. Sign in to review it.")
 
 
 def project_context(feature, event, audience, context):
@@ -129,4 +164,7 @@ def render_sms(feature, event, audience, context):
     key = (feature, event, audience)
     if key not in SMS_DEFAULT_TEXTS or context.keys() - set(PROJECTION_KEYS[key]):
         raise ValidationError(gettext("Unreviewed messaging context."))
-    return SMS_DEFAULT_TEXTS[key].replace("{makerspace.name}", str(context.get("makerspace.name") or "SpaceWorks"))
+    text = SMS_DEFAULT_TEXTS[key]
+    if event in REIMBURSEMENT_EVENTS + PAYOUT_EVENTS + PROGRAMME_UPDATES + HARDWARE_EVENTS + BOOKING_EVENTS or feature == "api_access" and event in ALERT_EVENTS | AUTHORITY_EVENTS:
+        text = gettext(text)
+    return text.replace("{makerspace.name}", str(context.get("makerspace.name") or "SpaceWorks"))

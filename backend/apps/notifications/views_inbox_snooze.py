@@ -1,4 +1,4 @@
-"""Inbox snooze and archive (X38, `notifications.inbox_snooze`). 404 while the switch is off.
+"""Inbox snooze and archive (X38, `notifications.inbox_snooze`). Typed 404 `feature_disabled` while the switch is off (decision 525).
 
 Snoozed rows leave the list and the unread count until `snoozed_until`; archived rows
 leave them until restored. Switching the feature off keeps both columns and simply
@@ -12,10 +12,10 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
-from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 
 from apps.audit import services as audit
+from apps.makerspaces.guards import feature_off
 from apps.makerspaces.platform import feature_enabled
 from apps.tenant_migration.gate_runtime import tenant_write
 
@@ -62,7 +62,7 @@ class _InboxRowAction(InboxBase):
         self.owned_row(request, makerspace_id, pk)
         space, rows = self.rows(request, makerspace_id)
         if not feature_enabled(space, FEATURE):
-            raise NotFound()
+            raise feature_off(FEATURE)
         with tenant_write(space.pk):
             row = get_object_or_404(rows.select_for_update(), pk=pk)
             for field, value in values.items():

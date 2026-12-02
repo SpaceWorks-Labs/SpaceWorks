@@ -4,6 +4,7 @@ from rest_framework import serializers
 from apps.accounts.phone_numbers import InvalidPhoneNumber, normalize_e164
 from apps.integrations.models import WhatsAppTemplateBinding
 from .templates import validate_binding
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class StrictInput:
@@ -42,7 +43,7 @@ class MessagingSettingsSerializer(StrictInput, serializers.Serializer):
 
 
 class WhatsAppBindingSerializer(StrictInput, serializers.ModelSerializer):
-    components = serializers.JSONField(write_only=True, required=False)
+    components = serializers.JSONField(write_only=True, required=False, validators=[MaxItemsValidator(20)])
 
     class Meta:
         model = WhatsAppTemplateBinding
@@ -50,6 +51,7 @@ class WhatsAppBindingSerializer(StrictInput, serializers.ModelSerializer):
                   "parameters", "is_active", "needs_review", "components")
         read_only_fields = ("id", "business_account_id", "needs_review")
         validators = []
+        extra_kwargs = {"parameters": {"validators": [MaxItemsValidator(50)]}}
 
     def validate(self, values):
         return validate_binding(values, self.instance)

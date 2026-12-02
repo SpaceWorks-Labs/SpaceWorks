@@ -26,7 +26,7 @@ def personal_space(user, makerspace_id, *, preferences=False):
         makerspace=space,
     ).exists()
     if membership is None and not owned and not rbac.effective_actions(user, space.pk):
-        raise NotFound()
+        raise NotFound("No Makerspace matches the given query.")  # identical to a missing id (decision 1082)
     require_module(space, "notifications")
     key = "notifications.member_preferences" if preferences else "notifications.member_inbox"
     # Staff can always reach their personal inbox. Member feature gates stay opt-in.

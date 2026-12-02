@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import services as audit
 from apps.integrations.delivery_serializers import (
     DeliveryFilters, DeliveryPageSerializer, DeliverySerializer, DeliveryTestResultSerializer,
@@ -29,9 +29,8 @@ FIELDS = ("id", "kind", "channel", "feature", "event", "destination_id", "destin
 
 
 def staff_space(user, makerspace_id):
-    return get_object_or_404(rbac.scope_by_action(
-        user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(), field="pk",
-    ), pk=makerspace_id)
+    return gate_local_action(  # 593: local staff without MANAGE_MAKERSPACE get 403; no standing keeps 404
+        user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(), field="pk", pk=makerspace_id)
 
 
 def channel_rows(user, space):

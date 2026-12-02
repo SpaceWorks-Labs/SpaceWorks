@@ -5,7 +5,6 @@ import hashlib
 import hmac
 import time
 
-from django.shortcuts import get_object_or_404
 from apps.integrations.email_provider_events import record_provider_event
 from apps.integrations.models_email import EmailLog
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -21,6 +20,15 @@ from apps.integrations.models_timing import NotificationTimingPolicy
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
 from apps.tenant_migration.gate_runtime import tenant_write
+
+
+def _signed_callback_space(makerspace_id):
+    """Decision 1119(c): an unknown or unservable space refuses exactly like a bad signature, so an anonymous caller
+    cannot tell which makerspace ids exist or have this callback configured."""
+    space = rbac.scope_notification_policy(servable_queryset(), makerspace_id=makerspace_id, field='pk').first()
+    if space is None:
+        raise PermissionDenied(gettext('Invalid webhook signature.'))
+    return space
 
 
 class BounceSerializer(serializers.Serializer):
@@ -44,10 +52,10 @@ class BounceWebhookView(APIView):
     @extend_schema(tags=['Notifications'], auth=[], request=BounceSerializer,
                    parameters=[OpenApiParameter('X-SpaceWorks-Timestamp', str, location='header', required=True),
                                OpenApiParameter('X-SpaceWorks-Signature', str, location='header', required=True)],
-                   responses={200: BounceResultSerializer, **errors(400, 403, 404, 423, 429, 503)},
+                   responses={200: BounceResultSerializer, **errors(400, 403, 423, 429, 503)},
                    description='HMAC-SHA256 hex of ASCII timestamp + dot + raw JSON body. Five-minute replay window. Hard bounces/complaints only.')
     def post(self, request, makerspace_id):
-        space = get_object_or_404(rbac.scope_notification_policy(servable_queryset(), makerspace_id=makerspace_id, field='pk'))
+        space = _signed_callback_space(makerspace_id)
         raw = request.body
         stamp = request.headers.get('X-SpaceWorks-Timestamp', '')
         signature = request.headers.get('X-SpaceWorks-Signature', '')
@@ -99,7 +107,7 @@ class ProviderBounceWebhookView(APIView):
         from .mail_providers.webhooks import observe
         if not getattr(settings, 'EMAIL_PROVIDER_WEBHOOKS_ENABLED', False) or provider not in {'resend', 'mailgun'}:
             raise NotFound()
-        space = get_object_or_404(rbac.scope_notification_policy(servable_queryset(), makerspace_id=makerspace_id, field='pk'))
+        space = _signed_callback_space(makerspace_id)
         try:
             config = stored_config(space, tenant=True)
             if config is None or config.provider != provider:

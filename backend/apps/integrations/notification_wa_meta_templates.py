@@ -20,6 +20,12 @@ def template_content(binding, context, *, media_id=None, filename=None):
             or not re.fullmatch(r"[a-z]{2,3}(?:_[A-Z]{2})?", binding.locale)
             or not isinstance(binding.variables, list) or len(binding.variables) > 30):
         return None
+    from .notification_projection import whatsapp_binding_allowed
+    if not whatsapp_binding_allowed(binding.event, binding.audience, binding.variables, binding.feature):
+        return None
+    from .security_purpose import security_template, template_body_allowed
+    if security_template(binding) and not template_body_allowed(binding, binding.validation_schema.get("security_body")):
+        return None
     parameters = []
     header = DOCUMENT_HEADER in binding.variables
     if header and (binding.variables[0] != DOCUMENT_HEADER or binding.variables.count(DOCUMENT_HEADER) != 1
@@ -54,6 +60,9 @@ def document_header_approved(binding, provider_template):
     bodies = [part for part in components if isinstance(part, dict) and part.get("type") == "BODY"]
     variables = [v for v in binding.variables if v != DOCUMENT_HEADER]
     if len(bodies) != 1 or not isinstance(bodies[0].get("text"), str):
+        return False
+    from .security_purpose import template_body_allowed
+    if not template_body_allowed(binding, bodies[0]["text"]):
         return False
     if re.findall(r"\{\{\s*(.*?)\s*\}\}", bodies[0]["text"]) != [str(i) for i in range(1, len(variables) + 1)]:
         return False
@@ -121,11 +130,16 @@ def sync_templates(configuration):
             provider_template = approved.get((binding.template_name, binding.locale))
             is_approved = bool(provider_template and document_header_approved(binding, provider_template)
                 and binding.provider_identity in {"", config.integration_identity})
-            if binding.approved != is_approved or (is_approved and binding.needs_review):
+            from .security_purpose import security_template
+            schema = {"body": binding.variables}
+            if is_approved and security_template(binding):
+                schema["security_body"] = provider_template["components"][0]["text"]
+            if (binding.approved != is_approved or binding.needs_review == is_approved
+                    or binding.validation_schema != schema):
                 binding.approved = is_approved
                 binding.needs_review = not is_approved
                 binding.provider_identity = config.integration_identity
-                binding.validation_schema = {"body": binding.variables}
+                binding.validation_schema = schema
                 binding.save(update_fields=["approved", "needs_review", "provider_identity", "validation_schema"])
                 changed += 1
         if changed:

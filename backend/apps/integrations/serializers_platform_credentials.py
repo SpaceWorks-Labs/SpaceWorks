@@ -80,7 +80,7 @@ class _SecretState(serializers.Serializer):
 
 class PlatformCredentialsSerializer(serializers.Serializer):
     provider = serializers.ChoiceField(choices=["sms", "push", "whatsapp", "attestation", "login_methods"])
-    values = serializers.DictField(help_text="The readable settings, by field name.")
+    values = serializers.DictField(help_text="The readable settings, by field name. Sign-in methods also returns the read-only `mfa_enabled` and `clerk_enabled` install-time switches.")
     secrets = _SecretState(many=True, help_text="Write-only secrets: whether each is set, never its value.")
     info = serializers.DictField(help_text="Read-only setup facts (WhatsApp: webhook verify token and callback URL).")
     updated_at = serializers.DateTimeField(allow_null=True)

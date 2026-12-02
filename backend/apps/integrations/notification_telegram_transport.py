@@ -1,5 +1,6 @@
 """Bounded Telegram Bot API I/O; upstream bodies never become diagnostics."""
 import json
+import logging
 import re
 import socket
 from urllib import error, request
@@ -9,6 +10,8 @@ from django.conf import settings
 from .notification_enums import trim_for_channel
 from .notification_providers import ProviderResult
 
+logger = logging.getLogger(__name__)
+
 
 class NoRedirect(request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -16,11 +19,13 @@ class NoRedirect(request.HTTPRedirectHandler):
 
 
 def _failure(code, *, retryable=False, ambiguous=False, retry_after=None):
+    logger.warning("notification.telegram_request_failed", extra={
+        "channel": "telegram", "operation": "request", "error_code": code})
     return ProviderResult(False, retryable=retryable, error_code=code,
                           sanitized_error=code, ambiguous=ambiguous, retry_after=retry_after)
 
 
-def _response(data, status):
+def _response(data, status, *, sending=False):
     if status == 403:
         return _failure("invalid_endpoint"), None
     if status == 429:
@@ -29,7 +34,7 @@ def _response(data, status):
         delay = min(max(delay, 1), 3600) if type(delay) is int else None
         return _failure("rate_limited", retryable=True, retry_after=delay), None
     if status >= 500:
-        return _failure("unavailable", retryable=True), None
+        return _failure("unavailable", retryable=True, ambiguous=sending), None
     if status >= 400 or data.get("ok") is not True:
         return _failure("provider_error"), None
     result = data.get("result")
@@ -65,9 +70,9 @@ def call(token, method, payload, *, filename=None, pdf_bytes=None):
                 raw, status = exc.read(65537), exc.code
         if len(raw) > 65536:
             if status >= 400:
-                return _response({}, status)
-            return _failure("provider_error", retryable=method == "sendDocument",
-                            ambiguous=method == "sendDocument"), None
+                return _response({}, status, sending=method != "getMe")
+            return _failure("provider_error", retryable=method != "getMe",
+                            ambiguous=method != "getMe"), None
         try:
             data = json.loads(raw)
         except (ValueError, UnicodeError):
@@ -78,19 +83,18 @@ def call(token, method, payload, *, filename=None, pdf_bytes=None):
         code = data.get("error_code")
         if status < 400 and data.get("ok") is False and type(code) is int:
             status = code
-        result, value = _response(data, status)
-        if (method == "sendDocument" and status < 300 and not result.accepted
-                and data.get("ok") is not False):
+        if (method != "getMe" and status < 300 and data.get("ok") is not False
+                and (data.get("ok") is not True or not isinstance(data.get("result"), dict))):
             return _failure("timeout", retryable=True, ambiguous=True), None
-        return result, value
+        return _response(data, status, sending=method != "getMe")
     except (TimeoutError, socket.timeout):
         return _failure("timeout", retryable=True, ambiguous=method != "getMe"), None
     except error.URLError as exc:
         timed_out = isinstance(exc.reason, (TimeoutError, socket.timeout))
         return _failure("timeout" if timed_out else "unavailable", retryable=True,
-                        ambiguous=method == "sendDocument" or (timed_out and method != "getMe")), None
+                        ambiguous=method != "getMe"), None
     except Exception:
-        return _failure("provider_error"), None
+        return _failure("provider_error", ambiguous=method != "getMe"), None
 
 
 def send_text(token, chat_id, text):

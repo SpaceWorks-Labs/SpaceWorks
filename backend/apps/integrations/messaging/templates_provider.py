@@ -1,5 +1,5 @@
 """Check authoritative Meta template shape before accepting a binding."""
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 import json
 import re
 from urllib.parse import quote, urlencode
@@ -11,7 +11,7 @@ from rest_framework.exceptions import APIException, ValidationError
 
 class TemplateCheckUnavailable(APIException):
     status_code = 503
-    default_detail = {"code": "template_check_unavailable", "detail": "Meta template approval could not be verified. Try again."}
+    default_detail = {"code": "template_check_unavailable", "detail": gettext_lazy("Meta template approval could not be verified. Try again.")}
 
 
 def validate_provider_template(*, business_account_id, access_token, template_name, language, parameters):

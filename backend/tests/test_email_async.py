@@ -128,8 +128,13 @@ def test_async_dispatch_records_forced_send_failure(
     assert log.sent_at is None
     assert log.attempts >= 1
 
+# Canonical envelope mail must leave after commit (mail_providers/delivery.send refuses inside an atomic block),
+# so this test runs with real commits instead of inside the per-test atomic wrapper.
+@pytest.mark.django_db(transaction=True)
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-def test_return_reminder_reserves_outbox_before_delivery():
+def test_return_reminder_reserves_outbox_before_delivery(monkeypatch):
+    # With real commits the on_commit hook would deliver at once; hold it so the pending outbox is observable.
+    monkeypatch.setattr("apps.integrations.notification_outbox.enqueue", lambda envelope_id: None)
     from django.utils import timezone
     from apps.integrations.models_contract import NotificationEnvelope
     from tests.p3_fixbe_helpers import prove_owner_mailbox, drain_outbox

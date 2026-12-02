@@ -171,12 +171,25 @@ def _blocked_by_earlier(envelope):
 
 
 def _save(envelope, **changes):
-    envelope.context = {**envelope.context, "fanout": {**envelope.context["fanout"], **changes}}
-    update = {"context": envelope.context}
-    if changes.get("state") in {"done", "dead", "subject_gone"}:
-        envelope.processed_at = timezone.now()
-        update["processed_at"] = envelope.processed_at
-    envelope.save(update_fields=list(update))
+    """Record a job transition on the envelope as it is NOW (re-read FOR UPDATE), never from the worker's copy.
+
+    A later write (anything but the claim that sets ``started_at``) is dropped when another attempt has taken the job
+    over since: a worker that outlived STALE_START must not overwrite its successor's state."""
+    from .models_contract import NotificationEnvelope
+    with transaction.atomic():
+        row = NotificationEnvelope.objects.select_for_update().get(pk=envelope.pk)
+        current = row.context.get("fanout") or {}
+        if "started_at" not in changes and current.get("started_at") != envelope.context["fanout"].get("started_at"):
+            return
+        row.context = {**row.context, "fanout": {**current, **changes}}
+        update = {"context": row.context}
+        if changes.get("state") in {"done", "dead", "subject_gone"}:
+            row.processed_at = timezone.now()
+            update["processed_at"] = row.processed_at
+        row.save(update_fields=list(update))
+    envelope.context, envelope.processed_at = row.context, row.processed_at
+    from .operation_failure_hooks import fanout
+    fanout(envelope)
 
 
 def run(envelope):

@@ -8,13 +8,12 @@ import pytest
 from django.core.mail import EmailMultiAlternatives
 from django.utils import timezone
 
-from apps.events.services_bulk_invites import bulk_invites
 from apps.integrations.dispatch_delivery import _deliver
 from apps.integrations.dispatch_outbox import dispatch_email
 from apps.integrations.models import EmailLog
 from apps.integrations.reminders_deferred import _digest
 from tests.encryption.conftest import enabled_encryption
-from tests.events.lane_d_helpers import fixture, queued, smtp
+from tests.events.lane_d_helpers import fixture, invite, queued, smtp
 
 pytestmark = pytest.mark.django_db
 
@@ -27,7 +26,7 @@ def test_source_mail_sends_and_rebuilds_with_strict_encrypted_reads(monkeypatch,
             campaign, delivery, log = queued(event, actor, statuses=["registered"])
             expected = event.title
         elif kind == "event_invitation":
-            bulk_invites(event, actor, [user.email])
+            invite(event, actor, [user.email])
             log = EmailLog.objects.get(source_kind=kind)
             expected = f"You're invited to {event.title}"
         else:

@@ -71,7 +71,7 @@ def api(method, url, *, token="", auth="Bearer", data=None, form=False, target=N
             raise ProviderFailure("rate_limited", retryable=True,
                                   retry_after=retry_delay(delay))
         if response.status >= 500:
-            raise ProviderFailure("unavailable", retryable=True)
+            raise ProviderFailure("unavailable", retryable=True, ambiguous=method == "POST")
         if response.status in (401, 403, 404):
             raise ProviderFailure("invalid_endpoint")
         if not 200 <= response.status < 300 or len(raw) > 1024 * 1024:
@@ -96,13 +96,17 @@ def failure_result(channel, operation):
     try:
         return operation()
     except ProviderFailure as exc:
+        logger.warning("notification.chat_request_failed", extra={
+            "channel": channel, "operation": "request", "error_code": exc.result.error_code})
         return exc.result
     except Exception:
-        logger.warning("Notification provider operation refused", extra={"channel": channel})
-        return ProviderResult(False, error_code="provider_error")
+        logger.warning("Notification provider operation refused", extra={
+            "channel": channel, "operation": "request", "error_code": "provider_error"})
+        return ProviderResult(False, error_code="provider_error", ambiguous=True)
 
 
-def live_endpoint(config, endpoint):
+def live_endpoint(config, endpoint, envelope=None):
+    config.refresh_from_db()
     if endpoint is not None and hasattr(endpoint, "refresh_from_db"):
         try:
             endpoint.refresh_from_db()
@@ -116,6 +120,16 @@ def live_endpoint(config, endpoint):
             or endpoint.integration_generation != config.generation
             or endpoint.integration_identity != config.integration_identity):
         raise ProviderFailure("invalid_endpoint")
+    if envelope is not None:
+        from .notification_resolution import eligible, target_eligible
+        from .security_purpose import owner_allowed
+        bound = envelope.routing_snapshot.get(config.channel)
+        expected = {"id": endpoint.pk, "generation": endpoint.integration_generation,
+                    "provider": endpoint.provider, "identity": endpoint.integration_identity}
+        if (bound != expected or not owner_allowed(config.makerspace, endpoint.user_id, envelope)
+                or envelope.recipient_id != endpoint.user_id or envelope.makerspace_id != config.makerspace_id
+                or not eligible(envelope) or not target_eligible(envelope, config.channel, endpoint)):
+            raise ProviderFailure("invalid_endpoint")
     return endpoint.destination
 
 

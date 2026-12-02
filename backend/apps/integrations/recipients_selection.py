@@ -80,8 +80,12 @@ def feature_available(makerspace, feature, *, source_kind="", event="") -> bool:
     # Inventory is core (no module key): low-stock thresholds are never module-gated, and the
     # borrower back-in-stock watch follows the lending workflow it belongs to.
     overrides = {"machines.service": "machine_service", "operations.stocktake": "stocktake",
+                 "finance.event_payout": None, "finance.event_payout.review": None,
+                 "accounts.staff_role": None,
                  "inventory.threshold": None, "inventory.watch": "request_workflow",
                  "machines.procurement": "inventory.tobuy|machines.tobuy"}
+    from .notification_catalog_wiring import SOURCE_MODULES  # decision 976
+    overrides = {**overrides, **SOURCE_MODULES}
     key = overrides[source_kind] if source_kind in overrides else FEATURE_MODULES.get(feature)
     if key is None or makerspace is None:
         return True

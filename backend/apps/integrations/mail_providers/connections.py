@@ -49,4 +49,8 @@ def connection_for(config, instance=None, *, timeout=None):
         kwargs["api_url"] = "https://api.postmarkapp.com/"
     connection = get_connection(BACKENDS[provider], **kwargs)
     connection.spaceworks_mail_config = config
+    # The selector passes the owner of these credentials (or None for platform
+    # environment credentials). Capture that path before tenant settings change.
+    from apps.makerspaces.models import Makerspace
+    connection.provider_source = "own" if isinstance(instance, Makerspace) else "platform"
     return connection, config.sender

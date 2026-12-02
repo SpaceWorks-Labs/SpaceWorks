@@ -124,6 +124,7 @@ class MachineServiceFileFinalizeView(APIView):
     )
     def post(self, request, pk, *args, **kwargs):
         service_request = _manageable_request(request.user, pk)
+        refuse_if_terminal(service_request)  # 1190(7): a finished job takes no new attachments
         serializer = ServiceFileFinalizeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:

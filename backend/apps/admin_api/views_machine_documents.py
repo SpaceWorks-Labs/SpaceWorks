@@ -119,6 +119,7 @@ class MachineDocumentsView(APIView):
         machine = _resolved_machine(request.user, pk)
         if not access.can_manage_machine(request.user, machine):
             raise PermissionDenied()
+        refuse_if_retired(machine)  # 1136(a), 1190: attaching is a write
         serializer = DocumentFinalizeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -182,6 +183,7 @@ class MachineDocumentDeleteView(APIView):
         machine = document.machine
         if not access.can_manage_machine(request.user, machine):
             raise PermissionDenied()
+        refuse_if_retired(machine)  # 1136(a), 1190: as image DELETE
         try:
             services.remove_document(machine, request.user, document)
         except StorageUnavailable:

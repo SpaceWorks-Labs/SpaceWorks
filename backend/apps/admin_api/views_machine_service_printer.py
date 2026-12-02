@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.admin_api.machine_access import refuse_if_retired
 from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.serializers_machine_service_printer import (
     PrinterPoolCorrectionSerializer, PrinterPoolCreateSerializer, PrinterPoolSerializer,
@@ -122,6 +123,7 @@ class MachineServicePrinterPoolListCreateView(APIView):
                 ),
                 pk=machine_id,
             )
+            refuse_if_retired(machine)  # 1136(a), 1190: no pool is bound to a retired machine
         machine_type = None
         if machine_type_id := data.pop("machine_type_id", None):
             machine_type = get_object_or_404(
@@ -214,6 +216,7 @@ class MachineServiceTypedManualUsageView(APIView):
             ),
             pk=data.pop("machine_id"),
         )
+        refuse_if_retired(machine)  # 1136(a), 1190
         pool_id, request_id = data.pop("consumable_pool_id", None), data.pop("service_request_id", None)
         pool = get_object_or_404(
             scoped_pools(request.user, MachineConsumablePool.objects.filter(makerspace=space)),

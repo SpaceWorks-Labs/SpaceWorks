@@ -1114,7 +1114,6 @@
 {"key":["admin-donation-pledge","POST"],"cell":"tenancy","drop":["tests/payments/test_flow_money_matrix_1_0_0.py::test_money_staff_routes_hide_foreign_makerspaces"],"add":[]},
 {"key":["admin-donation-receipt-reissue","POST"],"cell":"tenancy","drop":["tests/payments/test_flow_money_matrix_1_0_0.py::test_money_staff_routes_hide_foreign_makerspaces"],"add":[]},
 {"key":["admin-donation-return","POST"],"cell":"tenancy","drop":["tests/payments/test_flow_money_matrix_1_0_0.py::test_money_staff_routes_hide_foreign_makerspaces"],"add":[]},
-{"key":["admin-makerspace-hosting-invoice-checkout","POST"],"cell":"tenancy","drop":["tests/payments/test_flow_money_matrix_1_0_0.py::test_money_staff_routes_hide_foreign_makerspaces"],"add":[]},
 {"key":["admin-sponsor","PATCH"],"cell":"tenancy","drop":["tests/payments/test_flow_money_matrix_1_0_0.py::test_money_staff_routes_hide_foreign_makerspaces"],"add":[]},
 {"key":["admin-sponsor-archive","POST"],"cell":"tenancy","drop":["tests/payments/test_flow_money_matrix_1_0_0.py::test_money_staff_routes_hide_foreign_makerspaces"],"add":[]},
 {"key":["admin-sponsor-charge-return","POST"],"cell":"tenancy","drop":["tests/payments/test_flow_money_matrix_1_0_0.py::test_money_staff_routes_hide_foreign_makerspaces"],"add":[]},
@@ -1127,5 +1126,7 @@
 {"key":["admin-sponsor-perk-fulfil","POST"],"cell":"tenancy","drop":["tests/payments/test_flow_money_matrix_1_0_0.py::test_money_staff_routes_hide_foreign_makerspaces"],"add":[]},
 {"key":["admin-sponsor-restore","POST"],"cell":"tenancy","drop":["tests/payments/test_flow_money_matrix_1_0_0.py::test_money_staff_routes_hide_foreign_makerspaces"],"add":[]},
 {"key":["admin-sponsor-tier","PATCH"],"cell":"tenancy","drop":["tests/payments/test_flow_money_matrix_1_0_0.py::test_money_staff_routes_hide_foreign_makerspaces"],"add":[]},
-{"key":["member-payment-checkout","POST"],"cell":"tenancy","drop":["tests/payments/test_flow_money_matrix_1_0_0.py::test_money_member_routes_need_sign_in_and_hide_other_spaces"],"add":[]}
+{"key":["member-payment-checkout","POST"],"cell":"tenancy","drop":["tests/payments/test_flow_money_matrix_1_0_0.py::test_money_member_routes_need_sign_in_and_hide_other_spaces"],"add":[]},
+{"key":["admin-makerspace-hosting-invoice-checkout","POST"],"cell":"tenancy","drop":[],"add":["tests/r2_superadmin_local/test_flow_money_platform_meb.py::test_the_hosting_invoice_checkout_hides_a_foreign_space_and_invoice_exactly_like_a_missing_one"]},
+{"key":["control-action","space_controls.platformannouncement.cancel_announcements"],"cell":"roles","drop":[],"add":["tests/r2_superadmin_local/test_announcement_action_roles_mf2.py::test_only_a_superadmin_runs_cancel_announcements"]}
 ]

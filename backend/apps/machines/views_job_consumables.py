@@ -30,6 +30,11 @@ MEMBER_STATUSES = (MachineServiceRequest.Status.ACCEPTED, MachineServiceRequest.
                    MachineServiceRequest.Status.COMPLETED)
 
 
+# Decision 1229: staff may not record actual use on a job that ended without a completed run.
+NO_ACTUALS_STATUSES = (MachineServiceRequest.Status.CANCELLED, MachineServiceRequest.Status.REJECTED,
+                       MachineServiceRequest.Status.FAILED)
+
+
 def snapshot(row):
     machine_type = usage.type_of(row)
     profile = usage.definitions(row.makerspace, machine_type).select_related("consumable_pool", "product")
@@ -73,6 +78,9 @@ class StaffJobConsumablesView(APIView):
             if payload.validated_data["phase"] == "estimate":
                 usage.record_estimates(locked, request.user, entries, source="staff")
             else:
+                if locked.status in NO_ACTUALS_STATUSES:
+                    from .service_errors import ServiceInvalidTransition
+                    raise ServiceInvalidTransition("A job that did not complete cannot take actual consumables.")
                 usage.record_actuals(locked, request.user, entries, source="staff")
         return Response(JobConsumablesSerializer(snapshot(row)).data)
 

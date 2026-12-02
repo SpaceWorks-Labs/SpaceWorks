@@ -27,8 +27,10 @@ def _watch(case, **body):
 @pytest.fixture(autouse=True)
 def _storage(monkeypatch):
     cache.clear()
-    monkeypatch.setattr("apps.machines.service_storage.presigned_upload",
-                        lambda key, ct, max_bytes, **kwargs: {"url": "https://s.test/u", "method": "PUT"})
+    # Double only the provider signing: the real reserved_presign wrapper still records the upload reservation
+    # that artifact completion claims (patching presigned_upload itself skips it).
+    monkeypatch.setattr("apps.private_uploads.presign",
+                        lambda *args, **kwargs: {"url": "https://s.test/u", "method": "PUT"})
     monkeypatch.setattr("apps.machines.service_storage.finalize_upload", lambda key, max_bytes: 2048)
     monkeypatch.setattr("apps.machines.service_storage.cleanup_upload", lambda key: None)
     monkeypatch.setattr("apps.machines.service_storage.purge_upload", lambda key: None)

@@ -26,7 +26,7 @@ def _world(state):
     return w, row
 
 
-@pytest.mark.parametrize("state", ["completed", "failed"])
+@pytest.mark.parametrize("state", ["completed"])
 def test_staff_record_actual_consumables_after_a_run_ended_and_the_row_is_staff_sourced(state):
     w, row = _world(state)
     response = command(client_for(w.actor, w.space, False), "admin-machine-job-consumables", "post",
@@ -36,14 +36,14 @@ def test_staff_record_actual_consumables_after_a_run_ended_and_the_row_is_staff_
     assert (saved.key, str(saved.quantity), saved.phase, saved.source) == ("paper", "2.000", "actual", "staff")
 
 
-@pytest.mark.xfail(strict=True, reason="OWNER CALL (MACH-FINISH): staff can record actual consumption on a job that never "
-                   "ran (cancelled or rejected); the member route refuses every ended job with 400 job_not_running")
-@pytest.mark.parametrize("state", ["cancelled", "rejected"])
+# Decision 1229: staff refuse actuals on a job that never ran or failed, as the member route does.
+@pytest.mark.parametrize("state", ["cancelled", "rejected", "failed"])
 def test_staff_cannot_record_consumables_on_a_job_that_never_ran(state):
     w, row = _world(state)
     response = command(client_for(w.actor, w.space, False), "admin-machine-job-consumables", "post",
                        [w.space.pk, row.pk], {"phase": "actual", "entries": ENTRIES})
-    assert response.status_code == 409, (response.status_code, response.data)
+    assert (response.status_code, response.data.get("code")) == (409, "service_invalid_transition"), (
+        response.status_code, response.data)
     assert not ServiceRequestConsumableUsage.objects.filter(service_request=row).exists()
 
 

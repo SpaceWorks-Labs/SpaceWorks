@@ -7,8 +7,9 @@ from apps.forms_schema.validation import validate_answers
 logger = logging.getLogger(__name__)
 
 
-def encode_answers(schema, raw):
-    snapshot = validate_answers(schema, raw)
+def encode_answers(schema, raw, *, file_resolver=None):
+    # Decision 989: an application's file questions resolve only through the applicant's own staged uploads.
+    snapshot = validate_answers(schema, raw, context="application", file_resolver=file_resolver)
     return json.dumps(snapshot, ensure_ascii=False) if snapshot is not None else None
 
 

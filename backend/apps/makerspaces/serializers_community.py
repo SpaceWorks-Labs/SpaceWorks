@@ -34,14 +34,14 @@ class GuardianTermsInputSerializer(serializers.Serializer):
 
 
 class MinorRecordInputSerializer(serializers.Serializer):
-    user_id = serializers.IntegerField(required=False)
-    user_email = serializers.EmailField(required=False)
+    user_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
+    user_email = serializers.EmailField(required=False, max_length=254)
     date_of_birth = serializers.CharField(required=False, allow_blank=True, max_length=10,
                                           help_text="YYYY-MM-DD. Leave blank and set declared_under_age instead.")
     declared_under_age = serializers.BooleanField(required=False, default=False)
-    guardian_user_id = serializers.IntegerField(required=False, allow_null=True)
+    guardian_user_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     guardian_name = serializers.CharField(required=False, allow_blank=True, max_length=200)
-    guardian_email = serializers.EmailField(required=False, allow_blank=True)
+    guardian_email = serializers.EmailField(required=False, allow_blank=True, max_length=254)
     guardian_phone = serializers.CharField(required=False, allow_blank=True, max_length=32)
 
     def validate(self, attrs):
@@ -141,7 +141,7 @@ class VolunteerEntrySerializer(serializers.ModelSerializer):
 
 
 class VolunteerLogInputSerializer(serializers.Serializer):
-    member_id = serializers.IntegerField(required=False, help_text="Staff only: the member the hours belong to.")
+    member_id = serializers.IntegerField(required=False, help_text="Staff only: the member the hours belong to.", min_value=1, max_value=9223372036854775807)
     minutes = serializers.IntegerField(min_value=1, max_value=1440)
     worked_on = serializers.DateField()
     description = serializers.CharField(required=False, allow_blank=True, max_length=200)

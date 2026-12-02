@@ -12,7 +12,7 @@ HANDLE_ROUTES = frozenset({"public-page-handle", "public-page-share", "public-pa
 EVENT_ROUTES = frozenset({"public-event-code", "public-event-code-share", "public-event-cover-share"})
 EVENT_CODE_ROUTES = frozenset({"public-event-short-code", "public-event-short-code-share",
                                "public-event-short-code-cover-share"})
-SLUG_ROUTES = frozenset({"public-makerspace-page", "public-makerspace-page-asset"})
+SLUG_ROUTES = frozenset({"public-makerspace-page", "public-makerspace-page-asset", "public-space-notices", "public-space-notice-image"})
 
 
 def page_route_targets(name, kwargs, request):

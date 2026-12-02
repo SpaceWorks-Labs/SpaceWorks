@@ -8,7 +8,8 @@ through `assert_setting_write` (Space Manager only). Any recipient opts themselv
 (`MembershipSummaryOptOut`) and back in. While the switch is off the schedule is
 skipped by the scheduler (`feature_disabled`), and nothing is lost.
 """
-from datetime import timedelta
+from datetime import datetime, time, timedelta
+from zoneinfo import ZoneInfo
 
 from django.db import transaction
 from django.utils import timezone
@@ -40,10 +41,10 @@ def status(actor, makerspace):
 
 
 def _first_of_next_month(makerspace):
-    from apps.makerspaces.local_time import local_day_bounds, to_local
+    from apps.makerspaces.local_time import _wall_bound, to_local
     today = to_local(makerspace, timezone.now()).date()
     following = (today.replace(day=1) + timedelta(days=32)).replace(day=1)
-    return local_day_bounds(makerspace, following)[0] + timedelta(hours=8)
+    return _wall_bound(ZoneInfo(makerspace.timezone), datetime.combine(following, time(8)))
 
 
 def set_enabled(actor, makerspace, enabled):

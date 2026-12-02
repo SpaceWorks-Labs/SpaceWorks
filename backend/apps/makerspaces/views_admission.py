@@ -9,10 +9,12 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.accounts.tenant_refusal import has_standing
 from apps.admin_api.permissions import active_user
 from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module
+from apps.groupings.assign import join_dimensions
 from apps.makerspaces import membership_join_fields
 from apps.makerspaces.membership_admission_settings import application_schema_for, settings_for
 from apps.makerspaces.membership_plan_policy import public_schema
@@ -33,7 +35,8 @@ def own_admission_space(user, makerspace_id):
     space = get_object_or_404(servable_queryset(), pk=makerspace_id)
     require_module(space, "membership")
     if MakerspaceMembership.objects.filter(makerspace=space, user=user, status="revoked").exists() and not MembershipRequest.objects.filter(
-        makerspace=space, user=user, admission_managed=True, state__in=("requested", "awaiting_vouches", "awaiting_payment", "changes_requested"),
+        makerspace=space, user=user, admission_managed=True, state__in=("requested", "awaiting_vouches", "awaiting_payment", "changes_requested",
+                                "accepted_awaiting_form", "held"),
     ).exists():
         raise PermissionDenied()
     return space
@@ -41,6 +44,7 @@ def own_admission_space(user, makerspace_id):
 
 def public_admission_payload(space):
     from apps.makerspaces.membership_admission_settings import vouching_on
+    from apps.makerspaces.membership_join_order import effective_order
     policy = settings_for(space)
     plan = policy.default_plan
     return {
@@ -51,7 +55,11 @@ def public_admission_payload(space):
         "default_plan": {"id": plan.pk, "name": plan.name, "amount": str(plan.amount), "currency": plan.currency} if plan else None,
         "joining_fee": policy.joining_fee, "joining_fee_currency": policy.joining_fee_currency,
         "payment_timing": policy.payment_timing,
+        "join_order": effective_order(space, policy),  # decision 975
+        "invite_only": policy.join_mode == "invite_only",
+        "accepts_applications": policy.join_mode not in ("invite_only", "closed"),
         "join_fields": membership_join_fields.modes(space, plan),  # parity O-B2
+        "groupings": join_dimensions(space),  # decision 960: dimensions the join form asks (empty while off)
     }
 
 
@@ -85,6 +93,12 @@ class MemberAdmissionExportView(APIView):
         space = get_object_or_404(servable_queryset(), pk=makerspace_id)
         require_module(space, "membership")
         rows = MembershipRequest.objects.filter(makerspace=space, user=request.user).select_related("admission_payment").prefetch_related("vouches__voucher")
+        # CEN-AE defect 3: a person with no relation to this space (no membership, no application, no staff standing) has nothing to export.
+        # The documented answer stays the empty list (it never tells whether they applied), but nothing ran, so NOTHING is written:
+        # audit rows are only for exports that actually run, never a row in a space the caller has no part in.
+        if not (rows.exists() or MakerspaceMembership._base_manager.filter(makerspace=space, user=request.user).exists()
+                or has_standing(request.user, space.pk)):
+            return Response({"requests": []})
         # GET bypasses the HTTP mutation boundary, but exporting records an audit row.
         with tenant_write(space.pk):
             data = AdmissionRequestSerializer(rows, many=True).data

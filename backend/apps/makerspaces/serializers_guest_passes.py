@@ -7,6 +7,7 @@
 """
 from django.utils import timezone
 from rest_framework import serializers
+from apps.core.input_bounds import MaxItemsValidator
 
 from apps.makerspaces.guest_pass_policy import POLICY_FIELDS
 from apps.makerspaces.models import DayPassProduct, GuestPass, GuestPassPolicy
@@ -195,6 +196,7 @@ class DayPassProductSerializer(serializers.ModelSerializer):
         fields = ["id", "name", "amount", "currency", "entitlements", "daily_cap", "is_public", "is_active",
                   "archived_at"]
         read_only_fields = ["id", "archived_at"]
+        extra_kwargs = {"entitlements": {"validators": [MaxItemsValidator(2)]}}
 
     def validate_entitlements(self, value):
         if not isinstance(value, dict) or set(value) - {"borrow", "machines"}:

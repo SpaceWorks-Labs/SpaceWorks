@@ -24,8 +24,19 @@ def https_links(rows):
 
 
 def public_project(row):
+    """Anonymous shape of one project. Legacy per-membership rows lack the newer fields and get defaults."""
+    if hasattr(row, "teammates"):
+        from .showcase_projects import project_payload
+
+        full = project_payload(row, audience="public")
+        return {"title": full["title"], "subtitle": full["subtitle"], "description": full["description"],
+                "tags": full["tags"], "links": full["links"], "image_url": full["image_url"],
+                "status": full["status"], "started_on": full["started_on"], "finished_on": full["finished_on"],
+                "gallery": [{"image_url": g["image_url"], "caption": g["caption"]} for g in full["gallery"]],
+                "owner": full["owner"], "teammates": full["teammates"]}
     return {"title": row.title, "subtitle": row.subtitle, "description": row.description,
-            "tags": row.tags, "links": https_links(row.links),
+            "tags": row.tags,
+            "links": [{"label": link["kind"], "url": link["url"]} for link in https_links(row.links)],
             "image_url": public_url(row.image_key) or None}
 
 

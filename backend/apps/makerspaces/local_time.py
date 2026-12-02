@@ -47,6 +47,25 @@ def _wall_bound(zone, wall, *, closing=False):
                if instant.astimezone(zone).replace(tzinfo=None) > wall)
 
 
+def local_wall_to_utc(makerspace, wall):
+    """The UTC instant of a NAIVE wall-clock datetime read in the space's own zone (first fold; a gap shifts forward)."""
+    if wall.tzinfo is not None:
+        raise ValueError("A naive wall-clock datetime is required.")
+    return _wall_bound(ZoneInfo(makerspace.timezone), wall)
+
+
+def add_local_days(makerspace, instant, days):
+    """`instant` plus N CALENDAR days in the space zone, keeping the local wall time.
+
+    A loan due 18:00 local stays 18:00 across a DST change (an elapsed 24h step would
+    drift to 17:00/19:00). A nonexistent wall time shifts forward; an ambiguous one
+    takes the first fold. Overflow raises OverflowError for the caller to refuse.
+    """
+    local = to_local(makerspace, instant)
+    wall = datetime.combine(local.date() + timedelta(days=days), local.time().replace(tzinfo=None))
+    return _wall_bound(ZoneInfo(makerspace.timezone), wall)
+
+
 def local_day_bounds(makerspace, day):
     """UTC [start, end) for a calendar date; DST days can be 23/25 hours (or 0)."""
     zone = ZoneInfo(makerspace.timezone)

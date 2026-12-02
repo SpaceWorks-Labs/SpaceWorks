@@ -219,6 +219,8 @@ def notices(membership, activity):
             "body": gettext("You cannot borrow or check in until the current waiver is accepted."),
         })
     feed.extend(_term_notices(activity.get("membership_term"), now))
+    from apps.makerspaces.membership_freeze import freeze_notices
+    feed.extend(freeze_notices(membership, now))
     if not accountability.get("membership_active", True):
         feed.append({
             "level": "warning",

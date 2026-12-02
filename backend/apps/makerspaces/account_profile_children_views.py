@@ -4,11 +4,11 @@ Same rules for each: the profile is always the caller's own (never an id in the 
 is locked, capped and audited, and audit metadata names the fields touched, never their content.
 """
 
-from datetime import date
 from urllib.parse import urlsplit
 
 from django.db import transaction
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
@@ -123,7 +123,14 @@ class AchievementSerializer(serializers.ModelSerializer):
         return value
 
     def validate_achieved_on(self, value):
-        if value and value > date.today():
+        now = timezone.now()
+        space = self.context.get("makerspace")
+        if space is not None:
+            from apps.makerspaces.local_time import to_local
+            today = to_local(space, now).date()
+        else:
+            today = timezone.localdate(now, timezone.get_default_timezone())
+        if value and value > today:
             raise serializers.ValidationError(gettext("The date cannot be in the future."))
         return value
 
@@ -145,7 +152,7 @@ class AchievementListView(AccountOwnerView):
         profile = locked_profile(user)
         if profile.achievements.count() >= MAX_ACHIEVEMENTS:
             raise ValidationError({"achievements": gettext("At most 30 achievements are allowed.")})
-        data = AchievementSerializer(data=request.data)
+        data = AchievementSerializer(data=request.data, context={"makerspace": self.audit_space})
         data.is_valid(raise_exception=True)
         row = data.save(profile=profile)
         audit.record(user, "member.profile_achievement_created", makerspace=self.audit_space, target=user,
@@ -164,7 +171,7 @@ class AchievementDetailView(AccountOwnerView):
     @transaction.atomic
     def patch(self, request, pk, **kwargs):
         user, row = self.row(request, pk, **kwargs)
-        data = AchievementSerializer(row, data=request.data, partial=True)
+        data = AchievementSerializer(row, data=request.data, partial=True, context={"makerspace": self.audit_space})
         data.is_valid(raise_exception=True)
         data.save()
         audit.record(user, "member.profile_achievement_updated", makerspace=self.audit_space, target=user,

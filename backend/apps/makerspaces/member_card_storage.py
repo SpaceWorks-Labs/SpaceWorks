@@ -16,6 +16,7 @@ from rest_framework.exceptions import ValidationError
 from apps.audit import services as audit
 from apps.evidence import storage
 from apps.makerspaces.limits_usage import add_storage, free_storage
+from apps.makerspaces import member_card_photo_review as photo_review
 from apps.makerspaces.limits import charge_upload, check_upload_headroom, check_upload_size
 
 PHOTO_CONSENT_VERSION = "2026-09"
@@ -42,7 +43,7 @@ def _validate_key(card, object_key):
 
 
 @transaction.atomic
-def finalize_photo(actor, card, *, object_key, content_type, consent):
+def finalize_photo(actor, card, *, object_key, content_type, consent, source="upload"):
     _validate_key(card, object_key)
     if not consent:
         raise ValidationError({"consent": gettext("A photo needs the member's consent to be stored.")})
@@ -74,10 +75,12 @@ def finalize_photo(actor, card, *, object_key, content_type, consent):
     card.photo_size_bytes = len(png)
     card.photo_consent_at = timezone.now()
     card.photo_consent_version = PHOTO_CONSENT_VERSION
+    # JOIN-D: a holder-supplied photo may wait for staff approval; any change after a print flags a reprint.
+    review_fields = photo_review.apply_change(card, actor, had_photo=bool(old_key), source=source)
     card.save(
         update_fields=[
             "photo_object_key", "photo_content_type", "photo_size_bytes",
-            "photo_consent_at", "photo_consent_version", "updated_at",
+            "photo_consent_at", "photo_consent_version", *review_fields, "updated_at",
         ]
     )
     if old_key:
@@ -118,8 +121,10 @@ def replace_photo_bytes(actor, card, data, *, upload_key=None):
         card.photo_object_key, card.photo_content_type, card.photo_size_bytes = key, "image/png", len(png)
         card.photo_consent_at = card.photo_consent_at or timezone.now()
         card.photo_consent_version = card.photo_consent_version or PHOTO_CONSENT_VERSION
+        # The holder already agreed to this photo; the clean-up changes the printed face, not the review state.
+        review_fields = photo_review.apply_change(card, actor, had_photo=True, source="cleanup", review=False)
         card.save(update_fields=["photo_object_key", "photo_content_type", "photo_size_bytes",
-                                 "photo_consent_at", "photo_consent_version", "updated_at"])
+                                 "photo_consent_at", "photo_consent_version", *review_fields, "updated_at"])
         if old_key:
             transaction.on_commit(lambda: _release(card.makerspace, old_key, old_size))
         audit.record(actor, "member_card.photo_updated", makerspace=card.makerspace, target=card, meta={"card_id": card.pk})
@@ -174,13 +179,17 @@ def photo_url(card):
 
 
 def photo_bytes(card):
-    """Server-side read for PDF rendering; never exposed as a URL."""
-    if not card.photo_object_key:
+    """Server-side read for PDF rendering; never exposed as a URL.
+
+    A photo still waiting for staff approval (`cards.photo_approval`) is withheld: it prints nowhere."""
+    if not card.photo_object_key or photo_review.withheld(card):
         return None
+    return _read_photo(card.photo_object_key)
+
+
+def _read_photo(object_key):
     try:
-        response = storage._client().get_object(
-            Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=card.photo_object_key
-        )
+        response = storage._client().get_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=object_key)
         return response["Body"].read(settings.EVIDENCE_MAX_BYTES)
     except Exception:
         return None

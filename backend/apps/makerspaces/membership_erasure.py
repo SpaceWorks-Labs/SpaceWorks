@@ -8,7 +8,7 @@ Approval anonymises what THIS space holds about the membership and ends it:
 * the membership is ended as a voluntary departure (`membership.left`), which also ends
   its terms (paid ones open a refund due under the policy, #68), its card and sessions;
 * the record (state code, GSTIN, staff notes), titles, member profile, application
-  answers and any imported-row details are blanked or removed;
+  answers, durable member answers and any imported-row details are blanked or removed;
 * money rows (payments, refunds, settlements) and the audit log are KEPT, and the
   account itself is never deleted (account deletion belongs to U-C).
 """
@@ -112,9 +112,15 @@ def anonymise(membership):
     MemberProfile.objects.filter(membership=membership).delete()
     for request in MembershipRequest.objects.filter(makerspace_id=membership.makerspace_id, user_id=membership.user_id):
         if request.application_answers:
-            request.application_answers = None
-            request.save()
+            previous, request.application_answers = request.application_answers, None
+            request.save(update_fields=["application_answers", "updated_at"])
+            from apps.makerspaces import membership_answer_audit
+            membership_answer_audit.record_change(None, request, previous, None, via="erasure")  # fix839: never rewrite untouched columns
+    from apps.makerspaces import application_files_erase  # decision 989: the applicant's uploaded documents
+    application_files_erase.erase_for_user(membership.makerspace_id, membership.user, reason="erasure")
+    from apps.member_answers.purge import erase_for_membership  # join package: durable answers go with the rest
+    erase_for_membership(membership, via="erasure")
     for imported in ImportedMember.objects.filter(membership=membership):
         imported.name = imported.email = imported.phone = imported.gstin = imported.staff_notes = ""
         imported.external_number = ""
-        imported.save()
+        imported.save(update_fields=["name", "email", "phone", "gstin", "staff_notes", "external_number", "updated_at"])

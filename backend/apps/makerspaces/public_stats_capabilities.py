@@ -25,3 +25,13 @@ def capabilities(actor, space):
         "visibility": {key: field(widget.owner_module, visibility_setting_key(key), source_available(space, key))
                        for key, widget in WIDGETS.items()},
     }
+
+
+def holds_any_authority(actor, space):
+    """The Space Manager, or the holder of a live grant for any area that owns a widget (L17).
+
+    A caller holding neither can change no public-stats key, so a write is refused for them before its body is read.
+    """
+    if is_space_manager(actor, space):
+        return True
+    return any(live_grant(space, module, actor) for module in {widget.owner_module for widget in WIDGETS.values()})

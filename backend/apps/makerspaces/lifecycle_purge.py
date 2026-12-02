@@ -22,6 +22,8 @@ def purge(makerspace, actor):
         locked = makerspace.__class__.objects.select_for_update().get(pk=makerspace.pk)
         if locked.archived_at is None:
             raise ValidationError(gettext("Cannot purge a makerspace that is not archived."))
+        from .lifecycle_purge_money import require_money_settled
+        require_money_settled(locked)
         # Capture the access decision and object locators from the locked row, never
         # the caller's potentially stale instance. Completion retains these facts.
         meta = _audit_meta(locked)

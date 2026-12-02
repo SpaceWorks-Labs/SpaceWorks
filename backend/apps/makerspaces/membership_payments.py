@@ -19,9 +19,11 @@ logger = logging.getLogger(__name__)
 
 def create_for_active_membership(membership, actor):
     makerspace = membership.makerspace
+    from apps.makerspaces.membership_freeze import is_frozen
     if (
         makerspace.membership_dues_amount <= 0
         or not charge_tracking_enabled(makerspace, "membership")
+        or is_frozen(membership)
     ):
         return None
     payment = _get_or_create(membership, actor or membership.user)

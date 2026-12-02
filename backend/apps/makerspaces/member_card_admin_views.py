@@ -42,6 +42,9 @@ TAG = "Admin memberships"
 
 
 def _makerspace_for(actor, action, makerspace_id):
+    from apps.admin_api.permissions import gate_local_action
+    gate_local_action(actor, action, Makerspace.objects.all(), field="id", pk=makerspace_id,
+                      before=lambda sid: require_module(sid, "membership"))  # 593
     makerspace = get_object_or_404(
         rbac.scope_by_action(actor, action, Makerspace.objects.all(), field="id"), pk=makerspace_id
     )
@@ -50,6 +53,9 @@ def _makerspace_for(actor, action, makerspace_id):
 
 
 def _card_for(actor, action, pk):
+    from apps.admin_api.permissions import gate_local_action
+    gate_local_action(actor, action, MemberCard.objects.all(), pk=pk,
+                      before=lambda sid: require_module(sid, "membership"))  # 593
     card = get_object_or_404(
         rbac.scope_by_action(actor, action, MemberCard.objects.select_related("makerspace", "membership__assigned_role")),
         pk=pk,

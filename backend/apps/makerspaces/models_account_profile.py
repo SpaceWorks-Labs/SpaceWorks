@@ -34,6 +34,12 @@ STATUS_CHOICES = (
     ("other", gettext_lazy("Other")),
 )
 STATUS_KEYS = tuple(key for key, _ in STATUS_CHOICES)
+PROJECT_STATUS_CHOICES = (
+    ("in_progress", gettext_lazy("In progress")),
+    ("completed", gettext_lazy("Completed")),
+    ("paused", gettext_lazy("Paused")),
+)
+PROJECT_STATUS_KEYS = tuple(key for key, _ in PROJECT_STATUS_CHOICES)
 
 # Every per-section toggle on the profile. The write serializer, the audit `sections_changed`
 # meta and the reader all iterate this one tuple so a new section cannot be forgotten in one.
@@ -121,6 +127,11 @@ class AccountProject(models.Model):
     image_key = models.CharField(max_length=500, blank=True, default="")
     links = models.JSONField(default=list, blank=True)
     position = models.PositiveSmallIntegerField(default=0)
+    # Decisions 978-982: `public_visible` above reads as "published" (False = draft, only the owner and
+    # teammates see it). `status` is the project's progress; the dates are the member's own claim.
+    status = models.CharField(max_length=12, choices=PROJECT_STATUS_CHOICES, default="in_progress")
+    started_on = models.DateField(null=True, blank=True)
+    finished_on = models.DateField(null=True, blank=True)
     # Decision 302d: the hackathon submission this project was imported from. A stored id,
     # not an FK, so a tombstoned or purged event never blocks (or is blocked by) a profile.
     source_submission_id = models.PositiveBigIntegerField(null=True, blank=True)

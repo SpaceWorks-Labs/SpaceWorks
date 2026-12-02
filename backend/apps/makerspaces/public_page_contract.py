@@ -6,6 +6,7 @@ import uuid
 import unicodedata
 from collections import Counter
 from rest_framework import serializers as s
+from apps.core.input_bounds import MaxItemsValidator
 from drf_spectacular.utils import extend_schema_field, PolymorphicProxySerializer
 from .public_page_sections import PAYLOADS, StrictSerializer
 
@@ -15,9 +16,13 @@ PALETTES = {"maker_teal": "#006E63", "workshop_orange": "#FF7447", "citron": "#D
 BASE_TYPES = ("about", "gallery", "team", "testimonials", "links")
 REQUIRED = {"makerspace": ("functional_content",),
             "organization": ("linked_makerspaces", "organization_events"), "event": ()}
+# Decision 960: sections any owner may author (no live data beyond the page itself).
+PRESENTATION_TYPES = ("hero", "timeline", "image_text", "downloads", "video")
 SECTION_TYPES = {"makerspace": (*BASE_TYPES, "upcoming_events", "stats", "location", "functional_content",
-                                "membership_plans", "sponsors", "shop"),
-                 "organization": (*BASE_TYPES, "location", "linked_makerspaces", "organization_events"),
+                                "membership_plans", "sponsors", "shop", *PRESENTATION_TYPES,
+                                "live_counts", "card_showcase"),
+                 "organization": (*BASE_TYPES, "location", "linked_makerspaces", "organization_events",
+                                  *PRESENTATION_TYPES),
                  # Release 2 (#128 C-36): the opt-in public crew section on an event's page.
                  "event": (*BASE_TYPES, "crew")}
 # Stable required-group identity across virtual GETs and first save.
@@ -36,7 +41,7 @@ class Section(StrictSerializer):
     id = s.UUIDField()
     type = s.ChoiceField(choices=tuple(PAYLOADS))
     enabled = s.BooleanField()
-    payload = s.JSONField()
+    payload = s.JSONField(validators=[MaxItemsValidator(50)])
 
 
 # Documentation uses the same payload registry as validation, so adding a reviewed
@@ -79,7 +84,7 @@ def normalize_document(value, *, kind, previous=None):
             raise s.ValidationError({"sections": gettext("Section IDs must be unique.")})
         ids.add(section["id"])
         counts[key] += 1
-        if counts[key] > (2 if key == "about" else 1):
+        if counts[key] > (2 if key in ("about", "image_text") else 1):
             raise s.ValidationError({"sections": gettext('Too many {key} sections.').format(key=key)})
         payload = PAYLOADS[key](data=section["payload"])
         payload.is_valid(raise_exception=True)
@@ -123,9 +128,16 @@ def reference_slots(document):
         assets["cover"] = document["cover_asset_id"]
     for section in document["sections"]:
         payload = section["payload"]
-        if section["type"] == "gallery":
+        if section["type"] in ("gallery", "card_showcase"):
             for index, item in enumerate(payload["items"]):
                 assets[f"{section['id']}:{index}"] = item["asset_id"]
+        elif section["type"] == "image_text":
+            if payload["asset_id"] is not None:
+                assets[f"{section['id']}:image"] = payload["asset_id"]
+        elif section["type"] == "downloads":
+            for item in payload["entries"]:
+                if item["kind"] == "asset":
+                    assets[f"{section['id']}:{item['id']}"] = item["asset_id"]
         elif section["type"] == "team":
             for item in payload["entries"]:
                 if item["kind"] == "member":

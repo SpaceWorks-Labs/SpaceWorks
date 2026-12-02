@@ -13,6 +13,8 @@ Rows are structured (kind, rank, prize, role, event, space, date) and the UI tur
 translated sentences, so the server never bakes English into a payload.
 """
 
+from zoneinfo import ZoneInfo
+
 from django.utils import timezone
 
 from .account_profile_activity import attended_events, event_is_public
@@ -24,7 +26,8 @@ DERIVED_LIMIT = 60
 
 def _row(kind, event, when, **extra):
     return {"kind": kind, "event_title": event.title, "verified_by": event.makerspace.name,
-            "occurred_on": when.date().isoformat() if hasattr(when, "date") else str(when), **extra}
+            "occurred_on": (timezone.localtime(when, ZoneInfo(event.timezone_name)).date().isoformat()
+                            if hasattr(when, "date") else str(when)), **extra}
 
 
 def _own_snapshot_ids(user):

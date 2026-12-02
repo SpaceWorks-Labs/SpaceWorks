@@ -2,6 +2,18 @@
 
 from rest_framework import serializers
 from .public_profile_validation import SkillSerializer, HttpsLinkSerializer
+from .showcase_serializers import ProjectLinkReadSerializer
+
+
+class PublicGalleryImageSerializer(serializers.Serializer):
+    image_url = serializers.CharField()
+    caption = serializers.CharField()
+
+
+class PublicPersonSerializer(serializers.Serializer):
+    display_name = serializers.CharField()
+    handle = serializers.CharField()
+    avatar_url = serializers.CharField(allow_null=True)
 
 
 class PublicTimelineSerializer(serializers.Serializer):
@@ -21,7 +33,13 @@ class PublicProjectSerializer(serializers.Serializer):
     description = serializers.CharField()
     tags = serializers.ListField(child=serializers.CharField())
     image_url = serializers.CharField(allow_null=True)
-    links = HttpsLinkSerializer(many=True)
+    links = ProjectLinkReadSerializer(many=True)
+    status = serializers.CharField(required=False)
+    started_on = serializers.DateField(required=False, allow_null=True)
+    finished_on = serializers.DateField(required=False, allow_null=True)
+    gallery = PublicGalleryImageSerializer(many=True, required=False)
+    owner = PublicPersonSerializer(required=False, allow_null=True)
+    teammates = PublicPersonSerializer(many=True, required=False)
 
 
 class PublicVouchSerializer(serializers.Serializer):

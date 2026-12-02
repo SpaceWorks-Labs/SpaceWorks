@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff, require_action
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action, require_action
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces import kiosk_station_services as services
 from apps.makerspaces.guards import require_feature
@@ -78,10 +78,13 @@ def _managed_makerspace(user, makerspace_id):
 
 
 def _managed_station(user, pk):
-    station = get_object_or_404(
-        Station.objects.select_related("makerspace"), pk=pk, kind__in=services.KIOSK_KINDS,
+    # 1169: a station of a space the caller has no staff standing in is the same 404 as a missing one (it used to be a
+    # 403, an id-existence oracle); staff of the space without the action get the exact 403, after the feature gate.
+    station = gate_local_action(
+        user, rbac.Action.MANAGE_MAKERSPACE,
+        Station.objects.select_related("makerspace").filter(kind__in=services.KIOSK_KINDS), pk=pk,
+        before=lambda space_id: require_feature(Makerspace.objects.get(pk=space_id), services.KIOSK_FEATURE),
     )
-    require_action(user, rbac.Action.MANAGE_MAKERSPACE, station.makerspace_id)
     require_feature(station.makerspace, services.KIOSK_FEATURE)
     return station
 

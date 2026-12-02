@@ -72,7 +72,7 @@ def configuration_for(actor, makerspace):
 
 def export_pack(actor, makerspace):
     from .space_pack_services import authorized_space
-    makerspace = authorized_space(actor, makerspace.pk)
+    makerspace = authorized_space(actor, makerspace.pk, feature="packs.import")
     from .guards import require_feature
     require_feature(makerspace, "packs.import")
     pack = seal(configuration_for(actor, makerspace))

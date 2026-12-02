@@ -70,10 +70,14 @@ def create_term(actor, membership, plan, starts_at=None, *, kind=None, price=Non
         membership.user = lock_obligation_owner(membership.user)
         if plan.makerspace_id != makerspace.pk:
             raise ValidationError({"plan_id": gettext("Plan must belong to this makerspace.")})
-        if not plan.is_active or plan.archived_at is not None:
+        in_flight = renewed_from is not None or admission_request is not None  # FLOW-MEMBER: honour a committed renewal/admission
+        if not in_flight and (not plan.is_active or plan.archived_at is not None):
             raise ValidationError({"plan_id": gettext("This plan is no longer active.")})
         if membership.status != "active":
             raise ValidationError({"detail": gettext("Only an active membership can hold a term.")})
+        from apps.makerspaces.membership_freeze import is_frozen
+        if is_frozen(membership):
+            raise ValidationError({"detail": gettext("This membership is paused; resume it before opening a term.")})
         now = timezone.now()
         if starts_at is None:
             starts_at = _start_for(membership, plan, now)
@@ -85,6 +89,8 @@ def create_term(actor, membership, plan, starts_at=None, *, kind=None, price=Non
         elif ends_at <= starts_at:
             raise ValidationError({"ends_on": gettext("The term must end after it starts.")})
         kind = kind or plan_types.derive_kind(membership, starts_at, renewed_from=renewed_from)
+        if plan.payment_mode == "free":
+            price, joining_fee = 0, 0
         from apps.makerspaces.membership_number import assign as assign_number
         assign_number(membership, source=None)
         term = MembershipTerm.objects.create(

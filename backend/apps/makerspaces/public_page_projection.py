@@ -54,6 +54,34 @@ def project_team(entries, revision, request):
     return result
 
 
+def presentation_payload(key, payload, revision, image_url):
+    """Decision 960: asset-bearing and embed sections. Only page-owned images, only files marked public."""
+    from .public_page_sections_extra import embed_url
+    assets = {row.pk: row for row in revision.page.assets.all()}
+    url = lambda pk: image_url(pk) if image_url else None
+    if key == "card_showcase":
+        items = [{"url": url(row["asset_id"]), "alt": assets[row["asset_id"]].alt_text, "name": row["name"],
+                  "caption": row["caption"]} for row in payload["items"] if row["asset_id"] in assets]
+        return {**payload, "items": items} if items else None
+    if key == "image_text":
+        asset = assets.get(payload["asset_id"])
+        image = {"url": url(asset.pk), "alt": asset.alt_text} if asset else None
+        return {"title": payload["title"], "image": image, "image_side": payload["image_side"],
+                "markdown": payload["markdown"]} if image or payload["markdown"] else None
+    if key == "downloads":
+        rows = []
+        for row in payload["entries"]:
+            if not row["public"]:
+                continue
+            asset = assets.get(row.get("asset_id"))
+            link = url(asset.pk) if row["kind"] == "asset" and asset else row.get("url")
+            if link:
+                rows.append({"id": row["id"], "label": row["label"], "kind": row["kind"], "url": link})
+        return {"title": payload["title"], "entries": rows} if rows else None
+    embed = embed_url(payload["url"])
+    return {"title": payload["title"], "embed_url": embed} if embed else None
+
+
 def project_sections(kind, owner, revision, *, request=None, image_url=None, document=None):
     from .public_page_derived import derived_payload
     document = document if document is not None else revision.document
@@ -69,8 +97,12 @@ def project_sections(kind, owner, revision, *, request=None, image_url=None, doc
             assets = {row.pk: row for row in revision.page.assets.all()}
             payload["items"] = [{"url": image_url(row["asset_id"]) if image_url else None, "alt": assets[row["asset_id"]].alt_text,
                                  "caption": row["caption"]} for row in payload["items"] if row["asset_id"] in assets]
+        elif key in ("card_showcase", "image_text", "downloads", "video"):
+            payload = presentation_payload(key, payload, revision, image_url)
+            if payload is None:
+                continue
         elif key in ("functional_content", "linked_makerspaces", "organization_events", "upcoming_events", "stats", "location",
-                     "membership_plans", "sponsors", "shop", "crew"):
+                     "membership_plans", "sponsors", "shop", "crew", "live_counts"):
             payload = derived_payload(kind, owner, key, payload, request=request)
             if payload is None:
                 continue

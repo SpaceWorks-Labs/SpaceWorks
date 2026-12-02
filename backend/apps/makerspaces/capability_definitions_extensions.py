@@ -44,7 +44,14 @@ from .capability_definitions_r3_events_b7 import definitions as r3_events_b7_def
 from .capability_definitions_r3_events_b8 import definitions as r3_events_b8_definitions
 from .capability_definitions_l3b import definitions as l3b_definitions
 from .capability_definitions_cutout import definitions as cutout_definitions
+from .capability_definitions_card_photo import definitions as card_photo_definitions
 from .capability_definitions_r3_display2 import definitions as r3_display2_definitions
+from .capability_definitions_r4_groupings import definitions as r4_groupings_definitions
+from .capability_definitions_comp4 import definitions as comp4_definitions
+from .capability_definitions_showcase import definitions as showcase_definitions
+from .capability_definitions_join_b import definitions as join_b_definitions
+from .capability_definitions_join_c import definitions as join_c_definitions
+from .capability_definitions_c3_safety import definitions as c3_safety_definitions
 
 
 def extension_features(feature_type):
@@ -91,5 +98,12 @@ def extension_features(feature_type):
         *r3_events_b8_definitions(feature_type),
         *l3b_definitions(feature_type),
         *cutout_definitions(feature_type),
+        *card_photo_definitions(feature_type),
         *r3_display2_definitions(feature_type),
+        *r4_groupings_definitions(feature_type),
+        *comp4_definitions(feature_type),
+        *showcase_definitions(feature_type),
+        *join_b_definitions(feature_type),
+        *join_c_definitions(feature_type),
+        *c3_safety_definitions(feature_type),
     )

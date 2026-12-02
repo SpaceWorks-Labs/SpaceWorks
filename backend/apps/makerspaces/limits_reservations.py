@@ -41,16 +41,21 @@ def reserve_notification_quota(makerspace, channel) -> bool:
         if limit is None:
             return True
         from apps.integrations.models import DailyNotificationCounter
+        from apps.makerspaces.local_time import to_local
 
         with transaction.atomic():
             counter, _ = DailyNotificationCounter.objects.get_or_create(
-                makerspace=makerspace, channel=channel, day=timezone.now().date()
+                makerspace=makerspace, channel=channel, day=to_local(makerspace, timezone.now()).date()
             )
             counter = DailyNotificationCounter.objects.select_for_update().get(pk=counter.pk)
             if counter.count >= limit:
+                from apps.integrations.operation_failure_policy import quota_warning
+                quota_warning(makerspace, "daily." + channel, str(counter.day), counter.count, limit)
                 return False
             counter.count += 1
             counter.save(update_fields=["count"])
+            from apps.integrations.operation_failure_policy import quota_warning
+            quota_warning(makerspace, "daily." + channel, str(counter.day), counter.count, limit)
             return True
     except Exception:
         details = {"makerspace_id": makerspace.pk, "channel": channel}

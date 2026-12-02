@@ -1,5 +1,5 @@
 """Messaging limits have worker reservation surfaces, rather than model add forms."""
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Barrier
 
 import pytest

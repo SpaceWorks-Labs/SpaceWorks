@@ -19,7 +19,7 @@ from .models_storage_reservations import StorageQuotaReservation as Reservation
 TENANT_PREFIXES = frozenset({
     "evidence", "items", "machine", "machines", "event", "event-series", "shop",
     "sponsor", "member", "makerspace", "printers", "spaces", "procurement",
-    "warranty", "repairs", "card-assets", "card-photos", "member-cards", "adapter-artifacts",
+    "warranty", "repairs", "card-assets", "card-photos", "member-cards", "adapter-artifacts", "application-files",
 })
 
 def reserved_bytes(space, kind=None):

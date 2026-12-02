@@ -14,7 +14,7 @@ from apps.machines import storage as machine_storage
 from apps.machines.models import Machine, MachineDocument, MachineTypeDocument, ServiceRequestFile
 from apps.maintenance import storage as maintenance_storage
 from apps.maintenance.models import MaintenanceLogDocument
-from apps.makerspaces.models import MemberCard, Makerspace, MemberProfile, MemberProject
+from apps.makerspaces.models import MemberCard, Makerspace, MemberProfile, MemberProject, MembershipApplicationFile
 from apps.makerspaces.models_public_pages import MakerspacePublicPageAsset
 from apps.makerspaces.servability import servable_queryset
 from apps.makerspaces.storage_events_programme import accounted_bytes, accounted_print_bytes
@@ -103,6 +103,8 @@ class Command(BaseCommand):
                 # collected by purge, but absent here until 2026-10-09 -- the same
                 # silent under-count as the maintenance documents above.
                 "member_card_photos": self._sum(MemberCard.objects.filter(makerspace=makerspace).values_list("photo_object_key", "photo_size_bytes"), evidence_storage.object_size, True),
+                # Decision 990: applicants' private documents (ready and attached; a deleting row's bytes are going).
+                "application_files": self._sum(MembershipApplicationFile.objects.filter(makerspace=makerspace, state__in=("ready", "attached")).values_list("object_key", "actual_bytes"), evidence_storage.object_size, True),
                 # Release 2 L3: design artwork and programme/event card photos (private bucket).
                 **self._card_values(makerspace, evidence_storage),
                 "booking_website_assets": self._sum(BookingResourcePageAsset.objects.filter(page__space__makerspace=makerspace).values_list("object_key", "size_bytes"), evidence_storage.object_size, True),
@@ -228,4 +230,7 @@ class Command(BaseCommand):
         prefix = f"member/{makerspace.pk}/"
         keys.update(AccountProfile.objects.filter(avatar_key__startswith=prefix).values_list("avatar_key", flat=True))
         keys.update(AccountProject.objects.filter(image_key__startswith=prefix).values_list("image_key", flat=True))
+        from apps.makerspaces.models_showcase import ProjectImage
+
+        keys.update(ProjectImage.objects.filter(image_key__startswith=prefix).values_list("image_key", flat=True))
         return {key for key in keys if key}

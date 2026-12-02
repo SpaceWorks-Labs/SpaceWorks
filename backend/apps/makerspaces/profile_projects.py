@@ -15,9 +15,14 @@ def save_projects(profile, rows):
     removed; removing one frees that submission to be imported again.
     """
     existing = {project.pk: project for project in profile.projects.all()}
+    # Decision 981: projects the person was added to also appear in their profile payload. A client that sends
+    # the whole list back must not be refused for them, and they are never the caller's to rewrite or delete.
+    teamed = set(AccountProject.objects.filter(teammates__user_id=profile.user_id).values_list("pk", flat=True))
     seen = set()
     for position, row in enumerate(rows):
         project_id = row.get("id")
+        if project_id in teamed:
+            continue
         if project_id is not None:
             project = existing.get(project_id)
             if project is None:

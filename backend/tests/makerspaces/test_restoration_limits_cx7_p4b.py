@@ -1,5 +1,5 @@
 """Restoring counted definitions reacquires capacity on every authenticated client."""
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Barrier
 
 import pytest

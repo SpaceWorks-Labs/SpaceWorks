@@ -52,9 +52,11 @@ def invalidate_account(user_id):
 
 
 def register_signals():
+    from django.core.exceptions import ObjectDoesNotExist
     from .models import Makerspace, MakerspaceMembership
     from .models_account_profile import AccountProfile, AccountProject, AccountTimelineEntry, ProfileAchievement
     from .models_profiles import MemberProfile, MemberProject, ProfileTimelineEntry, PublicHandle
+    from .models_showcase import ProjectImage, ProjectTeammate
     from django.contrib.auth import get_user_model
 
     def changed(sender, instance, **kwargs):
@@ -62,12 +64,23 @@ def register_signals():
             users = [instance.user_id]
         elif sender in (AccountProject, AccountTimelineEntry, ProfileAchievement):
             users = [instance.profile.user_id]
+        elif sender in (ProjectTeammate, ProjectImage):
+            # A project shows on its owner's page and on every teammate's page (decision 981).
+            try:
+                project = instance.project
+                users = [project.profile.user_id, *project.teammates.values_list("user_id", flat=True)]
+            except ObjectDoesNotExist:  # the project is being deleted in the same cascade
+                users = []
+            if sender is ProjectTeammate:
+                users.append(instance.user_id)
         elif sender is Makerspace:
             users = MakerspaceMembership.all_tracks.filter(makerspace=instance).values_list("user_id", flat=True)
         elif sender is get_user_model():
             users = [instance.pk]
         else:
             users = []
+        if sender is AccountProject:
+            users = [*users, *instance.teammates.values_list("user_id", flat=True)]
         for pk in set(users):
             invalidate_account(pk)
         # Legacy per-membership rows still drive the old share cache keys.
@@ -80,7 +93,7 @@ def register_signals():
 
     for model in (AccountProfile, AccountProject, AccountTimelineEntry, ProfileAchievement, PublicHandle,
                   MemberProfile, MemberProject, ProfileTimelineEntry, MakerspaceMembership, Makerspace,
-                  get_user_model()):
+                  ProjectTeammate, ProjectImage, get_user_model()):
         for signal in (post_save, post_delete):
             signal.connect(changed, sender=model, weak=False,
                            dispatch_uid=f"public-profile:{signal}:{model._meta.label}")

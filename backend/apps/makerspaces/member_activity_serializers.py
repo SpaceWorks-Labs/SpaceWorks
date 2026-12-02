@@ -143,12 +143,19 @@ class MemberNoticeSerializer(serializers.Serializer):
     body = serializers.CharField(allow_blank=True)
 
 
+class MemberEventRolesSerializer(serializers.Serializer):
+    application_review_stages = serializers.IntegerField()
+    speaker_slots = serializers.IntegerField()
+
+
 class MemberActivitySerializer(serializers.Serializer):
     active_hardware_loans = MemberLoanActivitySerializer(many=True)
     print_requests = MemberPrintActivitySerializer(many=True, required=False)
     machine_service_requests = MemberMachineServiceActivitySerializer(many=True, required=False)
     bookings = serializers.DictField(child=serializers.ListField(), required=False)
     event_registrations = MemberEventRegistrationActivitySerializer(many=True, required=False)
+    # Present with the events module on: the caller's own review-panel / speaker rows in this space.
+    event_roles = MemberEventRolesSerializer(required=False)
     recent_presence_sessions = MemberPresenceActivitySerializer(many=True)
     currently_checked_in = serializers.BooleanField()
     accountability = MemberAccountabilitySerializer()

@@ -102,7 +102,9 @@ def notifications_delete(makerspace, cursor):
     # Inbox retention cannot revoke channel proofs/preferences or destroy an
     # envelope needed for email, SMS, WhatsApp or native push without an inbox.
     deleted, labels = 0, []
-    for model in (NotificationInboxRow, Notification, MemberBroadcast, BrowserFirebaseRegistration):
+    from apps.notifications.models_notices import SpaceNotice, SpaceNoticeDismissal
+    for model in (SpaceNoticeDismissal, SpaceNotice, NotificationInboxRow, Notification, MemberBroadcast,
+                  BrowserFirebaseRegistration):
         count, model_labels = _delete(rbac.scope_notification_policy(
             model.objects.all(), makerspace_id=makerspace.pk,
         ))

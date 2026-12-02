@@ -21,8 +21,10 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.audit import services as audit
+from apps.hardware_requests.workflow_errors import InvalidTransition
 from apps.makerspaces.community_policy import policy_for, volunteer_on
 from apps.makerspaces.models import VolunteerCredit, VolunteerHourEntry
 from apps.payments.money import quantize_money
@@ -112,10 +114,20 @@ def _split(credit, left_value, daily):
 
 
 def stamp_applied(actor, makerspace, used, payment):
-    """Record on each used credit the charge it reduced, and audit it. `used` comes from `reduce_charge`."""
+    """Record on each used credit the charge it reduced, and audit it. `used` comes from `reduce_charge`.
+
+    Only an ``available`` credit can be applied: a used or void one is history, so stamping it again would
+    overwrite the charge it really reduced. Every credit is locked and checked before the first write, so a
+    refusal (typed 409 ``invalid_transition``) leaves the whole batch untouched.
+    """
+    ids = [credit_id for credit_id, _amount in used]
+    locked = {row.pk: row for row in VolunteerCredit.objects.select_for_update().filter(pk__in=ids)}
+    if any(credit_id not in locked or locked[credit_id].status != VolunteerCredit.Status.AVAILABLE
+           for credit_id in ids):
+        raise InvalidTransition(gettext("Only an available volunteer credit can be applied to a charge."))
     now = timezone.now()
     for credit_id, amount in used:
-        credit = VolunteerCredit.objects.select_for_update().get(pk=credit_id)
+        credit = locked[credit_id]
         credit.status, credit.applied_payment, credit.applied_amount, credit.applied_at = (
             VolunteerCredit.Status.USED, payment, amount, now)
         credit.save(update_fields=["status", "applied_payment", "applied_amount", "applied_at"])

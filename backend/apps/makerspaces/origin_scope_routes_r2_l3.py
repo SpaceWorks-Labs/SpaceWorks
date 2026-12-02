@@ -12,7 +12,7 @@ MODEL_LOOKUPS = {
     **{name: _CARD for name in (
         "admin-member-card-reissue", "admin-member-card-revoke", "admin-member-card-print",
         "admin-member-card-download", "admin-member-card-email", "admin-member-card-photo-request",
-        "admin-member-card-photo", "admin-member-card-print-face",
+        "admin-member-card-photo", "admin-member-card-print-face", "admin-member-card-photo-review",
     )},
     "admin-member-card-photo-cutout": _CARD,  # D314c: the background-eraser adapter
     "admin-event-id-card-photo-cutout": ("events.EventIdCard", "makerspace_id"),
@@ -33,6 +33,7 @@ MODEL_LOOKUPS = {
         # CARD-STUDIO-2 (decision 344(b)): the space artwork library, the brand kit and the CSV merge.
         "admin-card-design-asset-library", "admin-card-design-asset-library-delete", "admin-card-design-brand-kit",
         "admin-card-design-csv-merge", "admin-card-design-barcode",
+        "admin-card-design-holder-values",  # Card Studio (Canva lane L1): a holder's printable values for the live canvas
     )},
     **{name: ("card_designs.CardTemplate", "makerspace_id") for name in (  # Card Studio: saved templates
         "admin-card-template", "admin-card-template-duplicate", "admin-card-template-export",

@@ -48,6 +48,8 @@ def require_openable(plan, starts_at):
 
 def price_for(plan, kind):
     """The term price a plan charges for a NEW or a RENEWAL/REINSTATEMENT term."""
+    if getattr(plan, "payment_mode", None) == "free":
+        return 0  # FEAT-RENEWAL: a free plan never freezes a price on a term
     return plan.amount if kind == TermKind.NEW else plan.renewal_price
 
 
@@ -67,7 +69,7 @@ def derive_kind(membership, starts_at, *, renewed_from=None):
     before = previous_term(membership, before=starts_at + timedelta(seconds=1))
     if before is None:
         return TermKind.NEW
-    grace = timedelta(days=before.plan.renewal_grace_days or 0)
+    grace = timedelta(days=before.plan.effective_grace_days)
     covered_until = max(before.grace_until or before.ends_at, before.ends_at + grace)
     return TermKind.RENEWAL if starts_at <= covered_until + timedelta(days=1) else TermKind.REINSTATEMENT
 
@@ -89,5 +91,7 @@ def late_renewal_start(plan, predecessor, now):
 
 def in_staff_grace(term, now):
     """Whether staff renewing `term` now is a late renewal rather than a reinstatement."""
-    grace = timedelta(days=term.plan.renewal_grace_days or 0)
-    return term.ends_at < now <= max(term.grace_until or term.ends_at, term.ends_at + grace)
+    from apps.makerspaces.local_time import to_local
+    grace_end = to_local(term.plan.makerspace, term.ends_at) + timedelta(
+        days=term.plan.effective_grace_days)
+    return term.ends_at < now <= max(term.grace_until or term.ends_at, grace_end)

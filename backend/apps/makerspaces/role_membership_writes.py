@@ -70,6 +70,8 @@ def replace_membership_roles(*, membership, roles, actor, reason, fresh_lifecycl
     roles = validated_roles(membership, roles)
     assert_space_manager_change_allowed(actor, membership, roles)
     before = [role.slug for role in membership_roles(membership)]
+    from apps.accounts.rbac_roles import stored_actions_for_membership
+    before_actions = set(stored_actions_for_membership(membership))
     primary, *additional = roles
     membership.assigned_role = primary
     membership.role = primary.legacy_role or MakerspaceMembership.Role.CUSTOM
@@ -98,6 +100,13 @@ def replace_membership_roles(*, membership, roles, actor, reason, fresh_lifecycl
     cache.pop("additional_roles", None)
     cache.pop("machine_type_scopes", None)
     cache.pop("machine_scopes", None)
+    if membership.track == "staff" and not fresh_lifecycle and before != [role.slug for role in roles]:
+        from apps.accounts.authority_notices import record as notice
+        if before_actions - set(stored_actions_for_membership(membership)):
+            notice(actor, membership.user, "staff_role_changed", makerspace=membership.makerspace, subject=membership)
+        else:
+            from apps.accounts.staff_role_notices import notify_granted
+            notify_granted(membership, event="staff_role_changed")
     from apps.card_designs.staff_card_hooks import after_roles_changed  # O-B4: reissue / auto-issue, never blocks
     after_roles_changed(actor, membership)
     return {"before": before, "after": [role.slug for role in roles],

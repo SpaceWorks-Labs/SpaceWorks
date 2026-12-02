@@ -80,7 +80,10 @@ def issue_card(actor, membership, *, printed_name=""):
     # (new number, new QR), and the revoked one stays as the redacted record.
     if MemberCard.objects.filter(membership=membership, revoked_at__isnull=True).exists():
         raise PermissionDenied(gettext("This membership already holds a card; reissue it instead."))
-    return _issue_locked(actor, membership, printed_name)
+    card = _issue_locked(actor, membership, printed_name)
+    from apps.card_designs.notifications import card_issued
+    transaction.on_commit(lambda: card_issued("member_card", card.pk), robust=True)  # same notice as auto-issue (623)
+    return card
 
 
 def _issue_locked(actor, membership, printed_name, *, automatic=False):
@@ -183,10 +186,13 @@ def redact(card):
     card.photo_size_bytes = None
     card.photo_consent_at = None
     card.photo_consent_version = ""
+    # A revoked card is never reprinted: clear the review/reprint columns outright (no flag, no stale note).
+    card.photo_review_state, card.photo_review_note, card.photo_reviewed_at = "none", "", None
+    card.photo_reprint_needed, card.photo_reprint_marked_at = False, None
     card.save(
         update_fields=[
             "printed_name", "photo_object_key", "photo_content_type", "photo_size_bytes",
-            "photo_consent_at", "photo_consent_version", "updated_at",
+            "photo_consent_at", "photo_consent_version", *member_card_storage.photo_review.REVIEW_FIELDS, "updated_at",
         ]
     )
 
@@ -228,12 +234,15 @@ def _revoke(actor, card, *, reason, note=""):
     return card
 
 
+@transaction.atomic
 def record_print(actor, cards):
     now = timezone.now()
-    for card in cards:
+    for requested_card in sorted(cards, key=lambda card: card.pk):
+        card = MemberCard.objects.select_for_update().get(pk=requested_card.pk)
         card.print_count += 1
         card.last_printed_at = now
-        card.save(update_fields=["print_count", "last_printed_at", "updated_at"])
+        # JOIN-D: printing the current face clears "reprint needed" (not while the photo is withheld).
+        card.save(update_fields=["print_count", "last_printed_at", *member_card_storage.photo_review.cleared_by_print(card), "updated_at"])
         audit.record(actor, "member_card.printed", makerspace=card.makerspace, target=card, meta={"card_id": card.pk, "card_number": card.card_number, "count": card.print_count})
 
 

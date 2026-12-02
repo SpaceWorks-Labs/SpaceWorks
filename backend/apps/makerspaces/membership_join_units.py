@@ -68,7 +68,9 @@ def resolve_join_unit(space, user, plan, unit_code=None, invite_code=None):
         unit = unit_by_code(space, unit_code)
         if unit is None:
             raise AdmissionError("membership_unit_invalid", gettext("This unit is not available."))
-    unit = unit or _invite_unit(space, invite_code) or _existing_unit(space, user)
+    # The invitation wins over the applicant's own choice, exactly as with groupings: a link minted for unit A by a
+    # lead scoped to A cannot be used to land in unit B (SECURITY-REVIEW-JOIN F-6).
+    unit = _invite_unit(space, invite_code) or unit or _existing_unit(space, user)
     if not plan_allows_unit(plan, unit):
         if unit is None:
             raise AdmissionError("membership_unit_required", gettext("Choose your unit to join this plan."))

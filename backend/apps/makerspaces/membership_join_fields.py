@@ -104,10 +104,20 @@ def clean(space, plan, raw, *, existing=None):
     return out or None
 
 
-def encode(schema, raw_answers, join_fields):
+def encode(schema, raw_answers, join_fields, *, request=None, files=True):
     """The stored snapshot: validated answers plus `join_fields` (a snapshot is created for a join form with no
-    questions when there are extras to keep)."""
-    encoded = encode_answers(schema, raw_answers)
+    questions when there are extras to keep).
+
+    Decision 989: with `request` (the applicant's own row) a file question resolves against that person's staged
+    uploads and the referenced files are bound to the request in the same transaction. `files` may be the staff
+    member who uploaded them at the desk for a walk-in (decision 990); `files=False` refuses every file answer."""
+    from apps.makerspaces import application_files_attach as attached
+    carries = request is not None and bool(files) and attached.has_file_questions(schema)
+    uploader = None if files is True else files  # a staff member at the desk (decision 990)
+    resolver = attached.resolver(request.user, request.makerspace_id, request, uploader) if carries else None
+    encoded = encode_answers(schema, raw_answers, file_resolver=resolver)
+    if carries:
+        attached.attach(request, request.user, encoded, uploader)
     if not join_fields:
         return encoded
     snapshot = json.loads(encoded) if encoded else {"answers": []}
@@ -124,11 +134,14 @@ def stored(row):
     return value if isinstance(value, dict) else {}
 
 
-def _save(row, join_fields):
+def _save(row, join_fields, actor=None):
     snapshot = json.loads(row.application_answers) if row.application_answers else {"answers": []}
     snapshot["join_fields"] = join_fields
+    previous = row.application_answers
     row.application_answers = json.dumps(snapshot, ensure_ascii=False)
     row.save(update_fields=["application_answers", "updated_at"])
+    from apps.makerspaces import membership_answer_audit
+    membership_answer_audit.record_change(actor, row, previous, row.application_answers, via="join_fields")
 
 
 def apply_on_activation(membership, request, actor=None):
@@ -197,7 +210,7 @@ def apply_join_photo(card):
     return True
 
 
-def presign_join_photo(space, plan, content_type):
+def presign_join_photo(space, plan, content_type, size=None):
     """A staging-only upload URL for the join-form photo (same bucket, MIME and size bounds as card photos)."""
     from apps.makerspaces import member_card_storage
     if modes(space, plan)["photo"] == "off":
@@ -207,4 +220,4 @@ def presign_join_photo(space, plan, content_type):
     from apps.evidence import storage
     final_key = member_card_storage._final_key(space.pk)
     return {"object_key": final_key, "content_type": content_type,
-            **storage.presigned_upload(final_key, content_type)}
+            **storage.presigned_upload(final_key, content_type, **({"exact_bytes": size} if size is not None else {}))}

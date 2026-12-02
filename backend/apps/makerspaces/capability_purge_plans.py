@@ -181,10 +181,22 @@ from .capability_purge_plans_guest_passes import plans as _guest_pass_plans  # n
 PLANS += _guest_pass_plans(CapabilityPurgePlan)
 from .capability_purge_plans_r3_org_units import plans as _r3_org_units_plans  # noqa: E402
 PLANS += _r3_org_units_plans(CapabilityPurgePlan)
+from .capability_purge_plans_r4_groupings import plans as _r4_groupings_plans  # noqa: E402
+PLANS += _r4_groupings_plans(CapabilityPurgePlan)
+from .capability_purge_plans_join_b import plans as _join_b_plans  # noqa: E402
+PLANS += _join_b_plans(CapabilityPurgePlan)
+from .capability_purge_plans_join_c import plans as _join_c_plans  # noqa: E402
+PLANS += _join_c_plans(CapabilityPurgePlan)
 from .capability_purge_plans_r3_org_b4 import plans as _r3_org_b4_plans  # noqa: E402
 PLANS += _r3_org_b4_plans(CapabilityPurgePlan)
 from .capability_purge_plans_l3b import plans as _l3b_plans  # noqa: E402
 PLANS += _l3b_plans(CapabilityPurgePlan)
 from .capability_purge_plans_r3_display2 import plans as _r3_display2_plans  # noqa: E402
 PLANS += _r3_display2_plans(CapabilityPurgePlan)
+from .capability_purge_plans_c3_safety import plans as _c3_safety_plans  # noqa: E402
+PLANS += _c3_safety_plans(CapabilityPurgePlan)
+from .capability_purge_plans_showcase import plans as _showcase_plans  # noqa: E402
+PLANS += _showcase_plans(CapabilityPurgePlan)
+from .capability_purge_plans_comp4 import plans as _comp4_plans  # noqa: E402
+PLANS += _comp4_plans(CapabilityPurgePlan)
 BY_KEY = {plan.key: plan for plan in PLANS}

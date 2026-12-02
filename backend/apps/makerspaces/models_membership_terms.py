@@ -65,6 +65,11 @@ class MembershipTerm(models.Model):
         "self", null=True, blank=True, on_delete=models.SET_NULL,
         related_name="next_term",
     )
+    # FEAT-RENEWAL: a renewal this plan wants re-approved / re-asked is held until staff approve and the
+    # member re-confirms; these stamps say when each condition was met (the actor is in the audit entry).
+    renewal_held_at = models.DateTimeField(null=True, blank=True)
+    renewal_approved_at = models.DateTimeField(null=True, blank=True)
+    renewal_reasked_at = models.DateTimeField(null=True, blank=True)
     renewal_attempts = models.PositiveSmallIntegerField(default=0)
     renewal_retry_at = models.DateTimeField(null=True, blank=True)
     grace_until = models.DateTimeField(null=True, blank=True)

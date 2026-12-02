@@ -2,6 +2,7 @@ from django.urls import path
 from apps.data_export.urls_subject import urlpatterns as subject_export_patterns
 from apps.accounts.views_self_service import AccountProfileView, AccountSessionListView, AccountSessionDetailView
 from apps.makerspaces.views_self_service import MemberAccountMembershipView, MemberCancelRenewalView, MemberLeaveView
+from apps.makerspaces.views_renewal_self_service import MemberRenewalPhotoPresignView, MemberRenewalView
 
 from apps.makerspaces.config_views import PublicConfigView
 from apps.makerspaces.views_admission import (
@@ -34,10 +35,12 @@ from .profile_contract_urls import urlpatterns as profile_contract_patterns
 from .urls_membership_l4 import urlpatterns as membership_l4_patterns
 from .urls_guest_passes import urlpatterns as guest_pass_patterns
 from .urls_community import urlpatterns as community_patterns
+from .showcase_urls import member_patterns as showcase_member_patterns
 from apps.makerspaces.views_member_units_public import PublicMemberUnitsView
 
 urlpatterns = [
     *profile_contract_patterns,
+    *showcase_member_patterns,
     *subject_export_patterns,
     path("member/makerspaces/<int:makerspace_id>/account/profile", AccountProfileView.as_view(), name="member-account-profile"),
     path("member/makerspaces/<int:makerspace_id>/account/sessions", AccountSessionListView.as_view(), name="member-account-sessions"),
@@ -45,6 +48,8 @@ urlpatterns = [
     path("member/makerspaces/<int:makerspace_id>/account/membership", MemberAccountMembershipView.as_view(), name="member-account-membership"),
     path("member/makerspaces/<int:makerspace_id>/account/cancel", MemberCancelRenewalView.as_view(), name="member-account-cancel"),
     path("member/makerspaces/<int:makerspace_id>/account/leave", MemberLeaveView.as_view(), name="member-account-leave"),
+    path("member/makerspaces/<int:makerspace_id>/account/renewal", MemberRenewalView.as_view(), name="member-account-renewal"),
+    path("member/makerspaces/<int:makerspace_id>/account/renewal/photo", MemberRenewalPhotoPresignView.as_view(), name="member-account-renewal-photo"),
     path("public/<slug:makerspace_slug>/membership-admission", PublicAdmissionView.as_view(), name="public-membership-admission"),
     path("member/makerspaces/<int:makerspace_id>/admission", MemberAdmissionView.as_view(), name="member-admission"),
     path("member/makerspaces/<int:makerspace_id>/admission/export", MemberAdmissionExportView.as_view(), name="member-admission-export"),

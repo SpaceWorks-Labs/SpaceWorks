@@ -16,6 +16,8 @@ MODEL_LOOKUPS = {
     "admin-machine-job-batch-complete": ("machines.MachineJobBatch", "makerspace_id"),
     "admin-machine-downtime": ("machines.Machine", "makerspace_id"),
     "admin-machine-lockout": ("machines.Machine", "makerspace_id"),
+    "admin-machine-tagout": ("machines.Machine", "makerspace_id"),
+    "admin-machine-tagout-release": ("machines.Machine", "makerspace_id"),
     "admin-work-order-status": ("maintenance.WorkOrder", "makerspace_id"),
     "admin-work-order-assign": ("maintenance.WorkOrder", "makerspace_id"),
     "to-buy-mark-bought": ("procurement.ToBuyItem", "makerspace_id"),

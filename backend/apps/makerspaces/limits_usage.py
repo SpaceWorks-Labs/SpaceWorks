@@ -3,7 +3,7 @@
 from django.utils.translation import gettext
 import logging
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from django.conf import settings
 from django.db import transaction
@@ -129,15 +129,19 @@ def _print_requests(makerspace) -> int:
     ).count()
 
 
+def _local_day_bounds_for(makerspace):
+    """UTC [start, end) of the space's current local day (decision 627; DST days may be 23/25 hours)."""
+    from apps.makerspaces.local_time import local_day_bounds, to_local
+
+    return local_day_bounds(makerspace, to_local(makerspace, timezone.now()).date())
+
+
 def _guest_passes(makerspace) -> int:
-    """Passes issued today (UTC), revoked ones included so revoke-and-reissue cannot dodge the cap."""
+    """Passes issued today in the space's local day (decision 627), revoked ones included so revoke-and-reissue cannot dodge the cap."""
     from apps.makerspaces.models import GuestPass
 
-    now = datetime.now(UTC)
-    day_start = datetime(now.year, now.month, now.day, tzinfo=UTC)
-    return GuestPass.objects.filter(
-        makerspace=makerspace, created_at__gte=day_start, created_at__lt=day_start + timedelta(days=1),
-    ).count()
+    start, end = _local_day_bounds_for(makerspace)
+    return GuestPass.objects.filter(makerspace=makerspace, created_at__gte=start, created_at__lt=end).count()
 
 
 def _machine_service_open(makerspace) -> int:
@@ -156,12 +160,9 @@ def _machine_service_open(makerspace) -> int:
 def _machine_service_submit(makerspace) -> int:
     from apps.machines.models import MachineServiceRequest
 
-    now = datetime.now(UTC)
-    day_start = datetime(now.year, now.month, now.day, tzinfo=UTC)
+    start, end = _local_day_bounds_for(makerspace)  # decision 627: the space's local day
     return MachineServiceRequest.objects.filter(
-        makerspace=makerspace,
-        created_at__gte=day_start,
-        created_at__lt=day_start + timedelta(days=1),
+        makerspace=makerspace, created_at__gte=start, created_at__lt=end,
     ).count()
 
 
@@ -224,7 +225,9 @@ def free_storage(makerspace, size_bytes) -> None:
 def _emails(makerspace) -> int:
     from apps.integrations.models import DailyEmailCounter
 
-    today = datetime.now(UTC).date()
+    from apps.makerspaces.local_time import to_local
+
+    today = to_local(makerspace, timezone.now()).date()
     return (
         DailyEmailCounter.objects.filter(makerspace=makerspace, day=today)
         .values_list("count", flat=True)

@@ -1,6 +1,7 @@
 """Thin authenticated adapters over owner-locked page services."""
 
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
+from rest_framework.permissions import SAFE_METHODS
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from apps.admin_api.permissions import IsActiveStaff
@@ -28,6 +29,18 @@ class PageEditorBase(APIView):
     permission_classes = [IsActiveStaff]
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = "public_read"
+
+    def initial(self, request, *args, **kwargs):
+        """Authorize a write BEFORE its body is parsed or validated (GAP-MEMBER2, decision 1168).
+
+        ``IsActiveStaff`` admits any active account, and the owner authority check lives in the lock helper the
+        service takes, so without this a caller holding no authority over the owner was answered `400` for a bad
+        body (or `415` for a bad upload) instead of the refusal. The read-side check is the same authority without
+        row locks; the service still re-checks it under the owner lock.
+        """
+        super().initial(request, *args, **kwargs)
+        if request.method not in SAFE_METHODS:
+            services.read_state(kwargs.get("kind", "makerspace"), kwargs["pk"], request.user)
 
     def finalize_response(self, request, response, *args, **kwargs):
         response = super().finalize_response(request, response, *args, **kwargs)

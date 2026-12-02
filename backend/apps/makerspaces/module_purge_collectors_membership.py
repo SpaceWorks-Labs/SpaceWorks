@@ -37,15 +37,22 @@ def membership_private_keys(makerspace, add):
     for key in MemberCard.objects.filter(makerspace=makerspace).values_list("photo_object_key", flat=True):
         if key:
             add(key)
+    from apps.makerspaces.storage_keys_application_files import collect_application_file_keys
+    collect_application_file_keys(makerspace, add)  # decision 989: applicants' private documents
 
 
 def membership_private_key_sizes(makerspace):
     from apps.makerspaces.models import MemberCard
 
-    return {
+    from apps.makerspaces.models import MembershipApplicationFile
+
+    sizes = {
         key: size or 0
         for key, size in MemberCard.objects.filter(makerspace=makerspace).exclude(photo_object_key="").values_list("photo_object_key", "photo_size_bytes")
     }
+    sizes.update({key: size or 0 for key, size in MembershipApplicationFile.objects.filter(
+        makerspace=makerspace).values_list("object_key", "actual_bytes")})  # decision 989
+    return sizes
 
 
 def membership_delete(makerspace, cursor):

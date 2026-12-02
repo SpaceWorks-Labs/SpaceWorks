@@ -4,13 +4,14 @@ from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Q
 
-from apps.forms_schema.validation import validate_form_schema
-from apps.makerspaces.models_membership_rules import JoinMode, PaymentTiming, RejoinRule
+from apps.forms_schema.validation import validate_application_schema
+from apps.makerspaces.models_membership_rules import JoinMode, JoinOrder, PaymentTiming, RejoinRule
 from apps.payments.money_model import MoneyDecimalField
 
 
 class MakerspaceMembershipSettings(models.Model):
     JoinMode = JoinMode
+    JoinOrder = JoinOrder
     PaymentTiming = PaymentTiming
     RejoinRule = RejoinRule
 
@@ -20,13 +21,19 @@ class MakerspaceMembershipSettings(models.Model):
     # Until a manager opts in, the legacy columns remain authoritative aliases.
     configured = models.BooleanField(default=False)
     join_mode = models.CharField(max_length=16, choices=JoinMode.choices, default=JoinMode.APPROVAL)
+    # Decision 975: WHEN the form is asked, independent of `join_mode` (who may join / who decides).
+    join_order = models.CharField(max_length=16, choices=JoinOrder.choices, default=JoinOrder.FORM_FIRST)
+    form_due_days = models.PositiveSmallIntegerField(default=7)
+    # Typed-predicate allow-list (`membership_auto_approval`); empty list + auto_approve = approve on submit.
+    auto_approve = models.BooleanField(default=False)
+    auto_approval_conditions = models.JSONField(default=list, blank=True)
     vouches_required = models.PositiveSmallIntegerField(default=1)
     voucher_min_tenure_days = models.PositiveIntegerField(default=30)
     voucher_pending_limit = models.PositiveSmallIntegerField(default=3)
     vouch_expiry_days = models.PositiveIntegerField(default=30)
     vouch_replaces_approval = models.BooleanField(default=False)
     payment_timing = models.CharField(max_length=24, choices=PaymentTiming.choices, default=PaymentTiming.AFTER)
-    application_schema = models.JSONField(null=True, blank=True, default=None, validators=[validate_form_schema])
+    application_schema = models.JSONField(null=True, blank=True, default=None, validators=[validate_application_schema])
     default_plan = models.ForeignKey(
         "makerspaces.MembershipPlan", null=True, blank=True, on_delete=models.SET_NULL,
         related_name="default_for_admissions",
@@ -50,6 +57,7 @@ class MakerspaceMembershipSettings(models.Model):
     class Meta:
         constraints = [
             models.CheckConstraint(condition=Q(joining_fee__gte=0), name="admission_fee_nonnegative"),
+            models.CheckConstraint(condition=Q(form_due_days__gte=1, form_due_days__lte=90), name="admission_form_due_range"),
             models.CheckConstraint(condition=Q(vouches_required__gte=1, vouches_required__lte=5), name="admission_vouch_count_range"),
             models.CheckConstraint(condition=Q(voucher_pending_limit__gte=1), name="admission_voucher_limit_positive"),
             models.CheckConstraint(condition=Q(vouch_expiry_days__gte=1, request_expiry_days__gte=1), name="admission_expiry_positive"),

@@ -87,7 +87,7 @@ def test_two_control_posts_at_last_slot_have_one_exact_form_refusal(key, client,
             second[name] = "B"
     # Each thread uses a separate HTTP client with the already verified control
     # session. Permissions, source gates, forms, inlines and saves all run normally.
-    from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+    from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
     from threading import Barrier
     from django.db import close_old_connections
     barrier = Barrier(2)

@@ -25,7 +25,10 @@ def raise_term_start(actor, term):
 
     membership = term.membership
     space = membership.makerspace
-    if term.price is None or term.price <= 0 or not charge_tracking_enabled(space, "membership"):
+    from apps.makerspaces.membership_plan_payment_mode import is_free, rail_allowed
+    from apps.makerspaces.membership_freeze import is_frozen
+    if (term.price is None or term.price <= 0 or is_free(term.plan)
+            or not charge_tracking_enabled(space, "membership") or is_frozen(membership)):
         return None
     lookup = dict(makerspace=space, subject_type=Payment.SubjectType.MEMBERSHIP_TERM_START, subject_id=term.pk)
     try:
@@ -53,7 +56,7 @@ def raise_term_start(actor, term):
     audit.record(actor, "membership.term_charge_raised", makerspace=space, target=term,
                  meta={"membership_id": membership.pk, "term_id": term.pk, "payment_id": payment.pk})
     try:
-        if online_payments_enabled(space, "membership"):
+        if rail_allowed(term.plan) and online_payments_enabled(space, "membership"):
             from apps.makerspaces.membership_payments import _schedule_checkout
             _schedule_checkout(payment)
     except Exception:  # noqa: BLE001 - the recorded debt stands; only the rail failed

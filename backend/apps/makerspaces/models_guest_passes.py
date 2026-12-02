@@ -151,6 +151,7 @@ class GuestPass(models.Model):
     )
     #: Idempotent retries: the same operation id in the same space returns the same pass.
     operation_id = models.CharField(max_length=64, null=True, blank=True)
+    issuing_intent = models.JSONField(default=dict, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

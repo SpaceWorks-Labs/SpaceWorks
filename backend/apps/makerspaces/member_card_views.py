@@ -108,15 +108,21 @@ class MemberCardPhotoView(OwnMemberCardMixin):
     def delete(self, request, makerspace_id):
         card = self.card(request, makerspace_id)
         if card.photo_object_key:
+            from django.db import transaction
+            from django.utils import timezone
+            removed_key = card.photo_object_key
             member_card_storage.delete_photo(card)
-            card.photo_object_key = ""
-            card.photo_content_type = ""
-            card.photo_size_bytes = None
-            card.photo_consent_at = None
-            card.photo_consent_version = ""
-            card.save(update_fields=["photo_object_key", "photo_content_type", "photo_size_bytes",
-                                     "photo_consent_at", "photo_consent_version", "updated_at"])
-            audit.record(request.user, "member_card.photo_removed", makerspace=card.makerspace, target=card, meta={"card_id": card.pk})
+            with transaction.atomic():
+                # fix839: clear the columns only while they still name the photo just removed; a concurrent
+                # upload that replaced it must not be wiped (its object would be orphaned).
+                from apps.makerspaces.member_card_photo_review import reset_for_removal
+                reset = {name: getattr(card, name) for name in reset_for_removal(card)}
+                cleared = MemberCard.objects.filter(pk=card.pk, photo_object_key=removed_key).update(
+                    photo_object_key="", photo_content_type="", photo_size_bytes=None,
+                    photo_consent_at=None, photo_consent_version="", updated_at=timezone.now(), **reset)
+                if cleared:
+                    audit.record(request.user, "member_card.photo_removed", makerspace=card.makerspace, target=card, meta={"card_id": card.pk})
+            card.refresh_from_db()
         return Response(MemberCardSerializer(card).data)
 
 

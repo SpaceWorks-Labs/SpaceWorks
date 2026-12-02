@@ -10,8 +10,10 @@ from django.utils import timezone
 
 from apps.makerspaces.community_policy import funnel_on
 from apps.makerspaces.join_funnel import funnel_counts
+from apps.makerspaces.local_time import local_day_bounds, to_local
 from apps.operations.report_types import ReportResult
 from apps.operations.reports_common import limited, report_spaces
+from apps.operations.reports_j_common import calendar_range
 
 FIELDS = ("period", "attendees", "guests", "joined", "guest_rate_percent", "join_rate_percent")
 
@@ -20,13 +22,15 @@ def _percent(part, whole):
     return round(100.0 * part / whole, 1) if whole else 0.0
 
 
-def _buckets(date_range, grain):
+def _buckets(date_range, grain, space):
+    """Month buckets break at the SPACE's local midnight of the 1st (decision 627), never at a UTC wall time."""
     start, end = date_range if date_range else (None, None)
     if grain != "month" or start is None or end is None:
         return [(start, end)]
     buckets, cursor = [], start
     while cursor < end:
-        nxt = (cursor.replace(day=1) + timedelta(days=32)).replace(day=1)
+        first = to_local(space, cursor).date().replace(day=1)
+        nxt = local_day_bounds(space, (first + timedelta(days=32)).replace(day=1))[0]
         buckets.append((cursor, min(nxt, end)))
         cursor = nxt
     return buckets[:60]
@@ -38,9 +42,9 @@ def build_join_funnel(makerspace_id, *, limit=None, date_range=None, grain="day"
     for space in report_spaces(makerspace_id, "membership"):
         if not funnel_on(space):
             continue
-        for start, end in _buckets(date_range, grain):
+        for start, end in _buckets(calendar_range(date_range, space), grain, space):  # calendar dates bind to the space zone
             counts = funnel_counts(space, start, end)
-            row = {"period": start.date() if isinstance(start, datetime) else None, **counts,
+            row = {"period": to_local(space, start).date() if isinstance(start, datetime) else None, **counts,
                    "guest_rate_percent": _percent(counts["guests"], counts["attendees"]),
                    "join_rate_percent": _percent(counts["joined"], counts["attendees"])}
             if aggregate:

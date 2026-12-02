@@ -11,12 +11,13 @@ COUNTER_APPS = {"events": "events", "bookings": "bookings"}
 
 def usage_snapshot(makerspace):
     from apps.integrations.models import DailyNotificationCounter
+    from apps.makerspaces.local_time import to_local
 
     notifications = dict(DailyNotificationCounter.objects.filter(
-        makerspace=makerspace, day=timezone.now().date(),
+        makerspace=makerspace, day=to_local(makerspace, timezone.now()).date(),
     ).values_list("channel", "count"))
     from apps.makerspaces.limit_registry import area_of
-    from apps.managed_hosting.limit_catalogue import NEW_KEYS, effective_limit, label_of, registry_keys, unit_of, used_of
+    from apps.managed_hosting.limit_catalogue import AMOUNT_KEYS, amount_usage, NEW_KEYS, effective_limit, label_of, registry_keys, unit_of, used_of
 
     resources = []
     # Owner rule 261: every registry key, grouped by console area (not only the old numeric keys).
@@ -36,6 +37,8 @@ def usage_snapshot(makerspace):
             "key": key, "label": label_of(key), "area": area_of(key),
             "used": used, "limit": limit, "unit": unit_of(key),
         })
+        if key in AMOUNT_KEYS and limit is not None:
+            resources[-1].update(amount_usage(makerspace, key, limit))
     return {
         "makerspace_id": makerspace.pk,
         "managed": not limits.is_self_host(),

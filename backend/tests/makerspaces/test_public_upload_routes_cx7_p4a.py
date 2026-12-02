@@ -80,7 +80,7 @@ def world(key, surface, settings, monkeypatch):
     settings.MANAGED_PLANS_ENABLED = False
     space = make_space("p4a-upload-route")
     space.enabled_modules = sorted(set(space.enabled_modules) | {"shop", "member_accounts", "public_inventory", "machines", "events"})
-    space.enabled_features = sorted(set(space.enabled_features) | {"finance.sponsors"})
+    space.enabled_features = sorted(set(space.enabled_features) | {"finance.donations", "finance.sponsors"})
     space.resource_limit_overrides = {key: 10}
     space.save(update_fields=["enabled_modules", "enabled_features", "resource_limit_overrides"])
     pair = callers(space, surface, settings, monkeypatch)
@@ -160,7 +160,7 @@ def test_public_upload_writers_race_for_last_byte(kind, surface, key, status, co
     ("inventory", "public_inventory", "enabled_modules", "module_disabled"),
     ("inventory", "loans.enabled", "enabled_features", "module_disabled"),
     ("machine", "machines", "enabled_modules", "module_disabled"),
-    ("shop", "shop", "enabled_modules", "shop_closed"),
+    ("shop", "shop", "enabled_modules", "module_disabled"),
     ("event", "events", "enabled_modules", "module_disabled"),
     ("series", "events", "enabled_modules", "module_disabled"),
     ("sponsor", "finance.sponsors", "enabled_features", "feature_disabled")])

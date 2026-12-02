@@ -195,6 +195,8 @@ def _apply(locked, modules, actor, add_features=()):
     canonical_modules, canonical_features = validate_capabilities(
         sorted(modules), kept_features, dormant_defaults=kept_features
     )
+    from apps.makerspaces.switch_off_guards import validate_switch_off_allowed
+    validate_switch_off_allowed(locked.pk, canonical_features)  # never silently lift a tag-out or a pause
     locked.enabled_modules = canonical_modules
     locked.enabled_features = canonical_features
     locked.save(update_fields=["enabled_modules", "enabled_features"])

@@ -64,8 +64,18 @@ def _delete_private_keys(keys):
         logger.exception("module_purge_storage_client_failed", extra={"keys": len(keys)})
         return set()
     deleted = set()
+    from .models_storage_reservations import StorageQuotaReservation
+    from .storage_reservation_cleanup import cleanup
     for key in keys:
         try:
+            if key.startswith(("adapter-artifacts/", "staging/adapter-artifacts/")):
+                # The durable artifact receipt settles only after BOTH keys are
+                # confirmed absent. A failed purge remains retryable by cleanup.
+                if key.startswith("adapter-artifacts/"):
+                    receipt = StorageQuotaReservation.objects.filter(object_key=key).first()
+                    if receipt is not None and cleanup(receipt.pk):
+                        deleted.update((key, receipt.staging_key))
+                continue
             delete_all_versions(
                 client, bucket=settings.AWS_STORAGE_BUCKET_NAME, key=key
             )
@@ -107,6 +117,7 @@ def _free_private_storage(makerspace, sizes, deleted_keys):
     freed = sum(
         size for key, size in sizes.items() if size and key in deleted_keys
         and key not in journaled
+        and not key.startswith("adapter-artifacts/")  # The retained receipt owns release.
         # Artwork upload reservations cover the staging object too. A failed
         # staging deletion cannot grant the tenant that reserved budget back.
         and (not key.startswith("events/certificate-artwork/")

@@ -16,6 +16,12 @@ logger = logging.getLogger(__name__)
 REPAIR_WINDOW = timedelta(hours=24)
 
 
+def _notice_shows(asset):
+    """A space notice (decision 980) keeps its picture alive exactly like a saved revision does."""
+    from apps.notifications.models_notices import SpaceNotice
+    return SpaceNotice.objects.filter(image_asset=asset).exists()
+
+
 def collect_unattached(kind, owner_id):
     from django.apps import apps
     from apps.tenant_migration.gate_runtime import assert_write_allowed
@@ -33,6 +39,8 @@ def collect_unattached(kind, owner_id):
         removed = 0
         for asset in page.assets.filter(created_at__lte=timezone.now() - timedelta(hours=24)).order_by("id")[:50]:
             if typed.asset_reference.objects.filter(asset=asset).exists() or not owns(asset, kind, owner_id):
+                continue
+            if kind == "makerspace" and _notice_shows(asset):
                 continue
             Cleanup.objects.update_or_create(object_key=asset.object_key, defaults={"owner_kind": kind,
                 "owner_id": owner_id, "page_id": page.pk, "size_bytes": asset.size_bytes,

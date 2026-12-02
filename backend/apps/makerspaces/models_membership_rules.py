@@ -6,6 +6,8 @@ drift into two spellings of the same rule.
 from django.utils.translation import gettext_noop
 from django.db import models
 
+from apps.makerspaces.join_contract import JoinOrder  # noqa: F401 -- re-exported with the other vocabularies
+
 
 class PlanType(models.TextChoices):
     #: A term lasts the plan interval (monthly / yearly / custom days) -- the shipped behaviour.
@@ -50,6 +52,20 @@ class LateRenewal(models.TextChoices):
     """Where a renewal opened after the old term ended (inside its grace) starts."""
     BACKDATE = "backdate", gettext_noop("Backdate to the old end")
     PAYMENT_DAY = "payment_day", gettext_noop("Start on the renewal day")
+
+
+class PaymentMode(models.TextChoices):
+    """How a plan is paid (FEAT-RENEWAL, decision 960).
+
+    * free -- nothing is ever charged for the plan: no joining fee, no first term, no renewal;
+    * online_or_hand -- the shipped behaviour: a charge is recorded and the online rail is attached
+      when it is installed and configured, otherwise the member pays in hand;
+    * hand_only -- a charge is recorded but the online rail is NEVER offered: the member reads the
+      plan's instructions, claims "I've paid" and staff confirm through the ManualSettlement path.
+    """
+    FREE = "free", gettext_noop("Free")
+    ONLINE_OR_HAND = "online_or_hand", gettext_noop("Paid online or in hand")
+    HAND_ONLY = "hand_only", gettext_noop("Paid in hand only")
 
 
 class TermKind(models.TextChoices):

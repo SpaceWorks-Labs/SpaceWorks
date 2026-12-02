@@ -31,6 +31,18 @@ def event_cards(kind, owner, *, page=1):
             for row in rows[offset:offset + 24]], count
 
 
+def month_event_count(space):
+    """Listed events starting this calendar month (an aggregate; no titles)."""
+    from apps.separability.registry import runtime_active
+    from .editions import public_surface_available
+    if not runtime_active("events") or not public_surface_available("events"):
+        return 0
+    from apps.events.website_visibility import listed_events
+    from .public_page_live_counts import month_bounds
+    start, end = month_bounds(space=space)
+    return listed_events(space).filter(starts_at__gte=start, starts_at__lt=end).count()
+
+
 def public_catalogue_open(owner):
     """The public inventory list's own gate, as a predicate (edition, module, feature)."""
     from django.http import Http404
@@ -101,6 +113,9 @@ def derived_payload(kind, owner, key, payload, *, request=None):
                 user__access_status="active", user__is_tenant_dump_stub=False).count()
         # An empty metrics block would render a bare heading; omit the section instead.
         return {"title": title, "metrics": metrics} if metrics else None
+    if key == "live_counts":
+        from .public_page_live_counts import live_counts
+        return live_counts(owner, payload)
     if key == "crew":
         # Release 2 (#128 C-36): only on an event's page, only while `events.crew` is on.
         from .public_page_crew import crew_section

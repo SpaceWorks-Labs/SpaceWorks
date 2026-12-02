@@ -91,7 +91,8 @@ class MakerspaceWaiver(models.Model):
         ordering = ["-created_at", "-id"]
 
 
-OPEN_REQUEST_STATES = ["requested", "invited", "awaiting_vouches", "awaiting_payment", "changes_requested"]
+OPEN_REQUEST_STATES = ["requested", "invited", "awaiting_vouches", "awaiting_payment", "changes_requested",
+                       "accepted_awaiting_form", "held"]
 
 
 class MembershipRequest(ScopedPiiModelMixin, models.Model):
@@ -105,6 +106,9 @@ class MembershipRequest(ScopedPiiModelMixin, models.Model):
         AWAITING_VOUCHES = "awaiting_vouches", gettext_noop("Awaiting vouches")
         AWAITING_PAYMENT = "awaiting_payment", gettext_noop("Awaiting payment")
         CHANGES_REQUESTED = "changes_requested", gettext_noop("Changes requested")
+        # Decision 975: request-first accepted the person, the form is still owed; and a staff hold.
+        ACCEPTED_AWAITING_FORM = "accepted_awaiting_form", gettext_noop("Accepted, form due")
+        HELD = "held", gettext_noop("On hold")
         EXPIRED = "expired", "Expired"
         CANCELED = "canceled", "Canceled"
         ACTIVE = "active", "Active"
@@ -125,6 +129,15 @@ class MembershipRequest(ScopedPiiModelMixin, models.Model):
     changes_note = models.TextField(blank=True, default="")
     changes_requested_at = models.DateTimeField(null=True, blank=True)
     changes_rounds = models.PositiveSmallIntegerField(default=0)
+    # Decision 975: request-first (accepted, form still owed) and the staff Hold state.
+    form_due_at = models.DateTimeField(null=True, blank=True)
+    form_completed_at = models.DateTimeField(null=True, blank=True)
+    form_reminded_at = models.DateTimeField(null=True, blank=True)
+    hold_note = models.TextField(blank=True, default="")
+    hold_until = models.DateTimeField(null=True, blank=True)
+    held_at = models.DateTimeField(null=True, blank=True)
+    held_from_state = models.CharField(max_length=24, blank=True, default="")
+    via_invite = models.BooleanField(default=False)  # opened through an invite link / invitation (auto-approval predicate)
     admission_managed = models.BooleanField(default=False)
     application_schema = models.JSONField(null=True, blank=True, default=None)
     application_answers = models.TextField(null=True, blank=True, default=None)

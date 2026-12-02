@@ -96,6 +96,9 @@ def native_config():
             {"key": row.provider_key, "display_name": row.display_name,
              "client_id": row.client_id, "issuer": row.issuer}
             for row in enabled_providers() if provider_login_enabled(row.provider_key)
+            # Hosted kinds (Supabase/Firebase) have no native sign-in route yet; never advertise one.
+            # Clerk is a web redirect sign-in only (its secret never leaves the server).
+            and not row.is_hosted and row.kind != "clerk"
         ]
     return {
         "app_display_name": display_name or "SpaceWorks",

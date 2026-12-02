@@ -7,6 +7,7 @@ RESERVED_SEGMENTS = frozenset({
     'admin',
     'api',
     'assets',
+    'auth',
     'bookings',
     'boot.js',
     'checkout',

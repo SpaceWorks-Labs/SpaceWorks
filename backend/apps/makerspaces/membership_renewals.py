@@ -27,8 +27,16 @@ def renewal_terms(makerspace_id=None):
     )
 
 
+def renewal_prepaid(term):
+    """The next term is already paid (or covered by credit): decision 1128 honours it even if the plan was deactivated."""
+    from apps.payments.models import Payment
+    paid = term.renewal_payment
+    return bool(term.renewal_covered_at) or bool(paid and paid.status in (
+        Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE, Payment.Status.WAIVED))
+
+
 def automatic(term):
-    return (term.plan.auto_renew and term.plan.is_active and
+    return (term.plan.auto_renew and (term.plan.is_active or renewal_prepaid(term)) and
             term.membership.renewal_cancelled_at is None and
             term.membership.status == "active" and
             feature_enabled(term.membership.makerspace, "membership.auto_renew"))
@@ -39,7 +47,7 @@ def grace_end(term):
         return term.grace_until
     if not automatic(term):
         return term.ends_at
-    return to_local(term.membership.makerspace, term.ends_at) + timedelta(days=term.plan.renewal_grace_days)
+    return to_local(term.membership.makerspace, term.ends_at) + timedelta(days=term.plan.effective_grace_days)
 
 
 def current_terms(membership, *, now=None):
@@ -71,15 +79,28 @@ def _open_next(term, now=None):
     # Staff may already have opened the successor. Never duplicate it or change plan.
     if rows.filter(membership=term.membership, status="active", starts_at__gte=term.ends_at).exists():
         return False
+    from apps.makerspaces import membership_renewal_conditions as conditions
+    now = now or timezone.now()
+    if not conditions.renewal_group_eligible(term.membership, term.plan):
+        return False
+    reason = conditions.hold_reason(term)
+    if reason is not None:
+        conditions.mark_held(term, reason, now)
+        return False
+    plan = conditions.target_plan(term, now)
     paid = term.renewal_payment
-    starts_at = late_renewal_start(term.plan, term, now or timezone.now())
-    next_term = create_term(None, term.membership, term.plan, starts_at=starts_at, renewed_from=term,
+    starts_at = late_renewal_start(term.plan, term, now)
+    next_term = create_term(None, term.membership, plan, starts_at=starts_at, renewed_from=term,
                             price=paid.amount if paid is not None and paid.status != "waived"
                             else (0 if paid is None and term.renewal_covered_at else None))
     from apps.makerspaces.membership_renewal_notifications import notify_term
     notify_term(next_term, "renewed")
     audit.record(None, "membership.renewed", makerspace=term.membership.makerspace,
                  target=term, meta={"membership_id": term.membership_id, "term_id": next_term.pk})
+    if plan.pk != term.plan_id:
+        audit.record(None, "membership.renewed_into_plan", makerspace=term.membership.makerspace, target=term,
+                     meta={"membership_id": term.membership_id, "term_id": next_term.pk,
+                           "from_plan_id": term.plan_id, "to_plan_id": plan.pk})
     return True
 
 
@@ -102,6 +123,12 @@ def _process(term_id, now, counts):
         auto = automatic(term)
         if membership.status != "active" or term.status == "cancelled":
             return
+        from apps.makerspaces.membership_freeze import is_frozen
+        if is_frozen(membership):
+            # Decision 980: a paused membership neither renews, expires nor raises a charge; the term's end
+            # moves on resume, so there is nothing to decide until then.
+            counts["skipped"] += 1
+            return
         local_today = to_local(membership.makerspace, now).date()
         days_left = (to_local(membership.makerspace, term.ends_at).date() - local_today).days
         window = term.plan.renewal_open_days if auto else 7
@@ -110,17 +137,25 @@ def _process(term_id, now, counts):
             term.save(update_fields=["grace_until"])
             audit.record(None, "membership.grace_promised", makerspace=membership.makerspace,
                          target=term)
-        if (membership.renewal_cancelled_at is None and term.plan.is_active and term.plan.renews
-                and days_left <= window):
+        if (membership.renewal_cancelled_at is None and (term.plan.is_active or renewal_prepaid(term))
+                and term.plan.renews and days_left <= window):
             paid = bool(term.renewal_covered_at) or (term.renewal_payment and term.renewal_payment.status in (
                 Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE, Payment.Status.WAIVED,
             ))
-            if auto and (paid or term.plan.renewal_price <= 0 or not charge_tracking_enabled(membership.makerspace, "membership")):
+            from apps.makerspaces.membership_plan_payment_mode import is_free
+            from apps.makerspaces.membership_renewal_conditions import target_plan
+            target = target_plan(term, now)
+            # Decision 1139: a PREPAID renewal opens whatever the plan's auto_renew flag and the
+            # `membership.auto_renew` switch say; those govern only whether new charges are raised.
+            if paid or (auto and (target.renewal_price <= 0 or is_free(target)
+                                  or not charge_tracking_enabled(membership.makerspace, "membership"))):
                 if _open_next(term, now):
                     counts["opened"] += 1
-            elif (term.status == "active" and now < grace_end(term) and
+            # Decision 1148 (extended): auto-renew off (plan flag or switch) raises NO new renewal charge;
+            # the member or staff renews through the manual flows.
+            elif (auto and term.status == "active" and now < grace_end(term) and
                   term.renewal_payment_id is None and term.renewal_covered_at is None and
-                  (not auto or term.renewal_attempts <= term.plan.renewal_retries) and
+                  term.renewal_attempts <= term.plan.renewal_retries and
                   (term.renewal_retry_at is None or term.renewal_retry_at <= now)):
                 result = raise_renewal(term)
                 counts[result] += 1
@@ -168,9 +203,9 @@ def run_membership_renewals(*, now=None, limit=200, makerspace_id=None):
     rows = rbac.scope_for_scheduled_work(
         MembershipTerm.objects.filter(membership__status="active").filter(
             Q(status="active") | Q(status="expired", next_term__isnull=True,
-                                   plan__auto_renew=True, membership__renewal_cancelled_at__isnull=True,
+                                   membership__renewal_cancelled_at__isnull=True,
                                    renewal_payment__status__in=("paid_online", "paid_offline", "waived")) |
-            Q(status="expired", next_term__isnull=True, plan__auto_renew=True,
+            Q(status="expired", next_term__isnull=True,
               membership__renewal_cancelled_at__isnull=True, renewal_covered_at__isnull=False),
         ), makerspace_id=makerspace_id, field="membership__makerspace_id",
     ).filter(Q(ends_at__lte=now + timedelta(days=8)) |
@@ -184,6 +219,15 @@ def run_membership_renewals(*, now=None, limit=200, makerspace_id=None):
         | Q(status="active", grace_until__lte=now)
         | Q(status="active", grace_until__isnull=True, ends_at__lte=now),
     ).select_related("membership__makerspace").order_by("ends_at", "pk")
+    # A paused membership is decided on resume (its term end moves), so its terms leave the bounded queue instead of
+    # being re-skipped every hour: 200 overdue frozen rows would otherwise starve everyone else (REVIEW-984).
+    from apps.makerspaces.membership_freeze import FEATURE as FREEZE_FEATURE
+    from apps.makerspaces.models_membership_freeze import MembershipFreeze
+    from apps.makerspaces.scheduled_scope import live_space_ids
+    paused = MembershipFreeze.objects.filter(membership_id=OuterRef("membership_id"), status="active")
+    live_freeze_spaces = live_space_ids(FREEZE_FEATURE)
+    if live_freeze_spaces:
+        rows = rows.exclude(Exists(paused), membership__makerspace_id__in=live_freeze_spaces)
     # Completed predecessors wait for expiry; prepaid successors wait for their window.
     for term in bounded.page(rows[:bounded.limit(limit)], "membership-renewals"):
         space = term.membership.makerspace

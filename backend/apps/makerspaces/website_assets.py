@@ -11,6 +11,7 @@ import warnings
 from uuid import uuid4
 
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 from PIL import Image, ImageOps, UnidentifiedImageError
 from rest_framework.exceptions import ValidationError
@@ -94,7 +95,7 @@ def _put(key, data, content_type):
     try:
         storage._client().put_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME,
                                      Key=key, Body=data, ContentType=content_type)
-    except (BotoCoreError, ClientError, OSError) as exc:
+    except (BotoCoreError, ClientError, OSError, ResponseParserError) as exc:
         raise storage.StorageUnavailable from exc
 
 

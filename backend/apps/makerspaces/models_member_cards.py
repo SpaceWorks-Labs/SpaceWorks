@@ -46,6 +46,17 @@ class MemberCard(ScopedPiiModelMixin, models.Model):
     photo_size_bytes = models.PositiveBigIntegerField(null=True, blank=True)
     photo_consent_at = models.DateTimeField(null=True, blank=True)
     photo_consent_version = models.CharField(max_length=32, blank=True, default="")
+    # JOIN-D (decisions 12-13). With the space switch `cards.photo_approval` on, a photo the holder (or the join
+    # form) supplied waits as `pending`: it is never printed until staff approve it. `rejected` removes the bytes
+    # and keeps the staff note for the holder. `none` = nothing to review (no photo, or staff supplied it).
+    photo_review_state = models.CharField(
+        max_length=10, default="none",
+        choices=(("none", "No review"), ("pending", "Pending"), ("approved", "Approved"), ("rejected", "Rejected")))
+    photo_review_note = models.TextField(blank=True, default="")
+    photo_reviewed_at = models.DateTimeField(null=True, blank=True)
+    # A photo change after the card was printed: the QR is NOT rotated, the desk just reprints the face.
+    photo_reprint_needed = models.BooleanField(default=False)
+    photo_reprint_marked_at = models.DateTimeField(null=True, blank=True)
     template_version_at_issue = models.PositiveIntegerField(default=1)
     print_count = models.PositiveIntegerField(default=0)
     last_printed_at = models.DateTimeField(null=True, blank=True)
@@ -98,6 +109,7 @@ class MemberCard(ScopedPiiModelMixin, models.Model):
         ]
         indexes = [
             models.Index(fields=["makerspace", "revoked_at"], name="membercard_ms_revoked_idx"),
+            models.Index(fields=["makerspace", "photo_review_state"], name="membercard_photo_review_idx"),
         ]
         ordering = ["makerspace_id", "card_number"]
 

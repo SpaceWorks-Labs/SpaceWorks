@@ -10,6 +10,8 @@ from apps.tenant_migration.gate_runtime import fanout_tenant_write
 @shared_task(name="apps.makerspaces.tasks.cleanup_public_page_assets_task")
 def cleanup_public_page_assets_task():
     from .public_page_asset_cleanup import sweep
+    from .storage_reservation_cleanup import sweep as sweep_uploads
+    sweep_uploads()
     return sweep()
 
 

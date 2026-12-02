@@ -30,16 +30,21 @@ def raise_renewal(term):
             locked = MembershipTerm.objects.select_for_update(of=("self",)).select_related("plan").get(pk=term.pk)
             locked.membership = membership
             membership.user = lock_obligation_owner(membership.user)
-            if (membership.status != "active" or locked.status != "active"
+            from apps.makerspaces.membership_plan_payment_mode import is_free
+            from apps.makerspaces.membership_renewal_conditions import renewal_group_eligible, target_plan
+            # The charge is for the NEXT term, so it prices and rails under the plan that term opens under.
+            plan = target_plan(locked, timezone.now())
+            from apps.makerspaces.membership_freeze import is_frozen
+            if (is_frozen(membership) or membership.status != "active" or locked.status != "active"
                     or membership.renewal_cancelled_at or not locked.plan.is_active or not locked.plan.renews
-                    or locked.plan.renewal_price <= 0 or not charge_tracking_enabled(space, "membership")):
+                    or plan.renewal_price <= 0 or is_free(plan) or not charge_tracking_enabled(space, "membership")
+                    or not renewal_group_eligible(membership, locked.plan)):
                 return "skipped"
             if locked.renewal_covered_at:
                 return "skipped"
             if locked.renewal_payment_id:
                 term.renewal_payment = locked.renewal_payment
                 return "skipped"
-            plan = locked.plan
             lookup = dict(makerspace=space, subject_type=Payment.SubjectType.MEMBERSHIP_TERM,
                           subject_id=locked.pk)
             # A savepoint contains a uniqueness race; the outer transaction stays usable.
@@ -126,7 +131,9 @@ def attempt_checkout(term_id, now):
             (auto and (term.renewal_retry_at is None or term.renewal_attempts > term.plan.renewal_retries or
                        (term.renewal_retry_at and term.renewal_retry_at > now)))):
             return
-        if not online_payments_enabled(space, "membership"):
+        from apps.makerspaces.membership_plan_payment_mode import rail_allowed
+        from apps.makerspaces.membership_renewal_conditions import target_plan
+        if not rail_allowed(target_plan(term, now)) or not online_payments_enabled(space, "membership"):
             # Cash-only debt is complete work, rather than a failing checkout job.
             term.renewal_retry_at = None
             term.save(update_fields=["renewal_retry_at"])

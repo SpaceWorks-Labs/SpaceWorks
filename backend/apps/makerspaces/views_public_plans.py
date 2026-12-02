@@ -28,12 +28,15 @@ def _space(slug, feature):
 def _context(space, plans):
     from apps.makerspaces.membership_admission_settings import settings_for
     base = settings_for(space)
-    fees, modes = {}, {}
+    from apps.makerspaces.membership_join_order import effective_order
+    fees, modes, orders = {}, {}, {}
     for plan in plans:
         amount, _currency = fee_amount(base, plan)
         fees[plan.pk] = amount if amount and amount > 0 else None
-        modes[plan.pk] = plan_policy(space, plan, base).join_mode
-    return {"fees": fees, "modes": modes}
+        effective = plan_policy(space, plan, base)
+        modes[plan.pk] = effective.join_mode
+        orders[plan.pk] = str(effective_order(space, effective))  # decision 975: the order that applies to this plan
+    return {"fees": fees, "modes": modes, "orders": orders}
 
 
 def _render(space, plans):
@@ -41,6 +44,7 @@ def _render(space, plans):
     rows = PublicPlanSerializer(plans, many=True, context=context).data
     for row in rows:
         row["join_mode"] = context["modes"][row["id"]]
+        row["join_order"] = context["orders"][row["id"]]
     return rows
 
 

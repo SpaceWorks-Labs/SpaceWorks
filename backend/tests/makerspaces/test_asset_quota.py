@@ -19,7 +19,7 @@ def _setup(slug, cap):
     space = make_space(slug)
     space.resource_limit_overrides = {"assets": cap}
     space.save(update_fields=["resource_limit_overrides"])
-    return space, make_member(f"{slug}-manager", space), make_product(space, name=f"{slug} drill")
+    return space, make_member(f"{slug}-manager", space), make_product(space, name=f"{slug} drill", tracking_mode="individual", total_quantity=0, available_quantity=0)
 
 
 @override_settings(PLATFORM_DOMAIN_SUFFIX=".space-works.tech")
@@ -41,7 +41,7 @@ def test_self_host_ignores_the_asset_cap():
     # superadmin SET on a space applies to own and hosted spaces alike.
     space = make_space("asset-quota-self")
     manager = make_member("asset-quota-self-manager", space)
-    product = make_product(space, name="asset-quota-self drill")
+    product = make_product(space, name="asset-quota-self drill", tracking_mode="individual", total_quantity=0, available_quantity=0)
 
     generate_assets_with_qr(manager, product, {"count": 3})
 

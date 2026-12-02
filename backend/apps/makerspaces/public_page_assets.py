@@ -96,6 +96,10 @@ def delete(kind, owner_id, asset_id, *, actor, version):
     asset = get_object_or_404(typed.asset.objects.select_for_update(), pk=asset_id, page=page)
     if typed.asset_reference.objects.filter(asset=asset).exists():
         raise PageConflict("asset_referenced", gettext("A saved revision retains this image."))
+    if kind == "makerspace":
+        from apps.notifications.models_notices import SpaceNotice
+        if SpaceNotice.objects.filter(image_asset=asset).exists():
+            raise PageConflict("asset_referenced", gettext("A space notice shows this image."))
     Cleanup.objects.update_or_create(object_key=asset.object_key, defaults={"owner_kind": kind,
         "owner_id": owner_id, "page_id": page.pk, "size_bytes": asset.size_bytes, "due_at": timezone.now(), "completed_at": None})
     asset.delete()
@@ -121,6 +125,12 @@ def public_asset_ids(revision):
     doc = revision.document
     ids = {doc["cover_asset_id"]} if doc["cover_mode"] == "asset" else set()
     for section in doc["sections"]:
-        if section["enabled"] and section["type"] == "gallery":
+        if not section["enabled"]:
+            continue
+        if section["type"] in ("gallery", "card_showcase"):
             ids.update(row["asset_id"] for row in section["payload"]["items"])
+        elif section["type"] == "image_text" and section["payload"]["asset_id"] is not None:
+            ids.add(section["payload"]["asset_id"])
+        elif section["type"] == "downloads":
+            ids.update(row["asset_id"] for row in section["payload"]["entries"] if row["kind"] == "asset" and row["public"])
     return ids

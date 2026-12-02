@@ -16,6 +16,7 @@ from .local_time import to_local
 from .models_profiles import PublicHandle, PublicHandleRedirect
 from .public_profile_access import _request_tenant_ids
 from .public_profile_projection import public_project
+from .showcase_projects import visible_projects
 
 
 def resolve_card_handle(handle, request=None):
@@ -69,7 +70,7 @@ def public_card(claim):
     card.update({
         "handle": claim.handle,
         "bio": profile.bio if profile and profile.show_about else "",
-        "projects": [public_project(row) for row in profile.projects.filter(public_visible=True)]
+        "projects": [public_project(row) for row in visible_projects(profile, owner=False)]
         if profile and profile.show_projects else [],
         "memberships": public_memberships(user),
     })

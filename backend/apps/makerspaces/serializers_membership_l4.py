@@ -71,8 +71,8 @@ class PublicPlanSerializer(serializers.ModelSerializer):
     class Meta:
         model = MembershipPlan
         fields = ("id", "slug", "name", "description", "plan_type", "interval", "custom_days", "fixed_end_date",
-                  "amount", "renewal_price", "currency", "joining_fee", "join_mode", "sort_order", "application_schema",
-                  "join_fields")
+                  "amount", "renewal_price", "currency", "joining_fee", "join_mode", "join_order", "sort_order",
+                  "application_schema", "join_fields")
         read_only_fields = fields
 
     def get_join_fields(self, obj) -> dict:

@@ -18,9 +18,12 @@ def reimbursement_route_targets(name, kwargs):
     if kind == "account":
         return name, set(), False, True
     if kind == "tenant":
+        # The path names the tenant, so a missing space is a target like any other: the actor has no
+        # standing in it and gets the same refusal as a foreign one (481(1)/494), never an
+        # unresolved-target 403 that would tell the two apart.
         tenant = kwargs.get("makerspace_id")
-        exists = apps.get_model("makerspaces.Makerspace").objects.filter(pk=tenant).exists()
-        return name, {tenant} if exists else set(), not exists, True
+        valid = isinstance(tenant, int) and tenant > 0
+        return name, {tenant} if valid else set(), not valid, True
     if kind == "event":
         if not runtime_active("events"):
             return name, set(), True, True

@@ -19,9 +19,13 @@ from .space_pack_prepare import keep_target_security, prepare, settings_serializ
 from .space_pack_validation import validate_configuration, validate_profile_references
 
 
-def authorized_space(actor, pk, *, lock=False):
+def authorized_space(actor, pk, *, lock=False, feature=None):
     if not active_user(actor):
         raise PermissionDenied()
+    from apps.admin_api.permissions import gate_local_action
+    # 593: standing without MANAGE_MAKERSPACE is 403; no standing or no such space stays 404.
+    gate_local_action(actor, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(), field="pk", pk=pk,
+                      before=(lambda sid: require_feature(sid, feature)) if feature else None)
     query = rbac.scope_by_action(actor, rbac.Action.MANAGE_MAKERSPACE,
                                 servable_queryset(), field="pk")
     if lock:
@@ -31,7 +35,7 @@ def authorized_space(actor, pk, *, lock=False):
 
 @transaction.atomic
 def preview_pack(actor, makerspace, pack):
-    makerspace = authorized_space(actor, makerspace.pk)
+    makerspace = authorized_space(actor, makerspace.pk, feature="packs.import")
     require_feature(makerspace, "packs.import")
     _, preview = prepare(actor, makerspace, open_pack(pack))
     return {**preview, "applied": False}

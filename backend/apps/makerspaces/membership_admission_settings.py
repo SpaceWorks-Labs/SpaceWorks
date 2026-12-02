@@ -1,7 +1,7 @@
 """Admission policy compatibility and audited settings updates."""
 from django.utils.translation import gettext
 from django.db import transaction
-from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, ErrorDetail, PermissionDenied, ValidationError
 
 from apps.accounts import rbac
 from apps.audit import services as audit
@@ -68,6 +68,15 @@ def validate_policy(makerspace, row):
         raise ValidationError({"payment_timing": gettext("Pay before activation requires membership charge tracking.")})
 
 
+def validate_plan_currency_change(makerspace, plan):
+    """FLOW-MEMBER (decision 1128): a currency edit may not split the default plan from the space's joining fee."""
+    row = settings_for(makerspace)
+    if row.default_plan_id == plan.pk and row.joining_fee > 0 and plan.currency != row.joining_fee_currency:
+        raise ValidationError({"currency": [ErrorDetail(
+            gettext("This is the default plan and the joining fee is in another currency; change the joining fee currency first."),
+            code="plan_currency_mismatch")]})
+
+
 def plan_feature_needs(makerspace):
     """Whether any live plan uses vouching or its own application form (per-plan overrides)."""
     from apps.makerspaces.models import MembershipPlan
@@ -100,6 +109,13 @@ def update_settings(actor, makerspace, values):
         row = settings_for(makerspace)
         from apps.makerspaces.membership_admission_settings_l4 import gate_settings
         gate_settings(makerspace, values, row)
+        # Decision 975: the join order and auto-approval are behind their own switches; conditions are allow-listed.
+        from apps.makerspaces import membership_auto_approval
+        from apps.makerspaces.membership_join_order import validate_order_write
+        validate_order_write(makerspace, values, row)
+        if "auto_approval_conditions" in values:
+            values = {**values, "auto_approval_conditions": membership_auto_approval.clean_conditions(
+                makerspace, values["auto_approval_conditions"])}
         before = {key: getattr(row, key, None) for key in values}
         values = dict(values)
         recipe = values.pop("recipe", None)

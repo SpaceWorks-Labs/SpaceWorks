@@ -50,6 +50,9 @@ def request_body(row, event, audience):
     if event in ("changes_requested", "resubmitted"):  # parity O-B2
         from .notifications_p2_members_changes import changes_body
         return changes_body(row, event)
+    if event in ("accepted_awaiting_form", "form_reminder", "held", "form_completed"):  # decision 975
+        from .notifications_p2_members_join import join_body
+        return join_body(row, event)
     if audience == "staff":
         return body(gettext("Membership application update"), gettext("Membership application #%(id)s: %(what)s.") % {
             "id": row.pk, "what": event.replace("_", " ")}, staff_link(row.makerspace, "members"))

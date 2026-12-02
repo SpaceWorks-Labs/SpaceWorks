@@ -49,7 +49,7 @@ class Asset(s.Serializer):
 
 
 class AssetUploadInput(VersionInput):
-    file = s.FileField()
+    file = s.FileField(max_length=255)
     alt_text = s.CharField(max_length=200)
 
 

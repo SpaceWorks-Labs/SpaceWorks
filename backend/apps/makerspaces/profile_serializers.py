@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 
 from rest_framework import serializers
 from .public_profile_validation import PublicationWriteSerializer
+from .showcase_serializers import ProjectGalleryImageSerializer, ProjectPersonSerializer
 
 MAX_INTERESTS = 20
 MAX_LANGUAGES = 10
@@ -56,7 +57,7 @@ class ProjectWriteSerializer(serializers.Serializer):
     # Present for a project being kept or edited, absent for a new one. Anything the
     # caller does not send back is deleted -- see `profile_services.save_projects` for
     # why replace rather than merge.
-    id = serializers.IntegerField(required=False)
+    id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
     title = serializers.CharField(max_length=200)
     subtitle = serializers.CharField(max_length=200, required=False, allow_blank=True)
     tags = TagListField(max_items=20)
@@ -98,6 +99,15 @@ class ProjectReadSerializer(serializers.Serializer):
     links = serializers.JSONField()
     image_url = serializers.CharField(allow_null=True)
     imported = serializers.BooleanField(required=False, default=False)
+    # Decisions 978-982: progress, dates, gallery and teammates of a project (all optional for old callers).
+    status = serializers.CharField(required=False)
+    started_on = serializers.DateField(required=False, allow_null=True)
+    finished_on = serializers.DateField(required=False, allow_null=True)
+    gallery = ProjectGalleryImageSerializer(many=True, required=False)
+    owner = ProjectPersonSerializer(required=False, allow_null=True)
+    teammates = ProjectPersonSerializer(many=True, required=False)
+    updated_at = serializers.DateTimeField(required=False)
+    is_owner = serializers.BooleanField(required=False)
 
 
 class AttendedEventSerializer(serializers.Serializer):

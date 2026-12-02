@@ -54,8 +54,15 @@ def _activate_membership(actor, makerspace, user, role, *, request=None, source,
                 driving_request.user = user
                 driving_request.save(update_fields=["user", "updated_at"])
         if source == "claim":
-            audit.record(actor, "membership.invitation_claimed", makerspace=makerspace,
-                         target=driving_request)
+            # A legacy claim consumes the invitation exactly as the configured-admission claim does: the row becomes
+            # the member's request, so it can no longer be offered or claimed twice and staff can tell it from an
+            # unclaimed invitation. `legacy_approve_request` accepts `requested` as it accepts `invited`.
+            previous = driving_request.state
+            if previous == MembershipRequest.State.INVITED:
+                driving_request.state = MembershipRequest.State.REQUESTED
+                driving_request.save(update_fields=["state", "updated_at"])
+            audit.record(actor, "membership.invitation_claimed", makerspace=makerspace, target=driving_request,
+                         meta={"from_state": previous, "to_state": driving_request.state})
             return driving_request
 
         membership = MakerspaceMembership.objects.select_for_update().filter(
@@ -105,6 +112,8 @@ def _activate_membership(actor, makerspace, user, role, *, request=None, source,
             assign_number(membership, source=source)
             from apps.makerspaces.membership_join_units import apply_request_unit
             apply_request_unit(membership, driving_request, actor)  # parity O-B1: the unit the request chose
+            from apps.groupings.assign import apply_request_values
+            apply_request_values(membership, driving_request, actor)  # decision 960: the grouping values it chose
             from apps.makerspaces.membership_join_fields import apply_on_activation
             apply_on_activation(membership, driving_request, actor)  # parity O-B2: phone, state, photo
             # Decision 305: the per-space reference token page/event-revision editors list, so a new
@@ -122,7 +131,8 @@ def _activate_membership(actor, makerspace, user, role, *, request=None, source,
 
         open_requests = list(MembershipRequest.objects.select_for_update().filter(
             makerspace=makerspace,
-            state__in=["requested", "invited", "awaiting_vouches", "awaiting_payment", "changes_requested"],
+            state__in=["requested", "invited", "awaiting_vouches", "awaiting_payment", "changes_requested",
+                      "accepted_awaiting_form", "held"],
         ).filter(Q(user=user) | Q(invite_email=(user.email or "").strip().lower())))
         for item in open_requests:
             item.state = MembershipRequest.State.ACTIVE

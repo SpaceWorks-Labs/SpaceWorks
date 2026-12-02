@@ -59,7 +59,8 @@ class PublicMembershipRequestView(APIView):
         data = serializer.validated_data
         outcome = request_membership(request.user, makerspace, data.get("application_answers"),
                                      plan_id=data.get("plan_id"), invite_code=data.get("invite_code") or None,
-                                     unit_code=data.get("unit_code") or None, join_fields=data.get("join_fields"))
+                                     unit_code=data.get("unit_code") or None, join_fields=data.get("join_fields"),
+                                     grouping_values=data.get("grouping_values"))
         return Response(MembershipOutcomeSerializer(outcome).data, status=201)
 
 

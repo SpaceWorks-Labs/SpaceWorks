@@ -87,6 +87,29 @@ def current_consent(profile, now=None):
         profile=profile, terms=terms, revoked_at__isnull=True, valid_until__gt=now).order_by("-signed_at").first()
 
 
+def _revoke_for_new_guardian(actor, profile, guardian_user, guardian_name):
+    """FLOW-MEMBER: a consent is one guardian's signature, so naming a DIFFERENT guardian ends it.
+
+    Same account (or, with no account, the same name) keeps its consents; anyone else must sign again. Returns how
+    many live consents were revoked (the caller holds the profile lock inside its transaction).
+    """
+    new_key = ("user", guardian_user.pk) if guardian_user is not None else ("name", guardian_name)
+    old_key = (("user", profile.guardian_user_id) if profile.guardian_user_id is not None
+               else ("name", (profile.guardian_name or "").strip().lower()))
+    if new_key == old_key:
+        return 0
+    now = timezone.now()
+    rows = GuardianConsent.objects.select_for_update().filter(profile=profile, revoked_at__isnull=True)
+    count = 0
+    for row in rows:
+        row.revoked_at, row.revoked_by = now, actor
+        row.save(update_fields=["revoked_at", "revoked_by"])
+        audit.record(actor, "membership.guardian_consent_revoked", makerspace=profile.makerspace, target=row,
+                     meta={"reason": "guardian_changed"})
+        count += 1
+    return count
+
+
 def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_age=False, guardian_user=None,
                  guardian_name="", guardian_email="", guardian_phone=""):
     """Staff (`manage_members`, checked by the view) mark an account as a minor, or update the record."""
@@ -104,6 +127,8 @@ def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_ag
         profile = MinorProfile.objects.select_for_update().filter(makerspace=makerspace, user=user).first()
         created = profile is None
         profile = profile or MinorProfile(makerspace=makerspace, user=user)
+        revoked = 0 if created else _revoke_for_new_guardian(
+            actor, profile, guardian_user, (guardian_name or "").strip().lower())
         profile.date_of_birth = date_of_birth or ""
         profile.declared_under_age = bool(declared_under_age) and not date_of_birth
         profile.guardian_user = guardian_user
@@ -113,7 +138,8 @@ def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_ag
         profile.recorded_by, profile.cleared_at = actor, None
         profile.save()
         audit.record(actor, "membership.minor_recorded", makerspace=makerspace, target=profile,
-                     meta={"created": created, "has_guardian_account": guardian_user is not None})
+                     meta={"created": created, "has_guardian_account": guardian_user is not None,
+                           **({"consents_revoked_for_new_guardian": revoked} if revoked else {})})
         from .notifications_guardian import notify_requested
         notify_requested(profile)
     return profile
@@ -167,18 +193,22 @@ def sign_consent(actor, profile, signed_name, *, accepted, method, operation_id=
     if accepted is not True or not (signed_name or "").strip():
         raise CommunityError("consent_not_accepted", gettext("Accept the terms and type your full name to sign."), 400)
     makerspace = profile.makerspace
-    terms = active_terms(makerspace)
-    if terms is None:
-        raise CommunityError("guardian_terms_missing", gettext("This space has not published guardian consent terms yet."), 409)
-    if method == GuardianConsent.Method.GUARDIAN_ACCOUNT and profile.guardian_user_id != actor.pk:
-        raise CommunityError("not_the_guardian", gettext("Only the named guardian can sign in their own account."))
     _write_gate(makerspace)
     with transaction.atomic():
+        # The operation namespace is tenant-wide, including different dependents.
+        type(makerspace).objects.select_for_update().get(pk=makerspace.pk)
         row = MinorProfile.objects.select_for_update().get(pk=profile.pk)
+        terms = active_terms(makerspace)
+        if terms is None:
+            raise CommunityError("guardian_terms_missing", gettext("This space has not published guardian consent terms yet."), 409)
+        if method == GuardianConsent.Method.GUARDIAN_ACCOUNT and row.guardian_user_id != actor.pk:
+            raise CommunityError("not_the_guardian", gettext("Only the named guardian can sign in their own account."))
         if operation_id:
             replay = GuardianConsent.objects.filter(makerspace=makerspace, operation_id=operation_id).first()
             if replay is not None:
-                if replay.profile_id != row.pk:  # m16: another person's id is a client bug, never a replay
+                if (replay.profile_id != row.pk or replay.recorded_by_id != actor.pk
+                        or replay.signed_name != signed_name.strip()[:200]
+                        or replay.method != method or replay.terms_id != terms.pk):
                     raise CommunityError("operation_id_reused", gettext("That operation id belongs to a different record."), 409)
                 return replay
         valid_days = policy_for(makerspace).consent_valid_days

@@ -16,7 +16,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
-
+from django.utils.translation import gettext
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.openapi_errors import errors
@@ -63,7 +63,7 @@ class CapabilityPurgeView(RecentReauthenticationMixin, APIView):
         body.is_valid(raise_exception=True)
         key = body.validated_data["key"]
         if body.validated_data["confirm"].strip() != key:
-            return Response({"code": "confirm_mismatch", "confirm": ["Type the capability key exactly to confirm."]},
+            return Response({"code": "confirm_mismatch", "confirm": [gettext("Type the capability key exactly to confirm.")]},
                             status=status.HTTP_400_BAD_REQUEST)
         try:
             counts = capability_purge.purge_capability(space, key, request.user)

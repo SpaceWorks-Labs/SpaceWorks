@@ -17,6 +17,18 @@ def run_membership_renewals_task():
         import logging
         logging.getLogger(__name__).exception("guest_pass_sweeps_failed")
     try:
+        from apps.makerspaces.application_files_erase import run_sweep  # decision 989: abandoned and expired files
+        run_sweep()
+    except Exception:  # pragma: no cover - the sweep logs per file; this guards the task itself
+        import logging
+        logging.getLogger(__name__).exception("application_file_sweep_failed")
+    try:
+        from apps.makerspaces.membership_freeze_sweeps import run_freeze_resumes  # decision 980: end due pauses
+        run_freeze_resumes()
+    except Exception:  # pragma: no cover - per-space boundary inside; this guards the task itself
+        import logging
+        logging.getLogger(__name__).exception("membership_freeze_sweep_failed")
+    try:
         from apps.events.join_followup import send_join_followups  # decision 223 (k): post-event join notice
         send_join_followups()
     except Exception:  # pragma: no cover - per-space boundary inside; this guards the task itself
@@ -28,4 +40,22 @@ def run_membership_renewals_task():
     except Exception:  # pragma: no cover - per-space boundary inside; this guards the task itself
         import logging
         logging.getLogger(__name__).exception("profile_open_notice_sweep_failed")
+    try:
+        from apps.member_answers.reminders import send_details_reminders  # join package: complete-your-details nudges
+        send_details_reminders()
+    except Exception:  # pragma: no cover - per-space boundary inside; this guards the task itself
+        import logging
+        logging.getLogger(__name__).exception("member_details_reminder_sweep_failed")
+    try:
+        from apps.operations.notice_wiring_sweeps import run_warranty_notices  # decision 976: warranty ending soon
+        run_warranty_notices()
+    except Exception:  # pragma: no cover - per-space boundary inside; this guards the task itself
+        import logging
+        logging.getLogger(__name__).exception("warranty_notice_sweep_failed")
+    try:
+        from apps.notifications.notice_sweeps import run_notice_announcements  # decision 980: pinned notice goes live
+        run_notice_announcements()
+    except Exception:  # pragma: no cover - per-space boundary inside; this guards the task itself
+        import logging
+        logging.getLogger(__name__).exception("notice_announce_sweep_failed")
     return counts

@@ -18,6 +18,11 @@ Consumers:
   to members whose unit lies in the prefixes (members with no unit are hidden from a scoped actor).
 * `narrow_by_unit_lookup(queryset, actor, makerspace_id, lookup, action=None)` -> any queryset, `lookup` being
   the path to the member's unit path, e.g. `"unit_choice__unit__path"` on a `MembershipRequest`.
+Decision 960 (item 4): a staff member may ALSO be confined to grouping values (`apps/groupings/scope.py`). It is ANDed
+with the unit scope inside `narrow_by_unit_lookup`, the one queryset seam every consumer below goes through, so no
+caller filters by grouping itself; `member_in_scope`, `allowed_member_ids`, `require_request_in_scope` and
+`require_space_wide` honour it too.
+
 * `member_in_scope(actor, membership, action=None)` -> bool.
 * `allowed_member_ids(actor, makerspace_id, action=None)` -> None (everyone) | set of membership ids.
 * `require_member_in_scope(actor, membership, action=None)` -> raises Http404 (an out-of-scope member does not
@@ -72,11 +77,22 @@ def _prefix_q(lookup, prefixes):
     return query
 
 
+def _grouping_rules(actor, makerspace_id, action=None):
+    from apps.groupings import scope as grouping_scope
+    return grouping_scope.rules_for(actor, makerspace_id, action)
+
+
+def _is_narrowed(actor, makerspace_id, action=None):
+    return unit_paths_for(actor, makerspace_id, action) is not None or _grouping_rules(
+        actor, makerspace_id, action) is not None
+
+
 def narrow_by_unit_lookup(queryset, actor, makerspace_id, lookup, action=None):
     prefixes = unit_paths_for(actor, makerspace_id, action)
-    if prefixes is None:
-        return queryset
-    return queryset.filter(_prefix_q(lookup, prefixes))
+    if prefixes is not None:
+        queryset = queryset.filter(_prefix_q(lookup, prefixes))
+    from apps.groupings import scope as grouping_scope
+    return grouping_scope.narrow(queryset, actor, makerspace_id, lookup, action)
 
 
 def narrow_memberships(queryset, actor, makerspace_id, action=None):
@@ -84,11 +100,10 @@ def narrow_memberships(queryset, actor, makerspace_id, action=None):
 
 
 def member_in_scope(actor, membership, action=None):
-    prefixes = unit_paths_for(actor, membership.makerspace_id, action)
-    if prefixes is None:
+    if not _is_narrowed(actor, membership.makerspace_id, action):
         return True
-    return MakerspaceMembership.all_tracks.filter(pk=membership.pk).filter(
-        _prefix_q(MEMBER_UNIT_LOOKUP, prefixes)).exists()
+    return narrow_memberships(MakerspaceMembership.all_tracks.filter(pk=membership.pk), actor,
+                              membership.makerspace_id, action).exists()
 
 
 def require_member_in_scope(actor, membership, action=None):
@@ -103,7 +118,7 @@ def unit_in_scope(actor, makerspace_id, unit, action=None):
 
 def require_space_wide(actor, makerspace_id, action=None):
     """Refuse a space-wide setting to a unit-scoped actor (typed `unit_scope_forbids`)."""
-    if unit_paths_for(actor, makerspace_id, action) is not None:
+    if _is_narrowed(actor, makerspace_id, action):
         error = PermissionDenied(gettext("A unit-scoped role cannot change space-wide settings."))
         error.detail = {"code": "unit_scope_forbids", "detail": str(error.detail)}
         raise error
@@ -111,8 +126,7 @@ def require_space_wide(actor, makerspace_id, action=None):
 
 def require_request_in_scope(actor, request_row, action=None):
     """A join request is in scope through the unit its applicant chose (no unit: hidden from a scoped actor)."""
-    prefixes = unit_paths_for(actor, request_row.makerspace_id, action)
-    if prefixes is None:
+    if not _is_narrowed(actor, request_row.makerspace_id, action):
         return
     if not narrow_by_unit_lookup(type(request_row).objects.filter(pk=request_row.pk), actor,
                                  request_row.makerspace_id, "unit_choice__unit__path", action).exists():
@@ -121,7 +135,40 @@ def require_request_in_scope(actor, request_row, action=None):
 
 def allowed_member_ids(actor, makerspace_id, action=None):
     """None = every member of the space; otherwise the set of community membership ids in the actor's scope."""
-    if unit_paths_for(actor, makerspace_id, action) is None:
+    if not _is_narrowed(actor, makerspace_id, action):
         return None
     return set(narrow_memberships(MakerspaceMembership.objects.filter(makerspace_id=makerspace_id), actor,
                                   makerspace_id, action).values_list("pk", flat=True))
+
+
+# Decision 963 (SCOPE-FIX): the one rule for every surface that names a PERSON rather than a membership row.
+def _scoped_user_subquery(actor, makerspace_id, action=None):
+    return narrow_memberships(MakerspaceMembership.objects.filter(makerspace_id=makerspace_id), actor,
+                              makerspace_id, action).values("user_id")
+
+
+def allowed_user_ids(actor, makerspace_id, action=None):
+    """None = every person; otherwise the set of user ids of the community members in the actor's scope."""
+    if not _is_narrowed(actor, makerspace_id, action):
+        return None
+    return set(_scoped_user_subquery(actor, makerspace_id, action).values_list("user_id", flat=True))
+
+
+def narrow_user_queryset(queryset, actor, makerspace_id, user_lookup, action=None):
+    """Limit any queryset to rows whose `user_lookup` (e.g. "user_id", "id", "member_id") is an in-scope member.
+
+    Unrestricted actors get the queryset back untouched. A scoped actor never sees a person with no membership
+    (an account-only borrower, a guest): like a member without a unit, they belong to no scope (fail closed).
+    """
+    if not _is_narrowed(actor, makerspace_id, action):
+        return queryset
+    return queryset.filter(**{f"{user_lookup}__in": _scoped_user_subquery(actor, makerspace_id, action)})
+
+
+def require_user_in_scope(actor, makerspace_id, user_id, action=None):
+    """Http404 unless `user_id` is a member in the actor's scope (same answer as "no such user": no oracle)."""
+    if not _is_narrowed(actor, makerspace_id, action):
+        return
+    if not narrow_user_queryset(MakerspaceMembership.objects.filter(makerspace_id=makerspace_id, user_id=user_id),
+                                actor, makerspace_id, "user_id", action).exists():
+        raise Http404()

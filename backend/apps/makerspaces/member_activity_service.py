@@ -80,6 +80,8 @@ def member_activity(membership):
         payload["bookings"] = _bookings(makerspace.id, member, now)
     if module_enabled(makerspace, "events"):
         payload["event_registrations"] = _event_registrations(makerspace, member)
+        from apps.makerspaces.member_activity_event_roles import event_roles
+        payload["event_roles"] = event_roles(makerspace, member)
     # runtime_active, not apps.is_installed: a tombstoned app stays in
     # INSTALLED_APPS (its migrations must remain applied), so is_installed answers
     # "are the tables there?" when this asks "are the surfaces live?".

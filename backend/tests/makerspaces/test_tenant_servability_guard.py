@@ -102,7 +102,7 @@ EXEMPTIONS = {
     ("card_designs/archive.py", "archive"),
     ("card_designs/archive.py", "unarchive"),
     ("card_designs/resolution.py", "get_or_create"),
-    ("card_designs/resolution.py", "resolve"),
+    ("card_designs/resolution.py", "_resolve"),  # the read moved from `resolve` into its helper
     ("card_designs/views_designs.py", "SpaceCardDesignListView.get"),
     ("events/id_cards.py", "has_published_design"),
     ("events/id_cards.py", "reconcile_due"),
@@ -143,6 +143,51 @@ EXEMPTIONS = {
     ("managed_hosting/extra_quota_counters.py", "membership_plans"),
     ("managed_hosting/extra_quota_counters.py", "shop_products"),
     ("operations/reports_unit_league.py", "_tallies"),
+    # Decision 1119 (FIX-W5-B): a GROUPING DIMENSION's, GROUPING VALUE's, SMART GROUP's, QUIZ's, MEMBERSHIP PLAN's, MEMBER UNIT's, SHOP VARIANT's or
+    # CARD DESIGN's own `archived_at` (a retired row kept for its history), never the makerspace's. Staff routes resolve the space through the rbac-scoped
+    # `_makerspace` first, member routes through `active_membership` (servable), and the services receive an already-resolved space or row, as for the
+    # member-unit exemptions above.
+    ("admin_api/serializers_membership_plan_rules.py", "_validate_renew_into"),
+    ("admin_api/serializers_membership_plan_rules.py", "_validate_renewal_smart_group"),
+    ("forms_quiz/services_attempts.py", "submit_attempt"),
+    ("forms_quiz/services_quiz.py", "set_archived"),
+    ("forms_quiz/views_member.py", "MemberQuizListView.get"),
+    ("forms_quiz/views_member.py", "_quiz"),
+    ("forms_quiz/views_staff.py", "QuizListView.get"),
+    ("groupings/assign.py", "_live_value"),
+    ("groupings/assign.py", "apply_request_values"),
+    ("groupings/assign.py", "clean_join_values"),
+    ("groupings/assign.py", "join_dimensions"),
+    ("groupings/assign.py", "set_staff_scope"),
+    ("groupings/eligibility.py", "_audience"),
+    ("groupings/eligibility_schema.py", "validate"),
+    ("groupings/eligibility_services.py", "choices"),
+    ("groupings/filters.py", "apply_smart_group_filter"),
+    ("groupings/services.py", "create_dimension"),
+    ("groupings/services.py", "create_value"),
+    ("groupings/services.py", "set_dimension_archived"),
+    ("groupings/services.py", "set_value_archived"),
+    ("groupings/smart_services.py", "create_smart_group"),
+    ("groupings/smart_services.py", "set_smart_group_archived"),
+    ("groupings/views_smart.py", "SmartGroupListView.get"),
+    ("groupings/views_smart.py", "group_dict"),
+    ("groupings/views_structure.py", "GroupingDimensionListView.get"),
+    ("groupings/views_structure.py", "dimension_dict"),
+    ("groupings/views_structure.py", "value_dict"),
+    ("integrations/reminder_routing.py", "eligible_memberships"),
+    ("inventory/tracking_conversion_blockers.py", "conversion_blockers"),
+    ("makerspaces/membership_auto_approval.py", "_check_target"),
+    ("makerspaces/membership_invite_links.py", "_clean_grouping_presets"),
+    ("makerspaces/membership_renewal_conditions.py", "renewal_group_eligible"),
+    ("makerspaces/membership_renewal_conditions.py", "target_plan"),
+    ("operations/requests_hub/sources_people.py", "_card_designs"),
+    # Decision 1119 (FIX-W5-B): the PLAN's / SPONSOR's own `archived_at`, never the makerspace's. `_refuse_if_a_plan_renews_by_it` runs under
+    # `locked_space` (servable) in `set_smart_group_archived`; `raise_charge` resolves the space through `require_fundraising_locked` first.
+    ("groupings/smart_services.py", "_refuse_if_a_plan_renews_by_it"),
+    ("payments/donations/sponsors.py", "raise_charge"),
+    # Decision 1119: the public lifecycle probe is a status-only boundary like `public_availability_queryset`: it deliberately reads the makerspace's own
+    # `archived_at` to answer paused/archived/moved, and answers None (one identical 404) for every state that must stay concealed.
+    ("space_controls/public_state.py", "public_state"),
 }
 
 

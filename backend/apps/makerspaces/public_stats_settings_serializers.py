@@ -7,6 +7,7 @@ from rest_framework.exceptions import APIException
 from apps.hardware_requests.exceptions import ErrorSerializer
 from . import public_stats_settings as group
 from .public_stats_catalogue import WIDGETS
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class PublicStatsSettingsInputError(APIException):
@@ -35,7 +36,7 @@ class _KeyListField(serializers.ListField):
 
 class PublicStatsSettingsSerializer(serializers.Serializer):
     visibility = serializers.DictField(child=serializers.BooleanField(), required=False,
-        help_text="Partial visibility overrides, keyed by choices.widgets. Missing keys keep their stored values.")
+        help_text="Partial visibility overrides, keyed by choices.widgets. Missing keys keep their stored values.", validators=[MaxItemsValidator(len(WIDGETS))])  # one switch per known widget
 
     def to_internal_value(self, data):
         if isinstance(data, dict):
@@ -60,7 +61,7 @@ class PublicStatsSettingsSerializer(serializers.Serializer):
                              help_text="Shown sections in page order; a section left out is off.")
     # A CharField, not a ChoiceField: a second `period` enum would rename the existing PeriodEnum.
     period = serializers.CharField(help_text="month, year, all or fy: the one period every period count uses; "
-                                             "visitors cannot change it.")
+                                             "visitors cannot change it.", max_length=16)
     headline = _KeyListField(group.METRICS, group.MAX_HEADLINE,
                              help_text="Up to four metric keys shown first; a hidden section's metric is skipped.")
     tv_mode_enabled = serializers.BooleanField(help_text="Serve the full-screen TV page at /stats/tv.")

@@ -67,5 +67,10 @@ def lock_and_validate_staff_authority(
         effective_actions = rbac.actions_for_membership(membership)
     if not effective_actions.intersection(allowed_actions):
         raise PermissionDenied()
+    # The request actor's own `can()` answers too: it also honours session/device authority limits the
+    # locked membership read above cannot see, and it is the check the D07 role census records. Only ever
+    # narrows what the locked read admitted.
+    if not any(rbac.can(actor, action, makerspace.pk) for action in allowed_actions):
+        raise PermissionDenied()
 
     return LockedStaffAuthority(makerspace, locked_actor, membership, role)

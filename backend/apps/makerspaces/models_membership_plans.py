@@ -23,9 +23,9 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 
-from apps.forms_schema.validation import validate_form_schema
+from apps.forms_schema.validation import validate_application_schema
 
-from apps.makerspaces.models_membership_rules import JoinMode, LateRenewal, PaymentTiming, PlanType, RejoinRule
+from apps.makerspaces.models_membership_rules import JoinMode, JoinOrder, LateRenewal, PaymentMode, PaymentTiming, PlanType, RejoinRule
 from apps.payments.money_model import MoneyDecimalField
 
 
@@ -80,8 +80,24 @@ class MembershipPlan(models.Model):
     rejoin_after_days = models.PositiveIntegerField(null=True, blank=True, validators=[MaxValueValidator(3650)])
     payment_timing = models.CharField(max_length=24, choices=PaymentTiming.choices, null=True, blank=True)
     join_mode = models.CharField(max_length=16, choices=JoinMode.choices, null=True, blank=True)
-    application_schema = models.JSONField(null=True, blank=True, default=None, validators=[validate_form_schema])
+    join_order = models.CharField(max_length=16, choices=JoinOrder.choices, null=True, blank=True)  # decision 975
+    application_schema = models.JSONField(null=True, blank=True, default=None, validators=[validate_application_schema])
     late_renewal = models.CharField(max_length=16, choices=LateRenewal.choices, default=LateRenewal.BACKDATE)
+    # FEAT-RENEWAL: how the plan is paid (see `PaymentMode`) and what a hand-only payer is told.
+    payment_mode = models.CharField(max_length=16, choices=PaymentMode.choices, default=PaymentMode.ONLINE_OR_HAND)
+    payment_instructions = models.TextField(blank=True, default="", max_length=1000)
+    # FEAT-RENEWAL renewal conditions. The eligibility-by-smart-group seam is
+    # `membership_renewal_conditions.renewal_group_eligible` (FEAT-GROUPINGS plugs in there).
+    renewal_requires_approval = models.BooleanField(default=False)
+    renewal_reask_answers = models.BooleanField(default=False)
+    renewal_reask_photo = models.BooleanField(default=False)
+    renewal_extra_grace_days = models.PositiveSmallIntegerField(default=0, validators=[MaxValueValidator(365)])
+    # {"target_plan_id": int, "age_at_least": int?, "after_years": int?} or null; every given condition must hold.
+    renew_into = models.JSONField(null=True, blank=True, default=None)
+    # FEAT-GROUPINGS seam: when set (and `membership.groupings` is on), only members matching this smart group renew
+    # automatically; archived or missing group = nobody (fails closed). Plain null = every member.
+    renewal_smart_group = models.ForeignKey("groupings.SmartGroup", null=True, blank=True, default=None,
+                                            on_delete=models.SET_NULL, related_name="+")
     # Parity O-B3 (`billing.plan_sac`): blank = the space-wide SAC; else 4-8 digits, frozen on the GST charge.
     sac_code = models.CharField(max_length=8, blank=True, default="")
     # Parity O-B2 (`membership.join_photo`, `membership.join_contact_fields`): what the join form collects.
@@ -132,6 +148,10 @@ class MembershipPlan(models.Model):
                 name="membership_plan_fixed_end_matches_type",
             ),
             models.CheckConstraint(
+                condition=Q(payment_mode__in=["free", "online_or_hand", "hand_only"]),
+                name="membership_plan_payment_mode_valid",
+            ),
+            models.CheckConstraint(
                 condition=Q(rejoin_rule="after_lapse", rejoin_after_days__gt=0)
                 | (~Q(rejoin_rule="after_lapse") & Q(rejoin_after_days__isnull=True)),
                 name="membership_plan_rejoin_days_matches_rule",
@@ -142,6 +162,11 @@ class MembershipPlan(models.Model):
     def save(self, *args, **kwargs):
         self.currency = (self.currency or "").lower()
         super().save(*args, **kwargs)
+
+    @property
+    def effective_grace_days(self):
+        """Grace days plus the plan's extra grace override (FEAT-RENEWAL)."""
+        return (self.renewal_grace_days or 0) + (self.renewal_extra_grace_days or 0)
 
     @property
     def renewal_price(self):

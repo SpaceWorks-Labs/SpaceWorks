@@ -6,7 +6,7 @@ event or holds a guest pass. Every route answers 404 while its `membership.*` sw
 module) is off, and never returns anything about another person's account.
 """
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.permissions import IsAuthenticated
@@ -27,11 +27,12 @@ from apps.makerspaces.servability import servable_queryset
 TAG = "Member community"
 
 
-def _space(user, makerspace_id, feature):
+def _space(user, makerspace_id, feature=None):
     require_member_account(user)
     if not user.is_active or user.access_status != "active":
         raise PermissionDenied()
-    return require_membership_feature(get_object_or_404(servable_queryset(), pk=makerspace_id), feature)
+    space = get_object_or_404(servable_queryset(), pk=makerspace_id)
+    return require_membership_feature(space, feature) if feature else space
 
 
 def _dependent(user, space, profile_id):
@@ -59,13 +60,23 @@ class GuardianConsentSignView(APIView):
 
     @extend_schema(tags=[TAG], summary="Sign the guardian consent for a minor",
                    description="E-signature on the CURRENT text: tick accepted and type your full name. Valid for "
-                               "the space's consent period; a new text asks again. 403 `not_the_guardian` unless "
-                               "you are the named guardian; 409 `guardian_terms_missing` if no text is published. "
+                               "the space's consent period; a new text asks again. 404 `not_found` if the minor "
+                               "is missing or you are not the named guardian; ownership resolves before the "
+                               "membership switches. The owner receives 404 `module_disabled` or "
+                               "`feature_disabled` when the surface is off. 409 `guardian_terms_missing` if no text is published. "
                                "Audited as membership.guardian_consent_signed.",
-                   request=ConsentInputSerializer, responses={201: ConsentSerializer, **ERRORS})
+                   request=ConsentInputSerializer, responses={201: ConsentSerializer, **ERRORS,
+                       404: OpenApiResponse(response=ERRORS[404], description="not_found: the minor is missing, "
+                           "cleared, in another space, or does not name the caller as guardian. "
+                           "Ownership is resolved before membership module/capability checks, which return "
+                           "module_disabled or feature_disabled for the owner while switched off."),
+                       409: OpenApiResponse(response=ERRORS[404], description="guardian_terms_missing: "
+                           "no current guardian-consent text is published; operation_id_reused: "
+                           "the operation ID was used with different consent details, actor or terms.")})
     def post(self, request, makerspace_id, profile_id):
-        space = _space(request.user, makerspace_id, "minors")
+        space = _space(request.user, makerspace_id)
         profile = _dependent(request.user, space, profile_id)
+        require_membership_feature(space, "minors")
         data = ConsentInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = data.validated_data
@@ -82,8 +93,9 @@ class GuardianConsentRevokeView(APIView):
                    description="Revokes every standing consent for that minor; they are refused again until a "
                                "new one is signed. Audited.", request=None, responses={200: ConsentSerializer(many=True), **ERRORS})
     def post(self, request, makerspace_id, profile_id):
-        space = _space(request.user, makerspace_id, "minors")
+        space = _space(request.user, makerspace_id)
         profile = _dependent(request.user, space, profile_id)
+        require_membership_feature(space, "minors")
         rows = [minors.revoke_consent(request.user, c)
                 for c in GuardianConsent.objects.filter(profile=profile, revoked_at__isnull=True)]
         return Response(ConsentSerializer(rows, many=True).data)

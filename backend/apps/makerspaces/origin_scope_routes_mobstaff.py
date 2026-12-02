@@ -20,6 +20,8 @@ PROGRAMME_MODEL_LOOKUPS = {
 MODEL_LOOKUPS = {
     **PROGRAMME_MODEL_LOOKUPS,
     "admin-event-image": ("events.Event", "makerspace_id"),
+    "admin-membership-erasure-approve": ("makerspaces.MembershipErasureRequest", "makerspace_id"),
+    "admin-membership-erasure-reject": ("makerspaces.MembershipErasureRequest", "makerspace_id"),
     "admin-space-organization-booking": ("bookings.BookableSpace", "makerspace_id"),
     "admin-space-organization-booking-choices": ("bookings.BookableSpace", "makerspace_id"),
 }
@@ -76,5 +78,8 @@ NATIVE_STAFF_WEB_ONLY = {
         "admin-organization-member-rollup", "admin-organization-memberships",
         "admin-organization-membership-detail", "admin-organization-resubmit", "admin-organization-review",
         "admin-organization-id-programmes",
+        # Organization-derived card-design authority: web-only on purpose (docs/mobile/MOBILE-API), refused
+        # deliberately here rather than by accident of having no registration.
+        "admin-organization-member-card-design",
     )},
 }

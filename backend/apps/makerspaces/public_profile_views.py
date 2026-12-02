@@ -13,6 +13,7 @@ from .account_profile_access import resolve_by_handle
 from .public_profile_access import resolve_public_profile
 from .public_profile_card import public_card, resolve_card_handle
 from .public_profile_projection import public_project
+from .showcase_projects import visible_projects
 from .public_profile_serializers import (
     PublicAccountCardSerializer, PublicActivitySerializer, PublicEventSerializer,
     PublicProjectSerializer, PublicProjectPageSerializer, PublicEventPageSerializer,
@@ -126,7 +127,7 @@ class PublicProfileProjectsView(PublicProfileBase):
         profile, redirected = resolve_by_handle(handle, request.user, request)
         if redirected:
             return Response(status=302, headers={"Location": f"/api/v1/public/profiles/{redirected}/projects"})
-        rows = profile.projects.filter(public_visible=True) if profile.show_projects else []
+        rows = visible_projects(profile, owner=False).order_by('position', 'id') if profile.show_projects else []
         paginator = PageNumberPagination()
         paginator.page_size = 24
         page = paginator.paginate_queryset(rows, request, view=self)

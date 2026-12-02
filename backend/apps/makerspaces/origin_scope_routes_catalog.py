@@ -190,3 +190,6 @@ from . import origin_scope_routes_members as _members  # noqa: E402
 MODEL_LOOKUPS.update(_members.MODEL_LOOKUPS)
 QUERY_MAKERSPACE_PARAMS = _members.QUERY_MAKERSPACE_PARAMS
 QUERY_SCOPED_ROUTES |= _members.QUERY_SCOPED_ROUTES
+# Decision 1095: account-wide member routes (own organization membership, projects, profile) work with a native header.
+from . import origin_scope_routes_member_account as _member_account  # noqa: E402
+NATIVE_HEADER_GLOBAL_ROUTES |= _member_account.NATIVE_HEADER_GLOBAL_ROUTES

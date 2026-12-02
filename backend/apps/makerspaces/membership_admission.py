@@ -24,7 +24,8 @@ from apps.makerspaces.membership_gating import is_staff_invitation, require_modu
 from apps.makerspaces.membership_helpers import _eligible_user, _member_role, _outcome, normalized_email
 from apps.makerspaces.models import Makerspace, MakerspaceMembership, MembershipRequest
 
-OPEN_STATES = ("requested", "invited", "awaiting_vouches", "awaiting_payment", "changes_requested")
+OPEN_STATES = ("requested", "invited", "awaiting_vouches", "awaiting_payment", "changes_requested",
+               "accepted_awaiting_form", "held")
 
 
 def transition(actor, row, state, *, event=None):
@@ -35,24 +36,30 @@ def transition(actor, row, state, *, event=None):
                  meta={"from_state": previous, "to_state": state})
 
 
-def _prepare(row, user, policy, raw_answers, plan=None, join_fields=None, collect=True):
+def _prepare(row, user, policy, raw_answers, plan=None, join_fields=None, collect=True, profile_only=False,
+             files=True):
     require_member_account(user)
     row.user = user
     row.admission_managed = True
     row.application_schema = application_schema_for(row.makerspace, policy)
     row.selected_plan = plan if plan is not None else policy.default_plan
-    from apps.makerspaces import membership_join_fields
+    from apps.makerspaces import membership_answer_audit, membership_join_fields
+    previous = row.application_answers
     # An invitation claim (collect=False) never asks for the join-form extras: the invitation fixed the plan.
+    # Decision 975: a request-first request is profile-only -- the form is asked after staff accept it.
     row.application_answers = membership_join_fields.encode(
-        row.application_schema, raw_answers,
-        membership_join_fields.clean(row.makerspace, row.selected_plan, join_fields) if collect else None)
+        None if profile_only else row.application_schema, None if profile_only else raw_answers,
+        membership_join_fields.clean(row.makerspace, row.selected_plan, join_fields) if collect else None,
+        request=row, files=files)  # decision 989: the applicant's own file uploads bind here
+    row.form_completed_at = None if profile_only else timezone.now()
     row.expires_at = timezone.now() + timedelta(days=policy.request_expiry_days)
     row.rejoining = MakerspaceMembership.objects.filter(makerspace=row.makerspace, user=user).exists()
     row.save()
+    membership_answer_audit.record_change(user, row, previous, row.application_answers, via="application")
 
 
 def request_membership(user, makerspace, application_answers=None, *, plan_id=None, invite_code=None,
-                       unit_code=None, join_fields=None):
+                       unit_code=None, join_fields=None, grouping_values=None):
     require_member_account(user)
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     with transaction.atomic():
@@ -71,30 +78,46 @@ def request_membership(user, makerspace, application_answers=None, *, plan_id=No
             raise ValidationError({"detail": gettext("You are already an active member.")})
         from apps.makerspaces.membership_admission_plans import resolve_join
         plan, policy = resolve_join(makerspace, user, policy, plan_id, invite_code)
+        from apps.makerspaces import membership_join_order as join_order
+        order = join_order.effective_order(makerspace, policy)
+        profile_only = order == "request_first" and join_order.has_questions(application_schema_for(makerspace, policy))
         from apps.makerspaces.membership_join_units import record_request_unit, resolve_join_unit
         unit = resolve_join_unit(makerspace, user, plan, unit_code, invite_code)  # parity O-B1; None while units are off
+        from apps.groupings.assign import clean_join_values
+        chosen_groupings = clean_join_values(makerspace, grouping_values)  # decision 960; None while groupings are off
+        chosen_groupings = join_order.apply_link_groupings(makerspace, chosen_groupings,
+                                                           join_order.link_for(makerspace, invite_code))  # decision 975
         try:
             with transaction.atomic():
                 row = MembershipRequest.objects.create(
                     makerspace=makerspace, user=user, invite_email=normalized_email(user.email),
                     kind="request", state="requested", requested_by=user, assigned_role=_member_role(makerspace),
+                    via_invite=bool(invite_code),
                 )
         except IntegrityError as exc:
             raise AdmissionError("membership_request_exists", gettext("An open membership request already exists.")) from exc
-        _prepare(row, user, policy, application_answers, plan, join_fields)
+        _prepare(row, user, policy, application_answers, plan, join_fields, profile_only=profile_only)
         record_request_unit(row, unit)
+        from apps.groupings.assign import record_request_values
+        record_request_values(row, chosen_groupings)  # decision 960
         audit.record(user, "membership.requested", makerspace=makerspace, target=row)
         from apps.makerspaces.membership_notifications import notify_membership_request_pending
         notify_membership_request_pending(row)
         if vouching_on(makerspace, policy):
             transition(user, row, "awaiting_vouches")
-        elif policy.join_mode == "open":
-            row.approved_at = timezone.now()
-            row.approved_by = user
-            row.save(update_fields=["approved_at", "approved_by"])
-            result = advance(user, row, policy)
-            if isinstance(result, MakerspaceMembership):
-                return _outcome(outcome="joined", membership=result)
+        else:
+            handled, result = join_order.after_submit(row, policy, order)  # decision 975: order + auto-approval
+            if handled:
+                if isinstance(result, MakerspaceMembership):
+                    return _outcome(outcome="joined", membership=result)
+                row.refresh_from_db()
+            elif policy.join_mode == "open":
+                row.approved_at = timezone.now()
+                row.approved_by = user
+                row.save(update_fields=["approved_at", "approved_by"])
+                result = advance(user, row, policy)
+                if isinstance(result, MakerspaceMembership):
+                    return _outcome(outcome="joined", membership=result)
         return _outcome(outcome="requested", request=row)
 
 
@@ -127,19 +150,29 @@ def claim_invitation(user, request_id, application_answers=None):
         policy = plan_policy(makerspace, row.selected_plan or policy.default_plan, policy)
         if not _eligible_user(user) or user.access_status != "active":
             raise ValidationError({"detail": gettext("An unrestricted account with a verified email is required.")})
-        _prepare(row, user, policy, application_answers, row.selected_plan, collect=False)
+        from apps.makerspaces import membership_join_order as join_order
+        order = join_order.effective_order(makerspace, policy)
+        _prepare(row, user, policy, application_answers, row.selected_plan, collect=False,
+                 profile_only=order == "request_first" and join_order.has_questions(
+                     application_schema_for(makerspace, policy)))
+        row.via_invite = True
+        row.save(update_fields=["via_invite"])
         audit.record(user, "membership.invitation_claimed", makerspace=makerspace, target=row)
         from apps.makerspaces.membership_notifications import notify_membership_request_pending
         notify_membership_request_pending(row)
         if vouching_on(makerspace, policy):
             transition(user, row, "awaiting_vouches")
-        elif policy.join_mode == "open":
-            row.approved_at = timezone.now()
-            row.approved_by = user
-            row.save(update_fields=["approved_at", "approved_by"])
-            return advance(user, row, policy)
         else:
             transition(user, row, "requested")
+            handled, result = join_order.after_submit(row, policy, order)  # decision 975
+            if handled:
+                row.refresh_from_db()
+                return result if isinstance(result, MakerspaceMembership) else row
+            if policy.join_mode == "open":
+                row.approved_at = timezone.now()
+                row.approved_by = user
+                row.save(update_fields=["approved_at", "approved_by"])
+                return advance(user, row, policy)
         return row
 
 
@@ -181,6 +214,11 @@ def approve_request(actor, request, assigned_role, plan=None):
             raise ValidationError({"plan_id": gettext("Choose an active plan in this makerspace.")})
         from apps.makerspaces.membership_plan_policy import plan_policy
         policy = plan_policy(makerspace, row.selected_plan, policy)
+        from apps.makerspaces import membership_join_order as join_order
+        if (join_order.effective_order(makerspace, policy) == "request_first" and join_order.in_profile_stage(row)
+                and row.state != "invited"):
+            # Decision 975: request-first -- this decision ACCEPTS the person; the form comes next, then approval.
+            return join_order.accept_for_form(actor, row, policy, assigned_role)
         if vouching_on(makerspace, policy):
             from apps.makerspaces.membership_vouching import require_vouches
             require_vouches(row, policy)
@@ -207,7 +245,10 @@ def advance(actor, row, policy):
         return row
     from apps.makerspaces.membership_admission_payments import charge_admission, activate_admission
     payment = charge_admission(row, actor, policy)
-    if payment and (policy.payment_timing == "before_activation" or row.state == "awaiting_payment") and payment.status == "pending":
+    from apps.makerspaces.membership_join_order import effective_order
+    # Decision 975: DIRECT means "payment received" is a condition of activation, whatever the plan's timing.
+    pay_first = policy.payment_timing == "before_activation" or effective_order(row.makerspace, policy) == "direct"
+    if payment and (pay_first or row.state == "awaiting_payment") and payment.status == "pending":
         if row.state != "awaiting_payment":
             transition(actor, row, "awaiting_payment")
             from apps.makerspaces.membership_admission_notifications import notify_admission

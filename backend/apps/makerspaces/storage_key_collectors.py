@@ -41,6 +41,8 @@ def collect_private_object_keys(makerspace, *, include_coordination=True):
     collect_programme_keys(makerspace, add, include_coordination=include_coordination)
     from .storage_keys_cards import collect_card_keys
     collect_card_keys(makerspace, add, include_coordination=include_coordination)
+    from .storage_keys_application_files import collect_application_file_keys  # decision 989
+    collect_application_file_keys(makerspace, add, include_coordination=include_coordination)
     from apps.payments.models import PaymentDocument
     for key in PaymentDocument.objects.filter(makerspace=makerspace).values_list("branding_logo_key", flat=True):
         add(key)

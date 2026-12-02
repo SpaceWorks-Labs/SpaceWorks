@@ -71,6 +71,8 @@ def update_policy(actor, makerspace, data):
         for key, names in _GATES.items():
             if any(name in changed for name in names) and not membership_feature_on(makerspace, key):
                 raise CommunityError("feature_disabled", gettext("Turn on membership.%(key)s to change these settings.") % {"key": key})
+        if not changed:
+            return policy
         policy.updated_by = actor
         policy.full_clean(exclude=["updated_by"])
         policy.save()

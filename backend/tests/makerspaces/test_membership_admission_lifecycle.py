@@ -92,7 +92,7 @@ def test_walk_in_http_pending_shape_and_closed_refusal_roll_back_person_creation
     assert User.objects.count() == count
 
 
-@pytest.mark.skip(reason="Feature not in release 0.12.0: apps.accounts.staff_accounts.create_staff_account (separate staff accounts retired by #63/#66)")
+@pytest.mark.skip(reason="Feature not in release 1.0.0: apps.accounts.staff_accounts.create_staff_account (separate staff accounts retired by #63/#66)")
 def test_membership_off_keeps_core_walk_in_and_staff_invitation_behaviour():
     space, actor, _, _, _ = _setup("closed")
     disable_module(space, "membership")

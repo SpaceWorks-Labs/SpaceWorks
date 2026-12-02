@@ -57,7 +57,7 @@ PUBLICATION_FIELDS = (
 
 
 def apply_publication(profile, data):
-    for field in PUBLICATION_FIELDS:
-        if field in data:
-            setattr(profile, field, data[field])
-    profile.save(update_fields=[*PUBLICATION_FIELDS, "updated_at"])
+    touched = [field for field in PUBLICATION_FIELDS if field in data]  # fix839: never write columns not changed
+    for field in touched:
+        setattr(profile, field, data[field])
+    profile.save(update_fields=[*touched, "updated_at"])

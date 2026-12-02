@@ -76,6 +76,12 @@ class PublicClosedNoticeView(APIView):
     permission_classes = [IsActiveStaff]
 
     def space(self, request, makerspace_id):
+        from apps.admin_api.permissions import gate_local_action
+        from .folded_capabilities import require_capability
+        # 593: standing without MANAGE_MAKERSPACE is 403; no standing or no such space stays 404.
+        gate_local_action(request.user, rbac.Action.MANAGE_MAKERSPACE,
+                          servable_queryset(Makerspace.objects.all()), field="pk", pk=makerspace_id,
+                          before=lambda sid: require_capability(sid, FEATURE))
         rows = rbac.scope_by_action(request.user, rbac.Action.MANAGE_MAKERSPACE,
                                     servable_queryset(Makerspace.objects.all()), field="pk")
         return get_object_or_404(rows, pk=makerspace_id)

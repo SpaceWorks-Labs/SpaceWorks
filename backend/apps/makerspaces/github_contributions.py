@@ -108,5 +108,5 @@ def fetch_total(login):
         # Every failure mode lands here on purpose: an outage, a rate limit, a renamed
         # account and a changed response shape are all "no number today", and none of
         # them may propagate into a profile read.
-        logger.warning("github_contributions_failed", extra={"login": login, "error": str(exc)})
+        logger.warning("github_contributions_failed", extra={"error_code": "github_contributions_failed", "error_class": type(exc).__name__})
         return None

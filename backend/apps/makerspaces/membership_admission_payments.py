@@ -33,12 +33,25 @@ def charge_admission(row, actor, policy):
     row.charge_currency = plan.currency if plan else fee_currency
     if plan and row.joining_fee > 0 and plan.currency != fee_currency:
         raise AdmissionError("membership_currency_mismatch", gettext("The joining fee and plan must use the same currency."))
-    if not charge_tracking_enabled(row.makerspace, "membership"):
+    from apps.makerspaces.membership_plan_payment_mode import is_free, rail_allowed
+    if is_free(plan) or not charge_tracking_enabled(row.makerspace, "membership"):
         # #184 G8: membership money is not tracked here, so joining is free whatever the
         # payment timing -- nothing is recorded as owed, and the first term carries no price.
         row.first_term_amount, row.joining_fee = 0, 0
+    from types import SimpleNamespace
+    from apps.payments.pricing import quote
+    from apps.payments.pricing.rates import Rate
+    # The effective admission policy already resolved fee/rejoin overrides. Give those
+    # rates to the kernel so it rounds each component before summing the debt.
+    card = SimpleNamespace(currency=row.charge_currency, mode="paid",
+        default=lambda component: Rate(amount=row.joining_fee if component == "joining_fee" else 0,
+                                       source="default"))
+    current = quote(row.makerspace, "membership", target=plan if row.first_term_amount else None,
+                    params={"joining": True}, discounts=False, card=card)
+    row.first_term_amount = sum((line.net for line in current.lines if line.component == "dues"), 0)
+    row.joining_fee = sum((line.net for line in current.lines if line.component == "joining_fee"), 0)
     row.save(update_fields=["first_term_amount", "joining_fee", "charge_currency"])
-    amount = row.first_term_amount + row.joining_fee
+    amount = current.total
     if amount <= 0:
         return None
     from apps.managed_hosting.space_quotas import require_payment_capacity
@@ -48,13 +61,25 @@ def charge_admission(row, actor, policy):
         makerspace=row.makerspace, subject_type=Payment.SubjectType.MEMBERSHIP_REQUEST,
         subject_id=row.pk, member=row.user, amount=amount, currency=row.charge_currency,
         created_by=actor, subject_label=f"Membership admission{': ' + plan.name if plan else ''}",
+        pricing_snapshot=current.to_snapshot(),
     )
     row.admission_payment = payment
     row.save(update_fields=["admission_payment"])
-    if online_payments_enabled(row.makerspace, "membership"):
+    if rail_allowed(plan) and online_payments_enabled(row.makerspace, "membership"):
         from apps.makerspaces.membership_payments import _schedule_checkout
         _schedule_checkout(payment)
     return payment
+
+
+def owes_nothing(row, policy):
+    """True when joining costs this applicant nothing (free plan, charges untracked, or a zero price)."""
+    from apps.makerspaces.membership_plan_payment_mode import is_free
+    from apps.makerspaces.membership_plan_policy import joining_fee_for
+    plan = row.selected_plan
+    if is_free(plan) or not charge_tracking_enabled(row.makerspace, "membership"):
+        return True
+    fee, _currency = joining_fee_for(row.makerspace, policy, plan, row.user, rejoining=row.rejoining)
+    return (plan.amount if plan else 0) + fee <= 0
 
 
 def activate_admission(actor, row):
@@ -75,6 +100,8 @@ def activate_admission(actor, row):
     if row.user.is_walk_in and membership.can_refer:
         membership.can_refer = False
         membership.save(update_fields=["can_refer"])
+    from apps.makerspaces import join_contract
+    join_contract.on_membership_activated(membership)  # decision 975: lanes C (answers) and D (photo) subscribe
     return membership
 
 
@@ -140,7 +167,8 @@ def sweep_admissions(*, now=None, limit=200):
     scoped = rbac.scope_for_scheduled_work(MembershipRequest.objects.all()).filter(
         admission_managed=True, makerspace_id__in=live_space_ids("membership"),
     )
-    rows = scoped.filter(state__in=OPEN_STATES).filter(
+    # A held request waits for staff (or its hold expiry), so the expiry clock does not run on it (decision 975).
+    rows = scoped.filter(state__in=OPEN_STATES).exclude(state="held").filter(
         expires_at__lte=now,
     ).order_by("expires_at", "pk")[:limit]
     for row in bounded.page(rows, "admission-expiry"):
@@ -175,4 +203,9 @@ def sweep_admissions(*, now=None, limit=200):
             except Exception:
                 counts["failed"] += 1
                 logger.warning("membership_admission_activation_failed", extra={"request_id": row.pk})
+    try:
+        from apps.makerspaces.membership_join_hold import sweep_join_order
+        sweep_join_order(now=now, limit=limit, counts=counts)  # decision 975: hold expiry + form-due reminders
+    except Exception:  # noqa: BLE001 -- the join-order pass never hides the expiry/settlement results above
+        logger.exception("membership_join_order_sweep_failed")
     return counts

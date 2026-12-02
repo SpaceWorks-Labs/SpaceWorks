@@ -2,6 +2,7 @@
 email, "photo needs update". Authority by ACTION and every query scoped through rbac;
 settings are written through the L17 settings authority (Space Manager or a grant).
 """
+from django.db import transaction
 from django.utils.translation import gettext
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
@@ -43,6 +44,9 @@ class CardNoteSerializer(serializers.Serializer):
 
 
 def _space(actor, makerspace_id, action):
+    from apps.admin_api.permissions import gate_local_action
+    gate_local_action(actor, action, Makerspace.objects.all(), field="id", pk=makerspace_id,
+                      before=lambda sid: require_module(sid, "membership"))  # 593
     space = get_object_or_404(rbac.scope_by_action(actor, action, Makerspace.objects.all(), field="id"), pk=makerspace_id)
     require_module(space, "membership")
     return space
@@ -84,25 +88,30 @@ class MemberCardSettingsView(APIView):
         space = _space(request.user, makerspace_id, rbac.Action.MANAGE_MEMBER_CARDS)
         data = MemberCardSettingsSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        row = card_settings(space)
-        before = _payload(space)
-        for name, key in SETTING_KEYS.items():
-            if name in data.validated_data and data.validated_data[name] != getattr(row, name):
-                decision = assert_setting_write(request.user, space, "membership", key)
-                setattr(row, name, data.validated_data[name])
-                record_change(request.user, space, "membership", key, before[name], data.validated_data[name], decision)
-        row.save()
-        wanted = data.validated_data.get("design_approval_required")
-        if wanted is not None and wanted != before["design_approval_required"]:
-            decision = assert_setting_write(request.user, space, "membership", "card_designs.approval")
-            set_level(request.user, space, "membership", wanted)
-            record_change(request.user, space, "membership", "card_designs.approval", before["design_approval_required"],
-                          wanted, decision)
-        audit.record(request.user, "member_card.settings_updated", makerspace=space, target=space, meta={})
+        with transaction.atomic():
+            card_settings(space)  # ensure the row exists
+            row = MemberCardSettings.objects.select_for_update().get(makerspace=space)  # fix839: lock + fresh read
+            before = _payload(space)
+            for name, key in SETTING_KEYS.items():
+                if name in data.validated_data and data.validated_data[name] != getattr(row, name):
+                    decision = assert_setting_write(request.user, space, "membership", key)
+                    setattr(row, name, data.validated_data[name])
+                    record_change(request.user, space, "membership", key, before[name], data.validated_data[name], decision)
+            row.save()
+            wanted = data.validated_data.get("design_approval_required")
+            if wanted is not None and wanted != before["design_approval_required"]:
+                decision = assert_setting_write(request.user, space, "membership", "card_designs.approval")
+                set_level(request.user, space, "membership", wanted)
+                record_change(request.user, space, "membership", "card_designs.approval", before["design_approval_required"],
+                              wanted, decision)
+            audit.record(request.user, "member_card.settings_updated", makerspace=space, target=space, meta={})
         return Response(_payload(space))
 
 
 def _card(actor, pk, action=rbac.Action.MANAGE_MEMBER_CARDS):
+    from apps.admin_api.permissions import gate_local_action
+    gate_local_action(actor, action, MemberCard.objects.all(), pk=pk,
+                      before=lambda sid: require_module(sid, "membership"))  # 593
     card = get_object_or_404(rbac.scope_by_action(actor, action, MemberCard.objects.select_related(
         "makerspace", "membership__user", "membership__assigned_role")), pk=pk)
     require_module(card.makerspace, "membership")

@@ -1,6 +1,7 @@
 """Staff API for public stats: L17-authorized page settings and area-owned visibility."""
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -9,7 +10,7 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import ErrorSerializer
 from . import public_stats_settings as group
 from .models import Makerspace
-from .public_stats_capabilities import capabilities
+from .public_stats_capabilities import capabilities, holds_any_authority
 from .public_stats_settings_serializers import (
     PublicStatsSettingsErrorSerializer, PublicStatsSettingsInputError,
     PublicStatsSettingsResponseSerializer, PublicStatsSettingsSerializer,
@@ -47,6 +48,8 @@ class PublicStatsSettingsView(APIView):
 
     def _save(self, request, makerspace_id, *, partial):
         space = self.space(request, makerspace_id)
+        if not holds_any_authority(request.user, space):
+            raise PermissionDenied()  # authorize before the body is read (GAP-MEMBER2, 1168)
         data = PublicStatsSettingsSerializer(data=request.data, partial=partial)
         if not data.is_valid():
             raise PublicStatsSettingsInputError(data.errors)

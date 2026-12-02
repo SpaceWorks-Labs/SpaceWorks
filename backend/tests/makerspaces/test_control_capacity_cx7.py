@@ -1,5 +1,5 @@
 """Capacity at the actual registered admin forms, including the last-slot race."""
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Barrier
 
 import pytest

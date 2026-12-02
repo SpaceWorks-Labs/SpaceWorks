@@ -122,8 +122,9 @@ def test_inventory_manager_has_no_profile_action(profile):
                         membership_role=MakerspaceMembership.Role.INVENTORY_MANAGER,
                         role=User.Role.REQUESTER)
     client = authenticated_client(actor)
-    assert client.get(route(lab)).status_code == 404
-    assert client.patch(route(lab), {"country": "US"}, format="json").status_code == 404
+    # 593: local staff without MANAGE_MAKERSPACE get 403, not the outsider 404.
+    assert client.get(route(lab)).status_code == 403
+    assert client.patch(route(lab), {"country": "US"}, format="json").status_code == 403
 
 
 def test_archived_makerspaces_are_not_profile_targets(profile):

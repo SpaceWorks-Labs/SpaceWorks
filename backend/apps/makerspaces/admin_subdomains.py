@@ -31,6 +31,10 @@ class SubdomainRequestAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
         "updated_at",
     )
 
+    def has_add_permission(self, request):
+        # Every column is read-only: a request is filed by the tenant flow, an admin add would save a blank row.
+        return False
+
     @admin.action(description=gettext_lazy("Approve selected subdomain requests and provision"))
     def approve_and_provision(self, request, queryset):
         approved = skipped = 0

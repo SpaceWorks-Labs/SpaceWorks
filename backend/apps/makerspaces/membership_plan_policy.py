@@ -36,6 +36,8 @@ def plan_policy(makerspace, plan, base=None):
         policy.payment_timing = plan.payment_timing
     if plan.application_schema:
         policy.application_schema = plan.application_schema
+    if plan.join_order:  # decision 975: a plan may override the space's join order
+        policy.join_order = plan.join_order
     return policy
 
 

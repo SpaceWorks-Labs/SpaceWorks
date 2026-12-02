@@ -21,6 +21,7 @@ from .origin_scope_routes_catalog import (  # noqa: F401 - re-exported tables
     EVENT_MODEL_LOOKUPS,
     P2_EVENT_MODEL_LOOKUPS,
     MODEL_LOOKUPS,
+    QUERY_MAKERSPACE_PARAMS,
     P2_BOOKING_LOOKUPS,
 )
 
@@ -85,6 +86,14 @@ def _authoritative_route_targets(request, view=None):
     page_target = page_route_targets(url_name, kwargs, request)
     if page_target is not None:
         return page_target
+    from .origin_scope_routes_reimbursements import reimbursement_route_targets
+    reimbursement_target = reimbursement_route_targets(url_name, kwargs)
+    if reimbursement_target is not None:
+        return reimbursement_target
+    from .origin_scope_routes_members import member_machine_route_targets
+    member_target = member_machine_route_targets(url_name, kwargs)
+    if member_target is not None:
+        return member_target
     from .origin_scope_account_routes import account_route_targets
     account_target = account_route_targets(url_name, kwargs)
     if account_target is not None:
@@ -111,6 +120,16 @@ def _authoritative_route_targets(request, view=None):
         or url_name in REPLAY_TOKEN_ROUTES or url_name in PUBLIC_SLUG_ROUTES
         or url_name in QR_PAYLOAD_ROUTES or url_name in BODY_SCOPED_ROUTES
         or url_name in SERVICE_TOKEN_ROUTES or url_name in CARD_VERIFY_TOKEN_ROUTES)
+    if url_name in QUERY_MAKERSPACE_PARAMS:
+        query = getattr(request, 'query_params', None)
+        if query is None:
+            query = getattr(request, 'GET', {})
+        target = _positive_int(query.get(QUERY_MAKERSPACE_PARAMS[url_name]))
+        # Browser lists may omit the filter; a native selection may not. Only
+        # the parameter the view actually applies can bind a selected list.
+        invalid = target is None and request.headers.get('X-Makerspace-Id') is not None
+        if target is not None:
+            targets.add(target)
     if url_name in BODY_SCOPED_ROUTES:
         body = getattr(request, "data", {})
         target = _positive_int(body.get("makerspace_id")) if hasattr(body, "get") else None
@@ -209,8 +228,11 @@ def _positive_int(value):
 def _lookup_makerspace_id(url_name, pk):
     model_path, field = MODEL_LOOKUPS[url_name]
     model = apps.get_model(model_path)
+    # Staff role targets are staff-track rows; the default manager is community-only.
+    # This resolves ownership only; session binding, MFA and RBAC still authorize it.
+    manager = model.staff_tracks if url_name == "admin-membership-role-m2" else model.objects
     try:
-        return model.objects.values_list(field, flat=True).get(pk=pk)
+        return manager.values_list(field, flat=True).get(pk=pk)
     except model.DoesNotExist:
         return None
 

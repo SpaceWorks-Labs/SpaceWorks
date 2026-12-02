@@ -9,7 +9,7 @@ One endpoint set serves both the avatar and a project image, discriminated by an
 key-collision check.
 """
 
-from django.utils.translation import gettext
+from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
 from rest_framework.exceptions import ValidationError
@@ -36,11 +36,25 @@ IMAGE_KIND = profile_images.IMAGE_KIND
 
 
 class ProfileImageUploadRequestSerializer(PublicImageUploadRequestSerializer):
-    project_id = serializers.IntegerField(required=False)
+    project_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
 
 
 class ProfileImageAttachRequestSerializer(PublicImageAttachRequestSerializer):
-    project_id = serializers.IntegerField(required=False)
+    project_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
+
+
+class ProfileImageClearQuerySerializer(serializers.Serializer):
+    """`DELETE ...?project_id=<id>`: present-but-unparseable is a 400, never "no project".
+
+    Absent clears the avatar, so a malformed id that degraded to absent would destroy a different
+    image than the one the caller named. The ids are bounded like the upload and attach bodies.
+    """
+
+    project_id = serializers.IntegerField(
+        required=False, min_value=1, max_value=9223372036854775807,
+        error_messages={"invalid": gettext_lazy("Invalid project id."),
+                        "min_value": gettext_lazy("Invalid project id."),
+                        "max_value": gettext_lazy("Invalid project id.")})
 
 
 class AccountProfileImageView(AccountOwnerView):
@@ -168,15 +182,10 @@ class AccountProfileImageView(AccountOwnerView):
     def delete(self, request, **kwargs):
         user = self.actor(request, **kwargs)
         profile = account_profile_for(user)
-        raw_project_id = request.query_params.get("project_id")
-        project = None
-        if raw_project_id is not None:
-            # A malformed id must NOT degrade to "no project": that branch clears the
-            # avatar, so `?project_id=abc` would destroy a different image than the one
-            # the caller named. Present-but-unparseable is a 400.
-            if not raw_project_id.isdigit():
-                raise ValidationError({"project_id": gettext("Invalid project id.")})
-            project = self._project(profile, int(raw_project_id))
+        query = ProfileImageClearQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        # A malformed id must NOT degrade to "no project" (see the serializer): it is a 400.
+        project = self._project(profile, query.validated_data.get("project_id"))
         if project is not None:
             profile_images.clear_project_image(profile, project)
         elif profile.avatar_key:

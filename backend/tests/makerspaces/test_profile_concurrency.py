@@ -20,7 +20,7 @@ def profile():
 
 @pytest.mark.django_db(transaction=True)
 def test_profile_currency_and_payment_settings_edits_serialize_without_losing_fields(profile):
-    from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+    from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
     from threading import Barrier
     from django.db import close_old_connections, connection
     lab, manager, _ = profile
@@ -47,7 +47,7 @@ def test_profile_currency_and_payment_settings_edits_serialize_without_losing_fi
 
 
 def test_first_profile_currency_save_serializes_with_first_payment_settings_save(profile, monkeypatch):
-    from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+    from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
     from threading import Barrier
     from django.db import close_old_connections, connection
     lab, manager, _ = profile

@@ -5,6 +5,7 @@ from rest_framework import serializers as s
 from apps.payments.money_fields import MoneyField
 from .public_page_sections import About, Links, Testimonials, Titled
 from .public_page_contract import PALETTES
+from .public_page_sections_extra import TimelineEntry
 
 
 class PublicGalleryItem(s.Serializer):
@@ -189,11 +190,73 @@ class PublicCrew(Titled):
     results = PublicCrewCard(many=True)
 
 
+class PublicHero(Titled):
+    headline = s.CharField(allow_blank=True)
+    subheadline = s.CharField(allow_blank=True)
+    cta_label = s.CharField(allow_blank=True)
+    cta_url = s.CharField(allow_blank=True)
+
+
+class PublicLiveCount(s.Serializer):
+    key = s.ChoiceField(choices=("members", "items_available", "events_this_month"))
+    value = s.IntegerField(allow_null=True)
+    suppressed = s.BooleanField()
+
+
+class PublicLiveCounts(Titled):
+    """Aggregates only; a figure under 5 is `suppressed` with a null value."""
+
+    metrics = PublicLiveCount(many=True)
+
+
+class PublicShowcaseItem(s.Serializer):
+    url = s.CharField(allow_null=True)
+    alt = s.CharField()
+    name = s.CharField(allow_blank=True)
+    caption = s.CharField(allow_blank=True)
+
+
+class PublicCardShowcase(Titled):
+    items = PublicShowcaseItem(many=True)
+
+
+class PublicTimeline(Titled):
+    entries = TimelineEntry(many=True)
+
+
+class PublicImageRef(s.Serializer):
+    url = s.CharField(allow_null=True)
+    alt = s.CharField()
+
+
+class PublicImageText(Titled):
+    image = PublicImageRef(allow_null=True)
+    image_side = s.ChoiceField(choices=("left", "right"))
+    markdown = s.CharField(allow_blank=True)
+
+
+class PublicDownload(s.Serializer):
+    id = s.UUIDField()
+    label = s.CharField()
+    kind = s.ChoiceField(choices=("asset", "link"))
+    url = s.CharField()
+
+
+class PublicDownloads(Titled):
+    entries = PublicDownload(many=True)
+
+
+class PublicVideo(Titled):
+    embed_url = s.CharField()
+
+
 PUBLIC_PAYLOADS = {"about": About, "gallery": PublicGallery, "team": PublicTeam,
     "testimonials": Testimonials, "links": Links, "upcoming_events": PublicUpcoming,
     "organization_events": PublicOrganizationEvents, "linked_makerspaces": PublicLinkedSpaces,
     "stats": PublicStats, "location": PublicLocation, "functional_content": PublicFunctional,
-    "membership_plans": PublicMembershipPlans, "sponsors": PublicSponsors, "shop": PublicShop, "crew": PublicCrew}
+    "membership_plans": PublicMembershipPlans, "sponsors": PublicSponsors, "shop": PublicShop, "crew": PublicCrew,
+    "hero": PublicHero, "live_counts": PublicLiveCounts, "card_showcase": PublicCardShowcase,
+    "timeline": PublicTimeline, "image_text": PublicImageText, "downloads": PublicDownloads, "video": PublicVideo}
 
 
 class ProjectedSection(s.Serializer):

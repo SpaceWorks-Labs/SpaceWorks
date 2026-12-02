@@ -7,13 +7,15 @@ from apps.inventory import public_image_storage
 
 from .models_account_profile import AccountProfile, AccountProject
 from .models_profiles import PublicHandle
+from .models_showcase import ProjectImage
 
 
 def purge_account_profile(user):
     profile = AccountProfile.objects.filter(user=user).first()
     keys = set()
     if profile is not None:
-        keys = {profile.avatar_key, *AccountProject.objects.filter(profile=profile).values_list("image_key", flat=True)}
+        keys = {profile.avatar_key, *AccountProject.objects.filter(profile=profile).values_list("image_key", flat=True),
+                *ProjectImage.objects.filter(project__profile=profile).values_list("image_key", flat=True)}
         profile.delete()  # children cascade
     # The handle is the person's public name. It is NOT freed at once (SECURITY-REVIEW L-P2): it is
     # retired into the same 30-day reservation a released handle gets, so nobody can take over a
@@ -47,4 +49,5 @@ def without_account_held(keys):
         return []
     held = set(AccountProfile.objects.filter(avatar_key__in=keys).values_list("avatar_key", flat=True))
     held |= set(AccountProject.objects.filter(image_key__in=keys).values_list("image_key", flat=True))
+    held |= set(ProjectImage.objects.filter(image_key__in=keys).values_list("image_key", flat=True))
     return [key for key in keys if key not in held]

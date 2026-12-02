@@ -59,7 +59,8 @@ def test_setup_progress_is_tenant_scoped_and_derived():
 def test_inventory_manager_cannot_read_setup_state():
     space = make_space("ux-setup-denied")
     actor = make_member("ux-inventory-only", space, membership_role=MakerspaceMembership.Role.INVENTORY_MANAGER)
-    assert authenticated_client(actor).get(setup_url(space)).status_code == 404
+    # Decision 593/733 (D07): staff standing in the space without the action answers 403; only non-staff keep the 404.
+    assert authenticated_client(actor).get(setup_url(space)).status_code == 403
 
 
 def test_feature_only_change_does_not_claim_modules_were_chosen():

@@ -136,3 +136,7 @@ PAYLOADS = {"about": About, "gallery": Gallery, "team": Team, "testimonials": Te
             "shop": Titled,
             # Release 2 (#128 C-36): event pages only; live crew cards, `events.crew`.
             "crew": Titled}
+
+# Decision 960 (item 7): hero+CTA, live counts, card showcase, timeline, image+text, downloads, video.
+from .public_page_sections_extra import EXTRA_PAYLOADS  # noqa: E402  (needs StrictSerializer/Titled/URL above)
+PAYLOADS.update(EXTRA_PAYLOADS)

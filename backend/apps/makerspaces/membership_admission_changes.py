@@ -5,8 +5,8 @@
 * Staff (`manage_members`, inside their unit scope) ask once per request, with a note the applicant reads. The
   expiry clock restarts so the applicant has a fair window. Behind `membership.ask_changes`.
 * The applicant (and only the applicant) edits answers and join-form extras and resubmits; the request goes back
-  to the queue (or to the vouching step when vouching is on, keeping the vouches already given). There is no second
-  round: a request already sent back once cannot be sent back again, which is what bounds the loop.
+  to the queue (or to the vouching step when vouching is on, keeping the vouches already given). Up to `MAX_ROUNDS`
+  (3) rounds: a request already sent back that many times cannot be sent back again, which is what bounds the loop.
 * A request waiting for changes can still be cancelled by the applicant or declined by staff (both go through
   `close_admission` / `revoke_request`), and it expires like any open request.
 * Switching `membership.ask_changes` off never strands such a request: resubmission stays available, only new
@@ -29,7 +29,7 @@ from apps.makerspaces.membership_admission_settings import AdmissionError, setti
 from apps.makerspaces.membership_features import require_membership_feature_locked
 from apps.makerspaces.models import Makerspace, MembershipRequest
 
-MAX_ROUNDS = 1
+MAX_ROUNDS = 3  # decision 975: was a single round
 ASKABLE_STATES = ("requested", "awaiting_vouches")
 
 
@@ -59,7 +59,7 @@ def request_changes(actor, request, reason):
                                  gettext("Only a pending application can be sent back for changes."))
         if row.changes_rounds >= MAX_ROUNDS:
             raise AdmissionError("membership_changes_already_asked",
-                                 gettext("This application was already sent back once."))
+                                 gettext("This application was already sent back the most times it can be."))
         previous, now = row.state, timezone.now()
         row.state = MembershipRequest.State.CHANGES_REQUESTED
         row.changes_note, row.changes_requested_at = reason, now
@@ -92,11 +92,19 @@ def resubmit(user, request, application_answers=None, join_fields=None):
             raise AdmissionError("membership_request_expired", gettext("This membership application has expired."))
         extras = membership_join_fields.clean(space, row.selected_plan, join_fields,
                                               existing=membership_join_fields.stored(row))
-        row.application_answers = membership_join_fields.encode(row.application_schema, application_answers, extras)
+        previous = row.application_answers
+        from apps.makerspaces.membership_join_order import in_profile_stage
+        # A request-first request that was sent back before its form is still profile-only: no answers yet.
+        profile_only = in_profile_stage(row)
+        row.application_answers = membership_join_fields.encode(
+            None if profile_only else row.application_schema, None if profile_only else application_answers, extras,
+            request=row)  # decision 989
         policy = plan_policy(space, row.selected_plan, settings_for(space))
         row.state = (MembershipRequest.State.AWAITING_VOUCHES if vouching_on(space, policy)
                      else MembershipRequest.State.REQUESTED)
         row.save(update_fields=["state", "application_answers", "updated_at"])
+        from apps.makerspaces import membership_answer_audit
+        membership_answer_audit.record_change(user, row, previous, row.application_answers, via="resubmission")
         audit.record(user, "membership.request_resubmitted", makerspace=space, target=row,
                      meta={"from_state": "changes_requested", "to_state": row.state, "round": row.changes_rounds})
         from apps.makerspaces.membership_admission_notifications import notify_admission

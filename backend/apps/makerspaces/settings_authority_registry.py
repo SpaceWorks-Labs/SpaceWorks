@@ -110,6 +110,25 @@ EXTRA_SETTING_KEYS = (
 )
 
 
+from apps.integrations.notification_catalog_programme_updates import PROGRAMME_UPDATES
+from apps.integrations.notification_catalog_outcomes import HARDWARE_EVENTS, BOOKING_EVENTS
+EXTRA_SETTING_KEYS += tuple((module, "notifications.template." + key) for module, events in (
+    ("events", PROGRAMME_UPDATES), ("inventory", HARDWARE_EVENTS), ("bookings", BOOKING_EVENTS)) for key in events)
+
+# Enrol the pass-1 money editors and pass-2 operational editors in the same
+# grant/lock catalogue their writers already consult. Notifications has no
+# module-manager action; its timing and authority wording remain SM-only.
+from apps.integrations.notification_catalog_money import REIMBURSEMENT_EVENTS, PAYOUT_EVENTS, template_key
+from apps.integrations.notification_catalog_authority import EVENTS as AUTHORITY_EVENTS
+from apps.integrations.notification_catalog_operations import EVENTS as OPERATION_EVENTS
+EXTRA_SETTING_KEYS += (
+    ("notifications", "notifications.timing"),
+    *((module, "notifications.template." + template_key(event))
+      for module, events in (("events", REIMBURSEMENT_EVENTS), ("payments", PAYOUT_EVENTS)) for event in events),
+    *(("notifications", "notifications.template." + event) for event in AUTHORITY_EVENTS + OPERATION_EVENTS),
+)
+
+
 def is_finance_setting(module, key):
     return module in FINANCE_MODULES or key.startswith(FINANCE_PREFIXES)
 

@@ -20,7 +20,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.account_kind_guards import require_member_account
 from apps.accounts.models import User
-from apps.accounts.schemas_self_service import ACCOUNT_ERRORS as ERRORS
+from apps.accounts.schemas_self_service import ACCOUNT_ERRORS as ERRORS, AccountFailureSerializer
 from apps.makerspaces import guest_pass_day, guest_pass_issue, guest_pass_lifecycle
 from apps.makerspaces.guest_pass_policy import GuestPassError
 from apps.makerspaces.guest_pass_queries import visit_summary
@@ -32,6 +32,7 @@ from apps.makerspaces.serializers_guest_passes import (
     SponsorResultSerializer, WaiverAcceptSerializer,
 )
 from apps.makerspaces.servability import servable_queryset
+from apps.payments.money import minor_unit_exponent
 
 MEMBER_TAG, PUBLIC_TAG = "Member guest passes", "Public guest passes"
 _GENERIC = gettext_lazy("If that e-mail belongs to an account, the guest has been given a pass for today.")
@@ -99,7 +100,9 @@ class SponsoredGuestsView(APIView):
                                "the space asks for it, and within the space's guest limit. The guest needs an "
                                "account. Always answers 202 with the same text whether or not the e-mail has "
                                "an account.",
-                   request=SponsorInputSerializer, responses={202: SponsorResultSerializer, **ERRORS})
+                   request=SponsorInputSerializer, responses={202: SponsorResultSerializer, **ERRORS,
+                       409: OpenApiResponse(response=AccountFailureSerializer,
+                           description="operation_id_reused: the operation ID names different issuing details.")})
     def post(self, request, makerspace_id):
         space = _space(request.user, makerspace_id)
         data = SponsorInputSerializer(data=request.data)
@@ -169,8 +172,11 @@ class DayPassPurchaseView(APIView):
     @extend_schema(tags=[MEMBER_TAG], summary="Buy a day pass",
                    description="Issues the pass for today or a later local day. A priced pass records the "
                                "amount owed first; it unlocks once the charge is paid or waived (online when "
-                               "online payments are on, otherwise at the desk). Needs membership.day_passes.",
-                   request=PurchaseSerializer, responses={201: PurchaseResultSerializer, **ERRORS})
+                               "online payments are on, otherwise at the desk). Needs membership.day_passes. "
+                               "409 operation_id_reused if the day, product, holder or actor changed.",
+                   request=PurchaseSerializer, responses={201: PurchaseResultSerializer, **ERRORS,
+                       409: OpenApiResponse(response=AccountFailureSerializer,
+                           description="operation_id_reused: the operation ID names different issuing details.")})
     def post(self, request, makerspace_id, product_id):
         space = _space(request.user, makerspace_id, "day_passes")
         data = PurchaseSerializer(data=request.data)
@@ -181,7 +187,8 @@ class DayPassPurchaseView(APIView):
             operation_id=data.validated_data.get("operation_id"))
         return Response(PurchaseResultSerializer({
             "pass_id": row.pk, "status": row.status, "payment_id": payment.pk if payment else None,
-            "payment_status": payment.status if payment else None, "amount": str(product.amount),
+            "payment_status": payment.status if payment else None,
+            "amount": format(payment.amount, f".{minor_unit_exponent(payment.currency)}f") if payment else "0",
             "currency": payment.currency if payment else product.currency}).data, status=status.HTTP_201_CREATED)
 
 

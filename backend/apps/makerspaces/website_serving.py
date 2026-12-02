@@ -5,6 +5,7 @@ import hashlib
 import json
 
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 from django.core.cache import cache
 from django.http import Http404, HttpResponse
@@ -41,7 +42,7 @@ def private_image_response(key):
             data = body.read(MAX_BYTES + 1)
         if len(data) != size:
             raise storage.StorageUnavailable
-    except (BotoCoreError, ClientError, OSError, storage.StorageUnavailable):
+    except (BotoCoreError, ClientError, OSError, storage.StorageUnavailable, ResponseParserError):
         return HttpResponse("Image storage is unavailable.", status=503)
     response = HttpResponse(data, content_type="image/webp")
     response["Cache-Control"] = "private, no-store"

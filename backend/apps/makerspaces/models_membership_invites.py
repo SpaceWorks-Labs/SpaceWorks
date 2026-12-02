@@ -21,6 +21,8 @@ class MembershipInviteLink(models.Model):
     #: Parity O-B1: a link may preselect the member unit the joiner lands in.
     unit = models.ForeignKey("makerspaces.MemberUnit", null=True, blank=True, on_delete=models.SET_NULL,
                              related_name="invite_links")
+    #: Decision 975: grouping values the link presets, `{"<dimension_id>": value_id}` (`membership.groupings`).
+    grouping_values = models.JSONField(default=dict, blank=True)
     max_uses = models.PositiveIntegerField(default=1)
     uses = models.PositiveIntegerField(default=0)
     expires_at = models.DateTimeField(null=True, blank=True)

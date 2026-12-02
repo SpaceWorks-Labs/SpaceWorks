@@ -27,11 +27,13 @@ def code_digest(code):
     return hmac.new(settings.SECRET_KEY.encode(), message, hashlib.sha256).hexdigest()
 
 
-def create_link(actor, makerspace, *, label="", plan_id=None, max_uses=1, expires_at=None, unit_id=None):
+def create_link(actor, makerspace, *, label="", plan_id=None, max_uses=1, expires_at=None, unit_id=None,
+                grouping_values=None):
     if not 1 <= int(max_uses) <= MAX_USES:
         raise ValidationError({"max_uses": gettext('Use a limit between 1 and {MAX_USES}.').format(MAX_USES=MAX_USES)})
     if expires_at is not None and expires_at <= timezone.now():
         raise ValidationError({"expires_at": gettext("Choose a time in the future.")})
+    _require_preset_scope(actor, makerspace, plan_id, unit_id, grouping_values)
     plan = None
     if plan_id is not None:
         plan = MembershipPlan.objects.filter(makerspace=makerspace, pk=plan_id, is_active=True,
@@ -45,18 +47,54 @@ def create_link(actor, makerspace, *, label="", plan_id=None, max_uses=1, expire
         unit = MemberUnit.objects.filter(makerspace=makerspace, pk=unit_id, archived_at__isnull=True).first()
         if unit is None or not membership_feature_on(makerspace, "units"):
             raise ValidationError({"unit_id": gettext("Choose an active unit in this makerspace.")})
+    presets = _clean_grouping_presets(makerspace, grouping_values)
     code = secrets.token_urlsafe(18)
     with transaction.atomic():
         from apps.tenant_migration.gate_runtime import assert_write_allowed
         assert_write_allowed(makerspace.pk)
         link = MembershipInviteLink.objects.create(
             makerspace=makerspace, code_digest=code_digest(code), label=(label or "")[:120], plan=plan, unit=unit,
-            max_uses=int(max_uses), expires_at=expires_at, created_by=actor,
+            grouping_values=presets, max_uses=int(max_uses), expires_at=expires_at, created_by=actor,
         )
         audit.record(actor, "membership.invite_link_created", makerspace=makerspace, target=link,
                      meta={"link_id": link.pk, "plan_id": plan.pk if plan else None, "max_uses": link.max_uses,
-                           "unit_id": unit.pk if unit else None})
+                           "unit_id": unit.pk if unit else None,
+                           "grouping_presets": len(presets)})  # a count, never ids (audit reference guard)
     return link, code
+
+
+def _require_preset_scope(actor, makerspace, plan_id, unit_id, grouping_values):
+    """A unit- or grouping-scoped staff member can mint links only inside their own scope (F-6)."""
+    from django.http import Http404
+    from apps.accounts import rbac
+    from apps.makerspaces import member_unit_scope as scope
+    action = rbac.Action.MANAGE_MEMBERS
+    if unit_id is not None:
+        from apps.makerspaces.models_member_units import MemberUnit
+        unit = MemberUnit.objects.filter(makerspace=makerspace, pk=unit_id).first()
+        if unit is not None and not scope.unit_in_scope(actor, makerspace.pk, unit, action):
+            raise Http404()
+    if plan_id is not None or grouping_values:
+        scope.require_space_wide(actor, makerspace.pk, action)
+
+
+def _clean_grouping_presets(makerspace, raw):
+    """`{"<dimension_id>": value_id}` for live values of this space (decision 975); a 400 on anything else."""
+    if not raw:
+        return {}
+    from apps.groupings.models import GroupingValue
+    from apps.makerspaces.membership_features import membership_feature_on
+    if not membership_feature_on(makerspace, "groupings"):
+        raise ValidationError({"grouping_values": gettext("Turn on membership groupings to preset a value.")})
+    cleaned = {}
+    for dimension_id, value_id in raw.items():
+        value = GroupingValue.objects.select_related("dimension").filter(
+            makerspace=makerspace, dimension_id=dimension_id, pk=value_id, archived_at__isnull=True,
+            dimension__archived_at__isnull=True).first()
+        if value is None:
+            raise ValidationError({"grouping_values": gettext("Choose active values of this makerspace's dimensions.")})
+        cleaned[str(value.dimension_id)] = value.pk
+    return cleaned
 
 
 def revoke_link(actor, link):

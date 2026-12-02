@@ -7,7 +7,6 @@ off (#95). Nothing here returns staff notes or staff-written reasons.
 from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
-from rest_framework import serializers
 from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -26,13 +25,14 @@ from apps.makerspaces.serializers_membership_l4 import (
 )
 
 
-def mine(user, makerspace_id, feature):
+def mine(user, makerspace_id, feature=None):
     require_member_account(user)
     if not user.is_active or user.access_status != "active" or user.is_walk_in:
         raise PermissionDenied(gettext("An active member account is required."))
     rows = rbac.scope_by_makerspace(user, MakerspaceMembership.objects.select_related("makerspace"))
     membership = get_object_or_404(rows, user=user, makerspace_id=makerspace_id, status="active")
-    require_membership_feature(membership.makerspace, feature)
+    if feature:
+        require_membership_feature(membership.makerspace, feature)
     return membership
 
 
@@ -103,8 +103,9 @@ class MemberErasureWithdrawView(APIView):
     @extend_schema(tags=["Member account"], summary="Withdraw your open erasure request",
                    request=None, responses={200: ErasureRequestSerializer, **ERRORS})
     def post(self, request, makerspace_id, request_id):
-        membership = mine(request.user, makerspace_id, "erasure")
+        membership = mine(request.user, makerspace_id)
         row = get_object_or_404(MembershipErasureRequest, pk=request_id, membership=membership)
+        require_membership_feature(membership.makerspace, "erasure")
         return Response(ErasureRequestSerializer(membership_erasure.withdraw(request.user, row)).data)
 
 

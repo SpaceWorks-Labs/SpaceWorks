@@ -106,6 +106,13 @@ class PublicConfigView(APIView):
                     "client_id": row.client_id,
                     "issuer": row.issuer,
                 }
+                if row.is_hosted:
+                    # Supabase/Firebase (decision 949): the browser starts these itself, so it
+                    # gets the kind plus PUBLIC identifiers only -- project URL or Firebase web
+                    # config, and the upstream choices. Nothing secret exists to publish.
+                    from apps.accounts.hosted_idp_config import public_hosted_fields
+
+                    configured[row.provider_key].update(public_hosted_fields(row))
         if configured:
             payload["social_auth"] = configured
         # Omitted entirely when SMS is unconfigured, exactly like social_auth above: an

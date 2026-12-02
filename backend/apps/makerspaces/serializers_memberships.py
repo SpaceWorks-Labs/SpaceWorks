@@ -1,18 +1,21 @@
 from django.utils.translation import gettext
 from rest_framework import serializers
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class MembershipRequestCreateSerializer(serializers.Serializer):
-    application_answers = serializers.JSONField(required=False, allow_null=True)
+    application_answers = serializers.JSONField(required=False, allow_null=True, validators=[MaxItemsValidator(200)])
     # X8: a publicly listed plan the applicant chose (`membership.public_plans`), and
     # X11: a multi-use invite link's code (`membership.admission_tools`).
-    plan_id = serializers.IntegerField(required=False, allow_null=True)
+    plan_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     invite_code = serializers.CharField(required=False, allow_blank=True, max_length=64)
     # Parity O-B1: the unit code from `?unit=CODE` (`membership.units`); inert while units are off.
     unit_code = serializers.CharField(required=False, allow_blank=True, max_length=6)
     # Parity O-B2: {phone, state_code, photo:{object_key, content_type, consent}} per the plan's `join_fields` modes.
-    join_fields = serializers.JSONField(required=False, allow_null=True)
-    website = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    join_fields = serializers.JSONField(required=False, allow_null=True, validators=[MaxItemsValidator(200)])
+    # Decision 960: {"<dimension id>": value id} for the dimensions the join form asks (`membership.groupings`).
+    grouping_values = serializers.JSONField(required=False, allow_null=True, validators=[MaxItemsValidator(50)])
+    website = serializers.CharField(required=False, allow_blank=True, write_only=True, max_length=200)
 
     def validate_website(self, value):
         if value:
@@ -87,7 +90,7 @@ class MemberWaiverResponseSerializer(serializers.Serializer):
 
 
 class WaiverPublishSerializer(serializers.Serializer):
-    body = serializers.CharField(required=False, allow_blank=True)
+    body = serializers.CharField(required=False, allow_blank=True, max_length=50000)
     version = serializers.CharField(required=False, allow_blank=True, max_length=64)
     clear = serializers.BooleanField(required=False, default=False)
 

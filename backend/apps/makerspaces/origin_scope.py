@@ -106,9 +106,9 @@ def validate_native_makerspace_scope(request, user, grant):
         if not own_charges:
             raise PermissionDenied(gettext('Makerspace selection is not available.'))
 
-    url_name, targets, invalid, native_route_allowed = request_route_targets(
-        request
-    )
+    from .origin_scope_native_member import member_owned_route_targets
+    url_name, targets, invalid, native_route_allowed = member_owned_route_targets(
+        request, request_route_targets)  # decision 1112: member-owned watch routes are space-neutral
     if not native_route_allowed:
         from .origin_scope_native_slug import native_slug_targets
         slug = native_slug_targets(request)
@@ -124,9 +124,17 @@ def validate_native_makerspace_scope(request, user, grant):
     from .origin_scope_routes_public_pages import GLOBAL_ROUTES
     if url_name in GLOBAL_ROUTES:
         raise PermissionDenied(gettext("Global organization pages cannot select a makerspace."))
+    from .origin_scope_concealment import is_object_addressed, uniform_object_refusal
+    if (staff_grant and native_route_allowed and is_object_addressed(request)
+            and (invalid or (targets and targets != {makerspace_id}))):
+        raise uniform_object_refusal()  # decision 625: foreign == missing for an object id in the path
     if invalid or not native_route_allowed:
         raise PermissionDenied(gettext('Makerspace target could not be resolved.'))
     if targets and targets != {makerspace_id}:
+        resolver = getattr(request, 'resolver_match', None)
+        if 'makerspace_slug' in ((resolver.kwargs if resolver else None) or {}):
+            # Decision 1119(b): a public foreign slug answers the missing-slug text, so it tells nothing more.
+            raise PermissionDenied(gettext('Makerspace target could not be resolved.'))
         raise PermissionDenied(
             gettext('Makerspace target does not match the selected makerspace.')
         )

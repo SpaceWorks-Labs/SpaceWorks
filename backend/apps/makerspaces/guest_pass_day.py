@@ -16,7 +16,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
-from apps.makerspaces.guest_pass_issue import check_holder, create_pass, day_window, replay_pass
+from apps.makerspaces.guest_pass_issue import check_holder, create_pass, day_window, issuing_intent, replay_pass
 from apps.makerspaces.guest_pass_policy import GuestPassError, policy_for
 from apps.makerspaces.membership_features import require_membership_feature_locked
 from apps.makerspaces.models import DayPassProduct, GuestPass
@@ -86,13 +86,14 @@ def sell_day_pass(actor, makerspace, holder, product, *, day=None, operation_id=
     now = now or timezone.now()
     with transaction.atomic():
         makerspace = require_membership_feature_locked(makerspace, "day_passes")
-        product = DayPassProduct.objects.select_for_update().filter(pk=product.pk, makerspace=makerspace).first()
-        if product is None or not product.is_active or product.archived_at is not None:
-            raise GuestPassError("product_unavailable", gettext("That day pass is not on sale."), status_code=404)
-        replay = replay_pass(makerspace, holder, operation_id)
+        intent = issuing_intent(actor, holder, "sale", day=day, product=product)
+        replay = replay_pass(makerspace, holder, operation_id, intent=intent)
         if replay is not None:  # a retry returns the first call's pass and its charge, whatever the caps say now
             return replay, Payment.objects.filter(
                 makerspace=makerspace, subject_id=replay.pk, subject_type=Payment.SubjectType.GUEST_PASS).first()
+        product = DayPassProduct.objects.select_for_update().filter(pk=product.pk, makerspace=makerspace).first()
+        if product is None or not product.is_active or product.archived_at is not None:
+            raise GuestPassError("product_unavailable", gettext("That day pass is not on sale."), status_code=404)
         priced = product.amount > Decimal("0")
         if priced and not charge_tracking_enabled(makerspace, "membership"):
             raise GuestPassError("charges_off", gettext("This space is not charging for passes; ask staff for a free pass."))
@@ -102,7 +103,7 @@ def sell_day_pass(actor, makerspace, holder, product, *, day=None, operation_id=
         _check_caps(makerspace, product, pass_day, policy)
         row, created = create_pass(makerspace, holder, GuestPass.Kind.DAY, start, end, pass_day, issuer=actor,
                                    product=product, operation_id=operation_id, policy=policy,
-                                   template=product.entitlements)
+                                   template=product.entitlements, intent=intent)
         payment = Payment.objects.filter(makerspace=makerspace, subject_id=row.pk,
                                          subject_type=Payment.SubjectType.GUEST_PASS).first()
         if priced and payment is None:

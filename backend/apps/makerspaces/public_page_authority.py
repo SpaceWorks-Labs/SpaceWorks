@@ -9,6 +9,7 @@ Never lock nullable joined FKs with select_for_update.
 from django.utils.translation import gettext
 from django.contrib.auth import get_user_model
 from rest_framework.exceptions import PermissionDenied, NotFound
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from apps.accounts import rbac
 from apps.accounts.staff_identity import has_staff_role, is_platform
@@ -80,9 +81,13 @@ def read_local_manager(owner_id, actor):
 
 
 def _require_local_manager(space, actor, membership, role):
+    # An archived (or paused) space is absent for everyone, its own manager included: the same 404 an unknown id
+    # answers, as `servable_queryset` does for the rest of the admin (MEMBER-FINISH-B, decisions 1220/1221).
+    if not is_servable(space):
+        raise Http404("No Makerspace matches the given query.")  # byte-identical to `get_object_or_404` on an unknown id
     # The local Space Manager is a person holding this space's Space Manager staff row.
     if (not actor.is_active or actor.access_status != "active" or actor.must_change_password
-            or not has_staff_role(actor, space.pk) or not is_servable(space)
+            or not has_staff_role(actor, space.pk)
             or membership is None or membership.status != "active"
             or role is None or role.slug != "space_manager" or role.makerspace_id != space.pk
             or not rbac.can(actor, rbac.Action.MANAGE_MAKERSPACE, space.pk)):

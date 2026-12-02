@@ -13,6 +13,7 @@ from .platform import feature_enabled
 from .membership_gating import is_staff_invitation
 # The notice copy lives in its own module (300-line ceiling); re-exported for existing importers.
 from .notifications_p2_members_bodies import INVITATIONS_TAIL, member_body, request_body  # noqa: F401
+from .notifications_p2_members_join import OWNER_ONLY_EVENTS, STAFF_ONLY_EVENTS
 
 MEMBERSHIP = "membership.lifecycle"
 REQUEST = "membership.application"
@@ -20,7 +21,10 @@ PERSONAL_EVENTS = {"joined", "verified", "cancelled"}
 REQUEST_EVENTS = {"request_pending": {"requested", "awaiting_vouches"},
                   "declined": {"revoked"}, "awaiting_payment": {"awaiting_payment"},
                   "payment_due": {"awaiting_payment"}, "invitation": {"invited"},
-                  "changes_requested": {"changes_requested"}, "resubmitted": {"requested", "awaiting_vouches"}}
+                  "changes_requested": {"changes_requested"}, "resubmitted": {"requested", "awaiting_vouches"},
+                  # Decision 975: request-first form owed, its reminder, a staff hold, and the form handed back.
+                  "accepted_awaiting_form": {"accepted_awaiting_form"}, "form_reminder": {"accepted_awaiting_form"},
+                  "held": {"held"}, "form_completed": {"requested", "awaiting_vouches", "active"}}
 
 
 def account_notice(row, event):
@@ -99,7 +103,16 @@ def activation_authorized(row):
         policy = settings_for(row.makerspace)
         if policy.vouch_replaces_approval and valid_vouches(request, policy).count() >= policy.vouches_required:
             return True
+        if request.approved_by_id is None and request.approved_at and _auto_approved(request):
+            return True  # decision 975: the automatic decision is audited as membership.application_auto_approved
     return False
+
+
+def _auto_approved(request):
+    from apps.audit.models import AuditLog
+    return scoped(AuditLog, request.makerspace_id).filter(
+        action="membership.application_auto_approved", target_type=request._meta.label_lower,
+        target_id=str(request.pk)).exists()
 
 
 def member_eligible(envelope):
@@ -216,11 +229,12 @@ def notify_member(row, event, *, owner=True, staff=True):
 def notify_request(row, event):
     feature, stream = routing(row, event)
     return fanout(row=row, space=row.makerspace, feature=feature, stream=stream, event=event,
-        source_kind=REQUEST, revision=request_revision(row, event), owner=None if event == "resubmitted" else row.user,
+        source_kind=REQUEST, revision=request_revision(row, event),
+        owner=None if event in ("resubmitted", *STAFF_ONLY_EVENTS) else row.user,
         owner_context={"request": bag(id=row.pk), "subject": bag(id=row.pk, status=row.state)},
         owner_body=request_body(row, event, "requester"), staff_body=request_body(row, event, "staff"),
         staff_feature="members", staff_stream="membership",
-        staff=event not in ("invitation", "changes_requested"), staff_context=membership_context(row.makerspace, event, request=row)
+        staff=event not in ("invitation", "changes_requested", *OWNER_ONLY_EVENTS), staff_context=membership_context(row.makerspace, event, request=row)
         if event == "request_pending" else {"makerspace": bag(name=row.makerspace.name), "event_name": event,
                                           "subject": bag(id=row.pk, status=row.state)})
 

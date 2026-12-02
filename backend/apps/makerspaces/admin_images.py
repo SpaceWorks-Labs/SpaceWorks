@@ -2,7 +2,7 @@ from django import forms
 from django.conf import settings
 from django.contrib import admin, messages
 from django.db import transaction
-from django.utils.safestring import mark_safe
+from django.utils.html import format_html
 from rest_framework.exceptions import ValidationError as DRFValidationError
 
 from apps.audit import services as audit
@@ -63,8 +63,8 @@ class MakerspaceImageAdminMixin:
         url = public_image_storage.public_url(object_key)
         if not url:
             return "(no image)"
-        return mark_safe(
-            f'<img src="{url}" alt="" style="max-width: 180px; max-height: 120px;" />'
+        return format_html(
+            '<img src="{}" alt="" style="max-width: 180px; max-height: 120px;" />', url
         )
 
     def save_model(self, request, obj, form, change):

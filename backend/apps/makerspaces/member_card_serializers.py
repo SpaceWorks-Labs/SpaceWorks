@@ -22,6 +22,7 @@ class MemberCardSerializer(serializers.ModelSerializer):
             "id", "card_number", "number_display", "printed_name", "membership_id", "is_active", "photo_set",
             "photo_consent_at", "qr_active", "print_count", "last_printed_at", "issued_at", "valid_until",
             "photo_request_open", "last_emailed_at", "revoked_at", "revoked_reason", "created_at", "updated_at",
+            "photo_review_state", "photo_review_note", "photo_reprint_needed",
         )
         read_only_fields = fields
 
@@ -43,7 +44,7 @@ class MemberCardSerializer(serializers.ModelSerializer):
         if obj.membership is None or not obj.is_active:
             return ""
         state, term = term_state(obj.membership)
-        return fmt_date(term.ends_at) if term else ("No end date" if state == "open" else "Expired")
+        return fmt_date(term.ends_at, makerspace=obj.makerspace) if term else ("No end date" if state == "open" else "Expired")
 
     def get_photo_request_open(self, obj) -> bool:
         from apps.card_designs.models import CardPhotoRequest
@@ -69,6 +70,8 @@ class MemberCardOwnUpdateSerializer(serializers.Serializer):
 
 
 class MemberCardPhotoPresignSerializer(serializers.Serializer):
+    """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
+    size = serializers.IntegerField(required=False, min_value=1)
     content_type = serializers.CharField(max_length=64)
 
 
@@ -79,7 +82,7 @@ class MemberCardPhotoFinalizeSerializer(serializers.Serializer):
 
 
 class MemberCardPrintSerializer(serializers.Serializer):
-    card_ids = serializers.ListField(child=serializers.IntegerField(), required=False, allow_empty=True)
+    card_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), required=False, allow_empty=True, max_length=1000)
     preset = serializers.ChoiceField(choices=[("sheet", "sheet"), ("single", "single")], required=False, default="sheet")
 
 
@@ -99,17 +102,17 @@ class MemberCardResolveResultSerializer(serializers.Serializer):
 
 
 class MemberCardTemplateSerializer(serializers.Serializer):
-    version = serializers.IntegerField(required=False)
-    page = serializers.CharField(required=False)
-    orientation = serializers.CharField(required=False)
-    card_width_mm = serializers.FloatField(required=False)
-    card_height_mm = serializers.FloatField(required=False)
-    margin_mm = serializers.FloatField(required=False)
-    gap_mm = serializers.FloatField(required=False)
-    front_fields = serializers.ListField(child=serializers.CharField(), required=False)
-    back_text = serializers.CharField(required=False, allow_blank=True)
+    version = serializers.IntegerField(required=False, min_value=0, max_value=1000000)
+    page = serializers.CharField(required=False, max_length=20)
+    orientation = serializers.CharField(required=False, max_length=20)
+    card_width_mm = serializers.FloatField(required=False, min_value=0, max_value=400)
+    card_height_mm = serializers.FloatField(required=False, min_value=0, max_value=400)
+    margin_mm = serializers.FloatField(required=False, min_value=0, max_value=400)
+    gap_mm = serializers.FloatField(required=False, min_value=0, max_value=400)
+    front_fields = serializers.ListField(child=serializers.CharField(max_length=50), required=False, max_length=20)
+    back_text = serializers.CharField(required=False, allow_blank=True, max_length=600)
     include_photo = serializers.BooleanField(required=False)
     include_qr = serializers.BooleanField(required=False)
-    name_font_size_pt = serializers.IntegerField(required=False)
-    font_size_pt = serializers.IntegerField(required=False)
+    name_font_size_pt = serializers.IntegerField(required=False, min_value=5, max_value=40)
+    font_size_pt = serializers.IntegerField(required=False, min_value=5, max_value=40)
     crop_marks = serializers.BooleanField(required=False)

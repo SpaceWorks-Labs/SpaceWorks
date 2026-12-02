@@ -20,13 +20,20 @@ def _schedules(space):
     return rbac.scope_for_scheduled_work(ReminderSchedule.objects.all(), makerspace_id=space.pk)
 
 
+def _group_eligible(space):
+    """Memberships a renewal reminder may target (FEAT-GROUPINGS smart-group seam, via the messaging router)."""
+    from apps.integrations.reminder_routing import eligible_memberships
+    return eligible_memberships(space, "renewal_due")
+
+
 def _terms(space):
     return rbac.scope_for_scheduled_work(
         MembershipTerm.objects.select_related("plan", "membership__makerspace", "membership__user"),
         makerspace_id=space.pk, field="membership__makerspace_id",
     ).filter(membership__status="active", membership__renewal_cancelled_at__isnull=True,
              plan__auto_renew=True, status__in=("active", "expired"), next_term__isnull=True,
-             membership__user__is_active=True, membership__user__access_status="active")
+             membership__user__is_active=True, membership__user__access_status="active",
+             membership__in=_group_eligible(space))
 
 
 def _steps(space, term):

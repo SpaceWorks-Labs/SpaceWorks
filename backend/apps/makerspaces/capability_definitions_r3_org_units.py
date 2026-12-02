@@ -12,7 +12,9 @@ def definitions(feature):
 
     from .capability_definitions_r3_org_b2 import definitions as join_funnel_definitions  # parity O-B2
 
-    return money_definitions(feature) + join_funnel_definitions(feature) + (
+    from .capability_definitions_join_order import definitions as join_order_definitions  # decision 975
+
+    return money_definitions(feature) + join_funnel_definitions(feature) + join_order_definitions(feature) + (
         feature("membership.units", "membership", "Member units",
                 "Group members into districts, chapters or branches inside this space, up to four named levels. "
                 "Plans can be limited to units and each unit can carry its own payment instructions."),

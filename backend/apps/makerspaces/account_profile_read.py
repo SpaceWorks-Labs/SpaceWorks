@@ -53,13 +53,11 @@ def _timeline(profile):
              "order": e.order} for e in profile.timeline.all()]
 
 
-def _projects(profile, *, owner):
-    rows = profile.projects.all() if owner else profile.projects.filter(public_visible=True)
-    return [{"id": p.pk, "title": p.title, "subtitle": p.subtitle, "tags": p.tags,
-             "public_visible": p.public_visible, "description": p.description,
-             "links": p.links if owner else https_links(p.links),
-             "image_url": public_url(p.image_key) or None,
-             "imported": p.source_submission_id is not None} for p in rows]
+def _projects(profile, *, owner, audience="member"):
+    from .showcase_projects import project_payload, visible_projects
+
+    return [project_payload(p, audience="owner" if owner else audience, viewer=profile.user)
+            for p in visible_projects(profile, owner=owner)]
 
 
 def _spaces_section(profile, audience, viewer):
@@ -124,7 +122,7 @@ def build_payload(profile, audience, viewer=None):
         "links": gate("links", profile.links if owner else https_links(profile.links), []),
         "interests": gate("interests", profile.interests or [], []),
         "languages": gate("interests", profile.languages or [], []),
-        "projects": _projects(profile, owner=owner) if owner or shown["projects"] else [],
+        "projects": _projects(profile, owner=owner, audience=audience) if owner or shown["projects"] else [],
         "achievements": achievements(profile) if owner or shown["achievements"]
         else {"verified": [], "self_reported": []},
         "events_attended": activity.attended_events(user) if owner or shown["events"]

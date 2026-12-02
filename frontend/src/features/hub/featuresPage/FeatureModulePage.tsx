@@ -65,7 +65,7 @@ export function FeatureModulePage() {
         </div>
       </section>
       <div className="sw-hub-wrap sw-features-panels">
-        {entry.newIn?.length ? <Panel kind="new" title={t`New in 0.12.0`}><Lines items={entry.newIn} empty="" /></Panel> : null}
+        {entry.newIn?.length ? <Panel kind="new" title={t`New in 1.0.0`}><Lines items={entry.newIn} empty="" /></Panel> : null}
         <Panel kind="without" title={t`Without this module`} note={t`Switching a module off keeps its data. Deleting module data is a separate superadmin action.`}>
           <p className="text-muted">{moduleWithout()[key]}</p>
         </Panel>

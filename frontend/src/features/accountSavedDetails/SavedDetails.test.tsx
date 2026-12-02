@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import { expectNoA11yViolations } from "../../test/axe";
@@ -45,9 +45,14 @@ it("preserves a draft and its old base version after conflict until explicit rev
 it("retries a lost delete response with the same operation ID", async () => {
   vi.mocked(deleteDetail).mockRejectedValueOnce(new Error("Connection lost")).mockResolvedValueOnce({ field_key: "institution", version: 2 });
   render(wrapper(<SavedDetailEditor actorId={17} presentation={institution} saved={initial} version={1} />));
-  fireEvent.click(screen.getByRole("button", { name: "Delete school or college" }));
+  // UX-PRO M2: each delete asks first, naming the detail.
+  const confirmDelete = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Delete school or college…" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Delete your saved school or college?" })).getByRole("button", { name: "Delete" }));
+  };
+  await confirmDelete();
   await screen.findByRole("alert");
-  fireEvent.click(screen.getByRole("button", { name: "Delete school or college" }));
+  await confirmDelete();
   await waitFor(() => expect(deleteDetail).toHaveBeenCalledTimes(2));
   expect(vi.mocked(deleteDetail).mock.calls[0][1].operation_id).toBe(vi.mocked(deleteDetail).mock.calls[1][1].operation_id);
 });

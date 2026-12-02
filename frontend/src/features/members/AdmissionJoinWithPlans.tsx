@@ -2,6 +2,7 @@ import { useState, type ComponentProps } from "react";
 import { useSearchParams } from "react-router-dom";
 
 import { AdmissionJoin } from "./AdmissionJoin";
+import { JoinGroupings } from "./JoinGroupings";
 import { JoinUnitNotice } from "./JoinUnitNotice";
 import { useInviteLink, usePublicPlans } from "./joinPlansApi";
 import { usePublicUnits } from "./joinUnitsApi";
@@ -12,6 +13,7 @@ export function AdmissionJoinWithPlans({ slug, onJoin, ...props }: Omit<Componen
   const inviteCode = search.get("invite") ?? "";
   const linkCode = (search.get("unit") ?? "").trim().toUpperCase();
   const [unitCode, setUnitCode] = useState(linkCode);
+  const [groupingValues, setGroupingValues] = useState<Record<string, number>>({});
   const plans = usePublicPlans(slug);
   const invite = useInviteLink(slug, inviteCode);
   const units = usePublicUnits(slug, unitCode);
@@ -20,7 +22,11 @@ export function AdmissionJoinWithPlans({ slug, onJoin, ...props }: Omit<Componen
   const listed = (plans.data ?? []).filter(plan => !planIds || planIds.includes(plan.id));
   const chosenCode = units.data?.selected?.code === unitCode ? unitCode : "";
   return <AdmissionJoin {...props} plans={listed} invite={invite.data ?? null} inviteCode={inviteCode}
-    onJoin={(answers, join) => onJoin(answers, { ...join, ...(chosenCode ? { unit_code: chosenCode } : {}) })}
-    unitSlot={units.data ? <JoinUnitNotice data={units.data} code={unitCode} linkCode={linkCode}
-      settling={units.isPlaceholderData || units.isFetching} onChange={setUnitCode} /> : null} />;
+    onJoin={(answers, join) => onJoin(answers, { ...join, ...(chosenCode ? { unit_code: chosenCode } : {}),
+      ...(Object.keys(groupingValues).length ? { grouping_values: groupingValues } : {}) })}
+    unitSlot={<>
+      {units.data ? <JoinUnitNotice data={units.data} code={unitCode} linkCode={linkCode}
+        settling={units.isPlaceholderData || units.isFetching} onChange={setUnitCode} /> : null}
+      <JoinGroupings dimensions={props.settings.groupings ?? []} value={groupingValues} onChange={setGroupingValues} />
+    </>} />;
 }

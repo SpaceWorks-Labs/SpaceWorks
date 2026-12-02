@@ -4,9 +4,13 @@ import { Home, Package, CalendarClock, Calendar, Wallet, Inbox, User } from "luc
 import { AppShell, type ShellUser, type ShellWorkspace } from "../../components/shell";
 import { useLocation } from "react-router-dom";
 import { ThemeToggle } from "../../components/ThemeToggle";
+import { ErrorText } from "../../components/ui";
+import { isRetryable } from "../../lib/api/errors";
 import { PlatformNoticeBanners } from "../platformNotices/PlatformNoticeBanners";
 import { PausedSpacePage } from "../platformNotices/PausedSpacePage";
 import { spaceNotice, usePlatformNotices } from "../platformNotices/platformNoticesApi";
+import { useProfilePhoto } from "../profile/accountPhoto/profilePhotoApi";
+import { useProjectNoticeCount } from "../showcase/noticesApi";
 
 export const MEMBER_TABS = ["overview", "loans", "bookings", "events", "payments", "inbox", "account"] as const;
 export type MemberTab = typeof MEMBER_TABS[number];
@@ -50,20 +54,27 @@ export function MemberPortalTabs({ modules, features, active, children, workspac
   // Signed-in only: an anonymous visitor has no notices, and a paused space 404s its bootstrap instead.
   const notices = usePlatformNotices(Boolean(user.onSignOut), "person");
   const paused = space ? spaceNotice(notices.data, space) : undefined;
+  // JOIN-D: a signed-in member's own profile photo replaces the initials in the user menu (signed-out: no request).
+  const photo = useProfilePhoto(Boolean(user.onSignOut));
+  // Unseen project invitations / "you were added" notices live under Profile & card, so that tab carries their count.
+  const projectNotices = useProjectNoticeCount(Boolean(user.onSignOut));
+  // These two are chrome (avatar, badge): a refusal just leaves them off, an outage offers one Retry for both (decision 588).
+  const failedChrome = [photo, projectNotices].filter(query => query.isError && isRetryable(query.error));
   // Deeper member pages (member/machine-jobs/12) keep the tenant prefix for the nav links too.
   const base = location.pathname.match(/^((?:\/m\/[^/]+)?\/member)(?:\/.*)?$/)?.[1] ?? "/member";
   const icons = { overview: Home, loans: Package, bookings: CalendarClock, events: Calendar, payments: Wallet, inbox: Inbox, account: User };
   // A signed-out visitor gets Home (sign in, join) only: every other tab is their own
   // account's data, which the server answers with 401.
   const items = (user.onSignOut ? memberTabs(modules, features) : (["overview"] as const)).map(tab => ({ key: tab, label: memberTabLabel(tab),
-    href: `${base}/${tab === "account" ? "account-portal" : tab}`, icon: icons[tab] }));
+    href: `${base}/${tab === "account" ? "account-portal" : tab}`, icon: icons[tab],
+    ...(tab === "account" && projectNotices.data ? { badge: projectNotices.data, badgeLabel: t`new project notices` } : {}) }));
   if (paused?.state === "suspended") {
     return <PausedSpacePage name={paused.name} reason={paused.reason} primary={{ label: t`Find another space`, href: "/" }}
       escape={user.onSignOut ? { label: t`Sign out`, onClick: user.onSignOut } : undefined} />;
   }
   return <AppShell variant="member" compactNav="bottom-tabs" workspace={workspace} activeKey={active}
     nav={[{ key: "member", items }]} footerLinks={workspace ? [{ label: t`View public page ↗`, href: base.startsWith("/m/") ? base.replace(/\/member$/, "") : "/" }] : []}
-    user={user}>
+    user={{ ...user, avatarUrl: user.avatarUrl ?? photo.data?.url }}>
     {/* Below lg the shell pins a bottom tab bar. Sticky save bars sit above it, and a field
         scrolled into view for the on-screen keyboard keeps clear of it. A list row's text keeps
         at least 12rem, so on a phone its status/amount/actions drop under the title instead of
@@ -72,6 +83,7 @@ export function MemberPortalTabs({ modules, features, active, children, workspac
       {/* Visible on every member screen, as the old header's toggle was; the user menu keeps its copy. */}
       <div className="flex justify-end"><ThemeToggle variant="icon" /></div>
       <PlatformNoticeBanners data={notices.data} space={space} surface="member" />
+      {failedChrome.length ? <ErrorText message={t`Some account details couldn't load.`} onRetry={() => { for (const query of failedChrome) void query.refetch(); }} /> : null}
       {children}</div>
   </AppShell>;
 }

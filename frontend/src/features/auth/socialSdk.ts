@@ -10,7 +10,7 @@ export type SocialLoginResult = {
   access: string;
   user: Record<string, unknown>;
   outcome: "created" | "existing" | "auto_linked";
-  /** 0.12.0: the validated `next` given at the browser-redirect start, echoed by its callback. */
+  /** 1.0.0: the validated `next` given at the browser-redirect start, echoed by its callback. */
   next?: string;
 };
 export type SocialConfig = {
@@ -18,7 +18,12 @@ export type SocialConfig = {
   apple?: { enabled: boolean; service_id: string };
   github?: boolean;
   [provider: `oidc:${string}`]:
-    | { enabled: boolean; display_name: string; client_id: string; issuer: string }
+    | {
+        enabled: boolean; display_name: string; client_id: string; issuer: string;
+        /** Decision 949: Supabase/Firebase rows sign in through `hostedIdp.ts`, never the OIDC redirect. */
+        kind?: "oidc" | "supabase" | "firebase"; upstream_providers?: string[]; project_url?: string;
+        project_id?: string; api_key?: string; auth_domain?: string;
+      }
     | undefined;
 };
 
@@ -35,7 +40,7 @@ const RETURN_PENDING = "spaceworks.social.next";
 const MAX_NEXT_LENGTH = 512; // backend safe_next.MAX_NEXT_LENGTH
 
 /**
- * 0.12.0 row 29: a sign-in started on `member?next=<path>` must land on that path. The provider round
+ * 1.0.0 row 29: a sign-in started on `member?next=<path>` must land on that path. The provider round
  * trip returns to the bare page (the registered redirect URI carries no query), so the same-origin
  * relative `next` rides in session storage under the attempt's state. Never an absolute URL.
  */

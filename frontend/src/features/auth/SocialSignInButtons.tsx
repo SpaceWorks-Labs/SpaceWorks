@@ -16,6 +16,8 @@ import {
   type SocialSurface,
 } from "./socialSdk";
 import { BoxArt } from "../../components/BoxSpinner";
+import { HostedIdpButtons } from "./HostedIdpButtons";
+import { hostedProviders } from "./hostedIdp";
 
 export function SocialSignInButtons({
   surface,
@@ -94,8 +96,11 @@ export function SocialSignInButtons({
 
   const oidcProviders = Object.entries(config ?? {}).filter(
         (entry): entry is [string, NonNullable<SocialConfig[`oidc:${string}`]>] =>
-          entry[0].startsWith("oidc:") && typeof entry[1] === "object" && Boolean(entry[1]?.enabled),
+          entry[0].startsWith("oidc:") && typeof entry[1] === "object" && Boolean(entry[1]?.enabled)
+          && !(entry[1] && "kind" in entry[1] && (entry[1].kind ?? "oidc") !== "oidc"),
       );
+  // Supabase/Firebase (decision 949): member-only, so the staff screen never offers them.
+  const hosted = surface === "member" ? hostedProviders(config) : [];
   // Accounts-off hides only the built-in consumer ecosystem. Institution-owned OIDC
   // is the member login path that must remain available; staff still keep the built-ins.
   const showBuiltins = surface === "staff" || memberAccounts;
@@ -104,7 +109,7 @@ export function SocialSignInButtons({
   const showGithub = surface === "member" && memberAccounts && config?.github === true;
   if (challenge) return <MfaFlow challenge={challenge} onCancel={() => setChallenge(undefined)}
     onComplete={(result) => { setChallenge(undefined); onSuccessRef.current({ access: result.access, user: result.user as unknown as Record<string, unknown>, outcome: "existing" }); }} />;
-  if (!showGoogle && !showApple && !showGithub && oidcProviders.length === 0) return null;
+  if (!showGoogle && !showApple && !showGithub && oidcProviders.length === 0 && hosted.length === 0) return null;
   return (
     <section aria-label={t`Social sign in`}>
       <div className="flex flex-col items-center gap-3">
@@ -168,6 +173,7 @@ export function SocialSignInButtons({
             </button>
           );
         })}
+        {hosted.length ? <HostedIdpButtons providers={hosted} config={config} onResult={receive} onError={setError} /> : null}
       </div>
       {error ? <p className="mt-3 text-sm text-danger" role="alert">{error}</p> : null}
     </section>

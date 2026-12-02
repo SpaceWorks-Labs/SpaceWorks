@@ -44,7 +44,8 @@ export function PersonalApiAccessPage() {
     },
   });
   if (tokens.error instanceof StructuredApiError && tokens.error.status === 401) {
-    return <MemberAuthPanel onAuthenticated={() => { void tokens.refetch(); }} />;
+    // Every read on this page is person-scoped; reload all of them, or apps and scopes stay on their 401.
+    return <MemberAuthPanel onAuthenticated={() => queryClient.invalidateQueries({ queryKey: ["person"] })} />;
   }
   const options = catalog.data?.scopes ?? [];
   const needsSpace = scopes.some((value) => options.find((option) => option.value === value)?.needs_space);
@@ -94,10 +95,10 @@ export function PersonalApiAccessPage() {
           {!apps.isLoading && !apps.data?.length ? <EmptyState message={t`No apps are connected to your account.`} /> : null}
         </div> },
       ]} />
-    <ConfirmDialog open={confirm !== null} tone="danger" pending={revoke.isPending}
+    <ConfirmDialog open={confirm !== null} tone="danger" pending={revoke.isPending} error={revoke.error}
       title={confirm?.kind === "app" ? t`Disconnect this app?` : t`Revoke this token?`}
       message={confirm?.kind === "app" ? t`The app loses access at once and must ask you again.` : t`Anything using it stops working at once.`}
-      confirmLabel={confirm?.kind === "app" ? t`Disconnect` : t`Revoke`} onCancel={() => setConfirm(null)}
-      onConfirm={() => { if (confirm) revoke.mutate(confirm); setConfirm(null); }} />
+      confirmLabel={confirm?.kind === "app" ? t`Disconnect` : t`Revoke`} onCancel={() => { revoke.reset(); setConfirm(null); }}
+      onConfirm={() => { if (confirm) revoke.mutate(confirm, { onSuccess: () => setConfirm(null) }); }} />
   </>}</>;
 }

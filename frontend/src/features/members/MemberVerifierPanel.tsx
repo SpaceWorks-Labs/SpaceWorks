@@ -1,12 +1,13 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Field } from "../../components/ui";
+import { ConfirmDialog, Field } from "../../components/ui";
 import { memberRequest } from "../../lib/api";
 
 export function MemberVerifierPanel({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
   const [membershipId, setMembershipId] = useState("");
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const verify = useMutation({
     mutationFn: (verified: boolean) => memberRequest<{ display_name: string }>(`/member/makerspaces/${makerspaceId}/verification`, { method: "POST", body: JSON.stringify({ membership_id: Number(membershipId), verified }) }),
     onSuccess: () => { void client.invalidateQueries({ queryKey: ["member"] }); },
@@ -16,9 +17,13 @@ export function MemberVerifierPanel({ makerspaceId }: { makerspaceId: number }) 
     <p className="mt-2 text-sm text-muted">{t`Enter the membership ID supplied by staff. You can verify members in your makerspace; you cannot verify yourself.`}</p>
     <Field label={t`Membership ID`}><input className="desk-input" inputMode="numeric" value={membershipId} onChange={(event) => { setMembershipId(event.target.value); verify.reset(); }} disabled={verify.isPending} /></Field>
     <div className="mt-3 flex flex-wrap gap-2 [&>button]:flex-1 sm:[&>button]:flex-none"><button className="desk-button-primary" disabled={!valid || verify.isPending} onClick={() => verify.mutate(true)}>{t`Verify member`}</button>
-      <button className="desk-button" disabled={!valid || verify.isPending} onClick={() => verify.mutate(false)}>{t`Remove verification`}</button></div>
+      <button className="desk-button" disabled={!valid || verify.isPending} onClick={() => setConfirmRemove(true)}>{t`Remove verification…`}</button></div>
     {verify.isPending ? <p role="status" className="text-sm text-muted">{t`Updating verification…`}</p> : null}
     {verify.isSuccess ? <p role="status" className="text-sm text-success-ink">{verify.variables ? t`Verification recorded for ${verify.data.display_name}.` : t`Verification removed for ${verify.data.display_name}.`}</p> : null}
     {verify.isError ? <p role="alert" className="text-sm text-danger">{verify.error.message}</p> : null}
+    {/* UX-PRO M3: removing someone else's verification asks first. */}
+    <ConfirmDialog open={confirmRemove} tone="danger" title={t`Remove verification for membership #${membershipId}?`}
+      message={t`That member is no longer shown as verified until someone verifies them again.`} confirmLabel={t`Remove verification`}
+      pending={verify.isPending} onCancel={() => setConfirmRemove(false)} onConfirm={() => verify.mutate(false, { onSettled: () => setConfirmRemove(false) })} />
   </section>;
 }

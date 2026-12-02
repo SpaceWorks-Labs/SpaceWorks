@@ -14,10 +14,11 @@ export function ProductConnections() {
     [t`Phone apps`, t`Branded Android and iOS apps for members and staff, with push notifications and staff access through a verified step-up. Both are available from GitHub Releases.`],
     [t`Connected machines`, t`Printers and label printers on your network enrol with a signed device identity. One adapter API handles status, commands, jobs, access, kiosk checkout, cameras and telemetry; jobs report through the normal workflow.`],
     [t`Messages`, t`Email, an in-app inbox, Telegram, Slack, Mattermost, Discord, signed webhooks, SMS through Twilio and WhatsApp through Twilio or Meta, routed to the rooms and people you choose.`],
-    [t`Sign-in`, t`Password, Google, Apple, GitHub, your own OIDC provider and phone codes. Spaces can also take walk-in requests without member accounts.`],
+    [t`Sign-in`, t`Password, Google, Apple, GitHub, your own OIDC provider, a Supabase or Firebase project and phone codes. Spaces can also take walk-in requests without member accounts.`],
     [t`Payments`, t`Stripe and Razorpay checkout, UPI QR codes, offline receipts and India GST invoices.`],
     [t`Calendars`, t`Google Calendar, Apple Calendar and Outlook: Add to Google Calendar, ICS downloads on event and booking confirmations, and subscribable feeds for events, bookings and maintenance.`],
     [t`Your own systems`, t`OpenAPI, Swagger and ReDoc, signed webhooks, scoped and signed API clients including space-to-space clients, personal access tokens, OAuth app connections and CSV/XLSX import and export.`],
+    [t`Hosting`, t`Run it on your own server, or free behind a Cloudflare Tunnel with no open ports, with Cloudflare R2 for files.`],
     [t`Storage`, t`Any S3-compatible bucket: the bundled Silo store, AWS S3, Cloudflare R2 or MinIO.`],
   ];
   return <>

@@ -4,7 +4,7 @@ import { takeSocialReturnPath } from "../auth/socialSdk";
 import { safeReturnPath } from "../inventory/publicInventory/cartHandoff";
 
 /**
- * 0.12.0 row 29: `member?next=<path>` (for example "Sign in to borrow") opens sign-in at once and,
+ * 1.0.0 row 29: `member?next=<path>` (for example "Sign in to borrow") opens sign-in at once and,
  * after any sign-in (password, passkey, Google/Apple popup or an identity-provider redirect), goes
  * back to `next`. A visitor who is already signed in goes straight there. `next` is only ever a
  * same-origin relative path (`safeReturnPath`), so this can never become an open redirect.

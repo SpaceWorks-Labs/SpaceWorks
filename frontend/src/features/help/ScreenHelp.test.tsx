@@ -62,7 +62,7 @@ describe("Help links on staff sub-screens", () => {
   it("covers the sub-screens the help-centre lane listed", () => {
     for (const key of ["cards.programmes", "members.import", "events.certificates", "events.applications", "events.crew",
       "events.checkin-lists", "events.orders", "events.desk-collect", "events.series-passes", "events.venue-fees",
-      "events.judging-extras", "finance.donations", "finance.sponsors", "finance.price-drop", "pages.sponsors",
+      "events.judging-extras", "events.reimbursements", "finance.donations", "finance.sponsors", "finance.price-drop", "pages.sponsors",
       "shop.orders", "shop.pos", "shop.cash", "shop.catalogue", "shop.stock", "shop.reports"]) {
       expect(STAFF_SUBSCREEN_HELP[key], key).toBeDefined();
     }

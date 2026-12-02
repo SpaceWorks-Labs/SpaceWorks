@@ -55,7 +55,7 @@ export function featureAreas(): FeatureArea[] {
     { key: "membership", title: t`Membership, accounts and ID cards`, docs: "/docs/modules/memberships",
       summary: t`Plans and renewals, the member area, and custom ID cards with a public check page.`,
       gets: [t`Card designer for member cards and staff ID cards, with numbering`, t`Desk printing at card size, bulk sheets and PDF`,
-        t`Wallet passes and a QR that anyone can check`],
+        t`Wallet passes and a QR that anyone can check`, t`Member groupings, smart groups and renewals with conditions`],
       modules: ["membership", "member_accounts", "presence", "mobile"] },
     { key: "payments", title: t`Payments and money`, docs: "/docs/modules/payments",
       summary: t`Money owed is tracked without any provider; online checkout through Stripe or Razorpay is optional.`,
@@ -80,7 +80,7 @@ export function featureAreas(): FeatureArea[] {
     { key: "platform", title: t`Platform and hosting`, docs: "/docs/modules/platform",
       summary: t`One server for many spaces: the superadmin console, own or hosted spaces, backups and API clients.`,
       gets: [t`Space lifecycle controls and plans, with no limits by default`, t`Backups and moving a space between servers`,
-        t`Scoped API clients for your own tools`], modules: [],
+        t`Scoped API clients for your own tools`, t`A free hosting option: a Cloudflare Tunnel with R2 storage and no open ports`], modules: [],
       availability: t`Always there for the server owner; hosting other spaces is off by default` },
   ];
 }

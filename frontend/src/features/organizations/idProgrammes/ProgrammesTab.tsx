@@ -72,7 +72,7 @@ function NewProgramme({ organizationId, makerspaceId, onCreated }: { organizatio
     create.mutate({ makerspace_id: makerspaceId, name: name.trim(), preset }, { onSuccess: (row) => { setName(""); onCreated(row.id); } });
   }}>
     <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`New programme`}</span>
-      <input className="desk-input min-h-11" value={name} maxLength={80} placeholder={t`Student ID 2026`}
+      <input className="desk-input min-h-11" value={name} maxLength={80} aria-label={t`New programme`} placeholder={t`Student ID 2026`}
         onChange={(event) => setName(event.target.value)} /></label>
     <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Start from`}</span>
       <select className="desk-input min-h-11" value={preset} onChange={(event) => setPreset(event.target.value)}>

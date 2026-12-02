@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { logout, memberRequest } from "../../../lib/api";
+import { trapDialogFocus } from "../../../components/ui/dialogFocus";
 import { hasSessionIdentity } from "../../../lib/api/sessionTokens";
 import { fieldError } from "../edit/profileEditApi";
 import { UsernameField, usernameUsable } from "./UsernameField";
@@ -62,7 +63,8 @@ function Step({ me, blocking, onDone }: { me: Me; blocking: boolean; onDone?: ()
   return <div className="fixed inset-0 z-[1000] grid place-items-center overflow-y-auto bg-ink/60 p-4">
     <div ref={panel} role="dialog" aria-modal="true" aria-labelledby="choose-username-title" aria-describedby="choose-username-body"
       className="w-full max-w-md rounded-xl border border-line bg-panel p-6 shadow-lg"
-      onKeyDown={event => { if (event.key === "Escape") { event.stopPropagation(); if (!blocking) onDone?.(); } }}>
+      onKeyDown={event => { if (event.key === "Tab" && panel.current) trapDialogFocus(event.nativeEvent, panel.current);
+        if (event.key === "Escape") { event.stopPropagation(); if (!blocking) onDone?.(); } }}>
       <h2 id="choose-username-title" className="title-panel">{title}</h2>
       <p id="choose-username-body" className="mt-2 text-sm text-muted">{blocking
         ? t`Every account has a username. It becomes your profile address and is how other members find you. We picked one for you; accept it or change it.`

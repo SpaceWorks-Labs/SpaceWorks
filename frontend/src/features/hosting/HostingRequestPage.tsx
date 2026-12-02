@@ -7,7 +7,7 @@ import { LICENSE_URL } from "../inventory/PublicPageChrome";
 import { NotFoundPage } from "../NotFoundPage";
 import { useHostingConfig, useHostingKinds, useSubmitHostingRequest } from "./hostingApi";
 import { HostingKindChooser } from "./HostingKindChooser";
-import { EMPTY_HOSTING_FORM, HOSTING_ACK, hostingErrorText, hostingFieldErrors, hostingRequestBody, type HostingFormKey } from "./hostingForm";
+import { EMPTY_HOSTING_FORM, hostingErrorText, hostingFieldErrors, hostingRequestBody, type HostingFormKey } from "./hostingForm";
 import { HostingRequestFields } from "./HostingRequestFields";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
@@ -54,7 +54,7 @@ export function HostingRequestPage() {
         <p className="mt-4 text-sm text-muted">{t`Details from declined requests are deleted after 90 days.`}</p>
       </section>
       {submit.isSuccess ? <p role="status" className="rounded-xl border border-success bg-success-soft p-4 text-base font-semibold text-success-ink">
-        {HOSTING_ACK}
+        {t`Check your email to confirm your request.`}
       </p> : <form className="grid gap-5" aria-labelledby="hosting-form-title" onSubmit={(event) => {
         event.preventDefault();
         if (!submit.isPending) submit.mutate(hostingRequestBody(form), { onSuccess: () => setForm(EMPTY_HOSTING_FORM) });
@@ -63,7 +63,7 @@ export function HostingRequestPage() {
         {kinds.length > 1 ? <HostingKindChooser kinds={kinds} value={form.requested_kind} onChange={kind => set("requested_kind", kind)} /> : null}
         <HostingRequestFields value={form} onChange={set} errors={errors} showExpectedMembers />
         {submit.error ? <p role="alert" className="text-sm text-danger">
-          {hostingErrorText(submit.error, "Hosting requests aren't open right now.")}
+          {hostingErrorText(submit.error, t`Hosting requests aren't open right now.`)}
         </p> : null}
         <button className="desk-button-brand w-full sm:w-fit" type="submit" disabled={submit.isPending}>
           {submit.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send request`}

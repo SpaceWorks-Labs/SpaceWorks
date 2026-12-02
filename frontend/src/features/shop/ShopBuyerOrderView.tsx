@@ -15,7 +15,8 @@ function pickupSentence(order: ShopBuyerOrder) {
 }
 
 /** A buyer's view of one order: what to show at the desk, what was bought and what is still owed. */
-export function ShopBuyerOrderView({ order, staff = false }: { order: ShopBuyerOrder; staff?: boolean }) {
+/** `payOnline`: the guest page offers Pay online (DEFECTS-UXA B1), so the balance is not only payable at the desk. */
+export function ShopBuyerOrderView({ order, staff = false, payOnline = false }: { order: ShopBuyerOrder; staff?: boolean; payOnline?: boolean }) {
   const status = orderStatus(order.status);
   const money = (value: string) => shopMoney(value, order.currency);
   const live = !["collected", "cancelled", "unfulfilled", "refunded"].includes(order.status);
@@ -48,7 +49,7 @@ export function ShopBuyerOrderView({ order, staff = false }: { order: ShopBuyerO
       {Number(order.discount_total) > 0 ? <div className="flex justify-between"><dt className="text-muted">{t`Discount`}</dt><dd className="tabular-nums">−{money(order.discount_total)}</dd></div> : null}
       {Number(order.tax_total) > 0 ? <div className="flex justify-between"><dt className="text-muted">{t`Tax included`}</dt><dd className="tabular-nums">{money(order.tax_total)}</dd></div> : null}
       <div className="flex justify-between text-base font-semibold text-ink"><dt>{t`Total`}</dt><dd className="tabular-nums">{money(order.total)}</dd></div>
-      {order.status === "awaiting_payment" && Number(order.amount_due) > 0 ? <div className="flex justify-between font-semibold text-ink"><dt>{interrupted ? t`Amount due` : t`To pay at the desk`}</dt><dd className="tabular-nums">{money(order.amount_due)}</dd></div> : null}
+      {order.status === "awaiting_payment" && Number(order.amount_due) > 0 ? <div className="flex justify-between font-semibold text-ink"><dt>{interrupted ? t`Amount due` : payOnline ? t`Still to pay` : t`To pay at the desk`}</dt><dd className="tabular-nums">{money(order.amount_due)}</dd></div> : null}
     </dl>
     <ShopOrderHistory order={order} />
   </div>;

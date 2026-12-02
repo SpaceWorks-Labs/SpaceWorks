@@ -7,10 +7,11 @@ import type { AccentChoice } from "./pageTypes";
 import type { ResolvedTheme, ThemeConfig } from "../../generated/api";
 
 /** Only brand tokens change. Focus, status and console tokens keep their Space Works values. */
-export function usePageBranding(theme?: ResolvedTheme | ThemeConfig, choice?: AccentChoice | null) {
+export function usePageBranding(theme?: ResolvedTheme | ThemeConfig, choice?: AccentChoice | null, forcedMode?: "light" | "dark") {
   const config = theme && "theme_config" in theme ? theme.theme_config : theme;
   useTenantDefaultTheme(config);
-  const mode = useSyncExternalStore(subscribeTheme, currentTheme);
+  const current = useSyncExternalStore(subscribeTheme, currentTheme);
+  const mode = forcedMode ?? current;
   const seed = choice && choice !== "inherit" ? paletteSeeds[choice] : undefined;
   if (!theme && !seed) return {};
   return brandPaletteStyle(deriveBrandPalette(seed ? { ...config, primary_color: seed, accent_color: seed } : config ?? {}, mode));

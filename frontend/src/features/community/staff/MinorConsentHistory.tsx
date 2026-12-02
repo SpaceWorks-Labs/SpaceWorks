@@ -19,7 +19,7 @@ function rowState(row: ConsentHistoryRow) {
 }
 
 /**
- * Every guardian consent of one minor, newest first (decision 223 k, 0.12.0). Any consent that is
+ * Every guardian consent of one minor, newest first (decision 223 k, 1.0.0). Any consent that is
  * still live can be revoked here — including an OLDER one the list row's "current consent" hides.
  */
 export function MinorConsentHistory({ makerspaceId, profileId }: { makerspaceId: number; profileId: number }) {

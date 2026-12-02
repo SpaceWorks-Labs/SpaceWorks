@@ -19,7 +19,7 @@ export type PresenceStartInput = { duration_minutes: number; status?: "working" 
   project_id?: number | null; hide_on_display?: boolean; latitude?: number; longitude?: number; accuracy?: number };
 export type PresenceRosterRow = PresenceSession & { account_id: number; display_name: string; role_label: string };
 export type PresencePrivacy = { show_names: boolean; allow_personal_opt_out: boolean };
-/** A live guest-pass holder staff may check in (0.12.0). `id` is the holder's account id. */
+/** A live guest-pass holder staff may check in (1.0.0). `id` is the holder's account id. */
 export type CheckInGuest = { id: number; display_name: string; pass_valid_until: string; waiver_on_file: boolean };
 /** The public TV row: exactly these fields, never identifiers or contacts. */
 export type PresenceTVRow = { display_name: string; status: PresenceStatus; since: string;

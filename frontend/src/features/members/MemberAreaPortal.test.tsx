@@ -68,7 +68,7 @@ it.each(["account_restricted", "account_suspended"])("shows only own payments fo
 });
 
 it.each([["loans", "Drill loan"], ["bookings", "Booking controls for lab"], ["events", "My workshop"]])("reuses only the selected %s activity section", async (tab, content) => {
-  // A space that lends sends `loans.enabled`; the Loans tab follows it (role-screen audit 0.12.0).
+  // A space that lends sends `loans.enabled`; the Loans tab follows it (role-screen audit 1.0.0).
   setup(modules, true, ["loans.enabled"]); show(tab);
   expect(await screen.findByText(new RegExp(content))).toBeVisible();
   for (const other of ["Drill loan", "My bench", "My workshop"].filter((label) => label !== content)) expect(screen.queryByText(new RegExp(other))).toBeNull();
@@ -127,7 +127,7 @@ it("hides cached activity when refreshed membership authorization is refused", a
   await waitFor(() => expect(screen.queryByText("Return your drill")).toBeNull());
   expect(screen.getByRole("button", { name: "Sign in to your account" })).toBeVisible();
   expect(view.client.getQueryData(["member", "lab", "activity"])).toEqual(activity);
-  // Signed out, the portal offers Home only (role-screen audit 0.12.0): no Payments tab to reopen the debt list.
+  // Signed out, the portal offers Home only (role-screen audit 1.0.0): no Payments tab to reopen the debt list.
   expect(within(screen.getByRole("navigation", { name: "Member portal" })).queryByRole("link", { name: "Payments" })).toBeNull();
   expect(screen.queryByText("Loan deposit")).toBeNull();
 });

@@ -20,8 +20,37 @@ describe("feature catalogue completeness", () => {
     }
   });
 
-  it("points every New in 0.12.0 card at a real module", () => {
+  it("points every New in 1.0.0 card at a real module", () => {
     for (const item of newInRelease()) expect(moduleKeys()).toContain(item.module);
+  });
+
+  it("lists the features built for 1.0.0 on the module pages that own them", () => {
+    const catalogue = featureCatalogue();
+    const has = (module: keyof typeof catalogue, needle: RegExp) => expect([module, (catalogue[module].newIn ?? []).some(line => needle.test(line))]).toEqual([module, true]);
+    for (const needle of [/Card canvas tools/, /Card elements/, /Card text/, /Card pictures/, /Card colour tools/, /Brand kit/, /Live fields/, /Front and back/,
+      /Member groupings/, /Plan payment modes/, /Renewal conditions/, /application answers/]) has("membership", needle);
+    has("notifications", /One message per reminder/);
+    has("public_inventory", /Public page builder/);
+    has("member_accounts", /Supabase or Firebase/);
+    has("staff_admin", /Requests page/);
+    expect(catalogue.member_accounts.integrations).toContain("Supabase and Firebase sign-in");
+    expect(catalogue.public_inventory.integrations).toContain("YouTube and Vimeo video embeds");
+    const titles = newInRelease().map(item => item.title);
+    expect(new Set(titles).size).toBe(titles.length);
+    for (const title of ["Card Studio canvas tools", "Member groupings and smart groups", "Plan payment modes and renewal conditions", "Reminders as one message",
+      "Public page builder", "Supabase and Firebase sign-in", "One Requests page"]) expect(titles).toContain(title);
+  });
+
+  it("lists vouching, display screens and supervised sessions on their owning module pages and strip", () => {
+    const catalogue = featureCatalogue();
+    const lines = (module: keyof typeof catalogue) => catalogue[module].newIn ?? [];
+    expect(lines("membership").some(line => /^Vouching:/.test(line))).toBe(true);
+    expect(lines("presence").some(line => /^Display screens:/.test(line))).toBe(true);
+    expect(lines("machines").some(line => /^Supervised sessions:/.test(line))).toBe(true);
+    const cards = new Map(newInRelease().map(item => [item.title, item.module]));
+    expect(cards.get("Vouching")).toBe("membership");
+    expect(cards.get("Display screens")).toBe("presence");
+    expect(cards.get("Supervised sessions")).toBe("machines");
   });
 
   it("round-trips module slugs and rejects unknown ones", () => {

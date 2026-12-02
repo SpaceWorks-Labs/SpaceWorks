@@ -12,6 +12,7 @@ import { PublicPlanCards } from "./PublicPlanCards";
 import { PublicSponsorCards } from "./PublicSponsorCards";
 import { PublicShopCards } from "./PublicShopCards";
 import { PublicCrewCards } from "./PublicCrewCards";
+import { ExtraContent, isEmptyExtra, isExtra } from "./PublicPageExtraSections";
 const metricLabels = {
   public_exact_count_subset_units: t`Exact-count inventory subset`,
   published_event_count: t`Published events`,
@@ -23,11 +24,12 @@ function Content({ section, image, functional, organizationCollections, token, s
   section: PublicPageSection; image: (url: string, alt: string) => ReactNode; functional?: ReactNode; organizationCollections?: ReactNode;
   token?: string; slug?: string;
 }) {
+  if (isExtra(section)) return <ExtraContent section={section} image={image} />;
   switch (section.type) {
     case "about": return <RestrictedMarkdown text={section.payload.markdown} />;
     case "gallery": return <div className="grid gap-4 sm:grid-cols-2">{section.payload.items.map((item, index) => <figure key={index} className="grid gap-2">{item.url ? image(item.url, item.alt) : null}{item.caption ? <figcaption className="text-sm text-muted">{item.caption}</figcaption> : null}</figure>)}</div>;
     case "team": return <ul data-replay-block className="grid gap-3 sm:grid-cols-2">{section.payload.entries.map((entry, index) => <li key={entry.id ?? index} className="rounded-xl border border-line bg-panel p-4">
-      {entry.kind === "member" && entry.avatar_url ? <img src={entry.avatar_url} alt="" width={64} height={64} className="h-16 w-16 rounded-full object-cover" /> : null}
+      {entry.kind === "member" && entry.avatar_url ? <img src={entry.avatar_url} alt="" width={64} height={64} loading="lazy" decoding="async" className="h-16 w-16 rounded-full object-cover" /> : null}
       <h3 className="title-section">{safePublicLink(entry.url) ? <RouteLink className="inline-flex min-h-11 items-center text-brand-ink underline" href={entry.url}>{entry.display_name}</RouteLink> : entry.display_name}</h3><p className="text-sm text-muted">{entry.role}</p>
     </li>)}</ul>;
     case "stats": return <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">{Object.entries(section.payload.metrics).map(([key, value]) => <div key={key} className="rounded-xl border border-line bg-panel p-4"><dt className="text-sm text-muted">{metricLabels[key as keyof typeof metricLabels]}</dt><dd className="text-2xl font-semibold tabular-nums">{value?.toLocaleString(formatLocale())}</dd></div>)}</dl>;
@@ -48,6 +50,7 @@ function Content({ section, image, functional, organizationCollections, token, s
 
 /** The server omits these when empty; skip them defensively so a heading never stands alone. */
 function isEmptyDerived(section: PublicPageSection) {
+  if (isExtra(section)) return isEmptyExtra(section);
   if (section.type === "stats") return Object.keys(section.payload.metrics).length === 0;
   if (section.type === "location") return !section.payload.enabled_publicly;
   if (section.type === "sponsors" || section.type === "crew") return !section.payload.results?.length;

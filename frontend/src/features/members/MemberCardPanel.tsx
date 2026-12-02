@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 
 import { ErrorBlock, Callout, EmptyState, StatusPill, TicketCard, Icon } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
+import { CardPhotoStatus } from "./memberCard/CardPhotoStatus";
 import { CardPhotoUpload } from "./memberCard/CardPhotoUpload";
+import { UseProfilePhoto } from "./memberCard/UseProfilePhoto";
 import { OfflineCardSave } from "./memberCard/OfflineCardSave";
 import { ScanQrView } from "./memberCard/ScanQrView";
 import { forgetOfflineCard } from "./memberCard/offlineCard";
@@ -14,7 +16,7 @@ import { BoxArt } from "../../components/BoxSpinner";
 
 /** The member's own ID card: the printed name they control, their photo, and a
  *  watermarked preview of what the front desk will print. */
-export function MemberCardPanel({ makerspaceId, spaceName: givenSpaceName, compact = false, cardHref = "/member/account-portal?section=card" }: { makerspaceId: number; spaceName?: string; compact?: boolean; cardHref?: string }) {
+export function MemberCardPanel({ makerspaceId, spaceName: givenSpaceName, compact = false, cardHref = "/member/account-portal?section=card", features }: { makerspaceId: number; spaceName?: string; compact?: boolean; cardHref?: string; /** The space's switches; "Use my profile photo" shows unless `cards.profile_photo` is known to be off. */ features?: readonly string[] }) {
   const spaceName = givenSpaceName ?? t`Your makerspace`; // ID-6: translated default
   const card = useMyMemberCard(makerspaceId);
   const rename = useRenameCard(makerspaceId);
@@ -115,11 +117,13 @@ export function MemberCardPanel({ makerspaceId, spaceName: givenSpaceName, compa
         </p>
       ) : null}
 
+      <CardPhotoStatus card={row} />
       <CardPhotoUpload
         makerspaceId={makerspaceId}
         photoSet={row.photo_set}
         consentAt={row.photo_consent_at}
       />
+      {row.is_active && (!features || features.includes("cards.profile_photo")) ? <UseProfilePhoto makerspaceId={makerspaceId} /> : null}
       <OfflineCardSave card={row} space={spaceName} checkedAt={card.dataUpdatedAt} />
       </> : null}
     </section>

@@ -12,6 +12,7 @@ export const EMPTY_HOSTING_FORM: HostingFormValue = {
   space_website_url: "", description: "", proposed_slug: "", new_organization_name: "", website: "", expected_members: "", requested_kind: "makerspace",
 };
 
+/** English source text only (tests); screens render the translated `t` message. */
 export const HOSTING_ACK = "Check your email to confirm your request.";
 
 const OPTIONAL: HostingFormKey[] = ["applicant_phone", "space_website_url", "proposed_slug", "new_organization_name"];

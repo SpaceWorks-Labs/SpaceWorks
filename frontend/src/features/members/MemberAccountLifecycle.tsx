@@ -3,7 +3,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Field, StatusPill } from "../../components/ui";
+import { ErrorBlock, Field, StatusPill } from "../../components/ui";
 import { StructuredApiError, memberRequest } from "../../lib/api";
 import { MembershipTimeline } from "../staff/membershipLifecycle/MembershipTimeline";
 import type { ConsentRow, TimelineEntry } from "../staff/membershipLifecycleApi";
@@ -42,6 +42,9 @@ function Consents({ makerspaceId }: { makerspaceId: number }) {
     onSuccess: (data) => client.setQueryData(key, data),
   });
   const data = ledger.data;
+  // UIUX-AUDIT-1.0.0 (UX-A): loading and a failed read are not "no consents" -- the member could not withdraw during an outage.
+  if (ledger.isPending) return <LogoLoader label={t`Loading your consents…`} size={48} className="min-h-16 py-3" />;
+  if (ledger.isError) return <ErrorBlock error={ledger.error} onRetry={() => void ledger.refetch()} />;
   if (!data?.purposes.length) return <p className="text-sm text-muted">{t`This space asks for no optional consents.`}</p>;
   const standing = (purpose: string) => data.consents.find((row) => row.purpose === purpose && !row.withdrawn_at);
   return <div className="grid gap-3">
@@ -65,6 +68,9 @@ function ErasureRequest({ makerspaceId }: { makerspaceId: number }) {
   const withdraw = useMutation({ mutationFn: (id: number) => memberRequest<Erasure>(`${base(makerspaceId)}/erasure-requests/${id}/withdraw`, { method: "POST", body: "{}" }),
     onSuccess: () => { void client.invalidateQueries({ queryKey: key }); } });
   const open = rows.data?.find((row) => row.status === "requested");
+  // Until the existing requests are known, offering a new one could duplicate an open request.
+  if (rows.isPending) return <LogoLoader label={t`Loading your erasure requests…`} size={48} className="min-h-16 py-3" />;
+  if (rows.isError) return <ErrorBlock error={rows.error} onRetry={() => void rows.refetch()} />;
   return <div className="grid gap-3">
     <p className="text-sm text-muted">{t`Ask this space to erase what it holds about your membership. If staff approve, your membership here ends and your record, titles, profile and answers are erased. Payment records and the audit log are kept. Your account stays.`}</p>
     {rows.data?.map((row) => <p key={row.id} className="flex flex-wrap items-center gap-2 text-sm">

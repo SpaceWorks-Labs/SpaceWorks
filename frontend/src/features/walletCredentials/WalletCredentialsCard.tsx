@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Callout, SettingsSection, StatusPill } from "../../components/ui";
+import { Callout, ConfirmDialog, SettingsSection, StatusPill } from "../../components/ui";
 import { formatDate } from "../../lib/format";
 import { guestErrorText } from "../guestPasses/api";
 import { walletCredentialsApi, walletKeys, type AppleStatus, type GoogleStatus, type Source, type WalletCredentialsInput, type WalletScope } from "./api";
@@ -67,6 +67,8 @@ function Platform({ name, configured, note, facts, warning, editing, onEdit, onC
   name: string; configured: boolean; note?: string; facts: string[]; warning?: string; editing: boolean;
   onEdit: () => void; onClear: () => void; pending: boolean; form: ReactNode;
 }) {
+  // UX-8.7: removing credentials is immediate and the secrets are never shown again, so it asks first.
+  const [confirming, setConfirming] = useState(false);
   return <div className="grid gap-3 rounded-2xl border border-line p-4">
     <div className="flex flex-wrap items-center gap-2">
       <h3 className="title-section">{name}</h3>
@@ -77,8 +79,11 @@ function Platform({ name, configured, note, facts, warning, editing, onEdit, onC
     {warning ? <p role="status" className="text-sm text-warn-ink">{warning}</p> : null}
     <div className="flex flex-wrap gap-2">
       <button type="button" className="desk-button min-h-11" aria-expanded={editing} onClick={onEdit}>{configured ? t`Replace credentials` : t`Add credentials`}</button>
-      {configured ? <button type="button" className="desk-button-ghost min-h-11" disabled={pending} onClick={onClear}>{t`Remove`}</button> : null}
+      {configured ? <button type="button" className="desk-button-ghost min-h-11" disabled={pending} onClick={() => setConfirming(true)}>{t`Remove…`}</button> : null}
     </div>
     {editing ? form : null}
+    <ConfirmDialog open={confirming} tone="danger" title={t`Remove the ${name} credentials?`}
+      message={t`New ${name} passes stop being signed with these credentials straight away. The secrets are not kept, so restoring them means entering them again.`}
+      confirmLabel={t`Remove credentials`} onCancel={() => setConfirming(false)} onConfirm={() => { setConfirming(false); onClear(); }} />
   </div>;
 }

@@ -51,7 +51,7 @@ it("member mobile More exposes every destination with Escape focus restoration",
   fireEvent.keyDown(document, { key: "Escape" }); expect(screen.queryByRole("dialog")).toBeNull(); expect(more).toHaveFocus();
 });
 
-// Role-screen audit 0.12.0: the member-side roles x module states, pinned on the tab list.
+// Role-screen audit 1.0.0: the member-side roles x module states, pinned on the tab list.
 describe("member portal per role and module state", () => {
   const ALL = ["membership", "request_workflow", "bookings", "events", "notifications", "member_accounts"];
   const LENDING = ["loans.enabled"];

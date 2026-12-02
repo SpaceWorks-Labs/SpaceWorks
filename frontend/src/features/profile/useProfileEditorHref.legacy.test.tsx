@@ -1,6 +1,6 @@
 // @ts-nocheck -- bodies restored verbatim from 0.11.0; they target removed per-space UI and are skipped (rule 244).
 /* eslint-disable */
-// removed in 0.12.0: there is no per-makerspace editor discovery any more; the editor is /member/profile (decision 302).
+// removed in 1.0.0: there is no per-makerspace editor discovery any more; the editor is /member/profile (decision 302).
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";

@@ -1,6 +1,6 @@
 import { formatDateTime } from "../../lib/format";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../lib/api";
@@ -20,11 +20,17 @@ function show(status = "registered") {
 
 beforeEach(() => { staffRequest.mockReset(); });
 
+// UIUX-AUDIT-1.0.0 (UX-A): cancelling now asks first; confirm in the dialog to send it.
+function confirmCancel() {
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Cancel this registration?" })).getByRole("button", { name: "Yes, cancel it" }));
+}
+
 describe("member event cancellation", () => {
   it.each(["pending_approval", "registered", "waitlisted"])("cancels %s and refreshes activity, availability and money", async (status) => {
     staffRequest.mockResolvedValue({ status: "cancelled" });
     const invalidate = show(status);
     fireEvent.click(screen.getByRole("button", { name: "Cancel registration" }));
+    confirmCancel();
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(
       "/member/makerspaces/7/event-registrations/11/cancel/", { method: "POST", body: "{}" },
     ));
@@ -32,6 +38,25 @@ describe("member event cancellation", () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["public-events", "lab"] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["member", "lab", "payments"] });
     expect(screen.getByRole("button", { name: "Registration cancelled" })).toBeDisabled();
+  });
+
+  it("asks first and sends nothing when the member keeps the place", async () => {
+    show();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel registration" }));
+    const dialog = screen.getByRole("dialog", { name: "Cancel this registration?" });
+    expect(dialog).toHaveTextContent("any refund follows the event's cancellation policy");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Keep my place" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(staffRequest).not.toHaveBeenCalled();
+  });
+
+  it("refreshes the event page and the ticket after cancelling", async () => {
+    staffRequest.mockResolvedValue({ status: "cancelled" });
+    const invalidate = show();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel registration" }));
+    confirmCancel();
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["public-event", "lab"] }));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["event-ticket", 7] });
   });
 
   it.each(["attended", "rejected", "cancelled"])("offers no cancellation for %s", (status) => {
@@ -43,6 +68,7 @@ describe("member event cancellation", () => {
     staffRequest.mockReturnValue(new Promise(() => {}));
     show();
     fireEvent.click(screen.getByRole("button"));
+    confirmCancel();
     expect(await screen.findByRole("button", { name: "Cancelling..." })).toBeDisabled();
     expect(staffRequest).toHaveBeenCalledTimes(1);
   });
@@ -51,6 +77,7 @@ describe("member event cancellation", () => {
     staffRequest.mockRejectedValue(new StructuredApiError(409, { detail: "This registration cannot be cancelled." }));
     const invalidate = show();
     fireEvent.click(screen.getByRole("button"));
+    confirmCancel();
     expect(await screen.findByRole("alert")).toHaveTextContent("This registration cannot be cancelled.");
     expect(screen.getByRole("button", { name: "Cancel registration" })).toBeEnabled();
     expect(invalidate).not.toHaveBeenCalled();

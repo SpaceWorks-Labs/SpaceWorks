@@ -16,6 +16,7 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { SearchField } from "../../../components/ui/SearchField";
 import { isRetryable } from "../../../lib/api/errors";
+import { useQueueParams } from "../../staff/useQueueParams";
 
 const STATUSES = ["", "issued", "active", "expired", "revoked", "converted"];
 const KINDS = ["", "event", "sponsored", "day"];
@@ -26,15 +27,19 @@ const KINDS = ["", "event", "sponsored", "day"];
  */
 export function GuestPassDesk({ makerspaceId, dayPassesOn }: { makerspaceId: number; dayPassesOn: boolean }) {
   const client = useQueryClient();
-  const [status, setStatus] = useState("");
-  const [kind, setKind] = useState("");
-  const [page, setPage] = useState(1);
+  // DEEP-UX-3: status, kind, page and a selected pass live in the URL, so a desk view is a stable link
+  // (the member 360 opens `?section=guests&pass_id=<id>`).
+  const [queue, setQueue] = useQueueParams({ pass_status: "", pass_kind: "", pass_page: "1", pass_id: "" });
+  const status = queue.pass_status;
+  const kind = queue.pass_kind;
+  const page = Math.max(1, Number(queue.pass_page) || 1);
+  const setPage = (next: number) => setQueue({ pass_page: String(next) });
   const [dialog, setDialog] = useState<"issue" | "sell" | null>(null);
   const [revoking, setRevoking] = useState<StaffPass | null>(null);
   // PE5: find a pass by its guest's or sponsor's name (the server's `q`).
   const [search, setSearch] = useState("");
   const q = useDebouncedValue(search.trim());
-  const filters = { status, kind, ...(q ? { q } : {}), page: String(page) };
+  const filters = { status, kind, ...(q ? { q } : {}), ...(queue.pass_id ? { id: queue.pass_id } : {}), page: String(page) };
   const roster = useQuery({ queryKey: guestKeys.roster(makerspaceId, filters), queryFn: () => guestStaffApi.roster(makerspaceId, filters) });
   const refresh = () => client.invalidateQueries({ queryKey: guestKeys.all(makerspaceId) });
   const stamp = useMutation({ mutationFn: (passId: number) => guestStaffApi.stampWaiver(makerspaceId, passId), onSuccess: refresh });
@@ -43,7 +48,8 @@ export function GuestPassDesk({ makerspaceId, dayPassesOn }: { makerspaceId: num
     onSuccess: () => { setRevoking(null); void refresh(); void client.invalidateQueries({ queryKey: ["payments", makerspaceId] }); },
   });
   const rows = roster.data?.results ?? [];
-  const pick = (setter: (value: string) => void) => (value: string) => { setter(value); setPage(1); };
+  const pick = (key: "pass_status" | "pass_kind") => (value: string) =>
+    setQueue({ ...(key === "pass_status" ? { pass_status: value } : { pass_kind: value }), pass_page: "1", pass_id: "" });
   return <section aria-label={t`Guest passes`} className="grid gap-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="max-w-prose text-sm text-muted">{t`Guests visit on a dated pass: invited by a member, issued for an event, or bought for a day. Passes are not memberships and are not counted as members.`}</p>
@@ -55,14 +61,16 @@ export function GuestPassDesk({ makerspaceId, dayPassesOn }: { makerspaceId: num
     <GuestPassScan makerspaceId={makerspaceId} />
     <div className="flex flex-wrap gap-3">
       <label className="grid min-w-0 gap-1 text-xs text-muted">{t`Guest or sponsor`}
-        <SearchField className="desk-input min-h-11" value={search} onChange={(event) => pick(setSearch)(event.target.value)} /></label>
+        <SearchField className="desk-input min-h-11" value={search} onChange={(event) => { setSearch(event.target.value); setQueue({ pass_page: "1", pass_id: "" }); }} /></label>
       <label className="grid gap-1 text-xs text-muted">{t`Status`}
-        <select className="desk-input min-h-11" value={status} onChange={(event) => pick(setStatus)(event.target.value)}>
+        <select className="desk-input min-h-11" value={status} onChange={(event) => pick("pass_status")(event.target.value)}>
           {STATUSES.map((value) => <option key={value} value={value}>{value ? passStatusLabel(value) : t`All`}</option>)}</select></label>
       <label className="grid gap-1 text-xs text-muted">{t`Kind`}
-        <select className="desk-input min-h-11" value={kind} onChange={(event) => pick(setKind)(event.target.value)}>
+        <select className="desk-input min-h-11" value={kind} onChange={(event) => pick("pass_kind")(event.target.value)}>
           {KINDS.map((value) => <option key={value} value={value}>{value ? passKindLabel(value) : t`All`}</option>)}</select></label>
     </div>
+    {queue.pass_id ? <p role="status" className="flex flex-wrap items-center gap-2 text-sm text-muted">{t`Showing one pass.`}
+      <button type="button" className="desk-button" onClick={() => setQueue({ pass_id: "" })}>{t`Show every pass`}</button></p> : null}
     {roster.isLoading ? <LogoLoader label={t`Loading guest passes…`} size={48} className="min-h-16 py-3" /> : null}
     {roster.isError ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-danger"><p>{guestErrorText(roster.error)}</p>
       {isRetryable(roster.error) ? <button type="button" className="desk-button" onClick={() => void roster.refetch()}>{t`Try again`}</button> : null}</div> : null}

@@ -36,6 +36,7 @@ beforeEach(() => {
   vi.mocked(memberRequest).mockReset().mockImplementation(async (path: string, options?: RequestInit) => {
     if (path.startsWith("/member/profile/timeline") && !options?.method) return { count: 0, next: null, previous: null, results: [] };
     if (path === "/member/profile/achievements" && !options?.method) return [];
+    if (path.startsWith("/member/projects") && !options?.method) return { count: current.projects.length, next: null, previous: null, results: current.projects };
     if (path === "/member/profile/project-import" && !options?.method) return [
       { id: 7, title: "Hack rover", event_title: "HackFest", space_name: "Space A", submitted_at: "", already_imported: false },
       { id: 8, title: "Old build", event_title: "HackFest", space_name: "Space A", submitted_at: "", already_imported: true }];
@@ -79,6 +80,7 @@ describe("handle claim", () => {
       if (path === "/member/profile/handle" && options?.method === "POST") throw new StructuredApiError(400, { handle: ["You changed your handle recently."] });
       if (path.startsWith("/member/profile/timeline")) return { count: 0, next: null, previous: null, results: [] };
       if (path === "/member/profile/achievements") return [];
+      if (path.startsWith("/member/projects")) return { count: 0, next: null, previous: null, results: [] };
       return current;
     });
     show(); fireEvent.click(await screen.findByRole("button", { name: "Change handle" }));
@@ -180,12 +182,13 @@ describe("profile form", () => {
     await waitFor(() => expect(patches()[0]).toMatchObject({ status: "open_to_collaborate", status_note: "Need a CNC buddy", headline: "Builds robots" }));
   });
 
-  it("sends the whole project list, skills, https links and interests on save", async () => {
+  it("sends skills, https links and interests on save, and never the project list (projects save on their own API)", async () => {
     show();
     fireEvent.change(await screen.findByRole("textbox", { name: "Interests" }), { target: { value: "gliders, sailing" } });
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await waitFor(() => expect(patches()[0]).toMatchObject({ interests: ["gliders", "sailing"], domains: ["Robotics"],
-      projects: [expect.objectContaining({ id: 5, title: "Rover", public_visible: true })] }));
+    await waitFor(() => expect(patches()[0]).toMatchObject({ interests: ["gliders", "sailing"], domains: ["Robotics"] }));
+    expect(patches()[0]).not.toHaveProperty("projects");
+    expect(await screen.findByRole("heading", { name: "Rover" })).toBeInTheDocument();
   });
 
   it("blocks saving a non-https link", async () => {

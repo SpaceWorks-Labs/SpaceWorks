@@ -2,10 +2,9 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { SettingsSection } from "../../../components/ui";
-import { ProjectEditor } from "../../members/memberProfile/ProjectEditor";
-import type { ProjectDraft } from "../../members/memberProfile/types";
-import type { AccountProfile } from "../accountProfileTypes";
-import { fieldError, ownProfileKey } from "./profileEditApi";
+import { MyProjects } from "../../showcase/MyProjects";
+import { myProjectsKey } from "../../showcase/api";
+import { fieldError } from "./profileEditApi";
 import { useImportableSubmissions, useImportSubmission } from "./achievementsApi";
 import { SectionToggle } from "./SectionToggle";
 import { LogoLoader } from "../../../components/LogoLoader";
@@ -15,6 +14,7 @@ function ImportFromSubmissions() {
   const [open, setOpen] = useState(false);
   const list = useImportableSubmissions(open);
   const imported = useImportSubmission();
+  const client = useQueryClient();
   const rows = list.data ?? [];
   return <div className="grid gap-3">
     <button type="button" className="desk-button w-fit" aria-expanded={open} onClick={() => { imported.reset(); setOpen(value => !value); }}>{t`Import from my hackathon submissions`}</button>
@@ -26,7 +26,7 @@ function ImportFromSubmissions() {
         <span className="grid min-w-0"><span className="break-words font-semibold text-ink">{row.title}</span>
           <span className="text-sm text-muted">{[row.event_title, row.space_name].filter(Boolean).join(" · ")}</span></span>
         {row.already_imported ? <span className="chip">{t`Imported`}</span>
-          : <button type="button" className="desk-button" disabled={imported.isPending} onClick={() => imported.mutate(row.id)}>{t`Import ${row.title}`}</button>}
+          : <button type="button" className="desk-button" disabled={imported.isPending} onClick={() => imported.mutate(row.id, { onSuccess: () => { void client.invalidateQueries({ queryKey: myProjectsKey }); } })}>{t`Import ${row.title}`}</button>}
       </li>)}</ul>
       {imported.error ? <p role="alert" className="text-sm text-danger">{fieldError(imported.error, "projects")}</p> : null}
       {imported.isSuccess ? <p role="status" className="text-sm text-success-ink">{t`Imported "${imported.data.title}". Find it in your projects.`}</p> : null}
@@ -34,21 +34,11 @@ function ImportFromSubmissions() {
   </div>;
 }
 
-/** Edits the project list inside the profile form (the list is replaced on save); images attach to saved projects only. */
-export function ProjectsFields({ projects, saved, onChange }: {
-  projects: ProjectDraft[]; saved: AccountProfile["projects"]; onChange: (next: ProjectDraft[]) => void;
-}) {
-  const client = useQueryClient();
-  const refresh = () => client.invalidateQueries({ queryKey: ownProfileKey });
-  return <SettingsSection title={t`Projects`} description={t`Things you have built. Imported ones come from your own hackathon submissions.`}>
+/** The project list lives on its own API (member/projects), not in the profile form: each project saves itself. */
+export function ProjectsFields({ selfId }: { selfId: number | null }) {
+  return <SettingsSection title={t`Projects`} description={t`Things you have built. Add teammates and they show it on their profile too. Imported ones come from your own hackathon submissions.`}>
     <div className="grid gap-3 py-4">
-      {projects.map((project, index) => <ProjectEditor key={project.id ?? `new-${index}`} project={project}
-        imageUrl={saved.find(row => row.id === project.id)?.image_url ?? null}
-        onChange={next => onChange(projects.map((row, position) => position === index ? next : row))}
-        onRemove={() => onChange(projects.filter((_, position) => position !== index))} onImageChanged={() => { void refresh(); }} />)}
-      <div className="flex flex-wrap gap-2">
-        <button type="button" className="desk-button-ghost" onClick={() => onChange([...projects, { title: "", subtitle: "", tags: [], public_visible: true, description: "", links: [] }])}>{t`Add a project`}</button>
-      </div>
+      <MyProjects selfId={selfId} />
       <ImportFromSubmissions />
       <SectionToggle section="projects" label={t`Show my projects`} />
     </div>

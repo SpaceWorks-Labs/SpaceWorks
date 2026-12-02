@@ -141,6 +141,12 @@ const presentations: Record<string, Presentation> = {
     expect(status).toBeVisible(); expect(status).toHaveAttribute("role", "status");
     expect(await screen.findByRole("link", { name: "Tickets and certificates" })).toBeVisible();
   },
+  "hosted-idp-callback": async () => {
+    // No sign-in was started in this tab: the callback explains the dead link without calling the server.
+    await heading("Sign-in didn't finish");
+    expect(await screen.findByRole("alert")).toHaveTextContent("This sign-in link has expired or was opened in another tab. Start again from the sign-in page.");
+    await link("Back to sign in", "/");
+  },
   "reauth-callback": async () => {
     await heading("Identity provider returned");
     expect(await screen.findByText("Return to the browser window that opened this page.", { exact: true })).toBeVisible();

@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { Avatar } from "../../../components/ui";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import { PageMetadata } from "../../../components/PageMetadata";
+import { ProjectCard } from "../../showcase/ProjectCard";
 import { formatDate } from "../../../lib/format";
 import { useOptionalTenant } from "../../../lib/tenant";
 import type { PublicAccountCard } from "../publicProfileApi";
@@ -26,15 +27,7 @@ export function PublicProfileCard({ profile }: { profile: PublicAccountCard }) {
     </section> : null}
     {profile.projects?.length ? <section aria-label={t`Projects`} className="grid gap-3">
       <h2 className="text-xl font-semibold">{t`Projects`}</h2>
-      <ul className="grid gap-4 sm:grid-cols-2">{profile.projects.map((project, index) => <li key={index} className="grid min-w-0 content-start gap-2 rounded-xl border border-line bg-surface p-4">
-        {project.image_url ? <img src={project.image_url} alt="" loading="lazy" className="aspect-video w-full rounded-lg object-cover" /> : null}
-        <h3 className="break-words font-semibold">{project.title}</h3>
-        {project.subtitle ? <p className="break-words text-sm text-muted">{project.subtitle}</p> : null}
-        <p className="whitespace-pre-wrap break-words text-sm text-muted">{project.description}</p>
-        <div className="flex flex-wrap gap-2">{project.tags.map(tag => <span key={tag} className="chip">{tag}</span>)}</div>
-        {project.links.map((link, linkIndex) => <a key={linkIndex} href={link.url} target="_blank" rel="noopener noreferrer"
-          className="break-all text-sm font-semibold text-accent-ink underline-offset-2 hover:underline">{link.kind}</a>)}
-      </li>)}</ul>
+      <ul className="grid gap-4 sm:grid-cols-2">{profile.projects.map((project, index) => <li key={index} className="min-w-0"><ProjectCard project={project} plainLinks /></li>)}</ul>
     </section> : null}
     {profile.memberships?.length ? <section aria-label={t`Memberships`} className="grid gap-3">
       <h2 className="text-xl font-semibold">{t`Memberships`}</h2>

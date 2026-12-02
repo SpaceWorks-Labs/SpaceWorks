@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { CalendarDays, CreditCard, DoorOpen, Package, Printer, ShoppingBag, type LucideIcon } from "lucide-react";
 
 // The areas a makerspace switches on, in this app's own words. Every line is checked against
-// docs/FEATURES.md, docs/MODULES.md and docs/release-0.12.0.md; the record rows are sample data.
+// docs/FEATURES.md, docs/MODULES.md and docs/release-1.0.0.md; the record rows are sample data.
 
 export type AreaTone = "success" | "warn" | "info" | "neutral";
 export type Area = {
@@ -59,7 +59,7 @@ export function hubAreas(): Area[] {
         { label: t`Order for pickup`, value: t`Ready`, tone: "info" },
       ] }, docsQuery: "shop" },
     { key: "money", icon: CreditCard, name: t`Memberships & payments`, tagline: t`Know who is a member and who owes what.`,
-      body: t`Membership plans, renewals, cards and guest passes, and money owed tracked with or without an online gateway.`,
+      body: t`Membership plans that are free, paid online or in hand, renewals with conditions, two-sided cards and guest passes, and money owed tracked with or without an online gateway.`,
       points: [t`Offline payments recorded with a receipt`, t`Optional Stripe or Razorpay checkout`,
         t`Refunds only through approved refund cases`, t`Donations, sponsors and receipts for non-profits`],
       record: { title: t`Member account`, rows: [

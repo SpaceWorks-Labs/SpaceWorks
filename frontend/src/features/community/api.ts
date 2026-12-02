@@ -12,7 +12,7 @@ export type MinorProfile = {
   id: number; user_id: number; user_name: string; age: number | null; declared_under_age: boolean;
   guardian_user_id: number | null; guardian_name: string; guardian_email: string; guardian_phone: string;
   consent_state: "valid" | "none"; consent_valid_until: string | null; consent_terms_version: string | null;
-  /** The live consent (0.12.0): the one staff may revoke from the list. */
+  /** The live consent (1.0.0): the one staff may revoke from the list. */
   current_consent_id: number | null; current_consent_version: string | null; current_consent_signed_at: string | null;
   cleared_at: string | null; created_at: string;
 };
@@ -22,7 +22,7 @@ export type MinorInput = {
 };
 export type GuardianTerms = { id: number; version: string; body: string; is_active: boolean; created_at: string; superseded_at: string | null };
 export type Consent = { id: number; terms_version: string; method: string; signed_at: string; valid_until: string; revoked_at: string | null };
-/** One row of a minor's consent history (staff view, 0.12.0): live, expired or revoked. */
+/** One row of a minor's consent history (staff view, 1.0.0): live, expired or revoked. */
 export type ConsentHistoryRow = Consent & { signer: string; recorded_by_name: string; revoked_by_name: string; is_live: boolean };
 export type Dependent = { profile_id: number; dependent_name: string; consent_state: "valid" | "none"; consent_valid_until: string | null; consents: Consent[] };
 export type GuardianPage = { terms: GuardianTerms | null; dependents: Dependent[] };

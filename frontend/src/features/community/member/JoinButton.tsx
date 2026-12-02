@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useMutation } from "@tanstack/react-query";
 
 import { guestErrorText } from "../../guestPasses/api";
+import { prefersReducedMotion } from "../../../lib/motion";
 import { communityMemberApi } from "../api";
 
 /** Where the member area's own membership request form sits (MemberArea overview). */
@@ -19,7 +20,7 @@ export function JoinButton({ makerspaceId, source, memberHref }: {
     mutationFn: () => communityMemberApi.joinPrefill(makerspaceId, source),
     onSuccess: () => {
       const form = document.getElementById(JOIN_ANCHOR);
-      if (form) form.scrollIntoView({ behavior: "smooth", block: "start" });
+      if (form) form.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
     },
   });
   const onPage = typeof document !== "undefined" && Boolean(document.getElementById(JOIN_ANCHOR));

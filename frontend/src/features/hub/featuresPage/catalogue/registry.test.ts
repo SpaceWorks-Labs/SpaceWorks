@@ -22,7 +22,7 @@ describe.skipIf(!existsSync(operations))("report catalogue mirrors the backend r
     for (const key of keys) expect([key, all.includes(`"${key}"`)]).toEqual([key, true]);
   });
 
-  it("lists on a module page every report the coverage table and the 0.12.0 definitions assign to it", () => {
+  it("lists on a module page every report the coverage table and the 1.0.0 definitions assign to it", () => {
     const expected: Record<string, Set<string>> = {};
     const add = (module: string, key: string) => { if (key !== "module-operational-health") (expected[module] ??= new Set()).add(key); };
     const coverage = text(resolve(operations, "report_coverage.py"));

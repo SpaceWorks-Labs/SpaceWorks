@@ -22,11 +22,11 @@ describe("D12 source-derived route and exemption drift guards", () => {
     expect(existsSync(resolve(ROOT, "openapi-schema.json"))).toBe(true);
   });
   it("pins every JSX route, mapped route, conditional element and staff-registry screen", () => {
-    expect(routes).toHaveLength(706);
-    expect(new Set(routes.map(row => row.id)).size).toBe(706);
-    expect(new Set(routes.map(row => row.pattern)).size).toBe(432);
+    expect(routes).toHaveLength(714);
+    expect(new Set(routes.map(row => row.id)).size).toBe(714);
+    expect(new Set(routes.map(row => row.pattern)).size).toBe(436);
     expect(createHash("sha256").update(JSON.stringify(semantic)).digest("hex"))
-      .toBe("fce32452d451368bc3e8b92e93bd4019b3c667e62524445c067d33c523106a53");
+      .toBe("d2376c817d10ba1d16089d154685f486fa7380a813da315687c4e00d369115b1");
   });
   it("requires every staff screen to have a source-derived mounted-leaf obligation", () => {
     expect(routes.filter(row => row.leaves?.length === 0).map(row => row.id)).toEqual([]);

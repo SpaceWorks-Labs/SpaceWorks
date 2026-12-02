@@ -12,13 +12,24 @@ function problem(error: unknown) {
   return t`Couldn't change the event. Try again.`;
 }
 
+/** UX-B P2 stale lists: the lists that print "For event: …" for this kind of row (they own the title shown
+ *  next to the editor) and every event's machine-use section (the old and the new event both change). */
+function staleLists(makerspaceId: number, kind: UseKind, id: number): readonly (readonly unknown[])[] {
+  const rows = kind === "request" ? [["machine-job-board", makerspaceId], ["machine-service-requests", makerspaceId], ["machine-service-job", id]]
+    : kind === "session" ? [["machine-sessions", makerspaceId]] : [["booking-space"]];
+  return [...rows, ["event-machine-use", makerspaceId]];
+}
+
 /** The area manager's event link for one session or job: set, change or clear it (audited with before and after). */
 export function StaffEventLink({ makerspaceId, kind, id }: { makerspaceId: number; kind: UseKind; id: number }) {
   const client = useQueryClient();
   const key = eventUseKeys.link(makerspaceId, kind, id);
   const link = useQuery({ queryKey: key, queryFn: () => fetchLink(makerspaceId, kind, id), retry: false });
   const save = useMutation({ mutationFn: (eventId: number | null) => saveLink(makerspaceId, kind, id, eventId),
-    onSuccess: data => { client.setQueryData(key, data); } });
+    onSuccess: data => {
+      client.setQueryData(key, data);
+      for (const queryKey of staleLists(makerspaceId, kind, id)) void client.invalidateQueries({ queryKey });
+    } });
   if (link.isError) return <p role="status" className="text-sm text-muted">{t`Only machine-time bookings, sessions and jobs can be logged for an event.`}</p>;
   if (!link.data) return null;
   const { event, options, locked } = link.data;

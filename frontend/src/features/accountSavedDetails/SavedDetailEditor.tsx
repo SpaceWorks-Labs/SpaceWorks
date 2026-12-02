@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Field } from "../../components/ui";
+import { ConfirmDialog, Field } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
 import { deleteDetail, saveDetail } from "./api";
 import { fields, textValue, typedValue } from "./fieldPresentation";
@@ -20,6 +20,7 @@ export function SavedDetailEditor({ actorId, presentation, saved, version }: {
   // One ID per attempted command preserves a retry after a lost response. Editing
   // the draft resets it so an altered body never reuses a committed operation ID.
   const [operationId, setOperationId] = useState(() => crypto.randomUUID());
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const refresh = () => client.invalidateQueries({ queryKey: savedDetailsKey(actorId) });
   const update = useMutation({ mutationFn: () => saveDetail(presentation.key, presentation.key === "emergency_contact" ? contact : typedValue(presentation.key, text), { operation_id: operationId, expected_version: baseVersion }), onSuccess: result => { setBaseVersion(result.version); setOperationId(crypto.randomUUID()); return refresh(); }, onError: error => { if (error instanceof StructuredApiError && error.status === 409) void refresh(); } });
   const remove = useMutation({ mutationFn: () => deleteDetail(presentation.key, { operation_id: deleteOperationId, expected_version: baseVersion }), onSuccess: result => { setBaseVersion(result.version); setDeleteOperationId(crypto.randomUUID()); setDeleted(true); setText(""); setContact({ name: "", relationship: "", phone: "" }); return refresh(); } });
@@ -35,8 +36,12 @@ export function SavedDetailEditor({ actorId, presentation, saved, version }: {
       </Field>}
     <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={consent} disabled={pending} onChange={e => { setConsent(e.target.checked); changed(); }} />{t`Save to my private details`}</label>
     <div className="flex flex-wrap gap-2"><button className="desk-button-primary" disabled={pending || !consent} type="submit">{t`Save ${presentation.label.toLowerCase()}`}</button>
-      {saved?.value != null ? <button className="desk-button-danger-outline" disabled={pending} type="button" onClick={() => remove.mutate()}>{t`Delete ${presentation.label.toLowerCase()}`}</button> : null}</div>
+      {saved?.value != null ? <button className="desk-button-danger-outline" disabled={pending} type="button" onClick={() => setConfirmDelete(true)}>{t`Delete ${presentation.label.toLowerCase()}…`}</button> : null}</div>
     {update.error || remove.error ? <p role="alert" className="text-danger">{(update.error || remove.error)?.message} {t` Your draft is still here. Review current saved details before retrying.`}</p> : null}
+    {/* UX-PRO M2: a saved detail is deleted only after a confirm that names it. */}
+    <ConfirmDialog open={confirmDelete} tone="danger" title={t`Delete your saved ${presentation.label.toLowerCase()}?`}
+      message={t`It is removed from your private details. Answers you already submitted to events are not changed.`} confirmLabel={t`Delete`}
+      pending={remove.isPending} onCancel={() => setConfirmDelete(false)} onConfirm={() => remove.mutate(undefined, { onSettled: () => setConfirmDelete(false) })} />
     {update.isSuccess || deleted ? <p role="status" className="text-success-ink">{deleted ? t`Saved detail deleted. Submitted event answers follow their event’s retention policy.` : t`Saved detail updated.`}</p> : null}
   </form>;
 }

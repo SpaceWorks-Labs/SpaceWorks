@@ -13,7 +13,9 @@ export default tseslint.config(
   // present gives the same answer as CI.
   { ignores: ["dist/**", "dev-dist/**", "node_modules/**", "src/generated/**", "public/**", "coverage/**",
     "playwright-report/**", "test-results/**", ".npm-cache/**", ".pwa-browser/**",
-    "e2e/**", "src/test/**", "src/**/*.test.{ts,tsx}", "*.vitest.config.mjs", "scripts/**/*.test.mjs"] },
+    "e2e/**", "src/test/**", "src/**/*.test.{ts,tsx}", "*.vitest.config.mjs", "scripts/**/*.test.mjs",
+    // Local-only, git-excluded junction config (.git/info/exclude); not shipped, so not linted.
+    "vitest.local-junction.config.ts"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

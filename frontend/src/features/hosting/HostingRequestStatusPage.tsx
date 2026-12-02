@@ -9,17 +9,17 @@ import { HostingResubmitFlow } from "./HostingResubmitFlow";
 import { useFragmentToken, useTokenCall } from "./useFragmentToken";
 import { isRetryable } from "../../lib/api/errors";
 
-const STATUS: Record<HostingRequestStatus, { label: string; tone: Tone; copy: string }> = {
-  submitted: { label: t`Waiting for review`, tone: "info", copy: "Your email is confirmed and your request is waiting for review." },
-  changes_requested: { label: t`Changes requested`, tone: "warn", copy: "The platform team asked for some changes before deciding." },
-  pending_verification: { label: t`Email not confirmed`, tone: "warn", copy: "We're still waiting for you to confirm your email." },
-  accepted: { label: t`Accepted`, tone: "success", copy: "Accepted — the platform team will set up your space and be in touch." },
-  rejected: { label: t`Not accepted`, tone: "danger", copy: "Not accepted." },
-  withdrawn: { label: t`Withdrawn`, tone: "neutral", copy: "This invitation was withdrawn." },
-  invited: { label: t`Invited`, tone: "neutral", copy: "This request hasn't been sent yet. Use the invitation link from your email to send it." },
-};
-const UNAVAILABLE = "This link has expired or is no longer available.";
-const home = { label: t`Go to home`, href: "/" };
+// A function, not a constant: `t` must run once the locale is active (UX-D: this page is the applicant's).
+const STATUS = (): Record<HostingRequestStatus, { label: string; tone: Tone; copy: string }> => ({
+  submitted: { label: t`Waiting for review`, tone: "info", copy: t`Your email is confirmed and your request is waiting for review.` },
+  changes_requested: { label: t`Changes requested`, tone: "warn", copy: t`The platform team asked for some changes before deciding.` },
+  pending_verification: { label: t`Email not confirmed`, tone: "warn", copy: t`We're still waiting for you to confirm your email.` },
+  accepted: { label: t`Accepted`, tone: "success", copy: t`Accepted — the platform team will set up your space and be in touch.` },
+  rejected: { label: t`Not accepted`, tone: "danger", copy: t`Not accepted.` },
+  withdrawn: { label: t`Withdrawn`, tone: "neutral", copy: t`This invitation was withdrawn.` },
+  invited: { label: t`Invited`, tone: "neutral", copy: t`This request hasn't been sent yet. Use the invitation link from your email to send it.` },
+});
+const home = () => ({ label: t`Go to home`, href: "/" });
 
 /** The applicant sees where the request stands; only "changes requested" lets them edit (X31). */
 export function HostingRequestStatusPage() {
@@ -29,14 +29,15 @@ export function HostingRequestStatusPage() {
   const open = useTokenCall(token, useOpenHostingRequest().mutateAsync);
   if (!token || (open.error instanceof StructuredApiError && open.error.status === 404)) {
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Compass", tone: "warn" }} title={t`Request unavailable`}
-      body={<p role="alert">{UNAVAILABLE}</p>} primary={home} />;
+      body={<p role="alert">{t`This link has expired or is no longer available.`}</p>} primary={home()} />;
   }
   const request = open.data;
   if (!request) {
-    return <CenteredCardLayout width={480} title={t`Opening your request`} body="" primary={home}
+    return <CenteredCardLayout width={480} title={t`Opening your request`} body="" primary={home()}
       state={open.error ? { status: "error", error: open.error instanceof Error ? open.error.message : t`Couldn't open this request. Try again.`, onRetry: isRetryable(open.error) ? open.retry : undefined } : { status: "loading" }} />;
   }
-  const status = STATUS[request.status] ?? STATUS.invited;
+  const statuses = STATUS();
+  const status = statuses[request.status] ?? statuses.invited;
   if (editing && token && request.editable) return <HostingResubmitFlow token={token} request={request} onDone={() => { setEditing(false); open.retry(); }} />;
   return <CenteredCardLayout width={480} state={{ status: "ready" }} media={{ icon: "Building2", tone: status.tone }}
     eyebrow={t`Hosting request`} title={request.space_name}
@@ -53,5 +54,5 @@ export function HostingRequestStatusPage() {
       {request.decided_at ? <div className="flex flex-wrap justify-between gap-2"><dt className="text-muted">{t`Decided`}</dt><dd><RelativeTime date={request.decided_at} exact /></dd></div> : null}
       {(request.revisions ?? []).map((revision, index) => <div key={index} className="flex flex-wrap justify-between gap-2"><dt className="text-muted">{revision.kind === "resubmitted" ? t`You resubmitted` : t`Changes requested`}</dt><dd><RelativeTime date={revision.created_at} exact /></dd></div>)}
     </dl>}
-    primary={home} />;
+    primary={home()} />;
 }

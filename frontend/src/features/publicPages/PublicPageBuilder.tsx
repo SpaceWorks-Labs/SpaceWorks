@@ -10,6 +10,7 @@ import { PagePresentationForm } from "./PagePresentationForm";
 import { PagePreview } from "./PagePreview";
 import { PageRevisionHistory } from "./PageRevisionHistory";
 import { PageSectionsEditor } from "./PageSectionsEditor";
+import { PageTemplatePicker } from "./PageTemplatePicker";
 import { usePageEditor, usePageOperation, type PageOperation } from "./pageApi";
 import type { EditorState, PageDocument, PageOwner, PreviewProjection } from "./pageTypes";
 import { isRetryable } from "../../lib/api/errors";
@@ -69,6 +70,7 @@ function Builder({ owner }: { owner: PageOwner }) {
     <PageHandleForm key={state.handle ?? "unclaimed"} state={state} owner={owner} disabled={disabled || dirty || conflict} run={run} />
     <form className="grid gap-6" onSubmit={e => { e.preventDefault(); if (!disabled && !conflict) run({ action: "save", version: local.base.version, document }); }}>
       <PagePresentationForm document={document} assets={state.assets} choices={caps.palette_choices} disabled={disabled} onChange={change} />
+      <PageTemplatePicker document={document} allowed={caps.allowed_section_types} maxSections={state.limits.sections} disabled={disabled} onChange={change} />
       <PageSectionsEditor document={document} assets={state.assets} allowed={caps.allowed_section_types} required={caps.required_groups} maxSections={state.limits.sections} kind={owner.kind} disabled={disabled} onChange={change} />
       <div className="flex flex-wrap gap-2 border-t border-line pt-4">
         <button type="submit" className="desk-button-primary" disabled={disabled || conflict}>{operation.isPending && operation.variables?.action === "save" ? t`Saving draft…` : t`Save draft`}</button>

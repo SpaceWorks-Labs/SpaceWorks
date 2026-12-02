@@ -91,6 +91,13 @@ export const EXEMPTIONS: Record<string, Partial<Record<Phase, string>>> = {
     permission: "The delegated StaffApp route enforces platform admission and owns refusal presentation (decision 572).",
     module: "The legacy alias delegates optional-module presentation to its canonical StaffApp destination (decision 572).",
   },
+  HostedIdpCallbackPage: {
+    loading: "The callback calls the server only when this tab started the sign-in (a pending attempt in sessionStorage plus the provider's fragment token); a bare visit makes no request and explains the dead link (HostedIdpCallbackPage.tsx). The pending exchange states are proven in HostedIdpCallbackPage.test.tsx.",
+    empty: "A sign-in exchange returns one identity result, not a collection; a visit with no pending attempt explains that the link expired or was opened in another tab.",
+    error: "The exchange token and nonce are single-use, so a failed exchange cannot be retried in place; the page shows the refusal copy with Back to sign in, which starts a fresh attempt (HostedIdpCallbackPage.test.tsx proves the failure branch).",
+    permission: "The callback grants no authority by itself; the server's exchange decides and a refused one ends on the same failed-sign-in page with a way back.",
+    module: "Hosted sign-in is core authentication with no optional module; a refused provider ends on the failed-sign-in page with a way back.",
+  },
   GithubAppCallbackPage: {
     loading: "This browser app-link handoff has no API request (decision 361).",
     empty: "A consumed link disables the local handoff button; there is no remote collection.",
@@ -161,4 +168,7 @@ export const EMPTY_COPY = [
   "Census record not found.", "Card not found", "Item not found", "We couldn't find that page",
   "Census record not found. (not_found)", "Browser notifications are unavailable for this space.",
   "We could not find that. It may have been removed, or it belongs to a space you have not joined.",
+  // Decision 1103 (F-12): a concealed or canonical 404 (`not_found`) now reads as this sentence in the shared
+  // error copy (lib/api/errors.ts), never the server's bare word, so a detail screen's not-found state shows it.
+  "This item doesn't exist or you can't access it.",
 ];

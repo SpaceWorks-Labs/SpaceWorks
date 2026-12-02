@@ -10,7 +10,7 @@ export const safePublicLink = (value?: string | null) => {
 };
 export function PublicSpaceCards({ rows }: { rows: SpaceCard[] }) {
   return rows.length ? <ul className="grid gap-3 sm:grid-cols-2">{rows.map(row => <li key={row.slug} className="rounded-xl border border-line bg-panel p-4">
-    {row.logo_url ? <img src={row.logo_url} alt="" width={48} height={48} className="mb-2 h-12 w-12 rounded-lg object-contain" /> : null}
+    {row.logo_url ? <img src={row.logo_url} alt="" width={48} height={48} loading="lazy" decoding="async" className="mb-2 h-12 w-12 rounded-lg object-contain" /> : null}
     <h3 className="title-section"><RouteLink className="inline-flex min-h-11 items-center text-brand-ink underline" href={safePublicLink(row.canonical_url)}>{row.name}</RouteLink></h3>
   </li>)}</ul> : <p className="text-sm text-muted">{t`No public makerspaces to show.`}</p>;
 }

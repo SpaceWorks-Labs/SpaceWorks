@@ -10,6 +10,7 @@ export function exemptionProofFor(row: RouteCase, phase: Phase): Proof {
   if (contextlessNotice(row, phase)) return { kind: "contextless", mounts: [row.screen] };
   if (staticScreens.has(row.screen)) return { kind: row.screen, mounts: [row.screen], admissionOnly: true };
   if (["AboutLandingGate", "LandingGate", "FamilyHome"].includes(row.screen)) return { kind: row.screen, mounts: [row.screen] };
+  if (row.screen === "HostedIdpCallbackPage") return { kind: "hosted-idp-callback", mounts: [row.screen] };
   if (row.screen === "SpaceDisplayPage" && phase === "permission") return { kind: row.screen, mounts: [row.screen] };
   if (row.screen === "SingleTenantHome") return { kind: "tenant-home", mounts: ["FamilyHome", "MakerspacePage"], destination: "/" };
   if (row.screen === "PrintRequestAlias") return { kind: "print-alias", mounts: ["JobRequestPage"],

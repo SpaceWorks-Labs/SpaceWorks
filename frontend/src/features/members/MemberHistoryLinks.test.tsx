@@ -22,10 +22,32 @@ describe("own history navigation", () => {
     await expectNoA11yViolations(container);
   });
 
+  it("links ticket orders and machine jobs only while their own modules are on (UI audit P2-6)", () => {
+    const { rerender } = render(<MemberHistoryLinks slug="lab" modules={["events", "machine_service"]} features={["events.orders"]} />);
+    expect(screen.getByRole("link", { name: "Ticket orders" })).toHaveAttribute("href", "/m/lab/member/orders");
+    expect(screen.getByRole("link", { name: "Machine jobs" })).toHaveAttribute("href", "/m/lab/member/machine-jobs");
+    rerender(<MemberHistoryLinks slug="lab" modules={["events"]} features={[]} />);
+    expect(screen.queryByRole("link", { name: "Ticket orders" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Machine jobs" })).toBeNull();
+  });
+
   it("omits borrowing when lending is off while keeping other enabled histories", () => {
     render(<MemberHistoryLinks slug="lab" modules={["request_workflow", "events"]} features={[]} />);
     expect(screen.queryByRole("link", { name: "Borrowing history" })).toBeNull();
     expect(screen.getByRole("link", { name: "Event history" })).toBeVisible();
     expect(screen.queryByRole("link", { name: "Shop orders" })).toBeNull();
+  });
+
+  it("shows application reviews and speaker slots only when the member has such rows", () => {
+    const { rerender } = render(<MemberHistoryLinks slug="lab" modules={["events"]} features={[]} />);
+    expect(screen.queryByRole("link", { name: "Application reviews" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Speaker slots" })).toBeNull();
+    rerender(<MemberHistoryLinks slug="lab" modules={["events"]} features={[]} eventRoles={{ application_review_stages: 2, speaker_slots: 0 }} />);
+    expect(screen.getByRole("link", { name: "Application reviews" })).toHaveAttribute("href", "/m/lab/member/application-reviews");
+    expect(screen.queryByRole("link", { name: "Speaker slots" })).toBeNull();
+    rerender(<MemberHistoryLinks slug="lab" modules={["events"]} features={[]} eventRoles={{ application_review_stages: 0, speaker_slots: 1 }} />);
+    expect(screen.getByRole("link", { name: "Speaker slots" })).toHaveAttribute("href", "/m/lab/member/speaker-claim");
+    rerender(<MemberHistoryLinks slug="lab" modules={[]} features={[]} eventRoles={{ application_review_stages: 2, speaker_slots: 1 }} />);
+    expect(screen.queryByRole("link", { name: "Application reviews" })).toBeNull();
   });
 });

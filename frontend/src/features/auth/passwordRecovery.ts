@@ -14,19 +14,19 @@ export const RESEND_COOLDOWN_SECONDS = 60;
 export type RecoveryContext = { context: "platform" };
 type ContextFields = RecoveryContext | { context?: "member" | "person" };
 
-export function requestPasswordReset(payload: ForgotPasswordRequest & ContextFields) {
+export function requestPasswordReset(payload: ForgotPasswordRequest & ContextFields, captchaHeaders: Record<string, string> = {}) {
   return publicV1Request<PasswordResetAcknowledgement>("/auth/forgot-password", {
     method: "POST",
     body: JSON.stringify(payload),
-    ...(payload.context === "platform" ? { headers: { Authorization: "" } } : {}),
+    headers: { ...captchaHeaders, ...(payload.context === "platform" ? { Authorization: "" } : {}) },
   });
 }
 
-export function confirmOtpPasswordReset(payload: OtpResetPasswordConfirm & ContextFields) {
+export function confirmOtpPasswordReset(payload: OtpResetPasswordConfirm & ContextFields, captchaHeaders: Record<string, string> = {}) {
   return publicV1Request<PasswordUpdated>("/auth/reset-password", {
     method: "POST",
     body: JSON.stringify(payload),
-    ...(payload.context === "platform" ? { headers: { Authorization: "" } } : {}),
+    headers: { ...captchaHeaders, ...(payload.context === "platform" ? { Authorization: "" } : {}) },
   });
 }
 

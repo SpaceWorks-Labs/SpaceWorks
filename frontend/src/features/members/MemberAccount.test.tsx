@@ -62,7 +62,9 @@ describe("Member account", () => {
     const signedOut = vi.fn();
     vi.mocked(memberRequest).mockResolvedValue(page([{ id: "web:abc", kind: "web", created_at: "2026-10-01T00:00:00Z", expires_at: null, last_used_at: null, current: true }]));
     show(<MemberAccountSessions makerspaceId={7} onSignedOut={signedOut} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Revoke this session" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Revoke this session…" }));
+    expect(memberRequest).not.toHaveBeenCalledWith(`${prefix}/sessions/web%3Aabc`, { method: "DELETE" }); // UX-PRO M5
+    fireEvent.click(await screen.findByRole("button", { name: "Sign out here" }));
     await waitFor(() => expect(memberRequest).toHaveBeenCalledWith(`${prefix}/sessions/web%3Aabc`, { method: "DELETE" }));
     await waitFor(() => expect(signedOut).toHaveBeenCalled());
   });

@@ -130,7 +130,7 @@ function staffLeaves() {
     ts.forEachChild(node, loader);
   };
   loader(loaders);
-  for (const file of ["features/staff/StaffTabContent.tsx", "features/staff/StaffPlatformTabContent.tsx",
+  for (const file of ["features/staff/StaffTabContent.tsx", "features/staff/StaffSpacelessTabContent.tsx", "features/staff/StaffPlatformTabContent.tsx",
     "features/staff/platformConsole/PlatformConsoleContent.tsx"]) {
     const sf = source(resolve(SRC, file));
     const branches = (node: ts.Node) => {

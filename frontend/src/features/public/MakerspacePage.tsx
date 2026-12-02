@@ -3,6 +3,7 @@ import { TenantHubLinks } from "../hub/TenantHubLinks";
 import { useLandingEnabled } from "../hub/useLandingEnabled";
 import { GITHUB_URL } from "../hub/hubLinks";
 import { ClosedNoticeBanner } from "./ClosedNoticeBanner";
+import { PublicSpaceNotices } from "../community/notices/PublicSpaceNotices";
 import { OpenNowIndicator } from "./OpenNowIndicator";
 import { SpaceNowSections } from "../spaceDisplay/SpaceNowSections";
 import { useParams } from "react-router-dom";
@@ -68,6 +69,7 @@ export function MakerspacePage({ profileSlug, profileOnly = false }: { profileSl
   const functional = <div className="grid gap-8">
     {pageQuery.error && isRetryable(pageQuery.error) ? <ErrorBlock error={pageQuery.error} onRetry={() => { void pageQuery.refetch(); }} /> : null}
     <ClosedNoticeBanner bootstrap={bootstrap} />
+    {bootstrap.features.includes("notifications.notice_board") ? <PublicSpaceNotices slug={makerspaceSlug} /> : null}
     <OpenNowIndicator bootstrap={bootstrap} />
     {families.has("events") ? <FeaturedActivities slug={makerspaceSlug} path={path} timeZone={bootstrap.makerspace.timezone} /> : null}
     <SpaceNowSections slug={makerspaceSlug} bootstrap={bootstrap} path={path} />

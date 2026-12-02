@@ -9,7 +9,11 @@ export type PublicAccountCard = {
   display_name: string; avatar_url: string | null;
   handle?: string; bio?: string;
   projects?: { title: string; subtitle: string; description: string; tags: string[];
-    image_url: string | null; links: { kind: string; url: string }[] }[];
+    image_url: string | null; links: { kind?: string; label?: string; url: string }[];
+    status?: "in_progress" | "completed" | "paused"; started_on?: string | null; finished_on?: string | null;
+    gallery?: { image_url: string; caption: string }[];
+    owner?: { display_name: string; handle: string | null; avatar_url: string | null } | null;
+    teammates?: { display_name: string; handle: string | null; avatar_url: string | null }[] }[];
   memberships?: { slug: string; name: string; role_title: string | null; started_on: string }[];
 };
 

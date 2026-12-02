@@ -43,13 +43,13 @@ export function ProveStep({ method, identifier, fields, onChange, onResend, rese
 }) {
   const set = (key: keyof ProofFields, value: string) => onChange({ ...fields, [key]: value });
   if (method === "credentials") return <div className="grid gap-4">
-    <p className="text-sm text-muted">{t`Enter the password and a current authenticator code for `}<strong className="text-ink">{identifier}</strong>. You stay signed in to this account.</p>
+    <p className="text-sm text-muted">{t`Enter the password and a current authenticator code for `}<strong className="text-ink">{identifier}</strong>. {t`You stay signed in to this account.`}</p>
     <Field label={t`Password of the other account`}>
-      <input className="desk-input min-h-11" type="password" autoComplete="off" value={fields.password}
+      <input className="desk-input min-h-11" type="password" autoComplete="current-password" value={fields.password}
         onChange={event => set("password", event.target.value)} />
     </Field>
     <Field label={t`Authenticator code`} hint={t`The 6-digit code from the other account's authenticator app.`}>
-      <input className="desk-input min-h-11" inputMode="numeric" autoComplete="off" maxLength={10} value={fields.otp}
+      <input className="desk-input min-h-11" inputMode="numeric" autoComplete="one-time-code" maxLength={10} value={fields.otp}
         onChange={event => set("otp", digits(event.target.value))} />
     </Field>
     {passkey ? <div className="grid gap-2">

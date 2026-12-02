@@ -13,7 +13,9 @@ describe("MemberVerifierPanel", () => {
     fireEvent.change(screen.getByLabelText("Membership ID"), { target: { value: "12" } });
     fireEvent.click(screen.getByText("Verify member")); await screen.findByText("Verification recorded for Guest.");
     expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/3/verification", { method: "POST", body: JSON.stringify({ membership_id: 12, verified: true }) });
-    fireEvent.click(screen.getByText("Remove verification")); await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/3/verification", { method: "POST", body: JSON.stringify({ membership_id: 12, verified: false }) }));
+    fireEvent.click(screen.getByText("Remove verification…"));
+    expect(memberRequest).toHaveBeenCalledTimes(1); // UX-PRO M3: asks first
+    fireEvent.click(await screen.findByRole("button", { name: "Remove verification" })); await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/3/verification", { method: "POST", body: JSON.stringify({ membership_id: 12, verified: false }) }));
     await screen.findByText("Verification removed for Guest.");
   });
   it("shows a scoped refusal without inventing a result", async () => { vi.mocked(memberRequest).mockRejectedValue(new Error("Not found")); show(); fireEvent.change(screen.getByLabelText("Membership ID"), { target: { value: "12" } }); fireEvent.click(screen.getByText("Verify member")); expect(await screen.findByRole("alert")).toHaveTextContent("Not found"); });

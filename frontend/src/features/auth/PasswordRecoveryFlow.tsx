@@ -1,5 +1,8 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { tokenHeaders } from "../../components/auth/useTurnstileGate";
+import { useRefusalCaptcha } from "./useRefusalCaptcha";
+import { authErrorMessage } from "../../lib/api/authErrorCopy";
 import { CenteredCardLayout } from "../../components/layouts";
 import { isRetryable } from "../../lib/api/errors";
 import { NewPasswordFields } from "./NewPasswordFields";
@@ -35,35 +38,44 @@ export function PasswordRecoveryFlow({ recoveryContext, signInHref = "/admin", i
     }, 1000);
     return () => window.clearInterval(timer);
   }, [counting]);
-  const requestCode = async (isResend: boolean) => {
+  // UIUX-AUDIT-1.0.0 (UX-A): both recovery routes can ask for the CAPTCHA (accounts/turnstile.py); the check
+  // resubmits the step that asked for it, so recovery no longer dead-ends on "Confirm you're a person".
+  const retryWithToken = useRef<(token: string) => void>(() => undefined);
+  const captcha = useRefusalCaptcha((token) => retryWithToken.current(token));
+  const requestCode = async (isResend: boolean, captchaToken?: string) => {
     setPending(true);
     setError("");
     try {
-      const result = await requestPasswordReset({ email: email.trim(), ...recoveryContext });
+      const result = await requestPasswordReset({ email: email.trim(), ...recoveryContext }, tokenHeaders(captchaToken));
+      captcha.reset();
       setAcknowledgement(result.detail);
       setCooldown(RESEND_COOLDOWN_SECONDS);
       if (!isResend) setStep("confirm");
     } catch (requestError) {
       if (isRecoveryUnavailable(requestError)) {
         setStep("unavailable");
+      } else if (captcha.catchError(requestError)) {
+        retryWithToken.current = (token) => void requestCode(isResend, token);
       } else {
         setError(isRetryable(requestError) ? t`Unable to request password recovery. Please try again.`
-          : t`This content is no longer available for your access.`);
+          : authErrorMessage(requestError, t`Unable to request password recovery. Please try again.`));
       }
     } finally {
       setPending(false);
     }
   };
-  const submitConfirmation = async () => {
+  const submitConfirmation = async (captchaToken?: string) => {
     setPending(true);
     setError("");
     try {
-      await confirmOtpPasswordReset({ email: email.trim(), code, new_password: newPassword, ...recoveryContext });
+      await confirmOtpPasswordReset({ email: email.trim(), code, new_password: newPassword, ...recoveryContext }, tokenHeaders(captchaToken));
+      captcha.reset();
       setStep("success");
-    } catch {
+    } catch (confirmError) {
       // All server rejections intentionally share one message. Showing password-policy
       // details only after a valid OTP would recreate an account-existence oracle.
-      setError(CONFIRM_FAILURE_MESSAGE);
+      if (captcha.catchError(confirmError)) retryWithToken.current = (token) => void submitConfirmation(token);
+      else setError(CONFIRM_FAILURE_MESSAGE);
     } finally {
       setPending(false);
     }
@@ -105,6 +117,7 @@ export function PasswordRecoveryFlow({ recoveryContext, signInHref = "/admin", i
         <NewPasswordFields idPrefix="otp-reset" newPassword={newPassword} confirmPassword={confirmPassword}
           onNewPasswordChange={setNewPassword} onConfirmPasswordChange={setConfirmPassword} />
       </> : null}
+      {captcha.slot}
       {error ? <p className="mt-3 text-sm text-danger" role="alert">{error}</p> : null}
     <button type="submit" disabled={pending} hidden aria-hidden="true" tabIndex={-1} />
     </form> : undefined} />;

@@ -76,7 +76,7 @@ function PassCard({ pass, paymentsHref, accepting, onAccept, walletPending, onWa
   </li>;
 }
 
-/** The space's current waiver, shown before the guest accepts it: since 0.12.0 a live pass holder
+/** The space's current waiver, shown before the guest accepts it: since 1.0.0 a live pass holder
  *  may read it. Accepting waits for the text; only a failed read falls back to the desk. */
 function WaiverStep({ makerspaceId, accepting, onAccept }: { makerspaceId: number; accepting: boolean; onAccept: () => void }) {
   const waiver = useQuery({ queryKey: ["member", "guest-waiver", makerspaceId], retry: false,

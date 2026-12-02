@@ -12,6 +12,8 @@ import {
 } from "./socialLink";
 import type { SocialConfig } from "./socialSdk";
 import { BoxArt } from "../../components/BoxSpinner";
+import { HostedLinkButtons } from "./HostedIdpButtons";
+import { hostedProviders } from "./hostedIdp";
 
 type IdTokenChoice = Extract<LinkableProvider, { clientId: string }>;
 
@@ -29,8 +31,9 @@ export function LinkSignInProviders({ linked, onLinked }: { linked: readonly str
     completeRedirectLink().then(row => { if (row) returned.current(row); }, reason => setError(reason));
   }, []);
   const choices = linkableProviders(config.data, linked);
+  const hosted = hostedProviders(config.data).filter(provider => !linked.includes(provider.key));
   const message = error ? <ErrorText message={authErrorMessage(error, "Couldn't link that account. Try again.")} /> : null;
-  if (!choices.length) return message;
+  if (!choices.length && !hosted.length) return message;
   const fail = (reason: unknown) => setError(reason);
   const done = (row: SocialIdentity) => { setError(undefined); onLinked(row); };
   return <section className="grid gap-3" aria-label={t`Link another sign-in`}>
@@ -41,6 +44,7 @@ export function LinkSignInProviders({ linked, onLinked }: { linked: readonly str
         : choice.provider === "google"
           ? <GoogleLink key="google" choice={choice} onLinked={done} onError={fail} />
           : <AppleLink key="apple" choice={choice} onLinked={done} onError={fail} />)}
+      {hosted.length ? <HostedLinkButtons providers={hosted} config={config.data} onLinked={done} onError={fail} /> : null}
     </div>
     {message}
   </section>;

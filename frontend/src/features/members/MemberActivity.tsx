@@ -58,7 +58,7 @@ export type MemberDuesSummary = {
   // for "nothing outstanding" -- rendering the two alike would tell a member they owe
   // nothing on the strength of a failed query.
   dues_amount: string; outstanding_by_currency: Record<string, string> | null;
-  /** The space's payment-settings default currency, which the dues charge is raised in (0.12.0). */
+  /** The space's payment-settings default currency, which the dues charge is raised in (1.0.0). */
   dues_currency?: string;
 };
 
@@ -67,6 +67,8 @@ export type MemberActivity = {
   machine_service_requests?: MachineServiceRequest[];
   bookings?: { upcoming: Booking[]; past: Booking[] };
   event_registrations?: Registration[];
+  // Counts of the member's own review-panel stages / speaker slots in this space (events module on).
+  event_roles?: { application_review_stages: number; speaker_slots: number };
   recent_presence_sessions: Presence[];
   currently_checked_in: boolean;
   accountability: { membership_active: boolean; waiver_acceptance_required: boolean; restriction_code: string | null };
@@ -184,7 +186,7 @@ export function MemberActivityPanel({ activity, makerspaceId, makerspaceSlug, ma
         <Link className="desk-button-ghost" to={tenantPath(`member/events/${item.registration_id}/ticket`)}>{t`Open ticket`}</Link>
         {item.checkin_token ? <CheckInQr makerspaceId={makerspaceId} registrationId={item.registration_id} title={item.event_title} startsAt={item.starts_at} organisation={makerspaceName} /> : null}
         <MemberEventCancel makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={item.registration_id} status={item.status} canCancel={item.can_cancel} cutoffAt={item.cancellation_cutoff_at} />
-        <MemberEventFeedback makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={item.registration_id} feedbackPath={item.feedback_path} certificate={item.certificate} /></div>} />) : <EmptyState message={eventPeriod === "past" ? t`No past events yet.` : t`You’re not registered for anything yet. See what’s on.`} action={{ label: t`See events`, href: `/m/${makerspaceSlug}/events` }} />}</Section> : null}
+        <MemberEventFeedback makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} registrationId={item.registration_id} feedbackPath={item.feedback_path} certificate={item.certificate} /></div>} />) : <EmptyState message={eventPeriod === "past" ? t`No past events yet.` : t`You’re not registered for anything yet. See what’s on.`} action={{ label: t`See events`, href: tenantPath("events") }} />}</Section> : null}
     {(section === "all" || section === "events") && modules.includes("events") ? <Section title={t`Certificates`}><CertificateApprovals makerspaceId={makerspaceId} /><MyCertificates makerspaceId={makerspaceId} /></Section> : null}
     {section === "all" || section === "overview" ? <MemberGifts makerspaceId={makerspaceId} makerspaceSlug={makerspaceSlug} /> : null}
     {(section === "all" || section === "overview") && modules.includes("presence") ? <Section title={t`Recent presence`}>{activity.recent_presence_sessions.length ? activity.recent_presence_sessions.map(item => <ListRow key={item.started_at} title={t`Makerspace visit`} identity={{ kind: "date", date: item.started_at }} meta={<><RelativeTime date={item.started_at} /> {t` · until ${new Date(item.expires_at).toLocaleString(formatLocale())}`}</>} right={<StatusPill label={item.active ? t`Active` : t`Ended`} tone={item.active ? "success" : "neutral"} />} />) : <Empty />}</Section> : null}

@@ -15,6 +15,8 @@ export function admissionStateLabel(state: string): string {
     case "awaiting_vouches": return t`Awaiting vouches`;
     case "awaiting_payment": return t`Awaiting payment`;
     case "changes_requested": return t`Changes requested`;
+    case "accepted_awaiting_form": return t`Accepted, form due`;
+    case "held": return t`On hold`;
     case "expired": return t`Expired`;
     case "canceled": return t`Cancelled`;
     case "active": return t`Active`;

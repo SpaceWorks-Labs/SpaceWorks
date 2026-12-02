@@ -2,7 +2,7 @@ import { formatMoney } from "../../lib/money";
 import { t } from "@lingui/core/macro";
 import type {
   ShopBuyerOrder, ShopLineInput, ShopOrderCreate, ShopOrderPlaced, ShopPublicProduct, ShopPublicVariant, ShopQuote,
-  ShopSummary,
+  ShopCheckoutRestart, ShopSummary,
 } from "../../generated/api";
 import { memberRequest, StructuredApiError, tenantMemberRequest, tenantPublicRequest } from "../../lib/api";
 
@@ -48,6 +48,9 @@ export const placeShopOrder = (slug: string, body: OrderRequest, signedIn: boole
   shopPost<ShopOrderPlaced>(slug, `${base(slug)}/orders/`, body, signedIn, { "Idempotency-Key": idempotencyKey });
 export const fetchOrderStatus = (slug: string, token: string) =>
   tenantPublicRequest<ShopBuyerOrder>(slug, `${base(slug)}/orders/${encodeURIComponent(token)}/`);
+/** DEFECTS-UXA B1: a guest who left the hosted checkout restarts it from the status link; no body, the token is the handle. */
+export const restartGuestCheckout = (slug: string, token: string) =>
+  tenantPublicRequest<ShopCheckoutRestart>(slug, `${base(slug)}/orders/${encodeURIComponent(token)}/checkout/`, { method: "POST" });
 
 export function listMemberShopOrders(makerspaceId: number, page: number) {
   const query = new URLSearchParams({ makerspace_id: String(makerspaceId), page: String(page) });
@@ -106,6 +109,8 @@ const MESSAGES: Record<string, string> = {
   hold_expired: t`Your hold ran out. Review the order and place it again.`,
   item_unavailable: t`One of these items is no longer on sale.`,
   pickup_event_invalid: t`That event is no longer open for pickups. Choose another.`,
+  order_not_payable: t`This order can no longer be paid online. You can still pay at the desk when you collect it.`,
+  checkout_unavailable: t`Online payment is unavailable right now. Try again in a few minutes.`,
 };
 
 export function shopErrorMessage(error: unknown, labelFor?: (variantId: number) => string) {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { MEMBER_TABS, memberTabLabel, memberTabs } from "../MemberPortalTabs";
 
-// Decision 246 / role-screen audit 0.12.0: the member area's sections per module and capability.
+// Decision 246 / role-screen audit 1.0.0: the member area's sections per module and capability.
 // Rows: [modules on, features on, tabs the member sees].
 const ALL = ["membership", "request_workflow", "bookings", "events", "notifications"];
 const CASES: [string, string[], string[] | undefined, string[]][] = [

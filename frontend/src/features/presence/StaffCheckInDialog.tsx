@@ -15,7 +15,7 @@ import { SearchField } from "../../components/ui/SearchField";
 type MemberOption = { id: number; user: { id: number; username: string; display_name: string } };
 type Person = { id: number; name: string; detail: string; guest: boolean; waiverOnFile: boolean };
 
-/** Live guest-pass holders matching the search (0.12.0). Answers [] when the server refuses (guest
+/** Live guest-pass holders matching the search (1.0.0). Answers [] when the server refuses (guest
  *  passes off, or no authority), so the dialog stays a member search. */
 async function liveGuests(makerspaceId: number, search: string) {
   try { return (await presenceApi.checkInGuests(makerspaceId, search)).results ?? []; } catch { return []; }

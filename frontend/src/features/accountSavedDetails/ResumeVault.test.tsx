@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ResumeVault } from "./ResumeVault";
@@ -69,8 +69,10 @@ it("aborts a replaced file, ignores its late upload and keeps explicit cleanup",
   select("replacement.pdf"); expect(signal.aborted).toBe(true);
   await act(async () => transport.resolve());
   expect(completeResume).not.toHaveBeenCalled();
-  expect(screen.getByRole("button", { name: "Delete previous PDF resume.pdf" })).toBeVisible();
-  fireEvent.click(screen.getByRole("button", { name: "Delete previous PDF resume.pdf" }));
+  expect(screen.getByRole("button", { name: "Delete previous PDF resume.pdf…" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Delete previous PDF resume.pdf…" }));
+  expect(deleteResume).not.toHaveBeenCalled(); // UX-PRO M2: asks first
+  fireEvent.click(within(await screen.findByRole("dialog", { name: "Delete resume.pdf?" })).getByRole("button", { name: "Delete" }));
   await waitFor(() => expect(deleteResume).toHaveBeenCalledOnce());
   expect(vi.mocked(deleteResume).mock.calls[0][0].version).toBe(3);
 });
@@ -98,9 +100,13 @@ it("does not download an old account's late private file after switching account
 it("retries a lost deletion response with one frozen command", async () => {
   vi.mocked(deleteResume).mockRejectedValueOnce(new Error("Response lost"));
   fixture(1, saved);
-  fireEvent.click(await screen.findByRole("button", { name: "Delete uploaded résumé" }));
+  const confirmDelete = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: "Delete uploaded résumé…" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
+  };
+  await confirmDelete();
   await screen.findByRole("alert");
-  fireEvent.click(screen.getByRole("button", { name: "Delete uploaded résumé" }));
+  await confirmDelete();
   await waitFor(() => expect(deleteResume).toHaveBeenCalledTimes(2));
   expect(vi.mocked(deleteResume).mock.calls[0]).toEqual(vi.mocked(deleteResume).mock.calls[1]);
 });

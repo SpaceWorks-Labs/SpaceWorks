@@ -1,6 +1,7 @@
 // Decision 223 (L1a/L1b/L4): guest passes, day passes and the guest policy. Hand-typed like the
 // neighbouring feature api modules, so a regenerated client cannot shift these shapes under us.
 import { t } from "@lingui/core/macro";
+import { useQuery } from "@tanstack/react-query";
 import { memberRequest, staffRequest, StructuredApiError, tenantPublicRequest } from "../../lib/api";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
 
@@ -56,6 +57,19 @@ export const guestKeys = {
   offers: (id: number) => ["member", "guest-passes", id, "day-passes"] as const,
   publicOffers: (slug: string) => ["public", slug, "day-passes"] as const,
 };
+
+/**
+ * DEEP-UX-3: the staff pass roster as a reusable hook (the Requests hub and the Members > Guests desk).
+ * Filters are the server's: status, kind, q, sponsor, holder, event, id, page. The key starts with
+ * `guestKeys.all(spaceId)`, which every pass mutation invalidates.
+ */
+export function useGuestPassRoster(makerspaceId: number, filters: Record<string, string>, enabled = true) {
+  const clean = Object.fromEntries(Object.entries(filters).filter(([, value]) => value));
+  return useQuery({ queryKey: guestKeys.roster(makerspaceId, clean), queryFn: () => guestStaffApi.roster(makerspaceId, clean), enabled });
+}
+
+/** The console query that opens the guest desk on one pass (stable detail link). */
+export const guestPassLinkQuery = (passId: number) => ({ section: "guests", pass_id: passId });
 
 export const guestStaffApi = {
   roster: (id: number, filters: Record<string, string>) =>

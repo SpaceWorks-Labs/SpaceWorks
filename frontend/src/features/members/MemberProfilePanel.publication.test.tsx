@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { memberRequest, publicV1Request } from "../../lib/api";
 import type { AccountProfile } from "../profile/accountProfileTypes";
@@ -12,16 +13,18 @@ const shown = { status: true, about: true, experience: true, education: true, ac
 const profile: AccountProfile = {
   audience: "owner", handle: "maker", account_id: 2, display_name: "Maker", avatar_url: null, headline: "", institution: "", shown, status: null, bio: "",
   timeline: [], education: [], skills: [{ name: "Python", level: 2 }], domains: ["AI"], links: [], interests: [], languages: [],
-  projects: [{ id: 7, title: "Rover", subtitle: "", tags: [], public_visible: false, description: "", links: [], image_url: null, imported: false }],
+  projects: [],
   achievements: { verified: [], self_reported: [] }, events_attended: null, certifications: [], spaces: [], organizations: [],
   is_visible: true, public_visible: false,
 };
 
 function show() {
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemberProfilePanel /></QueryClientProvider>);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><MemberProfilePanel /></MemoryRouter></QueryClientProvider>);
 }
-const patchBody = () => {
-  const call = vi.mocked(memberRequest).mock.calls.find(([path, options]) => path === "/member/profile" && options?.method === "PATCH");
+const rover = { id: 7, title: "Rover", subtitle: "", description: "", tags: [], links: [], public_visible: false, status: "in_progress", started_on: null, finished_on: null,
+  image_url: null, gallery: [], owner: { account_id: 2, display_name: "Maker", handle: "maker", avatar_url: null }, teammates: [], is_owner: true };
+const bodyOf = (path: string) => {
+  const call = vi.mocked(memberRequest).mock.calls.find(([at, options]) => at === path && options?.method === "PATCH");
   return call ? JSON.parse(String(call[1]?.body)) : undefined;
 };
 
@@ -29,22 +32,33 @@ describe("MemberProfilePanel public content", () => {
   beforeEach(() => {
     vi.mocked(memberRequest).mockReset();
     vi.mocked(publicV1Request).mockReset().mockResolvedValue({ available: true, reason: "", suggestion: null });
-    vi.mocked(memberRequest).mockImplementation(async (path: string) => path.startsWith("/member/profile/timeline")
-      ? { count: 0, next: null, previous: null, results: [] } : path === "/member/profile/achievements" ? [] : profile);
+    vi.mocked(memberRequest).mockImplementation(async (path: string, options?: RequestInit) => {
+      if (path.startsWith("/member/profile/timeline")) return { count: 0, next: null, previous: null, results: [] };
+      if (path === "/member/profile/achievements") return [];
+      if (path === "/member/project-notices") return { invites: [], added: [], blocks: [] };
+      if (path === "/member/projects/7") return { ...rover, ...JSON.parse(String(options?.body ?? "{}")) };
+      if (path.startsWith("/member/projects")) return { count: 1, next: null, previous: null, results: [rover] };
+      return profile;
+    });
   });
 
-  it("saves domains, rated skills, https links and project publication fields", async () => {
+  it("saves domains, rated skills and https links on the profile, and project publication through the project editor", async () => {
     show();
     fireEvent.change(await screen.findByRole("textbox", { name: "Domains" }), { target: { value: "AI, Robotics" } });
     fireEvent.change(screen.getByLabelText("Level for skill 1"), { target: { value: "3" } });
     fireEvent.click(screen.getByRole("button", { name: "Add a link" }));
     fireEvent.change(screen.getByLabelText("Link 1 URL"), { target: { value: "https://github.com/maker" } });
-    fireEvent.click(screen.getByLabelText("Show this project on my profile"));
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await waitFor(() => expect(patchBody()).toMatchObject({
+    await waitFor(() => expect(bodyOf("/member/profile")).toMatchObject({
       domains: ["AI", "Robotics"], skills: [{ name: "Python", level: 3 }], links: [{ kind: "Website", url: "https://github.com/maker" }],
-      projects: [expect.objectContaining({ id: 7, public_visible: true })],
     }));
+    // Projects save themselves on their own API: the profile form never carries them.
+    expect(bodyOf("/member/profile")).not.toHaveProperty("projects");
+    fireEvent.click(await screen.findByRole("button", { name: "Edit Rover" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("checkbox", { name: /Published/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save project" }));
+    await waitFor(() => expect(bodyOf("/member/projects/7")).toMatchObject({ public_visible: true }));
   });
 
   it("blocks saving a non-https link", async () => {

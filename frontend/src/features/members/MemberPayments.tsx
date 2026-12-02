@@ -1,6 +1,6 @@
 import { formatDate } from "../../lib/format";
 import { t } from "@lingui/core/macro";
-import { EmptyState, ListRow, StatusPill } from "../../components/ui";
+import { EmptyState, ListRow, SegmentedControl, StatusPill } from "../../components/ui";
 import type { MemberPayment as GeneratedMemberPayment } from "../../generated/api";
 import { useState } from "react";
 import { DUE_OPTIONS, PaymentDueBadge } from "../staff/PaymentDueBadge";
@@ -29,6 +29,25 @@ const claimOpen = (payment: MemberPayment) =>
 // A pending donation is an unfinished gift, never a debt (payments audit B-7): neutral, not "Pending".
 const unpaidGift = (payment: MemberPayment) => payment.subject_type === "donation" && payment.status === "pending";
 
+// DEEP-UX-3: the member's own queue -- what is still to pay, what is settled, what was refunded.
+const owes = (payment: MemberPayment) => payment.status === "pending" && !unpaidGift(payment);
+const STATUS_VIEWS: Record<string, (payment: MemberPayment) => boolean> = {
+  "": () => true,
+  to_pay: owes,
+  paid: (payment) => payment.status === "paid_online" || payment.status === "paid_offline",
+  refunds: (payment) => (payment.refunds ?? []).some((refund) => refund.status !== "failed") || Boolean(payment.refund_case),
+};
+
+/** Amount still owed, one line per currency (never summed across currencies). */
+function owedSummary(payments: MemberPayment[]) {
+  const totals = new Map<string, number>();
+  for (const payment of payments.filter(owes)) {
+    const currency = payment.currency ?? "";
+    totals.set(currency, (totals.get(currency) ?? 0) + Number(payment.amount));
+  }
+  return [...totals].map(([currency, total]) => money(total.toFixed(2), currency || undefined)).join(" + ");
+}
+
 // One locale-formatted amount; a row without a currency keeps the bare number.
 const money = (amount: string, currency?: string | null) => (currency ? formatMoney(amount, currency) : amount);
 
@@ -50,15 +69,25 @@ export function MemberPaymentRows({
   offlineClaims?: boolean;
 }) {
   const [dueFilter, setDueFilter] = useState("");
+  const [view, setView] = useState("");
+  const count = (key: string) => payments.filter(STATUS_VIEWS[key]).length;
+  const owed = owedSummary(payments);
+  const shown = payments.filter(STATUS_VIEWS[view] ?? STATUS_VIEWS[""]).filter((payment) => !dueFilter || payment.due_state === dueFilter);
   return (
     <>
+    {owed ? <p className="mb-3 text-sm font-semibold text-ink" role="status">{t`You owe ${owed}.`}</p> : null}
+    <div className="mb-3">
+      <SegmentedControl label={t`Show payments`} value={view} onChange={setView} options={[
+        { value: "", label: t`All (${count("")})` }, { value: "to_pay", label: t`To pay (${count("to_pay")})` },
+        { value: "paid", label: t`Paid (${count("paid")})` }, { value: "refunds", label: t`Refunds (${count("refunds")})` }]} />
+    </div>
     <label className="grid gap-1 text-xs text-muted sm:max-w-xs"><span>{t`Payment due dates`}</span>
       <select className="desk-input" value={dueFilter} onChange={(event) => setDueFilter(event.target.value)}>
         <option value="">{t`All due dates`}</option>{DUE_OPTIONS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select>
     </label>
     <ul className="mt-3 space-y-2 text-sm text-muted [&>li>div>:first-child]:basis-48">
-      {payments.filter((payment) => !dueFilter || payment.due_state === dueFilter).map((payment) => (
+      {shown.map((payment) => (
         <li key={payment.id}><ListRow title={payment.subject_label} right={<div className="grid justify-items-end gap-1 text-right"><span className="font-display text-lg tabular-nums text-ink">{money(payment.amount, payment.currency)}</span><StatusPill label={unpaidGift(payment) ? t`Gift not completed` : payment.status ? paymentStatusLabel(payment.status) : t`Unknown`} tone={["paid_online", "paid_offline"].includes(payment.status || "") ? "success" : payment.status === "pending" && !unpaidGift(payment) ? "warn" : "neutral"} /></div>} meta={<>
           {/* Facts wrap as chips on a phone; the one action gets its own full-width line
               below them instead of sitting mid-sentence between separators. */}
@@ -106,7 +135,7 @@ export function MemberPaymentRows({
         </>} /></li>
       ))}
     </ul>
-    {payments.length > 0 && !payments.some(payment => !dueFilter || payment.due_state === dueFilter) ? <EmptyState message={t`No payments match this due date. Choose another filter.`} /> : null}
+    {payments.length > 0 && !shown.length ? <EmptyState message={view === "to_pay" && !dueFilter ? t`Nothing to pay. You are all settled.` : t`No payments match these filters. Choose another view.`} /> : null}
     {makerspaceId ? <PaymentDocuments key={makerspaceId} makerspaceId={makerspaceId} audience="member" /> : null}
     </>
   );

@@ -8,6 +8,8 @@ export const sectionLabels: Record<SectionType, string> = {
   membership_plans: t`Membership plans`, sponsors: t`Sponsors`,
   shop: t`Shop`,
   crew: t`Crew`,
+  hero: t`Hero and call-to-action`, live_counts: t`Live counts`, card_showcase: t`Card showcase`, timeline: t`Timeline`,
+  image_text: t`Image and text`, downloads: t`Downloads`, video: t`Video`,
 };
 export const emptyDocument = (): PageDocument => ({ schema_version: 1, cover_mode: "inherit", cover_asset_id: null, accent_choice: "inherit", sections: [] });
 export function newSection<K extends SectionType>(type: K): Extract<PageSection, { type: K }> {
@@ -20,6 +22,11 @@ export function newSection<K extends SectionType>(type: K): Extract<PageSection,
     membership_plans: { title: "" }, sponsors: { title: "" },
     shop: { title: "" },
     crew: { title: "" },
+    hero: { title: "", headline: "", subheadline: "", cta_label: "", cta_url: "" },
+    live_counts: { title: "", show_members: false, show_items_available: false, show_events_this_month: false },
+    card_showcase: { title: "", items: [] }, timeline: { title: "", entries: [] },
+    image_text: { title: "", asset_id: null, image_side: "left", markdown: "" },
+    downloads: { title: "", entries: [] }, video: { title: "", url: "" },
   };
   return { id: crypto.randomUUID(), type, enabled: true, payload: defaults[type] } as Extract<PageSection, { type: K }>;
 }

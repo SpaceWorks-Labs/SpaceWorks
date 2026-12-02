@@ -9,8 +9,12 @@ const channel = (icon: typeof Bell, value: string, what: string, integrations: s
 
 export const messaging = (): CataloguePart => ({
   notifications: { icon: Bell, value: t`The inbox, quiet hours and digests.`,
-    what: t`In-app notices for staff and members with quiet hours, daily digests and member preferences. API clients that talk to your space are issued here.`,
-    roles: [t`Staff`, t`Members`], integrations: [t`Signed API clients`, t`Web push`] },
+    what: t`In-app notices for staff and members with quiet hours, daily digests and member preferences. Reminders go out as one message each, in the wording your space chooses. API clients that talk to your space are issued here.`,
+    roles: [t`Staff`, t`Members`], integrations: [t`Signed API clients`, t`Web push`],
+    newIn: [t`One message per reminder: the member's first channel that works, with a fallback only if it fails`,
+      t`New reminder kinds: renewal due, grace started, grace ending, lapsed, payment pending and application waiting`,
+      t`Reminder wording per space, with a text-message length counter`,
+      t`A space notice board: staff post dated, pinnable notices that members dismiss and visitors see on the public page`] },
   email: channel(Mail, t`Email from your own sender.`, t`Receipts, reminders, lifecycle mail and report schedules by email, from your own address or the platform's.`,
     [t`SMTP`, t`Platform email relay`]),
   telegram: channel(Send, t`Alerts to a Telegram group.`, t`Outbound alerts for new requests and events. Decisions are made in the console, never in chat.`,

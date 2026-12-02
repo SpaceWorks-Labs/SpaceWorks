@@ -5,6 +5,7 @@ import { ErrorBlock, SettingsActions, SettingsSection } from "../../../component
 import { memberRequest } from "../../../lib/api";
 import { isPublicLink } from "../../members/memberProfile/PublicContentFields";
 import { ImageUploader } from "../../staff/ImageUploader";
+import { ProfilePhotoPanel } from "../accountPhoto/ProfilePhotoPanel";
 import type { AccountProfile } from "../accountProfileTypes";
 import { ActivityFields } from "./ActivityFields";
 import { AchievementsEditor } from "./AchievementsEditor";
@@ -34,8 +35,9 @@ function ProfileForm({ profile }: { profile: AccountProfile }) {
       <div className="py-4"><ImageUploader request={memberRequest} endpoint="/member/profile/image" currentUrl={profile.avatar_url} label={t`Avatar`}
         onChanged={() => { void client.invalidateQueries({ queryKey: ownProfileKey }); }} /></div>
     </SettingsSection>
+    <ProfilePhotoPanel />
     <StatusAboutFields draft={draft} onChange={edit} />
-    <ProjectsFields projects={draft.projects} saved={profile.projects} onChange={projects => edit({ projects })} />
+    <ProjectsFields selfId={profile.account_id} />
     <SkillsLinksFields draft={draft} onChange={edit} />
     <ActivityFields draft={draft} onChange={edit} githubVerified={Boolean(profile.github_verified)} savedGithub={profile.github_username ?? ""} />
     {patch.error ? <p role="alert" className="text-sm text-danger">{fieldError(patch.error, "detail")}</p> : null}

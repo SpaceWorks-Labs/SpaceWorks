@@ -5,6 +5,7 @@ import { domainIcon, linkPresentation, safeProfileHref, skillLevelLabel } from "
 import { ProfileSection } from "./ProfileSection";
 import { EventsHistory } from "./ActivitySection";
 import { eventDate } from "./profileCopy";
+import { ProjectCard } from "../../showcase/ProjectCard";
 
 type Props = { profile: AccountProfile };
 const base = (profile: AccountProfile) => ({ shown: profile.shown, audience: profile.audience });
@@ -13,19 +14,11 @@ export function ProjectsSection({ profile }: Props) {
   if (!profile.projects.length) return null;
   return <ProfileSection id="projects" title={t`Projects`} section="projects" {...base(profile)}>
     <ul className="grid gap-4 md:grid-cols-2">
-      {profile.projects.map((project, index) => <li key={project.id ?? index} className="desk-panel grid content-start gap-3 p-4">
-        {project.image_url ? <img src={project.image_url} alt="" className="aspect-video w-full rounded-lg bg-hover object-cover" /> : null}
-        <div>
-          <h3 className="title-section break-words">{project.title}</h3>
-          {project.subtitle ? <p className="font-semibold text-muted">{project.subtitle}</p> : null}
-          {project.imported ? <span className="chip mt-1">{t`From a hackathon submission`}</span> : null}
-          {base(profile).audience === "owner" && !project.public_visible ? <span className="chip mt-1">{t`Hidden from others`}</span> : null}
-        </div>
-        {project.description ? <p className="whitespace-pre-line break-words text-sm text-ink">{project.description}</p> : null}
-        {project.tags.length ? <ul aria-label={t`Tags`} className="flex flex-wrap gap-2">{project.tags.map(tag => <li key={tag} className="chip">{tag}</li>)}</ul> : null}
-        {project.links.some(link => safeProfileHref(link.url)) ? <ul className="flex flex-wrap gap-3 text-sm">{project.links.filter(link => safeProfileHref(link.url)).map(link => <li key={link.url}>
-          <a href={safeProfileHref(link.url)} target="_blank" rel="noopener noreferrer nofollow ugc" className="font-semibold text-accent-ink underline-offset-2 hover:underline">
-            {link.label || linkPresentation({ kind: "", url: link.url }).label} ↗</a></li>)}</ul> : null}
+      {profile.projects.map((project, index) => <li key={project.id ?? index} className="min-w-0">
+        <ProjectCard project={project} badges={<>
+          {project.imported ? <span className="chip">{t`From a hackathon submission`}</span> : null}
+          {base(profile).audience === "owner" && !project.public_visible ? <span className="chip">{t`Hidden from others`}</span> : null}
+        </>} />
       </li>)}
     </ul>
   </ProfileSection>;

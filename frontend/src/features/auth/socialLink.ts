@@ -21,6 +21,7 @@ export function linkableProviders(config: SocialConfig | undefined, linked: read
   if (config?.github) rows.push({ provider: "github", label: "GitHub" }); // i18n-ignore: provider brand name
   for (const [key, value] of Object.entries(config ?? {})) {
     if (!key.startsWith("oidc:") || !value || typeof value !== "object" || !("display_name" in value) || !value.enabled) continue;
+    if ((value.kind ?? "oidc") !== "oidc") continue; // Supabase/Firebase link through `HostedLinkButtons`
     rows.push({ provider: key as RedirectProvider, label: value.display_name || key.slice(5) });
   }
   return rows.filter(row => !linked.includes(row.provider));

@@ -19,7 +19,7 @@ const wrap = (ui: ReactNode) => render(<QueryClientProvider client={new QueryCli
 const withAssets = (over: Partial<EditorState> = {}): EditorState => editorFixture({ assets: [
   { id: 1, alt_text: "Front door", pinned: false, preview_url: "/p/1" }, { id: 2, alt_text: "Old logo", pinned: true, preview_url: "/p/2" }] as never, ...over });
 
-beforeEach(() => request.mockReset());
+beforeEach(() => { request.mockReset(); });
 
 describe("PageHandleForm", () => {
   it("describes a claimed handle and offers rename and release; release is passed up with the version", () => {

@@ -7,11 +7,13 @@ export type PublicSignInConfig = {
   selfServeAccounts: boolean;
   passwordLogin: boolean;
   passkeysEnabled: boolean;
+  /** `/config` carries `phone_login` only when SMS is configured, the switch is on and member accounts are on. */
+  phoneLogin: boolean;
   /** Present only once the deployment has Turnstile keys. */
   turnstileSiteKey?: string;
 };
 
-const OPEN: PublicSignInConfig = { selfServeAccounts: true, passwordLogin: true, passkeysEnabled: false };
+const OPEN: PublicSignInConfig = { selfServeAccounts: true, passwordLogin: true, passkeysEnabled: false, phoneLogin: false };
 
 /**
  * The sign-in switches from `/api/v1/config`. The account switches appear only when turned off,
@@ -29,6 +31,7 @@ export function usePublicSignInConfig() {
         selfServeAccounts: !off(result.member_accounts) && !off(result.self_registration),
         passwordLogin: !off(result.password_login),
         passkeysEnabled: result.passkeys_enabled === true,
+        phoneLogin: (result.phone_login as Switch | undefined)?.enabled === true,
         turnstileSiteKey: result.turnstile_site_key || undefined,
       });
     }).catch(() => { if (active) setConfig(OPEN); });

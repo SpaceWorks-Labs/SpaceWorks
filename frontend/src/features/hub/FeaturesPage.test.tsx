@@ -51,11 +51,11 @@ describe("FeaturesPage", () => {
     expect(screen.getByRole("link", { name: "Set up display screens" })).toHaveAttribute("href", "/docs/how-to/display-screens");
   });
 
-  it("puts counts on each card and a New in 0.12.0 strip that links to module pages", () => {
+  it("puts counts on each card and a New in 1.0.0 strip that links to module pages", () => {
     renderPage();
     const card = document.querySelector('[data-module="events"]') as HTMLElement;
     expect(card.textContent).toMatch(/\d+ features · \d+ reports/);
-    const strip = screen.getByRole("heading", { level: 2, name: "New in 0.12.0" }).closest("section")!;
+    const strip = screen.getByRole("heading", { level: 2, name: "New in 1.0.0" }).closest("section")!;
     expect(within(strip).getByRole("link", { name: "Card Studio and certificates" })).toHaveAttribute("href", "/features/membership");
   });
 

@@ -16,7 +16,7 @@ import type { Catalogue, CataloguePart } from "./types";
 export type { Catalogue, ModuleEntry, Screenshot } from "./types";
 
 /**
- * Every module's page content. Hand-written parts (what it does, roles, integrations, 0.12.0 news) are merged with
+ * Every module's page content. Hand-written parts (what it does, roles, integrations, 1.0.0 news) are merged with
  * what the registries say: reports and analytics from registryData, limits from limitData. A function so a
  * language switch re-translates; the cast is checked by catalogue.test.ts (every module has an entry).
  */
@@ -36,13 +36,23 @@ export function featureCatalogue(): Catalogue {
 
 export type NewIn = { module: ModuleKey; title: string; line: string };
 
-/** The "New in 0.12.0" strip: each links to the module page that lists it. */
+/** The "New in 1.0.0" strip: each links to the module page that lists it. */
 export function newInRelease(): NewIn[] {
   return [
-    { module: "membership", title: t`Card Studio and certificates`, line: t`Design member cards, staff IDs and certificates, with a background eraser for photos.` },
+    { module: "membership", title: t`Card Studio and certificates`, line: t`Design member cards, staff IDs and certificates, front and back, with a brand kit and a background eraser for photos.` },
+    { module: "membership", title: t`Card Studio canvas tools`, line: t`Smart guides, rulers, shapes, patterns, curved text, picture adjust, colour tools and a duplex print PDF.` },
+    { module: "membership", title: t`Member groupings and smart groups`, line: t`Slice members your way, limit staff to a grouping and see a per-space activity page.` },
+    { module: "membership", title: t`Plan payment modes and renewal conditions`, line: t`Free, online or in hand, or in hand only; renewals that wait for approval or ask again.` },
+    { module: "notifications", title: t`Reminders as one message`, line: t`The first channel that works, new reminder kinds and your own wording.` },
+    { module: "public_inventory", title: t`Public page builder`, line: t`More sections, templates, a preview and safe video embeds.` },
+    { module: "member_accounts", title: t`Supabase and Firebase sign-in`, line: t`Let members sign in through a project you already run.` },
+    { module: "staff_admin", title: t`One Requests page`, line: t`Every decision waiting on you in one list, oldest first.` },
     { module: "reports", title: t`Reports for every module`, line: t`One hub grouped by module, scheduled and exported, with platform roll-ups.` },
     { module: "devices", title: t`Device adapters`, line: t`Video, audio and media players, a shelf pointer and kiosk checkout.` },
     { module: "machines", title: t`Machine access grants`, line: t`A space manager gives access per machine and person.` },
+    { module: "membership", title: t`Vouching`, line: t`Let existing members vouch for newcomers, with a vouch count, tenure and expiry you set.` },
+    { module: "presence", title: t`Display screens`, line: t`Pair a TV and show who is here now, machines now and the events calendar.` },
+    { module: "machines", title: t`Supervised sessions`, line: t`A certified instructor leads a session and records each supervisee's use.` },
     { module: "presence", title: t`Displays and Anthias`, line: t`Paired TV screens and Anthias signage players.` },
     { module: "member_accounts", title: t`Global profiles and usernames`, line: t`One profile across spaces, with a username you choose.` },
     { module: "staff_admin", title: t`Colour settings and module switches`, line: t`Brand colours with a live preview, and switches grouped by module.` },

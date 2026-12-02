@@ -31,6 +31,13 @@ const actionLabel = (action: string) => ({
   "account.credentials_revoked": t`Account credentials revoked`, "account.purged": t`Accounts purged`,
 } as Record<string, string>)[action] ?? action;
 
+const statusLabel = (status: string) => ({ registered: t`Registered`, attended: t`Attended`,
+  pending_approval: t`Pending approval`, waitlisted: t`Waitlisted`, rejected: t`Rejected`, cancelled: t`Cancelled`,
+} as Record<string, string>)[status] ?? status.replace(/_/g, " ");
+
+const attendanceLabel = (attendance: string) => ({ any: t`Any attendance`, attended: t`Attended`,
+  not_attended: t`Not attended` } as Record<string, string>)[attendance] ?? attendance.replace(/_/g, " ");
+
 export function activitySection(activity: InsightsActivity | null | undefined) {
   return { title: t`Events activity`, empty: { message: t`The Events module is off on this platform.` }, isEmpty: activity === null,
     content: activity ? <div className="grid gap-3">
@@ -39,7 +46,7 @@ export function activitySection(activity: InsightsActivity | null | undefined) {
       {activity.recent_broadcasts.length ? <div className={panel}><h3 className="font-semibold">{t`Latest broadcasts`}</h3>
         <ul className="mt-2 grid gap-1 text-sm">{activity.recent_broadcasts.map(row => <li key={row.completed_at} className="flex flex-wrap justify-between gap-2">
           <span>{formatDateTime(row.completed_at)}</span>
-          <span className="text-muted">{[row.audience_statuses.join(", ").replace(/_/g, " "), row.audience_attendance.replace(/_/g, " ")].filter(Boolean).join(" · ")}</span>
+          <span className="text-muted">{[row.audience_statuses.map(statusLabel).join(", "), row.audience_attendance ? attendanceLabel(row.audience_attendance) : ""].filter(Boolean).join(" · ")}</span>
         </li>)}</ul></div> : null}
     </div> : null };
 }

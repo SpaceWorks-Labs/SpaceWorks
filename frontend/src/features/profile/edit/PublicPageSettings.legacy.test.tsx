@@ -1,12 +1,12 @@
 // @ts-nocheck -- bodies restored verbatim from 0.11.0; they target removed per-space UI and are skipped (rule 244).
 /* eslint-disable */
-// removed in 0.12.0: per-space publish flow, release-handle and family switches are replaced by the global profile (decisions 302, 304, 308).
+// removed in 1.0.0: per-space publish flow, release-handle and family switches are replaced by the global profile (decisions 302, 304, 308).
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { memberRequest, StructuredApiError } from "../../../lib/api";
 import type { MemberProfile } from "../../members/memberProfile/types";
-const PublicPageSettings = (_props) => null; // component removed in 0.12.0
+const PublicPageSettings = (_props) => null; // component removed in 1.0.0
 
 vi.mock("../../../lib/api", async (original) => ({ ...(await original<typeof import("../../../lib/api")>()), memberRequest: vi.fn() }));
 

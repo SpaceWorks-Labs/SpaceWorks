@@ -141,6 +141,22 @@ describe("SocialSignInButtons", () => {
     );
   });
 
+  it("offers Continue with Clerk only while the server lists the Clerk provider", async () => {
+    const clerk = { enabled: true, display_name: "Clerk", client_id: "clerk-client", issuer: "https://clerk.example.com" };
+    publicV1Request.mockResolvedValue({ social_auth: { "oidc:clerk": clerk } });
+    beginOidcBrowser.mockResolvedValue(undefined);
+    const { unmount } = render(<SocialSignInButtons surface="member" onSuccess={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Continue with Clerk" }));
+    await waitFor(() => expect(beginOidcBrowser).toHaveBeenCalledWith("clerk", "", "", "member"));
+    unmount();
+    // Switch off (or social master off): the server omits it and the screen renders no Clerk button.
+    publicV1Request.mockResolvedValue({ email_enabled: false });
+    const { container } = render(<SocialSignInButtons surface="member" onSuccess={vi.fn()} />);
+    await waitFor(() => expect(publicV1Request).toHaveBeenCalledTimes(2));
+    expect(screen.queryByRole("button", { name: "Continue with Clerk" })).not.toBeInTheDocument();
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it("offers OIDC staff sign-in and completes its browser callback", async () => {
     const result = { access: "staff-access", user: {}, outcome: "existing" };
     const success = vi.fn();

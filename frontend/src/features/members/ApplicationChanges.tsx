@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Callout } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
-import { CustomFormFields } from "../forms/CustomFormFields";
+import { ApplicationFormFields } from "./ApplicationFormFields";
 import { customAnswerErrors, validateCustomAnswers, type CustomAnswers } from "../forms/customFormTypes";
 import { JoinFormExtras } from "./joinFields/JoinFormExtras";
 import { EMPTY_EXTRAS, NO_EXTRAS, asksForAnything, serverExtrasErrors, validateExtras, type JoinExtrasErrors } from "./joinFields/joinFieldsModel";
@@ -53,10 +53,10 @@ export function ApplicationChanges({ makerspaceId, request }: { makerspaceId: nu
     <Callout size="panel" tone="warn" lead={t`The team asked for changes.`}
       body={request.changes_note ? t`“${request.changes_note}”` : t`Review your answers and send them back.`}
       action={!editing && loaded ? { label: t`Edit my application`, onClick: () => setEditing(true) } : undefined} />
-    <p className="text-sm text-muted">{t`You can edit and send your application back once, before it expires.`}</p>
+    <p className="text-sm text-muted">{t`You can edit and send your application back, before it expires.`}</p>
     {!loaded ? <LogoLoader label={t`Loading your application…`} size={48} className="min-h-16 py-3" /> : null}
     {editing ? <form className="grid gap-4" aria-label={t`Edit your application`} onSubmit={(event) => { event.preventDefault(); submit(); }}>
-      {schema ? <CustomFormFields schema={schema} answers={answers} onChange={setAnswers} disabled={send.isPending}
+      {schema ? <ApplicationFormFields makerspaceId={makerspaceId} scope={{ requestId: request.id }} schema={schema} answers={answers} onChange={setAnswers} disabled={send.isPending}
         errors={{ ...errors, ...customAnswerErrors(body?.application_answers) }} /> : null}
       {asksForAnything(modes) ? <JoinFormExtras modes={modes} value={extras} onChange={(next) => { setExtras(next); setExtrasErrors({}); }}
         disabled={send.isPending} onFile={MAYBE_ON_FILE} errors={{ ...serverExtrasErrors(body), ...extrasErrors }} /> : null}

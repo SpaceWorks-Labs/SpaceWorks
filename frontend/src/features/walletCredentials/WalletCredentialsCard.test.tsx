@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { staffRequest } from "../../lib/api";
@@ -30,7 +30,12 @@ describe("WalletCredentialsCard", () => {
     vi.mocked(staffRequest).mockResolvedValue({ apple: { configured: true, pass_type_id: "pass.org.x", team_id: "T1", expires_soon: true }, google: { configured: false } });
     show({ kind: "platform" });
     expect(await screen.findByText(/expires soon/)).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove…" }));
+    // UX-PRO N2: nothing is cleared until the danger confirm is accepted.
+    const confirm = screen.getByRole("dialog", { name: "Remove the Apple Wallet credentials?" });
+    expect(confirm).toHaveAccessibleDescription(/secrets are not kept/);
+    expect(staffRequest).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(confirm).getByRole("button", { name: "Remove credentials" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/platform/wallet-credentials", { method: "PATCH", body: JSON.stringify({ clear_apple: true }) }));
     fireEvent.click(screen.getByRole("button", { name: "Add credentials" }));
     fireEvent.change(screen.getByLabelText("Issuer ID"), { target: { value: "3388" } });
@@ -53,10 +58,13 @@ describe("WalletCredentialsCard", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Replace credentials" }));
     expect(screen.getByText(/Changing the Pass Type ID starts a new pass type/)).toBeVisible();
     expect(screen.queryByText("Your Apple pass type changed.")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove credentials" }));
     expect(await screen.findByText("Your Apple pass type changed.")).toBeVisible();
     expect(screen.getByText(/ask holders to re-add them from My passes/)).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Remove…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove credentials" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledTimes(3));
     expect(screen.getByText("Your Apple pass type changed.")).toBeVisible();
   });

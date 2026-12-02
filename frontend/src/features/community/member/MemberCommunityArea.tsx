@@ -5,6 +5,10 @@ import { GuardianConsentPanel } from "./GuardianConsentPanel";
 import { OwnConsentStatusCard } from "./OwnConsentStatusCard";
 import { JoinButton } from "./JoinButton";
 import { VolunteerLog } from "./VolunteerLog";
+import { MemberLostFound } from "../lostFound/MemberLostFound";
+import { SpaceNoticeBoard } from "../notices/SpaceNoticeBoard";
+import { MemberPausePanel } from "../pause/MemberPausePanel";
+import { MemberQuizzes } from "../../forms/MemberQuizzes";
 
 /**
  * Decision 223 on the member Home tab: My passes (and day passes) for guests, Bring a guest for
@@ -19,6 +23,10 @@ export function MemberCommunityArea({ makerspaceId, memberBase, features, active
   const paymentsHref = `${memberBase}/payments`;
   const join = on("membership.join_funnel") && !activeMember;
   return <>
+    {on("notifications.notice_board") ? <SpaceNoticeBoard makerspaceId={makerspaceId} /> : null}
+    {on("membership.freeze") && activeMember ? <MemberPausePanel makerspaceId={makerspaceId} /> : null}
+    {on("membership.quizzes") && activeMember ? <MemberQuizzes makerspaceId={makerspaceId} /> : null}
+    {on("membership.lost_found") && activeMember ? <MemberLostFound makerspaceId={makerspaceId} /> : null}
     {on("membership.guest_passes") ? <MyGuestPasses makerspaceId={makerspaceId} paymentsHref={paymentsHref}
       joinSlot={join ? (passId) => <JoinButton makerspaceId={makerspaceId} source={{ guest_pass_id: passId }} memberHref={memberBase} /> : undefined} /> : null}
     {on("membership.guest_passes") && on("membership.day_passes") && !activeMember ? <DayPassShop makerspaceId={makerspaceId} paymentsHref={paymentsHref} /> : null}

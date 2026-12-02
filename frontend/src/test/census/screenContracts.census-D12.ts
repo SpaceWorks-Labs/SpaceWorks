@@ -67,7 +67,8 @@ export function screenCopyFor(row: RouteCase, phase: Phase) {
   if (phase === "permission" && row.screen === "MemberEventHistoryPage") text.push("No event history here yet. Events you register for or speak at will appear here.");
   if (phase === "empty" && row.screen === "PublicMachineServiceStatusPage") text.push("We couldn't find that job, or it isn't trackable any more.");
   if (row.screen === "StaffApp/settings" && ["empty", "error", "permission", "module"].includes(phase)) {
-    const detail = { empty: "Census record not found.", error: "Census service unavailable.",
+    // Decision 1103 (F-12): the empty phase is a 404 `not_found`, which the shared error copy now words as the concealed sentence.
+    const detail = { empty: "This item doesn't exist or you can't access it.", error: "Census service unavailable.",
       permission: "Census access denied.", module: "Census module is disabled." }[phase as Exclude<Phase, "loading">];
     text.push(`Couldn't load the latest settings (${detail}). Showing the last known values.`);
   }

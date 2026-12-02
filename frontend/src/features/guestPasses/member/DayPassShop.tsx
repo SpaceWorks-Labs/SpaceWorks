@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Field } from "../../../components/ui";
@@ -18,9 +18,18 @@ export function DayPassShop({ makerspaceId, paymentsHref }: { makerspaceId: numb
   const [day, setDay] = useState("");
   const [bought, setBought] = useState<PurchaseResult | null>(null);
   const offers = useQuery({ queryKey: guestKeys.offers(makerspaceId), queryFn: () => guestMemberApi.offers(makerspaceId), retry: false });
+  // UIUX-AUDIT-1.0.0 (UX-A): one operation key per attempted purchase (product + day), kept across a retry after a
+  // timeout, so the server can answer the first purchase again instead of charging twice. A success starts a new one.
+  const keys = useRef(new Map<string, string>());
+  const keyFor = (productId: number) => {
+    const slot = `${productId}:${day}`;
+    if (!keys.current.has(slot)) keys.current.set(slot, operationId());
+    return keys.current.get(slot)!;
+  };
   const buy = useMutation({
-    mutationFn: (productId: number) => guestMemberApi.purchase(makerspaceId, productId, { ...(day ? { day } : {}), operation_id: operationId() }),
+    mutationFn: (productId: number) => guestMemberApi.purchase(makerspaceId, productId, { ...(day ? { day } : {}), operation_id: keyFor(productId) }),
     onSuccess: (result) => {
+      keys.current.clear();
       setBought(result);
       void client.invalidateQueries({ queryKey: guestKeys.mine(makerspaceId) });
       void client.invalidateQueries({ queryKey: ["member"] });

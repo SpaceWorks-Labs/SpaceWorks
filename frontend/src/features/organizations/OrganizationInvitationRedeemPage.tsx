@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 
@@ -7,13 +7,12 @@ import { CenteredCardLayout } from "../../components/layouts";
 import {
   fetchMe,
   refreshAccessToken,
-  setAccessToken,
   staffRequest,
-  type PasswordLoginResponse,
   type StaffAuthUser,
 } from "../../lib/api";
 import { isRetryable } from "../../lib/api/errors";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
+import { MemberAuthPanel } from "../members/MemberAuthPanel";
 
 type RedeemResponse = import("../../generated/api").OrganizationInvitationRedeemed;
 
@@ -21,23 +20,11 @@ export function OrganizationInvitationRedeemPage() {
   const { token = "" } = useParams();
   const [user, setUser] = useState<StaffAuthUser | null>(null);
   const [restoring, setRestoring] = useState(true);
-  const [credentials, setCredentials] = useState({ username: "", password: "" });
   const redeem = useMutation({
     mutationFn: () => staffRequest<RedeemResponse>("/auth/organization-invitations/redeem/", {
       method: "POST",
       body: JSON.stringify({ token }),
     }),
-  });
-  const login = useMutation({
-    mutationFn: () => staffRequest<PasswordLoginResponse<StaffAuthUser>>("/auth/login", {
-      method: "POST",
-      credentials: "include",
-      body: JSON.stringify({ ...credentials, surface: "member" }),
-    }),
-    onSuccess: (response) => {
-      setAccessToken(response.access);
-      setUser(response.user);
-    },
   });
 
   useEffect(() => {
@@ -55,10 +42,11 @@ export function OrganizationInvitationRedeemPage() {
     }
   }, [user, token, redeem]);
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!login.isPending) login.mutate();
-  }
+  // UIUX-AUDIT-1.0.0 (UX-A): the shared sign-in panel, so an account with two-step sign-in, a
+  // CAPTCHA, a passkey, a social or a phone login can redeem too (a bare password form could not).
+  if (!restoring && !user) return <MemberAuthPanel eyebrow={t`Organization invitation`}
+    context={<p className="text-sm text-muted">{t`You've been invited to join. Sign in to bind this single-use invitation to your account. This link works once.`}</p>}
+    onAuthenticated={async () => { setUser(await fetchMe()); }} />;
 
   return <CenteredCardLayout width={480} state={{ status: restoring || redeem.isPending ? "loading" : "ready" }}
     media={{ banner: redeem.isSuccess ? "success" : "accent" }} eyebrow={t`Organization invitation`}
@@ -67,14 +55,5 @@ export function OrganizationInvitationRedeemPage() {
       : redeem.isError ? eligibilityMessage(redeem.error) ?? redeem.error.message : t`You've been invited to join. Sign in to bind this single-use invitation to your account. This link works once.`}
     primary={redeem.isSuccess ? { label: t`Open organizations`, href: "/admin/organizations" }
       : redeem.isError ? isRetryable(redeem.error) ? { label: t`Retry`, onClick: () => redeem.mutate() }
-        : { label: t`Return to directory`, href: "/" } : {
-        label: t`Sign in and continue`, pending: login.isPending,
-        onClick: () => (document.getElementById("organization-invite-form") as HTMLFormElement)?.requestSubmit(),
-      }}
-    content={!restoring && !user ? <form id="organization-invite-form" className="grid gap-4" onSubmit={submit}>
-      <label className="grid gap-2 text-sm font-semibold">{t`Username or email`}<input className="desk-input" autoComplete="username" required value={credentials.username} onChange={(event) => setCredentials({ ...credentials, username: event.target.value })} /></label>
-      <label className="grid gap-2 text-sm font-semibold">{t`Password`}<input className="desk-input" type="password" autoComplete="current-password" required value={credentials.password} onChange={(event) => setCredentials({ ...credentials, password: event.target.value })} /></label>
-      {login.error ? <p className="text-sm text-danger" role="alert">{login.error.message}</p> : null}
-    <button type="submit" disabled={login.isPending} hidden aria-hidden="true" tabIndex={-1} />
-    </form> : undefined} />;
+        : { label: t`Return to directory`, href: "/" } : { label: t`Joining…`, pending: true, pendingLabel: t`Joining…`, onClick: () => undefined }} />;
 }

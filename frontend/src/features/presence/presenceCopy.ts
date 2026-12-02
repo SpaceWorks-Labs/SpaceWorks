@@ -1,4 +1,4 @@
-import { formatLocale } from "../../lib/format";
+import { formatTime } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import { StructuredApiError } from "../../lib/api";
 import { guestRefusalMessage } from "../../lib/guestRefusalCopy";
@@ -35,7 +35,7 @@ export function timeLeftLabel(minutes: number) {
   return rest ? t`${hours} h ${rest} min left` : t`${hours} h left`;
 }
 
-export const clockTime = (iso: string) => new Date(iso).toLocaleTimeString(formatLocale(), { hour: "2-digit", minute: "2-digit" });
+export const clockTime = (iso: string) => formatTime(iso, { hour: "2-digit", minute: "2-digit" });
 
 /** Server refusals that mean "self check-in is not possible from here": always offer the staff route. */
 const LOCATION_CODES = (): Record<string, string> => ({

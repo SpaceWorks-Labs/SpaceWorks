@@ -33,7 +33,7 @@ describe("FeatureModulePage", () => {
     expect(screen.getByRole("link", { name: /All modules/ })).toHaveAttribute("href", "/features");
   });
 
-  it("says why a module has no limit of its own, and lists new 0.12.0 items where there are some", () => {
+  it("says why a module has no limit of its own, and lists new 1.0.0 items where there are some", () => {
     renderAt("/features/containers");
     expect(screen.getByText(/counted by the boxes limit/)).toBeInTheDocument();
     expect(document.querySelector('[data-panel="new"]')).toBeNull();

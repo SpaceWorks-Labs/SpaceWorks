@@ -5,24 +5,24 @@ import { CenteredCardLayout } from "../../components/layouts";
 import { Field } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api/errors";
 import { useResolveHostingInvitation, useSubmitHostingInvitation, type HostingInvitationPreview } from "./hostingApi";
-import { EMPTY_HOSTING_FORM, HOSTING_ACK, hostingErrorText, hostingFieldErrors, hostingRequestBody, type HostingFormKey } from "./hostingForm";
+import { EMPTY_HOSTING_FORM, hostingErrorText, hostingFieldErrors, hostingRequestBody, type HostingFormKey } from "./hostingForm";
 import { HostingRequestFields } from "./HostingRequestFields";
 import { useFragmentToken, useTokenCall } from "./useFragmentToken";
 import { isRetryable } from "../../lib/api/errors";
 
-const EXPIRED = "This invitation link has expired or was already used.";
+const expired = () => t`This invitation link has expired or was already used.`;
 const FORM_ID = "hosting-invite-form";
-const home = { label: t`Go to home`, href: "/" };
+const home = () => ({ label: t`Go to home`, href: "/" });
 
 export function HostingInvitePage() {
   const token = useFragmentToken();
   const resolve = useTokenCall(token, useResolveHostingInvitation().mutateAsync);
   if (!token || (resolve.error instanceof StructuredApiError && resolve.error.status === 404)) {
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Mail", tone: "warn" }} title={t`Invitation unavailable`}
-      body={<p role="alert">{EXPIRED}</p>} primary={home} />;
+      body={<p role="alert">{expired()}</p>} primary={home()} />;
   }
   if (!resolve.data) {
-    return <CenteredCardLayout width={480} title={t`Opening your invitation`} body="" primary={home}
+    return <CenteredCardLayout width={480} title={t`Opening your invitation`} body="" primary={home()}
       state={resolve.error ? { status: "error", error: errorMessage(resolve.error), onRetry: isRetryable(resolve.error) ? resolve.retry : undefined } : { status: "loading" }} />;
   }
   return <HostingInviteForm token={token} invite={resolve.data} />;
@@ -39,7 +39,7 @@ function HostingInviteForm({ token, invite }: { token: string; invite: HostingIn
   const [choice, setChoice] = useState<"own" | "join">(invite.join_organization_name ? "join" : "own");
   if (submit.isSuccess) {
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Mail", tone: "success" }} title={t`Almost there`}
-      body={<p role="status">{HOSTING_ACK}</p>} primary={home} />;
+      body={<p role="status">{t`Check your email to confirm your request.`}</p>} primary={home()} />;
   }
 
   const org = invite.join_organization_name;
@@ -55,7 +55,7 @@ function HostingInviteForm({ token, invite }: { token: string; invite: HostingIn
       {invite.invite_note ? <blockquote className="border-l-2 border-accent pl-3 text-ink">{invite.invite_note}</blockquote> : null}
       <p>{t`Check your details below. After you send them we email you a link to confirm. Details from declined requests are deleted after 90 days.`}</p>
     </div>}
-    primary={{ label: t`Send request`, pending: submit.isPending, pendingLabel: "Sending…",
+    primary={{ label: t`Send request`, pending: submit.isPending, pendingLabel: t`Sending…`,
       onClick: () => (document.getElementById(FORM_ID) as HTMLFormElement | null)?.requestSubmit() }}
     content={<form id={FORM_ID} className="grid gap-5" onSubmit={(event) => {
       event.preventDefault();
@@ -77,7 +77,7 @@ function HostingInviteForm({ token, invite }: { token: string; invite: HostingIn
         {errors.organization_choice ? <p className="text-xs text-danger">{errors.organization_choice}</p> : null}
         {choice === "own" ? organizationName : null}
       </fieldset> : organizationName}
-      {submit.error ? <p role="alert" className="text-sm text-danger">{hostingErrorText(submit.error, EXPIRED)}</p> : null}
+      {submit.error ? <p role="alert" className="text-sm text-danger">{hostingErrorText(submit.error, expired())}</p> : null}
       <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
     </form>} />;
 }

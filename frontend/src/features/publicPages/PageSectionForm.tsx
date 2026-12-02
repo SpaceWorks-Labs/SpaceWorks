@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { pageInput, pageLabel } from "./documentDefaults";
 import { SectionEntryForms } from "./SectionEntryForms";
+import { ExtraSectionForms } from "./ExtraSectionForms";
 import { ScreenHelp } from "../help/HelpLink";
 import type { PageAsset, PageOwner, PageSection } from "./pageTypes";
 import { useId } from "react";
@@ -10,6 +11,7 @@ export function PageSectionForm({ section, assets, kind, onChange }: {
 }) {
   const helpId = useId();
   if (section.type === "functional_content") return <p className="text-sm text-muted">{t`The overview links to Inventory and shows enabled activities. Their visibility comes from the public APIs.`}</p>;
+  const extra = ["hero", "live_counts", "card_showcase", "timeline", "image_text", "downloads", "video"].includes(section.type);
   return <div className="grid gap-4">
     <label className={pageLabel}>{t`Section title`}<input className={pageInput} maxLength={200} value={section.payload.title} onChange={e => onChange({ ...section, payload: { ...section.payload, title: e.target.value } } as PageSection)} /></label>
     {section.type === "about" ? <div className="grid gap-1"><label className={pageLabel}>{t`Story`}<textarea className={pageInput} aria-describedby={helpId} rows={7} maxLength={10000} value={section.payload.markdown} onChange={e => onChange({ ...section, payload: { ...section.payload, markdown: e.target.value } })} /></label><p id={helpId} className="text-sm text-muted">{t`Paragraphs, - lists, **bold**, and [links](https://example.com). No HTML, embedded images or video.`}</p></div> : null}
@@ -29,6 +31,7 @@ export function PageSectionForm({ section, assets, kind, onChange }: {
         <label className={pageLabel}>{t`Directions`}<textarea className={pageInput} maxLength={2000} value={section.payload.directions ?? ""} onChange={e => onChange({ ...section, payload: { ...section.payload, directions: e.target.value } })} /></label>
       </> : null}<p className="text-sm text-muted">{t`This is public location consent. Check-in geofence coordinates are never copied into it.`}</p>
     </div> : null}
+    {extra ? <ExtraSectionForms section={section as Parameters<typeof ExtraSectionForms>[0]["section"]} assets={assets} onChange={onChange} /> : null}
     {section.type === "sponsors" ? <ScreenHelp screen="pages.sponsors" className="flex justify-start" /> : null}
     {section.type === "crew" ? <p className="text-sm text-muted">{t`Shows approved crew who chose to appear publicly and keep a public profile: their name, handle and crew role only.`}</p> : null}
     {["upcoming_events", "linked_makerspaces", "organization_events", "membership_plans", "sponsors", "crew"].includes(section.type) ? <p className="text-sm text-muted">{t`This collection is refreshed from eligible public records on every read. No names, counts or event lists are saved in this section.`}</p> : null}

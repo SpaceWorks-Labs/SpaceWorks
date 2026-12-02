@@ -46,7 +46,7 @@ export function PageSectionsEditor({ document, assets, allowed, required, maxSec
     })}</ol>
     <div className="flex flex-wrap items-end gap-3">
       <label className={`${pageLabel} flex-1`}>{t`New section`}<select className={pageInput} value={adding} disabled={disabled} onChange={e => setAdding(e.target.value as SectionType)}><option value="">{t`Choose a section`}</option>
-        {allowed.filter(type => sectionLabels[type] && document.sections.filter(row => row.type === type).length < (type === "about" ? 2 : 1)).map(type => <option key={type} value={type}>{sectionLabels[type]}</option>)}
+        {allowed.filter(type => sectionLabels[type] && document.sections.filter(row => row.type === type).length < (type === "about" || type === "image_text" ? 2 : 1)).map(type => <option key={type} value={type}>{sectionLabels[type]}</option>)}
       </select></label>
       <button ref={addRef} className="desk-button" type="button" disabled={disabled || !adding || document.sections.length >= Math.min(20, maxSections)} onClick={() => {
         if (!adding) return; const section = newSection(adding); onChange({ ...document, sections: [...document.sections, section] }); setAdding(""); focus(section.id); announce(`${sectionLabels[section.type]} added at position ${document.sections.length + 1}.`);

@@ -23,7 +23,7 @@ export type ModuleContent = {
   /** Why the module has no limit of its own (shown instead of an empty list). */
   noLimits?: string;
   integrations: string[];
-  /** What 0.12.0 added here; the page lists it and the "New in 0.12.0" strip links to it. */
+  /** What 1.0.0 added here; the page lists it and the "New in 1.0.0" strip links to it. */
   newIn?: string[];
   screenshots?: Screenshot[];
 };

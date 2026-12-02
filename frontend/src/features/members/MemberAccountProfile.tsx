@@ -11,7 +11,7 @@ function ProfileForm({ makerspaceId, profile }: { makerspaceId: number; profile:
   const client = useQueryClient();
   const save = useMutation({ mutationFn: () => editProfile(makerspaceId, draft), onSuccess: () => client.invalidateQueries({ queryKey: ["member"] }) });
   const limits = { display_name: 200, first_name: 150, last_name: 150, phone: 32 };
-  const labels = { display_name: "Display name", first_name: "First name", last_name: "Last name", phone: "Contact phone" };
+  const labels = { display_name: t`Display name`, first_name: t`First name`, last_name: t`Last name`, phone: t`Contact phone` };
   return <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
     {(Object.keys(labels) as (keyof AccountProfile)[]).map(name => <SettingsRow key={name} label={labels[name]} htmlFor={`account-${name}`}><input id={`account-${name}`} className="desk-input w-full" maxLength={limits[name]} value={draft[name]} onChange={event => setDraft({ ...draft, [name]: event.target.value })} /></SettingsRow>)}
     <p className="text-sm text-muted">{t`These contact fields do not change your verified sign-in methods.`}</p>

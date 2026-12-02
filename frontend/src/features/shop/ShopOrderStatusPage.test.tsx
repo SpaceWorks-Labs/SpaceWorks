@@ -7,8 +7,9 @@ import { StructuredApiError } from "../../lib/api/errors";
 import { ShopOrderStatusPage } from "./ShopOrderStatusPage";
 
 // MOD-3 flow audit (shop: a guest's private order link): loading, ready, and the one non-leaking error state.
-const mocks = vi.hoisted(() => ({ status: vi.fn() }));
-vi.mock("./shopApi", async (original) => ({ ...(await original<typeof import("./shopApi")>()), fetchOrderStatus: mocks.status }));
+// The page also reads the shop summary (B1: whether Pay online is offered); a closed rail keeps these cases unchanged.
+const mocks = vi.hoisted(() => ({ status: vi.fn(), shop: vi.fn(async () => ({ pay_online: false })) }));
+vi.mock("./shopApi", async (original) => ({ ...(await original<typeof import("./shopApi")>()), fetchOrderStatus: mocks.status, fetchShop: mocks.shop }));
 vi.mock("./useShopSpace", () => ({
   useShopSpace: () => ({ slug: "lab", name: "Lab", bootstrap: undefined, brandStyle: {}, path: (part = "") => `/m/lab${part ? `/${part}` : ""}`,
     chrome: { makerspace: { slug: "lab", name: "Lab" }, nav: [], footer: { links: [] } } }),

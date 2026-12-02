@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Field } from "../../components/ui";
+import { ConfirmDialog, Field } from "../../components/ui";
 import { getSessionGeneration } from "../../lib/api/sessionTokens";
 import { completeResume, createResume, deleteResume, downloadResume, resumeStatus, saveBlob, saveDetail, uploadResume } from "./api";
 import { savedDetailsKey, type ResumeAsset, type SavedCommand, type SavedField } from "./types";
@@ -19,6 +19,7 @@ function OwnerResumeVault({ actorId, saved }: { actorId: number; saved?: SavedFi
   const [file, setFile] = useState<File | null>(null);
   const [asset, setAsset] = useState<ResumeAsset | null>(null);
   const [retired, setRetired] = useState<PreviousUpload[]>([]);
+  const [deleting, setDeleting] = useState<{ target: ResumeAsset; name: string } | null>(null);
   const [consent, setConsent] = useState(false);
   const work = useRef<Attempt | null>(null);
   const epoch = useRef(0), mounted = useRef(true);
@@ -108,12 +109,17 @@ function OwnerResumeVault({ actorId, saved }: { actorId: number; saved?: SavedFi
     {current?.state === "ready" && (!file || asset) ? <><label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={consent} disabled={changing} onChange={e => setConsent(e.target.checked)} />{t`Save this résumé to my private details`}</label>
       <div className="flex flex-wrap gap-2"><button className="desk-button-primary" disabled={!consent || changing} onClick={() => save.mutate()}>{t`Save résumé`}</button>
         <button className="desk-button" disabled={download.isPending || changing} onClick={() => download.mutate()}>{t`Download PDF`}</button></div></> : null}
-    {current && !["deleted", "deleting"].includes(current.state) ? <button className="desk-button-danger-outline" disabled={changing} onClick={() => remove.mutate(current)}>{t`Delete uploaded résumé`}</button> : null}
+    {current && !["deleted", "deleting"].includes(current.state) ? <button className="desk-button-danger-outline" disabled={changing} onClick={() => setDeleting({ target: current, name: t`your uploaded résumé` })}>{t`Delete uploaded résumé…`}</button> : null}
     {retired.filter(item => item.asset_id !== assetId && item.asset_id !== savedId).map(item => <div key={item.asset_id} className="flex flex-wrap items-center gap-2">
-      <p className="text-sm text-muted">{t`Previous unsaved PDF: ${item.filename}`}</p><button className="desk-button-danger-outline" disabled={changing} onClick={() => remove.mutate(item)}>{t`Delete previous PDF ${item.filename}`}</button>
+      <p className="text-sm text-muted">{t`Previous unsaved PDF: ${item.filename}`}</p><button className="desk-button-danger-outline" disabled={changing} onClick={() => setDeleting({ target: item, name: item.filename })}>{t`Delete previous PDF ${item.filename}…`}</button>
     </div>)}
     <p className="text-sm text-muted">{t`An event receives its own copy when you submit a résumé. Deleting this private copy does not delete already-submitted evidence.`}</p>
     {error && error.name !== "AbortError" ? <p role="alert" className="text-danger">{error.message}</p> : null}
     {save.isSuccess ? <p role="status">{t`Résumé saved privately.`}</p> : null}
+    {/* UX-PRO M2: deleting a file asks first and names it. */}
+    <ConfirmDialog open={deleting !== null} tone="danger" title={t`Delete ${deleting?.name ?? ""}?`}
+      message={t`The private copy is deleted. Copies already submitted to an event stay with that event.`} confirmLabel={t`Delete`}
+      pending={remove.isPending} onCancel={() => setDeleting(null)}
+      onConfirm={() => { if (deleting) remove.mutate(deleting.target, { onSettled: () => setDeleting(null) }); }} />
   </div>;
 }

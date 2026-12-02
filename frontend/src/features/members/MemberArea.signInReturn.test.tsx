@@ -1,4 +1,4 @@
-/** 0.12.0 row 29: "Sign in to borrow" opens sign-in at once and returns the visitor to the inventory page. */
+/** 1.0.0 row 29: "Sign in to borrow" opens sign-in at once and returns the visitor to the inventory page. */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";

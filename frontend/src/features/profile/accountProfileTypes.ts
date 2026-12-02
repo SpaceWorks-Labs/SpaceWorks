@@ -18,6 +18,11 @@ export type TimelineRow = {
 export type ProfileProject = {
   id?: number; title: string; subtitle: string; tags: string[]; public_visible: boolean; description: string;
   links: { label: string; url: string }[]; image_url: string | null; imported: boolean;
+  /** Decisions 978-982 (all optional: older payloads and fixtures lack them). `image_url` is the banner. */
+  status?: "in_progress" | "completed" | "paused"; started_on?: string | null; finished_on?: string | null;
+  gallery?: { image_url: string; caption: string }[];
+  owner?: { display_name: string; handle: string | null; avatar_url: string | null } | null;
+  teammates?: { display_name: string; handle: string | null; avatar_url: string | null }[];
 };
 export type VerifiedKind = "award" | "peoples_choice" | "role" | "speaker" | "attended";
 export type VerifiedAchievement = {

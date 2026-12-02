@@ -65,7 +65,7 @@ export function FeaturesPage() {
         </nav>}
       </section>
       {needle ? null : <section aria-labelledby="new-title" className="sw-hub-wrap sw-features-new">
-        <h2 id="new-title" className="title-section">{t`New in 0.12.0`}</h2>
+        <h2 id="new-title" className="title-section">{t`New in 1.0.0`}</h2>
         <ul>{newInRelease().map(item => <li key={item.title} data-new={item.module}>
           <TransitionLink to={`/features/${moduleSlug(item.module)}`} className="font-semibold text-ink">{item.title}</TransitionLink>
           <span className="text-sm text-muted">{item.line}</span></li>)}</ul>

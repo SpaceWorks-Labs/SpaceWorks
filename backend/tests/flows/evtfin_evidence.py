@@ -67,11 +67,26 @@ ROLES = {
     ("admin-machine-use-event", "PUT"): [_MU_ROLES],
 }
 
-TENANCY = {}
+_T = "tests/events/test_tenancy_finish_evtfin.py::"
+TENANCY = {
+    ("admin-event-card-scan", "POST"): [_T + "test_card_scan_answers_a_foreign_manager_exactly_like_a_missing_event"],
+    ("admin-event-certificate-reissue", "POST"): [
+        _T + "test_certificate_reissue_answers_a_foreign_manager_exactly_like_a_missing_certificate"],
+    ("member-event-feedback", "POST"): [
+        _T + "test_member_feedback_answers_an_unrelated_account_exactly_like_a_missing_registration"],
+    ("public-event-feedback", "POST"): [_T + "test_public_feedback_answers_a_wrong_space_slug_exactly_like_a_missing_token"],
+}
+
+# EVT-CITE (decision 1228): these "closed" cells cited tests that only prove a switch-off, not a cancelled or completed event.
+RESET_CLOSED = {("events-programme-member-crew-signup", "POST"), ("events-programme-member-presentation-detail", "PATCH")}
+STATES[("events-programme-member-crew-signup", "POST")] = {
+    "closed_or_archived": [_T + "test_crew_signup_is_taken_only_while_the_event_is_open"]}
 
 
 def apply(matrix):
     for key, entry in matrix.items():
+        if key in RESET_CLOSED and "closed_or_archived" not in entry["na"]:
+            entry["states"]["closed_or_archived"] = UNCOVERED
         for state, nodes in STATES.get(key, {}).items():
             if state not in entry["na"] and entry["states"].get(state, UNCOVERED) == UNCOVERED:
                 entry["states"][state] = list(nodes)

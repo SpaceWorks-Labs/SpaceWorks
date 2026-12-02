@@ -21,7 +21,13 @@ class LoanRenewalSerializer(serializers.Serializer):
 
 
 class EmptyRenewalSerializer(serializers.Serializer):
-    pass
+    """A renewal takes no input: the policy decides the new due date, so any field is refused (decision 1231)."""
+
+    def to_internal_value(self, data):
+        value = super().to_internal_value(data)
+        if data:
+            raise serializers.ValidationError({field: "Unexpected field." for field in data})
+        return value
 
 
 class MemberLoanRenewView(APIView):
@@ -34,8 +40,6 @@ class MemberLoanRenewView(APIView):
                        401: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer,
                    })
     def post(self, request, makerspace_id, pk):
-        payload = EmptyRenewalSerializer(data=request.data)
-        payload.is_valid(raise_exception=True)
         if self.staff:
             from apps.admin_api.permissions import gate_local_action
             # 593(1)/733: staff standing without ACCEPT_REQUEST is 403 (the module's 404 answers first, 673); no standing is 404.
@@ -54,6 +58,7 @@ class MemberLoanRenewView(APIView):
             from apps.makerspaces.models_loan_policy import MakerspaceLoanPolicy
             require_self_renewal_allowed(makerspace, MakerspaceLoanPolicy.for_makerspace(makerspace))
         require_feature(makerspace, "loans.renewals")
+        EmptyRenewalSerializer(data=request.data).is_valid(raise_exception=True)  # authorize before validate (1169)
         updated = workflow.renew_loan(request.user, loan, staff=self.staff)
         return Response(LoanRenewalSerializer(updated).data)
 

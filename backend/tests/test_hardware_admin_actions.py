@@ -212,6 +212,6 @@ def test_the_review_page_is_closed_to_a_non_superadmin():
 
     response = admin_client(staffer).get(review_url(hardware_request))
 
-    assert response.status_code in (302, 403, 404)
+    assert response.status_code == 403  # decision 1145: the superuser gate answers 403 for staff
     hardware_request.refresh_from_db()
     assert hardware_request.status == HardwareRequest.Status.PENDING_APPROVAL

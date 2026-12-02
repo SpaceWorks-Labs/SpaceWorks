@@ -348,4 +348,3 @@ def restore_contributions_ports():
     saved = ports._adapter
     yield
     ports._adapter = saved
-

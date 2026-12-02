@@ -23,8 +23,11 @@ from rest_framework.test import APIClient
 
 from tests.accounts.account_factories import make_staff
 from tests.flows import route_enum
+from tests.modules.switch_matrix_helpers import CORE, LIVE_FEATURES, MODULE_KEYS
 from tests.flows.matrix_money import EDIT_FLOW_MATRIX
 from tests.payments.account_helpers import make_payer
+from tests.payments.flow_money_pins_1_0_0 import (
+    COMMUNITY_FORBIDDEN, HOLDS, MEMBER_UNPROVEN, TENANCY_UNPROVEN, UNPROVEN)
 from tests.return_helpers import authenticated_client, make_space
 
 pytestmark = pytest.mark.django_db
@@ -92,42 +95,35 @@ def world():
 
 
 STAFF = ("/api/v1/admin/makerspace/", "/api/v1/admin/makerspaces/")
-# Routes whose empty-body probe cannot tell the roles apart: the object id or the body is validated BEFORE the permission
-# check, so the Space Manager and a plain member get the same 400/404. The sweep proves nothing for them; the matrix cites
-# other evidence (``test_payment_routes_roles_and_foreign_ids_with_real_rows`` and earlier suites). The set is pinned so a
-# new route, or a route that changes order, forces a decision.
-UNPROVEN = frozenset({
-    "admin-makerspace-hosting-invoice-checkout", "admin-makerspace-hosting-invoices", "billing-cash-handover",
-    "billing-collection-sheet", "finance-event-payee-request-correction", "finance-event-payee-reveal",
-    "finance-event-payee-verify", "finance-event-payout-acknowledge-eligibility", "finance-event-payout-amend",
-    "finance-event-payout-cancel", "finance-event-payout-export", "finance-event-payout-hold", "finance-event-payout-record",
-    "finance-event-payout-release-hold", "loan-accountability-charge", "loan-fee-waiver-revoke", "loan-fee-waivers",
-    "paid-claim-confirm", "paid-claim-reject", "payment-area-claim-confirm", "payment-area-claim-reject",
-    "payment-area-pay-link", "payment-area-reminder", "payment-deposit-release", "payment-pay-link",
-    "payment-reconciliation-bulk-mark-offline", "payment-reconciliation-bulk-waive", "payment-reconciliation-mark-offline",
-    "payment-reconciliation-refund", "payment-reconciliation-refund-offline", "payment-reconciliation-waive",
-    "payment-refund-amend", "payment-settlement-amend", "pricing-discount", "pricing-discount-archive", "pricing-discounts",
-    "pricing-override", "refund-case-approve", "refund-case-decline", "finance-entry-void", "finance-event-budget",
-    "refund-policy-detail", "refund-policy-plan", "settlement-confirm", "settlement-reject"})
-# Families that legitimately hold the action (their own area's spending, rental timing, price impact of lending).
-HOLDS = {("finance-entries", "inventory_manager"), ("finance-entries", "machine_manager"), ("finance-entries", "event_manager"),
-         ("finance-receipt-upload", "inventory_manager"), ("finance-receipt-upload", "machine_manager"),
-         ("finance-receipt-upload", "event_manager"), ("pricing-impact", "inventory_manager"),
-         ("pricing-rental-timing", "inventory_manager")}
+def _everything_on(space):
+    """Every module and live switch on for the space: a switched-off module would answer the home manager 404 too, which
+    would stand in for the home control and make a foreign 404 look like concealment."""
+    space.enabled_modules = sorted(set(MODULE_KEYS) | CORE)
+    space.enabled_features = sorted(LIVE_FEATURES)
+    space.save(update_fields=["enabled_modules", "enabled_features"])
 
 
-def _proven_routes(world):
-    """Routes where the Space Manager's own answer differs from a plain member's (the permission check ran first) and is
-    not a 404 (the HOME CONTROL: the route answers the home actor, so a foreign 404 is concealment, not absence)."""
-    out, unproven = [], set()
+def _classify(world):
+    """(roles proven, roles unproven, tenancy proven, tenancy unproven) over the staff routes.
+
+    Roles are proven where the Space Manager's own answer differs from a plain member's (the permission check ran before
+    the object id or body was validated). Tenancy is proven only where, in addition, the HOME CONTROL holds: the route
+    does not answer the home Space Manager 404, so a foreign 404 is concealment and not an absent object."""
+    _everything_on(world["a"])
+    roles, roles_open, tenancy, tenancy_open = [], set(), [], set()
     for (name, method), route in _routes(STAFF):
         path = _fill(route, world["a"])
         mine, plain = _call(world["manager_a"], method, path), _call(world["community"], method, path)
-        if (mine.status_code == plain.status_code and mine.status_code in (400, 404)) or mine.status_code == 404:
-            unproven.add(name)
+        if mine.status_code == plain.status_code and mine.status_code in (400, 404):
+            roles_open.add(name)
+            tenancy_open.add(name)
+            continue
+        roles.append(((name, method), route))
+        if mine.status_code == NO_STANDING:
+            tenancy_open.add(name)
         else:
-            out.append(((name, method), route))
-    return out, unproven
+            tenancy.append(((name, method), route))
+    return roles, roles_open, tenancy, tenancy_open
 
 
 def _report(found, pinned, bad):
@@ -138,7 +134,7 @@ def _report(found, pinned, bad):
 
 
 def test_money_staff_routes_refuse_other_role_families(world):
-    proven, unproven = _proven_routes(world)
+    proven, unproven, _tenancy, _tenancy_open = _classify(world)
     assert len(proven) > 10
     space, bad = world["a"], []
     for (name, method), route in proven:
@@ -150,15 +146,16 @@ def test_money_staff_routes_refuse_other_role_families(world):
                     bad.append((name, method, slug, "holder", code))
             elif code != STANDING_WITHOUT_ACTION:
                 bad.append((name, method, slug, code))
-        if _call(world["community"], method, path).status_code != NO_STANDING:
-            bad.append((name, method, "community", _call(world["community"], method, path).status_code))
+        code = _call(world["community"], method, path).status_code
+        if code != (STANDING_WITHOUT_ACTION if name in COMMUNITY_FORBIDDEN else NO_STANDING):
+            bad.append((name, method, "community", code))
         if _call(None, method, path).status_code != SIGNED_OUT:
             bad.append((name, method, "signed out", _call(None, method, path).status_code))
     assert unproven == UNPROVEN and not bad, _report(unproven, UNPROVEN, bad)
 
 
 def test_money_staff_routes_hide_foreign_makerspaces(world):
-    proven, _unproven = _proven_routes(world)
+    _roles, _roles_open, proven, unproven = _classify(world)
     bad = []
     for (name, method), route in proven:
         real = _call(world["manager_b"], method, _fill(route, world["a"]))
@@ -167,10 +164,7 @@ def test_money_staff_routes_hide_foreign_makerspaces(world):
             bad.append((name, method, "foreign differs from missing", real.status_code, none.status_code))
         if real.status_code != NO_STANDING:
             bad.append((name, method, "foreign is not a 404", real.status_code))
-        # The home control: the same route answers the home Space Manager with something other than a 404.
-        if _call(world["manager_a"], method, _fill(route, world["a"])).status_code == NO_STANDING:
-            bad.append((name, method, "no home control"))
-    assert not bad, bad
+    assert unproven == TENANCY_UNPROVEN and not bad, _report(unproven, TENANCY_UNPROVEN, bad)
 
 
 def _call_body(user, path, body):
@@ -237,11 +231,6 @@ def test_payment_routes_roles_and_foreign_ids_with_real_rows(world):
 
 
 MEMBER = ("/api/v1/member/",)
-
-
-# Member routes that carry an object id besides the makerspace: the sweep has no real object to address, so the home
-# member also gets a 404 and the foreign-vs-missing equality has no home control. Pinned so a new route forces a decision.
-MEMBER_UNPROVEN: frozenset = frozenset()
 
 
 def test_money_member_routes_need_sign_in_and_hide_other_spaces(world):

@@ -28,7 +28,7 @@ def _watch(case, **body):
 def _storage(monkeypatch):
     cache.clear()
     monkeypatch.setattr("apps.machines.service_storage.presigned_upload",
-                        lambda key, ct, max_bytes: {"url": "https://s.test/u", "method": "PUT"})
+                        lambda key, ct, max_bytes, **kwargs: {"url": "https://s.test/u", "method": "PUT"})
     monkeypatch.setattr("apps.machines.service_storage.finalize_upload", lambda key, max_bytes: 2048)
     monkeypatch.setattr("apps.machines.service_storage.cleanup_upload", lambda key: None)
     monkeypatch.setattr("apps.machines.service_storage.purge_upload", lambda key: None)

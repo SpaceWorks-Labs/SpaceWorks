@@ -20,7 +20,7 @@ def storage(monkeypatch, settings):
     monkeypatch.setattr("apps.evidence.storage.finalize_upload",
                         lambda evidence, max_bytes: EvidenceValidationResult(size=123, content_type="image/png"))
     monkeypatch.setattr("apps.hardware_requests.self_checkout_contact.presigned_upload",
-                        lambda key, content_type: {"url": "https://storage.test/upload", "fields": {}})
+                        lambda key, content_type, **kwargs: {"url": "https://storage.test/upload", "fields": {}})
 
 
 def kiosk(slug, *, public=True):

@@ -71,15 +71,16 @@ def test_the_cap_holds_on_replay_and_only_one_renewal_is_audited():
     assert AuditLog.objects.filter(makerspace=space, target_id=str(loan.pk), action__contains="renew").count() == 1
 
 
-@pytest.mark.xfail(strict=True, reason="decision 1145: the title is the contract (400, no renewal) but EmptyRenewalSerializer "
-                   "(renewal_views.py:23) silently ignores unknown body fields, so the route answers 200 and renews. "
-                   "Reported to the owner; not pinned as expected.")
+# Decision 1231: a renewal takes no input, so any body field is refused -- but only after the caller is authorized
+# (1169): an unknown loan with the same bad body is still the plain 404, never a validation error.
 def test_a_body_with_unexpected_fields_is_a_400_and_does_not_renew():
     space, _m, _mm, _p, loan, _policy, client = setup_loan("lrc-body")
     response = client.post(_member_url(space, loan), {"days": 365}, format="json")
-    assert response.status_code == 400
+    assert response.status_code == 400 and "days" in str(response.json()), response.content
     loan.refresh_from_db()
     assert loan.renewal_count == 0
+    missing = client.post(f"/api/v1/member/makerspaces/{space.pk}/loans/987654/renew", {"days": 365}, format="json")
+    assert missing.status_code == 404, missing.content
 
 
 def test_an_unknown_loan_id_is_404():

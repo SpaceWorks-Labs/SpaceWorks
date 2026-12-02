@@ -107,7 +107,7 @@ def test_restricted_and_suspended_staff_are_refused_and_nothing_changes(access, 
     space = live_space(f"matrix-{access}", MODULE_KEYS)
     actor = staff_account(space, f"matrix-{access}", "inventory_manager", access_status=access)
     response = outcome(role_client(actor, space, False), operation, space)
-    assert response.status_code == (405 if operation == "delete" else 403), (access, operation, response.status_code)  # decision 1145
+    assert response.status_code == 403, (access, operation, response.status_code)  # decision 1145: the account gate answers before the method
 
 
 @pytest.mark.parametrize("operation", sorted(OPERATIONS))

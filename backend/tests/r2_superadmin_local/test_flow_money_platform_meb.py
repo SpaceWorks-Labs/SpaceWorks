@@ -27,7 +27,7 @@ def _code(response):
     return response.status_code, body.get("code") if isinstance(body, dict) else None
 
 
-def test_a_suspended_spaces_limits_are_still_set_by_the_superadmin_and_refused_to_everyone_else(plans_on):
+def test_a_suspended_spaces_limits_are_refused_to_everyone_until_unsuspended_then_set_by_the_superadmin(plans_on):
     lab = space("meb-limits")
     root = superadmin("meb-limits-root")
     url = reverse("admin-space-limits", args=[lab.pk])
@@ -36,12 +36,21 @@ def test_a_suspended_spaces_limits_are_still_set_by_the_superadmin_and_refused_t
     audits = AuditLog.objects.filter(action="space_control.limits_changed").count()
     seen = {who: _code(api(person).put(url, body, format="json"))
             for who, person in (("manager", manager(lab)), ("member", member(lab)), ("signed out", None))}
-    assert seen == {"manager": (403, "permission_denied"), "member": (403, "permission_denied"),
-                    "signed out": (401, "not_authenticated")}, seen
+    # The suspended-space gate answers before the role check: the space's own people get a typed 423, and a signed-out
+    # caller cannot even learn the space exists (404), which is stricter than the active-space 403/401.
+    assert seen == {"manager": (423, "space_suspended"), "member": (423, "space_suspended"),
+                    "signed out": (404, "not_found")}, seen
     lab.refresh_from_db()
     assert lab.resource_limit_overrides == {} and AuditLog.objects.filter(action="space_control.limits_changed").count() == audits
 
-    done = api(root).put(url, body, format="json")  # home control: the same call, as the superadmin, on the suspended space
+    # Decision #185 ("a suspended space refuses every surface; unblocking restores everything"): even the superadmin's
+    # limits write is the typed 423 until the space is unsuspended; then the same call is the home control.
+    blocked = api(root).put(url, body, format="json")
+    assert _code(blocked) == (423, "space_suspended")
+    lab.refresh_from_db()
+    assert lab.resource_limit_overrides == {} and AuditLog.objects.filter(action="space_control.limits_changed").count() == audits
+    assert control(root, lab, "unsuspend", {}).status_code == 200
+    done = api(root).put(url, body, format="json")
     assert done.status_code == 200
     lab.refresh_from_db()
     assert lab.resource_limit_overrides == {"members": 7}

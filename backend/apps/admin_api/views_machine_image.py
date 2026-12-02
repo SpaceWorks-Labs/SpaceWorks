@@ -43,7 +43,7 @@ class MachineImageView(APIView):
         responses={
             201: PublicImageUploadResponseSerializer,
             400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
-            409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
+            409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached, or machine_retired (1136, 1190)."),
             403: OpenApiResponse(description="Machine management access is required."),
             404: OpenApiResponse(description="Machine not found."),
             503: OpenApiResponse(description="Public image storage is unavailable."),
@@ -140,6 +140,7 @@ class MachineImageView(APIView):
             200: MachineSerializer,
             403: OpenApiResponse(description="Machine management access is required."),
             404: OpenApiResponse(description="Machine not found."),
+            409: OpenApiResponse(description="machine_retired: the machine is retired (1136, 1190)."),
         },
     )
     def delete(self, request, pk, *args, **kwargs):

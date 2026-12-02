@@ -111,6 +111,10 @@ def test_feature_defaults_are_dormant_except_legacy_compatible_self_checkout():
         # Sender identity and the space legal pages are on by default (inert until configured).
         "email.sender_identity",
         "legal.space_pages",
+        # 1.0.0 join package: a member may copy their account photo onto their card (decisions 11-14, capability_definitions_card_photo.py),
+        # and the skills directory / projects gallery (decisions 978-982, capability_definitions_showcase.py) both ship ON by design.
+        "cards.profile_photo",
+        "membership.showcase",
     ]
     assert not any(
         key.startswith("payments.") and key != "payments.enabled"

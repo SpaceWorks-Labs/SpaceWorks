@@ -1160,7 +1160,6 @@ export const openApiPaths = [
   "/api/v1/admin/makerspace/{makerspace_id}/warranties",
   "/api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates",
   "/api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates/catalog",
-  "/api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates/{id}",
   "/api/v1/admin/makerspaces",
   "/api/v1/admin/makerspaces/{id}",
   "/api/v1/admin/makerspaces/{id}/public-page/",
@@ -9017,7 +9016,7 @@ export type ContractEndpointPage = {
   "next": string | null;
   "previous": string | null;
   "results": Array<ContractEndpoint>;
-  "oauth_return": OAuthReturn;
+  "oauth_return"?: OAuthReturn;
 };
 
 export type ContractPreferences = {
@@ -14453,6 +14452,25 @@ export type HostingPlanAssignment = {
 export type HostingPlanAssignRequest = {
   "plan_id": number;
   "trial_days"?: number | null;
+};
+
+export type HostingPlanPatchResult = {
+  "id": number;
+  "key": string;
+  "name": string;
+  "description"?: string;
+  "is_active"?: boolean;
+  "trial_days"?: number;
+  "price_minor"?: number;
+  "currency"?: string;
+  "billing_period"?: BillingPeriodEnum;
+  "limits"?: unknown;
+  "allowed_modules"?: unknown;
+  "space_count": number;
+  "created_at": string;
+  "updated_at": string;
+  "over_limit": Array<OverLimitSpace>;
+  "dry_run": boolean;
 };
 
 export type HostingPlanUsage = {
@@ -21980,6 +21998,20 @@ export type OverdueSchedule = {
   "next_due": string;
 };
 
+export type OverLimitResource = {
+  "key": string;
+  "label": string;
+  "used": number;
+  "limit": number;
+};
+
+export type OverLimitSpace = {
+  "makerspace_id": number;
+  "name": string;
+  "resources": Array<OverLimitResource>;
+  "disallowed_modules": Array<string>;
+};
+
 export type OverrideAllocation = {
   "claim_uuid": string;
   "line_uuid": string;
@@ -26002,13 +26034,13 @@ export type PatchedTimingPolicy = {
   "event_payout.details_reminder"?: {
   "offsets"?: Array<number>;
 };
-  "reimbursement.claim_submitted"?: {
-  "digest"?: boolean;
-};
   "reimbursement.queue"?: {
   "digest"?: boolean;
 };
   "event_payout.payee_review_required"?: {
+  "digest"?: boolean;
+};
+  "reimbursement.claim_submitted"?: {
   "digest"?: boolean;
 };
   "reimbursement.claim_appealed"?: {
@@ -26106,20 +26138,6 @@ export type PatchedWalletCredentialsInput = {
   "clear_apple"?: boolean;
   "clear_google"?: boolean;
   "use_platform_credentials"?: boolean;
-};
-
-export type PatchedWhatsAppBinding = {
-  "id"?: number;
-  "feature"?: string;
-  "event"?: string;
-  "audience"?: Surface356Enum;
-  "business_account_id"?: string;
-  "template_name"?: string;
-  "language"?: string;
-  "parameters"?: unknown;
-  "is_active"?: boolean;
-  "needs_review"?: boolean;
-  "components"?: unknown;
 };
 
 export type PatchedWhatsAppCredentialsUpdate = {
@@ -30787,6 +30805,7 @@ export type QuizAttemptStaff = {
 
 export type QuizAttemptSubmit = {
   "answers": unknown;
+  "revision"?: number;
 };
 
 export type QuizGradeInput = {
@@ -35292,8 +35311,23 @@ export type SpacePhotoOrder = {
   "order": Array<number>;
 };
 
+export type SpacePurgeRefused = {
+  "detail": string;
+  "code": string;
+  "amounts"?: SpacePurgeUnsettledAmounts;
+};
+
 export type SpacePurgeRequest = {
   "confirm_slug": string;
+};
+
+export type SpacePurgeUnsettledAmounts = {
+  "pending_payments": {
+  [key: string]: string;
+};
+  "open_event_payouts_minor": {
+  [key: string]: number;
+};
 };
 
 export type SpaceReadOnlyState = {
@@ -38135,13 +38169,13 @@ export type TimingPolicy = {
   "event_payout.details_reminder"?: {
   "offsets"?: Array<number>;
 };
-  "reimbursement.claim_submitted"?: {
-  "digest"?: boolean;
-};
   "reimbursement.queue"?: {
   "digest"?: boolean;
 };
   "event_payout.payee_review_required"?: {
+  "digest"?: boolean;
+};
+  "reimbursement.claim_submitted"?: {
   "digest"?: boolean;
 };
   "reimbursement.claim_appealed"?: {

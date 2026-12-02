@@ -146,3 +146,6 @@ frontend/docs-snapshot/
 .stryker-tmp/
 reports/mutation/
 mutants/
+
+# downloaded wheels kept local (e.g. the pyflakes wheel under tests/census)
+*.whl

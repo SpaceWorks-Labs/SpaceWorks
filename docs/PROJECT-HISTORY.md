@@ -6,6 +6,14 @@
 
 ## Condensed changelog (newest first — full detail in `git log`)
 
+- **2026-12-02 -- 1.0.0 coverage programme (decisions 1139-1240).** The edit-flow guard (`tests/flows/test_edit_flow_coverage.py`, backend and frontend) now
+  reports every route's states, roles and tenancy cells covered or reasoned N/A, and the citation-relevance gate (`test_citation_relevance.py`, ratchet at 0 per module)
+  rejects a cited test that never touches its route. The sweeps found and fixed real product breaks: body-text existence oracles (`accounts/bare_lookup.get_or_bare_404`,
+  plus a central DRF handler rewrite of Django's default miss text), the source-cutover HTTP self-deadlock (`SELF_LOCKING_HTTP_ROUTES`), events GETs that 500ed without a
+  read admission, retired-machine writes that answered 2xx (now 409 `machine_retired`), and the event notice delivery fix: attendance rounds, invite updates, broadcasts and
+  order reminders had no admission in their Celery workers and never sent, now run under `notice_admission.run_admitted` (1237). Sweep discovery flags can no longer run
+  under `FLOW_GUARD_RELEASE`. The rules are in INVARIANTS (**Coverage-programme contracts**, **Self-locking HTTP routes**); OpenAPI gained the new 409s.
+
 - **2026-11-20 -- Feature lanes (decisions 949, 959-962, 966) catalogued.** Card Studio canvas editor (canvas tools, elements, text, pictures, colour tools,
   brand kit and logo maker, front and back, duplex print), member groupings, smart groups and grouping-scoped staff with a per-space activity page, plan payment
   modes and renewal conditions with answer-change audit, one-message reminders with new kinds and per-space wording, public page builder sections and safe video

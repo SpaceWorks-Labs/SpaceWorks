@@ -122,7 +122,6 @@ class ToBuyListCreateView(generics.ListCreateAPIView):
         )
 
 
-@extend_schema(tags=["Procurement"])
 def _refuse_if_settled(item, code, blocker, force=False):
     """Typed 409 (decision 1139, B2/B3): a purchase already moved to inventory (or, for delete, received) is settled."""
     if not force and item.moved_to_inventory_at is None:
@@ -135,6 +134,7 @@ def _refuse_if_settled(item, code, blocker, force=False):
     )
 
 
+@extend_schema(tags=["Procurement"])
 class ToBuyDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = ToBuyItemSerializer
     permission_classes = [IsActiveStaff]

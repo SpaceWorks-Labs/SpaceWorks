@@ -8587,6 +8587,17 @@ Rules that must hold:
 Deployment prerequisite: nginx's `/api/` limit must be at least 10m (`c422fb1a`); ship that
 change with chunked upload. It accommodates an 8 MiB chunk, not the legacy whole-archive POST.
 
+### Self-locking HTTP routes (decision 1178)
+
+- **A cutover route that takes its own exclusive source-gate lock must be listed in `gate_policy_http.SELF_LOCKING_HTTP_ROUTES`.**
+  `tenant-migration-source-quiesce`, `-archive` and `-recover` are `HTTP_EXEMPTIONS`, so the middleware used to hold
+  `shared_boundary(makerspace_id)` for the whole request while the view's own exclusive `source_gate.claim` /
+  `mark_migrated_out` waited on it forever: every source cutover over HTTP would have hung, and the service tests
+  (which bypass the middleware) never saw it. Listed routes skip only the request-scoped shared boundary; they keep
+  `mark_dispatched`, `http_context`, the superadmin bypass scope and the outer notification-cutover boundary. A new
+  exempt route whose view locks the gate itself goes in that set, and gets an HTTP test with committed rows and a
+  faulthandler guard, not a service-level test (`tests/tenant_migration/test_cutover_http_gate_locks.py`).
+
 ## Organization accounts and organization-derived authority
 
 ### Organization review, directory and derived membership (O-B5, decision 293)
@@ -10089,6 +10100,42 @@ superadmin (two-gate control plane) reaches it; CSRF is enforced; the ModelAdmin
 input with no write; a valid save writes exactly the model row plus its audit entry where the superadmin action routes
 through a service (never direct status mutation); read-only/immutable models (audit, evidence rows, ledgers) refuse
 change and delete. The D09/D11 guards credit a mount only when its generated contract ran green.
+
+### Coverage-programme contracts (1.0.0, decisions 1139-1240)
+
+- **Events encrypted reads and writes need a live admission tied to a caller (1206, 1232).** A web request wraps the
+  encrypted-row work in `runtime_admission.standing_read(user, event, permission)`, `event_authority.require` or
+  `admit_finance_read`; each is a live check that grants nothing without standing. A view that serializes
+  tenant-encrypted rows (`AdminRequestSerializer`, payouts) with none of them fails with
+  `EventsAdmissionRequired`, which surfaced as a 500 on the equipment-desk GET and the people's-choice payouts GET.
+- **A caller-less worker admits through `notice_admission.run_admitted` (583, 1237).** The attendance round, invite
+  update, legacy broadcast and order-reminder tasks have no actor, so each runs its notice writes under that one
+  registered seam, which gives a single system admission for exactly that event; a gone event or switched-off module
+  sends nothing and claims nothing. **Never swallow `EventsAdmissionRequired`**: swallowing it made rounds and
+  reminders silently never send (a reminder was lost permanently after `reminded_at` was stamped). A new worker is
+  not a new `COMMAND_CAPABILITIES` entry.
+- **The refusal contract (733, 1204).** Staff standing without the action gets 403 `permission_denied`. No standing
+  (a plain member, a member of another space, a foreign manager, a missing id) gets the SAME 404, byte for byte:
+  status, code and body. `accounts/surface_policy` keeps the uniform 403 on event-ID staff routes (506, 625), and
+  makerspace-id routes keep the concealing 404; each route's exact answer is pinned in `sweep_events_expected.json`.
+- **The module gate answers first only to callers with standing (673, 1239).** Home staff get the typed
+  `module_disabled`; a foreign, missing or plain-member id gets the bare 404, because the typed answer would reveal
+  that the id exists. `except NotFound` around a space lookup must not swallow `SurfaceOff` (a `NotFound` subclass).
+- **Every Django lookup miss answers the bare 404 body (1236).** `get_object_or_404` words a miss "No X matches
+  the given query", which differs from a bare `NotFound` ("Not found.") and so tells a caller which ids exist
+  elsewhere. Any route that mixes the two uses `accounts.bare_lookup.get_or_bare_404`; the API exception handler
+  also maps a stray `Http404` to the bare body. Pk-only, query-string and body ids, and in-space reach checks (machine scope,
+  stream scope, event permission) are where the mismatch hid. Home-control tests plus a stubbed twin live in `tests/oracle_body/`.
+- **Sweep discovery mode must never run under `FLOW_GUARD_RELEASE` (1235).** `.sweep_discover` and
+  `.sweep_sub_discover` flag files make the events sweeps record-only; both sweeps raise at collection when one is
+  on under `FLOW_GUARD_RELEASE=1`. `testlock.sh` removes any slot flag file the worktree does not have, because its
+  `.py` prune never sees dotfiles and a stale flag once turned every later sweep run into one that asserted nothing.
+- **The citation-relevance gate and its ratchet (1217).** `tests/flows/test_citation_relevance.py` statically checks
+  that each test cited for an edit-flow cell references the route (URL name, path, view, called service, command or
+  admin action, or a pins file) and its verb; the allowlist stays empty. `citation_ratchet.json` holds per-module
+  ceilings of remaining suspects and **must stay at 0 for every module**, enforced under `FLOW_GUARD_RELEASE=1` by
+  `test_edit_flow_coverage`. `citation_fixes.json` is an overlay applied by `guard_core.load_registry()`; matrix
+  files are not edited, and `raw=True` returns the unfixed registry.
 
 ### README, landing page and docs hosting (577, 578, 601, 603, 604)
 

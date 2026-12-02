@@ -6321,6 +6321,9 @@
                     },
                     "404": {
                         "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
+                    },
+                    "409": {
+                        "description": "Conflicts with the current state."
                     }
                 }
             }
@@ -7619,7 +7622,7 @@
                                 }
                             }
                         },
-                        "description": "Workflow conflict."
+                        "description": "Typed refusal; `code` is one of `booking_status_conflict`, `booking_ended`, `booking_not_ended`, `space_inactive`, `arrival_recorded`, `arrival_window_closed`, `arrival_not_reversible`, `reschedule_cutoff_passed`, `reschedule_before_cutoff`, `cancel_cutoff_passed`, `booking_terminal`, `booking_space_mismatch`, or the generic `invalid_transition`."
                     }
                 },
                 "x-request-body": "none"
@@ -7731,7 +7734,7 @@
                                 }
                             }
                         },
-                        "description": "Workflow conflict."
+                        "description": "Typed refusal; `code` is one of `booking_status_conflict`, `booking_ended`, `booking_not_ended`, `space_inactive`, `arrival_recorded`, `arrival_window_closed`, `arrival_not_reversible`, `reschedule_cutoff_passed`, `reschedule_before_cutoff`, `cancel_cutoff_passed`, `booking_terminal`, `booking_space_mismatch`, or the generic `invalid_transition`."
                     }
                 }
             }
@@ -7823,7 +7826,7 @@
                                 }
                             }
                         },
-                        "description": "Workflow conflict."
+                        "description": "Typed refusal; `code` is one of `booking_status_conflict`, `booking_ended`, `booking_not_ended`, `space_inactive`, `arrival_recorded`, `arrival_window_closed`, `arrival_not_reversible`, `reschedule_cutoff_passed`, `reschedule_before_cutoff`, `cancel_cutoff_passed`, `booking_terminal`, `booking_space_mismatch`, or the generic `invalid_transition`."
                     }
                 },
                 "x-request-body": "none"
@@ -8038,7 +8041,7 @@
                                 }
                             }
                         },
-                        "description": "Workflow conflict."
+                        "description": "Typed refusal; `code` is one of `booking_status_conflict`, `booking_ended`, `booking_not_ended`, `space_inactive`, `arrival_recorded`, `arrival_window_closed`, `arrival_not_reversible`, `reschedule_cutoff_passed`, `reschedule_before_cutoff`, `cancel_cutoff_passed`, `booking_terminal`, `booking_space_mismatch`, or the generic `invalid_transition`."
                     }
                 },
                 "x-request-body": "none"
@@ -8235,7 +8238,7 @@
                                 }
                             }
                         },
-                        "description": "Workflow conflict."
+                        "description": "Typed refusal; `code` is one of `booking_status_conflict`, `booking_ended`, `booking_not_ended`, `space_inactive`, `arrival_recorded`, `arrival_window_closed`, `arrival_not_reversible`, `reschedule_cutoff_passed`, `reschedule_before_cutoff`, `cancel_cutoff_passed`, `booking_terminal`, `booking_space_mismatch`, or the generic `invalid_transition`."
                     }
                 }
             }
@@ -95119,54 +95122,19 @@
                         "description": ""
                     },
                     "400": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
-                                }
-                            }
-                        },
                         "description": "Validation failed."
                     },
                     "401": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
-                                }
-                            }
-                        },
                         "description": "Not signed in."
                     },
                     "403": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
-                                }
-                            }
-                        },
                         "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
                     },
                     "404": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
-                                }
-                            }
-                        },
                         "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
                     },
-                    "429": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
-                                }
-                            }
-                        },
-                        "description": "Rate limit exceeded; retry after the interval in Retry-After."
+                    "409": {
+                        "description": "Conflicts with the current state."
                     }
                 }
             }
@@ -98638,7 +98606,7 @@
                                 }
                             }
                         },
-                        "description": "storage_public_images_bytes_quota_reached."
+                        "description": "storage_public_images_bytes_quota_reached, or service_invalid_transition (the job is finished; presign and finalize refuse, 1234)."
                     },
                     "503": {
                         "description": "Private storage is unavailable."
@@ -98712,7 +98680,7 @@
                                 }
                             }
                         },
-                        "description": "storage_public_images_bytes_quota_reached."
+                        "description": "storage_public_images_bytes_quota_reached, or service_invalid_transition (the job is finished; presign and finalize refuse, 1234)."
                     },
                     "503": {
                         "description": "Private storage is unavailable."
@@ -99617,7 +99585,7 @@
                                 }
                             }
                         },
-                        "description": "storage_public_images_bytes_quota_reached."
+                        "description": "storage_public_images_bytes_quota_reached, or service_invalid_transition (the job is finished; presign and finalize refuse, 1234)."
                     },
                     "503": {
                         "description": "Private storage is unavailable."
@@ -99711,7 +99679,7 @@
                                 }
                             }
                         },
-                        "description": "storage_public_images_bytes_quota_reached."
+                        "description": "storage_public_images_bytes_quota_reached, or service_invalid_transition (the job is finished; presign and finalize refuse, 1234)."
                     },
                     "503": {
                         "description": "Private storage is unavailable."
@@ -101228,7 +101196,10 @@
                         "description": ""
                     },
                     "400": {
-                        "description": "Invalid machine details."
+                        "description": "Invalid machine details; machine_type_id is refused with code machine_type_immutable because the type cannot change after creation (decision 1131)."
+                    },
+                    "409": {
+                        "description": "machine_retired: a retired machine takes no edits until it is reactivated (decision 1131)."
                     }
                 }
             }
@@ -101452,6 +101423,9 @@
                     },
                     "404": {
                         "description": "Machine not found."
+                    },
+                    "409": {
+                        "description": "machine_retired: the machine is retired (1136, 1190)."
                     }
                 }
             }
@@ -101661,7 +101635,7 @@
                                 }
                             }
                         },
-                        "description": "storage_public_images_bytes_quota_reached."
+                        "description": "storage_public_images_bytes_quota_reached, or machine_retired (the machine is retired; 1234)."
                     },
                     "503": {
                         "content": {
@@ -101756,7 +101730,7 @@
                                 }
                             }
                         },
-                        "description": "storage_public_images_bytes_quota_reached."
+                        "description": "storage_public_images_bytes_quota_reached, or machine_retired (the machine is retired)."
                     },
                     "503": {
                         "content": {
@@ -101940,6 +101914,16 @@
                         "description": ""
                     },
                     "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HardwareRequestError"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "409": {
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -102143,7 +102127,7 @@
                                 }
                             }
                         },
-                        "description": "storage_public_images_bytes_quota_reached."
+                        "description": "storage_public_images_bytes_quota_reached, or machine_retired (1136, 1190)."
                     },
                     "403": {
                         "description": "Machine management access is required."
@@ -102288,6 +102272,9 @@
                     },
                     "404": {
                         "description": "Machine not found."
+                    },
+                    "409": {
+                        "description": "machine_retired: the machine is retired (1136, 1190)."
                     }
                 }
             }
@@ -102443,6 +102430,9 @@
                     },
                     "404": {
                         "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
+                    },
+                    "409": {
+                        "description": "machine_retired: the machine is retired (1190)."
                     }
                 }
             }
@@ -102885,6 +102875,9 @@
                     },
                     "404": {
                         "description": "Machine not found."
+                    },
+                    "409": {
+                        "description": "machine_retired: the machine is retired (1136, 1190)."
                     }
                 }
             }
@@ -102918,6 +102911,9 @@
                     }
                 ],
                 "responses": {
+                    "409": {
+                        "description": "machine_has_live_work: upcoming bookings or accepted jobs depend on this machine; booking_ids and service_request_ids name them (decision 1124)."
+                    },
                     "403": {
                         "description": "Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."
                     },
@@ -103637,6 +103633,16 @@
                 "responses": {
                     "403": {
                         "description": "Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HardwareRequestError"
+                                }
+                            }
+                        },
+                        "description": "machine_retired: the machine is retired (1234)."
                     },
                     "204": {
                         "description": "No response body"
@@ -147685,156 +147691,6 @@
                 }
             }
         },
-        "/api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates/{id}": {
-            "patch": {
-                "operationId": "api_v1_admin_makerspace_whatsapp_templates_partial_update",
-                "parameters": [
-                    {
-                        "in": "path",
-                        "name": "id",
-                        "schema": {
-                            "type": "integer"
-                        },
-                        "required": true
-                    },
-                    {
-                        "in": "path",
-                        "name": "makerspace_id",
-                        "schema": {
-                            "type": "integer"
-                        },
-                        "required": true
-                    }
-                ],
-                "tags": [
-                    "Messaging"
-                ],
-                "requestBody": {
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/PatchedWhatsAppBinding"
-                            }
-                        },
-                        "application/x-www-form-urlencoded": {
-                            "schema": {
-                                "$ref": "#/components/schemas/PatchedWhatsAppBinding"
-                            }
-                        },
-                        "multipart/form-data": {
-                            "schema": {
-                                "$ref": "#/components/schemas/PatchedWhatsAppBinding"
-                            }
-                        }
-                    }
-                },
-                "security": [
-                    {
-                        "personalAccessToken": []
-                    },
-                    {
-                        "oauth2": []
-                    },
-                    {
-                        "jwtAuth": []
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/WhatsAppBinding"
-                                }
-                            }
-                        },
-                        "description": ""
-                    },
-                    "400": {
-                        "description": "Validation failed."
-                    },
-                    "401": {
-                        "description": "Not signed in."
-                    },
-                    "403": {
-                        "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
-                    },
-                    "404": {
-                        "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
-                    },
-                    "409": {
-                        "description": "Conflicts with the current state."
-                    },
-                    "410": {
-                        "description": "Gone: the resource was retired or migrated and is no longer served here."
-                    },
-                    "423": {
-                        "description": "Makerspace writes are frozen for tenant migration."
-                    },
-                    "503": {
-                        "description": "A required dependency is unavailable."
-                    }
-                }
-            },
-            "delete": {
-                "operationId": "api_v1_admin_makerspace_whatsapp_templates_destroy",
-                "parameters": [
-                    {
-                        "in": "path",
-                        "name": "id",
-                        "schema": {
-                            "type": "integer"
-                        },
-                        "required": true
-                    },
-                    {
-                        "in": "path",
-                        "name": "makerspace_id",
-                        "schema": {
-                            "type": "integer"
-                        },
-                        "required": true
-                    }
-                ],
-                "tags": [
-                    "Messaging"
-                ],
-                "security": [
-                    {
-                        "personalAccessToken": []
-                    },
-                    {
-                        "oauth2": []
-                    },
-                    {
-                        "jwtAuth": []
-                    }
-                ],
-                "responses": {
-                    "204": {
-                        "description": "No response body"
-                    },
-                    "401": {
-                        "description": "Not signed in."
-                    },
-                    "403": {
-                        "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
-                    },
-                    "404": {
-                        "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
-                    },
-                    "410": {
-                        "description": "Gone: the resource was retired or migrated and is no longer served here."
-                    },
-                    "423": {
-                        "description": "Makerspace writes are frozen for tenant migration."
-                    },
-                    "503": {
-                        "description": "A required dependency is unavailable."
-                    }
-                }
-            }
-        },
         "/api/v1/admin/makerspace/{makerspace_id}/whatsapp-templates/catalog": {
             "get": {
                 "operationId": "api_v1_admin_makerspace_whatsapp_templates_catalog_list",
@@ -162694,6 +162550,9 @@
                     },
                     "404": {
                         "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
+                    },
+                    "409": {
+                        "description": "machine_retired: the machine is retired (1229)."
                     }
                 }
             }
@@ -163004,6 +162863,9 @@
                     },
                     "404": {
                         "description": "Not found."
+                    },
+                    "409": {
+                        "description": "service_invalid_transition: actual use on a cancelled, rejected or failed job (1229, 1234)."
                     }
                 }
             }
@@ -163953,55 +163815,8 @@
                         },
                         "description": ""
                     },
-                    "400": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
-                                }
-                            }
-                        },
-                        "description": "Validation failed."
-                    },
-                    "401": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
-                                }
-                            }
-                        },
-                        "description": "Not signed in."
-                    },
-                    "403": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
-                                }
-                            }
-                        },
-                        "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
-                    },
-                    "404": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
-                                }
-                            }
-                        },
-                        "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
-                    },
-                    "429": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
-                                }
-                            }
-                        },
-                        "description": "Rate limit exceeded; retry after the interval in Retry-After."
+                    "409": {
+                        "description": "machine_retired: the pool is bound to a retired machine (1234)."
                     }
                 }
             }
@@ -164365,55 +164180,8 @@
                         },
                         "description": ""
                     },
-                    "400": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
-                                }
-                            }
-                        },
-                        "description": "Validation failed."
-                    },
-                    "401": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
-                                }
-                            }
-                        },
-                        "description": "Not signed in."
-                    },
-                    "403": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
-                                }
-                            }
-                        },
-                        "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
-                    },
-                    "404": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
-                                }
-                            }
-                        },
-                        "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
-                    },
-                    "429": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
-                                }
-                            }
-                        },
-                        "description": "Rate limit exceeded; retry after the interval in Retry-After."
+                    "409": {
+                        "description": "machine_retired: the machine is retired (1234)."
                     }
                 }
             }
@@ -205738,7 +205506,7 @@
         "/api/v1/admin/platform/spaces/{makerspace_id}/purge": {
             "post": {
                 "operationId": "api_v1_admin_platform_spaces_purge_create",
-                "description": "One POST that runs a control service and answers the space's fresh health card.\n\nSubclasses declare ``request_serializer`` and implement ``run``; each documents its\nown ``post`` so the OpenAPI summary is per route.",
+                "description": "409 `purge_refused_unsettled_money` carries `amounts` (`pending_payments` as decimal strings and `open_event_payouts_minor` as integers, each keyed by lowercase currency); other refusals are `space_not_archived` or `lifecycle_refused`.",
                 "summary": "Permanently delete (purge) an archived space",
                 "parameters": [
                     {
@@ -205795,7 +205563,14 @@
                         "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
                     },
                     "409": {
-                        "description": "Conflicts with the current state."
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SpacePurgeRefused"
+                                }
+                            }
+                        },
+                        "description": "Refused (typed `code`)."
                     }
                 }
             }
@@ -240905,9 +240680,6 @@
                     "403": {
                         "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
                     },
-                    "404": {
-                        "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
-                    },
                     "423": {
                         "description": "Makerspace writes are frozen for tenant migration."
                     },
@@ -242114,27 +241886,6 @@
                         },
                         "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
                     },
-                    "404": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "detail": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "detail"
-                                    ]
-                                }
-                            }
-                        },
-                        "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
-                    },
                     "429": {
                         "content": {
                             "application/json": {
@@ -242400,6 +242151,7 @@
         "/api/v1/integrations/makerspace/{makerspace_id}/discord/oauth/callback": {
             "get": {
                 "operationId": "api_v1_integrations_makerspace_discord_oauth_callback_retrieve",
+                "description": "The provider's browser return. Decision 1129(a): it authenticates through the signed, single-use ``state`` (bound to the\ninstalling actor, makerspace and configuration generation), never through an account session, and the surface is\nPROVIDER_ONLY (`accounts/route_exemptions.py`). A tampered, expired, consumed or other-space state is refused identically.",
                 "parameters": [
                     {
                         "in": "query",
@@ -242428,17 +242180,6 @@
                 ],
                 "tags": [
                     "Chat notifications"
-                ],
-                "security": [
-                    {
-                        "personalAccessToken": []
-                    },
-                    {
-                        "oauth2": []
-                    },
-                    {
-                        "jwtAuth": []
-                    }
                 ],
                 "responses": {
                     "200": {
@@ -242495,27 +242236,6 @@
                         },
                         "description": "Validation failed."
                     },
-                    "401": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "detail": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "detail"
-                                    ]
-                                }
-                            }
-                        },
-                        "description": "Not signed in."
-                    },
                     "403": {
                         "content": {
                             "application/json": {
@@ -242536,27 +242256,6 @@
                             }
                         },
                         "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
-                    },
-                    "404": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "detail": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "detail"
-                                    ]
-                                }
-                            }
-                        },
-                        "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
                     },
                     "429": {
                         "content": {
@@ -242621,11 +242320,14 @@
                         },
                         "description": "A required dependency is unavailable."
                     }
-                }
+                },
+                "security": [
+                    {}
+                ]
             },
             "post": {
                 "operationId": "api_v1_integrations_makerspace_discord_oauth_callback_create",
-                "description": "Authenticated Slack installation completion only. Personal OAuth uses the personal challenge verify route.",
+                "description": "Slack installation completion, authenticated by the signed state only. Personal OAuth uses the personal challenge verify route.",
                 "parameters": [
                     {
                         "in": "path",
@@ -242659,17 +242361,6 @@
                     },
                     "required": true
                 },
-                "security": [
-                    {
-                        "personalAccessToken": []
-                    },
-                    {
-                        "oauth2": []
-                    },
-                    {
-                        "jwtAuth": []
-                    }
-                ],
                 "responses": {
                     "200": {
                         "content": {
@@ -242725,27 +242416,6 @@
                         },
                         "description": "Validation failed."
                     },
-                    "401": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "detail": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "detail"
-                                    ]
-                                }
-                            }
-                        },
-                        "description": "Not signed in."
-                    },
                     "403": {
                         "content": {
                             "application/json": {
@@ -242766,27 +242436,6 @@
                             }
                         },
                         "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
-                    },
-                    "404": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "detail": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "detail"
-                                    ]
-                                }
-                            }
-                        },
-                        "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
                     },
                     "429": {
                         "content": {
@@ -242851,7 +242500,10 @@
                         },
                         "description": "A required dependency is unavailable."
                     }
-                }
+                },
+                "security": [
+                    {}
+                ]
             }
         },
         "/api/v1/integrations/makerspace/{makerspace_id}/email-suppressions": {
@@ -243182,27 +242834,6 @@
                         },
                         "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
                     },
-                    "404": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "detail": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "detail"
-                                    ]
-                                }
-                            }
-                        },
-                        "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
-                    },
                     "429": {
                         "content": {
                             "application/json": {
@@ -243468,6 +243099,7 @@
         "/api/v1/integrations/makerspace/{makerspace_id}/mattermost/oauth/callback": {
             "get": {
                 "operationId": "api_v1_integrations_makerspace_mattermost_oauth_callback_retrieve",
+                "description": "The provider's browser return. Decision 1129(a): it authenticates through the signed, single-use ``state`` (bound to the\ninstalling actor, makerspace and configuration generation), never through an account session, and the surface is\nPROVIDER_ONLY (`accounts/route_exemptions.py`). A tampered, expired, consumed or other-space state is refused identically.",
                 "parameters": [
                     {
                         "in": "query",
@@ -243496,17 +243128,6 @@
                 ],
                 "tags": [
                     "Chat notifications"
-                ],
-                "security": [
-                    {
-                        "personalAccessToken": []
-                    },
-                    {
-                        "oauth2": []
-                    },
-                    {
-                        "jwtAuth": []
-                    }
                 ],
                 "responses": {
                     "200": {
@@ -243563,27 +243184,6 @@
                         },
                         "description": "Validation failed."
                     },
-                    "401": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "detail": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "detail"
-                                    ]
-                                }
-                            }
-                        },
-                        "description": "Not signed in."
-                    },
                     "403": {
                         "content": {
                             "application/json": {
@@ -243604,27 +243204,6 @@
                             }
                         },
                         "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
-                    },
-                    "404": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "detail": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "detail"
-                                    ]
-                                }
-                            }
-                        },
-                        "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
                     },
                     "429": {
                         "content": {
@@ -243689,11 +243268,14 @@
                         },
                         "description": "A required dependency is unavailable."
                     }
-                }
+                },
+                "security": [
+                    {}
+                ]
             },
             "post": {
                 "operationId": "api_v1_integrations_makerspace_mattermost_oauth_callback_create",
-                "description": "Authenticated Slack installation completion only. Personal OAuth uses the personal challenge verify route.",
+                "description": "Slack installation completion, authenticated by the signed state only. Personal OAuth uses the personal challenge verify route.",
                 "parameters": [
                     {
                         "in": "path",
@@ -243727,17 +243309,6 @@
                     },
                     "required": true
                 },
-                "security": [
-                    {
-                        "personalAccessToken": []
-                    },
-                    {
-                        "oauth2": []
-                    },
-                    {
-                        "jwtAuth": []
-                    }
-                ],
                 "responses": {
                     "200": {
                         "content": {
@@ -243793,27 +243364,6 @@
                         },
                         "description": "Validation failed."
                     },
-                    "401": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "detail": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "detail"
-                                    ]
-                                }
-                            }
-                        },
-                        "description": "Not signed in."
-                    },
                     "403": {
                         "content": {
                             "application/json": {
@@ -243834,27 +243384,6 @@
                             }
                         },
                         "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
-                    },
-                    "404": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "detail": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "detail"
-                                    ]
-                                }
-                            }
-                        },
-                        "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
                     },
                     "429": {
                         "content": {
@@ -243919,7 +243448,10 @@
                         },
                         "description": "A required dependency is unavailable."
                     }
-                }
+                },
+                "security": [
+                    {}
+                ]
             }
         },
         "/api/v1/integrations/makerspace/{makerspace_id}/personal/challenges/{challenge_id}/verify": {
@@ -245410,27 +244942,6 @@
                         },
                         "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
                     },
-                    "404": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "detail": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "detail"
-                                    ]
-                                }
-                            }
-                        },
-                        "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
-                    },
                     "429": {
                         "content": {
                             "application/json": {
@@ -245677,6 +245188,7 @@
         "/api/v1/integrations/makerspace/{makerspace_id}/slack/oauth/callback": {
             "get": {
                 "operationId": "api_v1_integrations_makerspace_slack_oauth_callback_retrieve",
+                "description": "The provider's browser return. Decision 1129(a): it authenticates through the signed, single-use ``state`` (bound to the\ninstalling actor, makerspace and configuration generation), never through an account session, and the surface is\nPROVIDER_ONLY (`accounts/route_exemptions.py`). A tampered, expired, consumed or other-space state is refused identically.",
                 "parameters": [
                     {
                         "in": "query",
@@ -245705,17 +245217,6 @@
                 ],
                 "tags": [
                     "Chat notifications"
-                ],
-                "security": [
-                    {
-                        "personalAccessToken": []
-                    },
-                    {
-                        "oauth2": []
-                    },
-                    {
-                        "jwtAuth": []
-                    }
                 ],
                 "responses": {
                     "200": {
@@ -245772,27 +245273,6 @@
                         },
                         "description": "Validation failed."
                     },
-                    "401": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "detail": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "detail"
-                                    ]
-                                }
-                            }
-                        },
-                        "description": "Not signed in."
-                    },
                     "403": {
                         "content": {
                             "application/json": {
@@ -245813,27 +245293,6 @@
                             }
                         },
                         "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
-                    },
-                    "404": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "detail": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "detail"
-                                    ]
-                                }
-                            }
-                        },
-                        "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
                     },
                     "429": {
                         "content": {
@@ -245898,11 +245357,14 @@
                         },
                         "description": "A required dependency is unavailable."
                     }
-                }
+                },
+                "security": [
+                    {}
+                ]
             },
             "post": {
                 "operationId": "api_v1_integrations_makerspace_slack_oauth_callback_create",
-                "description": "Authenticated Slack installation completion only. Personal OAuth uses the personal challenge verify route.",
+                "description": "Slack installation completion, authenticated by the signed state only. Personal OAuth uses the personal challenge verify route.",
                 "parameters": [
                     {
                         "in": "path",
@@ -245936,17 +245398,6 @@
                     },
                     "required": true
                 },
-                "security": [
-                    {
-                        "personalAccessToken": []
-                    },
-                    {
-                        "oauth2": []
-                    },
-                    {
-                        "jwtAuth": []
-                    }
-                ],
                 "responses": {
                     "200": {
                         "content": {
@@ -246002,27 +245453,6 @@
                         },
                         "description": "Validation failed."
                     },
-                    "401": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "detail": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "detail"
-                                    ]
-                                }
-                            }
-                        },
-                        "description": "Not signed in."
-                    },
                     "403": {
                         "content": {
                             "application/json": {
@@ -246043,27 +245473,6 @@
                             }
                         },
                         "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
-                    },
-                    "404": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "object",
-                                    "properties": {
-                                        "detail": {
-                                            "type": "string"
-                                        },
-                                        "code": {
-                                            "type": "string"
-                                        }
-                                    },
-                                    "required": [
-                                        "detail"
-                                    ]
-                                }
-                            }
-                        },
-                        "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
                     },
                     "429": {
                         "content": {
@@ -246128,7 +245537,10 @@
                         },
                         "description": "A required dependency is unavailable."
                     }
-                }
+                },
+                "security": [
+                    {}
+                ]
             }
         },
         "/api/v1/integrations/makerspace/{makerspace_id}/timing-policy": {
@@ -295844,6 +295256,9 @@
                     },
                     "404": {
                         "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
+                    },
+                    "409": {
+                        "description": "Conflicts with the current state."
                     }
                 }
             }
@@ -314548,7 +313963,7 @@
                                 }
                             }
                         },
-                        "description": "Cancellation cutoff or state conflict, or `booking_hosts_event`: the room is held for an event and the cancel was not confirmed."
+                        "description": "`cancel_cutoff_passed`, `cancel_owner_only`, `booking_status_conflict`, `booking_not_ended` or `arrival_recorded`, or `booking_hosts_event`: the room is held for an event and the cancel was not confirmed."
                     }
                 }
             }
@@ -315213,7 +314628,7 @@
                                 }
                             }
                         },
-                        "description": "Cutoff, state or slot conflict."
+                        "description": "`reschedule_cutoff_passed`, `reschedule_before_cutoff`, `arrival_recorded`, `booking_terminal`, `member_revoked`, `reschedule_owner_only` or a slot conflict."
                     },
                     "423": {
                         "content": {
@@ -322004,7 +321419,8 @@
                         "PublishableKey": []
                     },
                     {}
-                ]
+                ],
+                "x-request-body": "none"
             }
         },
         "/api/v1/public/m/{makerspace_slug}/shop/products/": {
@@ -325484,17 +324900,7 @@
                                 }
                             }
                         },
-                        "description": "Invalid signature, payload, or configuration. Malformed Stripe envelopes return code invalid_payload."
-                    },
-                    "404": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/WebhookResponse"
-                                }
-                            }
-                        },
-                        "description": "Makerspace was not found."
+                        "description": "Invalid signature, payload, unknown makerspace or missing configuration (one identical refusal, decision 1129(d)). Malformed Stripe envelopes return code invalid_payload."
                     }
                 },
                 "security": [
@@ -325553,17 +324959,7 @@
                                 }
                             }
                         },
-                        "description": "Invalid signature, payload, or configuration. Malformed Stripe envelopes return code invalid_payload."
-                    },
-                    "404": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/WebhookResponse"
-                                }
-                            }
-                        },
-                        "description": "Makerspace was not found."
+                        "description": "Invalid signature, payload, unknown makerspace or missing configuration (one identical refusal, decision 1129(d)). Malformed Stripe envelopes return code invalid_payload."
                     }
                 },
                 "security": [
@@ -325611,17 +325007,7 @@
                                 }
                             }
                         },
-                        "description": "Invalid signature, payload, or configuration. Malformed Stripe envelopes return code invalid_payload."
-                    },
-                    "404": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/WebhookResponse"
-                                }
-                            }
-                        },
-                        "description": "Makerspace was not found."
+                        "description": "Invalid signature, payload, unknown makerspace or missing configuration (one identical refusal, decision 1129(d)). Malformed Stripe envelopes return code invalid_payload."
                     }
                 },
                 "security": [
@@ -353505,7 +352891,6 @@
                 "required": [
                     "count",
                     "next",
-                    "oauth_return",
                     "previous",
                     "results"
                 ]
@@ -379065,6 +378450,86 @@
                     "plan",
                     "trial_ends_at",
                     "trial_expired"
+                ]
+            },
+            "HostingPlanPatchResult": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "key": {
+                        "type": "string",
+                        "maxLength": 40,
+                        "pattern": "^[-a-zA-Z0-9_]+$"
+                    },
+                    "name": {
+                        "type": "string",
+                        "maxLength": 80
+                    },
+                    "description": {
+                        "type": "string",
+                        "maxLength": 500
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "trial_days": {
+                        "type": "integer",
+                        "maximum": 32767,
+                        "minimum": 0
+                    },
+                    "price_minor": {
+                        "type": "integer",
+                        "maximum": 2147483647,
+                        "minimum": 0
+                    },
+                    "currency": {
+                        "type": "string",
+                        "pattern": "^[A-Z]{3}$",
+                        "maxLength": 3
+                    },
+                    "billing_period": {
+                        "$ref": "#/components/schemas/BillingPeriodEnum"
+                    },
+                    "limits": {},
+                    "allowed_modules": {},
+                    "space_count": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "updated_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "readOnly": true
+                    },
+                    "over_limit": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OverLimitSpace"
+                        },
+                        "description": "Spaces on this plan above its new limits (max 50)."
+                    },
+                    "dry_run": {
+                        "type": "boolean",
+                        "description": "True when this was a preview (`?dry_run=true`): nothing was saved."
+                    }
+                },
+                "required": [
+                    "created_at",
+                    "dry_run",
+                    "id",
+                    "key",
+                    "name",
+                    "over_limit",
+                    "space_count",
+                    "updated_at"
                 ]
             },
             "HostingPlanUsage": {
@@ -411339,6 +410804,58 @@
                 "type": "string",
                 "description": "* `two_sd` - two_sd\n* `spread_25` - spread_25"
             },
+            "OverLimitResource": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    },
+                    "used": {
+                        "type": "integer"
+                    },
+                    "limit": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "key",
+                    "label",
+                    "limit",
+                    "used"
+                ]
+            },
+            "OverLimitSpace": {
+                "type": "object",
+                "properties": {
+                    "makerspace_id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "resources": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OverLimitResource"
+                        }
+                    },
+                    "disallowed_modules": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "disallowed_modules",
+                    "makerspace_id",
+                    "name",
+                    "resources"
+                ]
+            },
             "OverdueSchedule": {
                 "type": "object",
                 "properties": {
@@ -430433,15 +429950,6 @@
                                     }
                                 }
                             },
-                            "reimbursement.claim_submitted": {
-                                "type": "object",
-                                "additionalProperties": false,
-                                "properties": {
-                                    "digest": {
-                                        "type": "boolean"
-                                    }
-                                }
-                            },
                             "reimbursement.queue": {
                                 "type": "object",
                                 "additionalProperties": false,
@@ -430452,6 +429960,15 @@
                                 }
                             },
                             "event_payout.payee_review_required": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "digest": {
+                                        "type": "boolean"
+                                    }
+                                }
+                            },
+                            "reimbursement.claim_submitted": {
                                 "type": "object",
                                 "additionalProperties": false,
                                 "properties": {
@@ -430867,49 +430384,6 @@
                     "use_platform_credentials": {
                         "type": "boolean",
                         "description": "Per-space routes only (decision 281): may the platform's certificates sign this space's passes when it has none of its own? Default true; false = no platform fallback."
-                    }
-                }
-            },
-            "PatchedWhatsAppBinding": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "integer",
-                        "readOnly": true
-                    },
-                    "feature": {
-                        "type": "string",
-                        "maxLength": 32
-                    },
-                    "event": {
-                        "type": "string",
-                        "maxLength": 64
-                    },
-                    "audience": {
-                        "$ref": "#/components/schemas/Surface356Enum"
-                    },
-                    "business_account_id": {
-                        "type": "string",
-                        "readOnly": true
-                    },
-                    "template_name": {
-                        "type": "string",
-                        "maxLength": 512
-                    },
-                    "language": {
-                        "type": "string",
-                        "maxLength": 16
-                    },
-                    "parameters": {},
-                    "is_active": {
-                        "type": "boolean"
-                    },
-                    "needs_review": {
-                        "type": "boolean",
-                        "readOnly": true
-                    },
-                    "components": {
-                        "writeOnly": true
                     }
                 }
             },
@@ -450135,6 +449609,12 @@
                 "properties": {
                     "answers": {
                         "description": "The form-v2 answer list for the test."
+                    },
+                    "revision": {
+                        "type": "integer",
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "description": "The test revision the member was shown. When it is no longer current the submit is refused with 409 `quiz_changed` and no attempt is used."
                     }
                 },
                 "required": [
@@ -468602,6 +468082,25 @@
                     "order"
                 ]
             },
+            "SpacePurgeRefused": {
+                "type": "object",
+                "properties": {
+                    "detail": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string",
+                        "description": "purge_refused_unsettled_money, space_not_archived or lifecycle_refused."
+                    },
+                    "amounts": {
+                        "$ref": "#/components/schemas/SpacePurgeUnsettledAmounts"
+                    }
+                },
+                "required": [
+                    "code",
+                    "detail"
+                ]
+            },
             "SpacePurgeRequest": {
                 "type": "object",
                 "properties": {
@@ -468612,6 +468111,27 @@
                 },
                 "required": [
                     "confirm_slug"
+                ]
+            },
+            "SpacePurgeUnsettledAmounts": {
+                "type": "object",
+                "properties": {
+                    "pending_payments": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "open_event_payouts_minor": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "integer"
+                        }
+                    }
+                },
+                "required": [
+                    "open_event_payouts_minor",
+                    "pending_payments"
                 ]
             },
             "SpaceReadOnlyState": {
@@ -480471,15 +479991,6 @@
                                     }
                                 }
                             },
-                            "reimbursement.claim_submitted": {
-                                "type": "object",
-                                "additionalProperties": false,
-                                "properties": {
-                                    "digest": {
-                                        "type": "boolean"
-                                    }
-                                }
-                            },
                             "reimbursement.queue": {
                                 "type": "object",
                                 "additionalProperties": false,
@@ -480490,6 +480001,15 @@
                                 }
                             },
                             "event_payout.payee_review_required": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "properties": {
+                                    "digest": {
+                                        "type": "boolean"
+                                    }
+                                }
+                            },
+                            "reimbursement.claim_submitted": {
                                 "type": "object",
                                 "additionalProperties": false,
                                 "properties": {
@@ -487004,138 +486524,6 @@
                 "required": [
                     "detail",
                     "code"
-                ]
-            },
-            "HostingPlanPatchResult": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "integer",
-                        "readOnly": true
-                    },
-                    "key": {
-                        "type": "string",
-                        "maxLength": 40,
-                        "pattern": "^[-a-zA-Z0-9_]+$"
-                    },
-                    "name": {
-                        "type": "string",
-                        "maxLength": 80
-                    },
-                    "description": {
-                        "type": "string",
-                        "maxLength": 500
-                    },
-                    "is_active": {
-                        "type": "boolean"
-                    },
-                    "trial_days": {
-                        "type": "integer",
-                        "maximum": 32767,
-                        "minimum": 0
-                    },
-                    "price_minor": {
-                        "type": "integer",
-                        "maximum": 2147483647,
-                        "minimum": 0
-                    },
-                    "currency": {
-                        "type": "string",
-                        "pattern": "^[A-Z]{3}$",
-                        "maxLength": 3
-                    },
-                    "billing_period": {
-                        "$ref": "#/components/schemas/BillingPeriodEnum"
-                    },
-                    "limits": {},
-                    "allowed_modules": {},
-                    "space_count": {
-                        "type": "integer",
-                        "readOnly": true
-                    },
-                    "created_at": {
-                        "type": "string",
-                        "format": "date-time",
-                        "readOnly": true
-                    },
-                    "updated_at": {
-                        "type": "string",
-                        "format": "date-time",
-                        "readOnly": true
-                    },
-                    "over_limit": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/OverLimitSpace"
-                        },
-                        "description": "Spaces on this plan above its new limits (max 50)."
-                    },
-                    "dry_run": {
-                        "type": "boolean",
-                        "description": "True when this was a preview (`?dry_run=true`): nothing was saved."
-                    }
-                },
-                "required": [
-                    "created_at",
-                    "dry_run",
-                    "id",
-                    "key",
-                    "name",
-                    "over_limit",
-                    "space_count",
-                    "updated_at"
-                ]
-            },
-            "OverLimitResource": {
-                "type": "object",
-                "properties": {
-                    "key": {
-                        "type": "string"
-                    },
-                    "label": {
-                        "type": "string"
-                    },
-                    "used": {
-                        "type": "integer"
-                    },
-                    "limit": {
-                        "type": "integer"
-                    }
-                },
-                "required": [
-                    "key",
-                    "label",
-                    "limit",
-                    "used"
-                ]
-            },
-            "OverLimitSpace": {
-                "type": "object",
-                "properties": {
-                    "makerspace_id": {
-                        "type": "integer"
-                    },
-                    "name": {
-                        "type": "string"
-                    },
-                    "resources": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/OverLimitResource"
-                        }
-                    },
-                    "disallowed_modules": {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        }
-                    }
-                },
-                "required": [
-                    "disallowed_modules",
-                    "makerspace_id",
-                    "name",
-                    "resources"
                 ]
             }
         },

@@ -9,7 +9,7 @@ running or done -- never before staff took it on.
 from django.db import transaction
 from django.db.models import Q
 from django.utils.translation import gettext
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.exceptions import NotFound, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -67,7 +67,9 @@ class StaffJobConsumablesView(APIView):
     @extend_schema(tags=["Admin machine service"], summary="Record estimates or actual use for a job",
                    description="Actuals are recorded once per consumable and draw linked stock; an identical "
                                "repeat is a no-op, a different one answers 400 consumable_already_recorded.",
-                   request=RecordConsumablesSerializer, responses={200: JobConsumablesSerializer, **ERRORS})
+                   request=RecordConsumablesSerializer,
+                   responses={200: JobConsumablesSerializer, **ERRORS,
+                              409: OpenApiResponse(description="service_invalid_transition: actual use on a cancelled, rejected or failed job (1229, 1234).")})
     def post(self, request, makerspace_id, pk):
         row = self._job(request, makerspace_id, pk)
         payload = RecordConsumablesSerializer(data=request.data)

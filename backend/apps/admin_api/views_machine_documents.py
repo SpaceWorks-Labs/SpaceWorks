@@ -56,7 +56,7 @@ class MachineDocumentPresignView(APIView):
             403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."),
             201: OpenApiResponse(DocumentUploadResponseSerializer, description='Machine document upload details.'),
             400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
-            409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
+            409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached, or machine_retired (the machine is retired)."),
             503: OpenApiResponse(
                 ErrorSerializer, description='storage_unavailable: Machine document storage is unavailable.'
             ),
@@ -109,7 +109,7 @@ class MachineDocumentsView(APIView):
             403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."),
             201: MachineDocumentSerializer,
             400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
-            409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
+            409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached, or machine_retired (the machine is retired; 1234)."),
             503: OpenApiResponse(
                 ErrorSerializer, description='storage_unavailable: Machine document storage is unavailable.'
             ),
@@ -174,6 +174,7 @@ class MachineDocumentDeleteView(APIView):
         request=None,
         responses={
             403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."),
+            409: OpenApiResponse(ErrorSerializer, description="machine_retired: the machine is retired (1234)."),
             204: None,
             503: OpenApiResponse(ErrorSerializer, description='storage_unavailable: Machine document storage is unavailable.'),
         },

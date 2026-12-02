@@ -51,6 +51,7 @@ class MachinePublicityView(APIView):
             400: OpenApiResponse(description='Invalid publicity setting.'),
             403: OpenApiResponse(description='MANAGE_MACHINES is required.'),
             404: OpenApiResponse(description='Machine not found.'),
+            409: OpenApiResponse(description="machine_retired: the machine is retired (1136, 1190)."),
         },
     )
     def patch(self, request, pk, *args, **kwargs):

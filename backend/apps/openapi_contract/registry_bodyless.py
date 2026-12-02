@@ -192,6 +192,7 @@ BODYLESS_POSTS = {
     "apps.presence.views_display": ("DisplayRegisterView",),
     "apps.presence.views_display_admin": ("DisplayRotateLinkView",),
     "apps.shop.views_member": ("MemberShopOrderCancelView",),
+    "apps.shop.views_public": ("PublicShopOrderCheckoutView",),  # restarts the checkout of the order its signed link names (1139-1240)
     # r2-superadmin-controls (#185): the space-control actions whose path names the act.
     "apps.space_controls.views_announcements": ("AnnouncementCancelView",),
     "apps.space_controls.views_controls": ("ReadOnlyLiftView", "ScheduleCancelView", "UnsuspendView",),

@@ -12,6 +12,8 @@ Equipment context keeps optional associations inside their owning domains: `even
 and `bookings/models_loan_context.py` point to the canonical hardware request. Their `loan_context_services.py`
 files own scoped reads and mutations. Core `hardware_requests/loan_context_access.py` authorizes the existing
 request source; `accounts/loan_context_identity.py` resolves historical verified merge aliases.
+`accounts/bare_lookup.py` is the one place a lookup that must not be an existence oracle gets its miss:
+`get_or_bare_404` (a bare `Http404`, the body `deny_local` gives) beside the re-exported `get_object_or_404` (decision 1236).
 `makerspaces/loan_context_generations.py` invalidates stale edit versions across purge and restore.
 `data_export/loan_context_integrity.py` validates imported links. Frontend `features/staff/loanContext/`
 owns the scoped editor and TanStack Query state. Schema-only context command bodies and parameter bounds live in

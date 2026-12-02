@@ -74,7 +74,8 @@ class MachineDowntimeView(APIView):
         return Response(DowntimeSerializer({"summary": downtime.summary(machine), "periods": rows}).data)
 
     @extend_schema(tags=["Admin machines"], summary="Update the open downtime's reason or expected-back time",
-                   request=DowntimeUpdateSerializer, responses={200: DowntimeSerializer, **ERRORS})
+                   request=DowntimeUpdateSerializer,
+                   responses={200: DowntimeSerializer, **ERRORS, 409: ErrorSerializer})
     @transaction.atomic
     def patch(self, request, pk):
         machine = _machine(request, pk, manage=True)

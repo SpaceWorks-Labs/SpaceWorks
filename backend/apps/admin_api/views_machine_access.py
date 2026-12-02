@@ -151,7 +151,8 @@ class MachineAccessView(APIView):
 
     @extend_schema(tags=["Admin machines"], summary="Grant machine access to one or many members",
                    request=MachineAccessCreateSerializer,
-                   responses={201: MachineAccessCreateResultSerializer, **errors(400, 401, 403, 404)})
+                   responses={201: MachineAccessCreateResultSerializer,
+                              **errors(400, 401, 403, 404, 409, e409="machine_retired: the machine is retired (1229).")})
     def post(self, request, makerspace_id):
         space = _space(request.user, makerspace_id)
         data = MachineAccessCreateSerializer(data=request.data)
@@ -202,7 +203,9 @@ class MachineOpenAccessView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=["Admin machines"], summary="Open a machine to all members, or close it",
-                   request=OpenAccessSerializer, responses={200: OpenAccessSerializer, **errors(400, 401, 403, 404)})
+                   request=OpenAccessSerializer,
+                   responses={200: OpenAccessSerializer,
+                              **errors(400, 401, 403, 404, 409, e409="machine_retired: the machine is retired (1190).")})
     def patch(self, request, pk):
         machine = resolve_machine(request.user, pk)
         require_module(machine.makerspace_id, "machines")

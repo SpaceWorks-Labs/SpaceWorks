@@ -85,6 +85,7 @@ class MachineConsumableDetailView(APIView):
             400: OpenApiResponse(description="Consumable is not linked."),
             403: OpenApiResponse(description="Machine management is not permitted."),
             404: OpenApiResponse(description="Machine not found."),
+            409: OpenApiResponse(description="machine_retired: the machine is retired (1136, 1190)."),
         },
     )
     def delete(self, request, pk, cid, *args, **kwargs):

@@ -32,7 +32,7 @@ FILE_ERRORS = {
     401: OpenApiResponse(description="Authentication required."),
     403: OpenApiResponse(description="Machine management permission required."),
     404: OpenApiResponse(description="Service request or file was not found."),
-    409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
+    409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached, or service_invalid_transition (the job is finished; presign and finalize refuse, 1234)."),
     503: OpenApiResponse(description="Private storage is unavailable."),
 }
 

@@ -22,7 +22,7 @@ export function DrillSettingsForm({ saved }: { saved: DrillSettings }) {
   };
   return <form className="grid gap-4" aria-label={t`Restore drill settings`} onSubmit={submit} noValidate>
     <Field label={t`Days between drills of each space`} hint={t`0 turns scheduled drills off. At most 365.`}
-      error={daysValid ? undefined : "Enter a whole number from 0 to 365."}>
+      error={daysValid ? undefined : t`Enter a whole number from 0 to 365.`}>
       <input className="desk-input sm:max-w-40" type="number" inputMode="numeric" min={0} max={365} step={1} value={days}
         onChange={event => setDays(event.target.value)} />
     </Field>

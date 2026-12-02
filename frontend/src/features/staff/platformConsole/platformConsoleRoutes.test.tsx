@@ -14,7 +14,7 @@ const platformUser = () => user({ is_superuser: true, role: "superadmin", kind: 
 
 beforeEach(() => { setRouteSessionContext("platform"); resetShellMocks(); });
 
-describe("the platform console before a space is chosen (0.12.0)", () => {
+describe("the platform console before a space is chosen (1.0.0)", () => {
   it("lists every platform page in two sections", () => {
     renderWorkspace("/admin/platform-data", { isSuperadmin: true, actions: [], activeMakerspace: undefined, selected: null, user: platformUser() });
     expect(screen.getByTestId("tab")).toHaveTextContent("platform-data");

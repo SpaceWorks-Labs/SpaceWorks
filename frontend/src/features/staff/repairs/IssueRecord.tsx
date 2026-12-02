@@ -1,17 +1,19 @@
-import { formatLocale } from "../../../lib/format";
+import { formatCalendarDate, formatDateTime } from "../../../lib/format";
+import { formatMoney } from "../../../lib/money";
 import { t } from "@lingui/core/macro";
 import { KeyValueCard, StatusPill } from "../../../components/ui";
 import { CHANNEL_LABELS, type Channel } from "../technicians/techniciansApi";
 import { useCrossLink } from "../crossLinks/staffHref";
 import type { IssueDetail } from "./repairsApi";
 
-const when = (iso: string | null) => iso ? new Date(iso).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" }) : "";
-const EVENT_LABELS: Record<string, string> = {
+const when = (iso: string | null) => iso ? formatDateTime(iso) : "";
+// A function so each render reads the active locale; a module-level `t` keeps the first one (UX-B P2).
+const eventLabels = (): Record<string, string> => ({
   reported: t`Reported`, triaged: t`Triaged`, rejected: t`Rejected`, assigned: t`Assigned`, unassigned: t`Assignee removed`,
   dispatched: t`Sent to technician`, visit: t`Visit`, started: t`Work started`, remark: t`Remark`, parts_used: t`Part used`,
   parts_needed: t`Part needed`, quote: t`Quote`, quote_approved: t`Quote approved`, quote_declined: t`Quote declined`,
   payout: t`Payout recorded`, fixed: t`Fixed`, closed: t`Closed`, service_state: t`Service state`,
-};
+});
 
 /** The issue's record: the report, photos, who works it, the quote, parts, sends and the full history. */
 export function IssueRecord({ issue }: { issue: IssueDetail }) {
@@ -32,7 +34,7 @@ export function IssueRecord({ issue }: { issue: IssueDetail }) {
     </section> : null}
     <KeyValueCard title={t`Record`} items={[
       { label: t`Working on it`, value: issue.assignees.map(row => row.name).join(", ") || "Nobody yet" },
-      ...(issue.quote_amount ? [{ label: t`Quote`, value: `${issue.quote_amount} ${issue.quote_currency.toUpperCase()}${issue.quote_note ? ` · ${issue.quote_note}` : ""}` }] : []),
+      ...(issue.quote_amount ? [{ label: t`Quote`, value: `${formatMoney(issue.quote_amount, issue.quote_currency)}${issue.quote_note ? ` · ${issue.quote_note}` : ""}` }] : []),
       ...(issue.payout_entry_id ? [{ label: t`Payout`, value: `Ledger entry #${issue.payout_entry_id}` }] : []),
       ...(issue.resolution ? [{ label: issue.state === "rejected" ? t`Reason` : t`Fix`, value: issue.resolution }] : []),
       ...(machineHref ? [{ label: t`Machine`, value: <a className="text-accent-ink underline underline-offset-4" href={machineHref}>{issue.subject_label}</a> }] : []),
@@ -57,10 +59,10 @@ export function IssueRecord({ issue }: { issue: IssueDetail }) {
       <h2 className="title-section">{t`History`}</h2>
       <ol className="grid gap-2">
         {issue.events.map(event => <li key={event.id} className="rounded-xl border border-line bg-panel p-3 text-sm">
-          <p className="font-semibold">{EVENT_LABELS[event.kind] ?? event.kind}
+          <p className="font-semibold">{eventLabels()[event.kind] ?? event.kind}
             <span className="font-normal text-muted"> · {[event.actor_name, event.contact_name].filter(Boolean).join(" for ")} · <time dateTime={event.created_at}>{when(event.created_at)}</time></span></p>
-          {event.occurred_on ? <p className="text-muted">{t`Visit on ${new Date(`${event.occurred_on}T00:00:00`).toLocaleDateString(formatLocale())}`}</p> : null}
-          {event.amount ? <p>{event.amount} {event.currency.toUpperCase()}</p> : null}
+          {event.occurred_on ? <p className="text-muted">{t`Visit on ${formatCalendarDate(event.occurred_on)}`}</p> : null}
+          {event.amount ? <p>{formatMoney(event.amount, event.currency)}</p> : null}
           {event.note ? <p className="whitespace-pre-wrap break-words">{event.note}</p> : null}
         </li>)}
       </ol>

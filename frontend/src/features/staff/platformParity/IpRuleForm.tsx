@@ -38,7 +38,7 @@ export function IpRuleForm() {
         <input className="desk-input" value={form.note} maxLength={200} onChange={event => set("note", event.target.value)} />
       </Field>
       <Field label={t`Expires (optional)`} hint={t`Leave empty to keep the rule until you delete it.`}
-        error={expiresInPast ? "The expiry must be in the future." : undefined}>
+        error={expiresInPast ? t`The expiry must be in the future.` : undefined}>
         <input className="desk-input" type="datetime-local" value={form.expires} onChange={event => set("expires", event.target.value)} />
       </Field>
     </div>

@@ -47,7 +47,7 @@ export function RepairsPanel({ makerspace, actions }: { makerspace: Makerspace; 
     if (value === null) next.delete(key); else next.set(key, value);
     return next;
   });
-  if (issueId) return <IssueDetail id={issueId} makerspaceId={makerspace.id} onBack={() => set("issue", null)} />;
+  if (issueId) return <IssueDetail id={issueId} makerspaceId={makerspace.id} timeZone={makerspace.timezone} onBack={() => set("issue", null)} />;
   return <div className="grid gap-4">
     {views.length > 1 ? <SegmentedControl label={t`Repairs view`} value={view} options={views} onChange={value => set("rp_view", value)} /> : null}
     {view === "queue" || view === "mine" ? <IssueQueue makerspace={makerspace} mine={view === "mine"} canOpen={manager && repairsOn}

@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Field } from "../../../components/ui";
@@ -27,7 +27,9 @@ export function BulkPlanAssign({ cards }: { cards: HealthCard[] }) {
   const assign = useMutation({
     mutationFn: () => staffRequest<{ assigned: number; makerspace_ids: number[] }>("/admin/platform/spaces/plan-bulk", { method: "POST",
       body: JSON.stringify({ makerspace_ids: selected, plan_id: Number(planId), ...(trialDays === undefined ? {} : { trial_days: trialDays }) }) }, "platform"),
-    onSuccess: () => { setPicked([]); void client.invalidateQueries({ queryKey: healthKey }); void client.invalidateQueries({ queryKey: ["platform-space-plan"] }); },
+    onSuccess: () => { setPicked([]); void client.invalidateQueries({ queryKey: healthKey }); void client.invalidateQueries({ queryKey: ["platform-space-plan"] });
+      // Each plan's space count on the Plans list changes too (UX-D).
+      void client.invalidateQueries({ queryKey: ["platform-hosting-plans"] }); },
   });
   if (!hosted.length) return null;
   const error = assign.error;
@@ -54,8 +56,8 @@ export function BulkPlanAssign({ cards }: { cards: HealthCard[] }) {
         </Field>
       </div>
       <button type="button" className="desk-button-primary min-h-11 w-fit" disabled={!selected.length || !planId || !validTrial || assign.isPending}
-        onClick={() => assign.mutate()}>{assign.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Assign to ${selected.length} spaces`}</button>
-      {assign.isSuccess ? <p role="status" className="text-sm text-muted">{t`Plan assigned to ${assign.data.assigned} spaces.`}</p> : null}
+        onClick={() => assign.mutate()}>{assign.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : plural(selected.length, { one: "Assign to # space", other: "Assign to # spaces" })}</button>
+      {assign.isSuccess ? <p role="status" className="text-sm text-muted">{plural(assign.data.assigned, { one: "Plan assigned to # space.", other: "Plan assigned to # spaces." })}</p> : null}
       {failed ? <p role="alert" className="text-sm text-danger">{failed}</p> : null}
     </fieldset> : null}
   </div>;

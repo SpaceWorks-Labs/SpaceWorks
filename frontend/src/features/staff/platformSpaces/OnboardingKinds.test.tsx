@@ -24,7 +24,7 @@ function setup(rows: HostingRequestDetail[]) {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><OnboardingSection /></QueryClientProvider>);
 }
 
-beforeEach(() => staffRequest.mockReset());
+beforeEach(() => { staffRequest.mockReset(); });
 
 describe("hosting request kinds in the platform console (decision 295)", () => {
   it("shows each request's kind and filters by requested_kind", async () => {

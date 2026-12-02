@@ -7,6 +7,7 @@ import { useBillingSettings, useSaveBillingSettings, type BillingSettings } from
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
+import { BillingNoticeTemplatesEditor } from "./BillingNoticeTemplates";
 
 const SECRETS = [
   ["stripe_secret_key", "Stripe secret key", "stripe"], ["stripe_webhook_secret", "Stripe webhook secret", "stripe"],
@@ -59,5 +60,8 @@ export function BillingSettingsSection() {
   const settings = useBillingSettings();
   if (settings.isLoading) return <LogoLoader size={48} className="min-h-24 py-3" />;
   if (settings.isError || !settings.data) return <ErrorText resource={t`billing settings`} onRetry={isRetryable(settings.error) ? () => { void settings.refetch(); } : undefined} />;
-  return <BillingForm key={settings.data.updated_at} data={settings.data} />;
+  return <div className="grid gap-6">
+    <BillingForm key={settings.data.updated_at} data={settings.data} />
+    <BillingNoticeTemplatesEditor key={`notices:${settings.data.updated_at}`} templates={settings.data.notice_templates ?? {}} />
+  </div>;
 }

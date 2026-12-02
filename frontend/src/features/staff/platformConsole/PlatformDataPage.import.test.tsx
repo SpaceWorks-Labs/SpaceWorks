@@ -29,7 +29,7 @@ beforeEach(() => {
   });
 });
 
-describe("Data & recovery › Import a space (0.12.0 row 22)", () => {
+describe("Data & recovery › Import a space (1.0.0 row 22)", () => {
   it("offers the target-side import without a chosen space", async () => {
     mount(<PlatformDataPage />, "/admin/platform-data?section=space-import");
     expect(await screen.findByRole("heading", { name: "Import a space" })).toBeInTheDocument();
@@ -45,13 +45,20 @@ describe("Data & recovery › Import a space (0.12.0 row 22)", () => {
     expect(screen.queryByRole("button", { name: "Create target import" })).toBeNull();
   });
 
+  it("says pairings are loading instead of claiming there are none (UX-D)", async () => {
+    staffRequest.mockImplementation((path: string) => path.endsWith("/pairings") ? new Promise(() => {}) : Promise.resolve([]));
+    mount(<PlatformDataPage />, "/admin/platform-data?section=space-import");
+    expect(await screen.findByText("Loading deployment pairings…")).toBeInTheDocument();
+    expect(screen.queryByText("No migration pairings are pinned on this deployment.")).toBeNull();
+  });
+
   it("is absent when the deployment does not ship tenant migration", () => {
     mount(<PlatformDataPage unavailableApps={["tenant_migration"]} />);
     expect(screen.queryByRole("link", { name: "Import a space" })).toBeNull();
   });
 });
 
-describe("BackupRestorePanel without a space (0.12.0 row 23)", () => {
+describe("BackupRestorePanel without a space (1.0.0 row 23)", () => {
   it("renders no per-space sections when no makerspace id is given", () => {
     mount(<BackupRestorePanel isSuperadmin={false} />);
     expect(screen.getByRole("heading", { name: "Backup & restore" })).toBeInTheDocument();

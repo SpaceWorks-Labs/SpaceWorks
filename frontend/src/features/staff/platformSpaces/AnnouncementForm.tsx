@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useState, type FormEvent } from "react";
-import { Field } from "../../../components/ui";
+import { ConfirmDialog, Field } from "../../../components/ui";
+import { placeFieldErrors } from "../../../lib/api/errors";
 import { toast } from "../../../components/ui/toastStore";
 import { actionErrorText } from "./ActionDialog";
 import { severityLabels, useCreateAnnouncement, type AnnouncementBody, type AnnouncementSeverity } from "./announcementsApi";
@@ -24,17 +25,24 @@ export function AnnouncementForm() {
   const selectedIds = Object.keys(spaces).map(Number);
   const endsBeforeStart = Boolean(form.ends && iso(form.ends) && iso(form.ends)! <= (iso(form.starts) ?? new Date().toISOString()));
   const valid = form.title.trim() && form.body.trim() && (form.audience === "all_spaces" || selectedIds.length > 0) && !endsBeforeStart;
+  // UX-D (decision 1100): an email to staff cannot be recalled, so publishing with it asks first; 400s sit on their fields.
+  const [confirmEmail, setConfirmEmail] = useState(false);
+  const errors = placeFieldErrors(create.error, ["title", "body", "starts_at", "ends_at", "makerspace_ids"], actionErrorText(create.error));
+  const audience = form.audience === "all_spaces" ? t`every space` : t`${selectedIds.length} selected spaces`;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!valid || create.isPending) return;
+    if (form.email) setConfirmEmail(true); else publish();
+  };
+  const publish = () => {
     create.mutate({ title: form.title.trim(), body: form.body.trim(), severity: form.severity, audience: form.audience,
       makerspace_ids: form.audience === "selected_spaces" ? selectedIds : [], starts_at: iso(form.starts) ?? new Date().toISOString(),
       ends_at: form.ends ? iso(form.ends) : null, send_email: form.email, show_to_members: form.members },
-    { onSuccess: () => { toast(t`Announcement created.`); setForm(EMPTY); setSpaces({}); } });
+    { onSuccess: () => { setConfirmEmail(false); toast(t`Announcement created.`); setForm(EMPTY); setSpaces({}); } });
   };
   return <form className="grid gap-4" aria-label={t`New announcement`} onSubmit={submit} noValidate>
-    <Field label={t`Title`}><input className="desk-input" value={form.title} maxLength={120} onChange={event => set("title", event.target.value)} /></Field>
-    <Field label={t`Message`} hint={`${form.body.length}/4000 characters.`}>
+    <Field label={t`Title`} error={errors.on("title")}><input className="desk-input" value={form.title} maxLength={120} onChange={event => set("title", event.target.value)} /></Field>
+    <Field label={t`Message`} hint={t`${form.body.length}/4000 characters.`} error={errors.on("body")}>
       <textarea className="desk-input min-h-28" value={form.body} maxLength={4000} onChange={event => set("body", event.target.value)} />
     </Field>
     <div className="grid gap-4 sm:grid-cols-2">
@@ -49,19 +57,23 @@ export function AnnouncementForm() {
           <option value="selected_spaces">{t`Selected spaces`}</option>
         </select>
       </Field>
-      <Field label={t`Starts`} hint={t`Leave empty to start now.`}><input className="desk-input" type="datetime-local" value={form.starts} onChange={event => set("starts", event.target.value)} /></Field>
-      <Field label={t`Ends (optional)`} error={endsBeforeStart ? "The end must be after the start." : undefined}>
+      <Field label={t`Starts`} hint={t`Leave empty to start now.`} error={errors.on("starts_at")}><input className="desk-input" type="datetime-local" value={form.starts} onChange={event => set("starts", event.target.value)} /></Field>
+      <Field label={t`Ends (optional)`} error={endsBeforeStart ? t`The end must be after the start.` : errors.on("ends_at")}>
         <input className="desk-input" type="datetime-local" value={form.ends} onChange={event => set("ends", event.target.value)} />
       </Field>
     </div>
     {form.audience === "selected_spaces" ? <SpacePicker value={spaces} onChange={setSpaces} /> : null}
+    {errors.on("makerspace_ids") ? <p role="alert" className="text-sm text-danger">{errors.on("makerspace_ids")}</p> : null}
     <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
       <input type="checkbox" checked={form.email} onChange={event => set("email", event.target.checked)} />{t`Also email the staff of these spaces`}</label>
     <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
       <input type="checkbox" checked={form.members} onChange={event => set("members", event.target.checked)} />{t`Show it to members too`}</label>
-    {create.error ? <p role="alert" className="text-sm text-danger">{actionErrorText(create.error)}</p> : null}
+    {errors.general && !confirmEmail ? <p role="alert" className="text-sm text-danger">{errors.general}</p> : null}
     <button type="submit" className="desk-button-primary w-full sm:w-fit" disabled={!valid || create.isPending}>
       {create.isPending ? <><BoxArt size={16} mono />{t`Publishing…`}</> : t`Publish announcement`}
     </button>
+    <ConfirmDialog open={confirmEmail} title={t`Publish and email the staff?`} confirmLabel={t`Publish and send email`}
+      message={t`The announcement is emailed now to the staff of ${audience}. An email cannot be recalled: cancelling the announcement later removes the banner but not the email.`}
+      pending={create.isPending} error={create.error} onConfirm={publish} onCancel={() => setConfirmEmail(false)} />
   </form>;
 }

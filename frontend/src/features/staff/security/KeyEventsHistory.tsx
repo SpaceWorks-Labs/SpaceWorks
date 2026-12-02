@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { ErrorText, Pagination, StatusPill } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
-import { formatLocale } from "../../../lib/format";
+import { formatDateTime } from "../../../lib/format";
 
 export type KeyEvent = {
   id: number; kind: string; status: string; from_version: number | null; to_version: number | null;
@@ -22,7 +22,7 @@ const kindLabel = (kind: string) => ({ rotation: t`Key rotation`, emergency_reke
   search_reindex: t`Search key rotation` } as Record<string, string>)[kind] ?? kind.replace(/_/g, " ");
 const statusLabel = (status: string) => ({ running: t`Running`, pending: t`Pending`, completed: t`Completed`,
   failed: t`Failed` } as Record<string, string>)[status] ?? status.replace(/_/g, " ");
-const when = (value: string | null) => value ? new Date(value).toLocaleString(formatLocale()) : "—";
+const when = (value: string | null) => value ? formatDateTime(value) : "—";
 
 /**
  * Read-only history of this space's key rotations, re-keys and re-indexes. Starting one is a

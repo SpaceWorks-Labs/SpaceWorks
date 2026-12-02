@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { ScreenHelp } from "../../help/HelpLink";
 import { collectAtDesk, guestPayLink } from "./staffTicketingApi";
 
-const METHODS = [["cash", "Cash"], ["upi", "UPI"], ["bank_transfer", "Bank transfer"], ["card_machine", "Card machine"], ["cheque", "Cheque"], ["other", "Other"]] as const;
+const methods = () => [["cash", t`Cash`], ["upi", t`UPI`], ["bank_transfer", t`Bank transfer`], ["card_machine", t`Card machine`], ["cheque", t`Cheque`], ["other", t`Other`]] as const;
 
 /** G33: take a pending ticket payment at the check-in desk -- a receipt, or a pay-now link for the
  * attendee's phone -- and send the pay link for a guest just added. Money goes through the ledger. */
@@ -21,7 +21,7 @@ export function DeskCollectPanel({ registrationId, onCollected }: { registration
       <ScreenHelp screen="events.desk-collect" className="" /></div>
     <div className="flex flex-wrap items-end gap-2">
       <label className="grid gap-1 text-sm">{t`Received as`}<select className="desk-input" value={method} onChange={event => setMethod(event.target.value)}>
-        {METHODS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+        {methods().map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
       <label className="grid gap-1 text-sm">{t`Reference`}<input className="desk-input" maxLength={64} value={reference} onChange={event => setReference(event.target.value)} /></label>
       <button type="button" className="desk-button-primary" disabled={collect.isPending} onClick={() => collect.mutate(false)}>{t`Record payment`}</button>
       <button type="button" className="desk-button" disabled={collect.isPending} onClick={() => collect.mutate(true)}>{t`Pay on phone`}</button>

@@ -16,6 +16,8 @@ import { HandoverBoxScan } from "./HandoverBoxScan";
 import { ReturnConfetti } from "../../../components/delight/ReturnConfetti";
 import { HandoverItems, initialResolutions, validResolutions } from "./HandoverItems";
 import { DamageChargeStep, needsDamageCharges } from "../loanCharges/DamageChargeStep";
+import { issueErrorMessage } from "../issueErrors";
+import { isStaleLendingConflict } from "../lendingRefusals";
 
 const steps = () => [t`Scan container`, t`Check borrower card`, t`Check items`, t`Photo and confirmation`, t`Receipt`];
 export function HandoverWizard({ row, makerspace, mode, canScanCards = false, onClose }: {
@@ -99,8 +101,10 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
       children: mode === "return" && needsDamageCharges(makerspace, finalResolutions) ? <DamageChargeStep makerspaceId={makerspace.id} requestId={row.id} /> : undefined,
       next: { label: t`Done`, onClick: onClose } } : undefined}
     error={mutation.error ? { size: "panel", tone: "danger", lead: boxAssigned && mode === "issue" ? t`Box assigned, but issue failed.` : mode === "issue" ? t`Couldn't confirm the issue.` : t`Couldn't confirm the return.`,
-      body: `${mutation.error.message}${boxAssigned && mode === "issue" ? ` ${t`The request still needs the issue step; retry with the assigned box.`}` : ""}`,
-      action: { label: mode === "issue" ? t`Retry issue` : t`Retry return`, disabled: saving || !ready, onClick: () => mutation.mutate() } } : undefined}
+      body: `${issueErrorMessage(mutation.error)}${boxAssigned && mode === "issue" && !isStaleLendingConflict(mutation.error) ? ` ${t`The request still needs the issue step; retry with the assigned box.`}` : ""}`,
+      // UI-EDIT-A: a request that already moved on can't be retried; close and pick it up from its new queue.
+      action: isStaleLendingConflict(mutation.error) ? { label: t`Close`, onClick: onClose }
+        : { label: mode === "issue" ? t`Retry issue` : t`Retry return`, disabled: saving || !ready, onClick: () => mutation.mutate() } } : undefined}
     work={<><button className="desk-button mb-4" type="button" disabled={saving} onClick={() => setCompact(!compact)}>{compact ? t`Guided view` : t`Compact view`}</button>
     <fieldset className="grid gap-3" disabled={mutation.isPending}><legend className="sr-only">{stepLabels[step]}</legend>
       {(compact || step === 0) ? <HandoverBoxScan code={boxCode} onCode={setBoxCode} makerspaceId={makerspace.id} /> : null}
@@ -117,6 +121,6 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
       })}{remark ? <p>{remark}</p> : null}</div> : null}
     </fieldset>
     {scanner ? <QrScanner feedback={<><p role="status">{t`Individual assets: ${assets.length} / ${requiredAssets}`}</p>{scanError ? <p role="alert">{scanError}</p> : null}</>} onScan={payload => void scanAsset(payload)} onClose={() => setScanner(false)} /> : null}
-      {mutation.error ? <p className="sr-only" role="alert">{mutation.error.message}</p> : null}
+      {mutation.error ? <p className="sr-only" role="alert">{issueErrorMessage(mutation.error)}</p> : null}
     </>} />;
 }

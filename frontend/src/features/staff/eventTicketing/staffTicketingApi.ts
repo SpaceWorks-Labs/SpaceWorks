@@ -5,7 +5,8 @@ import type { RefundPolicySummary, TicketOrder } from "../../events/ticketing/ti
 
 /** Release 2 L6 staff surfaces: orders, add-ons, sales rules, refund override, venue fee, passes, desk. */
 
-export type StaffAddon = { id: number; name: string; description: string; kind: string; amount: string; stock: number;
+// B-2 (decision 1103): the server now sends the currency it prices these in; older payloads omit it.
+export type StaffAddon = { id: number; name: string; description: string; kind: string; amount: string; currency?: string; stock: number;
   per_order_limit: number; is_active: boolean; remaining: number | null; sold: number;
   variants: { id?: number; label: string; stock: number; is_active?: boolean; remaining?: number | null }[] };
 export type SalesSettings = { booking_fee_fixed: string; booking_fee_bps: number; max_tickets_per_order: number;
@@ -19,7 +20,7 @@ export type VenueFee = { id: number; payer: number; payer_name: string; organiza
 export type VenueFeeInput = { payer_id: number; organization_id?: number | null; room_id?: number | null;
   mode: VenueFee["mode"]; basis: VenueFee["basis"]; amount?: string | null };
 export type StaffOrder = TicketOrder & { buyer: number; buyer_name: string };
-export type PassType = { id?: number; name: string; amount: string; capacity: number; occurrence_refund_amount: string;
+export type PassType = { id?: number; name: string; amount: string; currency?: string; capacity: number; occurrence_refund_amount: string;
   sales_end_at: string | null; is_active: boolean; sold?: number };
 
 const send = (method: string, body: unknown = {}): RequestInit => ({ method, body: JSON.stringify(body) });

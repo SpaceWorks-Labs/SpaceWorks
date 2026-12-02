@@ -5,21 +5,34 @@ import { DirectHandoverWizard } from "./DirectHandoverWizard";
 import { StaffListContext } from "../StaffListContext";
 import { expectNoA11yViolations } from "../../../test/axe";
 
-const { request, resolveCard } = vi.hoisted(() => ({ request: vi.fn(), resolveCard: vi.fn() }));
+const { request, resolveCard, staffGet } = vi.hoisted(() => ({ request: vi.fn(), resolveCard: vi.fn(), staffGet: vi.fn((_: unknown, path: string) => ({ data: { results: path.includes("direct-loan-members") ? [{ user_id: 3, membership_id: 8, display_name: "Ada", username: "ada" }, { user_id: 4, membership_id: null, display_name: "Grace", username: "grace", is_guest_pass: true, pass_valid_until: "2026-11-12T18:00:00Z" }] : path.includes("/containers") ? [{ id: 2, label: "Shelf A", code: "BOX-2" }] : [{ id: 2, name: "Drill", available_quantity: 4, tracking_mode: "bulk", is_archived: false }] } })) }));
 vi.mock("../../../lib/api", () => ({ staffRequest: request }));
 vi.mock("../../../components/ui/QrScanner", () => ({ default: () => <p>Camera scanner</p> }));
 vi.mock("../panels/EvidenceUpload", () => ({ EvidenceUpload: ({ onUploaded }: { onUploaded: (id: number) => void }) => <button onClick={() => onUploaded(9)}>Upload photo</button> }));
 vi.mock("../panels/memberCards/api", () => ({ useResolveCard: () => ({ mutateAsync: resolveCard, isPending: false }) }));
 vi.mock("../../inventory/KitChecklist", () => ({ useKitChecklist: () => ({ ready: true, counts: [] }), KitChecklistCapture: () => null }));
-vi.mock("../panels/shared", () => ({ useStaffGet: (_: unknown, path: string) => ({ data: { results: path.includes("direct-loan-members") ? [{ user_id: 3, membership_id: 8, display_name: "Ada", username: "ada" }, { user_id: 4, membership_id: null, display_name: "Grace", username: "grace", is_guest_pass: true, pass_valid_until: "2026-11-12T18:00:00Z" }] : [{ id: 2, name: "Drill", available_quantity: 4, tracking_mode: "bulk", is_archived: false }] } }) }));
-beforeEach(() => { request.mockReset(); request.mockResolvedValue({ id: 12 }); resolveCard.mockReset(); });
+vi.mock("../panels/shared", () => ({ useStaffGet: staffGet }));
+beforeEach(() => { request.mockReset(); request.mockResolvedValue({ id: 12 }); resolveCard.mockReset(); staffGet.mockClear(); });
+// UX-PRO R1: borrower and tools are chosen from search pickers, not native selects of every row.
+async function chooseBorrower(name: string) {
+  const input = screen.getByRole("combobox", { name: "Borrower" });
+  fireEvent.focus(input); fireEvent.change(input, { target: { value: name } });
+  fireEvent.mouseDown(await screen.findByRole("option", { name: new RegExp(`^${name}`) }));
+}
+async function addTool(name: string) {
+  const input = screen.getByRole("combobox", { name: "Add a tool by name" });
+  fireEvent.focus(input);
+  fireEvent.mouseDown(await screen.findByRole("option", { name: new RegExp(`^${name}`) }));
+}
+const chosenBorrower = () => screen.queryByRole("list", { name: "Selected: Borrower" });
 function mount() {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><StaffListContext.Provider value={{ ownerName: "desk", canShare: false, actions: ["scan_member_cards"] }}><DirectHandoverWizard makerspace={{ id: 1, name: "Lab", slug: "lab", public_code: "LAB1", telegram_group_chat_id: "", frontend_domain: null, hidden_from_central_directory: false }} onClose={vi.fn()} /></StaffListContext.Provider></QueryClientProvider>);
 }
 it("requires an eligible borrower, whole tool quantities and issue photo before writing a receipt", async () => {
   const { container } = mount();
   expect(screen.getByText("Next")).toBeDisabled();
-  fireEvent.change(screen.getByLabelText("Borrower"), { target: { value: "3" } }); fireEvent.click(screen.getByText("Next"));
+  await chooseBorrower("Ada"); fireEvent.click(screen.getByText("Next"));
+  await addTool("Drill");
   fireEvent.change(screen.getByLabelText("Drill"), { target: { value: "1.5" } }); expect(screen.getByText("Next")).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Drill"), { target: { value: "2" } }); fireEvent.click(screen.getByText("Next"));
   expect(screen.getByText("Confirm handout")).toBeDisabled(); expect(request).not.toHaveBeenCalled();
@@ -34,20 +47,24 @@ it("refuses revoked or foreign member cards without selecting a borrower", async
   fireEvent.change(screen.getByLabelText("Card payload"), { target: { value: "CARD" } }); fireEvent.click(screen.getByText("Check card"));
   await screen.findByRole("alert"); expect(screen.getByText("Next")).toBeDisabled();
   resolveCard.mockResolvedValue({ outcome: "ok", membership_id: 99 }); fireEvent.click(screen.getByText("Check card"));
-  await waitFor(() => expect(resolveCard).toHaveBeenCalledTimes(2)); expect(screen.getByLabelText("Borrower")).toHaveValue("");
+  await waitFor(() => expect(resolveCard).toHaveBeenCalledTimes(2)); expect(chosenBorrower()).toBeNull();
+  // UX-PRO-FIX-2 R1: the card's member is read from the server by membership, not from a first page.
+  request.mockImplementation((path: string) => Promise.resolve(path.includes("membership_id=8") ? { results: [{ user_id: 3, membership_id: 8, display_name: "Ada", username: "ada" }] } : { results: [] }));
   resolveCard.mockResolvedValue({ outcome: "ok", membership_id: 8 }); fireEvent.click(screen.getByText("Check card"));
-  await waitFor(() => expect(screen.getByLabelText("Borrower")).toHaveValue("3"));
+  await waitFor(() => expect(chosenBorrower()).toHaveTextContent("Ada"));
+  expect(request).toHaveBeenCalledWith("/admin/makerspace/1/direct-loan-members?membership_id=8");
 });
 it("rejects a box QR as a direct-handout tool", async () => {
   request.mockResolvedValue({ qr: { makerspace: 1 }, target: { type: "box" } }); mount();
-  fireEvent.change(screen.getByLabelText("Borrower"), { target: { value: "3" } }); fireEvent.click(screen.getByText("Next"));
+  await chooseBorrower("Ada"); fireEvent.click(screen.getByText("Next"));
   fireEvent.change(screen.getByLabelText("Tool QR payload"), { target: { value: "BOX" } }); fireEvent.click(screen.getByText("Check tool QR"));
   await screen.findByText("Scan a tool or asset QR in this flow."); expect(screen.getByText("Next")).toBeDisabled();
 });
 
 it("rejects a foreign tool and an unavailable tool and refuses quantities above availability", async () => {
   mount();
-  fireEvent.change(screen.getByLabelText("Borrower"), { target: { value: "3" } }); fireEvent.click(screen.getByText("Next"));
+  await chooseBorrower("Ada"); fireEvent.click(screen.getByText("Next"));
+  await addTool("Drill");
   fireEvent.change(screen.getByLabelText("Drill"), { target: { value: "5" } });
   expect(screen.getByText("Next")).toBeDisabled();
   fireEvent.change(screen.getByLabelText("Drill"), { target: { value: "" } });
@@ -81,24 +98,42 @@ it("offers the complete compact handout without losing the guided steps", () => 
 it("reaches the walk-in form, witnessed waiver and container from the guided steps", async () => {
   mount();
   expect(screen.getByRole("button", { name: "Not a member yet? Add a walk-in" })).toBeVisible();
-  fireEvent.change(screen.getByLabelText("Borrower"), { target: { value: "3" } });
+  await chooseBorrower("Ada");
   expect(screen.getByRole("button", { name: "Record witnessed waiver acceptance" })).toBeVisible();
   fireEvent.click(screen.getByText("Next"));
-  fireEvent.change(screen.getByLabelText("Container (optional)"), { target: { value: "2" } });
+  // UX-PRO-FIX-2 R3: the container is found by server search too.
+  fireEvent.focus(screen.getByRole("combobox", { name: "Container (optional)" }));
+  fireEvent.mouseDown(await screen.findByRole("option", { name: /^Shelf A/ }));
   expect(screen.getByText("Next")).toBeEnabled();
   fireEvent.click(screen.getByText("Next")); fireEvent.click(screen.getByText("Upload photo"));
   fireEvent.click(screen.getByText("Confirm handout")); await screen.findByText("Handout #12 recorded");
   expect(JSON.parse(request.mock.calls[0][1].body)).toMatchObject({ borrower_id: 3, container_id: 2, items: [] });
 });
 
-it("marks a guest-pass borrower and offers no membership waiver for them", () => {
+it("marks a guest-pass borrower and offers no membership waiver for them", async () => {
   mount();
+  fireEvent.focus(screen.getByRole("combobox", { name: "Borrower" }));
   expect(screen.getByRole("option", { name: /^Grace · Guest pass until / })).toBeInTheDocument();
-  expect(screen.getByRole("option", { name: "Ada" })).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("Borrower"), { target: { value: "4" } });
+  expect(screen.getByRole("option", { name: /^Ada/ })).toBeInTheDocument();
+  await chooseBorrower("Grace");
   expect(screen.getAllByText(/Guest pass until/).length).toBeGreaterThan(1);
   expect(screen.queryByRole("button", { name: "Record witnessed waiver acceptance" })).toBeNull();
   expect(screen.getByText("Next")).toBeEnabled();
+});
+
+it("finds tools by server search instead of loading every product (UX-PRO R1)", async () => {
+  mount();
+  // UX-PRO-FIX-2 R1: the borrower is searched on the server too.
+  fireEvent.change(screen.getByRole("combobox", { name: "Borrower" }), { target: { value: "Ada" } });
+  await waitFor(() => expect(staffGet).toHaveBeenCalledWith(["direct-loan-members", 1, "search", "q=Ada"], "/admin/makerspace/1/direct-loan-members?q=Ada"));
+  await chooseBorrower("Ada"); fireEvent.click(screen.getByText("Next"));
+  expect(staffGet.mock.calls.some(([, path]) => String(path).includes("page_size=1000"))).toBe(false);
+  fireEvent.change(screen.getByRole("combobox", { name: "Add a tool by name" }), { target: { value: "Dri" } });
+  await waitFor(() => expect(staffGet).toHaveBeenCalledWith(["inventory-search", 1, "Dri"], "/admin/makerspace/1/inventory?archived=false&q=Dri"));
+  fireEvent.mouseDown(await screen.findByRole("option", { name: /^Drill/ }));
+  expect(screen.getByLabelText("Drill")).toHaveValue(1);
+  fireEvent.click(screen.getByRole("button", { name: "Remove Drill" }));
+  expect(screen.queryByLabelText("Drill")).toBeNull();
 });
 
 it("remembers the compact view for the next handout", () => {

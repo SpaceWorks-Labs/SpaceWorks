@@ -9,16 +9,17 @@ import QrScanner from "../../../components/ui/QrScanner";
 import { staffRequest } from "../../../lib/api";
 import { featureEnabled } from "../../../lib/features";
 import { eligibilityMessage } from "../../../lib/eligibilityCopy";
+import { lendingRefusalText } from "../lendingRefusals";
 import { KitChecklistCapture, useKitChecklist } from "../../inventory/KitChecklist";
 import { StaffListContext } from "../StaffListContext";
 import { useResolveCard } from "../panels/memberCards/api";
 import { EvidenceUpload } from "../panels/EvidenceUpload";
-import { useStaffGet, type Makerspace } from "../panels/shared";
+import type { Makerspace } from "../panels/shared";
 import type { DirectLoanMemberResponse, ProductOption, QrResolveResponse } from "../DirectLoansTypes";
-import { borrowerOptionLabel, DirectLoanBorrowerExtras, DirectLoanContainerField } from "../DirectLoanIssueFields";
+import { DirectLoanBorrowerExtras, DirectLoanContainerField } from "../DirectLoanIssueFields";
+import { BorrowerPicker, ProductSearchPicker, useBorrower } from "./LoanPickers";
 import { useDirectLoanContainer } from "../useDirectLoanContainer";
 import { QuantityStepper } from "../QuantityStepper";
-import { isRetryable } from "../../../lib/api/errors";
 
 // Desk staff who prefer the one-page counter form land back in it next time.
 const VIEW_KEY = "sw.direct-handout.view";
@@ -41,10 +42,9 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
   const [remark, setRemark] = useState("");
   const [scanError, setScanError] = useState("");
   const [receipt, setReceipt] = useState<{ id: number; at: string; borrower: string; labels: string[] } | null>(null);
-  const members = useStaffGet<DirectLoanMemberResponse>(["direct-loan-members", makerspace.id], `/admin/makerspace/${makerspace.id}/direct-loan-members?page_size=1000`);
-  const products = useStaffGet<{ results: ProductOption[] }>(["inventory-all", makerspace.id], `/admin/makerspace/${makerspace.id}/inventory?page_size=1000`);
-  const memberRows = Array.isArray(members.data) ? members.data : members.data?.results ?? [];
-  const productRows = (products.data?.results ?? []).filter(row => !row.is_archived && row.available_quantity > 0);
+  // Tools are found by a server search (UX-PRO R1); the ones picked here carry their quantity steppers.
+  const [productRows, setProductRows] = useState<ProductOption[]>([]);
+  const chosen = useBorrower(makerspace.id, borrower);
   const items = Object.entries(selected).filter(([, count]) => count !== "" && Number(count) > 0).map(([id, count]) => ({ product_id: Number(id), quantity: Number(count) }));
   const quantitiesValid = Object.entries(selected).every(([id, count]) => count === "" || (Number.isInteger(Number(count)) && Number(count) >= 0 && Number(count) <= (productRows.find(row => row.id === Number(id))?.available_quantity ?? 0)));
   const card = useResolveCard(makerspace.id);
@@ -58,13 +58,15 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
       if (!ready) throw new Error(t`Choose a borrower and eligible tools, then upload an issue photo.`);
       return staffRequest<{ id: number }>(`/admin/makerspace/${makerspace.id}/direct-loans`, { method: "POST", body: JSON.stringify({ borrower_id: Number(borrower), evidence_id: evidence, remark: remark.trim(), container_id: containerId, qr_payloads: payloads, items, kit_checklist: kits.counts }) });
     },
-    onSuccess: result => { setReceipt({ id: result.id, at: formatDateTime(new Date()), borrower: memberRows.find(row => String(row.user_id) === borrower)?.display_name ?? borrower, labels: [...(container.label ? [t`Container: ${container.label}`] : []), ...items.map(item => `${productRows.find(row => row.id === item.product_id)?.name ?? item.product_id} × ${item.quantity}`)] }); setStep(3); void client.invalidateQueries(); },
+    onSuccess: result => { setReceipt({ id: result.id, at: formatDateTime(new Date()), borrower: chosen?.display_name || chosen?.username || borrower, labels: [...(container.label ? [t`Container: ${container.label}`] : []), ...items.map(item => `${productRows.find(row => row.id === item.product_id)?.name ?? item.product_id} × ${item.quantity}`)] }); setStep(3); void client.invalidateQueries(); },
   });
   async function scanCard(payload: string) {
     setBorrower(""); setScanError("");
     try {
       const result = await card.mutateAsync(payload);
-      const member = result.outcome === "ok" ? memberRows.find(row => row.membership_id !== null && row.membership_id === result.membership_id) : undefined;
+      // UX-PRO-FIX-2 R1: ask the server for the card's member instead of searching a first page.
+      const found = result.outcome === "ok" && result.membership_id ? await staffRequest<DirectLoanMemberResponse>(`/admin/makerspace/${makerspace.id}/direct-loan-members?membership_id=${result.membership_id}`) : undefined;
+      const member = (Array.isArray(found) ? found : found?.results ?? []).find(row => row.membership_id !== null && row.membership_id === result.membership_id);
       if (!member) throw new Error(t`This card does not identify an eligible borrower here. Select a verified member or ask a manager.`);
       setBorrower(String(member.user_id)); setScanning(null);
     } catch (cause) { setScanError(cause instanceof Error ? cause.message : t`Card could not be checked.`); }
@@ -82,7 +84,7 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
   const stepKeys = ["borrower", "tools", "photo", "receipt"];
   return <FlowLayout presentation="dialog" open standalone={false} title={t`Guided direct handout`}
     subject={t`Record who borrowed the tools and the evidence of handover.`}
-    state={{ status: members.isLoading || products.isLoading ? "loading" : members.error || products.error ? "error" : "ready", error: isRetryable((members.error ?? products.error)) ? t`Couldn't load handout details. Try again.` : (members.error ?? products.error)?.message, onRetry: [members.error, products.error].filter(Boolean).some(isRetryable) ? () => { void members.refetch(); void products.refetch(); } : undefined }}
+    state={{ status: "ready" }}
     steps={[t`Borrower card`, t`Scan or select tools`, t`Issue photo`, t`Receipt`].map((label, index) => ({ key: stepKeys[index], label, state: index < step ? "done" : index === step ? "current" : "todo" }))}
     current={stepKeys[step]} compact={compact}
     onCancel={() => { if (!issue.isPending && !compactAction?.pending) onClose(); }}
@@ -96,19 +98,23 @@ export function DirectHandoverWizard({ makerspace, onClose, compactWork, compact
     <fieldset className="grid gap-3" disabled={issue.isPending}><legend className="sr-only">{t`Handout details`}</legend>
       {step === 0 ? <>
         {canScanCard ? <><button className="desk-button" onClick={() => setScanning("card")}>{t`Scan member card`}</button><label className="grid gap-1">{t`Card payload`}<input className="desk-input w-full" autoComplete="off" value={cardPayload} onChange={event => setCardPayload(event.target.value)} /></label><button className="desk-button" disabled={!cardPayload.trim() || card.isPending} onClick={() => void scanCard(cardPayload)}>{t`Check card`}</button></> : null}
-        <label className="grid gap-1">{t`Borrower`}<select className="desk-input w-full" value={borrower} onChange={event => setBorrower(event.target.value)}><option value="">{t`Choose an active member`}</option>{memberRows.map(row => <option key={row.user_id} value={row.user_id}>{borrowerOptionLabel(row)}</option>)}</select></label>
-        <DirectLoanBorrowerExtras key={borrower} makerspaceId={makerspace.id} member={memberRows.find(row => String(row.user_id) === borrower)} onBorrowerIdChange={setBorrower} />
+        <BorrowerPicker makerspaceId={makerspace.id} label={t`Borrower`} value={borrower} onChange={userId => setBorrower(userId)} />
+        <DirectLoanBorrowerExtras key={borrower} makerspaceId={makerspace.id} member={chosen} onBorrowerIdChange={setBorrower} />
       </> : null}
       {step === 1 ? <>
         <DirectLoanContainerField {...container.field} />
         <button className="desk-button" onClick={() => setScanning("items")}>{t`Scan tools continuously`}</button><label className="grid gap-1">{t`Tool QR payload`}<input className="desk-input w-full" autoComplete="off" value={qrInput} onChange={event => setQrInput(event.target.value)} /></label><button className="desk-button" disabled={!qrInput.trim()} onClick={() => void scanItem(qrInput)}>{t`Check tool QR`}</button>
         <ul>{payloads.map(value => <li key={value} className="flex flex-wrap items-center gap-2 [overflow-wrap:anywhere]">{value}<button className="desk-button-ghost" onClick={() => setPayloads(payloads.filter(payload => payload !== value))}>{t`Remove`}</button></li>)}</ul>
-        {productRows.filter(row => row.tracking_mode !== "individual").map(row => <label key={row.id} className="grid min-w-0 gap-1 break-words">{row.name}<QuantityStepper label={row.name} max={row.available_quantity} value={selected[row.id] ?? ""} onValueChange={value => setSelected({ ...selected, [row.id]: value })} /></label>)}
+        <ProductSearchPicker makerspaceId={makerspace.id} label={t`Add a tool by name`} value={null}
+          eligible={row => row.tracking_mode !== "individual" && row.available_quantity > 0 && !productRows.some(picked => picked.id === row.id)}
+          onChange={row => { if (row) { setProductRows([...productRows, row]); setSelected({ ...selected, [row.id]: "1" }); } }} />
+        {productRows.map(row => <div key={row.id} className="flex min-w-0 flex-wrap items-end gap-2"><label className="grid min-w-0 flex-1 gap-1 break-words">{row.name}<QuantityStepper label={row.name} max={row.available_quantity} value={selected[row.id] ?? ""} onValueChange={value => setSelected({ ...selected, [row.id]: value })} /></label>
+          <button type="button" className="desk-button-ghost" onClick={() => { setProductRows(productRows.filter(item => item.id !== row.id)); setSelected(Object.fromEntries(Object.entries(selected).filter(([id]) => Number(id) !== row.id))); }}>{t`Remove ${row.name}`}</button></div>)}
       </> : null}
       {step === 2 ? <><EvidenceUpload makerspaceId={makerspace.id} evidenceType="issue" onUploaded={setEvidence} />{evidence ? <p>{t`Uploaded photo #${evidence}`}</p> : null}<label className="grid gap-1">{t`Issue remark`}<textarea className="desk-input" value={remark} onChange={event => setRemark(event.target.value)} /></label><KitChecklistCapture checklist={kits} /></> : null}
     </fieldset>
       </>}
-      {issue.error || scanError ? <div role="alert"><Callout size="inline" tone="danger" lead={scanError || (issue.error ? eligibilityMessage(issue.error) ?? issue.error.message : "") || t`Couldn't issue handout. Try again.`} /></div> : null}
+      {issue.error || scanError ? <div role="alert"><Callout size="inline" tone="danger" lead={scanError || (issue.error ? eligibilityMessage(issue.error) ?? lendingRefusalText(issue.error) : "") || t`Couldn't issue handout. Try again.`} /></div> : null}
     {container.scanning ? <QrScanner onScan={payload => void container.scan(payload)} onClose={container.closeScanner} /> : null}
     {scanning ? <QrScanner feedback={<><p role="status">{scanning === "items" ? plural(payloads.length, { one: "# tool scanned", other: "# tools scanned" }) : t`Check borrower card`}</p>{scanError ? <p role="alert">{scanError}</p> : null}</>} onScan={payload => { if (scanning === "card") { if (!card.isPending) void scanCard(payload); } else void scanItem(payload); }} onClose={() => setScanning(null)} /> : null}
     </>}

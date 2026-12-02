@@ -7,6 +7,14 @@ import { formatMoney, useInvoices, type HostingInvoice } from "./plansApi";
 import { PAGE_SIZE } from "./spacesApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
+import { formatDate } from "../../../lib/format";
+
+/** Amount, due date (a calendar day, read as local midnight) and the optional description, as one line. */
+function invoiceMeta(invoice: HostingInvoice) {
+  const amount = formatMoney(invoice.amount_minor, invoice.currency);
+  const due = formatDate(`${invoice.due_on}T00:00:00`);
+  return invoice.description ? t`${amount} · due ${due} · ${invoice.description}` : t`${amount} · due ${due}`;
+}
 
 /** Hosting invoices across every space: raise one, record an offline payment, or void it. */
 export function InvoicesSection() {
@@ -28,7 +36,7 @@ export function InvoicesSection() {
       : list.isError ? <ErrorText resource={t`invoices`} onRetry={isRetryable(list.error) ? () => { void list.refetch(); } : undefined} />
       : !rows.length ? <EmptyState message={t`No invoices with this status.`} />
       : <div className="grid gap-3">{rows.map(invoice => <ListRow key={invoice.id} title={`${invoice.number} · ${invoice.makerspace_name}`}
-        meta={`${formatMoney(invoice.amount_minor, invoice.currency)} · due ${invoice.due_on}${invoice.description ? ` · ${invoice.description}` : ""}`}
+        meta={invoiceMeta(invoice)}
         right={<div className="flex flex-wrap items-center gap-2"><InvoiceStatus invoice={invoice} />
           {invoice.status === "open" ? <>
             <button type="button" className="desk-button" aria-label={t`Record payment for ${invoice.number}`} onClick={() => setDialog({ kind: "pay", invoice })}>{t`Record payment…`}</button>

@@ -9,6 +9,14 @@ import { spaceNounTitle } from "../../../lib/spaceNoun";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
 
+/** A history entry's kind (backend HostingRequestRevision.Kind); an unknown one shows its words. */
+const revisionLabel = (kind: string) => kind === "changes_requested" ? t`Changes requested`
+  : kind === "resubmitted" ? t`Resubmitted` : kind.replace(/_/g, " ");
+
+/** The applicant's organization choice (backend HostingRequest.OrganizationChoice); an unknown one shows as sent. */
+const organizationChoiceLabel = (choice: string) => choice === "own" ? t`Create my own organization`
+  : choice === "join" ? t`Join the inviting organization` : choice;
+
 function NoteDialog({ request, kind, onClose }: { request: HostingRequestRow; kind: "request-changes" | "reject"; onClose: () => void }) {
   const decision = useHostingDecision<HostingRequestRow>(request.id, kind);
   const changes = kind === "request-changes";
@@ -46,9 +54,9 @@ export function HostingRequestDrawer({ id, onClose }: { id: number; onClose: () 
         { label: t`Applicant`, value: `${data.applicant_name} · ${data.applicant_email}` },
         ...(data.applicant_phone ? [{ label: t`Phone`, value: data.applicant_phone }] : []),
         { label: t`Location`, value: data.location || t`Not given` },
-        { label: t`Expected members`, value: data.expected_members ?? "Not given" },
-        { label: t`Suggested address`, value: data.proposed_slug || "None" },
-        { label: t`Organization`, value: data.new_organization_name || data.organization_choice || "None" },
+        { label: t`Expected members`, value: data.expected_members ?? t`Not given` },
+        { label: t`Suggested address`, value: data.proposed_slug || t`None` },
+        { label: t`Organization`, value: data.new_organization_name || (data.organization_choice ? organizationChoiceLabel(data.organization_choice) : t`None`) },
         ...(data.space_website_url ? [{ label: t`Website`, value: data.space_website_url }] : []),
         ...(data.inviter_summary ? [{ label: t`Invited by`, value: data.inviter_summary }] : []),
         { label: t`Submitted`, value: <RelativeTime date={data.created_at} exact /> },
@@ -61,7 +69,7 @@ export function HostingRequestDrawer({ id, onClose }: { id: number; onClose: () 
       <section aria-labelledby="request-history" className="grid gap-2">
         <h3 id="request-history" className="title-panel">{t`History`}</h3>
         {data.revisions.length ? <ol className="grid gap-3">{data.revisions.map((row, index) => <li key={index} className="rounded-xl border border-line p-3 text-sm">
-          <p className="font-semibold text-ink">{row.kind === "changes_requested" ? t`Changes requested` : row.kind === "resubmitted" ? t`Resubmitted` : row.kind.replace(/_/g, " ")} · <RelativeTime date={row.created_at} /></p>
+          <p className="font-semibold text-ink">{revisionLabel(row.kind)} · <RelativeTime date={row.created_at} /></p>
           {row.note ? <p className="mt-1 whitespace-pre-wrap text-ink">{row.note}</p> : null}
           {row.changed_fields.length ? <p className="mt-1 text-muted">{t`Changed: ${row.changed_fields.join(", ")}`}</p> : null}
         </li>)}</ol> : <p className="text-sm text-muted">{t`No revisions yet.`}</p>}

@@ -14,13 +14,17 @@ export function ApiKeyApproveDialog({ row, onClose }: { row: ApiKeyRequest; onCl
   const close = () => { approve.reset(); onClose(); };
   const issued = approve.data;
   if (!issued) {
+    const space = row.makerspace_name;
+    const label = row.label;
+    const origins = row.allowed_origins.join(", ");
     return <ActionDialog title={t`Approve this API key`} confirmLabel={t`Approve and issue key`} pending={approve.isPending} error={approve.error}
       onCancel={close} onSubmit={() => approve.mutate({})}
-      message={t`${row.makerspace_name} gets an API client named "${row.label}"${row.allowed_origins.length ? `, limited to ${row.allowed_origins.join(", ")}` : ""}. Its secret is shown once, next.`} />;
+      message={origins ? t`${space} gets an API client named "${label}", limited to ${origins}. Its secret is shown once, next.`
+        : t`${space} gets an API client named "${label}". Its secret is shown once, next.`} />;
   }
   const copy = () => {
     void Promise.resolve().then(() => navigator.clipboard.writeText(issued.client_secret))
-      .then(() => setCopied("Secret copied.")).catch(() => setCopied("Couldn't copy. Select the secret to copy it."));
+      .then(() => setCopied(t`Secret copied.`)).catch(() => setCopied(t`Couldn't copy. Select the secret to copy it.`));
   };
   return <Modal open title={t`API key issued`} onClose={close} footer={<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
     <button type="button" className="desk-button w-full sm:w-auto" onClick={copy}>{t`Copy secret`}</button>

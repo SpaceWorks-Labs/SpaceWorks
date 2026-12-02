@@ -1,4 +1,6 @@
 import { t } from "@lingui/core/macro";
+import { ticketPrice } from "../eventTicketingApi";
+import { formatMoney } from "../../../lib/money";
 import { useContext, useState } from "react";
 import { QueryClientContext } from "@tanstack/react-query";
 import { Repeat } from "lucide-react";
@@ -44,8 +46,8 @@ export function SeriesPassTypes({ seriesId, disabled = false }: { seriesId: numb
     </form></Card>
     {rows.data?.results.length === 0 ? <p className={panelEmpty}>{t`No passes yet.`}</p> : null}
     <ul className="grid gap-3">{rows.data?.results.map(pass => <li key={pass.id} className={panelRow}>
-      <span className="grid gap-0.5"><span className="font-semibold text-ink">{pass.name}{pass.is_active ? "" : " (off)"}</span>
-        <span className="text-sm text-muted">{t`${pass.amount} · sold ${pass.sold ?? 0} · ${pass.occurrence_refund_amount} back per cancelled date`}</span></span>
+      <span className="grid gap-0.5"><span className="font-semibold text-ink">{pass.is_active ? pass.name : t`${pass.name} (not on sale)`}</span>
+        <span className="text-sm text-muted">{t`${ticketPrice(pass.amount, pass.currency)} · sold ${pass.sold ?? 0} · ${pass.currency ? formatMoney(pass.occurrence_refund_amount, pass.currency) : pass.occurrence_refund_amount} back per cancelled date`}</span></span>
       <button className="desk-button" type="button" disabled={disabled} onClick={() => save.mutate({ ...pass, is_active: !pass.is_active })}>
         {pass.is_active ? t`Stop selling` : t`Sell again`}</button>
     </li>)}</ul>

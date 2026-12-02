@@ -23,8 +23,8 @@ export function useModuleSwitches(makerspaceId: number) {
     ["operations-report"], ["platform-overview"], ["platform-dashboard"],
   ].map(queryKey => client.invalidateQueries({ queryKey }))), [client, makerspaceId]);
 
-  const run = useCallback(async (steps: Step[]) => {
-    const done: Step[] = [];
+  // `done` is the caller's array, so a run refused part-way still reports the steps that were already saved.
+  const run = useCallback(async (steps: Step[], done: Step[] = []) => {
     try {
       for (const step of steps) {
         if (step.kind === "module") {
@@ -46,11 +46,15 @@ export function useModuleSwitches(makerspaceId: number) {
     if (!plan.steps.length) { toast(t`Nothing to change.`); return false; }
     setBusy(true); setError(""); invalidateToastUndo(`modules:${makerspaceId}`);
     const session = toastSession();
-    let done: Step[] = [];
+    const done: Step[] = [];
     try {
-      done = await run(plan.steps);
+      await run(plan.steps, done);
     } catch (failure) {
-      setError(errorText(failure));
+      // UX-B: earlier steps of a multi-step plan stay applied; say so and keep them undoable.
+      if (!done.length) { setError(errorText(failure)); return false; }
+      setError(t`${errorText(failure)} Part of this change was already saved (${done.length} of ${plan.steps.length} steps); use Undo to put it back.`);
+      setTouched(current => new Set([...current, ...plan.touched]));
+      if (session === toastSession()) toast(t`Part of the change was saved.`, { tone: "error", undoKey: `modules:${makerspaceId}`, undo: async () => { await run(inverse(done)); } });
       return false;
     } finally { setBusy(false); }
     setTouched(current => new Set([...current, ...plan.touched]));

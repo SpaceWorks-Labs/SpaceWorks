@@ -1,7 +1,9 @@
 import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { OverflowMenu, ProgressBar, RelativeTime, StatusPill, type Tone } from "../../../components/ui";
 import { consoleSessionHref } from "../../../lib/api/sessionContext";
+import { formatPercent } from "../../../lib/format";
 import { persistSelectedMakerspace } from "../staffTabs";
 import { cardActions, type DialogKind } from "./cardActions";
 import { limitLabel } from "./limitCopy";
@@ -31,6 +33,9 @@ export function HealthCardView({ card, managedPlans, onOpen, onDetails }: {
   const top = [...(card.usage?.resources ?? [])].filter(row => row.percent !== null)
     .sort((a, b) => (b.percent ?? 0) - (a.percent ?? 0))[0];
   const drill = card.backups.last_drill;
+  const percent = peak === null ? null : formatPercent(Math.round(peak) / 100, { maximumFractionDigits: 0 });
+  const usage = percent === null ? t`Unlimited` : level === "limit" ? t`${percent} · At limit`
+    : level === "warning" ? t`${percent} · Near limit` : percent;
   return <article aria-label={card.name} className="grid min-w-0 gap-4 rounded-2xl border border-line bg-panel p-4">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0">
@@ -45,12 +50,12 @@ export function HealthCardView({ card, managedPlans, onOpen, onDetails }: {
     {card.suspended ? <p className="text-sm text-danger">{t`Suspended: ${card.suspended.reason}`}</p> : null}
     {card.read_only ? <p className="text-sm text-ink">{card.read_only.source === "trial_expired" ? t`Read-only (trial ended): ${card.read_only.reason}` : card.read_only.source === "payment_overdue" ? t`Read-only (payment overdue): ${card.read_only.reason}` : t`Read-only: ${card.read_only.reason}`}</p> : null}
     {card.schedule ? <p className="text-sm text-ink">
-      {card.schedule.archive_on ? <>{t`Archives `}<RelativeTime date={card.schedule.archive_on} exact />. </> : null}
-      {card.schedule.purge_due_at ? <>{t`Purge due `}<RelativeTime date={card.schedule.purge_due_at} exact />.</> : null}
+      {card.schedule.archive_on ? <><Trans>Archives <RelativeTime date={card.schedule.archive_on} exact />.</Trans>{" "}</> : null}
+      {card.schedule.purge_due_at ? <Trans>Purge due <RelativeTime date={card.schedule.purge_due_at} exact />.</Trans> : null}
     </p> : null}
     {own ? <p className="text-sm text-muted">{t`Unlimited (own space)`}</p> : <div className="grid gap-1">
       <div className="flex items-center justify-between gap-2 text-sm"><span className="text-muted">{top && peak !== null ? t`Highest usage: ${limitLabel(top.key, top.label)}` : t`Highest usage`}</span>
-        <span className="tabular-nums text-ink">{peak === null ? t`Unlimited` : `${Math.round(peak)}%`}{level === "limit" ? t` · At limit` : level === "warning" ? t` · Near limit` : ""}</span></div>
+        <span className="tabular-nums text-ink">{usage}</span></div>
       {peak !== null ? <ProgressBar value={peak / 100} label={t`${card.name} highest usage`} tone={level === "limit" ? "danger" : level === "warning" ? "warn" : "accent"} /> : null}
     </div>}
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -61,7 +66,8 @@ export function HealthCardView({ card, managedPlans, onOpen, onDetails }: {
       <Fact label={t`Open issues`}>{card.open_issues}</Fact>
       <Fact label={t`Modules`}>{card.modules.length}</Fact>
       <Fact label={t`Managers`}>{card.managers.length ? card.managers.map(row => row.name || row.email).join(", ") : t`None`}</Fact>
-      {card.plan ? <Fact label={t`Plan`}>{card.plan.name}{card.plan.trial_ends_at ? <> {t` · trial ends `}<RelativeTime date={card.plan.trial_ends_at} exact /></> : null}</Fact> : null}
+      {card.plan ? <Fact label={t`Plan`}>{card.plan.trial_ends_at
+        ? <Trans>{card.plan.name} · trial ends <RelativeTime date={card.plan.trial_ends_at} exact /></Trans> : card.plan.name}</Fact> : null}
     </dl>
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="desk-button" onClick={onDetails}>{t`Details`}</button>

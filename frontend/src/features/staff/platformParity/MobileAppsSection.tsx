@@ -1,14 +1,25 @@
 import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { CollapsibleSection, EmptyState, ErrorText, ListRow, Pagination, RelativeTime, StatusPill } from "../../../components/ui";
 import { MobileReadinessPanel } from "./MobileReadinessPanel";
 import { NativeAppForm } from "./NativeAppForm";
-import { useNativeApps } from "./nativeAppsApi";
+import { useNativeApps, type NativeApp } from "./nativeAppsApi";
 import { PAGE_SIZE } from "./parityRequest";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
 
 const TONES = { pending: "neutral", approved: "success", revoked: "danger" } as const;
+const environmentLabel = (value: string) => ({ production: t`production`, development: t`development` } as Record<string, string>)[value] ?? value;
+const statusLabel = (value: string) => ({ pending: t`Pending`, approved: t`Approved`, revoked: t`Revoked` } as Record<string, string>)[value] ?? value;
+
+/** "<platform> · <environment> · <scope> · changed <when> · approved by <who>"; the relative time stays an element. */
+function AppMeta({ row }: { row: NativeApp }) {
+  const when = <RelativeTime date={row.updated_at} exact />;
+  const approver = row.approved_by;
+  return <>{row.platform === "apple" ? t`Apple` : t`Android`} · {environmentLabel(row.environment)} · {row.makerspace ? t`space #${row.makerspace}` : t`whole deployment`}
+    <Trans> · changed {when}</Trans>{approver ? t` · approved by ${approver}` : ""}</>;
+}
 
 /** The Space Works mobile app identities this server accepts attested sign-ins from. Never deleted: revoke instead. */
 export function MobileAppsSection() {
@@ -25,10 +36,9 @@ export function MobileAppsSection() {
       : !rows.length ? <EmptyState message={t`No mobile app is registered yet.`} />
       : <div className="grid gap-3">{rows.map(row => <div key={row.id} className="grid gap-2">
         <ListRow title={row.app_id}
-          meta={<>{row.platform === "apple" ? t`Apple` : t`Android`} · {row.environment} · {row.makerspace ? t`space #${row.makerspace}` : t`whole deployment`}
-            {t` · changed `}<RelativeTime date={row.updated_at} exact />{row.approved_by ? t` · approved by ${row.approved_by}` : ""}</>}
+          meta={<AppMeta row={row} />}
           right={<div className="flex flex-wrap items-center gap-2">
-            <StatusPill label={row.status[0].toUpperCase() + row.status.slice(1)} tone={TONES[row.status]} />
+            <StatusPill label={statusLabel(row.status)} tone={TONES[row.status]} />
             <button type="button" className="desk-button" aria-expanded={editing === row.id} aria-label={t`Edit ${row.app_id}`}
               onClick={() => setEditing(editing === row.id ? null : row.id)}>{t`Edit`}</button>
           </div>} />

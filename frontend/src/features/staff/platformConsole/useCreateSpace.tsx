@@ -33,11 +33,12 @@ export function useCreateSpace() {
     onSuccess: async result => {
       setOpen(false); setForm(emptyMakerspaceForm);
       // A new space is "own" unless chosen otherwise; a failed second step leaves it own (the safe side).
+      let created = t`${result.name} created.`;
       if (hostingOn && hostingType === "hosted") {
-        try { await setSpaceHostingType(result.id, "hosted"); } catch { toast(t`${result.name} was created as an own space. Set it to hosted in its details.`); }
+        try { await setSpaceHostingType(result.id, "hosted"); } catch { created = t`${result.name} was created as an own space. Set it to hosted in its details.`; }
       }
       setHostingType("own");
-      toast(`${result.name} created.`);
+      toast(created);
       void client.invalidateQueries({ queryKey: ["staff", "makerspaces"] });
       void client.invalidateQueries({ queryKey: ["organizations"] });
       void client.invalidateQueries({ queryKey: ["platform-space-health"] });

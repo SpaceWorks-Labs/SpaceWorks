@@ -7,7 +7,6 @@ import { PAGE_SIZE } from "./parityRequest";
 import { SsoProviderForm } from "./SsoProviderForm";
 import { useOidcProviders, useUpdateOidcProvider, type OidcProvider } from "./ssoApi";
 import { LogoLoader } from "../../../components/LogoLoader";
-import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
 
 function ToggleDialog({ provider, onClose }: { provider: OidcProvider; onClose: () => void }) {
@@ -23,11 +22,22 @@ function ToggleDialog({ provider, onClose }: { provider: OidcProvider; onClose: 
       { onSuccess: () => { toast(turningOff ? t`Provider turned off.` : t`Provider turned on.`); onClose(); } })} />;
 }
 
+/** Removes a Clerk row's stored secret (write-only, so the console can only ever clear or replace it). */
+function ClearSecretDialog({ provider, onClose }: { provider: OidcProvider; onClose: () => void }) {
+  const update = useUpdateOidcProvider(provider.id);
+  return <ActionDialog title={t`Clear the stored secret`} confirmLabel={t`Clear secret`} tone="danger"
+    pending={update.isPending} error={update.error} onCancel={onClose}
+    message={t`${provider.display_name} will be treated as a public application until you add a new secret. The old secret cannot be shown again.`}
+    onSubmit={() => update.mutate({ clear_client_secret: true },
+      { onSuccess: () => { toast(t`Secret cleared.`); onClose(); } })} />;
+}
+
 /** OpenID Connect providers for the whole deployment. They can be turned off but never deleted. */
 export function SsoSection() {
   const [page, setPage] = useState(1);
   const [adding, setAdding] = useState(false);
   const [toggling, setToggling] = useState<OidcProvider | null>(null);
+  const [clearing, setClearing] = useState<OidcProvider | null>(null);
   const list = useOidcProviders(page);
   const rows = list.data?.results ?? [];
   return <div className="grid gap-4">
@@ -42,13 +52,17 @@ export function SsoSection() {
           {provider.allow_auto_link ? t` · links verified emails` : t` · never links by email`}
           {t` · changed `}<RelativeTime date={provider.updated_at} exact /></>}
         right={<div className="flex flex-wrap items-center gap-2">
+          {provider.kind === "clerk" && provider.client_secret_set
+            ? <button type="button" className="desk-button" aria-label={t`Clear the secret of ${provider.display_name}`}
+              onClick={() => setClearing(provider)}>{t`Clear secret…`}</button> : null}
           <StatusPill label={provider.is_enabled ? t`On` : t`Off`} tone={provider.is_enabled ? "success" : "neutral"} />
           <button type="button" className={provider.is_enabled ? "desk-button-danger-outline" : "desk-button"}
             aria-label={provider.is_enabled ? t`Turn off ${provider.display_name}` : t`Turn on ${provider.display_name}`}
-            onClick={() => setToggling(provider)}>{provider.is_enabled ? <><BoxArt size={16} mono />{t`Turn off…`}</> : t`Turn on…`}</button>
+            onClick={() => setToggling(provider)}>{provider.is_enabled ? t`Turn off…` : t`Turn on…`}</button>
         </div>} />)}</div>}
     <Pagination page={page} totalPages={Math.max(1, Math.ceil((list.data?.count ?? 0) / PAGE_SIZE))} onChange={setPage}
       count={list.data?.count} pageSize={PAGE_SIZE} disabled={list.isFetching} />
     {toggling ? <ToggleDialog provider={toggling} onClose={() => setToggling(null)} /> : null}
+    {clearing ? <ClearSecretDialog provider={clearing} onClose={() => setClearing(null)} /> : null}
   </div>;
 }

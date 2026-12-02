@@ -1,4 +1,4 @@
-import { formatLocale } from "../../../lib/format";
+import { formatDate } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Field } from "../../../components/ui";
@@ -19,12 +19,13 @@ export function PlanAssignDialog({ card, onClose }: { card: HealthCard; onClose:
   const trialDays = trial.trim() === "" ? null : Number(trial);
   const canSubmit = removing || (Boolean(chosen) && (trialDays === null || (Number.isInteger(trialDays) && trialDays >= 0)));
   const done = (message: string) => { toast(message); onClose(); };
+  const plan = current.data;
   return <ActionDialog title={t`Plan for ${card.name}`} confirmLabel={removing ? t`Remove plan` : t`Save plan`} tone={removing ? "danger" : "default"}
     pending={assign.isPending} error={assign.error} canSubmit={canSubmit} onCancel={onClose}
-    message={current.data ? t`Current plan: ${current.data.plan.name}${current.data.trial_ends_at ? `, trial until ${new Date(current.data.trial_ends_at).toLocaleDateString(formatLocale())}` : ""}.`
+    message={plan ? (plan.trial_ends_at ? t`Current plan: ${plan.plan.name}, trial until ${formatDate(plan.trial_ends_at)}.` : t`Current plan: ${plan.plan.name}.`)
       : current.isLoading ? t`Loading the current plan…` : t`No plan assigned: the fair-use defaults apply.`}
-    onSubmit={() => removing ? assign.mutate(null, { onSuccess: () => done("Plan removed.") })
-      : assign.mutate({ plan_id: Number(chosen), trial_days: trialDays }, { onSuccess: () => done("Plan saved.") })}>
+    onSubmit={() => removing ? assign.mutate(null, { onSuccess: () => done(t`Plan removed.`) })
+      : assign.mutate({ plan_id: Number(chosen), trial_days: trialDays }, { onSuccess: () => done(t`Plan saved.`) })}>
     {!removing ? <>
       <Field label={t`Plan`}>
         <select className="desk-input" value={chosen} onChange={event => setPlanId(event.target.value)}>

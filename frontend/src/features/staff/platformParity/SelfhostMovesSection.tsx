@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { EmptyState, ErrorText, Field, ListRow, Pagination, RelativeTime, StatusPill, type Tone } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
@@ -13,14 +14,26 @@ const TONES: Record<MoveStatus, Tone> = {
   requested: "info", approved: "accent", exporting: "warn", exported: "success", rejected: "neutral", failed: "danger", cancelled: "neutral",
 };
 
+/** Export failure codes the server records; unknown codes show raw. */
+function failureLabel(code: string): string {
+  const labels: Record<string, string> = { export_failed: t`export failed`, not_superadmin: t`superadmin only` };
+  return labels[code] ?? code;
+}
+
 function Meta({ move }: { move: SelfhostMove }) {
-  return <>requested <RelativeTime date={move.requested_at} exact />{move.note ? ` · "${move.note}"` : ""}
-    {move.decided_at ? <> {t` · decided `}<RelativeTime date={move.decided_at} exact /></> : null}
-    {move.decision_note ? t` · decision note: "${move.decision_note}"` : ""}
-    {move.exported_at ? <> {t` · exported `}<RelativeTime date={move.exported_at} exact /></> : null}
-    {move.recipient_fingerprint ? t` · key ${move.recipient_fingerprint}` : ""}
-    {move.artifact_sha256 ? t` · SHA-256 ${move.artifact_sha256.slice(0, 16)}…` : ""}
-    {move.failure_code ? t` · error ${move.failure_code}` : ""}</>;
+  const requested = <RelativeTime date={move.requested_at} exact />;
+  const decided = move.decided_at ? <RelativeTime date={move.decided_at} exact /> : null;
+  const exported = move.exported_at ? <RelativeTime date={move.exported_at} exact /> : null;
+  const { note, decision_note: decisionNote, recipient_fingerprint: fingerprint } = move;
+  const digest = move.artifact_sha256.slice(0, 16);
+  const failure = failureLabel(move.failure_code);
+  return <><Trans>requested {requested}</Trans>{note ? t` · "${note}"` : ""}
+    {decided ? <Trans> · decided {decided}</Trans> : null}
+    {decisionNote ? t` · decision note: "${decisionNote}"` : ""}
+    {exported ? <Trans> · exported {exported}</Trans> : null}
+    {fingerprint ? t` · key ${fingerprint}` : ""}
+    {digest ? t` · SHA-256 ${digest}…` : ""}
+    {move.failure_code ? t` · error ${failure}` : ""}</>;
 }
 
 function Buttons({ move, onAction }: { move: SelfhostMove; onAction: (action: MoveAction) => void }) {

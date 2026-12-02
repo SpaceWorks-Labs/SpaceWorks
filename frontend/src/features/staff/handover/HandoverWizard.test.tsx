@@ -76,3 +76,16 @@ it("shows continuous scan progress and refusal feedback while the camera stays o
   await waitFor(() => expect(camera.getByRole("status")).toHaveTextContent("1 / 1"));
   expect(screen.getByText("Next")).toBeEnabled();
 });
+
+// UI-EDIT-A (decision 1121): the request was cancelled or issued at another desk while this handover was open.
+it("explains a stale issue in plain words and offers Close instead of a retry that cannot succeed", async () => {
+  const { StructuredApiError } = await import("../../../lib/api/errors");
+  request.mockImplementation((path: string) => path.endsWith("/issue") ? Promise.reject(new StructuredApiError(409, { code: "invalid_transition", detail: "Invalid request transition." }))
+    : Promise.resolve(path === "/admin/qr/resolve" ? { qr: { makerspace: 1 }, target: { type: "box", code: "BX01" } } : {}));
+  mount("issue"); await advanceToPhoto(); fireEvent.click(screen.getByText("Upload photo")); fireEvent.click(screen.getByText("Confirm issue"));
+  expect((await screen.findAllByText(/already moved on/)).length).toBeGreaterThan(0);
+  expect(screen.queryByText(/Invalid request transition/)).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Retry issue" })).not.toBeInTheDocument();
+  // The callout action renders its label with an arrow; the dialog's own X is "Close dialog".
+  expect(screen.getByRole("button", { name: "Close →" })).toBeInTheDocument();
+});

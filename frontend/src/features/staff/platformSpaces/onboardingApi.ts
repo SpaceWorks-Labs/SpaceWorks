@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
 import { StructuredApiError } from "../../../lib/api/errors";
-import { post, type Page } from "./spacesApi";
+import { healthKey, post, type Page } from "./spacesApi";
 import type { SpaceKind } from "../../../lib/spaceNoun";
 
 export type HostingRequestState = "submitted" | "changes_requested" | "accepted" | "rejected" | "pending_verification" | "invited" | "withdrawn";
@@ -63,6 +63,8 @@ export function useHostingDecision<T>(id: number, action: "approve" | "request-c
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: unknown) => post<T>(`${BASE}/${id}/${action}`, body),
-    onSuccess: () => client.invalidateQueries({ queryKey: listKey }),
+    // An approval creates a space: the Spaces health list must show it at once (UX-D).
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: listKey }),
+      ...(action === "approve" ? [client.invalidateQueries({ queryKey: healthKey }), client.invalidateQueries({ queryKey: ["staff", "makerspaces"] })] : [])]),
   });
 }

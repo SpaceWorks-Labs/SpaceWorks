@@ -91,7 +91,7 @@ describe("OnboardingSection", () => {
 
   it("collapses to one line on a self-hosted deployment", async () => {
     setup(() => { throw new StructuredApiError(404, { detail: "Not found." }); });
-    expect(await screen.findByText(SELF_HOST_NOTE)).toBeInTheDocument();
+    expect(await screen.findByText(SELF_HOST_NOTE())).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Status" })).not.toBeInTheDocument();
   });
 });

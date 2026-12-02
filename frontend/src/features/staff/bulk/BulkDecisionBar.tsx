@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useId, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Field } from "../../../components/ui";
+import { ConfirmDialog, Field } from "../../../components/ui";
 import { StructuredApiError, staffRequest } from "../../../lib/api";
 
 export const BULK_LIMIT = 50;
@@ -49,6 +49,10 @@ function BulkDecisionPanel({ title, rows, decisions, path, onDone }: BarProps) {
   // Only rows still on screen are sent: a row decided elsewhere drops out of the list and the batch.
   const selected = picked.filter(value => rows.some(row => row.id === value));
   const [reason, setReason] = useState("");
+  // UX-8.7: a danger decision (reject, decline) for many people asks first, naming the count.
+  const [confirming, setConfirming] = useState<BulkDecision | null>(null);
+  const decisionLabel = confirming?.label ?? "";
+  const count = selected.length;
   const decide = useMutation({
     mutationFn: (decision: string) => staffRequest<Result>(path(decision), { method: "POST", body: JSON.stringify({ ids: selected, reason: reason.trim() }) }),
     onSuccess: () => { setSelected([]); setReason(""); onDone(); },
@@ -81,10 +85,17 @@ function BulkDecisionPanel({ title, rows, decisions, path, onDone }: BarProps) {
       <div className="flex flex-wrap gap-2">{decisions.map(decision => {
         const blocked = !selected.length || decide.isPending || Boolean(decision.needsReason && !reason.trim());
         return <button key={decision.key} type="button" className={decision.danger ? "desk-button-danger min-h-11" : "desk-button-primary min-h-11"}
-          disabled={blocked} onClick={() => decide.mutate(decision.key)}>{`${decision.label} (${selected.length})`}</button>;
+          disabled={blocked} onClick={() => decision.danger ? setConfirming(decision) : decide.mutate(decision.key)}>
+          {`${decision.label}${decision.danger ? "…" : ""} (${selected.length})`}</button>;
       })}</div>
       <p role="status" className="text-sm text-muted">{decide.isPending ? t`Deciding ${selected.length}…` : decide.isSuccess ? t`Done: ${decide.data.decided} decided.` : t`${selected.length} selected`}</p>
       {decide.error ? <p role="alert" className="text-sm text-danger">{bulkErrorText(decide.error, rows)}</p> : null}
     </fieldset> : null}
+    <ConfirmDialog open={Boolean(confirming)} tone="danger" pending={decide.isPending}
+      title={t`${decisionLabel} ${count} selected?`}
+      message={t`All ${count} selected are decided together, and this cannot be undone from here.`}
+      confirmLabel={`${decisionLabel} (${count})`}
+      onCancel={() => setConfirming(null)}
+      onConfirm={() => { const decision = confirming; setConfirming(null); if (decision) decide.mutate(decision.key); }} />
   </div>;
 }

@@ -27,8 +27,13 @@ export function useSaveDrillSettings() {
   });
 }
 
+/** UX-D: after "Run a drill" the list polls for a while, so the report really does "appear below when it finishes". */
+const WATCH_MS = 10 * 60_000;
+let watchUntil = 0;
+
 export function useDrillReports(page: number) {
-  return useQuery({ queryKey: [...reportsKey, page], queryFn: () => staffRequest<Page<DrillReport>>(`${BASE}?page=${page}`, {}, "platform") });
+  return useQuery({ queryKey: [...reportsKey, page], queryFn: () => staffRequest<Page<DrillReport>>(`${BASE}?page=${page}`, {}, "platform"),
+    refetchInterval: () => Date.now() < watchUntil ? 10_000 : false });
 }
 
 /** Queues a drill of the space's newest restorable backup; its report appears in the list when it finishes. */
@@ -36,6 +41,6 @@ export function useRunDrill() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (makerspaceId: number) => post<DrillQueued>(BASE, { makerspace_id: makerspaceId }),
-    onSuccess: () => client.invalidateQueries({ queryKey: reportsKey }),
+    onSuccess: () => { watchUntil = Date.now() + WATCH_MS; return client.invalidateQueries({ queryKey: reportsKey }); },
   });
 }

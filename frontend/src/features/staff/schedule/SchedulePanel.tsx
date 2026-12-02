@@ -15,7 +15,7 @@ type Props = { makerspace: Makerspace; allowedTabs?: readonly string[]; guestOnl
 
 /**
  * Decision 242(k): one staff Schedule. The server returns only the layers this person may see (bookings,
- * events, volunteer shifts, machine jobs, maintenance); the toggles hide layers on the client. Phones get
+ * events, volunteer shifts, machine jobs, maintenance, loans due back); the toggles hide layers on the client. Phones get
  * the list and day views, because a seven-column grid there is either squeezed or scrolled sideways.
  */
 export function SchedulePanel({ makerspace, allowedTabs, guestOnly, singleTenantLocked, groupByArea }: Props) {
@@ -62,7 +62,7 @@ export function SchedulePanel({ makerspace, allowedTabs, guestOnly, singleTenant
     <QueryContent state={schedule.isLoading ? { status: "loading" } : schedule.error
       ? { status: "error", error: isRetryable(schedule.error) ? (t`Couldn't load the schedule. Try again.`) : (schedule.error instanceof Error ? schedule.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(schedule.error) ? () => { void schedule.refetch(); } : undefined } : { status: "ready" }}
       isEmpty={schedule.isSuccess && (!layers.length || !entries.length)}
-      empty={{ message: !layers.length ? t`Nothing here is yours to schedule yet. Bookings, events, machine jobs and maintenance appear once you run one of those areas.`
+      empty={{ message: !layers.length ? t`Nothing here is yours to schedule yet. Bookings, events, machine jobs, maintenance and loans due back appear once you run one of those areas.`
         : t`Nothing scheduled for ${range}. Try another range or turn more layers on.` }}>
       {schedule.data && schedule.data.entries.length >= 500 ? <p role="status" className="mb-3 text-sm text-muted">{t`Showing the first 500 entries. Pick a shorter range to see everything.`}</p> : null}
       {view === "month" ? <CalendarGrid {...common} days={days} month={start.slice(0, 7)} label={t`Schedule for ${range}`} />

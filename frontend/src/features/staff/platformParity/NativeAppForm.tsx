@@ -42,11 +42,11 @@ export function NativeAppForm({ row, onDone }: { row?: NativeApp; onDone?: () =>
       <Field label={t`Verifier name`} hint={t`The attestation setup this app uses.`} error={fieldError(save.error, "verifier_config_key")}>
         <input className="desk-input" value={form.verifier_config_key} spellCheck={false} onChange={event => set("verifier_config_key", event.target.value)} />
       </Field>
-      <Field label={t`Platform`} error={fieldError(save.error, "platform")}>{select("platform", [["android", "Android"], ["apple", "Apple"]])}</Field>
+      <Field label={t`Platform`} error={fieldError(save.error, "platform")}>{select("platform", [["android", t`Android`], ["apple", t`Apple`]])}</Field>
       <Field label={t`Environment`} error={fieldError(save.error, "environment")}>
-        {select("environment", [["production", "Production"], ["development", "Development"]])}</Field>
+        {select("environment", [["production", t`Production`], ["development", t`Development`]])}</Field>
       <Field label={t`Status`} hint={t`Revoking ends every sign-in this app issued.`} error={fieldError(save.error, "status")}>
-        {select("status", [["pending", "Pending"], ["approved", "Approved"], ["revoked", "Revoked"]])}</Field>
+        {select("status", [["pending", t`Pending`], ["approved", t`Approved`], ["revoked", t`Revoked`]])}</Field>
       <Field label={t`Oldest supported version`} hint={t`For example 1.4.0. Blank for any.`} error={fieldError(save.error, "min_supported_version")}>
         <input className="desk-input" value={form.min_supported_version ?? ""} onChange={event => set("min_supported_version", event.target.value)} />
       </Field>

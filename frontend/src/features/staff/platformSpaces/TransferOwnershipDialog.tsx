@@ -6,16 +6,16 @@ import { ActionDialog } from "./ActionDialog";
 import { useSpaceAction, type HealthCard, type TransferBody, type TransferResult } from "./spacesApi";
 
 type Outcome = TransferBody["previous_outcome"];
-const OUTCOMES: [Outcome, string][] = [
-  ["keep_staff", "Keep them as staff with the roles below"],
-  ["revoke", "Remove their staff access"],
-  ["keep_manager", "Keep them as a second Space Manager"],
+const OUTCOMES = (): [Outcome, string][] => [
+  ["keep_staff", t`Keep them as staff with the roles below`],
+  ["revoke", t`Remove their staff access`],
+  ["keep_manager", t`Keep them as a second Space Manager`],
 ];
 /** Built-in staff roles a previous manager may keep (never `space_manager`). */
-export const STAFF_ROLES: [string, string][] = [
-  ["inventory_manager", "Inventory Manager"], ["machine_manager", "Machine Manager"], ["event_manager", "Event Manager"],
-  ["booking_manager", "Booking Manager"], ["handover", "Handover"], ["technician", "Technician"], ["shop_manager", "Shop Manager"],
-  ["fundraising", "Fundraising"],
+export const STAFF_ROLES = (): [string, string][] => [
+  ["inventory_manager", t`Inventory Manager`], ["machine_manager", t`Machine Manager`], ["event_manager", t`Event Manager`],
+  ["booking_manager", t`Booking Manager`], ["handover", t`Handover`], ["technician", t`Technician`], ["shop_manager", t`Shop Manager`],
+  ["fundraising", t`Fundraising`],
 ];
 
 export function TransferOwnershipDialog({ card, onClose }: { card: HealthCard; onClose: () => void }) {
@@ -48,13 +48,13 @@ export function TransferOwnershipDialog({ card, onClose }: { card: HealthCard; o
     </Field>
     {previous !== null ? <fieldset className="grid gap-2">
       <legend className="mb-1 text-sm font-semibold text-ink">{t`What happens to the current manager`}</legend>
-      {OUTCOMES.map(([value, label]) => <label key={value} className="flex min-h-11 items-center gap-3 text-sm text-ink">
+      {OUTCOMES().map(([value, label]) => <label key={value} className="flex min-h-11 items-center gap-3 text-sm text-ink">
         <input type="radio" name="previous-outcome" value={value} checked={outcome === value} onChange={() => setOutcome(value)} />{label}
       </label>)}
     </fieldset> : null}
     {needsRoles ? <fieldset className="grid gap-1 sm:grid-cols-2">
       <legend className="mb-1 text-sm font-semibold text-ink">{t`Roles they keep`}</legend>
-      {STAFF_ROLES.map(([slug, label]) => <label key={slug} className="flex min-h-11 items-center gap-3 text-sm text-ink">
+      {STAFF_ROLES().map(([slug, label]) => <label key={slug} className="flex min-h-11 items-center gap-3 text-sm text-ink">
         <input type="checkbox" checked={roles.includes(slug)} onChange={() => toggle(slug)} />{label}
       </label>)}
     </fieldset> : null}

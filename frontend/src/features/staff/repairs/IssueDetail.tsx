@@ -14,7 +14,8 @@ import { AREA_LABELS, OPEN_STATES, STATE_LABELS, stateTone, useIssue, useIssueSt
 import { useSubjectOptions } from "./subjectsApi";
 
 /** One issue: what was reported, who works it, every step so far, and the next step for this viewer. */
-export function IssueDetail({ id, makerspaceId, onBack }: { id: number; makerspaceId: number; onBack: () => void }) {
+/** `timeZone` is the space's, so a date field defaults to the space's today. */
+export function IssueDetail({ id, makerspaceId, timeZone, onBack }: { id: number; makerspaceId: number; timeZone?: string; onBack: () => void }) {
   const query = useIssue(id);
   const issue = query.data;
   const manager = issue?.viewer_role === "manager";
@@ -22,7 +23,7 @@ export function IssueDetail({ id, makerspaceId, onBack }: { id: number; makerspa
   const items = useSubjectOptions(makerspaceId, "inventory_product", manager).options;
   const step = useIssueStep(id);
   const [open, setOpen] = useState<string | null>(null);
-  const specs = issue ? stepSpecs(issue, technicians, manager ? items : []) : {};
+  const specs = issue ? stepSpecs(issue, technicians, manager ? items : [], timeZone) : {};
   const spec = open ? specs[open] : undefined;
   const actions = issue ? nextSteps(issue, manager, key => setOpen(key), () => step.mutate({ step: "start" }),
     () => step.mutate({ step: "assign", body: { myself: true } }), step.isPending) : { primary: undefined, overflow: [] };
@@ -49,18 +50,18 @@ function nextSteps(issue: Issue, manager: boolean, open: (key: string) => void, 
   const working = ["triaged", "assigned", "in_progress"].includes(issue.state);
   const item = (key: string, label: string, extra: Partial<Action> = {}): Action => ({ label, onClick: () => open(key), ...extra });
   let primary: Action | undefined;
-  if (manager && issue.state === "reported") primary = item("triage", "Triage");
+  if (manager && issue.state === "reported") primary = item("triage", t`Triage`);
   else if (issue.state === "triaged" || issue.state === "assigned") primary = { label: t`Start work`, onClick: start, pending };
-  else if (issue.state === "in_progress") primary = item("fix", "Mark fixed", { icon: "Check" });
-  else if (manager && issue.state === "fixed") primary = item("close", "Close");
+  else if (issue.state === "in_progress") primary = item("fix", t`Mark fixed`, { icon: "Check" });
+  else if (manager && issue.state === "fixed") primary = item("close", t`Close`);
   const overflow: Action[] = [];
-  if (manager && working) overflow.push(item("dispatch", "Send to technicians", { icon: "Send" }), { label: t`Assign to me`, onClick: self });
-  if (working) overflow.push(item("visit", "Log a visit"), item("remark", "Add a remark"), item("used", "Part used"),
-    item("needed", "Part needed"), item("quote", "Record a quote"));
-  if (manager && issue.quote_state === "pending") overflow.push(item("approve", "Approve quote"), item("decline", "Decline quote"));
-  if (manager && issue.quote_state === "approved" && !issue.payout_entry_id) overflow.push(item("payout", "Record payout"));
-  if (manager && issue.state === "reported") overflow.push(item("fix", "Fix it myself"));
-  if (live) overflow.push(item("service", "In or out of service", { icon: "CircleSlash" }));
-  if (manager && live) overflow.push(item("reject", "Reject", { tone: "danger" }));
+  if (manager && working) overflow.push(item("dispatch", t`Send to technicians`, { icon: "Send" }), { label: t`Assign to me`, onClick: self });
+  if (working) overflow.push(item("visit", t`Log a visit`), item("remark", t`Add a remark`), item("used", t`Part used`),
+    item("needed", t`Part needed`), item("quote", t`Record a quote`));
+  if (manager && issue.quote_state === "pending") overflow.push(item("approve", t`Approve quote`), item("decline", t`Decline quote`));
+  if (manager && issue.quote_state === "approved" && !issue.payout_entry_id) overflow.push(item("payout", t`Record payout`));
+  if (manager && issue.state === "reported") overflow.push(item("fix", t`Fix it myself`));
+  if (live) overflow.push(item("service", t`In or out of service`, { icon: "CircleSlash" }));
+  if (manager && live) overflow.push(item("reject", t`Reject`, { tone: "danger" }));
   return { primary, overflow };
 }

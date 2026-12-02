@@ -15,12 +15,10 @@ describe("the Spaces platform tab", () => {
     expect(staffTabPath("platform-spaces", false, "north-lab")).toBe("/admin/platform-spaces");
     const nav = sidebarSections(["platform-dashboard", "platform-spaces", "platform"], "platform-spaces");
     // SA-4 (decision 285): one heading per /control/ group, named as there.
-    expect(nav.find(section => section.key === "platform:overview")?.items.map(item => item.key)).toEqual(["platform-dashboard"]);
-    const spaces = nav.find(section => section.key === "platform:spaces");
-    expect(spaces?.label).toBe("Spaces");
-    expect(spaces?.items.map(item => item.key)).toEqual(["platform-spaces"]);
-    expect(spaces?.items[0].label).toBe("Spaces");
-    // 0.12.0: the settings-like platform pages sit in their own section.
-    expect(nav.find(section => section.key === "platform:settings")?.items.map(item => item.key)).toEqual(["platform"]);
+    // UX-FIX-2: one "Platform" heading holds every platform page (no heading repeats its single link).
+    const platform = nav.find(section => section.key === "platform");
+    expect(platform?.label).toBe("Platform");
+    expect(platform?.items.map(item => item.key)).toEqual(["platform-dashboard", "platform-spaces", "platform"]);
+    expect(platform?.items[1].label).toBe("Spaces");
   });
 });

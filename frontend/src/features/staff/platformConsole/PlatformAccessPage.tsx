@@ -14,7 +14,7 @@ export function PlatformAccessPage({ makerspaces, currentUser, onAuthRefresh }: 
     subtitle={t`Find any account, disable it or reset its two-step sign-in, and manage each space's staff and Space Managers.`}
     sections={[
       { key: "accounts", label: t`Accounts`, rows: <AccountsSection />,
-        description: t`Search by username or email. Disabling ends every session and revokes staff roles; a reset clears every sign-in factor.` },
+        description: t`Look up an account by its exact user name. Disabling ends every session and revokes staff roles; a reset clears every sign-in factor.` },
       { key: "staff", label: t`Staff & Space Managers`,
         page: <Users makerspaces={makerspaces} isSuperadmin currentUser={currentUser} onAuthRefresh={onAuthRefresh} /> },
       { key: "admins", label: t`Platform admins`, rows: <PlatformAdminsSection />,

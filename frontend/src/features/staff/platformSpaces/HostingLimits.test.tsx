@@ -23,6 +23,23 @@ describe("hosting switch, limits and request rates (decision 234)", () => {
       { method: "PUT", body: JSON.stringify({ enabled: true }) }, "platform"));
   });
 
+  it("closes new hosting requests from the console and locks it when the environment closes them", async () => {
+    const base = { enabled: true, forced_by_environment: false, applications_open: true, applications_forced_by_environment: false };
+    staffRequest.mockImplementation(async (_path: string, init?: RequestInit) =>
+      init?.method === "PUT" ? { ...base, applications_open: false } : base);
+    mount(<HostingSwitchSection />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Accept new hosting requests/ }));
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/platform/hosting-switch",
+      { method: "PUT", body: JSON.stringify({ applications_open: false }) }, "platform"));
+  });
+
+  it("shows the request switch read-only while HOSTING_APPLICATIONS_OPEN closes it", async () => {
+    staffRequest.mockResolvedValue({ enabled: true, forced_by_environment: false, applications_open: false, applications_forced_by_environment: true });
+    mount(<HostingSwitchSection />);
+    expect(await screen.findByRole("checkbox", { name: /Accept new hosting requests/ })).toBeDisabled();
+    expect(screen.getByText(/Remove that setting to control it here/, { selector: "p" })).toBeVisible();
+  });
+
   it("locks the switch when the environment forces it", async () => {
     staffRequest.mockResolvedValue({ enabled: true, forced_by_environment: true });
     mount(<HostingSwitchSection />);

@@ -12,7 +12,7 @@ const accessCopy = (status: string): [string, Tone] => status === "active" ? [t`
   : status === "restricted" ? [t`Access: restricted`, "warn"] : status === "suspended" ? [t`Access: suspended`, "danger"]
   : [t`Access: ${status}`, "neutral"];
 const accountKindLabel = (kind: string) => ({ member: t`Person`, staff: t`Staff-only account`, platform: t`Platform operator` } as Record<string, string>)[kind]
-  ?? kind.replace(/_/g, " ");
+  ?? kind;
 
 type Copy = { title: string; confirm: string; message: string; done: string; danger?: boolean; reason?: boolean };
 const getCopy = (): Record<AccountAction, Copy> => ({
@@ -22,6 +22,12 @@ const getCopy = (): Record<AccountAction, Copy> => ({
     message: t`Staff roles stay revoked; restore them per space.` },
   "reset-two-step": { title: t`Reset two-step sign-in`, confirm: t`Reset two-step`, done: t`Two-step sign-in reset.`, danger: true, reason: true,
     message: t`Every sign-in factor is cleared and sessions end.` },
+  restrict: { title: t`Restrict this account`, confirm: t`Restrict account`, done: t`Account restricted.`, danger: true, reason: true,
+    message: t`They can still sign in and pay what they owe, but cannot borrow or make new requests until you restore access.` },
+  suspend: { title: t`Suspend this account`, confirm: t`Suspend account`, done: t`Account suspended.`, danger: true, reason: true,
+    message: t`Their account stays suspended in every space until you restore access. Charges they owe stay on record.` },
+  "restore-access": { title: t`Restore access`, confirm: t`Restore access`, done: t`Access restored.`,
+    message: t`Their restriction or suspension ends now. The reason stays in the audit log.` },
 });
 
 function AccountDialog({ account, action, onClose }: { account: PlatformAccount; action: AccountAction; onClose: () => void }) {
@@ -36,6 +42,7 @@ function AccountDialog({ account, action, onClose }: { account: PlatformAccount;
 function AccountCard({ account, onAction }: { account: PlatformAccount; onAction: (action: AccountAction) => void }) {
   const [access, tone] = accessCopy(account.access_status);
   const roles = account.staff_role_count;
+  const communityAccess = account.account_kind === "member" && roles === 0;
   return <ListRow title={account.username}
     meta={`${accountKindLabel(account.account_kind)} · ${plural(roles, { one: "# staff role", other: "# staff roles" })}`}
     right={<div className="grid gap-2">
@@ -49,7 +56,15 @@ function AccountCard({ account, onAction }: { account: PlatformAccount; onAction
           ? <button type="button" className="desk-button-danger-outline" onClick={() => onAction("disable")}>{t`Disable…`}</button>
           : <button type="button" className="desk-button" onClick={() => onAction("enable")}>{t`Re-enable…`}</button>}
         <button type="button" className="desk-button-danger-outline" onClick={() => onAction("reset-two-step")}>{t`Reset two-step…`}</button>
+        {communityAccess ? account.access_status === "active" ? <>
+          <button type="button" className="desk-button-danger-outline" onClick={() => onAction("restrict")}>{t`Restrict…`}</button>
+          <button type="button" className="desk-button-danger-outline" onClick={() => onAction("suspend")}>{t`Suspend…`}</button>
+        </> : <button type="button" className="desk-button" onClick={() => onAction("restore-access")}>{t`Restore access…`}</button> : null}
       </div>
+      {/* The people API refuses a staff or platform account; say so instead of offering a refused control. */}
+      {communityAccess ? null : <p className="text-sm text-muted">{account.account_kind === "platform"
+        ? t`Platform operator accounts are not restricted or suspended here.`
+        : t`This account holds staff roles. Revoke them under Staff & roles before restricting or suspending it.`}</p>}
     </div>} />;
 }
 

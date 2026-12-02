@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { CollapsibleSection, EmptyState, ErrorText, ListRow, Pagination, RelativeTime, StatusPill } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
@@ -19,6 +20,12 @@ function DeleteDialog({ spaceId, surface, row, onClose }: Scope & { row: ChatTem
     onSubmit={() => remove.mutate(row.id, { onSuccess: () => { toast(t`Template deleted.`); onClose(); } })} />;
 }
 
+/** "changed <when>" as one message, the relative time kept as its own element. */
+function ChangedAt({ at }: { at: string }) {
+  const when = <RelativeTime date={at} exact />;
+  return <Trans>changed {when}</Trans>;
+}
+
 /** One space's templates: list, add, edit, delete. Shared by the superadmin console and a Space Manager's settings. */
 export function ChatTemplateList({ space, surface = "platform" }: { space: PickedSpace; surface?: ChatTemplateSurface }) {
   const [page, setPage] = useState(1);
@@ -27,14 +34,15 @@ export function ChatTemplateList({ space, surface = "platform" }: { space: Picke
   const [deleting, setDeleting] = useState<ChatTemplate | null>(null);
   const list = useChatTemplates(space.id, page, surface);
   const rows = list.data?.results ?? [];
+  const name = space.name;
   return <div className="grid gap-3">
     <CollapsibleSection title={t`New template`} open={adding} onToggle={() => setAdding(!adding)}><ChatTemplateForm spaceId={space.id} surface={surface} /></CollapsibleSection>
     {list.isLoading ? <LogoLoader size={48} className="min-h-24 py-3" />
       : list.isError ? <ErrorText resource={t`chat templates`} onRetry={isRetryable(list.error) ? () => { void list.refetch(); } : undefined} />
-      : !rows.length ? <EmptyState message={`${space.name} uses the built-in text for every event.`} />
+      : !rows.length ? <EmptyState message={t`${name} uses the built-in text for every event.`} />
       : <div className="grid gap-3">{rows.map(row => <div key={row.id} className="grid gap-2">
         <ListRow title={`${row.feature} · ${row.event}`}
-          meta={<>changed <RelativeTime date={row.updated_at} exact /> · {row.text_body.length > 120 ? `${row.text_body.slice(0, 120)}…` : row.text_body}</>}
+          meta={<><ChangedAt at={row.updated_at} /> · {row.text_body.length > 120 ? `${row.text_body.slice(0, 120)}…` : row.text_body}</>}
           right={<div className="flex flex-wrap items-center gap-2">
             <StatusPill label={row.is_active ? t`In use` : t`Not in use`} tone={row.is_active ? "success" : "neutral"} />
             <button type="button" className="desk-button" aria-label={t`Edit the ${row.event} template`} aria-expanded={editing === row.id}

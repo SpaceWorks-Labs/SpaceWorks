@@ -76,6 +76,7 @@ function ListControl({ setting, id, disabled, onChange }: Props) {
       <button type="button" className="desk-button min-h-11" disabled={disabled || !entry.trim()} onClick={add}>{t`Add`}</button>
       <button type="button" className="desk-button-primary min-h-11" disabled={disabled || !dirty || Boolean(problem)} onClick={() => onChange(entries)}>{t`Save list`}</button>
     </div>
+    {entries.length ? <p className="text-sm text-warn-ink">{t`Only these networks can reach this space once you save. Include the network you are using now, or you will lose access from here.`}</p> : null}
     <Problem id={`${id}-problem`} message={problem} />
   </div>;
 }

@@ -5,12 +5,14 @@ import { AuditLog } from "../panels/AuditLog";
 import { IpAccessSection } from "../platformParity/IpAccessSection";
 import { openSpaceTab } from "./openSpaceTab";
 import { PlatformSectionPage } from "./PlatformSectionPage";
+import { InstallTimeSignIn } from "../platformParity/InstallTimeSignIn";
 
 /** Each space's sign-in rules live on that space's Security page; the platform lock is set there (a floor it can only tighten). */
 function SpaceLocks({ makerspaces }: { makerspaces: Makerspace[] }) {
   if (!makerspaces.length) return <EmptyState message={t`No spaces yet. Create one under Spaces.`} />;
   return <div className="grid gap-3">
-    <p className="text-sm text-muted">{t`Open a space's Security page to change or lock its session length, CAPTCHA, passkeys and staff IP allow-list. Two-step sign-in is always on for every space staff role.`}</p>
+    <p className="text-sm text-muted">{t`Open a space's Security page to change or lock its session length, CAPTCHA, passkeys and staff IP allow-list. Two-step sign-in for staff follows the deployment's setting chosen at install: when it is on, a space can require it for its staff.`}</p>
+    <InstallTimeSignIn compact />
     {makerspaces.map(space => <ListRow key={space.id} title={space.name} meta={space.public_code || space.slug}
       right={<button type="button" className="desk-button" onClick={() => openSpaceTab(space.id, "/admin/security")}>
         {t`Security settings`}<span className="sr-only"> {space.name}</span></button>} />)}

@@ -59,4 +59,16 @@ describe("RequestsSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(screen.queryByText("s3cret-once")).not.toBeInTheDocument());
   });
+
+  it("approves an archive request and refreshes the Spaces health cards and space lists (UX-D P1)", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    render(<QueryClientProvider client={client}><RequestsSection /></QueryClientProvider>);
+    fireEvent.click(await screen.findByRole("button", { name: "Approve the archive request of North Lab" }));
+    fireEvent.click(screen.getByRole("button", { name: "Archive space" }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/platform/archive-requests/1/approve", expect.objectContaining({ method: "POST" }), "platform"));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["platform-space-health"] }));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["staff", "makerspaces"] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["platform-queue", "archive-requests"] });
+  });
 });

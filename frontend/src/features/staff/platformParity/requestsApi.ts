@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
 import { post, type Page } from "./parityRequest";
+import { healthKey } from "../platformSpaces/spacesApi";
 
 export type QueueKind = "archive-requests" | "api-key-requests" | "subdomain-requests";
 export type QueueDecision = "approve" | "decline" | "reject";
@@ -38,7 +39,13 @@ export function useQueueDecision<R>(kind: QueueKind, id: number, decision: Queue
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: Record<string, string>) => post<R>(`/admin/platform/${kind}/${id}/${decision}`, body),
-    onSuccess: () => client.invalidateQueries({ queryKey: queueKey(kind) }),
+    onSuccess: async () => {
+      // An approved archive (or web address) changes the space itself: refresh the Spaces health cards and the
+      // space lists too, or the card keeps offering "Archive now" on a space that is already archived.
+      await Promise.all([client.invalidateQueries({ queryKey: queueKey(kind) }),
+        ...(kind === "api-key-requests" ? [] : [client.invalidateQueries({ queryKey: healthKey }),
+          client.invalidateQueries({ queryKey: ["staff", "makerspaces"] })])]);
+    },
     gcTime: 0,
   });
 }

@@ -29,6 +29,7 @@ const IMPLIED: Record<string, readonly string[]> = {
   manage_machines: ["manage_printing", "collect_service_request"], manage_member_cards: ["scan_member_cards"],
   manage_members: ["manage_member_cards", "scan_member_cards", "view_member_units"],
   manage_shop: ["sell_shop", "view_shop"], sell_shop: ["view_shop"],
+  edit_inventory: ["view_inventory"], // UI-FIX-ROLES M3
 };
 
 /** What the signed-in member (no staff action) meets in each area of the member app and public pages. */

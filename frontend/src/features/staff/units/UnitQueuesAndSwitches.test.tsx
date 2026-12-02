@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -38,6 +38,8 @@ describe("import review queue (verify mode)", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Approve" })[0]);
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/4/member-import-reviews/40/approve", { method: "POST" }));
     fireEvent.click(screen.getAllByRole("button", { name: "Reject" })[1]);
+    // UX-B 1.0.0 open P2: a reject is confirmed first.
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Reject this imported row?" })).getByRole("button", { name: "Reject" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/4/member-import-reviews/41/reject", { method: "POST" }));
   });
 

@@ -7,14 +7,21 @@ import { ActionDialog } from "./ActionDialog";
 import { formatMoney, useInvoiceAction, type HostingInvoice } from "./plansApi";
 import { healthKey, listSpaceHealth } from "./spacesApi";
 import { currencyExponent } from "../../../lib/money";
+import { useDebouncedValue } from "../../../lib/useDebouncedValue";
+import { SearchField } from "../../../components/ui/SearchField";
 
 const today = () => new Date().toISOString().slice(0, 10);
-const METHODS = [["bank_transfer", "Bank transfer"], ["cash", "Cash"], ["cheque", "Cheque"], ["card_offline", "Card (offline)"], ["other", "Other"]];
+const METHODS = () => [["bank_transfer", t`Bank transfer`], ["cash", t`Cash`], ["cheque", t`Cheque`], ["card_offline", t`Card (offline)`], ["other", t`Other`]];
 
 export function CreateInvoiceDialog({ onClose }: { onClose: () => void }) {
   const action = useInvoiceAction();
-  const spaces = useQuery({ queryKey: [...healthKey, "", "", 1], queryFn: () => listSpaceHealth({ page: 1 }) });
-  const [form, setForm] = useState({ space: "", amount: "", currency: "USD", description: "", due: today(), start: "", end: "" });
+  // UX-D P1: the list is paginated (24 a page), so a name search reaches every space, not only the first page.
+  const [search, setSearch] = useState("");
+  const term = useDebouncedValue(search.trim(), 300);
+  const spaces = useQuery({ queryKey: [...healthKey, "", term, 1], queryFn: () => listSpaceHealth({ search: term, page: 1 }) });
+  const [form, setForm] = useState({ space: "", spaceName: "", amount: "", currency: "USD", description: "", due: today(), start: "", end: "" });
+  const shown = spaces.data?.results ?? [];
+  const total = spaces.data?.count ?? 0;
   const set = (key: keyof typeof form, value: string) => setForm(current => ({ ...current, [key]: value }));
   const canSubmit = Boolean(form.space) && Number(form.amount) > 0 && /^[A-Za-z]{3}$/.test(form.currency) && form.description.trim() !== "" && Boolean(form.due);
   return <ActionDialog title={t`New invoice`} confirmLabel={t`Create invoice`} pending={action.isPending} error={action.error} canSubmit={canSubmit}
@@ -23,10 +30,15 @@ export function CreateInvoiceDialog({ onClose }: { onClose: () => void }) {
       currency: form.currency.toUpperCase(), description: form.description.trim(), due_on: form.due,
       ...(form.start ? { period_start: form.start } : {}), ...(form.end ? { period_end: form.end } : {}) } },
     { onSuccess: () => { toast(t`Invoice created.`); onClose(); } })}>
-    <Field label={t`Space`}>
-      <select className="desk-input" value={form.space} onChange={event => set("space", event.target.value)}>
+    <Field label={t`Find a space`} hint={total > shown.length ? t`Showing ${shown.length} of ${total} spaces. Type part of a name to find the others.` : undefined}>
+      <SearchField className="desk-input" value={search} onChange={event => setSearch(event.target.value)} />
+    </Field>
+    <Field label={t`Space`} error={spaces.isError ? t`Couldn't load spaces. Close this and try again.` : undefined}>
+      <select className="desk-input" value={form.space} onChange={event => setForm(current => ({ ...current, space: event.target.value,
+        spaceName: event.target.selectedOptions[0]?.text ?? "" }))}>
         <option value="">{spaces.isLoading ? t`Loading…` : t`Choose a space`}</option>
-        {(spaces.data?.results ?? []).map(space => <option key={space.id} value={space.id}>{space.name}</option>)}
+        {form.space && !shown.some(space => String(space.id) === form.space) ? <option value={form.space}>{form.spaceName}</option> : null}
+        {shown.map(space => <option key={space.id} value={space.id}>{space.name}</option>)}
       </select>
     </Field>
     <div className="grid gap-4 sm:grid-cols-2">
@@ -51,7 +63,7 @@ export function RecordPaymentDialog({ invoice, onClose }: { invoice: HostingInvo
       received_on: form.received, ...(form.note.trim() ? { note: form.note.trim() } : {}) } }, { onSuccess: () => { toast(t`Payment recorded.`); onClose(); } })}>
     <Field label={t`Method`}>
       <select className="desk-input" value={form.method} onChange={event => set("method", event.target.value)}>
-        {METHODS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        {METHODS().map(([value, label]) => <option key={value} value={value}>{label}</option>)}
       </select>
     </Field>
     <Field label={t`Reference`} hint={t`A bank reference, receipt or cheque number.`}><input className="desk-input" value={form.reference} onChange={event => set("reference", event.target.value)} /></Field>

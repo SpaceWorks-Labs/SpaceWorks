@@ -29,6 +29,9 @@ export type HostingPlan = {
   price_minor: number; currency: string; billing_period: "monthly" | "yearly" | "none";
   limits: Partial<Record<LimitKey, number | null>>; allowed_modules: string[]; space_count: number; created_at: string; updated_at: string;
 };
+/** Decision 1132(c): what a plan edit leaves above its new limits (server lists up to 50 spaces). */
+export type OverLimitSpace = { makerspace_id: number; name: string; resources: { key: string; label: string; used: number; limit: number }[]; disallowed_modules: string[] };
+export type PlanSaveResult = HostingPlan & { over_limit?: OverLimitSpace[] };
 export type PlanBody = Omit<HostingPlan, "id" | "space_count" | "created_at" | "updated_at">;
 export type PlanAssignment = { makerspace_id: number; plan: HostingPlan; assigned_at: string; trial_ends_at: string | null; trial_expired: boolean };
 export type InvoiceReceipt = { method: string; reference: string; received_on: string; amount_minor: number; recorded_at: string; recorded_by?: string | null; note: string };
@@ -37,8 +40,10 @@ export type HostingInvoice = {
   amount_minor: number; currency: string; due_on: string; period_start: string | null; period_end: string | null;
   status: "open" | "paid" | "void"; overdue: boolean; paid_at: string | null; voided_at: string | null; void_reason: string;
   receipts: InvoiceReceipt[]; online_payable: boolean; created_at: string;
+  billing_contact_ids?: number[]; billing_contact_options?: { id: number; name: string }[];
 };
 export type BillingSettings = {
+  notice_templates?: import("./BillingNoticeTemplates").BillingNoticeTemplates;
   auto_enforce_enabled: boolean; grace_days: number; online_billing_switch: boolean; provider: "" | "stripe" | "razorpay";
   stripe_secret_key_set: boolean; stripe_webhook_secret_set: boolean; razorpay_key_id: string;
   razorpay_key_secret_set: boolean; razorpay_webhook_secret_set: boolean; updated_at: string;
@@ -59,10 +64,29 @@ export function usePlans(enabled = true) {
 export function useSavePlan(id: number | null) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: PlanBody) => id === null ? post<HostingPlan>(`${P}/hosting-plans`, body)
-      : staffRequest<HostingPlan>(`${P}/hosting-plans/${id}`, { method: "PATCH", body: JSON.stringify(body) }, "platform"),
+    mutationFn: (body: PlanBody) => id === null ? post<PlanSaveResult>(`${P}/hosting-plans`, body)
+      : staffRequest<PlanSaveResult>(`${P}/hosting-plans/${id}`, { method: "PATCH", body: JSON.stringify(body) }, "platform"),
     onSuccess: () => client.invalidateQueries({ queryKey: plansKey }),
   });
+}
+
+/** Decision 1132(c) dry run: the same PATCH with `?dry_run=true`. Nothing persists; the answer carries `over_limit`. */
+export function useDryRunPlan(id: number) {
+  return useMutation({
+    mutationFn: (body: PlanBody) => staffRequest<PlanSaveResult & { dry_run?: boolean }>(`${P}/hosting-plans/${id}?dry_run=true`,
+      { method: "PATCH", body: JSON.stringify(body) }, "platform"),
+  });
+}
+
+/** True when an edit lowers a limit (including "unlimited" to a number) or removes a feature (including "every feature"). */
+export function lowersPlan(plan: HostingPlan, body: PlanBody): boolean {
+  const lowerLimit = LIMIT_KEYS.some(key => {
+    const before = plan.limits[key] ?? null; const after = body.limits[key] ?? null;
+    return after !== null && (before === null || after < before);
+  });
+  const before = plan.allowed_modules; const after = body.allowed_modules;
+  const lowerModules = after.length > 0 && (before.length === 0 || before.some(key => !after.includes(key)));
+  return lowerLimit || lowerModules;
 }
 
 export function useSpacePlan(spaceId: number) {

@@ -9,9 +9,8 @@ import { isRetryable } from "../../../lib/api/errors";
 function summary(plan: HostingPlan) {
   const amount = formatMoney(plan.price_minor, plan.currency);
   const price = plan.billing_period === "none" ? t`No recurring bill` : plan.billing_period === "yearly" ? t`${amount} a year` : t`${amount} a month`;
-  const trial = plan.trial_days ? ` · ${t`${plan.trial_days}-day trial`}` : "";
-  const spaces = ` · ${plural(plan.space_count, { one: "# space", other: "# spaces" })}`;
-  return price + trial + spaces;
+  const spaces = plural(plan.space_count, { one: "# space", other: "# spaces" });
+  return plan.trial_days ? t`${price} · ${plan.trial_days}-day trial · ${spaces}` : t`${price} · ${spaces}`;
 }
 
 /** Hosting plans: the limits and price a hosted space runs under. Assign one from a space's Manage menu. */

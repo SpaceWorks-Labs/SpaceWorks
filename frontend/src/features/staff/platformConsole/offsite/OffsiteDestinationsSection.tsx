@@ -1,4 +1,5 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { CollapsibleSection, EmptyState, ErrorText, ListRow, Pagination, RelativeTime, StatusPill } from "../../../../components/ui";
 import { toast } from "../../../../components/ui/toastStore";
@@ -6,7 +7,7 @@ import { actionErrorText } from "../../platformSpaces/ActionDialog";
 import { PAGE_SIZE } from "../../platformParity/parityRequest";
 import { TypedConfirmDialog } from "../../platformSpaceKeys/TypedConfirmDialog";
 import { OffsiteDestinationForm } from "./OffsiteDestinationForm";
-import { OffsiteUploads } from "./OffsiteUploads";
+import { OffsiteUploads, offsiteErrorLabel } from "./OffsiteUploads";
 import { useDestinations, useProbeDestination, usePushNow, useRetireDestination, type Destination } from "./offsiteApi";
 import { LogoLoader } from "../../../../components/LogoLoader";
 import { BoxArt } from "../../../../components/BoxSpinner";
@@ -20,19 +21,29 @@ function RetireDialog({ destination, onClose }: { destination: Destination; onCl
     onConfirm={() => retire.mutate(destination.id, { onSuccess: () => { toast(t`Destination retired.`); onClose(); } })} />;
 }
 
+/** " · keeps N days · last copy <when>": each clause one message, the relative time kept as an element. */
+function DestinationMeta({ destination, where }: { destination: Destination; where: string }) {
+  const lastCopy = destination.last_success_at ? <RelativeTime date={destination.last_success_at} exact /> : null;
+  return <>{where}{plural(destination.retention_days, { one: " · keeps # day", other: " · keeps # days" })}
+    {lastCopy ? <Trans> · last copy {lastCopy}</Trans> : t` · no copy yet`}</>;
+}
+
 function DestinationRow({ destination, onRetire }: { destination: Destination; onRetire: () => void }) {
   const [panel, setPanel] = useState<"edit" | "uploads" | null>(null);
   const probe = useProbeDestination();
   const retired = Boolean(destination.retired_at);
-  const where = [destination.endpoint_url || "AWS S3", destination.bucket + (destination.prefix ? `/${destination.prefix}` : "")].join(" · ");
-  const test = () => probe.mutate(destination.id, { onSuccess: result => toast(result.ok ? t`Write, read-back and delete all worked.` : t`Test failed: ${result.error_code}`) });
+  const where = [destination.endpoint_url || t`AWS S3`, destination.bucket + (destination.prefix ? `/${destination.prefix}` : "")].join(" · ");
+  const test = () => probe.mutate(destination.id, { onSuccess: result => {
+    const reason = offsiteErrorLabel(result.error_code);
+    toast(result.ok ? t`Write, read-back and delete all worked.` : t`Test failed: ${reason}`);
+  } });
+  const lastError = offsiteErrorLabel(destination.last_error_code);
   return <div className="grid gap-2 rounded-xl border border-line bg-panel p-3">
     <ListRow title={destination.name}
-      meta={<>{where}{t` · keeps ${destination.retention_days} days`}
-        {destination.last_success_at ? <>{t` · last copy `}<RelativeTime date={destination.last_success_at} exact /></> : t` · no copy yet`}</>}
+      meta={<DestinationMeta destination={destination} where={where} />}
       right={<div className="flex flex-wrap items-center gap-2">
         <StatusPill label={retired ? t`Retired` : destination.enabled ? t`Pushing` : t`Paused`} tone={retired ? "neutral" : destination.enabled ? "success" : "warn"} />
-        {destination.last_error_code && !retired ? <StatusPill label={t`Error: ${destination.last_error_code}`} tone="danger" /> : null}
+        {destination.last_error_code && !retired ? <StatusPill label={t`Error: ${lastError}`} tone="danger" /> : null}
       </div>} />
     <div className="flex flex-wrap gap-2">
       <button type="button" className="desk-button" aria-expanded={panel === "uploads"} onClick={() => setPanel(panel === "uploads" ? null : "uploads")}>{t`Copies`}</button>

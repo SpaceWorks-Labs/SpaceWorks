@@ -1,4 +1,5 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { EmptyState, ErrorText, ListRow, Pagination, RelativeTime, StatusPill } from "../../../components/ui";
 import { DrillSettingsForm } from "./DrillSettingsForm";
@@ -8,12 +9,42 @@ import { RunDrillForm } from "./RunDrillForm";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
 
+/** The restore error codes a drill can record (backup SpaceRestoreError); unknown codes show raw. */
+function drillErrorLabel(code: string): string {
+  const labels: Record<string, string> = {
+    archive_unreadable: t`archive unreadable`, archive_unavailable: t`archive unavailable`,
+    archive_not_restorable: t`archive not restorable`, archive_digest_mismatch: t`archive does not match its digest`,
+    archive_newer_than_code: t`archive newer than this server`, wrong_space: t`archive is for another space`,
+    wrong_scope: t`archive has the wrong scope`, unsafe_input: t`unsafe archive contents`,
+    integrity_check_failed: t`integrity check failed`, object_verification_failed: t`file verification failed`,
+    dangling_references: t`dangling references`, encryption_failed: t`encryption failed`,
+    server_identity_missing: t`server identity missing`, deployment_busy: t`server busy`, live_drift: t`live data changed`,
+    drill_failed: t`drill could not complete`, drill_row_rejected: t`a row was rejected`, drill_row_count: t`row count mismatch`,
+    drill_object_mismatch: t`file mismatch`, drill_not_isolated: t`drill database not isolated`,
+    drill_keys_invalid: t`archive keys invalid`, drill_database_failed: t`drill database failed`,
+  };
+  return labels[code] ?? code;
+}
+
 function checksText(report: DrillReport) {
   const parts: string[] = [];
-  if (typeof report.checks.row_total === "number") parts.push(`${report.checks.row_total} rows`);
-  if (typeof report.checks.objects_verified === "number") parts.push(`${report.checks.objects_verified} files verified`);
-  if (report.outcome === "failed" && report.error_code) parts.push(`error ${report.error_code}`);
+  const rows = report.checks.row_total;
+  const files = report.checks.objects_verified;
+  if (typeof rows === "number") parts.push(plural(rows, { one: "# row", other: "# rows" }));
+  if (typeof files === "number") parts.push(plural(files, { one: "# file verified", other: "# files verified" }));
+  if (report.outcome === "failed" && report.error_code) {
+    const reason = drillErrorLabel(report.error_code);
+    parts.push(t`error: ${reason}`);
+  }
   return parts.length ? ` · ${parts.join(" · ")}` : "";
+}
+
+/** "started <when> · finished <when>" as one message, the relative times kept as elements. */
+function DrillTimes({ report }: { report: DrillReport }) {
+  const started = <RelativeTime date={report.started_at} exact />;
+  if (!report.finished_at) return <Trans>started {started}</Trans>;
+  const finished = <RelativeTime date={report.finished_at} exact />;
+  return <Trans>started {started} · finished {finished}</Trans>;
 }
 
 function Reports() {
@@ -27,8 +58,7 @@ function Reports() {
       : !rows.length ? <EmptyState message={t`No drills have run yet.`} />
       : <div className="grid gap-3">{rows.map(report => <ListRow key={report.id}
         title={report.makerspace_name ?? t`Space #${report.makerspace_id} (deleted)`}
-        meta={<>started <RelativeTime date={report.started_at} exact />
-          {report.finished_at ? <> {t` · finished `}<RelativeTime date={report.finished_at} exact /></> : null}{checksText(report)}</>}
+        meta={<><DrillTimes report={report} />{checksText(report)}</>}
         right={<StatusPill label={report.outcome === "passed" ? t`Passed` : t`Failed`} tone={report.outcome === "passed" ? "success" : "danger"} />} />)}
       </div>}
     <Pagination page={page} totalPages={Math.max(1, Math.ceil((list.data?.count ?? 0) / PAGE_SIZE))} onChange={setPage}

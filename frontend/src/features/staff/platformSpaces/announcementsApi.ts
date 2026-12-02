@@ -29,7 +29,8 @@ export function useCreateAnnouncement() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: AnnouncementBody) => post<Announcement>(BASE, body),
-    onSuccess: () => client.invalidateQueries({ queryKey: key }),
+    // The live banners every console reads (platformNoticesApi) change with it (UX-D).
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: key }), client.invalidateQueries({ queryKey: ["platform-notices"] })]),
   });
 }
 
@@ -37,6 +38,6 @@ export function useCancelAnnouncement() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => post<Announcement>(`${BASE}/${id}/cancel`),
-    onSuccess: () => client.invalidateQueries({ queryKey: key }),
+    onSuccess: () => Promise.all([client.invalidateQueries({ queryKey: key }), client.invalidateQueries({ queryKey: ["platform-notices"] })]),
   });
 }

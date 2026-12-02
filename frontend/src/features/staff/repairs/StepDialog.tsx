@@ -22,7 +22,9 @@ export function StepDialog({ title, submitLabel, fields, makerspaceId, pending, 
   const [values, setValues] = useState<Record<string, string>>(
     Object.fromEntries(fields.map(field => [field.name, field.initial ?? (field.kind === "select" ? field.options?.[0]?.value ?? "" : "")])));
   const [files, setFiles] = useState<File[]>([]);
-  const [uploading, setUploading] = useState("");
+  // UX-B: a failed upload is an error to retry, never a state that keeps the submit disabled forever.
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState("");
   const missing = fields.some(field => field.required && field.kind !== "photos" && !String(values[field.name] ?? "").trim());
   const set = (name: string, value: string) => setValues(current => ({ ...current, [name]: value }));
   async function submit() {
@@ -37,26 +39,27 @@ export function StepDialog({ title, submitLabel, fields, makerspaceId, pending, 
       else body[field.name] = value.trim();
     }
     if (fields.some(field => field.kind === "photos")) {
+      setUploadError("");
+      setUploading(true);
       try {
-        setUploading("Uploading photos…");
         body.photos = await Promise.all(files.map(file => uploadIssuePhoto(makerspaceId, file)));
       } catch (problem) {
-        setUploading(problem instanceof Error ? problem.message : "A photo could not be uploaded.");
+        setUploadError(problem instanceof Error ? problem.message : t`A photo could not be uploaded.`);
         return;
-      }
-      setUploading("");
+      } finally { setUploading(false); }
     }
     onSubmit(body);
   }
   return <Modal open title={title} onClose={onClose}>
     <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (!missing) void submit(); }}>
-      {fields.map(field => <FieldInput key={field.name} field={field} value={values[field.name] ?? ""} set={set} onFiles={setFiles} />)}
+      {fields.map(field => <FieldInput key={field.name} field={field} value={values[field.name] ?? ""} set={set} onFiles={next => { setFiles(next); setUploadError(""); }} />)}
       {note ? <p className="text-sm text-muted">{note}</p> : null}
-      {uploading ? <p role="status" className="text-sm text-muted">{uploading}</p> : null}
+      {uploading ? <p role="status" className="text-sm text-muted">{t`Uploading photos…`}</p> : null}
+      {uploadError ? <p role="alert" className="text-sm text-danger">{uploadError}</p> : null}
       {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
       <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-3">
         <button type="button" className="desk-button-ghost" onClick={onClose}>{t`Cancel`}</button>
-        <button type="submit" className="desk-button-primary" disabled={missing || pending || !!uploading}>{pending ? <><BoxArt size={16} mono />{t`Saving…`}</> : submitLabel}</button>
+        <button type="submit" className="desk-button-primary" disabled={missing || pending || uploading}>{pending ? <><BoxArt size={16} mono />{t`Saving…`}</> : submitLabel}</button>
       </div>
     </form>
   </Modal>;

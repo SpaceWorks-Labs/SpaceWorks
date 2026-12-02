@@ -20,7 +20,7 @@ function mount() {
 
 beforeEach(() => { staffRequest.mockReset(); });
 
-describe("SubdomainProvisionSection (0.12.0 row 24)", () => {
+describe("SubdomainProvisionSection (1.0.0 row 24)", () => {
   it("provisions a platform subdomain for the space", async () => {
     staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
       if (path === "/admin/makerspaces/4") return space;

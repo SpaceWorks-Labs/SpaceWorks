@@ -1,4 +1,4 @@
-import { formatLocale, localDateIn } from "../../../lib/format";
+import { formatCalendarDate, localDateIn } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -54,7 +54,7 @@ export function MaintenanceView({ makerspace, manager }: { makerspace: Makerspac
       state={opsQueryState(query, "maintenance")} isEmpty={!rows.length} empty={{ message: t`Nothing is scheduled here yet.` }}
       body={{ kind: "rows", rows: rows.map(row => <ListRow key={`${row.kind}-${row.id}`} title={row.description}
         onClick={() => row.schedule && !row.schedule.is_active ? setEditing(row.schedule) : setRunning(row)}
-        identity={{ kind: "icon", icon: "Wrench", tone: "accent" }} meta={`${row.label} · due ${new Date(`${row.next_due}T00:00:00`).toLocaleDateString(formatLocale())}`}
+        identity={{ kind: "icon", icon: "Wrench", tone: "accent" }} meta={t`${row.label} · due ${formatCalendarDate(row.next_due)}`}
         right={<span className="flex flex-wrap items-center gap-2">
           {row.schedule && !row.schedule.is_active ? <StatusPill tone="neutral" label={t`Paused`} />
             : row.next_due < today(makerspace.timezone) ? <StatusPill tone="danger" label={t`Overdue`} /> : row.next_due === today(makerspace.timezone) ? <StatusPill tone="warn" label={t`Due today`} /> : null}

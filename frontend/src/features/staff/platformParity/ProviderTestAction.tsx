@@ -6,6 +6,13 @@ import { fieldError } from "./parityRequest";
 import { useTestProvider, type ProviderKey } from "./providersApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 
+/** Names for the provider keys and for what a credentials check reports it checked. */
+function providerName(key: string): string {
+  const names: Record<string, string> = { sms: t`SMS`, push: t`Push`, whatsapp: t`WhatsApp`, attestation: t`App attestation`,
+    login_methods: t`Sign-in methods`, fcm: t`Firebase`, apns: t`Apple Push` };
+  return names[key] ?? key;
+}
+
 /** "Send test" (SMS: one text to a number you type) or "Check credentials" (push, WhatsApp). */
 export function ProviderTestAction({ provider, kind }: { provider: ProviderKey; kind: "send" | "check" }) {
   const test = useTestProvider(provider);
@@ -15,10 +22,12 @@ export function ProviderTestAction({ provider, kind }: { provider: ProviderKey; 
     if (test.isPending || (kind === "send" && !to.trim())) return;
     test.mutate(kind === "send" ? { to: to.trim() } : {});
   };
-  const ok = test.data ? (kind === "send" ? "Test message sent. Check the phone."
-    : `Credentials work${test.data.checked?.length ? ` (${test.data.checked.join(", ")})` : ""}.`) : "";
+  const checked = test.data?.checked?.map(providerName).join(", ") ?? "";
+  const ok = test.data ? (kind === "send" ? t`Test message sent. Check the phone.`
+    : checked ? t`Credentials work (${checked}).` : t`Credentials work.`) : "";
+  const name = providerName(provider);
   const failed = test.error && !fieldError(test.error, "to") ? actionErrorText(test.error) : "";
-  return <form className="grid gap-3 rounded-xl border border-line bg-panel p-3" aria-label={t`Test ${provider}`} onSubmit={submit} noValidate>
+  return <form className="grid gap-3 rounded-xl border border-line bg-panel p-3" aria-label={t`Test ${name}`} onSubmit={submit} noValidate>
     {kind === "send" ? <Field label={t`Send a test text to`} hint={t`Uses the saved sign-in number. Your provider charges for it.`}
       error={fieldError(test.error, "to")}>
       <input className="desk-input sm:max-w-72" type="tel" inputMode="tel" autoComplete="off" value={to} onChange={event => setTo(event.target.value)} />

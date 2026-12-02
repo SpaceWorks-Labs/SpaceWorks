@@ -6,11 +6,12 @@ import { TenantMigrationImports } from "../TenantMigrationImports";
 import { TenantMigrationPairings } from "../TenantMigrationPairings";
 import { listPairings, tenantMigrationKeys } from "../tenantMigrationApi";
 import { isRetryable } from "../../../lib/api/errors";
+import { LogoLoader } from "../../../components/LogoLoader";
 
 type Step = "pairings" | "import" | "verify" | "cutover";
 
 /**
- * Data & recovery › Import a space (0.12.0 row 22). The TARGET half of a tenant migration:
+ * Data & recovery › Import a space (1.0.0 row 22). The TARGET half of a tenant migration:
  * pin the source deployment, upload its encrypted archive, resolve identities, verify, then
  * activate. None of it belongs to an existing space (pairings and imports are platform-wide
  * routes), so the superadmin reaches it without choosing one. The SOURCE half (disclosure,
@@ -30,7 +31,10 @@ export function TenantImportSection() {
     <Callout size="inline" tone="warn" lead={t`Activation is one-way.`} body={t`The source space is archived once this target goes live.`} />
     <SegmentedControl label={t`Import step`} value={step} options={steps} onChange={value => setStep(value as Step)} />
     {pairings.isError ? <ErrorText resource={t`deployment pairings`} onRetry={isRetryable(pairings.error) ? () => { void pairings.refetch(); } : undefined} /> : null}
-    <TenantMigrationPairings pairings={pairings.data ?? []} active={step === "pairings"} />
-    {step !== "pairings" ? <TenantMigrationImports pairings={pairings.data ?? []} phase={step} /> : null}
+    {/* UX-D: while pairings load, "No migration pairings are pinned" would be a false empty state. */}
+    {pairings.isLoading ? <LogoLoader label={t`Loading deployment pairings…`} size={48} className="min-h-16 py-3" /> : pairings.isError ? null : <>
+      <TenantMigrationPairings pairings={pairings.data ?? []} active={step === "pairings"} />
+      {step !== "pairings" ? <TenantMigrationImports pairings={pairings.data ?? []} phase={step} /> : null}
+    </>}
   </div>;
 }

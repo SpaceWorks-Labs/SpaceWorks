@@ -3,7 +3,9 @@ import { staffRequest } from "../../../lib/api";
 
 // Hand-written until the OpenAPI snapshot is regenerated (decision 234).
 const P = "/admin/platform";
-export type HostingSwitch = { enabled: boolean; forced_by_environment: boolean };
+export type HostingSwitch = { enabled: boolean; forced_by_environment: boolean;
+  /** Decision 984: accept NEW public hosting requests (existing applicants carry on). */
+  applications_open: boolean; applications_forced_by_environment: boolean };
 export type LimitSource = "own" | "override" | "plan" | "default" | "unlimited";
 export type LimitRow = {
   key: string; label: string; unit: "bytes" | "count"; effective: number | null;
@@ -42,7 +44,8 @@ export function useHostingSwitch() {
 export function useSetHostingSwitch() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (enabled: boolean) => staffRequest<HostingSwitch>(`${P}/hosting-switch`, { method: "PUT", body: JSON.stringify({ enabled }) }, "platform"),
+    mutationFn: (change: boolean | { applications_open: boolean }) => staffRequest<HostingSwitch>(`${P}/hosting-switch`,
+      { method: "PUT", body: JSON.stringify(typeof change === "boolean" ? { enabled: change } : change) }, "platform"),
     onSuccess: (data) => {
       client.setQueryData(switchKey, data);
       void client.invalidateQueries({ queryKey: ["public-config"] });

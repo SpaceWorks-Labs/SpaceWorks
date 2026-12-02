@@ -35,6 +35,8 @@ export function UnitTree({ units, levels, editable, busy, actions }: {
   });
   const wait = busy ? t`Wait for the last change to finish.` : undefined;
   const levelName = (level: number) => levelLabel(levels, level, n => t`Level ${n}`);
+  // UX-PRO M6: indentation alone does not tell a screen reader the parent, so each row names it.
+  const parentName = (unit: MemberUnit) => units.find(row => row.id === unit.parent_id)?.name;
   return <div className="grid gap-2">
     {editable && dragging ? <div {...target(null)} aria-hidden
       className={`rounded-xl border border-dashed p-3 text-center text-sm ${over === "top" ? "border-accent bg-surface text-ink" : "border-line text-muted"}`}>
@@ -55,7 +57,7 @@ export function UnitTree({ units, levels, editable, busy, actions }: {
               <span className="font-semibold text-ink [overflow-wrap:anywhere]">{unit.name}</span>
               <code className="rounded border border-line px-1.5 text-xs tabular-nums text-muted">{unit.code}</code>
             </span>
-            <span className="text-xs text-muted">{levelName(unit.level)}{unit.has_payment_instructions ? ` · ${t`Own payment instructions`}` : ""}</span>
+            <span className="text-xs text-muted">{levelName(unit.level)}{parentName(unit) ? ` · ${t`In ${parentName(unit) ?? ""}`}` : ""}{unit.has_payment_instructions ? ` · ${t`Own payment instructions`}` : ""}</span>
           </span>
           {unit.archived ? <StatusPill tone="neutral" label={t`Archived`} /> : null}
           {editable ? <OverflowMenu label={t`Actions for ${unit.name}`} actions={unit.archived

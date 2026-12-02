@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { useId, useState } from "react";
-import { SettingsRow, StatusPill } from "../../../components/ui";
+import { ConfirmDialog, SettingsRow, StatusPill } from "../../../components/ui";
 import type { SecuritySetting, SecuritySettings } from "../../../lib/api/securitySettings";
 import { SecurityValueControl } from "./SecurityValueControl";
 import { describeFloor, describeValue } from "./securityRules";
@@ -16,6 +16,7 @@ type RowProps = { setting: SecuritySetting; data: SecuritySettings; pending: boo
 export function SecurityRow({ setting, data, pending, onChange, onLock, onUnlock }: RowProps) {
   const id = useId();
   const [note, setNote] = useState("");
+  const [confirmUnlock, setConfirmUnlock] = useState(false);
   const bool = setting.kind === "bool";
   const strict = setting.strict_value ?? true;
   const floor = bool ? strict : setting.value;
@@ -27,7 +28,7 @@ export function SecurityRow({ setting, data, pending, onChange, onLock, onUnlock
       {setting.lock ? <div><StatusPill tone="info" icon="Lock"
         label={bool ? t`Locked by platform${lockNote}` : t`Locked by platform, allows ${describeFloor(setting, setting.lock.floor)}${lockNote}`} /></div> : null}
       {data.can_lock ? (setting.lock
-        ? <div><button className="desk-button min-h-11" type="button" disabled={pending} onClick={onUnlock}>{t`Remove platform lock`}</button></div>
+        ? <div><button className="desk-button min-h-11" type="button" disabled={pending} onClick={() => setConfirmUnlock(true)}>{t`Remove platform lock…`}</button></div>
         : <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); onLock(floor, note.trim()); setNote(""); }}>
           <label className="grid gap-1 text-sm text-ink">
             <span className="font-semibold">{t`Note for the space (optional)`}</span>
@@ -36,6 +37,11 @@ export function SecurityRow({ setting, data, pending, onChange, onLock, onUnlock
           <button className="desk-button min-h-11" type="submit" disabled={pending}>
             {bool ? (strict ? t`Lock on` : t`Lock off`) : t`Lock at current value`}</button>
         </form>) : null}
+      {/* UX-PRO N5: the parent unlocks straight away, so the row asks first. */}
+      <ConfirmDialog open={confirmUnlock} tone="danger" title={t`Remove the platform lock on ${setting.label}?`}
+        message={t`The space's own managers can then change this setting to any allowed value, including a less strict one.`}
+        confirmLabel={t`Remove lock`} pending={pending} onCancel={() => setConfirmUnlock(false)}
+        onConfirm={() => { setConfirmUnlock(false); onUnlock(); }} />
     </div>
   </SettingsRow>;
 }

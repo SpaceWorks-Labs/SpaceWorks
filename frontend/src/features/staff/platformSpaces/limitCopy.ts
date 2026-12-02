@@ -48,7 +48,7 @@ const LIMIT_NAMES = (): Record<string, string> => ({
   adapter_watch_streams: t`Camera watch sessions open at once`,
   adapter_snapshots: t`Camera snapshots requested this month`,
   adapter_artifacts: t`Adapter timelapses, previews and bundles kept`,
-  // 0.12.0 (decision 328a): the module-by-module sweep.
+  // 1.0.0 (decision 328a): the module-by-module sweep.
   hardware_requests_monthly: t`Hardware requests this month`, stock_transfers_monthly: t`Stock transfers this month`,
   stocktake_sessions_monthly: t`Stocktake sessions this month`, shelf_checks_monthly: t`Shelf checks this month`, reimbursement_claims_monthly: t`Reimbursement claims this month`,
   public_page_assets: t`Images on the public page`, scheduled_reports: t`Scheduled reports`,

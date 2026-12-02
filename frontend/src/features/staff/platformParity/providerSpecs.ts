@@ -1,16 +1,17 @@
 import { t } from "@lingui/core/macro";
 import type { ProviderKey } from "./providersApi";
 
-export type PlainField = { name: string; label: string; kind: "text" | "toggle" | "select"; hint?: string; options?: string[] };
+export type PlainField = { name: string; label: string; kind: "text" | "toggle" | "select"; hint?: string; options?: { value: string; label: string }[] };
 export type SecretField = { name: string; label: string; multiline?: boolean; hint?: string };
 export type ProviderSpec = { key: ProviderKey; title: string; summary: string; fields: PlainField[]; secrets: SecretField[] };
 
-/** What each platform provider asks for. The server validates everything; this only lays out the form. */
-export const PROVIDERS: ProviderSpec[] = [
-  { key: "sms", title: "SMS", summary: t`Sign-in codes by text (Twilio). Phone sign-in stays hidden until this is on and complete.`,
+/** What each platform provider asks for. The server validates everything; this only lays out the form.
+ *  A function, not a constant, so the labels follow the active language rather than the one at import time. */
+export const PROVIDERS = (): ProviderSpec[] => [
+  { key: "sms", title: t`SMS`, summary: t`Sign-in codes by text (Twilio). Phone sign-in stays hidden until this is on and complete.`,
     fields: [
       { name: "is_enabled", label: t`Send sign-in codes by SMS`, kind: "toggle" },
-      { name: "provider", label: t`Provider`, kind: "select", options: ["twilio"] },
+      { name: "provider", label: t`Provider`, kind: "select", options: [{ value: "twilio", label: t`Twilio` }] },
       { name: "account_sid", label: t`Account SID`, kind: "text" },
       { name: "from_number", label: t`Sign-in number`, kind: "text", hint: t`International form, for example +447700900123.` },
       { name: "notifications_enabled", label: t`Also send platform notifications by SMS`, kind: "toggle" },
@@ -40,8 +41,9 @@ export const PROVIDERS: ProviderSpec[] = [
     secrets: [{ name: "play_integrity_service_account", label: t`Play Integrity service account JSON`, multiline: true }] },
 ];
 
-/** Which ways in the deployment offers. Two-step sign-in for staff is always on and is not a switch here. */
-export const LOGIN_METHODS: ProviderSpec = { key: "login_methods", title: t`Sign-in methods`,
+/** Which ways in the deployment offers. Two-step sign-in (`mfa_enabled`) and Clerk are chosen at install
+ *  (manage.py set_login_methods) and are not switches here; the API does not return them yet (UX-D backend defect). */
+export const LOGIN_METHODS = (): ProviderSpec => ({ key: "login_methods", title: t`Sign-in methods`,
   summary: t`Turning a method off is refused when it would leave an account with no way in.`,
   fields: [
     { name: "password_enabled", label: t`Password sign-in`, kind: "toggle" },
@@ -49,4 +51,4 @@ export const LOGIN_METHODS: ProviderSpec = { key: "login_methods", title: t`Sign
     { name: "phone_enabled", label: t`Phone sign-in (needs platform SMS)`, kind: "toggle" },
     { name: "self_registration_enabled", label: t`People may create their own account`, kind: "toggle" },
     { name: "passkeys_enabled", label: t`Passkeys`, kind: "toggle" },
-  ], secrets: [] };
+  ], secrets: [] });

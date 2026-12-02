@@ -37,7 +37,7 @@ export function EventOrdersList({ eventId, makerspaceId, exportsOn = false }: { 
     {csv.error ? <p role="alert" className="text-sm text-danger">{t`The orders CSV could not be prepared. Try again.`}</p> : null}
     {orders.isLoading ? <LogoLoader label={t`Loading orders…`} size={48} className="min-h-16 py-3" /> : null}
     {orders.error ? <p role="alert" className="text-sm text-danger">{orders.error.message}</p> : null}
-    {!orders.isLoading && !rows.length ? <p className={panelEmpty}>{t`No orders yet.`}</p> : null}
+    {!orders.isLoading && !orders.error && !rows.length ? <p className={panelEmpty}>{t`No orders yet.`}</p> : null}
     <ul className="grid gap-3">{rows.map(order => {
       const unclaimed = order.seats.filter(seat => seat.status === "unclaimed");
       return <li key={order.id} className={panelRow}>
@@ -45,7 +45,7 @@ export function EventOrdersList({ eventId, makerspaceId, exportsOn = false }: { 
           <span className="font-semibold text-ink">#{order.id} · {order.buyer_name}</span>
           <span className="text-sm text-muted">{money(order.total, order.currency)} · {order.seats.length} places
             {unclaimed.length ? t` · ${unclaimed.length} not claimed yet` : ""}</span>
-          {unclaimed.length ? <span className="text-xs text-muted">{t`Waiting: ${unclaimed.map(seat => seat.attendee_email || "no email yet").join(", ")}`}</span> : null}
+          {unclaimed.length ? <span className="text-xs text-muted">{t`Waiting: ${unclaimed.map(seat => seat.attendee_email || t`no email yet`).join(", ")}`}</span> : null}
         </div>
         <span className="flex flex-wrap gap-2">
           {order.payment_disputed ? <StatusPill label={t`Payment disputed`} tone="danger" /> : null}

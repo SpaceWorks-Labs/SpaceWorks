@@ -56,7 +56,7 @@ describe("PlatformSpacesPanel", () => {
     expect(staffRequest.mock.calls.some(([path]) => String(path).includes("hosting-plans"))).toBe(false);
   });
 
-  it("offers Create space and the Space Managers' requests (0.12.0)", async () => {
+  it("offers Create space and the Space Managers' requests (1.0.0)", async () => {
     setup({});
     expect(await screen.findByRole("heading", { name: "Requests" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create space" })).toBeInTheDocument();

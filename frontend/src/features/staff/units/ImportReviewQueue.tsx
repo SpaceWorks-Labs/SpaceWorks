@@ -1,11 +1,12 @@
 import { t } from "@lingui/core/macro";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { EmptyState, ErrorText, ListRow } from "../../../components/ui";
+import { ConfirmDialog, EmptyState, ErrorText, ListRow } from "../../../components/ui";
 import { isSurfaceOff } from "../../../lib/api";
-import { formatLocale } from "../../../lib/format";
+import { formatDate } from "../../../lib/format";
 import { Panel } from "../panels/shared";
-import { unitErrorText, unitKeys, unitsApi, useMemberUnits } from "./unitsApi";
+import { unitErrorText, unitKeys, unitsApi, useMemberUnits, type ImportReviewRow } from "./unitsApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
 
@@ -19,9 +20,11 @@ export function ImportReviewQueue({ makerspaceId }: { makerspaceId: number }) {
   const key = unitKeys.reviews(makerspaceId);
   const rows = useQuery({ queryKey: key, queryFn: () => unitsApi.reviews(makerspaceId), retry: false });
   const units = useMemberUnits(makerspaceId);
+  const [rejecting, setRejecting] = useState<ImportReviewRow | null>(null);
   const decide = useMutation({
     mutationFn: ({ id, decision }: { id: number; decision: "approve" | "reject" }) => unitsApi.decideReview(makerspaceId, id, decision),
     onSuccess: () => {
+      setRejecting(null);
       void client.invalidateQueries({ queryKey: key });
       void client.invalidateQueries({ queryKey: ["membership-l4", makerspaceId, "imported"] });
     },
@@ -36,14 +39,21 @@ export function ImportReviewQueue({ makerspaceId }: { makerspaceId: number }) {
     <div className="grid gap-2">{rows.data?.map(row => {
       const pending = decide.isPending && decide.variables?.id === row.id;
       return <ListRow key={row.id} title={row.name} identity={{ kind: "avatar", name: row.name, seed: String(row.id) }}
-        meta={<>{row.email} · {unitName(row.unit_id)} · {t`imported ${new Date(row.created_at).toLocaleDateString(formatLocale())}`}</>}
+        meta={<>{row.email} · {unitName(row.unit_id)} · {t`imported ${formatDate(row.created_at)}`}</>}
         right={<div className="flex flex-wrap gap-2">
           <button type="button" className="desk-button-primary min-h-11" disabled={decide.isPending}
             onClick={() => decide.mutate({ id: row.id, decision: "approve" })}>{pending && decide.variables?.decision === "approve" ? t`Approving…` : t`Approve`}</button>
           <button type="button" className="desk-button-danger-outline min-h-11" disabled={decide.isPending}
-            onClick={() => decide.mutate({ id: row.id, decision: "reject" })}>{pending && decide.variables?.decision === "reject" ? t`Rejecting…` : t`Reject`}</button>
+            onClick={() => { decide.reset(); setRejecting(row); }}>{t`Reject`}</button>
         </div>} />;
     })}</div>
-    {decide.error ? <div className="mt-2"><ErrorText message={unitErrorText(decide.error)} /></div> : null}
+    {decide.error && !rejecting ? <div className="mt-2"><ErrorText message={unitErrorText(decide.error)} /></div> : null}
+    {/* UX-B P2: a reject cancels the row for good, so it is confirmed; a refusal shows inside the dialog. */}
+    <ConfirmDialog open={rejecting !== null} tone="danger" title={t`Reject this imported row?`}
+      message={t`The row for ${rejecting?.name ?? ""} is cancelled and no invitation is sent. To add this person later, import them again.`}
+      confirmLabel={decide.isPending ? t`Rejecting…` : t`Reject`} pending={decide.isPending}
+      error={decide.error ? new Error(unitErrorText(decide.error)) : undefined}
+      onCancel={() => { setRejecting(null); decide.reset(); }}
+      onConfirm={() => { if (rejecting) decide.mutate({ id: rejecting.id, decision: "reject" }); }} />
   </Panel>;
 }

@@ -1,11 +1,12 @@
 import { t } from "@lingui/core/macro";
+import { ticketPrice } from "../eventTicketingApi";
 import { useState } from "react";
-import { Card } from "../../../components/ui";
+import { ActionControl, Card } from "../../../components/ui";
 import { panelEmpty, panelField, panelInput, panelRow } from "../eventPanelStyles";
 import { useEventAddons } from "./staffTicketingApi";
 
 /** G30: kit, lunch, T-shirts with sizes, session seats -- event-local stock, never hardware inventory. */
-export function EventAddonsEditor({ eventId, disabled = false }: { eventId: number; disabled?: boolean }) {
+export function EventAddonsEditor({ eventId, disabled = false, currency }: { eventId: number; disabled?: boolean; currency?: string }) {
   const { rows, create, update, remove } = useEventAddons(eventId);
   const [name, setName] = useState("");
   const [amount, setAmount] = useState("0.00");
@@ -31,13 +32,16 @@ export function EventAddonsEditor({ eventId, disabled = false }: { eventId: numb
     {error ? <p role="alert" className="text-sm text-danger">{error.message}</p> : null}
     {rows.data?.results.length === 0 ? <p className={panelEmpty}>{t`No add-ons yet.`}</p> : null}
     <ul className="grid gap-3">{rows.data?.results.map(addon => <li key={addon.id} className={panelRow}>
-      <span className="grid gap-0.5"><span className="font-semibold text-ink">{addon.name}{addon.is_active ? "" : " (off)"}</span>
-        <span className="text-sm text-muted">{t`${addon.amount} · sold ${addon.sold}`}{addon.remaining != null ? t` · ${addon.remaining} left` : ""}
+      <span className="grid gap-0.5"><span className="font-semibold text-ink">{addon.is_active ? addon.name : t`${addon.name} (not on sale)`}</span>
+        <span className="text-sm text-muted">{addon.remaining != null ? t`${ticketPrice(addon.amount, addon.currency ?? currency)} · sold ${addon.sold} · ${addon.remaining} left`
+          : t`${ticketPrice(addon.amount, addon.currency ?? currency)} · sold ${addon.sold}`}
           {addon.variants.length ? ` · ${addon.variants.map(variant => variant.label).join(", ")}` : ""}</span></span>
       <span className="flex gap-2">
         <button className="desk-button" type="button" disabled={disabled} onClick={() => update.mutate({ id: addon.id, patch: { is_active: !addon.is_active } })}>
           {addon.is_active ? t`Stop selling` : t`Sell again`}</button>
-        {addon.sold === 0 ? <button className="desk-button" type="button" disabled={disabled} onClick={() => remove.mutate(addon.id)}>{t`Delete`}</button> : null}
+        {addon.sold === 0 ? <ActionControl action={{ label: t`Delete`, tone: "danger", disabled,
+          confirm: { title: t`Delete ${addon.name}?`, message: t`Nobody has bought it yet, so nothing else changes. This cannot be undone; add it again if you need it.`, confirmLabel: t`Delete add-on` },
+          onClick: () => remove.mutate(addon.id) }} /> : null}
       </span>
     </li>)}</ul>
   </section>;

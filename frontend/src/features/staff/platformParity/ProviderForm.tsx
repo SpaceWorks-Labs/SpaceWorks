@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { useState, type FormEvent } from "react";
-import { Field } from "../../../components/ui";
+import { ConfirmDialog, Field } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { actionErrorText } from "../platformSpaces/ActionDialog";
 import { fieldError } from "./parityRequest";
@@ -26,22 +26,26 @@ export function ProviderForm({ spec, saved }: { spec: ProviderSpec; saved: Provi
   const dirty = Object.keys(body).length > 0;
   const named = [...spec.fields.map(field => field.name), ...spec.secrets.map(secret => secret.name)];
   const general = save.error && !named.some(name => fieldError(save.error, name)) ? actionErrorText(save.error) : "";
+  // UX-D: switching a way in OFF changes who can sign in, so it is confirmed with its consequence first.
+  const switchedOff = spec.key === "login_methods" ? spec.fields.filter(field => field.kind === "toggle" && saved.values[field.name] === true && draft[field.name] === false) : [];
+  const [confirming, setConfirming] = useState(false);
+  const send = () => save.mutate(body, { onSuccess: () => { setConfirming(false); toast(t`${spec.title} settings saved.`); } });
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!dirty || save.isPending) return;
-    save.mutate(body, { onSuccess: () => toast(t`${spec.title} settings saved.`) });
+    if (switchedOff.length) setConfirming(true); else send();
   };
-  return <form className="grid gap-4" aria-label={`${spec.title} settings`} onSubmit={submit} noValidate>
+  return <form className="grid gap-4" aria-label={t`${spec.title} settings`} onSubmit={submit} noValidate>
     <div className="grid gap-4 sm:grid-cols-2">
       {spec.fields.map(field => field.kind === "toggle"
-        ? <label key={field.name} className="flex min-h-11 items-center gap-3 text-sm text-ink sm:col-span-2">
+        ? <div key={field.name} className="grid gap-1 sm:col-span-2"><label className="flex min-h-11 items-center gap-3 text-sm text-ink">
           <input type="checkbox" checked={Boolean(draft[field.name])} onChange={event => setDraft({ ...draft, [field.name]: event.target.checked })} />
           {field.label}
-        </label>
+        </label>{fieldError(save.error, field.name) ? <p role="alert" className="text-sm text-danger">{fieldError(save.error, field.name)}</p> : null}</div>
         : <Field key={field.name} label={field.label} hint={field.hint} error={fieldError(save.error, field.name)}>
           {field.kind === "select"
             ? <select className="desk-input" value={String(draft[field.name] ?? "")} onChange={event => setDraft({ ...draft, [field.name]: event.target.value })}>
-              {(field.options ?? []).map(option => <option key={option} value={option}>{option}</option>)}
+              {(field.options ?? []).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
             : <input className="desk-input" value={String(draft[field.name] ?? "")} spellCheck={false} autoComplete="off"
               onChange={event => setDraft({ ...draft, [field.name]: event.target.value })} />}
@@ -56,5 +60,8 @@ export function ProviderForm({ spec, saved }: { spec: ProviderSpec; saved: Provi
     <button type="submit" className="desk-button-primary w-full sm:w-fit" disabled={!dirty || save.isPending}>
       {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save`}
     </button>
+    <ConfirmDialog open={confirming} tone="danger" title={t`Turn off these ways to sign in?`} confirmLabel={t`Turn off and save`}
+      message={t`Turning off: ${switchedOff.map(field => field.label).join(", ")}. People who sign in only that way can't sign in until it is turned back on; their accounts are kept. A change that would leave an account with no way in is refused.`}
+      pending={save.isPending} error={save.error} onConfirm={send} onCancel={() => setConfirming(false)} />
   </form>;
 }

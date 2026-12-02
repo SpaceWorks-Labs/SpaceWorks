@@ -1,7 +1,7 @@
 """Booking-owned loan context operations with nonblocking scoped locks."""
 from django.utils.translation import gettext
 from django.db import DatabaseError, IntegrityError, transaction
-from django.shortcuts import get_object_or_404
+from apps.accounts.bare_lookup import get_or_bare_404
 from rest_framework.exceptions import APIException, NotFound
 from apps.accounts import rbac
 from apps.audit import services as audit
@@ -28,7 +28,7 @@ class Conflict(APIException):
 
 
 def _booking(actor, space_id, booking_id, permission):
-    booking = get_object_or_404(Booking.objects.select_related("space__makerspace"), pk=safe_id(booking_id), space__makerspace_id=space_id)
+    booking = get_or_bare_404(Booking.objects.select_related("space__makerspace"), pk=safe_id(booking_id), space__makerspace_id=space_id)
     if not booking_authority.can(actor, booking.space, permission):
         raise NotFound()
     return booking

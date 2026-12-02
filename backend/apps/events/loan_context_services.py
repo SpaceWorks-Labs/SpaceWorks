@@ -1,7 +1,7 @@
 """Event-owned loan context operations; all writes are serialized and scoped."""
 from django.utils.translation import gettext
 from django.db import DatabaseError, IntegrityError, transaction
-from django.shortcuts import get_object_or_404
+from apps.accounts.bare_lookup import get_or_bare_404
 from rest_framework.exceptions import APIException, NotFound
 from apps.accounts import rbac
 from apps.accounts.loan_context_identity import borrower_aliases
@@ -35,7 +35,7 @@ def _borrower_aliases(borrower):
         raise NotFound() from None
 
 def _event(actor, space_id, event_id, permission):
-    event = get_object_or_404(Event.objects.filter(makerspace_id=space_id), pk=safe_id(event_id))
+    event = get_or_bare_404(Event.objects.filter(makerspace_id=space_id), pk=safe_id(event_id))
     if not event_authority.can(actor, event, permission):
         raise NotFound()
     return event

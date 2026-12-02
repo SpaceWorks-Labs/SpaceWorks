@@ -6,7 +6,7 @@ the other per-type machine settings. 404 while `machines.sessions` is off.
 
 from django.db import transaction
 from django.db.models import Q
-from django.shortcuts import get_object_or_404
+from apps.accounts.bare_lookup import get_or_bare_404
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -25,7 +25,7 @@ class MachineTypeSessionSettingsView(APIView):
 
     def resolve(self, request, makerspace_id, type_id):
         space = _space(request.user, makerspace_id)
-        machine_type = get_object_or_404(
+        machine_type = get_or_bare_404(
             MachineType.objects.filter(Q(makerspace__isnull=True) | Q(makerspace=space)), pk=type_id)
         from django.http import Http404
         from apps.machines.access import can_create_machine

@@ -1,5 +1,5 @@
 from django.http import Http404
-from django.shortcuts import get_object_or_404
+from apps.accounts.bare_lookup import get_object_or_404, get_or_bare_404
 
 from apps.accounts import rbac
 from apps.boxes.models import QrCode
@@ -44,7 +44,7 @@ def qr_for_action(user, action, **filters):
     queryset = rbac.scope_by_action(user, action, inventory_qr_codes())
     if not queryset.filter(**filters).exists():
         _refuse_staff_without_action(user, action, inventory_qr_codes(), filters)
-    return get_object_or_404(queryset, **filters)
+    return get_or_bare_404(queryset, **filters)
 
 
 def scanned_qr_for_action(user, action, value, *, makerspace_id=None):
@@ -61,7 +61,7 @@ def scanned_qr_for_action(user, action, value, *, makerspace_id=None):
         filters = {"payload": normalize_scanned(value)}
         if not queryset.filter(**filters).exists():
             _refuse_staff_without_action(user, action, everywhere, filters)
-        return get_object_or_404(queryset, **filters)
+        return get_or_bare_404(queryset, **filters)
     qr = pick_scanned(queryset.filter(makerspace_id=makerspace_id), value)
     if qr is None:
         hidden = pick_scanned(everywhere.filter(makerspace_id=makerspace_id), value)
@@ -78,7 +78,7 @@ def locked_qr_for_action(user, action, **filters):
     )
     if not rbac.scope_by_action(user, action, inventory_qr_codes()).filter(**filters).exists():
         _refuse_staff_without_action(user, action, inventory_qr_codes(), filters)
-    return get_object_or_404(queryset, **filters)
+    return get_or_bare_404(queryset, **filters)
 
 
 def target_for_rebind(user, target_type, target_id):

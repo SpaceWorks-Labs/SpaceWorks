@@ -1,7 +1,7 @@
 from django.utils.translation import gettext
 from django.db import IntegrityError, transaction
 from django.http import Http404
-from django.shortcuts import get_object_or_404
+from apps.accounts.bare_lookup import get_object_or_404, get_or_bare_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -41,7 +41,7 @@ def resolve_item(user, pk):
     ).first()
     if makerspace_id is None:
         raise Http404()
-    item = get_object_or_404(
+    item = get_or_bare_404(
         access.scope_items(
             ToBuyItem.objects.select_related("makerspace", "machine_type"),
             user,

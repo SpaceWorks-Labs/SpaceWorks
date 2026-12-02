@@ -10,7 +10,7 @@ from django.utils.translation import gettext
 from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
-from django.shortcuts import get_object_or_404
+from apps.accounts.bare_lookup import get_object_or_404, get_or_bare_404
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
@@ -189,7 +189,7 @@ class MachineAccessRevokeView(APIView):
     @extend_schema(tags=["Admin machines"], summary="Revoke a machine access grant", request=None,
                    responses={200: MachineAccessGrantSerializer, **errors(401, 403, 404)})
     def post(self, request, pk):
-        row = get_object_or_404(rbac.scope_by_makerspace(request.user, MachineAccessGrant.objects.select_related(
+        row = get_or_bare_404(rbac.scope_by_makerspace(request.user, MachineAccessGrant.objects.select_related(
             "machine", "machine_type", "makerspace", "member"), makerspace_field="makerspace_id"), pk=pk)
         require_module(row.makerspace, "machines")
         # A grant outside the caller's machine scope is as absent as one in another space (L-M4).

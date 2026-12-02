@@ -1,5 +1,5 @@
 from django.http import Http404
-from django.shortcuts import get_object_or_404
+from apps.accounts.bare_lookup import get_or_bare_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
@@ -17,7 +17,7 @@ from apps.payments.serializers_reconciliation import PaymentOfflineSerializer
 
 
 def _manageable_payment(actor, pk):
-    payment = get_object_or_404(rbac.scope_by_action(actor, rbac.Action.MANAGE_MACHINES, Payment.objects.select_related("makerspace"), field="makerspace_id"), pk=pk)
+    payment = get_or_bare_404(rbac.scope_by_action(actor, rbac.Action.MANAGE_MACHINES, Payment.objects.select_related("makerspace"), field="makerspace_id"), pk=pk)
     if payment.subject_type == Payment.SubjectType.MACHINE_SESSION:
         # Lane L23: a session charge follows its machine's scope, like a job's.
         from apps.machines.models import MachineSession

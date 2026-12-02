@@ -4,7 +4,7 @@
 * Staff: read or set the event of one session or service request. Space Managers and Machine Managers
   within machine scope only; every change is audited with before and after.
 """
-from django.shortcuts import get_object_or_404
+from apps.accounts.bare_lookup import get_object_or_404, get_or_bare_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
@@ -87,15 +87,15 @@ class AdminMachineUseOptionsView(APIView):
 def _subject(space, kind, pk):
     from apps.machines.models import MachineServiceRequest, MachineSession
     if kind == "session":
-        return get_object_or_404(MachineSession.objects.select_related("machine", "machine_type", "member"),
+        return get_or_bare_404(MachineSession.objects.select_related("machine", "machine_type", "member"),
                                  pk=pk, makerspace=space)
     if kind == "request":
-        return get_object_or_404(MachineServiceRequest.objects.select_related(
+        return get_or_bare_404(MachineServiceRequest.objects.select_related(
             "queue__machine_type", "bucket__machine__machine_type", "member", "requester", "assigned_machine"),
             pk=pk, makerspace=space)
     if kind == "booking":
         from apps.bookings.models import Booking
-        return get_object_or_404(Booking.objects.select_related(
+        return get_or_bare_404(Booking.objects.select_related(
             "space__machine__machine_type", "space__machine_type", "space__makerspace", "member"),
             pk=pk, space__makerspace=space)
     raise NotFound()

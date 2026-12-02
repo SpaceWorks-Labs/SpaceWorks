@@ -5,7 +5,7 @@ never accept an event or person id, so the only scope is the one the caller's au
 """
 
 from django.http import Http404
-from django.shortcuts import get_object_or_404
+from apps.accounts.bare_lookup import get_or_bare_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
@@ -65,7 +65,7 @@ class SpaceEventInsightsView(APIView):
             space_id = int(request.query_params.get("makerspace", ""))
         except ValueError:
             raise Http404 from None
-        space = get_object_or_404(Makerspace, pk=space_id)
+        space = get_or_bare_404(Makerspace, pk=space_id)
         # No standing in the space keeps the 404 (its existence is not theirs to learn); local staff without
         # manage_events get 403 after the switches (593(1), 733).
         if not rbac.can(request.user, rbac.Action.MANAGE_EVENTS, space.pk):

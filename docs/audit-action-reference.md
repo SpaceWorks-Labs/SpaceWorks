@@ -17,6 +17,7 @@ prefixes are listed at the end. The sources are `backend/apps/audit/presentation
 | `account.apple_revocation_retry` | Apple revocation deferred | Reviewed fields only |
 | `account.apple_revocation_unavailable` | Apple revocation unavailable | Reviewed fields only |
 | `account.apple_revoked` | Apple authorization revoked | None declared |
+| `account.authority_notice_queued` | Authority-change notice queued | None declared |
 | `account.converted` | Staff account converted to a personal account | Reviewed fields only |
 | `account.credentials_revoked` | Account credentials revoked | Reviewed fields only |
 | `account.deletion_refused` | Account deletion refused | Reviewed fields only |
@@ -30,6 +31,7 @@ prefixes are listed at the end. The sources are `backend/apps/audit/presentation
 | `account.merge_started` | Account link started | Reviewed fields only |
 | `account.merged` | Accounts linked into one | Reviewed fields only |
 | `account.obligation_after_deletion` | Charge recorded after account deletion | Reviewed fields only |
+| `account.platform_authority_granted` | Platform authority granted | None declared |
 | `account.profile_updated` | Account profile updated | Reviewed fields only |
 | `account.purge_object_deleted` | Account image bytes deleted | None declared |
 | `account.purge_object_quota_released` | Account image quota released | None declared |
@@ -758,9 +760,11 @@ prefixes are listed at the end. The sources are `backend/apps/audit/presentation
 | `loan.fee_waived` | Loan fees waived | Reviewed fields only |
 | `loan.fee_waiver_revoked` | Loan fee waiver revoked | Reviewed fields only |
 | `loan.late_fee_raised` | Loan late fee raised | Reviewed fields only |
+| `loan.lifecycle_confirmed` | Loan lifecycle notice confirmed | None declared |
 | `loan.lost_charged` | Lost item charge raised | Reviewed fields only |
 | `loan.rental_deferred` | Loan rental to be charged at return | Reviewed fields only |
 | `loan.rental_raised` | Loan rental raised | Reviewed fields only |
+| `machine.authority_notice_queued` | Machine authority notice queued | None declared |
 | `machine.created` | Machine created | Withheld |
 | `machine.intake_updated` | Machine intake updated | Withheld |
 | `machine.material_created` | Machine material created | Withheld |
@@ -879,6 +883,7 @@ prefixes are listed at the end. The sources are `backend/apps/audit/presentation
 | `makerspace.waiver_deactivated` | Makerspace waiver deactivated | None declared |
 | `makerspace.waiver_published` | Makerspace waiver published | Reviewed fields only |
 | `makerspace.website_origins_updated` | Website embed origins updated | Reviewed fields only |
+| `managed_hosting.billing_contacts_updated` | Hosting billing contacts updated | None declared |
 | `managed_hosting.billing_settings_updated` | Hosting billing settings changed | Reviewed fields only |
 | `managed_hosting.hosting_switch_changed` | Hosting other makerspaces switched | Reviewed fields only |
 | `managed_hosting.hosting_type_changed` | Hosting type changed (own or hosted space) | Reviewed fields only |
@@ -1031,6 +1036,9 @@ prefixes are listed at the end. The sources are `backend/apps/audit/presentation
 | `messaging.probe_confirmed` | Messaging delivery probe confirmed | None declared |
 | `messaging.probe_released` | Messaging delivery probe released | None declared |
 | `messaging.recipient_suppressed` | Messaging recipient suppressed | None declared |
+| `messaging.reminder_routing_changed` | Reminder routing changed | Reviewed fields only |
+| `messaging.reminder_wording_changed` | Reminder wording changed | Reviewed fields only |
+| `messaging.reminder_wording_removed` | Reminder wording removed | Reviewed fields only |
 | `messaging.retired_credentials_wiped` | Retired messaging credentials wiped | None declared |
 | `messaging.test_enqueued` | Messaging test queued | None declared |
 | `native_app.registration_updated` | Mobile app identity saved | Reviewed fields only |
@@ -1063,6 +1071,7 @@ prefixes are listed at the end. The sources are `backend/apps/audit/presentation
 | `notification.inbox_read_all` | Personal notifications marked read | Reviewed fields only |
 | `notification.inbox_restored` | Personal notification restored | None declared |
 | `notification.inbox_snoozed` | Personal notification snoozed | None declared |
+| `notification.intent_created` | Notification queued | None declared |
 | `notification.media_grant_cleaned` | Document delivery grant cleaned up | Reviewed fields only |
 | `notification.media_grant_consumed` | Document delivery grant consumed | Reviewed fields only |
 | `notification.media_grant_issued` | Document delivery grant issued | Reviewed fields only |

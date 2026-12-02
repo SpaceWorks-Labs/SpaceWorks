@@ -15,7 +15,7 @@ The installer defaults to `/opt/spaceworks`; override it on the `sh` process wit
 It resolves the latest published, non-draft, non-prerelease GitHub release built from `main`,
 from `SPACEWORKS_REPOSITORY` (default `SpaceWorks-Labs/SpaceWorks`), downloads that release's deploy bundle (verified against its `SHA256SUMS`, and its cosign signature when `cosign` is installed), and pins the published backend/frontend images to its immutable version.
 The accepted version format is `X.Y.Z-main.<run>.<12-hex sha>`; there is no release channel choice;
-`--version` pins one published release (0.12.0 or newer) and an older one is refused over an existing
+`--version` pins one published release (1.0.0 or newer) and an older one is refused over an existing
 install (forward-only). New installs run on Linux or macOS; on Windows use WSL2 or a Linux VM.
 Before mutating the host it checks x86_64/aarch64 support, distribution/dependency handling, Docker,
 8 GiB of free disk (and warns below about 4 GiB RAM), release availability, and existing state;
@@ -99,7 +99,9 @@ Module-only reruns still use the live module selector without downloading a rele
 Only the superadmin and operator-named makerspace are provisioned, along with configuration defaults.
 Setup asks `Turn on two-step sign-in (authenticator app)? [Y/n]` before the area questions.
 The provider prompt defaults to Google on Enter; use `none` for no provider, or a comma list of
-`google,apple,github`. Provider keys are entered later in the platform console. All social/OIDC
+`google,apple,github,clerk`. Provider keys are entered later in the platform console. Supabase Auth or Firebase Auth can
+be added from the hybrid "Sign-in" question (public identifiers only; the provider starts switched off) -- see
+[install and update](install-and-update.md#hybrid-setup-outside-database-redis-storage-and-email). All social/OIDC
 and phone sign-in is member-only; staff/platform retain independent password doors. Native
 staff additionally require MFA/attestation and fixed-tenant grants. The install choices are
 read-only in `/control/`.
@@ -111,7 +113,7 @@ scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role manageme
 ```
 
 For non-interactive first setup, pass `SETUP_MFA_ENABLED=y|n` and
-`SETUP_SOCIAL_PROVIDERS=google,apple,github` (or literal `none`) to `setup_instance` using `-e`.
+`SETUP_SOCIAL_PROVIDERS=google,apple,github,clerk` (or literal `none`) to `setup_instance` using `-e`.
 These choices apply only on first creation of the platform login-methods row; later setup runs
 preserve the operator's choices. The private answers file also preserves literal `none`.
 
@@ -768,7 +770,7 @@ flowchart TD
   Bookings, Membership, Notifications, Reports, Payments, Mobile, Connected devices, Shop). Every module either has
   limits or is listed as exempt with a reason in `backend/apps/makerspaces/limit_modules.py` (`bulk_import`,
   `containers`, `qr_print_batches` and `member_accounts` are counted by other limits). A guard test fails if a
-  module or key is added without one or the other. New in 0.12.0: hardware requests, stock transfers, stocktake
+  module or key is added without one or the other. New in 1.0.0: hardware requests, stock transfers, stocktake
   sessions, reimbursement claims, public-page images, scheduled reports, adapter media bytes, adapter telemetry
   samples and Anthias players (plus the card, wallet and background-eraser limits already added).
 * **Platform defaults.** **Platform settings → Limits & hosting → Platform default limits** (superadmin only, audited as
@@ -883,7 +885,7 @@ every variable the backend reads, with its default — is
 | `ALLOWED_HOSTS` | yes | Comma-separated hostnames the backend will serve |
 | `DATABASE_URL` | no | Never put this in static `.env`; the atomic ops pointer is its only Compose source |
 | `CORS_ALLOWED_ORIGINS` | no | Browser origins allowed to call the API |
-| `PLATFORM_STAFF_ORIGINS` | yes for the superadmin | The only origins the platform superadmin can sign in from. The installer writes your site's own origin, and the 0.12.0 updater adds it to an older self-host that lacks it; without it the superadmin cannot reach the web console |
+| `PLATFORM_STAFF_ORIGINS` | yes for the superadmin | The only origins the platform superadmin can sign in from. The installer writes your site's own origin, and the 1.0.0 updater adds it to an older self-host that lacks it; without it the superadmin cannot reach the web console |
 | `API_CLIENT_ENC_KEY` | recommended | Fernet key encrypting integration secrets at rest |
 | `MINIO_ROOT_USER` | yes | MinIO/S3 access key used by the backend |
 | `MINIO_ROOT_PASSWORD` | yes | MinIO/S3 secret key used by the backend |
@@ -920,7 +922,7 @@ every variable the backend reads, with its default — is
 | `CARD_PHOTO_MODEL_PATH` | no (`/var/lib/spaceworks/models/u2netp.onnx` in Compose) | The photo clean-up model on the `card_models` volume, shared by web and worker. Fetch it once with `scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py fetch_card_photo_model`; the clean-up button stays hidden until then |
 | `MESSAGING_WEBHOOK_BASE_URL`, `MIN_NATIVE_APP_VERSION_IOS`, `MIN_NATIVE_APP_VERSION_ANDROID` | no (unset) | Public base for inbound messaging webhooks, and the oldest native app allowed to sign in |
 
-The 0.12.0 keys above reach the backend, worker, beat and live processes through
+The 1.0.0 keys above reach the backend, worker, beat and live processes through
 `docker-compose.prod.yml`, each defaulting to the value above; a value in `.env` that the compose file
 does not pass would never reach Django.
 

@@ -11,21 +11,21 @@ GitHub member sign-in is available through browser OAuth with PKCE, verified pri
 > integrations and overall implementation status. The rules these areas impose live in
 > `docs/INVARIANTS.md`; when a feature landed is in `docs/PROJECT-HISTORY.md`.
 
-## 0.12.0 release (in preparation, 2026-11-09)
+## 1.0.0 release (in preparation, 2026-11-09)
 
-`VERSION` is `0.12.0` on the release integration branch (`codex/release-0.11.0-integration`). It is not
+`VERSION` is `1.0.0` on the release integration branch (`codex/release-0.11.0-integration`). It is not
 yet published: the full backend and frontend regressions, the browser suite, the live flow audit and
 publication are release gates recorded outside this file. The 0.11.0 candidate was never published and is
-folded into 0.12.0; the last published release is 0.9.3. 0.12.0 adds the decision-216 module
+folded into 1.0.0; the last published release is 0.9.3. 1.0.0 adds the decision-216 module
 interconnections (event/booking loan context, equipment kits, the event–booking link, related facts,
-linked finance and loan-context reports) — see the [0.12.0 notes](release-0.12.0.md). Counted from the
+linked finance and loan-context reports) — see the [1.0.0 notes](release-1.0.0.md). Counted from the
 code on 2026-11-08 unless noted:
 
 - **Modules and features.** 36 module keys in 12 console areas (6 core); 209 feature keys, of which the
   staff console shows 208 (`machines.integrations` is control-plane only).
 - **Roles.** Ten built-in roles: Space Manager, Inventory Manager, Machine Manager, Event Manager,
   Booking Manager, Handover, Technician, Shop Manager, Fundraising and Member.
-- **API.** 1,827 OpenAPI paths (2026-11-09); schema version `0.12.0` once `frontend/openapi-schema.json`
+- **API.** 1,827 OpenAPI paths (2026-11-09); schema version `1.0.0` once `frontend/openapi-schema.json`
   is regenerated.
 - **Audit.** 1,311 reviewed audit actions plus 59 shared-service prefixes
   ([audit action reference](audit-action-reference.md)).
@@ -35,10 +35,51 @@ The owner decisions closing the candidate (#203–#210) add the separate **Inven
 default, per-area public-stat settings, the shared listing banner, Shop pickup fulfilment, listing photos
 across areas, own-history links and the uploaded tenant logo in the public header.
 
+## 1.0.0 closing wave (decisions 571-633, 2026-11-15 to 2026-11-17)
+
+What the census and defect wave settled, described as it behaves. The rules, with the code that enforces them, are in
+`docs/INVARIANTS.md` under "Refusals, admission fences, notifications and control-plane coverage".
+
+- **Events runtime fence.** Events entry points that decrypt personal data fail closed with
+  `500 events_admission_required` unless an admission for that tenant, event and subject is in scope; the events
+  registry enters the strict scope for every events route, native view and events task. Order reads need only the
+  events module, order writes need `events.orders`.
+- **Exact refusals.** Staff with standing but no action get `403 permission_denied`, outsiders get `404 not_found`, a
+  refused state change is `409 invalid_transition`, a storage outage on machine documents is
+  `503 storage_unavailable`. The interface offers Retry only for a 5xx, a 429 or no response.
+- **Notifications everywhere.** Mandatory security mail, per-member quiet hours, failure alerts with a cooldown and
+  escalation, quota warnings at 80 % and 100 %, hosting invoice notices, and money notices that respect the maker-checker
+  and refund-approval rules. The catalogue and customisation surfaces are in
+  [architecture/notifications.md](architecture/notifications.md).
+- **Money.** Charge tracking is independent of the online rail: a debt is recorded under `charges.<domain>` with no
+  payment credentials, and the `payments` module only adds card checkout. A ledger entry raised without a rail is
+  `unclaimed`. See [FEATURES-INTERCONNECTIONS.md](FEATURES-INTERCONNECTIONS.md#13-everything-that-takes-money---the-charges-ledger).
+- **Sign-in and install.** Superadmin two-step sign-in is optional (staff roles still require it), GitHub member
+  sign-in is available, the installer asks which sign-in choices to offer and which control-plane access to allow, and
+  installer option 6 changes control-plane web access later. Setup asks which **areas** a space runs rather than which
+  modules ([choosing modules](choosing-modules.md)).
+- **README and docs.** The README carries the module list, the connection map and light and dark screenshot pairs
+  (decisions 630-632); every connection is explained in [FEATURES-INTERCONNECTIONS.md](FEATURES-INTERCONNECTIONS.md).
+
+## 1.0.0 feature lanes (decisions 949, 959-966, 2026-11-19 to 2026-11-20)
+
+What exists today from the feature lanes, described as it behaves (details in the [1.0.0 notes](release-1.0.0.md); rules in `docs/INVARIANTS.md`).
+
+- **Card Studio editor.** Canvas tools, elements, text and picture engines, colour tools, a per-space brand kit with a logo maker, live fields with a real-member
+  preview, two-sided editing and a duplex print PDF with bleed and crop marks. The schema stays v3 with sparse optional keys; stored designs render byte-identically.
+- **Groupings.** Core app `apps/groupings` (dimensions, values, smart groups, staff scope) behind `membership.groupings` and `membership.grouping_scoped_staff`
+  (off by default). The narrowing seam is `member_unit_scope`, which member-data surfaces pass through; the activity feed is `GET admin/makerspace/<id>/activity`.
+- **Plans and renewals.** `payment_mode` (free, online or in hand, in hand only) is enforced centrally, including at the payment rail; renewal conditions gate the
+  automatic renewal path; `membership.answers_changed` audits answer writes by key.
+- **Messaging.** One personal channel per reminder (guarded in the database), six reminder kinds, and per-space wording and routing under Notification settings.
+- **Public pages.** Hero, live counts, card showcase, timeline, picture with text, downloads and video sections, templates and a light/dark, phone/desktop preview.
+- **Hosting and sign-in.** `SPACEWORKS_TUNNEL=cloudflare` (installer HTTPS option 4), and Supabase and Firebase provider kinds on `OidcProvider`.
+- **Requests hub.** `GET /api/v1/admin/makerspace/<id>/requests-hub` aggregates the decision types, each narrowed by its own domain's scope; the staff tab key is `decisions`.
+
 ## Release 2 (combined tree, 2026-11-05)
 
 Every release-2 lane is merged into one combined tree that became the 0.11.0 candidate, now part of
-0.12.0 above. What it adds, in short:
+1.0.0 above. What it adds, in short:
 
 - **Accounts.** One account per person; ten built-in roles (Technician, Shop Manager and Fundraising are new); staff
   roles granted to people or by emailed invitation; mandatory staff two-step sign-in with a 3-day grace;
@@ -72,7 +113,7 @@ The **Unfold Django admin is the Super Admin's server-side power tool and fallba
 Day-to-day platform work is in the web superadmin console, which has a path for every `/control/` write
 except host-only ones (`config/control_parity.py`, #190; after the r2-parity-followups lane only
 platform/server backup key rotation and the platform-wide re-encryption, the RLS sync, axes recovery and raw
-plumbing rows remain host-only). Since 0.12.0 the web console groups that work into platform pages that
+plumbing rows remain host-only). Since 1.0.0 the web console groups that work into platform pages that
 open without choosing a space: Platform dashboard, Spaces (with Create makerspace and the requests queue),
 Platform analytics, People & access, Platform security, Data & recovery (including offsite backup
 destinations, previously `/control/`-only) and Platform settings (`features/staff/platformConsole/`).

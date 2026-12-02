@@ -32,7 +32,8 @@ and hosting other makerspaces are covered in [Install and update](install-and-up
 - [Choose your hosting](choose-your-hosting.md) — every way to run Space Works compared, self-host first: full VPS, API on your server with the website elsewhere, static website, cloud providers, the free profile and hosting other makerspaces.
 - [Install and update](install-and-update.md) — the one-line installer, every setup question, forks, automatic deploys and Windows support.
 - [Features](FEATURES.md) — everything Space Works runs today, area by area.
-- [0.12.0 release notes](release-0.12.0.md), [upgrade guide](upgrade-to-0.12.0.md) and [security verification](security-summary-0.12.0.md) — changes, update steps and the completed versus pending checks. The unpublished 0.11.0 candidate's [notes](release-0.11.0.md), [upgrade guide](upgrade-to-0.11.0.md) and [security summary](security-summary-0.11.0.md) are kept as history; their changes ship in 0.12.0.
+- [How the features connect](FEATURES-INTERCONNECTIONS.md) — every link between modules, edge by edge: what flows, who owns it, what happens when one side is off.
+- [1.0.0 release notes](release-1.0.0.md), [upgrade guide](upgrade-to-1.0.0.md) and [security verification](security-summary-0.12.0.md) — changes, update steps and the completed versus pending checks. The unpublished 0.11.0 candidate's [notes](release-0.11.0.md), [upgrade guide](upgrade-to-0.11.0.md) and [security summary](security-summary-0.11.0.md) are kept as history; their changes ship in 1.0.0.
 - [Hosting and roles](README-HOSTING.md) — roles and staff accounts, first-run access, split deployments and moving a space to its own server.
 - [Roadmap and further work](future-work.md) — current focus and further work.
 - [Landing-page feature inventory](LANDING-PAGE-FEATURES.md) — the full product description used for the public site.

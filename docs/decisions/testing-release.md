@@ -77,7 +77,7 @@ Part of the [decisions index](../decisions.md). Newest first. Each entry keeps i
 ### D-264 — Open items fixed in parallel, non-overlapping batches
 - **Area:** testing-release
 - **Date:** 11 November
-- **Decision:** The 0.12.0 open items (none High or Blocker) are fixed in batches with no file overlap: backend, UI console gaps, i18n/copy, tests/runtime verification and payments with the 3-decimal migration.
+- **Decision:** The 1.0.0 open items (none High or Blocker) are fixed in batches with no file overlap: backend, UI console gaps, i18n/copy, tests/runtime verification and payments with the 3-decimal migration.
 - **Why:** Avoids merge conflicts across concurrent work.
 - **Status:** current
 
@@ -121,7 +121,7 @@ Part of the [decisions index](../decisions.md). Newest first. Each entry keeps i
 ### D-238 — Release finish choices
 - **Area:** testing-release
 - **Date:** 10 Nov 2026
-- **Decision:** The 0.12.0 release is prepared as a draft GitHub release with install.sh, bundle, `SHA256SUMS` and cosign signature, left unpublished for the maintainer. Version is 0.12.0 final, built as roughly 20 per-phase commits that each build on their own.
+- **Decision:** The 1.0.0 release is prepared as a draft GitHub release with install.sh, bundle, `SHA256SUMS` and cosign signature, left unpublished for the maintainer. Version is 1.0.0 final, built as roughly 20 per-phase commits that each build on their own.
 - **Why:** Publication from main stays with the maintainer.
 - **Status:** current
 

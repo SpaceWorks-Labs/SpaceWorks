@@ -146,6 +146,27 @@ plus their prior verdict returned both approvals in minutes.
   migration whose dep is a rewound app can break migration-executor tests (rewind the full graph forward in
   the test's `finally`).
 
+## Local test lanes and memory limits (1.0.0 final wave, decisions 609, 610, 617-619)
+
+The laptop is memory-limited (15.7 GB; Docker VM capped at 7.8 GB). These limits hold for every agent and the orchestrator:
+
+- **No work-in-progress snapshot is pushed for remote testing; all testing stays local** (617). Only reviewed, green work is
+  pushed to `dev` (600).
+- **Two local backend test lanes:** slot 2 (`qrun.sh`) and slot 4 (`qrun4.sh`). A second run adds no Windows memory because the
+  VM already holds its cap (618). At most 10 test files per run, never a bare directory such as `tests`.
+- **Never wrap `testlock.sh` in `timeout`, and never kill its client:** that releases the slot lock while pytest keeps running
+  in the container on that slot's database, voiding every other run on the slot (594, 597).
+- Frontend vitest runs with `--maxWorkers=2`; never a frontend full census while a backend run or another frontend pass is
+  running; no dev stack while tests run (609).
+- At most two Codex/agent passes that run tests at once; code-only passes may run as an extra lane when free RAM is above
+  3 GB (609, 610). Close Android Studio and other heavy tools before big runs (610).
+- **Under decision 619 code-writing agents do NOT run tests.** They write the code and report the exact test files to run;
+  the orchestrator runs everything through the two lanes. A fresh-context Claude review stands in for the Codex review
+  gate; commits carry the Claude trailer only for Claude-written code (619).
+- A watchdog ends a test-database session only when it has been idle in transaction for 15 minutes and another session is
+  waiting on a lock (the self-deadlock signature); a test must never hold the tenant-migration gate lock across a request on
+  another connection (613, 615).
+
 ## Local development
 
 The topology bullet above explains the dev stack and isolated test runner; this section is the commands.

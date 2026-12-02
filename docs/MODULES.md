@@ -2,7 +2,7 @@
 
 Space Works ships **36 modules**: 6 **core** ones that cannot be switched off, 1 that is **on by
 default** (`member_accounts`), and the rest opt-in. The `backup` key was retired:
-backup and restore are platform duties. The `printing` key was retired in 0.12.0: the 3D print queue
+backup and restore are platform duties. The `printing` key was retired in 1.0.0: the 3D print queue
 is part of `machine_service`, which handles service requests for every machine type. This page is the per-module reference the README links into — one entry
 per key, saying what it is, what it puts on screen, what disappears if you do not install it, and what
 happens to its data.
@@ -22,7 +22,7 @@ and Reports default to yes; the other five default to no. An existing events/boo
 area plus Membership, Online payments and Reports, preserving plans, checkout and reporting;
 Inventory and Machines are off. Areas enable every child feature supported by the selected
 modules and its feature prerequisites. Follow-up answers may turn off self-checkout, kiosk or
-certification gating. Staff MFA is not a question: since 0.12.0 it is required for every staff role
+certification gating. Staff MFA is not a question: since 1.0.0 it is required for every staff role
 (platform rule; the old `security.staff_mfa_required` switch is retired).
 The per-person accounts module (self sign-up, password/Google/Apple/GitHub/phone sign-in and the member
 area) is always installed by setup; platform login-method switches and the provider selection still
@@ -31,17 +31,17 @@ govern sign-in availability. Membership adds plans, vouching, renewals and the m
 | Area | Modules | Features |
 | --- | --- | --- |
 | Inventory | `public_inventory`, `request_workflow`, `staff_admin`, `scanner`, `evidence_uploads`, `qr_management` (core); `guest_handover`, `asset_units`, `containers`, `bulk_import`, `stock_transfers`, `qr_print_batches`, `stocktake`, `devices` | `loans.enabled`, `loans.limits`, `loans.renewals`, `loans.kit_checklist`, `loans.reservations`, `loans.pickup_windows`, `loans.waitlist`, `loans.withdrawals`, `inventory.notify_when_back`, `inventory.expected_back`, `inventory.consumables`, `inventory.vendors`, `inventory.tobuy`, `inventory.warranty`, `inventory.self_checkout`, `inventory.contact_self_checkout`, `inventory.kiosk`, `stocktake.discipline`, `packs.import`, `charges.loans`; `payments.loans` with Online payments |
-| Machines | `machines`, `machine_service` | `machines.job_requests`, `machines.job_quotes`, `machines.batch_start`, `machines.pay_before_pickup`, `machines.time_booking`, `machines.sessions`, `machines.induction_events`, `machines.supervised_sessions`, `machines.maintenance`, `machines.tobuy`, `machines.warranty`, `machines.certifications`, `machines.certification_reminders`, `machines.public_detail`, `machines.material_catalogue`, `machines.structured_intake`, `maintenance.reminders`, `maintenance.meters`, `maintenance.calendar_feed`, `charges.machines`, `notifications.delegated_recipients`; `payments.machines` with Online payments |
+| Machines | `machines`, `machine_service` | `machines.job_requests`, `machines.job_quotes`, `machines.batch_start`, `machines.pay_before_pickup`, `machines.time_booking`, `machines.sessions`, `machines.induction_events`, `machines.supervised_sessions`, `safety.tagout`, `machines.maintenance`, `machines.tobuy`, `machines.warranty`, `machines.certifications`, `machines.certification_reminders`, `machines.public_detail`, `machines.material_catalogue`, `machines.structured_intake`, `maintenance.reminders`, `maintenance.meters`, `maintenance.calendar_feed`, `charges.machines`, `notifications.delegated_recipients`; `payments.machines` with Online payments |
 | Events | `events` | `events.api_read`, `events.certificate_designer`, `events.website`, `events.embed`, `events.short_links`, `events.online_delivery`, `events.anonymous_feedback`; `events.broadcasts` with Notifications and Email; `events.organization_audience`, `events.offline_checkin`, `events.invites`, `events.account_registration`, `events.ticket_types`, `events.promo_codes`, `charges.events`; `payments.events` with Online payments; `events.id_cards`, `events.ticket_designs`, `events.wallet_passes`, `events.guest_passes`, `events.orders`, `events.seat_holds`, `events.addons`, `events.series_passes`, `events.transfers`, `events.desk_collect`, `events.refund_override`, `events.venue_fees`, `events.applications`, `events.application_stages`, `events.attendance_confirmation`, `events.crew`, `events.crew_claims`, `events.checkin_lists`, `events.calendar_feed`, `events.shifts_feed`, `events.public_feed` |
 | Bookings | `bookings` | `bookings.recurring`, `bookings.staff_grants`, `bookings.clone`, `bookings.staff_tools`, `bookings.confirmations`, `bookings.checkin`, `bookings.passes`, `bookings.organization_bookings`, `bookings.api_read`, `bookings.website`, `bookings.embed`, `bookings.calendar_feed`, `charges.bookings`; `bookings.broadcasts` with Notifications and Email; `bookings.analytics`, `bookings.utilization_pdf`, `bookings.exports` with Reports; `payments.bookings` with Online payments |
-| Membership | `membership`, `mobile` | `membership.auto_renew`, `membership.lifecycle_mail`, `membership.self_service`, `membership.self_export`, `membership.vouching`, `membership.application_form`, `membership.broadcasts`, the 14 0.12.0 lifecycle switches (`membership.plan_rules` … `membership.monthly_summary`), `mobile.push`, `mobile.watch_actions`, `charges.membership`; `payments.membership` with Online payments; `membership.id_programmes`, `membership.wallet_passes`; `membership.guest_passes`, `membership.day_passes`, `membership.minors`, `membership.volunteer_credit`, `membership.join_funnel`; `membership.import_sheets`, `membership.id_programmes_import_sheets` |
+| Membership | `membership`, `mobile` | `membership.auto_renew`, `membership.lifecycle_mail`, `membership.self_service`, `membership.self_export`, `membership.vouching`, `membership.application_form`, `membership.broadcasts`, the 14 1.0.0 lifecycle switches (`membership.plan_rules` … `membership.monthly_summary`), `mobile.push`, `mobile.watch_actions`, `charges.membership`; `payments.membership` with Online payments; `membership.id_programmes`, `membership.wallet_passes`; `membership.guest_passes`, `membership.day_passes`, `membership.minors`, `membership.volunteer_credit`, `membership.join_funnel`; `membership.import_sheets`, `membership.id_programmes_import_sheets` |
 | Online payments | `payments` | `payments.enabled` plus the online-payment feature of each selected domain |
 | Reports | `reports` | `reports.saved_views`; `reports.event_pdf`, `reports.event_exports` with Events |
 | Chat alerts | `telegram`, `slack`, `mattermost`, `discord`, `webhook` | Idle until URLs/tokens are configured |
 | Always on | Six core modules, `notifications`, `email`, `member_accounts` | Every satisfiable child of `notifications`, `email` and `member_accounts`, `billing.reminders`, `charges.enabled`, `charges.donations`, `billing.documents`, `staff.invitations`, `presence.geofence`, `ui.delight`, `ui.easter_eggs` |
 
 The source is `makerspaces/setup_areas.py`; registry module keys/defaults are unchanged. Inventory
-off clears `loans.enabled` while keeping core. Optional-module uninstall retains all data. Since 0.12.0 this area is called **Inventory** everywhere you read it (it was "Lending"); the keys (`loans.*`), routes, environment names and the `lending` CLI profile keep their old spelling so nothing already installed breaks. The Inventory switch is on by default for new and existing spaces, and turning it off hides every inventory screen and API route while keeping the data; the loan safety models (requests, handovers, evidence, QR, accountability) are never uninstalled. See `loans.enabled` in [the feature table](#features-the-level-below-a-module). Area managers and the Space Manager read their money, To-Buy, consumables, repairs and warranties as grouped views, by area and, for machines, by type then machine; rule in `docs/INVARIANTS.md` (Grouped area views). Charges,
+off clears `loans.enabled` while keeping core. Optional-module uninstall retains all data. Since 1.0.0 this area is called **Inventory** everywhere you read it (it was "Lending"); the keys (`loans.*`), routes, environment names and the `lending` CLI profile keep their old spelling so nothing already installed breaks. The Inventory switch is on by default for new and existing spaces, and turning it off hides every inventory screen and API route while keeping the data; the loan safety models (requests, handovers, evidence, QR, accountability) are never uninstalled. See `loans.enabled` in [the feature table](#features-the-level-below-a-module). Area managers and the Space Manager read their money, To-Buy, consumables, repairs and warranties as grouped views, by area and, for machines, by type then machine; rule in `docs/INVARIANTS.md` (Grouped area views). Charges,
 receipts and offline settlement work without Online payments. See the
 [follow-up questions and defaults](setup-for-makerspaces.md#area-follow-up-questions).
 
@@ -54,6 +54,23 @@ can use `--areas=inventory,machines` (empty selects core and always-on services 
 Module-key CLI commands and legacy `setup_instance --profile` remain available; the questionnaire
 offers neither profiles nor individual modules. Application reads JSON from stdin, validates through
 the existing services and audited model paths, and never calls purge.
+
+## Console page names
+
+The staff console uses one name per page in the sidebar, the page title, the command palette and the
+Settings hub, so this page and the UI can be cross-referenced. Route paths keep their older slugs.
+
+| Console name | Route slug | Module / area |
+| --- | --- | --- |
+| Pickups | `handover` | `guest_handover`, `machine_service` (issue ready requests, receive returns, collect jobs) |
+| Repair shelf | `to-be-fixed` | Inventory (units returned broken) |
+| To buy | `to-buy` | To-Buy (`inventory.tobuy`, `machines.tobuy`) |
+| Assigned resources | `assigned-events` | `events`, `bookings` grants |
+| Delivery log | `email-log` | `email`, `notifications` |
+| Inbox | `notifications` | `notifications` (read); rules live under **Notification settings** |
+| Chat alerts | settings section `channels` | `telegram`, `slack`, `mattermost`, `discord`, `webhook` and the other channels |
+| My notification channels | account menu | a person's own delivery channels |
+| Organization analytics | `organization-analytics` | Organizations |
 
 ## The three levels
 
@@ -106,8 +123,8 @@ core modules cannot be uninstalled at all.
 
 The registry contains 36 keys:
 six core, member accounts enabled by default, and 29 opt-in. `maintenance` and `procurement`
-were retired in 0.12.0 and are capabilities now (see below); `backup` was retired as a module;
-`printing` was folded into `machine_service` in 0.12.0 (see [printing](#printing-retired)).
+were retired in 1.0.0 and are capabilities now (see below); `backup` was retired as a module;
+`printing` was folded into `machine_service` in 1.0.0 (see [printing](#printing-retired)).
 SMS/WhatsApp are separate opt-in modules.
 Migration 0097 preserves only previously enabled canonical WhatsApp installations;
 new SMS/WhatsApp installations remain off. Existing operational channel conversion
@@ -124,34 +141,36 @@ whether a debt is recorded, the code path that raises it, and the online-rail sw
 rail (`online_payments_enabled`) additionally needs the `payments` module, `payments.enabled`,
 `payments.<domain>` and saved credentials. A debt raised without a rail is stamped `unclaimed` and claimed
 once by the first checkout that reaches a provider. How the modules connect is drawn in
-[Features](FEATURES.md#how-features-connect).
+[Features](FEATURES.md#how-features-connect) and explained edge by edge in
+[Features interconnections](FEATURES-INTERCONNECTIONS.md). File paths in the table are under `backend/apps/`;
+line numbers are left out because they drift.
 
 | Module | What it adds | Gates | Money | When it is off |
 | --- | --- | --- | --- | --- |
 | `public_inventory` | Public catalogue and item detail. | Core. Per-item `is_public`, `show_public_count`, `public_availability_mode`; `inventory.expected_back`, `inventory.notify_when_back`. | No charge of its own. | Cannot be switched off. |
-| `request_workflow` | Member borrow requests and their status. | Core. `loans.enabled`, `loans.limits`, `loans.renewals`, `loans.reservations`, `loans.pickup_windows`, `loans.waitlist`, `loans.withdrawals`, `loans.fee_waivers`. | `charges.loans` records deposits, late fees, rental, damage and lost charges (`hardware_requests/loan_charges_common.py:35`). Online rail: `payments.loans`. | Cannot be switched off. |
+| `request_workflow` | Member borrow requests and their status. | Core. `loans.enabled`, `loans.limits`, `loans.renewals`, `loans.reservations`, `loans.pickup_windows`, `loans.waitlist`, `loans.withdrawals`, `loans.fee_waivers`. | `charges.loans` records deposits, late fees, rental, damage and lost charges (`hardware_requests/loan_charges_common.py`). Online rail: `payments.loans`. | Cannot be switched off. |
 | `staff_admin` | Staff console inventory and request administration. | Core. `packs.import`. | No charge of its own. | Cannot be switched off. |
 | `evidence_uploads` | Issue and return photos, immutable once attached. | Core. | None. | Cannot be switched off. |
 | `qr_management` | QR generation, revocation and printing. | Core. | None. | Cannot be switched off. |
 | `scanner` | QR scanning and container lookup. | Core. | None. | Cannot be switched off. |
-| `guest_handover` | Front-desk issue and return of accepted requests. | Custom handover role with the handout actions. | Raises no charge itself; a deposit that blocks issue is read here (`hardware_requests/loan_charges_issue.py:48`, needs `charges.loans`). | Handover endpoints answer 404; staff can still issue from the console. |
+| `guest_handover` | Front-desk issue and return of accepted requests. | Custom handover role with the handout actions. | Raises no charge itself; a deposit that blocks issue is read here (`hardware_requests/loan_charges_issue.py`, needs `charges.loans`). | Handover endpoints answer 404; staff can still issue from the console. |
 | `asset_units` | Individually QR-tracked units. | Opt-in. | None. | Per-unit QR surfaces vanish; stock counts stay. |
 | `containers` | Container hierarchy and moves. | Opt-in. `loans.kit_checklist`. | None. | Container tab and kit checklists vanish. |
 | `bulk_import` | Spreadsheet import of inventory. | Opt-in. | None. | Import tab vanishes. |
 | `stock_transfers` | Stock moves inside and between spaces. | Opt-in. | None. | Transfer tab vanishes. |
 | `qr_print_batches` | Batched QR label ZIPs. | Opt-in. | None. | QR tools tab vanishes; core QR issuance stays in scanner and items. |
 | `stocktake` | Scan-first stocktake and variance. | Opt-in. `stocktake.discipline`. | None. | Stocktake tab vanishes. |
-| `machines` | Machine registry, operators, usage, sessions, documents. | Opt-in. `machines.*` (certifications, supervised sessions, time booking, integrations). | `charges.machines` records a metered machine session when it stops (`machines/sessions_billing.py:32`). Online rail: `payments.machines`, which needs `machine_service` and `payments`. | Machine tab, public machines feed and sessions refuse. |
-| `machine_service` | Service requests for every machine type, with a pickup queue. | Opt-in. `machines.job_requests`, `machines.job_quotes`, `machines.batch_start`, `machines.pay_before_pickup`, `machines.structured_intake`. | `charges.machines` records a priced job when it completes (`machines/job_charges.py:46`, `machines/service_payments.py:60`). | Job requests and pickups refuse; machines and sessions stay. |
+| `machines` | Machine registry, operators, usage, sessions, documents. | Opt-in. `machines.*` (certifications, supervised sessions, time booking, integrations). | `charges.machines` records a metered machine session when it stops (`machines/sessions_billing.py`). Online rail: `payments.machines`, which needs `machine_service` and `payments`. | Machine tab, public machines feed and sessions refuse. |
+| `machine_service` | Service requests for every machine type, with a pickup queue. | Opt-in. `machines.job_requests`, `machines.job_quotes`, `machines.batch_start`, `machines.pay_before_pickup`, `machines.structured_intake`. | `charges.machines` records a priced job when it completes (`machines/job_charges.py`, `machines/service_payments.py`). | Job requests and pickups refuse; machines and sessions stay. |
 | `devices` | Printers and label printers with a signed key. | Opt-in. | None. | Device enrolment and adapters refuse. |
-| `events` | Events, tickets, registration, check-in and the programme. | Opt-in. About 67 `events.*` switches plus `events.deposits`, `events.venue_fees`, `events.orders`. | `charges.events` records ticket orders (`events/orders_checkout.py:63`), paid registrations (`events/service_payments.py:68`), venue fees (`events/venue_fees.py:98`), entry fees (`events/submissions/entry_fees.py:19`), paid teams (`events/hackathons/team_payments.py:22`), deposits (`events/judging/deposits.py:36`). Online rail: `payments.events`. | Event routes, public events and the machine-use picker answer 404; registrations are kept. |
+| `events` | Events, tickets, registration, check-in and the programme. | Opt-in. Dozens of `events.*` switches, among them `events.deposits`, `events.venue_fees` and `events.orders`. | `charges.events` records ticket orders (`events/orders_checkout.py`), paid registrations (`events/service_payments.py`), venue fees (`events/venue_fees.py`), entry fees (`events/submissions/entry_fees.py`), paid teams (`events/hackathons/team_payments.py`), deposits (`events/judging/deposits.py`). Online rail: `payments.events`. | Event routes, public events and the machine-use picker answer 404; registrations are kept. |
 | `event_reimbursements` | Event support requests, finite budgets, awards and expense claims. | Opt-in. Needs `events`. | Money goes out, not in: no `Payment` is raised and no `charges.*` switch applies. | Reimbursement routes refuse; events are unaffected. |
-| `bookings` | Resource booking and public self-booking. | Opt-in. `bookings.recurring`, `bookings.passes`, `bookings.checkin`, `bookings.organization_bookings`, `bookings.website`, `bookings.analytics`. | `charges.bookings` records a paid booking (`bookings/service_payments.py:36`, `:60`). Online rail: `payments.bookings`. | Booking routes and public booking pages answer 404. |
-| `membership` | Join requests, plans, renewals, waivers, profiles, directory, cards. | Opt-in. Needs `member_accounts`. `membership.auto_renew`, `membership.guest_passes`, `membership.minors`, `membership.vouching` and more. | `charges.membership` records dues (`makerspaces/membership_payments.py:24`), terms (`membership_term_charges.py:28`), renewals (`membership_renewal_charges.py:35`), admission fees (`membership_admission_payments.py:36`) and guest passes (`guest_pass_day.py:44`). Online rail: `payments.membership`. | Community queue, plans and cards refuse; the staff roster and role assignment stay. |
+| `bookings` | Resource booking and public self-booking. | Opt-in. `bookings.recurring`, `bookings.passes`, `bookings.checkin`, `bookings.organization_bookings`, `bookings.website`, `bookings.analytics`. | `charges.bookings` records a paid booking (`bookings/service_payments.py`). Online rail: `payments.bookings`. | Booking routes and public booking pages answer 404. |
+| `membership` | Join requests, plans, renewals, waivers, profiles, directory, cards. | Opt-in. Needs `member_accounts`. `membership.auto_renew`, `membership.guest_passes`, `membership.minors`, `membership.vouching` and more. | `charges.membership` records dues (`makerspaces/membership_payments.py`), terms (`membership_term_charges.py`), renewals (`membership_renewal_charges.py`), admission fees (`membership_admission_payments.py`) and guest passes (`guest_pass_day.py`). Online rail: `payments.membership`. | Community queue, plans and cards refuse; the staff roster and role assignment stay. |
 | `member_accounts` | Member self sign-up and built-in password, social and phone login. | On by default. Staff sign-in is never gated. | None. | The space takes account-less requests; staff sign-in is unaffected. |
 | `presence` | Check-in, who is here now, and the public TV display. | Opt-in. `presence.public_display` (paired TV screens), `display.anthias_push`, `presence.geofence`. | None. | Check-in, the roster and every TV route refuse; history is kept. |
-| `notifications` | In-app inbox and the notification emitters. | Opt-in. `notifications.member_inbox`, `notifications.web_push`, `billing.reminders`. | `billing.reminders` mails payers about due charges, cash-only included. | Inbox and emitters stop; event notices skip (`events/staged_forms/notices.py:18`). |
-| `email` | Outbound email for this space. | Opt-in. `email.sender_identity`. | None. | Space mail is recorded as skipped; account recovery mail is exempt (`integrations/dispatch_policy.py:11`). |
+| `notifications` | In-app inbox and the notification emitters. | Opt-in. `notifications.member_inbox`, `notifications.web_push`, `billing.reminders`. | `billing.reminders` mails payers about due charges, cash-only included. | Inbox and emitters stop (`notifications/emit.py`); event broadcasts refuse (`events/broadcasts.py`). |
+| `email` | Outbound email for this space. | Opt-in. `email.sender_identity`. | None. | Space mail is recorded as skipped; account recovery mail is exempt (`integrations/dispatch_policy.py`). |
 | `sms` | Consented SMS notices. | Opt-in. | None. | No SMS sent; OTP is independent. |
 | `whatsapp` | Consented template WhatsApp notices. | Opt-in. | None. | No WhatsApp sent. |
 | `telegram` | Outbound Telegram group alerts. | Opt-in. | None. | No Telegram alerts; the stored token is kept. |
@@ -161,10 +180,10 @@ once by the first checkout that reaches a provider. How the modules connect is d
 | `webhook` | Signed JSON webhooks to your own systems. | Opt-in. | None. | No webhooks sent. |
 | `reports` | Analytics, report registry, CSV/XLSX exports. | Opt-in. `reports.saved_views`, `reports.event_pdf`, `reports.event_exports`. | Reads the ledger; raises nothing. | Reports tab and exports refuse. |
 | `analytics` | Read-only database login and embedded Metabase dashboards. | Opt-in. | None. | Tab and routes answer 404; the login is kept. |
-| `payments` | The online card rail (Stripe, Razorpay). | Opt-in. `payments.enabled`, `payments.<domain>`, and saved credentials. `online_payments_enabled` needs all four (`payments/availability.py:21`). | Rail only. Money owed is recorded without it (`charge_tracking_enabled`, `payments/availability.py:38`). A debt raised with no rail is `unclaimed` (`payments/services.py:80`). | No new checkout; owed money is still recorded, readable and settleable by hand. |
+| `payments` | The online card rail (Stripe, Razorpay). | Opt-in. `payments.enabled`, `payments.<domain>`, and saved credentials. `online_payments_enabled` needs all four (`payments/availability.py`). | Rail only. Money owed is recorded without it (`charge_tracking_enabled`, `payments/availability.py`). A debt raised with no rail is `unclaimed` (`payments/services.py`). | No new checkout; owed money is still recorded, readable and settleable by hand. |
 | `mobile` | Attested device sessions, native push, in-app payment sheet. | Opt-in. Needs `member_accounts`. `mobile.push`, `mobile.watch_actions`. | The payment sheet needs the rail. | Device grants and push refuse. |
-| `shop` | Per-space shop: catalogue, stock, till, online orders. | Opt-in. `shop.online`, `shop.guest_checkout`, `shop.holds`, `shop.tax`, `shop.event_pickup`. | `charges.shop` records every sale (`shop/gates.py:80`, used at `shop/checkout.py:139` and `shop/services_pos.py:78`; ledger entry at `shop/orders_core.py:83`). Online rail: `payments.shop`. | Shop routes refuse; orders and stock are kept. |
-| (not a module) gifts and sponsors | Donations, pledges, sponsor charges. | `finance.donations`, `finance.sponsors`, `charges.donations` (parentless). | `charges.donations` records gifts (`payments/donations/services.py:97`) and sponsor charges (`payments/donations/sponsors.py:118`). Online rail: `payments.donations`. | Off means the space takes no donation or sponsor money. |
+| `shop` | Per-space shop: catalogue, stock, till, online orders. | Opt-in. `shop.online`, `shop.guest_checkout`, `shop.holds`, `shop.tax`, `shop.event_pickup`. | `charges.shop` records every sale (`shop/gates.py`, used at `shop/checkout.py` and `shop/services_pos.py`; ledger entry at `shop/orders_core.py`). Online rail: `payments.shop`. | Shop routes refuse; orders and stock are kept. |
+| (not a module) gifts and sponsors | Donations, pledges, sponsor charges. | `finance.donations`, `finance.sponsors`, `charges.donations` (parentless). | `charges.donations` records gifts (`payments/donations/services.py`) and sponsor charges (`payments/donations/sponsors.py`). Online rail: `payments.donations`. | Off means the space takes no donation or sponsor money. |
 
 ## Index
 
@@ -297,7 +316,7 @@ corrections only.
 ### printing (retired)
 
 <a id="printing-retired"></a>
-Not a module since 0.12.0 (decision 340b): the 3D print queue is one machine type inside
+Not a module since 1.0.0 (decision 340b): the 3D print queue is one machine type inside
 [`machine_service`](#machine_service), which handles service requests for every machine type. Its
 workflow (`printing_requests`), the printer service report, the `print` limit, print notifications and
 the public print form all moved there. A space that had printing on keeps machine service on
@@ -426,9 +445,9 @@ deletes this data with its events.
 
 **Hackathons and related features.** Hackathons
 are features inside Events, not a separate module. Five declared switches are ordinary per-space switches, off for a new space, that a Space Manager may turn on:
-`events.hackathons`, `events.mentoring` (since 0.12.0 it no longer requires hackathons: Mentor Desk
+`events.hackathons`, `events.mentoring` (since 1.0.0 it no longer requires hackathons: Mentor Desk
 works on any event), `events.mentor_rounds` (requires mentoring and hackathons), `events.volunteering`, and `events.project_gallery` (requires
-hackathons). 0.12.0 adds one more, off and requiring hackathons: `events.pairwise_judging` (a third
+hackathons). 1.0.0 adds one more, off and requiring hackathons: `events.pairwise_judging` (a third
 judging mode). KiCad files stay download-only. Each hackathon also needs its disabled-by-default event config enabled.
 Volunteering can serve ordinary events. Schema, routes and generated API exist; live
 provider installation and acceptance remain incomplete. See the [runbooks](events/README.md)
@@ -693,7 +712,7 @@ append-only encrypted remark; non-all_good outcomes require a remark and open an
 Requester notifications now default on; the upgrade preserves audit-recorded tenant choices and
 resource overrides. Bookings purge includes departure/issue rows and gallery objects.
 
-**Plan-included hours (release 0.12.0).** A membership plan can include booking and machine hours per term.
+**Plan-included hours (release 1.0.0).** A membership plan can include booking and machine hours per term.
 Each booking draws them down through an insert-only ledger (`IncludedHoursUsage`) that is reversed on a
 rejection or an in-policy cancellation. Without the `membership` module there are no plans, so nothing is
 included and every booking is charged as before. A bookings purge deletes the ledger with the bookings.
@@ -795,7 +814,7 @@ step. Setup steps are in [display-screens](how-to/display-screens.md) and [anthi
 [Read the member_accounts module reference](MODULES-WORKSHOPS.md#member_accounts).
 
 This controls the community account ecosystem. A person who holds staff roles uses the same
-account (one account per person since 0.12.0); the platform account's password door and recovery
+account (one account per person since 1.0.0); the platform account's password door and recovery
 stay independent, and member self-service recovery never resets a platform account.
 
 ## Notifications
@@ -814,7 +833,7 @@ both providers are registered/mounted and the former missing-module blocker is r
 SMS uses Twilio under its own default-off module. Physical sender/STOP history, BSUID correlation
 and device push live beneath canonical envelope delivery. The inbox module is optional.
 Member JWTs reach exactly the six personal routes and OAuth uses authenticated challenge verification.
-0.12.0 adds: **`notifications.inbox_snooze`** (off) to snooze an inbox message for
+1.0.0 adds: **`notifications.inbox_snooze`** (off) to snooze an inbox message for
 up to 30 days or archive it (off: every row shows again, nothing lost);
 **`notifications.web_push`** (off) for opt-in browser notifications of new inbox messages
 (W3C Web Push with the deployment's `WEB_PUSH_VAPID_*` keys; only public push services are
@@ -888,7 +907,7 @@ Rooms prefer the contract bot token; personal delivery requires it and current e
 
 | Feature | Default | What it adds |
 | --- | --- | --- |
-| `reports.saved_views` | ON | Personal server-side report filters and columns, with optional manager-published makerspace sharing. Opening a view rechecks both reader and owner authority. |
+| `reports.saved_views` | ● | Personal server-side report filters and columns, with optional manager-published makerspace sharing. Opening a view rechecks both reader and owner authority. |
 | `reports.event_pdf` | OFF | Audited post-event analytics PDF using the event-attendance builder; requires Events, full event management and tenant audit permission. |
 | `reports.event_exports` | OFF | Registration and feedback CSV/XLSX plus previews; requires Events, event registration management and tenant audit permission. |
 
@@ -900,13 +919,13 @@ and add no stored objects; events purge removes the underlying history, not the 
 
 A co-organizer who holds registration management on one event gets that event's analytics (and, with
 `reports.event_exports` on, its registration export) in the drawer; the PDF stays with the event manager.
-Release 0.12.0 also adds eleven per-space table reports for area managers: inventory valuation, inventory
+Release 1.0.0 also adds eleven per-space table reports for area managers: inventory valuation, inventory
 utilisation by category, overdue inventory by borrower, the incidents register, the machine jobs register,
 certification holders, and the member, guest-pass, volunteer-hours, minors-consent and staff roster exports.
 Each needs its own area action (never audit access), is never scheduled or combined across spaces, and the
 people exports are identity-bearing. Without `reports` none of them is listed.
 
-Release 0.12.0 also adds **Web and app use** (`channel-usage`): per space, active sessions by channel (web,
+Release 1.0.0 also adds **Web and app use** (`channel-usage`): per space, active sessions by channel (web,
 iOS, Android) and authenticated calls by channel and app area (web, iOS, Android, API client), for managers
 holding `view_analytics`. The phone channels need the `mobile` module. The superadmin gets the same view across
 every space (`platform-channel-usage`). Counts only, recorded from this release on; it is never scheduled or
@@ -1060,7 +1079,7 @@ switch. [What changed](MODULES-PLATFORM.md#backup-retired).
 
 ### shop
 
-New in 0.12.0. **Off by default.** Each makerspace may run its own shop:
+New in 1.0.0. **Off by default.** Each makerspace may run its own shop:
 its own catalogue, stock, prices, receipts and finance records; nothing is shared between spaces and the
 superadmin sees every space's shop. It sells consumables and kits (stock goes down on sale), merch with
 sizes and variants, online from a public shop page for pickup, and at the front desk. The shop is its own
@@ -1109,7 +1128,7 @@ its parent module is off.
 | `billing.pay_links` | standalone core ledger | | Signed, expiring link that pays one account-less charge staff raised | No links; old links answer 404, the charges stay |
 | `billing.disputes` | standalone core ledger | ● | Disputes list and staff notice for Stripe/Razorpay chargebacks (record only) | Disputes are still recorded, never shown |
 | `billing.capture_flags` | standalone core ledger | ● | Late, duplicate and mismatched online captures are flagged and their receipt held for a staff decision | Original behaviour: receipt on capture, audit-only late notices |
-| `finance.ledger` | standalone core ledger | ● | Finance ledger screens and reports: income vs spending by month, area and machine type, expenses with receipts, opening balances, receipts-and-payments and subscription income per FY, per-event money ([finance ledger](payment-billing.md#finance-ledger)) | Screens and reports hidden; spending and receipts are still recorded |
+| `finance.ledger` | standalone core ledger | ● | Finance ledger screens and reports: income vs spending by month, area and machine type, expenses with receipts, opening balances, receipts-and-payments and subscription income per FY, per-event money, and the accounting journal CSV export for a date range (view_finance only, audited, account codes from the billing settings) ([finance ledger](payment-billing.md#finance-ledger)) | Screens and reports hidden; spending and receipts are still recorded |
 | `charges.pricing` | standalone core ledger | ● | Price lists ([pricing](payment-billing.md#pricing-paid-and-free-everywhere)): free or paid per area with rates, caps, grace and billing increments; per-item prices (Inherit / Free / Custom); loan rental (per loan and per day, charged at checkout or at return), staff-set damage and lost charges; machine time AND material; hourly rooms; the member price preview. With nothing configured every new component is free | Only the original price fields apply (deposit, late fee, room/event/plan prices, the machine-type price); the pricing screens and APIs are gone; rate cards and item prices are kept |
 | `charges.discounts` | standalone core ledger (needs `charges.pricing`) | | Automatic member discounts for all members, a plan's members or one member; the single best one applies, then an event promo code | Everyone pays the list price; rules are kept |
 | `charges.price_drop_refunds` | standalone core ledger | | When staff LOWER a price after people paid, the save previews the affected paid, not-yet-used items (upcoming bookings, tickets for events not yet held, prepaid machine jobs not yet started, membership terms not yet started) with the difference, and opens one refund case per item for the Space Manager or a finance admin (view_finance + record_payment) to approve ([price-drop refunds](payment-billing.md#price-drop-refunds)). Nothing refunds automatically; a price rise never charges more | No preview and no cases; a sold ticket's price stays frozen; cases already opened stay in the refund queue. The prepaid-job cases (cancelled before it starts, cheaper than its quote) do not depend on this switch |
@@ -1128,10 +1147,11 @@ its parent module is off.
 | `machines.sessions` | `machines` | | Metered machine sessions: a checked-in, certified member scans the machine's QR, sees the rate, starts and stops; staff start, stop, correct and confirm; integrated machines report their own. Forgotten sessions stop at the type's maximum length, check-out or closing (flagged for a staff check). Bills the type's hourly rate, frozen at start, only while `charges.machines` is on. A purge deletes sessions and their corrections; charges and usage entries stay | Every session route answers 404 and no sweep runs; the manual-hours usage log is unchanged; sessions are kept |
 | `machines.induction_events` | `machines` (needs `events`) | | Mark an event as an induction for one or more machine certifications. After the event, staff who may grant that certification see who checked in and grant it to the people they pick in one action: one audited grant each, naming the event as its source, never automatic. Guest-pass holders (no membership) get a separate guest certification the guest machine mode reads through `holds_certification`. A purge deletes the induction links and guest certifications; member certifications stay | No induction marking or attendee grant route; certifications are granted one member at a time as before; links and guest certifications are kept |
 | `machines.supervised_sessions` | `machines` | | A certified instructor (a staff operator of the machine, or a member holding its certification) opens a supervised session on one machine, optionally for an event, and adds supervisees. A supervisee may use the machine only while the session is open (`may_use_supervised`), each use is recorded under the instructor, and the machine is exclusive: no member session starts while it is open, and the maintenance lockout still applies. A purge deletes supervised sessions, supervisees and uses | Every supervised-session route answers 404 and no one can use a machine under supervision; sessions already recorded are kept |
+| `safety.tagout` | `machines` | | Lockout/tag-out: an operator tags a machine out with a reason, members see a locked-out banner on it, and it takes no new booking, session, job or supervised session until a machine manager signs it off with a written note. The history is the machine's downtime ledger (kind `tagout`) and the audit log. A purge deletes the space's tag-out periods | Every tag-out route answers 404 and an open tag-out no longer blocks use; the rows are kept |
 | `safety.incidents` | none (served by the maintenance app) | | A space-level register of safety incidents and near misses: who, what, where (machine, room, event), severity, status and follow-up actions, with optional links to a loan, booking, event, guest pass or repair. Members report and see their own reports; staff triage. The Space Manager reads all; an area manager reads only the incidents of their own area (the audit-area rule). Other modules record into it through `record_incident` (for example a guest's incident on the sponsor's record). A purge deletes incidents and their actions | The register has no surface: reporting and triage answer 404 and `record_incident` writes nothing; incidents already recorded are kept |
 | `loans.fee_waivers` | `request_workflow` | ● | Staff waive a loan's rental, late, damage or lost fees with a recorded reason; a fee already paid opens a refund case for approval; the deposit is never waived | No waive tool; waivers already written keep their loans free |
 | `charges.machines` | `machines` | ● | Record a charge when a priced machine job completes or a metered session stops; quotes and prepay apply only while it is on | Machine use is free: no quote is sent, no job waits on a payment, sessions do not bill, and no machine price shows |
-| `machines.integrations` | `machines` (needs `devices`, `machine_service`) | | **Foundation only; the integration is deferred.** An enrolled printer device bound to a machine whose type has an enabled printer-agent binding may pull its approved jobs, report start/completion/failure through the machine-service workflow (failures held for staff) and send a bounded status snapshot. Staff console Device adapters screen (0.12.0) and `/control/`; each capability below has its own switch, all off by default | Every integration route answers 404; bindings and snapshots are kept |
+| `machines.integrations` | `machines` (needs `devices`, `machine_service`) | | **Foundation only; the integration is deferred.** An enrolled printer device bound to a machine whose type has an enabled printer-agent binding may pull its approved jobs, report start/completion/failure through the machine-service workflow (failures held for staff) and send a bounded status snapshot. Staff console Device adapters screen (1.0.0) and `/control/`; each capability below has its own switch, all off by default | Every integration route answers 404; bindings and snapshots are kept |
 | `machines.integrations.access` | `machines` (needs `devices`, `machine_service`, `machines.integrations`) |  | A device adapter decides who may use a machine or open a door: card, NFC or PIN in, allow or deny out, through the existing session and machine-access rules | The adapter access call answers 404; doors and machines fall back to staff control |
 | `machines.integrations.usage_billing` | `machines` (needs `devices`, `machine_service`, `machines.integrations`) |  | A device adapter records what a machine measured (active and idle minutes, outcome) as immutable usage records | No new adapter usage records; existing records stay |
 | `machines.integrations.video` | `machines` (needs `devices`, `machine_service`, `machines.integrations`) |  | Staff open a short, audited camera watch on a machine through its adapter; nothing is recorded unless recording is on | No camera watch; watch history stays |
@@ -1169,7 +1189,11 @@ its parent module is off.
 | `membership.monthly_summary` | `membership` | | Monthly staff summary email as a scheduled-report preset, opt-out per person (needs `reports`) | The schedule is skipped while off; kept |
 | `charges.loans` | `request_workflow` | ● | Record loan deposits, rental, late, damage and lost charges (amounts are set in Settings › Pricing › Inventory, or the payment settings) | Lateness is recorded but never charged |
 | `charges.shop` | `shop` | ● | Record every shop sale as a charge in the finance ledger, whether or not online payment is configured | New online orders and till sales refuse with 409 charges_off; public prices and the basket are hidden |
-| `loans.enabled` | `staff_admin` | On | The Inventory area switch (label "Inventory"): public catalogue, borrowing, self-checkout, kiosk, staff inventory, requests, ledger, stocktake, transfers, containers and QR-tool screens, inventory reports, tiles and notifications; disabling preserves core data | Every inventory surface is hidden and its API routes answer the typed module-off 404; machine consumables, events and bookings keep working without their equipment pickers |
+| `loans.enabled` | `staff_admin` | ● | The Inventory area switch (label "Inventory"): public catalogue, borrowing, self-checkout, kiosk, staff inventory, requests, ledger, stocktake, transfers, containers and QR-tool screens, inventory reports, tiles and notifications; disabling preserves core data | Every inventory surface is hidden and its API routes answer the typed module-off 404; machine consumables, events and bookings keep working without their equipment pickers |
+| `shop.holds` | `shop` | ● | Stock is kept aside for 15 minutes while a buyer pays online and for 48 hours for a pay-at-desk order | Stock is not held; two buyers can race for the last item |
+| `shop.public_stock` | `shop` (needs `shop.online`) | ● | The public shop page shows In stock, Low and Sold out labels, with exact counts only for products that opt in | The public page shows no stock labels |
+| `shop.receipts` | `shop` | ● | The receipt or tax invoice on screen, by email and printable at 80 mm and A4 | No receipt is produced; the sale and its charge are still recorded |
+| `staff.invitations` | standalone | ● | Invite staff with a single-use email link | Staff cannot be invited by link; existing staff are unaffected |
 | `payments.enabled` | `payments` | ● | Master switch for all online payments | Every `payments.<area>` switch below is inert |
 | `payments.machines` | `machines` | | Card rail for machine-job charges | Charges are still recorded and settled offline |
 | `payments.bookings` | `bookings` | | Card rail for booking charges | Charges are still recorded and settled offline |
@@ -1192,6 +1216,7 @@ its parent module is off.
 | `notifications.escalation` | `notifications` | | One re-ping when an urgent staff notice is unseen for 30 minutes | No re-ping |
 | `notifications.member_inbox` | `notifications` | | Personal lifecycle messages and read state for members (**Notices**, and **Announcements** with `membership.broadcasts`) | Inbox sections hidden and inbox routes answer 404 `feature_disabled`; personal in-app delivery stops; rows and read state kept |
 | `notifications.member_preferences` | `notifications` | | Members mute optional families per personal channel and use one-click unsubscribe; safety mail stays on | **Preferences** hidden and its routes answer 404; stored opt-outs still apply |
+| `notifications.notice_board` | `notifications` |  | Staff post dated notices for members or everyone (title, text, optional link, pin, start and end dates); members see them in their member area and dismiss them for themselves, notices for everyone also show on the public page, and a newly pinned notice is announced to members through the member broadcast channel | The board, its public read and the member list disappear; notices and dismissals are kept |
 | `notifications.quiet_hours` | `notifications` | | Defer non-urgent deliveries to the end of the space's quiet hours, in its time zone | No new deferrals; already scheduled deliveries still wait; the policy is kept |
 | `notifications.digests` | `notifications` | | A daily digest option that batches a member's optional emails into one summary | Digest option hidden and new batching stops; opt-ins kept |
 | `public_site.closed_notice` | standalone | | A Space Manager "closed for now" banner with an optional reopening date on the public page | No banner; the text is kept |
@@ -1266,8 +1291,8 @@ its parent module is off.
 | `events.application_stages` | `events` (needs `events.applications`) | | Review stages: a panel per stage, at most ten criteria scored 1 to 5, blind review, 1 to 20 reviews per application, a seeded BALANCED or RANDOM assignment and an "advance" decision; an optional stage-advanced email per event | One review round per application; stages, panels and reviews are kept |
 | `events.attendance_confirmation` | `events` | | Staff ask registered people "Are you still coming?" (12 hours apart, never automatic); replies show in the guest list, at the desk and in the export; per event, a No can free the place | No attendance emails or reply page; replies are kept |
 | `events.crew` | `events` | | The event crew: a reviewed sign-up link (dietary needs can be filled from Saved details when the member asks), free crew places outside capacity, a catering count, an opt-in public crew section (per event, and as a Crew section on the event's page), and a crew chip (Mentor or the crew role) on event ID cards, tickets and badges; crew gain no staff access | No crew screens or sign-up; no chip; the page section renders nothing; crew rows and places are kept |
-| `events.team_moderation` | `events` (needs `events.hackathons`) | on | Team leaders hand the team to another member, remove a member, or leave and cancel their place; organisers rename a team, move a member to another open team (honouring the maximum size and any sealed cohort) and delete a team with a five-minute undo | Those routes answer 404; teams and rosters are kept |
-| `events.crew_kinds` | `events` (needs `events.crew`) | on | A crew kind (organiser, volunteer, mentor, judge) beside the free role; staff can also edit, reorder and hide crew; the kind shows on the roster, the public crew section and the crew chip | A kind cannot be set or filtered; the chip uses the role label; stored kinds are kept |
+| `events.team_moderation` | `events` (needs `events.hackathons`) | ● | Team leaders hand the team to another member, remove a member, or leave and cancel their place; organisers rename a team, move a member to another open team (honouring the maximum size and any sealed cohort) and delete a team with a five-minute undo | Those routes answer 404; teams and rosters are kept |
+| `events.crew_kinds` | `events` (needs `events.crew`) | ● | A crew kind (organiser, volunteer, mentor, judge) beside the free role; staff can also edit, reorder and hide crew; the kind shows on the roster, the public crew section and the crew chip | A kind cannot be set or filtered; the chip uses the role label; stored kinds are kept |
 | `events.refund_cancels_tickets` | `events` (needs `events.orders`) | | Staff who approve a refund on an event ticket charge can also cancel the tickets it paid for: seats are freed, the waitlist moves and each attendee is told. The refund amount is exactly what staff approved | The approve call refuses `cancel_tickets` with `refund_cancel_tickets_unavailable`; refunds work as before |
 | `events.staff_claims` | `events` (needs `event_reimbursements`) | | Staff file a travel expense claim for themselves or for a speaker or volunteer who has a live registration; it is funded from the event's pool like a crew claim and cannot exceed what the pool has left | Filing answers 404; filed claims and their awards are kept |
 | `events.crew_claims` | `events` (needs `events.crew` and `event_reimbursements`) | | Crew members claim expenses through event reimbursements; money out goes through the expense ledger | Crew expense requests are refused |
@@ -1280,7 +1305,7 @@ its parent module is off.
 | `events.deposits` | `events` (needs `events.hackathons`) | | An optional refundable commitment deposit per hackathon, charged when a place is confirmed. After the event staff approve one settlement batch: people who came (and submitted, if the event requires it) get a refund case staff still approve; no-shows keep the charge | Nothing is charged; raised deposits and their cases are kept |
 | `events.accepted_addons` | `events` | | On events that review registrations, people already confirmed can buy add-ons (a T-shirt, meals, a hardware kit) without buying another seat | Add-on-only orders are refused on approval events; placed orders are kept |
 | `events.saved_views` | `events` | | Filtered staff lists of guests, teams, submissions, results and judging progress, with saved views and a CSV export of exactly the filtered rows | List and export routes answer 404; saved views are kept |
-| `events.gallery_search` | `events` (needs `events.project_gallery`) | on | Search, sort (newest, A to Z, award winners first) and an award-winners filter on the public gallery, with award badges once results are published | The plain gallery list; search parameters answer 404 |
+| `events.gallery_search` | `events` (needs `events.project_gallery`) | ● | Search, sort (newest, A to Z, award winners first) and an award-winners filter on the public gallery, with award badges once results are published | The plain gallery list; search parameters answer 404 |
 | `events.peoples_choice` | `events` (needs `events.project_gallery`) | | An optional People's choice award per event, beside judging (never instead of it): signed-in members (or, per event, only checked-in attendees) vote once for a public gallery project and may change it until voting closes; never for their own team; staff see the count and who voted (never whose vote went where), void abusive ballots with a reason, and publish the result once; the award shows on the gallery, the results page and the event page, and a prize it carries is paid like any prize | People's choice routes answer 404 and the gallery shows no vote buttons; settings, ballots and published results are kept |
 | `platform.help_centre` | — | ● | The [in-app help centre](#the-help-centre-platformhelp_centre): role-gated guide articles and a "Help" link beside each staff console screen | No Help links in the console; the space's `/help` routes answer "page not found". Nothing is stored, so nothing is lost |
 | `presence.public_display` | `presence` |  | Pair TV or kiosk screens that rotate who is here now, the events calendar, machines now and an announcement; shows only what the public page shows a logged-out visitor | Paired screens get the same 404 as an unknown screen and show their pairing code; pairings are kept |
@@ -1289,11 +1314,23 @@ its parent module is off.
 | `billing.plan_sac` | standalone core ledger (needs `billing.tax`) |  | A membership plan carries its own SAC code for GST invoices instead of the space-wide one | Every plan uses the space-wide SAC code; plan codes are kept |
 | `billing.collection_sheet` | standalone core ledger |  | Record up to 200 cash, UPI, bank or cheque payments in one sheet, each settled and confirmed like a single payment | No collection sheet; payments are recorded one at a time |
 | `membership.ask_changes` | `membership` |  | Send a join request back with a note; the applicant edits their answers and resubmits once | Join requests are approved or declined only |
+| `membership.join_order` | `membership` |  | Choose when the join form is asked: request first (a short profile-only request, then the form after staff accept it, with a due date and a reminder) or direct (the form and payment are done up front and the member activates automatically); a plan can override the space | Every join is form-first, as before; stored choices stay |
+| `membership.auto_approval` | `membership` |  | Approve applications automatically when a list of conditions you choose all hold (verified email or phone, age range, smart group, payment, invite link, unit); anything unmet waits for staff, and each check is audited | Every application waits for staff; the stored conditions are kept |
+| `membership.hold_requests` | `membership` |  | Staff park a pending application on hold with a note and an optional expiry; a held application does not expire | No new holds; an application already on hold can still be resumed, declined or cancelled |
 | `membership.join_photo` | `membership` |  | Plans can ask applicants for a member-card photo (off, optional or required) | The join form asks for no photo; stored photos stay |
 | `membership.join_contact_fields` | `membership` |  | Plans can show a phone number and a state (used for GST place of supply) on the join form | The join form asks for neither; stored answers stay |
+| `membership.freeze` | `membership` |  | Pause a member's current term until a resume date: no charge is raised while paused, borrowing is suspended, and on resume the term (and later terms) move later by the time paused | No new pauses and the pause screens disappear; nothing is enforced for pauses already open and the rows are kept |
+| `membership.freeze_self_service` | `membership` (needs `membership.freeze`) |  | Let a member pause their own membership from their member area | Members can no longer start a pause; they can still resume their own |
+| `membership.lost_found` | `membership` |  | Log items left at the space, let members browse them and ask for what is theirs, then hand each over or dispose of it | The lost-and-found screens disappear; items are kept |
 | `membership.register_bulk` | `membership` |  | Assign a title, move to a unit, send a renewal reminder or issue and email cards for up to 200 members at once | Register changes are made one member at a time |
 | `membership.units` | `membership` |  | Group members into districts, chapters or branches, up to four named levels; plans can be limited to units and each unit can carry its own payment instructions | Units are hidden and plans are offered to everyone; unit rows are kept |
 | `membership.unit_scoped_staff` | `membership` (needs `membership.units`) |  | Limit a staff member to the members of one unit and the units beneath it | Staff unit scopes can no longer be set or changed; existing scopes are kept |
+| `membership.groupings` | `membership` |  | Slice members by dimensions you define (region, skill level, programme): members pick a value on the join form, staff can change it, and saved smart groups (AND/OR/NOT over plan, status, unit, grouping, application answers, dates and age) filter the member list, reports and exports | Dimensions and smart groups are hidden and the join form stops asking; values are kept |
+| `membership.grouping_scoped_staff` | `membership` (needs `membership.groupings`) |  | Limit a staff member to the members holding chosen grouping values, on top of any unit scope | Grouping scopes can no longer be set or changed and every narrowing is lifted; scope rows are kept |
+| `membership.showcase` | `membership` | ● | Members find each other by the skills they declared (learning, proficient, can teach) and browse the projects of this space's members; staff can hide an abusive skill or project from this space's lists (audited) | The skills directory and projects gallery answer 404 and their screens are hidden; members' own profiles keep their skills and projects, and staff hides are kept |
+| `membership.quizzes` | `membership` |  | Build graded tests with the form builder: correct answers, points, a pass mark, per-question feedback, an attempts limit and staff grading of open answers; members take them and see the result you allow. A pass grants nothing | Tests are hidden and cannot be taken or edited; tests, attempts and versions are kept. A purge deletes them with their encrypted answers |
+| `membership.member_answers` | `membership` |  | Keep each member's join answers on their membership by question key (encrypted); when the join or renewal form gains a required question, existing members are marked incomplete: a "complete your details" banner and task page, reminders, an "incomplete" filter and smart-group condition for staff, and a renewal that waits until the details are complete | No banner, reminders or filter and renewals are not held for details; stored answers are kept |
+| `membership.details_gate_access` | `membership` (needs `membership.member_answers`) |  | An incomplete member is held at the details page instead of using member features (off: a new question never blocks current access) | Incomplete members keep their access; the banner and reminders still apply |
 | `membership.card_numbering` | `membership` |  | Print numbers like TNK-2026-0042 on member cards from a pattern per space or per title, published with the card design | New cards get no scheme number; numbers already printed stay |
 | `membership.title_card_reissue` | `membership` |  | A new primary title gives the member a fresh QR on the same card number | A title change leaves the card as it is |
 | `membership.card_desk_print` | `membership` |  | Print a member card face from the desk at A6, 4x6, 3x4 or CR80, portrait or landscape | No desk printing; members still download their own card |
@@ -1311,6 +1348,8 @@ its parent module is off.
 | `email.sender_identity` | `email` | ● | Email from this space carries its own display name and a Reply-To address | Email uses the platform sender name with no Reply-To; the settings are kept |
 | `legal.space_pages` | standalone | ● | Replace the platform's privacy and terms text with this space's own on its public pages | The platform's privacy and terms pages are shown; the space's text is kept |
 | `cards.photo_cutout` | `membership` |  | Cut the holder out of a card photo with your eraser service; the original is kept and members agree before their photo is sent | No background removal; finished cutouts stay on their cards |
+| `cards.profile_photo` | `membership` | ● | Members copy their account profile photo onto their member card (the card keeps its own copy and this space's own consent) | The "Use my profile photo" button is hidden and the route answers 404; photos already on cards stay |
+| `cards.photo_approval` | `membership` |  | A card photo a member supplies waits in the Requests hub and is not printed until staff approve it; staff-added photos need no review | Member photos go straight onto the card; photos already waiting stay withheld until decided |
 
 The `payments.<area>` switches are **off by default and stay inert until credentials resolve** —
 turning one on cannot start charging anyone by itself. They only put a card rail behind a debt the

@@ -102,12 +102,16 @@ printer directly.
 - Block abusive IPs, add CAPTCHA (Turnstile) and refuse breached passwords.
 - Let each space set staff session length, idle timeout, passkey use and a staff IP allow-list.
 - Add Google, Apple, generic OpenID Connect providers such as Keycloak, Authentik, Azure AD or Okta, and phone sign-in with SMS codes.
+- Add a Supabase or Firebase project as a member sign-in provider; the server verifies its signed token.
+- Offer Clerk as a member sign-in provider (off by default); the server checks Clerk's signed token and no Clerk script is loaded.
 - Switch password, identity-provider, phone-code and self-sign-up methods independently at platform level.
 - Refuse login-method changes that would leave a person with no usable credential or lock every
   superadmin out.
 - Run without the built-in member-account ecosystem: staff can create named walk-in records with no
   password, while an institution can continue to use its own OpenID Connect provider.
 - Handle join requests, referrals, verification, waivers, memberships and member activity.
+- Slice members by groupings you define, save smart groups, limit staff to a grouping and read a per-space activity page.
+- Offer plans that are free, paid online or in hand, or paid in hand only, with renewals that wait for approval, ask again or move to another plan.
 - Offer opt-in maker profiles with projects, interests, education and, when configured, a GitHub
   contribution count.
 - Publish only profiles whose owners chose to appear in the member directory.
@@ -168,7 +172,7 @@ only the server side of a device protocol ships (see `docs/machine-integrations/
 - Use the broader Payments module when online checkout, receipts and reconciliation are required.
 
 **Honest limits:** 3D printing is part of Machine service, which handles every machine type; there is no
-separate Printing module (retired in 0.12.0). Without Machine service a 3D printer can still be registered as
+separate Printing module (retired in 1.0.0). Without Machine service a 3D printer can still be registered as
 a machine, but no job queue, print form or print tracker is offered.
 
 ## Events and bookings
@@ -356,7 +360,7 @@ the optional native payment rail uses the same area switches as the web.
 
 ## Public pages, repairs and help
 
-Space, organization, event and booking website builders publish explicit drafts. Repair issue reports,
+Space, organization, event and booking website builders publish explicit drafts. Space pages add hero, live counts, card showcase, timeline, picture-with-text, downloads and video sections, templates and a preview. Repair issue reports,
 work orders, technicians, preventive maintenance and To-Buy lists stay within their owning area. The help
 centre, public stats, schedule and Space Manager setup tools are also available without charging members.
 

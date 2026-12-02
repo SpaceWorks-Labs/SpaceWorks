@@ -51,4 +51,4 @@ Most real-world risk is in how a server is run rather than in the code. Read
 protect your `.env` and encryption keys, and keep a verified off-server backup.
 
 The maintainers also record what was verified for each release, including known image findings and the
-risk notes behind them. See the [0.12.0 security summary](../security-summary-0.12.0.md).
+risk notes behind them. See the [1.0.0 security summary](../security-summary-0.12.0.md).

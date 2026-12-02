@@ -4,9 +4,9 @@ Every role has a manual in the in-app **Help** guide (`/help`). The guide shows 
 
 Built-in roles: Space Manager, Inventory Manager, Machine Manager, Event Manager, Booking Manager, Handover, Technician, Shop Manager and Member. Finance, organisation, platform superadmin and host-operator sections cover work done through actions, organisation seats or platform access rather than one built-in role.
 
-## What changed for users in 0.12.0
+## What changed for users in 1.0.0
 
-These changes were first prepared for the unpublished 0.11.0 candidate and ship in 0.12.0. For the 0.12.0 additions (event and booking context on loans, equipment kits, clearer refusal messages) see the [0.12.0 release notes](release-0.12.0.md).
+These changes were first prepared for the unpublished 0.11.0 candidate and ship in 1.0.0. For the 1.0.0 additions (event and booking context on loans, equipment kits, clearer refusal messages) see the [1.0.0 release notes](release-1.0.0.md).
 
 - **Inventory has its own page.** A makerspace home is an overview of its enabled areas; tools to borrow live on **Inventory** (`/m/<space>/inventory`, or `/inventory` on a single-space site). See [Getting started](../frontend/src/help-content/en/member/getting-started.md) and [Borrow tools](../frontend/src/help-content/en/member/borrow-tools.md).
 - **Light mode by default.** A visitor's saved light or dark choice is kept. See [Public site and branding](../frontend/src/help-content/en/space-manager/public-site-and-branding.md).
@@ -15,6 +15,10 @@ These changes were first prepared for the unpublished 0.11.0 candidate and ship 
 - **Shop pickup.** Orders are collected at the space or an event; nothing ships. See [Set up the shop](../frontend/src/help-content/en/shop-manager/set-up-the-shop.md), [Orders, pickups and returns](../frontend/src/help-content/en/shop-manager/orders-and-returns.md) and [Buy from the shop](../frontend/src/help-content/en/member/shop.md).
 - **Listing photos.** Items, events, booking resources, machines and shop products each have a photo control, shown on their public pages where the record is published. See [Items](../frontend/src/help-content/en/inventory-manager/inventory-and-categories.md), [Create an event](../frontend/src/help-content/en/event-manager/create-an-event.md), [Resources](../frontend/src/help-content/en/booking-manager/resources.md), [Machines](../frontend/src/help-content/en/machine-manager/machines-and-types.md) and [Products](../frontend/src/help-content/en/shop-manager/products-and-stock.md).
 - **Your own history.** Members and account-only borrowers open **Your history** for borrowing, events, bookings, shop orders and payments. See [Your member area](../frontend/src/help-content/en/member/member-area.md#find-something-you-did).
+- **Notices you can tune.** Members set quiet hours (the inbox still records at once; push, SMS and WhatsApp wait) and choose which optional notices they get. Security mail (a new device, a password or two-step change, a recovery change, an account being restricted or restored) always arrives and cannot be switched off. See [Security emails and "This wasn't me"](../frontend/src/help-content/en/member/security-alerts.md).
+- **Clearer refusals.** When something is not allowed, a module is off or a page does not exist, the screen says so and offers Home or a way back. A Retry button appears only for a server error, a busy server or a lost connection, where trying again can work.
+- **Money notices for staff and members.** A member is told when a charge is raised or changed and when a refund is approved; hosting invoices and quota warnings go to the space managers. See [Pay what you owe](../frontend/src/help-content/en/member/pay-what-you-owe.md).
+- **How the modules connect.** [Features interconnections](FEATURES-INTERCONNECTIONS.md) explains what each module does with the others and what happens when one is switched off.
 
 ## Manuals by role
 
@@ -25,6 +29,7 @@ These changes were first prepared for the unpublished 0.11.0 candidate and ship 
 - [Two-step sign-in and passkeys](../frontend/src/help-content/en/member/two-step-sign-in.md)
 - [Security emails and "This wasn't me"](../frontend/src/help-content/en/member/security-alerts.md)
 - [Join a makerspace](../frontend/src/help-content/en/member/join-the-space.md)
+- [Vouch for an applicant](../frontend/src/help-content/en/member/vouch-for-an-applicant.md)
 - [Renew, cancel or leave your membership](../frontend/src/help-content/en/member/renewals-and-leaving.md)
 - [Your member area](../frontend/src/help-content/en/member/member-area.md)
 - [Your member card and My cards](../frontend/src/help-content/en/member/member-card.md)
@@ -46,6 +51,11 @@ These changes were first prepared for the unpublished 0.11.0 candidate and ship 
 - [Personal API tokens and connected apps](../frontend/src/help-content/en/member/api-access-and-apps.md)
 - [Buy from the space's shop](../frontend/src/help-content/en/member/shop.md)
 - [Check in when you arrive](../frontend/src/help-content/en/member/check-in.md)
+- [Bring a guest, or visit as one](../frontend/src/help-content/en/member/guest-passes.md)
+- [Get a day pass](../frontend/src/help-content/en/member/day-passes.md)
+- [Guardian consent for under-age members](../frontend/src/help-content/en/member/minors-and-guardians.md)
+- [Tell the space about an incident or near miss](../frontend/src/help-content/en/member/incident-or-near-miss.md)
+- [Lead or join a supervised session](../frontend/src/help-content/en/member/supervised-sessions.md)
 - [Inbox and notifications](../frontend/src/help-content/en/member/inbox-and-notifications.md)
 - [Your public profile](../frontend/src/help-content/en/member/public-profile.md)
 - [Your data and privacy](../frontend/src/help-content/en/member/your-data.md)
@@ -60,6 +70,7 @@ These changes were first prepared for the unpublished 0.11.0 candidate and ship 
 
 - [First steps for a new space](../frontend/src/help-content/en/space-manager/first-steps.md)
 - [Choose modules and features](../frontend/src/help-content/en/space-manager/modules-and-features.md)
+- [The Requests page](../frontend/src/help-content/en/space-manager/requests-page.md)
 - [Settings, and who can change them](../frontend/src/help-content/en/space-manager/settings-and-grants.md)
 - [Add staff and give them roles](../frontend/src/help-content/en/space-manager/staff-and-roles.md)
 - [Two-step sign-in for staff](../frontend/src/help-content/en/space-manager/staff-two-step.md)
@@ -67,6 +78,11 @@ These changes were first prepared for the unpublished 0.11.0 candidate and ship 
 - [Public site, branding, hours and your domain](../frontend/src/help-content/en/space-manager/public-site-and-branding.md)
 - [Notifications, chat rooms and email](../frontend/src/help-content/en/space-manager/notifications-and-channels.md)
 - [Membership plans and admissions](../frontend/src/help-content/en/space-manager/membership-plans-and-admissions.md)
+- [Member groupings and smart groups](../frontend/src/help-content/en/space-manager/groupings-and-smart-groups.md)
+- [Guest passes and day passes](../frontend/src/help-content/en/space-manager/guest-and-day-passes.md)
+- [Minors and guardian consent](../frontend/src/help-content/en/space-manager/minors-and-guardian-consent.md)
+- [Member units](../frontend/src/help-content/en/space-manager/member-units.md)
+- [The incident register](../frontend/src/help-content/en/space-manager/incident-register.md)
 - [Import members from a file or a Google Sheet](../frontend/src/help-content/en/space-manager/member-import.md)
 - [Member cards and card designs](../frontend/src/help-content/en/space-manager/member-cards.md)
 - [Run an ID programme for an organisation](../frontend/src/help-content/en/space-manager/id-programmes.md)
@@ -103,6 +119,7 @@ These changes were first prepared for the unpublished 0.11.0 candidate and ship 
 - [Machine types and machines](../frontend/src/help-content/en/machine-manager/machines-and-types.md)
 - [Run the job queue](../frontend/src/help-content/en/machine-manager/job-requests-and-quotes.md)
 - [Machine sessions](../frontend/src/help-content/en/machine-manager/machine-sessions.md)
+- [Supervised sessions](../frontend/src/help-content/en/machine-manager/supervised-sessions.md)
 - [Machine access](../frontend/src/help-content/en/machine-manager/machine-access.md)
 - [Machine maintenance](../frontend/src/help-content/en/machine-manager/maintenance.md)
 - [Connected devices](../frontend/src/help-content/en/machine-manager/devices-and-integrations.md)
@@ -166,7 +183,7 @@ These changes were first prepared for the unpublished 0.11.0 candidate and ship 
 - [Modules, limits and purging data](../frontend/src/help-content/en/superadmin/modules-and-purges.md)
 - [Platform backups and restores](../frontend/src/help-content/en/superadmin/backups-and-restore.md)
 - [Move a space to another server](../frontend/src/help-content/en/superadmin/tenant-migration.md)
-- [Platform settings, sign-in providers and hosting requests](../frontend/src/help-content/en/superadmin/platform-settings.md)
+- [Platform settings, sign-in providers (including Clerk) and hosting requests](../frontend/src/help-content/en/superadmin/platform-settings.md)
 - [The /control/ admin](../frontend/src/help-content/en/superadmin/control-admin.md)
 
 ### Host operator
@@ -174,6 +191,7 @@ These changes were first prepared for the unpublished 0.11.0 candidate and ship 
 - [Install Space Works](../frontend/src/help-content/en/host-operator/install.md)
 - [Update and re-run the installer](../frontend/src/help-content/en/host-operator/upgrade.md)
 - [Back up and restore the server](../frontend/src/help-content/en/host-operator/backups.md)
+- [Free hosting behind Cloudflare](../frontend/src/help-content/en/host-operator/cloudflare-free-hosting.md)
 - [Environment keys and rotating them](../frontend/src/help-content/en/host-operator/environment-keys.md)
 - [Encryption keys and row-level security](../frontend/src/help-content/en/host-operator/keys-and-row-level-security.md)
 - [Reach /control/ safely](../frontend/src/help-content/en/host-operator/control-plane-access.md)

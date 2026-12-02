@@ -79,7 +79,7 @@ money. Only a staff approval creates a `Refund`, under the Payment then case row
   (the policy chooses), then nothing after the term ends, minus an optional fee. Dues and
   admission charges have no term, so they stay request-only. "Do not renew" only voids a
   pending renewal. Per-plan rules: `refund-policies/membership/plans/<plan>`.
-  Since 0.12.0: financial-year and fixed-end terms are pro-rated to their own end; a
+  Since 1.0.0: financial-year and fixed-end terms are pro-rated to their own end; a
   lifetime term is refunded in full within `full_within_days`, then nothing; a paid but
   unopened next term is owed in full. The member sees the policy's suggested amount
   before asking (`member/makerspaces/<id>/payments/<pid>/refund-suggestion`) and
@@ -103,7 +103,9 @@ money. Only a staff approval creates a `Refund`, under the Payment then case row
   local month, area, reason and currency.
 - Notifications: `refund_due_opened`, `refund_request_received` and `refund_approval_failed` (the provider
   refused an approved refund) reach staff; `refund_request_approved` and `refund_request_declined` reach the
-  payer.
+  payer. The approved notice goes out only once the money is on its way (an offline refund at once, an online one
+  after the provider accepts it), once per refund; a provider refusal tells staff, never the payer. The staff member
+  who proposed an offline settlement (`settlement_awaiting_confirmation`) is not told; the confirmers are.
 - Approving a refund on an event charge can also cancel its tickets (`cancel_tickets`, behind
   `events.refund_cancels_tickets`); the amount refunded is unchanged and the cancellation is audited.
 - The payment settings payload carries `test_mode` (derived from the public key prefix `pk_test_` or

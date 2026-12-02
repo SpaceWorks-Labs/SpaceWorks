@@ -75,7 +75,7 @@ Continuation of [SOURCE-MAP.md](SOURCE-MAP.md).
   without importing event policy.
   `role_services.py` re-exports `role_authority.py` (locked grant validation),
   and `role_assignments.py` (staff and community role-set assignment); role CRUD is removed.
-  `role_catalog.py` fixes the ten built-ins (Technician and Shop Manager joined in release 2, Fundraising in 0.12.0); `role_membership_writes.py` owns complete-set writes.
+  `role_catalog.py` fixes the ten built-ins (Technician and Shop Manager joined in release 2, Fundraising in 1.0.0); `role_membership_writes.py` owns complete-set writes.
   `accounts/rbac_roles.py` shares valid-role union rules between object and SQL readers.
   Per-person type scope lives in `machines/models_membership_scope.py` and `member_scope_services.py`. The RBAC vocabulary remains in `accounts/rbac_actions.py`.
   The tenant-migration authority guard scans the split role-authority/assignment modules.
@@ -202,7 +202,7 @@ Continuation of [SOURCE-MAP.md](SOURCE-MAP.md).
   separately from encrypted mapped model attributes, preserving strict PII reads.
 - Production release deployment - see [deployment source map](SOURCE-MAP-PLATFORM.md).
 - `backend/apps/backup/` - see [recovery source map](SOURCE-MAP-RECOVERY.md) for ownership and entry points.
-- `backend/apps/devices/` Device Adapter API v1 (0.12.0, decisions 310-312; see [device-adapters](device-adapters/README.md)):
+- `backend/apps/devices/` Device Adapter API v1 (1.0.0, decisions 310-312; see [device-adapters](device-adapters/README.md)):
   `adapters/` (pure-Python capability registry, schemas, hello contract), `models_adapter*.py`, `adapter_access.py`
   (the 404 gate and scoping), `services_adapter_{core,hello,status,commands,access,sessions,locate,credentials,watch,admin}.py`,
   `adapter_event_handlers.py`, `views_adapter*.py` / `urls_adapter*.py` (signed and staff routes),

@@ -20,7 +20,7 @@ Part of the [decisions index](../decisions.md). Newest first. Each entry keeps i
 ### D-337 — Adapter audit, safety auto-off and shelf-check limits
 - **Area:** architecture
 - **Date:** 11 November
-- **Decision:** Staff-issued adapter command leases are audited (`devices.adapter_command_leased`). Safety auto-off runs even in read-only spaces. Shelf checks have a monthly limit (default off) and travel in tenant dumps but not personal data exports. Several loan-context reports, display panels (inventory highlights, sponsors) and a "no Redis, cron mode" install option were built in 0.12.0.
+- **Decision:** Staff-issued adapter command leases are audited (`devices.adapter_command_leased`). Safety auto-off runs even in read-only spaces. Shelf checks have a monthly limit (default off) and travel in tenant dumps but not personal data exports. Several loan-context reports, display panels (inventory highlights, sponsors) and a "no Redis, cron mode" install option were built in 1.0.0.
 - **Why:** Protecting people takes precedence over read-only state, and shelf checks are the space's operational records.
 - **Status:** partly superseded by D-348
 

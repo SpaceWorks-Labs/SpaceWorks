@@ -42,7 +42,7 @@ Decisions whose status is not "current", with what replaced them (the full text 
 | [D-337](decisions/architecture.md) | Adapter audit, safety auto-off and shelf-check limits | partly superseded by D-348 | Architecture and data |
 | [D-311](decisions/equipment.md) | Machine connectivity area (video, logging, notifications) | partly superseded by D-312 and D-320 | Equipment and machines |
 | [D-310](decisions/equipment.md) | Uniform, vendor-neutral adapter API in core | partly superseded by D-312 | Equipment and machines |
-| [D-309](decisions/equipment.md) | Machine printing automation scope for 0.12.0 | partly superseded by D-310 | Equipment and machines |
+| [D-309](decisions/equipment.md) | Machine printing automation scope for 1.0.0 | partly superseded by D-310 | Equipment and machines |
 | [D-305](decisions/architecture.md) | AccountProfile implementation and handle claiming | partly superseded by D-308 (every account must have a handle) | Architecture and data |
 | [D-302](decisions/product.md) | Member profile: status, achievements, projects | partly superseded by D-303 (default visibility) and D-304 (profile is account-level) | Product and scope |
 | [D-300](decisions/product.md) | Landing scroll story, landing switch and installer question | partly superseded by D-316 (dark palette values) | Product and scope |
@@ -55,7 +55,7 @@ Decisions whose status is not "current", with what replaced them (the full text 
 | [D-233](decisions/hosting.md) | Full cloud hosting scope and providers | partly superseded by D-234 | Hosting and installer |
 | [D-231](decisions/security.md) | Fix backend image OS CVEs rather than only document them | partly superseded by D-262 | Security and authentication |
 | [D-220](decisions/hosting.md) | Install, designer font and machine follow-ups | partly superseded by D-232 | Hosting and installer |
-| [D-219](decisions/product.md) | Release 0.12.0 choices: fonts, due dates, privacy, audit, upgrades | partly superseded by D-225 | Product and scope |
+| [D-219](decisions/product.md) | Release 1.0.0 choices: fonts, due dates, privacy, audit, upgrades | partly superseded by D-225 | Product and scope |
 | [D-217](decisions/roles.md) | Per-role access matrix | partly superseded by D-219 | Roles and access |
 | [D-215](decisions/architecture.md) | Module interconnection research | partly superseded by D-216 | Architecture and data |
 | [D-214](decisions/equipment.md) | Contextual inventory lending | partly superseded by D-216 | Equipment and machines |

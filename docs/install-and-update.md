@@ -46,7 +46,7 @@ Pass options after `sh -s --`, or use environment variables:
 
 ```sh
 curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh -s -- --frontend api-only
-curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | SPACEWORKS_VERSION=0.12.0 sh
+curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | SPACEWORKS_VERSION=1.0.0 sh
 ```
 
 The older address `https://raw.githubusercontent.com/SpaceWorks-Labs/SpaceWorks/main/install.sh` still
@@ -78,7 +78,7 @@ always checks the bundle against `SHA256SUMS`, and also checks the signature whe
 installed (without it, it says that only the checksum was verified). To check by hand:
 
 ```sh
-tag=v0.12.0-main.7.abcdef012345   # a tag from the Releases page
+tag=v1.0.0-main.7.abcdef012345   # a tag from the Releases page
 base=https://github.com/SpaceWorks-Labs/SpaceWorks/releases/download/$tag
 curl -fsSLO $base/SHA256SUMS -O $base/SHA256SUMS.sig -O $base/SHA256SUMS.pem
 cosign verify-blob SHA256SUMS --signature SHA256SUMS.sig --certificate SHA256SUMS.pem   --certificate-identity-regexp '^https://github.com/SpaceWorks-Labs/SpaceWorks/.github/workflows/release.yml@refs/heads/main$'   --certificate-oidc-issuer https://token.actions.githubusercontent.com
@@ -113,7 +113,7 @@ inside that bundle. Images are then pulled at that exact release tag.
 | Option | What it does |
 | --- | --- |
 | `--dry-run` | Checks and plan only; nothing is installed, written or started. |
-| `--version X.Y.Z` or `--version X.Y.Z-main.<run>.<sha>` | Installs that published release (0.12.0 or newer) instead of the latest (`SPACEWORKS_VERSION`). A base `X.Y.Z` picks its newest run. An older version than the installed one is refused. |
+| `--version X.Y.Z` or `--version X.Y.Z-main.<run>.<sha>` | Installs that published release (1.0.0 or newer) instead of the latest (`SPACEWORKS_VERSION`). A base `X.Y.Z` picks its newest run. An older version than the installed one is refused. |
 | `--frontend full` / `--frontend api-only` | Answers the frontend question up front (`SPACEWORKS_FRONTEND`); a different value than an existing install's is refused. |
 | `--repo owner/name` | Installs and updates from a fork (`SPACEWORKS_REPOSITORY`). |
 | `--non-interactive --answers-file private.json` | Unattended install from a private (mode 0600) answers file. |
@@ -144,6 +144,10 @@ default. Minimal example (keep it mode 0600; it contains the admin password):
 ```bash
 curl -fsSL .../install.sh | sh -s -- --non-interactive --answers-file ./answers.json --frontend full
 ```
+
+For a Cloudflare Tunnel with no open ports, use `"HTTPS_MODE": "4"`, `PUBLIC_DOMAIN`, `CLOUDFLARE_TUNNEL_TOKEN`
+and outside storage (`"STORAGE": "2"` with the `S3_*` answers); see
+[Free hosting behind Cloudflare](hosting/cloudflare-free.md).
 
 An answer that does not apply to your choices (or a misspelt key) is rejected before anything is
 installed. Rerunning `--non-interactive` on an existing install needs no answers file: it updates.
@@ -176,7 +180,7 @@ flowchart TD
 | `Could not download` / `Could not reach` | The server cannot reach `github.com`, or a proxy rewrites TLS. Check `curl -I https://github.com` and retry. |
 | `Checksum mismatch` | The download was corrupted or altered. Nothing was installed; retry, and report it if it repeats. |
 | `No published release ... was found` | Check `--version` and `--repo`; a fork must run its **Continuous Release** workflow once. |
-| `Release X predates this installer` | `--version` named a release older than 0.12.0; pin a newer one or omit `--version`. |
+| `Release X predates this installer` | `--version` named a release older than 1.0.0; pin a newer one or omit `--version`. |
 | `Refusing ...: ... is installed and upgrades are forward-only` | Choose a newer release, or restore a backup to go back ([Rolling back](#rolling-back)). |
 | `TCP port N is already in use` | Stop the program holding it (`sudo ss -ltnp 'sport = :N'`), or choose the own-reverse-proxy HTTPS option (port 8080). |
 | `At least 10 GB of free disk is needed` / `Insufficient host capacity` | Free disk on the install directory and Docker's data root (`docker info --format '{{.DockerRootDir}}'`). |
@@ -367,10 +371,24 @@ other components changes, and each outside service is tested before setup starts
 | Redis | Bundled Redis | Any `rediss://` Redis (Upstash, Redis Cloud, ElastiCache), or **none** (cron mode) | `REDIS_CHOICE` (`1` bundled, `2` outside, `3` none), `EXTERNAL_REDIS_URL` |
 | File storage | Bundled Silo | Any S3-compatible service: Cloudflare R2, Backblaze B2, Amazon S3, Supabase Storage | `STORAGE` (`1`/`2`), `S3_ENDPOINT`, `S3_PUBLIC_ENDPOINT`, `S3_REGION`, `PRIVATE_BUCKET`, `IMAGE_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `IMAGE_BASE_URL`, `STORAGE_PROFILE` (`limited`/`full`), `PRESIGN_METHOD` |
 | Email | Set up later in the control panel | An SMTP server now (API providers such as Resend, Postmark, Brevo, SES, Mailgun and SendGrid are chosen in the control panel) | `EMAIL_CHOICE` (`1`/`2`), `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_TLS`, `SMTP_FROM`, `SMTP_TEST` |
+| Sign-in | SpaceWorks accounts only (password, phone, passkeys, the providers picked in the console) | Also **Supabase Auth** (project URL) or **Firebase Auth** (project ID, web API key, auth domain), so members sign in with the accounts they already have there | `SIGNIN_CHOICE` (`1` accounts only, `2` Supabase, `3` Firebase), `SUPABASE_URL`, `FIREBASE_PROJECT_ID`, `FIREBASE_WEB_API_KEY`, `FIREBASE_AUTH_DOMAIN` |
 
-File storage is asked first. A single follow-up question then covers the database, Redis and email ("Use an outside
-database, Redis or email server instead of any of those?"); answer `n` and everything else stays on this server. A
-noninteractive answers file opens that question simply by naming `DATABASE_CHOICE`, `REDIS_CHOICE` or `EMAIL_CHOICE`.
+File storage is asked first. A single follow-up question then covers the database, Redis, email and sign-in ("Use an
+outside database, Redis, email server or sign-in service instead of any of those?"); answer `n` and everything else stays
+on this server. A noninteractive answers file opens that question simply by naming `DATABASE_CHOICE`, `REDIS_CHOICE`,
+`EMAIL_CHOICE` or `SIGNIN_CHOICE`.
+
+**Sign-in: Supabase Auth or Firebase Auth.** These are extra member sign-in providers, like Google: SpaceWorks keeps
+its own accounts, roles, two-step sign-in and audit, and the outside service only proves who the person is. Staff and
+the platform keep their password and two-step sign-in. Every value asked is a public identifier (never a secret).
+Setup adds the provider **switched off**; turn it on in `/control/` (Accounts > OIDC providers) after a test sign-in.
+For Supabase, add `https://<your site>/auth/supabase/callback` to *Auth > URL Configuration > Redirect URLs*, and the
+project must sign tokens with asymmetric keys (RS256/ES256; a legacy HS256 project is refused until it rotates). For
+Firebase, add your site's domain to *Authentication > Settings > Authorized domains*; the website loads the Firebase SDK
+only when a Firebase provider is on, and `IDENTITY_PROVIDER=firebase` lets its CSP do so. An unverified email never
+links to an existing account automatically: the member signs in the usual way and links the provider from their
+account settings. Auth0, Clerk, Cognito, Keycloak, Authentik, Azure AD and Okta need no special kind: add them as a
+generic OpenID Connect provider.
 Choosing **3, None (cron mode)** runs with no Redis at all; see below. The cloud files
 (`docker-compose.managed-brokerless.yml`, [mix and match](deploy/mix-and-match.md#redis-optional)) are the equivalent for provider hosting.
 
@@ -502,7 +520,7 @@ table, empty database), Upstash (`PING`, a stored value), and R2 (both buckets, 
 the browser-facing address, the public image URL). Only when all pass does it write the database pointer and start the
 services. R2 is a limited store, so an upload's size is checked when it is finalised and there is no version history; take
 off-server backups of the R2 buckets and of the database through Supabase as well as the in-app backup. None of this has
-been run against live Supabase, R2, Upstash or Resend accounts for 0.12.0; the files, scripts and settings were checked
+been run against live Supabase, R2, Upstash or Resend accounts for 1.0.0; the files, scripts and settings were checked
 statically.
 
 For other compute (Render, Railway, Cloud Run, Kubernetes) and for every provider's endpoint rules, see
@@ -639,7 +657,7 @@ with `--all-makerspaces`; non-interactive updates refuse to guess. `--modules` r
 area menu, while `--modules-only`, `--areas=inventory,machines,...`, `--all-modules`, `--without=a,b`,
 `--confirm-removals` and `--no-module-changes` support explicit operator and automation flows.
 
-**Upgrading to 0.12.0 (first prepared for the unpublished 0.11.0 candidate): the control plane.** `/control/` is now server-only by default, enforced by Django as
+**Upgrading to 1.0.0 (first prepared for the unpublished 0.11.0 candidate): the control plane.** `/control/` is now server-only by default, enforced by Django as
 well as the proxies: with `CONTROL_PLANE_PROXY=false` the website answers 404 for it, and it opens only on
 the server and through the SSH tunnel (`CONTROL_PLANE_TUNNEL_PORT`). Nothing is migrated: an install that
 set `CONTROL_PLANE_PROXY=true` keeps its website route and allowlist exactly as before. We recommend the

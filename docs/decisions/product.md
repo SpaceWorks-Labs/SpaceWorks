@@ -92,7 +92,7 @@ Part of the [decisions index](../decisions.md). Newest first. Each entry keeps i
 - **Why:** The maintainer judged door access control unnecessary and only location check-in needed.
 - **Status:** current
 
-### D-219 — Release 0.12.0 choices: fonts, due dates, privacy, audit, upgrades
+### D-219 — Release 1.0.0 choices: fonts, due dates, privacy, audit, upgrades
 - **Area:** product
 - **Date:** 9 Nov 2026
 - **Decision:** Brand display text uses only the free Gilroy weights (Light, ExtraBold), with Outfit for body and Unbounded as accent. Loan returns falling due while the space is closed roll to the next opening plus a one-hour grace; pickup deadlines roll to the close of the next open session. Room outages on public pages show only a neutral "Unavailable" when the room shows public availability, and an event page shows only "Venue update pending". Payee money (reimbursements, payouts) is session-only, never read by personal tokens or OAuth clients. Area roles read audit rows and audit-backed reports only for their own area, the Space Manager and superadmin keep the whole space. Upgrades are forward-only (rollback means restoring the pre-upgrade backup; the updater refuses a downgrade). Card designs and ID programmes are archived when removed (hard delete only if never used).

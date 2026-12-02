@@ -1,6 +1,6 @@
 # Account portability: people, staff roles and credentials across backups and moves
 
-Introduced in 0.12.0 with the tenant-dump work. This
+Introduced in 1.0.0 with the tenant-dump work. This
 replaces the account-split portability contract: there is one account per person,
 staff roles are staff-track memberships on that person, and the superadmin is a separate
 platform account. See [One account per person](INVARIANTS.md#one-account-per-person-release-2-lane-u-a1-63-65-66)

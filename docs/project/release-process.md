@@ -28,15 +28,15 @@ flowchart LR
 
 ## Version names
 
-The root `VERSION` file holds the release series, a semantic version such as `0.12.0`. Each build gets an
+The root `VERSION` file holds the release series, a semantic version such as `1.0.0`. Each build gets an
 immutable identifier:
 
 | Where | Form | Example |
 | --- | --- | --- |
-| `VERSION` file | `X.Y.Z` | `0.12.0` |
-| Image tag and the server's version marker | `X.Y.Z-main.<run number>.<12-character commit>` | `0.12.0-main.7.abcdef012345` |
-| Git tag | `v` plus the image tag | `v0.12.0-main.7.abcdef012345` |
-| Release title shown to people | `SpaceWorks <version>` | `SpaceWorks 0.12.0` |
+| `VERSION` file | `X.Y.Z` | `1.0.0` |
+| Image tag and the server's version marker | `X.Y.Z-main.<run number>.<12-character commit>` | `1.0.0-main.7.abcdef012345` |
+| Git tag | `v` plus the image tag | `v1.0.0-main.7.abcdef012345` |
+| Release title shown to people | `SpaceWorks <version>` | `SpaceWorks 1.0.0` |
 
 Servers pin the exact build, so an update always selects one known release. Every merge or push to `main` bumps
 `VERSION`; see the next section.
@@ -92,4 +92,4 @@ merged pull requests. Verification steps are on [Quick install](../hosting/quick
 
 A weekly and on-change `pip-audit` workflow scans backend dependencies. Each release's image findings and
 accepted risks are written up in the release's security summary. See the
-[0.12.0 security summary](../security-summary-0.12.0.md).
+[1.0.0 security summary](../security-summary-0.12.0.md).

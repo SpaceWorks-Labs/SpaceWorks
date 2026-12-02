@@ -88,8 +88,8 @@ existing, verified account here, the two are joined automatically; otherwise the
 in first and link it under **Account → Security**. An unverified email address never takes over an
 existing account.
 
-Which of the three your server offers is chosen at install (Google is the default). Change it later with
-`manage.py set_login_methods --providers google,apple,github` (or `none`). Then enter the keys under
+Which of them your server offers is chosen at install (Google is the default; Clerk is off unless you pick it). Change it later with
+`manage.py set_login_methods --providers google,apple,github,clerk` (or `none`). Then enter the keys under
 **Platform console → Social sign-in**:
 
 - **Google:** a web client ID for the website, and iOS and Android client IDs for the apps.
@@ -100,6 +100,31 @@ Which of the three your server offers is chosen at install (Google is the defaul
   enter the client ID and client secret. GitHub sign-in works on the website only.
 
 The secrets are stored encrypted and are never shown again after saving.
+
+### Clerk
+
+If your community already uses [Clerk](https://clerk.com), members can sign in with it like any other
+provider. SpaceWorks keeps its own accounts, roles, two-step sign-in and audit trail; Clerk only proves
+who the person is. Clerk is off until you choose it at install or run
+`manage.py set_login_methods --providers clerk` (add the other providers you offer to the list).
+
+1. In the Clerk dashboard open **Configure → OAuth applications** and add an application. Turn on the
+   `openid`, `email` and `profile` scopes. Copy its **Client ID** and **Client secret**.
+2. Register the **redirect URI**: your website's address, for example `https://members.example.org/`
+   (Clerk compares it exactly, so also add the exact page address if people sign in from another page).
+3. Note your Clerk **Frontend API URL** (dashboard → *API keys*), for example `https://clerk.example.com`
+   or `https://your-name.clerk.accounts.dev`.
+4. In **Platform console → Single sign-on providers → New provider** choose **Clerk**, give the button a
+   name (for example *Clerk*), a short name, the Frontend API URL, the Client ID and the Client secret.
+   The secret is stored encrypted and never shown again. Leave it blank only for a public Clerk application.
+
+A new Clerk provider starts with **email auto-link switched off**. Someone whose Clerk email matches an
+existing account is then asked to sign in to that account first and link Clerk explicitly, so a Clerk
+sign-up can never take over an existing member or the superadmin by email alone. Only turn auto-link on
+(edit the provider, tick *Link a first sign-in to an existing account when both emails are verified*) if
+**email verification is mandatory in your Clerk instance** (Clerk dashboard → *User & authentication* → *Email*:
+require verification at sign-up). With it on, a person whose Clerk email is verified and matches an existing
+verified account is joined automatically; an unverified email never takes over an account. Clerk sign-in works on the website for members only.
 
 ## Your own identity server (OIDC)
 

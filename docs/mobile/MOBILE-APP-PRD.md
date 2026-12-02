@@ -2,12 +2,12 @@
 
 Version 4 | 2026-11-09 · Owner: Shaan (Space Works) · Builder: app developer
 
-Version 4 adds the release 0.12.0 surfaces (§7 "Release 0.12.0 additions"): contextual
+Version 4 adds the release 1.0.0 surfaces (§7 "Release 1.0.0 additions"): contextual
 equipment requests and kits, loan context, staff booking price confirmation and readiness,
 event venue booking links, related facts, linked event finance, loan repair handoff, shop
 pickup moves, personal calendar feeds, member-eligibility refusal copy and the web-only browser
 push routes. It also corrects the `X-Makerspace-Id` rule in §7 "Transport". Generate against the
-0.12.0 schema: it renames five operation IDs and two enums (listed in that section).
+1.0.0 schema: it renames five operation IDs and two enums (listed in that section).
 
 Version 4 changelog (2026-11-09, native-client contract fixes): routes that name the space by
 slug now accept a matching `X-Makerspace-Id` (no more "omit it on slug routes" rule); the
@@ -42,7 +42,7 @@ apps never compute availability, permissions or money.
 
 | User | In the app |
 |---|---|
-| **Member** | Browse inventory, request hardware, see loans and due dates, renew, bookings, events (register, ticket QR), membership card, payments (pay dues/charges), notification inbox, profile |
+| **Member** | Browse inventory, request hardware, see loans and due dates, renew, bookings, events (register, ticket QR), ticket orders (`/member/makerspaces/{id}/orders/`: list, detail, claim a seat), machine jobs (`/member/machine-jobs`: submit, track, approve quotes), membership card, payments (pay dues/charges), notification inbox, profile |
 | **Staff** (fixed built-in staff roles) | The SAME person account holding a staff role in a makerspace (release 2); after a staff step-up grant fixed to that makerspace: review, issue/return, direct handout, booking approvals, event check-in and dashboards only when current actions allow |
 | **Platform / superadmin** | No native grants. Show "Use the web console" on refusal |
 
@@ -294,8 +294,8 @@ categories.
   - **allowed** on routes that name the space by slug: `/public/{makerspace_slug}/...`
     (request submission, contextual requests, kits, member bookings, ...) and
     `/public/m/{makerspace_slug}/shop/...`; it must then be the id of the space that slug
-    names, otherwise 403 ("does not match the selected makerspace"). An unknown slug with the
-    header answers 403 rather than 404;
+    names, otherwise 403 ("Makerspace target could not be resolved."). An unknown slug with the
+    header answers the same 403 text, so a foreign and a missing slug are indistinguishable;
   - **omit it** on routes that name no space at all, for example `/member/shop/orders/...`
     (filter with `?makerspace_id=` instead). Member routes never require it unless this
     document says so, so omitting it is always safe there.
@@ -736,7 +736,7 @@ is a paginated `{id,name,slug}` picker with `report_key` and `page` parameters. 
 surfaces are web-only because native superadmin sign-in is refused. Hidden service counts
 are anonymous; do not try to identify hidden tenants.
 
-### Release 0.12.0 additions
+### Release 1.0.0 additions
 
 Every route below is under `/api/v1`. "Member" means any device grant of a person
 (`X-Makerspace-Id` is optional and must match the space in the path or slug, see
@@ -746,7 +746,7 @@ here even if the person holds a staff role, so offer the staff step-up. Event-ro
 record on each call; a 404 usually means "not available to you" rather than "never existed", so
 show a neutral "not available" state. Schema type names are given in brackets.
 
-**Schema renames in 0.12.0 (regenerate).** Five operation IDs were made explicit so they no
+**Schema renames in 1.0.0 (regenerate).** Five operation IDs were made explicit so they no
 longer collide with a numeric suffix, and two hashed enum names were made stable:
 
 | Route | Old operation ID | New operation ID |
@@ -1024,7 +1024,7 @@ marker: refetch on screen open, pull-to-refresh and app foreground, never on a t
 here use the standard page envelope except `checks`, `lines` and `history`, which are bounded
 arrays inside one object.
 
-#### Full API list for 0.12.0 and native parity
+#### Full API list for 1.0.0 and native parity
 
 Every new or changed operation, grouped by audience, with its operation ID and a native-access status, is in
 [MOBILE-API-0.12.0.md](MOBILE-API-0.12.0.md). It also records the parity audit of every call the web app
@@ -1116,7 +1116,7 @@ Staff routes answer 403 to a member grant. Stock quantities, evidence and audit 
 #### Throttles and 429
 
 Every throttled route answers `429` with a `Retry-After` header (seconds). Back off and show a calm message;
-never retry in a tight loop. New limits in 0.12.0: username check 20/min and 300/day; profile reads 30/min and
+never retry in a tight loop. New limits in 1.0.0: username check 20/min and 300/day; profile reads 30/min and
 500/day (signed in); adapter watch start 10/min and relay 300/min; native sign-in and refresh as listed under
 "Sign-in on mobile". Typed refusal bodies are `{detail, code}`; branch on `code`, show `detail`.
 
@@ -1234,10 +1234,10 @@ an older 2026-10-17 schema is not the reconciled contract.
 | **A0 Base** | Repo scaffold, CI, brand theme from tokens, white-label config, generated API client, networking core (headers, errors, pagination, single-flight refresh skeleton), server-URL screen, app shell with empty tabs | none — **start now** |
 | A1 Sign-in | Attestation, password + MFA, Google/Apple/OIDC, token storage, refresh, logout, makerspace switcher, `/auth/me`, superadmin refusal screen, min-version gate | available - password/social/phone, attestation, native config and staff authority |
 | A2 Member — read | Inventory browse/search/detail, my requests & loans with due dates, bookings, events, member dashboard/activity + my-usage, membership card, inbox (read/unread) | none |
-| A3 Member — act | Submit hardware request, renew loan, book, register/cancel event + ticket QR, profile edit, notification preferences, phone verification and SMS/WhatsApp consent; 0.12.0: equipment for an event/booking (items or kit), calendar feeds, eligibility refusal copy (§7 "Release 0.12.0 additions") | none |
+| A3 Member — act | Submit hardware request, renew loan, book, register/cancel event + ticket QR, profile edit, notification preferences, phone verification and SMS/WhatsApp consent; 1.0.0: equipment for an event/booking (items or kit), calendar feeds, eligibility refusal copy (§7 "Release 1.0.0 additions") | none |
 | A4 Push + deep links | Device registration, notification tap routing, universal/app links, watch-friendly categories and channels (payload v3, §7) | available - member/staff push and association files; owner configures hosts |
 | A5 Payments | Payments list, Stripe PaymentSheet, Razorpay Checkout, receipts/documents | available - Stripe PaymentSheet and Razorpay Orders; server provisioning in §7 |
-| A6 Staff | Pending requests accept/reject, QR scanner, issue (QR + photo), return (photo + remark), direct handout, booking approvals, event check-in, role dashboard and authorized analytics; 0.12.0: event-desk issue/return with loan context, contextual requests for participants, staff booking quote/readiness, read-only related facts and linked finance, repair handoff, shop pickup move (kit editing and booking-link/replacement are optional) | available - native staff grants and scoped APIs |
+| A6 Staff | Pending requests accept/reject, QR scanner, issue (QR + photo), return (photo + remark), direct handout, booking approvals, event check-in, role dashboard and authorized analytics; 1.0.0: event-desk issue/return with loan context, contextual requests for participants, staff booking quote/readiness, read-only related facts and linked finance, repair handoff, shop pickup move (kit editing and booking-link/replacement are optional) | available - native staff grants and scoped APIs |
 | A7 Account + store readiness | Device sessions list/revoke, leave/cancel membership, **delete account** (blocker list → fix links → re-auth → confirm, §7), privacy labels, accessibility pass, localisation-ready strings | available - deletion, identity-only restore and logout-all |
 | A8 Release | White-label guide, TestFlight + Play closed test, store listings, reviewer demo account | — |
 

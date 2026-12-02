@@ -70,7 +70,7 @@ stateDiagram-v2
 
 ## Usage limits on platform credentials
 
-New in 0.12.0. When a space has no credentials of its own for a channel, it can fall back to the platform's shared ones (the platform mail account, SMS, WhatsApp, push, wallet certificates and the platform payment rail). The superadmin can cap how much a space uses that shared path each month.
+New in 1.0.0. When a space has no credentials of its own for a channel, it can fall back to the platform's shared ones (the platform mail account, SMS, WhatsApp, push, wallet certificates and the platform payment rail). The superadmin can cap how much a space uses that shared path each month.
 
 - **Default is no limit.** Nothing is enforced until the superadmin sets a value for a space; an empty value or -1 means unlimited.
 - **Only the shared path is counted.** Mail, SMS, WhatsApp or wallet sent with the space's own credentials is never counted or limited.

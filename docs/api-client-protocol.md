@@ -64,7 +64,7 @@ vocabulary is:
 
 `public:read` · `public:write` · `public:*` · `legacy:v1`
 
-Since 0.12.0 there are also **area scopes** `public:<area>:read` / `public:<area>:write`: each
+Since 1.0.0 there are also **area scopes** `public:<area>:read` / `public:<area>:write`: each
 public registry entry belongs to exactly one area (`apps/apiclients/scope_registry_areas.py`)
 and also accepts its area scope, so a client can hold, say, `public:catalogue:read` alone.
 `public:read`, `public:write` and `public:*` keep their meaning. Area scopes are tenant

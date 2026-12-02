@@ -268,7 +268,7 @@ Before the area questions, setup asks:
 Enter selects Google; `none` selects no built-in provider. OIDC remains configured separately.
 Provider keys are entered later in the platform console, never in the installer. These deployment
 choices are read-only in `/control/`; change them with `manage.py set_login_methods --mfa on|off
---providers google,apple,github` (or `--providers none`). Setup applies them only when creating the
+--providers google,apple,github,clerk` (or `--providers none`). Setup applies them only when creating the
 platform login-methods row; rerunning setup preserves later changes.
 
 After the area questions:

@@ -32,10 +32,10 @@ Part of the [decisions index](../decisions.md). Newest first. Each entry keeps i
 - **Status:** current
 - **Implemented in:** `docs/mobile/MOBILE-API-0.12.0.md`
 
-### D-352 — Mobile API completeness for 0.12.0
+### D-352 — Mobile API completeness for 1.0.0
 - **Area:** mobile-api
 - **Date:** 12 November
-- **Decision:** Every 0.12.0 member and staff feature a phone app should offer has a typed OpenAPI route that a native device token can call without widening authority (native sessions stay membership-only for organization authority). The mobile PRD and integration doc list the additions.
+- **Decision:** Every 1.0.0 member and staff feature a phone app should offer has a typed OpenAPI route that a native device token can call without widening authority (native sessions stay membership-only for organization authority). The mobile PRD and integration doc list the additions.
 - **Why:** Native apps are built against the API contract alone.
 - **Status:** current
 - **Implemented in:** `docs/mobile/MOBILE-API-0.12.0.md`

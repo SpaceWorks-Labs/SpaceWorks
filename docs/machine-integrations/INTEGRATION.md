@@ -11,7 +11,7 @@ three sibling documents, and this page links to them rather than repeating them:
   reports, heartbeat status snapshot).
 - [Label commands](../device-label-commands.md): sending QR print batches to a label printer.
 
-> **Update (0.12.0): the Device Adapter API v1 now exists.** A vendor-neutral, capability-based contract for bridges
+> **Update (1.0.0): the Device Adapter API v1 now exists.** A vendor-neutral, capability-based contract for bridges
 > (printers, power relays, doors, shelf pointers, scanners, sensors, kiosks) lives in
 > [`docs/device-adapters/`](../device-adapters/README.md): `hello`, bindings, status, events, command lease and ack,
 > access decisions, sessions and usage logs, plus staff routes for the console. It reuses everything on this page

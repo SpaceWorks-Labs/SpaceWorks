@@ -7,11 +7,11 @@ summary: What changed in each SpaceWorks release, newest first, with links to th
 
 # Changelog
 
-Releases are published from `main` and titled **SpaceWorks `<version>`**. A deployment pins to a build tag such as `v0.12.0-main.<run>.<sha>`. Upgrades only move forward: see [Upgrade safely](../how-to/upgrade-safely.md). The full, file-level changelog is [CHANGELOG.md](https://github.com/SpaceWorks-Labs/SpaceWorks/blob/dev/CHANGELOG.md).
+Releases are published from `main` and titled **SpaceWorks `<version>`**. A deployment pins to a build tag such as `v1.0.0-main.<run>.<sha>`. Upgrades only move forward: see [Upgrade safely](../how-to/upgrade-safely.md). The full, file-level changelog is [CHANGELOG.md](https://github.com/SpaceWorks-Labs/SpaceWorks/blob/dev/CHANGELOG.md).
 
-## 0.12.0
+## 1.0.0
 
-The first published release after 0.9.3. It also carries everything prepared for the unpublished 0.11.0 candidate. Full notes: [release notes](../release-0.12.0.md), [upgrade guide](../upgrade-to-0.12.0.md) and [security verification](../security-summary-0.12.0.md).
+The first published release after 0.9.3. It also carries everything prepared for the unpublished 0.11.0 candidate. Full notes: [release notes](../release-1.0.0.md), [upgrade guide](../upgrade-to-1.0.0.md) and [security verification](../security-summary-0.12.0.md).
 
 **Highlights**
 
@@ -35,7 +35,7 @@ The first published release after 0.9.3. It also carries everything prepared for
 - **Machines.** Machine service covers every machine type (the Printing module is folded into it), with per-type consumable profiles, an "Add a machine type" setup, machine use logged with an event and a shelf pointer for staff. See [Machine consumables](../how-to/machine-consumables.md) and [Use a shelf pointer](../how-to/shelf-pointer.md).
 - **Display screens and Anthias.** Choose the panels each screen shows and run them on an Anthias player. See [Anthias](../how-to/anthias.md).
 - **Card Studio.** Rulers, print-ready PDF, more barcodes, version compare and a background-eraser opt-out. See [Design cards and certificates](../how-to/design-cards-and-certificates.md).
-- **Security and resilience.** Every finding of the 0.12.0 security reviews is fixed, rate limits cover every route, and Redis is pinned and survives an outage. See [Redis](../architecture/redis.md) and [Sign-in methods](../guide/sign-in-methods.md).
+- **Security and resilience.** Every finding of the 1.0.0 security reviews is fixed, rate limits cover every route, and Redis is pinned and survives an outage. See [Redis](../architecture/redis.md) and [Sign-in methods](../guide/sign-in-methods.md).
 - **Language and help.** A language switcher and role-specific help.
 
 **Upgrading notes**
@@ -46,7 +46,7 @@ The first published release after 0.9.3. It also carries everything prepared for
 
 ## 0.11.0 (candidate, never published)
 
-Folded into 0.12.0. Its [notes](../release-0.11.0.md) remain as history. It introduced the separate Inventory page and overview, public-stats controls, account-owned history, Technician and Shop Manager roles, the Shop, member cards and certificates, personal API access and OAuth app connections, one account per person, and the Space Works design system.
+Folded into 1.0.0. Its [notes](../release-0.11.0.md) remain as history. It introduced the separate Inventory page and overview, public-stats controls, account-owned history, Technician and Shop Manager roles, the Shop, member cards and certificates, personal API access and OAuth app connections, one account per person, and the Space Works design system.
 
 ## 0.9.3 (2026-11-08)
 
@@ -84,4 +84,4 @@ Versions 0.3.0 to 0.5.1 were never recorded in the changelog file; the condensed
 ## See also
 
 - [Project history](../PROJECT-HISTORY.md) for the condensed per-batch log.
-- [Upgrade to 0.12.0](../upgrade-to-0.12.0.md)
+- [Upgrade to 1.0.0](../upgrade-to-1.0.0.md)

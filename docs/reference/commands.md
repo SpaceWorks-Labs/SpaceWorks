@@ -49,7 +49,7 @@ The single developer entry point. Needs Docker and Bash (Git Bash on Windows).
 | Option | What it does |
 | --- | --- |
 | `--dry-run` | Checks and plan only |
-| `--version X.Y.Z` | Install that published release (0.12.0 or newer); never older than installed |
+| `--version X.Y.Z` | Install that published release (1.0.0 or newer); never older than installed |
 | `--frontend full` or `api-only` | Answer the frontend question up front |
 | `--repo owner/name` | Install and update from a fork |
 | `--non-interactive --answers-file <file>` | Unattended install from a private (mode 0600) JSON file |
@@ -96,7 +96,7 @@ Run as the install owner from the install directory.
 | `reset_mfa <username> --reason "..."` | Reset one person's two-step sign-in |
 | `staff_mfa_readiness` | List elevated accounts with no second factor |
 | `recover_superadmin <username>` | Recover a superadmin (`--reset-mfa`, `--password`) |
-| `set_login_methods` | Change install-time MFA and built-in provider choices (`--mfa on\|off`, `--providers google,apple,github`) |
+| `set_login_methods` | Change install-time MFA and built-in provider choices (`--mfa on\|off`, `--providers google,apple,github,clerk`) |
 | `configure_social_auth` | Set Google client IDs |
 | `login_security` | `--list`, `--allow <cidr>`, `--unblock <ip\|all>` platform IP access |
 | `account_unification_report` | Report on account unification |

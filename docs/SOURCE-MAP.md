@@ -388,7 +388,7 @@ Frontend `features/staff/panels/RoleSetPicker.tsx` owns exclusive/combinable che
 `roleSets.ts` owns assignment ceilings, handwritten membership role-set types and cache invalidation.
 `RolesReference.tsx` renders the read-only server role catalogue. `MemberRolesControl.tsx` retains the compatibility role control; the backend refuses
 member-to-staff assignment; `MemberMachineTypes.tsx` edits per-person type scope using `rolesApi.ts`.
-The staffRoles panel reuses the picker; UsersTable and MembersPanel display the whole role set.
+The staffRoles panel reuses the picker; MembersPanel displays the whole role set.
 Built-in staff roles are staff-track rows on a person, granted from the staff-roles screen.
 Role CRUD and RoleManager/RoleEditor/RoleMachineScopeEditor are removed. Booking rules reuse
 `MakerspaceBookingRulesSettings.tsx` in both Settings and Bookings.
@@ -1120,7 +1120,7 @@ identity normalization and production minimum-version comparison. `mobile_associ
   announcements, plans, invoices, billing settings), `features/platformNotices/` (banners, the paused
   page, the public `PausedTenantGate` and `SuperadminSpaceGuard`, which sets `lib/api/requests.setStaffWriteGuard`), `features/staff/hostingPlan/` (the Space Manager's plan usage
   and invoices inside `TenantUsagePanel`).
-- Frontend, 0.12.0 platform console IA: `features/staff/platformConsole/` holds the platform pages that
+- Frontend, 1.0.0 platform console IA: `features/staff/platformConsole/` holds the platform pages that
   open without a chosen space (`staffTabs.SUPERADMIN_GLOBAL_TABS`): **People & access**
   (`platform-access`), **Platform security** (`platform-security`), **Data & recovery** (`platform-data`,
   including the offsite-destination UI in `offsite/`), plus routing for **Platform settings** and

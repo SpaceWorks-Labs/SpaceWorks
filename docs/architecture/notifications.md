@@ -66,7 +66,7 @@ flowchart LR
    - A repeat call (a retry, a replay, a second sweep) reserves the same envelope. **This is the dedupe for every
      catalogue event.**
    - Repeating events add their own guard before they emit: a "sent at" stamp on the row, a cache window or a marker
-     row. The 0.12.0 table below lists them.
+     row. The 1.0.0 table below lists them.
 5. **Delivery.** `notification_tasks.deliver_envelope` is a tenant-gated Celery task. For each channel it applies:
    - the person's preferences and categories (`notifications/preferences.py`);
    - quiet hours and digest timing;
@@ -112,7 +112,7 @@ and superadmins about the platform, not about a domain row: `platform_limit.warn
 Email, Telegram, Slack, Mattermost, Discord, WhatsApp, SMS and webhooks each also need their own module or channel
 setup. A channel that is not set up is skipped, not failed.
 
-## The 0.12.0 events
+## The 1.0.0 events
 
 | Event | Family | Recipients | Dedupe | Notes |
 |---|---|---|---|---|
@@ -134,6 +134,32 @@ These are not notified, by design; each has a status and an audit row instead:
 - An Anthias sync failure: the player shows `error` with its reason, and every sync is audited.
 - A background-eraser cut-out finishing or failing: the card screen polls the job, and every attempt is audited.
 - A username change.
+
+## Defaults and customisation surfaces (1.0.0 notifications audit, decisions 602-623)
+
+The rules these defaults obey are under **Notifications** in `docs/INVARIANTS.md`; this is the operator-facing summary.
+
+| Area | Default | Who can change it |
+|---|---|---|
+| Mandatory security mail (new-device / passkey sign-in, password, MFA and recovery changes, losing a staff/admin/money authority, access restricted or restored) | always sent, every verified medium, ignores quiet hours; never overrides a hard-bounce, lawful unsubscribe or revoked consent (605a, 606) | nobody; no opt-out |
+| Gaining a role | optional operational notice, on | the member, per category |
+| Quiet hours | none until set; inbox records at once, push/SMS/WhatsApp defer to the end of the window; never applies to security or time-critical notices (605e) | the member |
+| Per-event-key toggles | inside each existing category (605e) | the member / space per existing preference cells |
+| Hosting invoices (issued, due in 7 days, due tomorrow, overdue days 1/8/15/22/29, receipt) | email + inbox to the space's managers, on (605b, 606) | the recipient list only; platform-level |
+| Integration / delivery failure | first failure alerts managers (inbox + email) at once; 6 h cooldown per integration and kind; escalates to superadmins after 24 h continuous failure (605f, 608) | the operator (deployment): cooldown 1-24 h, escalation 24-168 h; not space managers |
+| Quota warnings at 80 % and 100 % | out-of-band email to space managers, once per period per key; per-recipient pressure shares one recipient-limit key per integration and period (605f, 608) | recipient list narrows only (612), operator-owned per space |
+| Manual payment reminder | own catalogue key `area_reminder.send_reminder` (620) | the payer's payment preferences |
+| Event-payout eligibility hold / publish | payee: inbox on, email per preference (620) | the payee |
+| Booking reversal, issue resolution | member notice, on (605c) | the member |
+| Gallery publication / withdrawal | author inbox, on (605d, 608) | the author |
+| Report triage `no_issue` | audit only; the three liability-producing dispositions send an optional private notice to the borrower (608) | the borrower |
+| `settlement_awaiting_confirmation` | confirmer(s) only, never the proposer (623) | - |
+| `refund_request_approved` | only after the provider accepts; staff get `approval_failed` on refusal; never re-sent on a retried approval (623) | - |
+| `card_issued` | sent for staff issue exactly as for auto-issue; a cancelled card job sends no `card_job_finished` (623) | the member |
+
+Booking arrival and departure remain audit-only (605c). A queued control/review notice made obsolete by a newer
+transition or recipient change is skipped (612). Every notification writer is classified by the D15 notifications
+census, and a new writer without a producer or a reasoned exemption fails the drift guard (620).
 
 ## Every catalogue event
 
@@ -273,6 +299,8 @@ under several families is a separate preference cell in each.
 | `prize_claim_verified` | `events.prize_payouts` |
 | `prize_forfeited` | `events.prize_payouts` |
 | `prize_recovery_opened` | `events.prize_payouts` |
+| `prize_fulfilled` | `events.prize_payouts` |
+| `feedback_survey_opened` | - |
 | `peoples_choice_open` | `events.peoples_choice` |
 | `stage_deadline_reminder` | `events.hackathons` |
 | `stage_shortlisted` | `events.hackathons` |
@@ -414,6 +442,7 @@ under several families is a separate preference cell in each.
 | `settlement_awaiting_confirmation` | - |
 | `capture_flagged` | `billing.capture_flags` |
 | `dispute_opened` | `billing.disputes` |
+| `manual_reminder` | - |
 | `donation_received` | `finance.donations` |
 | `pledge_due` | `finance.recurring_donations` |
 | `perk_due` | `finance.sponsors` |

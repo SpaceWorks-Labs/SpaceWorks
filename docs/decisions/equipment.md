@@ -72,10 +72,10 @@ Part of the [decisions index](../decisions.md). Newest first. Each entry keeps i
 - **Status:** partly superseded by D-312
 - **Implemented in:** `backend/apps/devices/`, `docs/device-adapters/`
 
-### D-309 — Machine printing automation scope for 0.12.0
+### D-309 — Machine printing automation scope for 1.0.0
 - **Area:** equipment
 - **Date:** 11 November
-- **Decision:** 0.12.0 ships the existing printing foundation (signed printer enrollment, printer bindings, job queue pull, start/finish/fail reports through the machine-service workflow, heartbeat snapshot, label printers, member print requests) with `machines.integrations` hidden and off. Vendor-specific printer agents and fleet scheduling are left to later work.
+- **Decision:** 1.0.0 ships the existing printing foundation (signed printer enrollment, printer bindings, job queue pull, start/finish/fail reports through the machine-service workflow, heartbeat snapshot, label printers, member print requests) with `machines.integrations` hidden and off. Vendor-specific printer agents and fleet scheduling are left to later work.
 - **Why:** Keep the release to the already-built foundation.
 - **Status:** partly superseded by D-310
 - **Implemented in:** `backend/apps/devices/`

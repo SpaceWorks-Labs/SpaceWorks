@@ -6,6 +6,38 @@
 
 ## Condensed changelog (newest first — full detail in `git log`)
 
+- **2026-11-20 -- Feature lanes (decisions 949, 959-962, 966) catalogued.** Card Studio canvas editor (canvas tools, elements, text, pictures, colour tools,
+  brand kit and logo maker, front and back, duplex print), member groupings, smart groups and grouping-scoped staff with a per-space activity page, plan payment
+  modes and renewal conditions with answer-change audit, one-message reminders with new kinds and per-space wording, public page builder sections and safe video
+  embeds, the free Cloudflare Tunnel hosting option, Supabase and Firebase member sign-in, and the unified Requests hub are now listed on the features page and
+  the landing page, in the 1.0.0 notes, in project status and in the help articles. No new module key: groupings are the `membership.groupings` and
+  `membership.grouping_scoped_staff` switches. The README is deliberately unchanged (decision 601).
+- **2026-11-18 -- 1.0.0 defect-wave docs (decisions 664-708).** INVARIANTS (**Refusals, admission fences ...**) gains the
+  order of refusals (a module/feature `SurfaceOff` 404 before the 593 local-standing 403, `gate_local_action(before=)`),
+  the owner-first switch registry, `runtime_admission.standing_read`, and a new subsection on tenant days
+  (`CalendarDateRange`/`range_days`, UTC evidence accounting day), serializer input bounds
+  (`MaxItemsValidator`) and the three concurrency fixes. Release notes, changelog and the upgrade guide list the
+  switched-off-first answers, timezone-correct reports, input caps, the backup-quarantine acknowledgement fix, the
+  printer-binding 500 fix and the volunteer-import description fix.
+
+- **2026-11-18 -- 1.0.0 release notes (wave 653).** `docs/release-1.0.0.md`, `docs/upgrade-to-1.0.0.md` and
+  `CHANGELOG.md` gain the late additions: notifications everywhere (mandatory security mail, quiet hours, failure and
+  quota alerts, operator wording), the refusal and Retry rules, the events runtime admission fence, charge tracking
+  independent of the payments rail, space-local-day guest-pass and machine-service counters, optional superadmin
+  two-step sign-in, install-time sign-in choices, GitHub member sign-in, installer option 6 for control-plane access,
+  area-based setup and the 136-article help centre. The upgrade guide's migration table is brought to the current
+  leaves (accounts 0065, integrations 0060, makerspaces 0158, notifications 0014, operations 0018, shop 0008).
+
+- **2026-11-15 to 2026-11-17 -- 1.0.0 census/defect wave docs (decisions 571-623).** Rules made permanent in
+  INVARIANTS (**Refusals, admission fences, notifications and control-plane coverage**): the events runtime admission
+  fence (`500 events_admission_required`, strict scope, event-id staff routes 403 vs makerspace-id 404), refusal codes
+  (local staff without the action 403, refused state change 409 `invalid_transition`, strict-empty 400 `invalid`,
+  superadmin 404 parity, `503 storage_unavailable`), the Retry rule (5xx/429/no response only), the notification rules
+  (mandatory security mail, quiet hours, failure cooldown/escalation, quota warnings, no self-notification of a
+  maker-checker action, refund approved only after provider acceptance, `card_issued`), one generated contract per
+  `/control/` ModelAdmin, and the README/landing/`/docs` split. `docs/architecture/notifications.md` gains the defaults
+  table; DEV-WORKFLOW gains the two local test lanes and memory limits (609/610/618/619).
+
 - **2026-11-05 -- release 2 docs pass (ACC-final folded in).** CLAUDE.md/AGENTS.md, INVARIANTS and the
   sibling docs brought to the combined release-2 tree: one account per person, nine built-in roles, staff
   two-step sign-in and the per-space security rows, the pricing and shop Hard Rules, the OS-following theme,

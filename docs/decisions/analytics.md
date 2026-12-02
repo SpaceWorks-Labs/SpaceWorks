@@ -27,7 +27,7 @@ Part of the [decisions index](../decisions.md). Newest first. Each entry keeps i
 ### D-326 — Analytics providers and public page allow-list
 - **Area:** analytics
 - **Date:** 11 November
-- **Decision:** Supported analytics tools are Plausible, Umami, GA4, Firebase Analytics and Performance, PostHog, Clarity, Sentry, Grafana, Metabase and Prometheus. The 0.12.0 public pages are added to the analytics route allow-list; display/TV and kiosk routes stay excluded.
+- **Decision:** Supported analytics tools are Plausible, Umami, GA4, Firebase Analytics and Performance, PostHog, Clarity, Sentry, Grafana, Metabase and Prometheus. The 1.0.0 public pages are added to the analytics route allow-list; display/TV and kiosk routes stay excluded.
 - **Why:** New public pages failed closed because they were not on the allow-list.
 - **Status:** current
 - **Implemented in:** `backend/apps/analytics/`

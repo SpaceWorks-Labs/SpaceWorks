@@ -1,7 +1,7 @@
-# Mobile API parity, Release 0.12.0
+# Mobile API parity, Release 1.0.0
 
 Audience: the Android and iOS app developers, and whoever continues this audit. Companion to
-[the mobile PRD](MOBILE-APP-PRD.md) ("Release 0.12.0 additions", "Sign-in on mobile",
+[the mobile PRD](MOBILE-APP-PRD.md) ("Release 1.0.0 additions", "Sign-in on mobile",
 "Payments on mobile") and [the integration notes](../mobile-integration.md).
 
 Scope (owner decisions 353 to 355): every API operation the web app calls must be callable by a native
@@ -173,7 +173,10 @@ Open, in priority order:
    sign-in, and association files on the managed-hosting suffix host.
 3. Operation ids ending in `_2` (profile timeline detail, shop order detail, and others in the diff table) are
    unstable names; fixing them needs a schema regeneration, so map them by path in a hand-written wrapper.
-4. Replace the static analysis with a runtime walk: for each inventory row, call it with a native staff grant
+4. API change in 1.0.0: `GET /public/{slug}/spaces/` (public bookable spaces) is now paginated
+   (`{count, next, previous, results}`, 24 per page) instead of a bare array. Native clients must page through it
+   by following `next`, like every other list endpoint.
+5. Replace the static analysis with a runtime walk: for each inventory row, call it with a native staff grant
    (and header) and assert the response is not a 401 or an auth-reason 403 ("Makerspace target could not be
    resolved", "delegated authority source is required").
 

@@ -220,7 +220,7 @@ Patch is an African painted wolf carrying a wrench: the friendly face, never the
 - On dark surfaces use the `dark/` variants with the Warm Cream sticker border.
 - Honour reduced motion with a still frame. Patch is decorative (`aria-hidden`) beside real copy.
 - Patch appears on the 404 page (`NotFoundPatch`, light and dark walk sheets in
-  `frontend/public/brand/patch/`) and, since 0.12.0 (decision 306 addendum), as one still moment on
+  `frontend/public/brand/patch/`) and, since 1.0.0 (decision 306 addendum), as one still moment on
   the public hub pages (`PatchMoment`): beside the native-apps copy on the landing page and beside the
   closing call to action on `/features`. It trots on the spot once when it first scrolls into view and
   is a still frame under reduced motion; it never sits over the tiled-symbol backgrounds, and nothing

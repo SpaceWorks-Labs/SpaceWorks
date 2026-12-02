@@ -2,7 +2,8 @@
 
 Everything Space Works runs today, area by area. The [README](../README.md) has the short version;
 [MODULES.md](MODULES.md) explains each module key and what happens without it, and
-[Choosing modules](choosing-modules.md) shows how areas, modules and features fit together.
+[Choosing modules](choosing-modules.md) shows how areas, modules and features fit together, and
+[how the features connect, edge by edge](FEATURES-INTERCONNECTIONS.md) explains every link between them.
 [Limits](LIMITS.md) lists quotas, upload bounds and who can change them;
 [Free and paid](../README.md#free-and-paid) explains all seven charge switches.
 
@@ -97,7 +98,7 @@ Telegram group, QR namespace and audit scope. Queries and actions are scoped to 
   **Free / paid:** Works free. No fee is charged for this feature. Online payments are optional.
 
 - **Accounts and profiles.** One account per person: staff roles are granted to that account, and the
-  superadmin has a separate platform account. People sign in with password, Google, Apple, GitHub,
+  superadmin has a separate platform account. People sign in with password, Google, Apple, GitHub, Clerk,
   OIDC (Keycloak, Authentik, Azure AD, Okta) or phone/SMS. Anyone with a staff role must use a second
   factor (an authenticator or a passkey), with one 3-day grace to enrol. Unusual sign-ins are checked
   and alerted ("this wasn't me" signs out everywhere), IPs can be blocked, CAPTCHA (Turnstile) and
@@ -248,6 +249,8 @@ logged-out visitor. Steps: [display screens](how-to/display-screens.md), [Anthia
 
 ## How features connect
 
+<!-- Every edge is cited in docs/FEATURES-INTERCONNECTIONS.md. Same map as the README. -->
+
 ```mermaid
 flowchart LR
     accounts["member_accounts"]
@@ -255,22 +258,32 @@ flowchart LR
     mobile["mobile"]
     presence["presence"]
     tv["Public TV screens<br/>presence.public_display"]
-    loans["Inventory and loans<br/>request_workflow, scanner, evidence"]
+    loans["Requests and loans<br/>request_workflow, guest_handover"]
+    avail["Inventory availability<br/>all quantity maths"]
+    qr["QR and boxes<br/>scanner, qr_management"]
+    evid["Evidence photos<br/>evidence_uploads"]
     events["events"]
     reimb["event_reimbursements"]
+    orgs["Organizations<br/>platform feature, no module key"]
     bookings["bookings"]
     machines["machines and machine_service"]
     shop["shop"]
+    gifts["gifts and sponsors"]
     ledger[("Charges ledger<br/>charges.*, always recorded")]
     rail["payments<br/>online card rail"]
     notif["notifications"]
     email["email"]
     chans["chat, SMS and webhook channels"]
+    audit[("Audit log<br/>append-only")]
 
     membership ==>|requires| accounts
     mobile ==>|requires| accounts
     reimb ==>|requires| events
 
+    loans --> avail
+    qr --> loans
+    evid --> loans
+    orgs -.->|organizer of| events
     events -.->|loans for an event| loans
     events -.->|machine use for an event| machines
     events -.->|venue booking and decisions| bookings
@@ -279,7 +292,6 @@ flowchart LR
     shop -.->|event pickup| events
     presence -.->|attending an event, equipment window| events
 
-    gifts["gifts and sponsors"]
     loans --> ledger
     machines --> ledger
     bookings --> ledger
@@ -289,20 +301,33 @@ flowchart LR
     gifts --> ledger
     ledger -.->|optional card checkout| rail
 
+    loans -.-> notif
+    machines -.-> notif
     events -.-> notif
+    membership -.-> notif
+    ledger -.-> notif
     notif --> email
     notif --> chans
+
+    loans --> audit
+    machines --> audit
+    bookings --> audit
+    events --> audit
+    membership --> audit
+    ledger --> audit
 
     tv -.->|here now| presence
     tv -.->|machines now| machines
     tv -.->|calendar| events
 ```
 
-Thick arrows are requirements; dashed arrows are optional links that exist only while both modules are on.
-The same map and a per-module table are in the [README](../README.md#how-modules-connect) and
-[MODULES.md](MODULES.md#every-module-its-gates-and-its-money). Each feature below says what it works with
-and what happens when that other module is off. When it is off, the link goes quiet and the feature keeps
-working on its own.
+**Legend.** Thick arrows are requirements: a space cannot install the first module without the second. Solid arrows
+are always-on links between modules that cannot be switched off, or into the always-present ledger and audit log.
+Dashed arrows are optional links that exist only while both modules are on. When a module on a dashed link is off,
+the link goes quiet and each side keeps working on its own. Every line is explained, with the file that enforces
+it, in [How the features connect, edge by edge](FEATURES-INTERCONNECTIONS.md). The same map is in the
+[README](../README.md#how-modules-connect), and each module's gates and money behaviour are in
+[MODULES.md](MODULES.md#every-module-its-gates-and-its-money).
 
 | Feature | Works with | When the other module is off | Free / paid |
 | --- | --- | --- | --- |
@@ -317,3 +342,41 @@ working on its own.
 | Shop | **Events** (pick up an order at an event), the **charges ledger** (every sale is recorded). | Event pickup is its own switch (`shop.event_pickup`); without `charges.shop`, new sales are refused while catalogue, stock, saved prices and existing debts remain. | Catalogue and stock work free. Selling requires `charges.shop`; offline cash with a receipt works. Online payments optional. |
 | Public TV | **Presence** (here now), **events** (calendar), **machines** (machines now). | That section is left out; the others still show. | Works free. No fee for this feature. Online payments optional. |
 
+
+## Rules that hold everywhere
+
+These are not features you switch on. They are how every module behaves, and they are the same in the staff console,
+the member area and the API. The enforcing rules, with their decision numbers, are in
+[INVARIANTS.md](INVARIANTS.md) under "Refusals, admission fences, notifications and control-plane coverage".
+
+- **Notices reach people, with a way to tune them.** Security mail (a new device, a password or two-step change, a
+  recovery change, losing staff or money authority, an account being restricted or restored) always goes to every
+  address or number the person has verified. It cannot be switched off and it ignores quiet hours, but it never
+  overrides a bounced or unsubscribed address or a withdrawn consent. Everything else is a preference. Each member
+  can set **quiet hours**: the inbox still records straight away, while push, SMS and WhatsApp wait until the window
+  ends; security and time-critical notices are not held back. Staff choose recipients and rooms in
+  [notification routing](notification-routing.md); the full catalogue is in [Notifications](architecture/notifications.md).
+- **Money notices.** A member is told when a charge is raised or changed, a refund is approved (only after the
+  payment provider has accepted it), a card is issued and similar steps. A person is never notified of their own
+  maker-checker action: when one staff member proposes a settlement, the confirmers are told, not the proposer.
+  Space managers also get hosting invoice notices (issued, due in seven days, due tomorrow, overdue, receipt) and
+  quota warnings at 80 % and 100 %, once per period.
+- **Failures are loud once, then quiet.** The first failure of an integration or delivery alerts the space managers
+  at once. A cooldown (six hours by default, one to 24 hours when the operator changes it) then stops repeats, and a
+  failure that carries on escalates to the platform superadmins. The operator, not the space manager, owns that
+  cadence.
+- **Refusals are exact.** A staff member who belongs to the space but lacks the action gets `403 permission_denied`;
+  someone with no standing gets `404 not_found`. A move the state machine does not allow answers `409
+  invalid_transition` and writes nothing, while a bad input keeps its `400` validation body. When object storage is
+  down, document routes answer `503 storage_unavailable`.
+- **Retry appears only when retrying can work.** The interface offers Retry for a server error, a rate limit or no
+  response at all. A refusal (no permission, module off, not found, conflict) shows its own explanation and a way
+  out, never a Retry button.
+- **Events fail closed.** Anything in events that decrypts personal data needs an admission for that tenant, event
+  and subject; without one the request fails with `500 events_admission_required` instead of reading the data.
+  Member orders can be read with only the events module on, but every order change needs the `events.orders`
+  capability and a refused change writes nothing.
+- **Money owed is recorded first, paid second.** The charges ledger records a debt whether or not online payments are
+  set up; the `payments` module only adds the card checkout. A charge raised without a rail waits as `unclaimed`
+  until a checkout claims it, and marking one paid by hand needs a receipt. See
+  [Free and paid](../README.md#free-and-paid) and [payment and billing](payment-billing.md).

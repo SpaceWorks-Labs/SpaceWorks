@@ -683,7 +683,7 @@ admitted. The first API hostname and apex are operator-configured infrastructure
 counter (`add_storage`/`free_storage`) charged at finalize; `recompute_storage` management command is the
 authoritative reconciler. Email daily cap via `integrations.DailyEmailCounter`.
 
-**Limits by module and platform defaults (decision 328a, 0.12.0).** Resolution is one order in all three resolvers
+**Limits by module and platform defaults (decision 328a, 1.0.0).** Resolution is one order in all three resolvers
 (`limits_core.resource_limit`, `space_quotas.quota_limit`, `platform_limits.platform_limit`): space override, hosted
 plan, `PlatformLimitDefault` (`managed_hosting/limit_defaults.py`, superadmin-set, audited), then unlimited; nothing
 is stored by default. `makerspaces/limit_modules.py` gives every key one home module and every module either keys or
@@ -1325,7 +1325,7 @@ distinct `vendor_contact` value into an encrypted vendor row, and a sweep test o
 — should be built only if the owner decides vendors can be named individuals. Until then, do not
 re-raise the question from a grep for "contact" columns; this entry is the answer.
 
-**Fixed per-makerspace roles (replaces Part L; seven at first, nine since release 2 added Technician and Shop Manager, ten since 0.12.0 added Fundraising).** `makerspaces/role_catalog.py` defines
+**Fixed per-makerspace roles (replaces Part L; seven at first, nine since release 2 added Technician and Shop Manager, ten since 1.0.0 added Fundraising).** `makerspaces/role_catalog.py` defines
 Space Manager, Inventory Manager, Machine Manager, Event Manager, Booking Manager, Handover, Technician,
 Shop Manager, Fundraising and Member. Names, slugs and grants are immutable; role CRUD and the capabilities editor/API
 are removed. Each membership has a primary `assigned_role` plus `MembershipAdditionalRole` rows. Space
@@ -1347,6 +1347,19 @@ is retained. Staff initial-setup invitations snapshot the complete role set and 
 community invitations remain Member-only. Existing writers keep their lock order: Makerspace
 `FOR NO KEY UPDATE` before membership `FOR UPDATE OF self`; helpers add no role-row locks. Existing
 User/invitation/role locks in callers retain their established order and strength.
+
+**Fundraising (owner decision 550).** The five named default roles are Space Manager,
+Inventory Manager, Machine Manager, Fundraising and Member; the other fixed built-ins
+above remain protected and available. Fundraising holds only `manage_donations`, scoped
+by RBAC to one makerspace's gifts, campaigns, pledges, sponsors, receipt details and
+`donations` ledger rows/offline settlement. Its standalone console opens only Fundraising;
+it cannot read or change the non-profit settings. The existing `finance.donations`
+capability is the default-off Donations and sponsors master; `finance.sponsors` reads off
+while that master is off, without clearing the stored sponsor choice. Locked write gates
+re-read the switch before mutations and replay. Charge tracking remains independent of
+the optional rail, and already-recorded money retains its settlement paths. Migration
+`0156` repairs only missing Fundraising rows, once; audit provenance lets reversal retain
+pre-existing roles, with PROTECT refusing any in-use seeded role.
 
 **Fixed-role upgrade (`makerspaces/0091` schema, `0092` data, `0093` constraint) is irreversible
 and never widens except E1/E2.** Back up,
@@ -1770,7 +1783,7 @@ but un-enableable), and under opt-in defaults it would have hidden nearly the wh
 **labelled, not disabled**, and unrecognised stored keys stay selectable so an untouched save can't drop
 them.
 
-**Every switch says who, at which level, and from what to what (module audit 0.12.0).** Module changes
+**Every switch says who, at which level, and from what to what (module audit 1.0.0).** Module changes
 audit `makerspace.capabilities_changed`, feature changes `makerspace.features_changed` (always through
 `makerspaces/capability_audit.record_features_changed`, including the switches the membership editors flip
 themselves), and both carry `scope` (always `space`), `authority` (`platform` superadmin, `space` staff or
@@ -1857,6 +1870,22 @@ the plan's `auto_renew` opens exactly one successor after settlement/waiver, or 
 charge tracking for a free renewal. `renewed_from` is one-to-one and remapped on import.
 Promised `grace_until` survives policy changes and import; expiry never auto-revokes.
 Cancellation stops renewal in the current lifecycle; a fresh audited admission resets it.
+**Plan payment mode and renewal conditions (FEAT-RENEWAL, decision 960).** `MembershipPlan.payment_mode` is
+`free` / `online_or_hand` / `hand_only`, read ONLY through `membership_plan_payment_mode` and enforced server-side at every
+seam that raises a plan charge or checkout (`charge_admission`, `raise_term_start`, `raise_renewal`, `attempt_checkout`,
+`create_term` price, and `create_checkout_url` itself): `free` records no debt and freezes price 0; `hand_only` records the
+debt but NEVER schedules an online page (`PaymentsUnavailable` from the central checkout), so it works with no payments rail,
+settled by the member's "I've paid" claim and staff confirmation through `ManualSettlement`. It is independent of
+`charge_tracking_enabled`. Renewal conditions (`renewal_requires_approval`, `renewal_reask_answers/photo`,
+`renewal_extra_grace_days`, `renew_into`) gate the AUTOMATIC next-term opening (`_open_next` holds, stamps
+`renewal_held_at` once); a staff-opened term is itself the approval. `renew_into` is resolved at renewal time
+(`membership_renewal_conditions.target_plan`) and prices the charge. The smart-group eligibility seam is
+`renewal_group_eligible`: a plan's optional `renewal_smart_group` (FK, SET_NULL; set only with `membership.groupings` on) limits
+who renews automatically - no group or the switch off = everyone, an archived group = nobody (fails closed). Renewal-family
+reminders target the same set (`integrations.reminder_routing.eligible_memberships`, applied in
+`membership_renewal_reminders._terms`), so a member their plan will not renew is not told to renew. **Every write of a member's application answers calls
+`membership_answer_audit.record_change`**: audit `membership.answers_changed` carries the member id and CHANGED FIELD KEYS
+only, never a value.
 Owner-only lifecycle mail and subject exports require their separate opt-in features.
 Personal export row ownership intersects tenant RBAC and uses the reviewed export field
 classification; staff tenant-export routes and runners refuse personal jobs.
@@ -2043,14 +2072,14 @@ unpinned; each now has a test under `tests/payments/`:
   not grow a query per row. The machine-service waive route now answers 409 on a terminal charge,
   like every other reconciliation route, instead of a silent 200.
 - **Retained Stripe keys keep old Stripe charges alive after a switch to Razorpay** (PAY-REVIEW
-  0.12.0). `raw_credentials_configured` follows the SELECTED provider and governs new checkouts
+  1.0.0). `raw_credentials_configured` follows the SELECTED provider and governs new checkouts
   only; the per-space Stripe webhook and `source_for_payment` read `resolution.stripe_keys_retained`
   instead, exactly as `razorpay_source` already ignores the selection for Razorpay rows. Before,
   every Stripe event after a switch answered 400, so a pending refund never settled. **Decision
   360:** after a provider switch the OLD provider's keys stay usable for settling, refunding AND
   paying old debts online (a new hosted page on an old-vendor row) until the operator clears
   them, in both directions. Only new charges follow the selection.
-- **Decision 360 money follow-ups (PAY-REVIEW 0.12.0).** The Connect fee on a NEW charge in a
+- **Decision 360 money follow-ups (PAY-REVIEW 1.0.0).** The Connect fee on a NEW charge in a
   three-decimal currency is rounded half-up to a multiple of 10 minor units (stored fees never
   change). Razorpay native Orders send `payment_capture: 1`, and auto-capture is a documented
   setup requirement. A refund whose provider answer is unreadable (an exception carrying a 2xx,
@@ -2060,7 +2089,7 @@ unpinned; each now has a test under `tests/payments/`:
   by event id AND `sha256:<signed body>` (`claim_razorpay_event`), because the delivery-id header
   is outside the HMAC.
 - **The gateway poll forgets a hosted page only when nothing can still pay it unmatched**
-  (PAY-REVIEW 0.12.0). `_abandon` clears a page's ids when `_expire_checkout_best_effort` returns
+  (PAY-REVIEW 1.0.0). `_abandon` clears a page's ids when `_expire_checkout_best_effort` returns
   True (provider confirmed closed; Razorpay `expire_checkout` reads the link back after a refused
   cancel). A Stripe debit still processing keeps both its hosted page and PaymentIntent:
   checkout must not create a second debit that could overwrite the first settlement anchor.
@@ -2159,6 +2188,73 @@ they differ only in configuration. Load-bearing details:
 - **SAML is deliberately NOT included.** It is not a configuration variant of the same flow: it needs
   XML signature verification (a new security-sensitive dependency), a POST binding, and its own
   assertion/replay handling. It is its own phase, not a footnote to this one.
+
+**Clerk is a REDIRECT-flow provider kind, not an account store (decision 1031).** `OidcProvider.kind=clerk`
+is a normal OIDC server for the generic flows (authorize/callback, link, reauthentication, account
+restore) and is NOT `is_hosted` (that means the exchange-only Supabase/Firebase kinds). Load-bearing:
+- **One input derives issuer and JWKS** (`clerk_config`): the Clerk frontend API origin (HTTPS, public
+  DNS name, port 443, no path/credentials) is the issuer verbatim and `<origin>/.well-known/jwks.json`
+  the key set; `client_id` is operator input. A bad URL derives blanks, which `is_configured` reads as
+  "not offered". Slug and issuer freeze once linked, like every OIDC row.
+- **The secret leaves only to the Clerk host.** `OidcProvider.client_secret` is Fernet-encrypted
+  (`set_client_secret`), write-only in `/control/` and the console API (`client_secret_set` reports
+  presence), never audited or logged. `discover()` for a Clerk row refuses a private issuer address
+  (SSRF), a discovery `jwks_uri` that is not the derived URL, and an authorization or token endpoint
+  on another host, so a hostile discovery document can neither move the keys nor receive the secret.
+  An unreadable stored secret is `OidcProviderUnavailable` (503), never a 500.
+- **Hardening (decision 1054).** Every Clerk HTTP call (discovery, token POST, JWKS) goes through
+  `oidc_pinned_http.pinned_request`: it resolves once, refuses unless EVERY address is public, connects to
+  that address with TLS verified against the hostname, and never follows redirects (closes DNS
+  rebinding). Endpoints must match the issuer's full netloc on port 443. `OidcProvider.save` blanks the
+  stored secret when the Clerk issuer changes or the kind leaves Clerk without a new secret in the same
+  save. The token-endpoint auth method comes from discovery (`client_secret_basic`, else `_post`, else
+  `none` with PKCE; a blank secret against an endpoint that requires one is refused). Clerk rows are
+  created with `allow_auto_link=False` (console API and /control/); the Clerk instance must keep email
+  verification mandatory before the superadmin turns it on. `set_client_secret` always encrypts: a raw
+  secret starting `fernet:` is not taken as ciphertext.
+- **Default-OFF switch that fails CLOSED.** `PlatformLoginMethods.clerk_enabled` (default False, chosen
+  at install via `SETUP_SOCIAL_PROVIDERS` or `set_login_methods`) is part of `OidcProvider.is_configured`,
+  so the public config, start, callback, link and reauthentication all see it; an unreadable switch
+  means off. `available_providers` judges the PROPOSED switch, so turning Clerk off is refused when it
+  strands someone.
+- **Web only.** Native apps never see Clerk (`config_native`) and the client-supplied-ID-token route
+  refuses it (`views_social_helpers._verify`): the only door is the server-side code exchange.
+- No Clerk SDK or script is loaded and the CSP is unchanged: sign-in is a top-level redirect.
+
+**Supabase Auth and Firebase Auth are provider KINDS, not an account store (decision 949).**
+`OidcProvider.kind` is `oidc` (default) | `supabase` | `firebase`. They are sign-in providers like
+Google: SpaceWorks keeps its own `User`, roles, MFA, recovery and audit; every OIDC rule above still
+holds (member-only, platform-scoped, behind the `social` master switch, `social_lockout` and the
+`last_credential` guards, rows never deleted, `oidc:<slug>` keys). Load-bearing details:
+- **One input derives issuer, JWKS URL and audience** (`hosted_idp_config.derive_hosted_fields`, run
+  by `OidcProvider.save()` on every write path): the Supabase project URL (`<url>/auth/v1`,
+  `aud=authenticated`) or the Firebase project ID (`securetoken.google.com/<id>`, `aud=<id>`).
+  A hand-typed issuer on a hosted row is overwritten; changing the input of a LINKED row is a new
+  issuer and is refused like any issuer change. No secret is stored -- legacy HS256 Supabase
+  projects cannot be verified and are refused until they rotate to asymmetric keys.
+- **Still one JWT verification path.** `social_jwt.decode_rs256_token` takes an explicit per-kind
+  `algorithms` allow-list (`KIND_ALGORITHMS`: Supabase RS256+ES256, everything else RS256); the
+  header `alg` is only checked against it, the JWK must match its key type/curve, and HS*/`none`
+  can never be allowed. The built-ins keep the RS256-only default.
+- **Replay binding without a token nonce** (neither service carries ours): the exchange
+  (`POST auth/social/hosted/<slug>/exchange`) burns the origin-bound one-time browser nonce first,
+  requires `iat` (and Firebase `auth_time`) within 5 minutes, and records the SHA-256 of the token's
+  DECODED segments (a re-spelled base64url copy is the same token) in
+  `HostedIdpConsumedToken` (unique) **inside the sign-in transaction**, so a replay is refused and a
+  refused sign-in rolls the record back. Rows hold no person reference and are swept once the token
+  expires (`purge_spent_challenges`).
+- **Email trust is strict and Supabase `user_metadata` is never trusted**: a signed-in Supabase user
+  can rewrite their own user metadata, so only a top-level literal `email_verified: true` counts
+  (Firebase sets it; a Supabase project can add it with a server-side access-token hook). Missing
+  means unverified: no auto-link, `account_link_required`, and `social/hosted/<slug>/link` from a
+  signed-in browser session (never signs anyone in; audited `auth.hosted_idp_linked`).
+- **Hosted rows never reach the generic OIDC flows**: discovery/redirect sign-in, OIDC linking,
+  reauthentication, account restore, the ID-token route and the native config all use
+  `redirect_provider_for_slug`, which excludes them. Anonymous Supabase sessions and non-
+  `authenticated` roles are refused.
+- **Configuration**: `/control/` and the web console take a Kind; the installer's hybrid "Sign-in"
+  row and cloud env (`IDENTITY_PROVIDER`, `SUPABASE_URL` / `FIREBASE_*`) seed a row through the
+  idempotent `manage.py add_identity_provider`, always created switched OFF.
 
 **Social identity is global; authorization remains per makerspace.** `SocialIdentity(provider, sub)` links
 Google/Apple to the global `User`; it never grants a role. Provider JWTs are server-verified against bounded,
@@ -2375,12 +2471,17 @@ every unauthenticated login attempt, and a read path that writes is a write per 
   Disabling or blanking a linked provider runs the switch validator with that provider removed.
 - **Setup applies `SETUP_MFA_ENABLED` and `SETUP_SOCIAL_PROVIDERS` only on first row creation**,
   independently of whether the makerspace already exists. Reruns preserve later operator choices.
-  `set_login_methods --mfa on|off --providers google,apple,github` (empty/`none` = none)
+  `set_login_methods --mfa on|off --providers google,apple,github,clerk` (empty/`none` = none)
   saves the singleton and its audit event in one transaction. Both setup env names are one-shot
   excluded backup settings, registered in the backend env surface because setup reads them.
 
-`PlatformLoginMethods.mfa_enabled` (default on) is the authenticator master switch and overrides
-staff-MFA-required spaces while off, without clearing credentials. Shared policy governs JWTs and
+`PlatformLoginMethods.mfa_enabled` (default on) is the authenticator switch for **member opt-in only**.
+Staff MFA is mandatory (#62; `security.staff_mfa_required` is retired, migration 0119): `mfa_policy.required()`
+holds for every non-superadmin with elevated authority whatever the switch says, so while off the switch pauses
+member (and enrolled-superadmin) MFA but never staff MFA (`test_off_never_pauses_staff_mfa`,
+`test_off_still_pauses_member_mfa`). Superadmins are exempt from the requirement: their MFA is opt-in, an
+enrolled one is challenged while the switch is on, and a lost authenticator is recovered on the host. No
+credentials are cleared when the switch goes off. Shared policy governs JWTs and
 Django control sessions: `bypass` proof is refused after re-enabling; `verified` proof records local
 TOTP/recovery verification, `provider` proof skips local TOTP by owner decision for Google, Apple
 and configured OIDC, and `none` records an ordinary password session without a factor requirement.
@@ -2419,6 +2520,17 @@ callbacks cannot consume a link attempt, the link callback cannot consume a sign
 other session can finish it. The link is `resolve_social_identity(explicit_user=...)`: identity owned
 elsewhere → 409 `identity_conflict`, second subject → 409 `provider_already_linked`. Staff/platform
 accounts, device grants and sessionless tokens are refused before any attempt exists.
+
+**Public profile (decision 549, supersedes the historical publication rules below).** Every live personal account
+with a handle has an always-on `/@<handle>` card and `GET /api/v1/public/profiles/<handle>/`; no owner publication
+switch or consent toggle exists in the API or UI. The allow-listed payload is display name, avatar, bio, chosen
+public projects and active public-space memberships (space name/slug, role title and local membership start date).
+Private, hidden, archived, paused and revoked spaces/memberships are omitted, even for the owner. Minors and
+restricted/suspended accounts return **only display name and avatar**, with no bio, projects or memberships.
+No contact details, internal row ids, loans, payments, evidence or audit data is projected. Unknown handles return
+404 `not_found`; public rate limits, Host/Origin fences and `no-store` apply. Legacy visibility/consent columns and
+profile content are retained without a migration. Other authenticated profile surfaces and embedded identity
+references keep their existing narrower permissions; this public card grants no tenant authority.
 
 **The member profile is ONE global account-level `AccountProfile` (decisions 302-305), deliberately NOT PII-encrypted.**
 It is a `OneToOne` to `accounts.User` (`apps/makerspaces/models_account_profile.py`), addressed by the account's public
@@ -2648,6 +2760,16 @@ endpoints are encrypted; an envelope snapshots installation identity/generation,
 cannot acquire an old private message. Acceptance is not delivery; retries/callbacks use bounded,
 monotonic delivery states. `notification-contract.md` owns the HTTP/provider details and current
 integration gaps; `notification-coverage.md` distinguishes converted producers from legacy paths.
+
+**Document email recovery (2026-11-14, decisions 508/510/515).** Explicit same-key re-emission
+may recover a missing billing-document email after its switch returns, including when another
+channel already succeeded; enabling the switch alone sends nothing. The reserved-then-disabled
+email leg is an accepted, documented 1.0.0 limitation, model change next release: it stays skipped
+on re-emission, nothing is sent and no replacement delivery or EmailLog is created. Historical
+skips are never rewritten or deleted. The next release must introduce persistent attempt identity
+with a model/migration change addressing both envelope/channel uniqueness constraints, correlate
+workers and callbacks to that attempt, and retain the original history. Other notification
+families keep their existing deduplication rules.
 
 **Machine-service owner self-notices (decisions 44/45, 2026-10-18).** `next`, `started`,
 `completed` and `cancelled` go to the request OWNER only and are authorized by the owner's current
@@ -3108,7 +3230,7 @@ loopback ranges) at save time and are re-resolved and pinned at send time; a del
 the URL. Both secrets are `ALWAYS_OMITTED` from export and DERIVED-omitted from tenant migration. The
 superadmin "Re-queue failed deliveries" admin action is the dead-letter path and audits each row.
 
-**Tenant-configured outbound calls share one pinned, bounded transport (SECFIX-A, 0.12.0).** Device adapter
+**Tenant-configured outbound calls share one pinned, bounded transport (SECFIX-A, 1.0.0).** Device adapter
 webhook pushes, the image adapter (and any `mask_url` its provider returns) and Anthias players resolve through
 `apps/outbound_policy.resolve` exactly once, every DNS answer is checked against ONE blocked-address policy
 (loopback, link-local incl. 169.254.169.254, 100.100.100.200, the AWS IPv6 metadata range, multicast, reserved,
@@ -3246,7 +3368,7 @@ tenant-migration uniqueness policy moved from `field:membership` to that constra
   `visible_work_orders` (machine-type scope and a Technician's own jobs included), other repair rows
   their `area` / `subject_type` metadata, and a row with neither is the Space Manager's.
   **Machine-area rows are narrowed per machine type too** (`apps/audit/area_scope_machines.py`, journey
-  0.12.0): a scope-EXEMPT reader keeps them all; any other reader keeps a row only when its target is
+  1.0.0): a scope-EXEMPT reader keeps them all; any other reader keeps a row only when its target is
   a machine they reach (or that machine's session, downtime, bound pool, schedule, log or document),
   a type they manage (its certification types and grants, policy, pricing), a job on those machines
   or types (the `scoped_service_requests` paths), or its meta names such a `machine_id` /
@@ -4415,7 +4537,7 @@ the public "never expose QR" rule are the ones every QR has. Do not regress:
 - **Purge** (`machines.sessions` capability purge): sessions and amendments only. Charges stay in the
   ledger and usage entries stay with the machine.
 
-### Induction events, supervised workshop sessions and the incident register (decision 223 (k), release 0.12.0)
+### Induction events, supervised workshop sessions and the incident register (decision 223 (k), release 1.0.0)
 
 - **No grant without a staff click.** `machines/induction.py` links an event to certification types
   (`machines.induction_events`); only `grant_from_induction`, called by staff holding that type's
@@ -4660,7 +4782,7 @@ The `guest-admin/` **URL paths** in `hardware_requests/urls.py` remain the hando
 Print Manager remains retired (`makerspaces/0046` reassigned it to Machine Manager). Its string
 survives only in `_MEMBERSHIP_ROLE_ACTIONS` as the frozen null-primary legacy fallback.
 
-### Per-role access matrix (decision 217, release 0.12.0)
+### Per-role access matrix (decision 217, release 1.0.0)
 
 The fixed catalogue's stored grants are unchanged by #217 and pinned, with their effective
 (implied-expanded) sets, by `tests/fixed_roles/test_role_access_matrix.py`; the console twin is
@@ -4703,7 +4825,7 @@ The fixed catalogue's stored grants are unchanged by #217 and pinned, with their
   and every other `view_audit` surface stay closed to them. Handover gets no Audit tab. Pinned by
   `tests/test_audit_area_admission.py` and the role-matrix twins.
 
-### Each role sees only what it manages (decision 224, release 0.12.0)
+### Each role sees only what it manages (decision 224, release 1.0.0)
 
 Enforced at the API, not only in the console: a list, detail, report, search or feed narrows to the
 actor's AREA through `rbac`, never to the makerspace alone. The console hides what the server
@@ -4751,7 +4873,7 @@ refuses (`staffAccess.ts`), but the server is the authority. Sources:
   session-only (224c). The console side is `frontend/src/features/staff/areaOverview/`; a new area must be added to
   `AREAS` in the view and to `areaLabel` in `areaGrouping.ts` together, or it renders under "General".
 
-## Guest passes (decision 223, release 0.12.0)
+## Guest passes (decision 223, release 1.0.0)
 
 A guest pass is a **dated permit on an existing account, never a membership**. It is not on the roster,
 not counted as a member in any report, gets no member card and no member-only discount. Models live in
@@ -4846,6 +4968,47 @@ a pass changes WHO may act and WHAT they may do; it never adds a new way in. Eve
   Cancelling the registration revokes that pass unless the holder has already checked in (a presence session since the
   pass began) or has items out: then it is kept and audited as `membership.guest_pass_kept_on_cancel`. A failure never
   affects the registration or the cancellation.
+
+- **Join order, automatic approval and Hold (decision 975, lane A).** `join_order` (`request_first | form_first | direct`,
+  `makerspaces/join_contract.py`) is a setting independent of `join_mode`, on the space and as a nullable per-plan override
+  (`plan_policy` merges it); `membership_join_order.effective_order` returns `form_first` whenever `membership.join_order`
+  is off, so a stored choice is inert. **One `MembershipRequest` row serves every order.** Request-first adds states
+  `accepted_awaiting_form` and `held` (both OPEN: they sit in `OPEN_REQUEST_STATES` and the two one-open-request
+  constraints, in `admission.OPEN_STATES`, and in every literal open-state tuple -- revocation, activation, member area,
+  hub, tenant-dump drop lists) and fields `form_due_at`, `form_completed_at`, `form_reminded_at`, `hold_note`,
+  `hold_until`, `held_at`, `held_from_state`, `via_invite`. Flow: profile-only request (`_prepare(profile_only=True)`
+  stores no answers and no `form_completed_at`) -> `approve_request` ACCEPTS it (`accept_for_form`: state
+  `accepted_awaiting_form`, `expires_at = form_due_at`, so the existing expiry sweep closes an overdue form) -> the member
+  completes it through `member-admission-form` (`complete_form`, validated against the schema snapshot) -> the request is
+  back in the staff queue with `form_completed_at` set (or an automatic decision runs) -> `approve_request` approves and
+  `advance` runs the unchanged chain. A request with no questions skips the form step. **DIRECT is not a pipeline**: it is
+  an automatic approval whose conditions are `form_complete` (plus the configured ones) and whose payment gate is
+  `advance` itself (`effective_order == direct` forces pay-first), reusing `charge_admission` / `activate_admission`.
+  **Auto-approval conditions are a typed allow-list** (`membership_auto_approval.PREDICATES`), validated on save
+  (unknown keys, duplicates and another space's smart group or unit are 400), evaluated by `evaluate` which never raises
+  for an unmet condition and fails closed on an exception; every evaluation is audited as
+  `membership.auto_approval_checked` with the passed and failed KEYS (never a value), and an unmet set leaves the request
+  for staff. The system approval has `approved_by = None` and is audited as `membership.application_auto_approved`
+  (`notifications_p2_members.activation_authorized` accepts exactly that audit row as the authority for the welcome notice).
+  `payment_received` passes only when nothing is owed or the charge is already settled; use DIRECT to gate on payment.
+  `smart_group` matches a person who is ALREADY a member (a rejoin). Invite-only stays a join mode: an invite link or
+  invitation unlocks the applicant (preset plan, unit and `grouping_values`; `via_invite`) and the chosen order then
+  applies; the public payload carries `invite_only` / `accepts_applications` and the page offers no apply action.
+  **Hold** parks `requested | awaiting_vouches | accepted_awaiting_form` with a note the applicant reads and an optional
+  `hold_until`; held requests are excluded from the admission expiry sweep, `sweep_join_order` releases an expired hold
+  (`via: expiry`) and sends the single form-due reminder; every release restarts the expiry clock or form deadline; resuming
+  and declining stay available when `membership.hold_requests` goes off. **Changes rounds are capped at 3**
+  (`membership_admission_changes.MAX_ROUNDS`). Hooks (`on_request_accepted`, `on_form_completed`,
+  `on_membership_activated`) run on commit and a failing subscriber is logged, never raised. The three switches
+  (`membership.join_order`, `membership.auto_approval`, `membership.hold_requests`) refuse CHANGING a gated setting while
+  off but never block re-sending the stored value. Hosting requests: at most 3 open requests per email (further
+  submissions answer the same 202 and create nothing) and `HOSTING_APPLICATIONS_OPEN=false` closes the public submit route
+  to new requests only. The superadmin console has the same switch (`PlatformHostingBillingSettings.applications_open`,
+  default open, on the existing `hosting-switch` route; audited as `managed_hosting.applications_switch_changed`); the
+  environment wins, so with `HOSTING_APPLICATIONS_OPEN=false` the console switch is read-only. Switch-matrix rule
+  (decision 984b): a module-off bare `not_found` 404 counts as a gate ONLY for the reviewed routes frozen in
+  `tests/modules/switch_matrix_not_found_gates.py` (presence, shelf checks, device adapters), each with a frozen
+  on-response row; the crawler and `validate_snapshot` accept it for exactly those routes and the pairwise sample tests them.
 
 ## Separability and tombstoning
 
@@ -5042,7 +5205,7 @@ not module keys** (one app can own several keys — `printing`/`machines`/`machi
 
 **Device Adapter media and data (decision 321).** Spec: `docs/device-adapters/media-and-data.md`. Eight child switches under `machines.integrations` (`.audio .talk .audio_recording .artifacts .detections .telemetry_history .diagnostics .offline_cache`), all default off and `404` when off. Never regress: audio is receive-only by default, talk is staff-only push-to-talk with an audit row per press, audio recording needs the notice acknowledged and keeps 3 days; every artifact is a PRIVATE staging-promoted object with a per-kind size cap and retention, the `adapter_artifacts` limit (default none), owner-readable only for their own job (never audio or log bundles), deleted at expiry and on space purge; a detection NEVER makes core pause, power off or cancel (it notifies); the offline access cache holds NFC digests only, is HMAC-signed with the per-device key, expires in minutes and uses the single `access_grants.can_use` function; offline decisions reconcile into the append-only access log idempotently; remote config refuses secret-like keys; telemetry history is bounded by the rollup sweep (raw 24 h, 1 min 7 d, 15 min 90 d). All new models are omitted from exports and tenant dumps.
 
-**Device Adapter API v1 (decisions 310-312, 0.12.0).** Contract and routes: `docs/device-adapters/`.
+**Device Adapter API v1 (decisions 310-312, 1.0.0).** Contract and routes: `docs/device-adapters/`.
 
 - **An adapter is a Device of kind `adapter`**, never a user and never an audit actor (`actor=None`, the device id in
   metadata). Routes are `/api/v1/device/adapter/v1/...` in the SAME default-deny registry (`route_registry_adapter.py`,
@@ -5102,11 +5265,12 @@ not module keys** (one app can own several keys — `printing`/`machines`/`machi
 
 ## Machine scoping — `MANAGE_MACHINES` is per person by type, and fails CLOSED
 
+- **A machine maintenance run outside the actor's reach answers 404 (decision 230(d), D07-R11).** `POST maintenance/schedules/<id>/run` for a schedule whose machine is outside the machine types or machines a scoped Machine Manager or an uncovered Technician may reach answers 404, not 403: that schedule does not exist for them. Staff standing in the space who hold neither `manage_machines` nor `run_maintenance` answer 403 `permission_denied` after the Machines switch (593(1)), and an actor with no standing keeps the uniform 404.
 - **Device adapters honour machine scope too (security review M5, decision 336(i)).** `devices/adapter_access.py`
   narrows adapter-level staff reads (access decisions, usage, events, commands, the adapter summary) to bindings
   the actor can manage; config push, config history and the push webhook need EVERY machine binding of the adapter
   in scope (`scoped_adapter(..., whole=True)`); a machine type's adapter safety profile needs type authority.
-- **0.12.0 supersedes the type-only wording below: reach is types UNION machines.**
+- **1.0.0 supersedes the type-only wording below: reach is types UNION machines.**
   `MembershipMachineScope(membership, machine)` (machines migration 0038) sits beside the type table and
   `role_scope_resolution.link_reach` returns both as the `(type ids, machine ids)` pair every consumer already
   unpacked. A machine link reaches that machine only, never its type (`scope_covers_type` stays type-only, so a
@@ -5144,7 +5308,7 @@ not module keys** (one app can own several keys — `printing`/`machines`/`machi
     check and the list filter **must stay in step** — disagreeing is how a row lists and then 403s
     on click, which is why `capabilities_for_machines`' `_type_mgr` carries the same check.
   - **Tier 3 (per-machine operators) is untouched** — an operator row already names one machine.
-  - **Machines audit 0.12.0 (per type and per machine).** Per-type settings reads follow TYPE
+  - **Machines audit 1.0.0 (per type and per machine).** Per-type settings reads follow TYPE
     authority (`access.can_create_machine`): `machine-types/<id>/job-settings` and
     `.../session-settings` answer 404 for a type outside the reader's links (writes were already
     gated by `settings_authority`). Audit rows of a pool bound to a machine TYPE follow that type
@@ -5773,6 +5937,16 @@ never enter shared account navigation, and pickup fulfilment remains the existin
 
 ## Events program invariants (four phases, `f16896f`..`dab0354`)
 
+### Authorize before the body is read (decision 1169, AZEVT)
+
+- **Every events staff write refuses the caller before it validates the request body.** Staff standing without the
+  action is 403 `permission_denied`, no standing is the identical 404 `not_found` for a real and a missing id, and only an
+  authorized caller can get a 400. The shared places that do it: `staged_forms/http.authorized_body`,
+  `judging/api_common.PrivateView.command_permission` (opt-in; `SKIP` is the default, `None` = Event Manager only,
+  `MONEY` = `prize_access.event_for_money`; it runs before the Idempotency-Key check), the certificate, credential and
+  website views (`get_event` first), `loan_context_services.authorize`, `library_views.designer_space`, and
+  `authorized_event` / `authorized_workshop_event` in the booking-link views. A new judging write view must set `command_permission` to the permission its workflow's `mutation()` demands.
+
 ### Machine use logged with an event (decision 342)
 
 - **Event-owned, no switch.** `events.MachineEventLink` (one per session or per service request, DB-checked) lives in
@@ -6059,6 +6233,8 @@ check-in and payment routes never show easter eggs.
 
 ### Event printable credentials (Lane E)
 
+- **Event designs reuse the card engine (EVENT-DESIGNS, decisions 999/1002).** A ticket or pass (`event_ticket`) is front only: `card_designs/layout_domains.front_only` switches the back off on save, publish and preview AND at render time (`resolution.resolve`), so an older two-sided ticket prints one page with no re-save (its stored back is kept, never drawn). Badges (`event_card`) keep front and back. `checkin_qr` is a QR kind to every studio rule (`qrKinds.ts`). A badge starts in the studio with `engine: studio` (the structured `badge_v1` designer stays, default). Live fields `date, time, venue, ticket_type, seat, zone` come from `events/badge_live_fields.py`, only for printed tags, on ONE clock with the ticket: the event's timezone, else the space's. "Preview with a real attendee" for a ticket lists the event's registered or attended registrations (ticket-type design: that type), through `require_edit` and the design's event; never sensitive tags, never a live check-in code.
+
 - Badge templates read as version 2 with top-left millimetre boxes, grid snapping,
   bundled font choices, 6-48 pt size, bold, alignment and colour. Version 1 converts
   on read without mutating the stored template; legacy contact selectors are removed
@@ -6139,6 +6315,19 @@ check-in and payment routes never show easter eggs.
 - Bulk planning (`certificates/issue_plan.py`) writes nothing: it runs `require_subject` for
   every candidate inside the event lock and reports skip reasons; staff confirm through the
   existing batch command.
+- **The certificate studio is the card engine in certificate mode (CERT-STUDIO, decision 998).** One shared engine, no forked
+  copy: `CertificateStudio` mounts the same rail (Add, Fields, Layers, Background, Brand, Page, Checks, History), canvas tools,
+  inspector sections, colour tools and brand kit as `CardDesigner`, with ONE page. Front-only is enforced at the write
+  boundaries by `layout_certificate.require_front_only` (design save and save-as-space-template refuse `back_enabled` and
+  any back layers, overlay, pattern or groups; a stored document is not re-checked on read and the renderer only ever drew
+  the front, so existing certificates print byte-identically). A certificate reads the space's brand kit through the space
+  route (`useBrandKit(0, true, makerspaceId)`), never a design route. "Preview with a real recipient" draws a recipient from
+  the issue plan through `POST .../certificates/issue-plan/values/` (event authority, eligibility and name masking as the sample
+  render; only the printed merge tags leave it, never the serial or contact details) and `preview.pdf` accepts `recipient`,
+  `format=png`, `bleed_mm` and `crop_marks` (`certificates/print_output.py`, the card engine's own exporter on the same
+  page; issued bytes are untouched). `GET certificate-template/` lists the last 20 revisions and `?revision=<id>` reads one;
+  revisions stay immutable and "Use this version" loads it into the draft, so a save makes it a NEW revision. Bulk issue is
+  unchanged (the same `values_for`/`draw_side` path), so issued output equals the preview.
 
 ### Event websites and shared public serving (Lane C)
 
@@ -9412,7 +9601,7 @@ reconciliation may release it. Full never consults free accounting caps or free 
 - **Switches.** `membership.import_sheets` (needs `membership.import`) and
   `membership.id_programmes_import_sheets` (needs `membership.id_programmes`), both off by default; off
   answers 404 to a sheet request and leaves file uploads unchanged.
-- **O-B4 card parity (0.12.0): ONE member card, a richer card.** A member of an organisation's home space
+- **O-B4 card parity (1.0.0): ONE member card, a richer card.** A member of an organisation's home space
   holds a single card (one number, one QR, one verify page) that serves as both the space and the
   organisation membership card; the design may show the organisation's name next to the space's. There is no
   separate organisation card type. Printed numbers come from `CardNumberScheme` (live pair + draft pair that
@@ -9432,8 +9621,10 @@ reconciliation may release it. Full never consults free accounting caps or free 
 ## Shop (release 2 L22; #128 C-7, #129, #135-#137)
 
 - **Per space, its own module.** `shop` is a top-level module (owner exception to #97), off by default,
-  with every feature behind its own `shop.*` switch. Off means 404 `shop_closed` on every shop route, no
-  sweep work, and no data lost.
+  with every feature behind its own `shop.*` switch. Off means 404 `module_disabled` on every shop route
+  (a `shop.*` feature off: 404 `feature_disabled`; both the shared `SurfaceOff` answer every module gives), no
+  sweep work, and no data lost. `shop_closed` survives only as the public-site refusal of a direct `ShopRefused`. Event pickup offers also
+  need Events: with it off they answer 404 `module_disabled` naming `events` (448), not a shop code.
 - **Stock only through the availability module.** Every shop count changes in
   `inventory/availability_shop.py` (re-exported by `inventory/availability.py`): holds, sales (spending
   the order's holds first), returns, write-offs, restocks and adjustments. Never below zero, never below
@@ -9656,7 +9847,7 @@ Upload caps (`limits_uploads`): `check_upload_headroom` at presign, `charge_uplo
 allowance per role is `limits_role.allowance_rows` (Space Manager: all limited rows; area managers: their `AREAS` only).
 The test suite treats a row-less space as hosted (`tests/conftest.py`); tests of the real default use `own_by_default`.
 
-## Open-items batch 1 (release 0.12.0, decisions 261 and 264)
+## Open-items batch 1 (release 1.0.0, decisions 261 and 264)
 
 - **Event report access for grantees (EB1, 248).** An event's `report_features` list is built per viewer. A grantee holding
   `manage_registrations` on that event gets `analytics` and, with `reports.event_exports` on, `exports`; the PDF stays with the
@@ -9673,8 +9864,8 @@ The test suite treats a row-less space as hosted (`tests/conftest.py`); tests of
   destinations, the existing template keys) and the incident register's under `maintenance`; the inbox carves "Shop" and "Safety"
   out at read time (`notifications/inbox_families.py`). Muting the Payments cell therefore mutes shop alerts; to silence only the
   shop, mute the `shop_*` events in the per-event matrix.
-- **Scoped reads that must not reveal existence.** Related facts answer 404 (never 403) for an event or booking the actor has no
-  authority over. A workshop machine link whose booking is gone can be unlinked only with tenant-wide machine authority. The request
+- **Scoped reads that must not reveal existence.** Related facts answer 404 for an event or booking the actor has no
+  authority over unless they hold STAFF standing in that space (593(1)/733: then 403; members, grant-only holders and strangers keep 404). A workshop machine link whose booking is gone can be unlinked only with tenant-wide machine authority. The request
   timeline narrows its audit rows with `scope_audit_rows`. The legacy staff feed narrows `machine_service.*` rows by the request
   named in `url_path` for a machine-type-scoped reader (a row naming no request fails closed for them; a reader who also holds
   `manage_printing` keeps all). A scheduled report's local recipient of a technician-created file must cover the creator's coverage.
@@ -9771,3 +9962,300 @@ before touching `apps/card_designs/` layout, rendering, templates or fonts, or `
 - **Output hygiene.** Certificate PDFs embed their fonts (or draw outlines), use sRGB, carry title/author/subject/creator,
   contain no JavaScript, encryption or external reference, and are byte-stable for one snapshot (`invariant=1`). Full PDF/A
   conformance is not claimed.
+
+## Refusals, admission fences, notifications and control-plane coverage (1.0.0 census/defect wave, decisions 571-623)
+
+Rules settled by the 2026-11-15..17 census and defect wave. Each is enforced code with a test; read this section before
+touching an events entry point, a refusal status code, a Retry button, a notification producer or the `/control/` admin.
+
+### Events runtime admission fence (583, 584, 591, 614)
+
+- Every events-reachable PII decryption and tenant/credential preparation **fails closed** with the typed internal
+  error `500 events_admission_required` when no events admission grant is in scope, or the grant names another tenant,
+  event or subject (583). The shared events admission sets the grant; the AST inventory guard stays as a second layer.
+- The **strict scope is entered automatically** for every events route, native view and events task from the events
+  registry (584). Behaviour **outside** the events strict scope is unchanged; non-events decryption keeps its own
+  admission. The fence may edit the shared encryption/PII files because PII decrypts on attribute access through
+  descriptors, which an events-only wrapper cannot intercept (584).
+- Capability is decided **once, at admission** (authority before preparation); the grant binds tenant + event + subject,
+  and there is no per-field capability check inside the fence (591a). A passing `event_authority.require` inside one
+  HTTP/native request publishes a **READ grant for that request only**; commands, tasks and threads never inherit it,
+  and it resets at request end, also on exceptions (591b).
+- Member reads of the member's **own** orders stay gated on the events module only; every order **write** (place,
+  cancel, type change, pass purchase, chase) requires the `events.orders` capability and refuses with the typed
+  `feature_disabled` 404 before any write (591c). Tenant-key creation happens **after** the switch/lock check, so a
+  refused attendee request writes nothing (591d). Every member-facing events view that reads PII takes an owner-bound
+  read admission, enumerated from the registry, never a hand list (591g).
+- **Refusal shapes on events staff routes (614):** event-id-addressed staff routes answer the uniform
+  `403 permission_denied`; makerspace-id-addressed routes keep the concealing `404 not_found` (481/494). Staff
+  application routes seen by a browser outsider answer the canonical `404 not_found` (591e). `_conceal_outsider` in
+  `accounts/surface_policy.py` must not replace the event-id 403.
+
+- **Standing read (691).** `runtime_admission.standing_read` is the same live-authority and events-module check
+  `get_event` runs, with no preparation and no writes. It wraps `event_command`'s `write_boundary` and `_prepared`,
+  and its grant is cleared by `write_boundary`'s first `admit_capabilities`, which runs before `prepare_tenants`, so
+  an off switch still refuses first and nothing is minted for a refused caller. It does not widen admission:
+  commands still need their own capability. A missing grant at a cold-key boundary was the cause of two
+  `events_admission_required` 500s (certificate copy, inheritance preview).
+
+### Refusal status codes (571, 589, 593, 607, 622)
+
+- **Local staff with standing in the space but without the action get exactly `403 permission_denied`**; `404` is for
+  actors with no standing (593). Exceptions are only where this file decides 404 (e.g. report-schedule reach, machine
+  scans), and the census cites each. Asset QR generate/view without `MANAGE_QR` is 403 after the module gate (622).
+- **Order of refusals (673, 675):** the local-standing `403` is decided AFTER the module/feature gate. A switched-off
+  module or feature answers its `SurfaceOff` 404 (`module_disabled` / `feature_disabled`) first; only then does a
+  caller with standing but without the action get `403`. `apps.admin_api.permissions.gate_local_action(...,
+  before=callable(space_id))` runs `before` on the 403 path only, so every call site passes its surface's guard
+  there. Owner-first routes (520/525/534) are the reviewed exception, below.
+- **Area-scoped lists** (machine scoping, procurement/dashboard narrowing): a role holding the list's base action but
+  not the area narrows to an exactly empty `200` page; a role without the base action gets `403` (593).
+- **A refused STATE transition answers exactly `409 invalid_transition`** with its detail/code body and no write
+  (stocktakes, QR batches, hosting requests; 607). **Invalid INPUT keeps its exact `400`** validation body.
+- **Strict-empty refusal (589):** a bodyless/strict decoder that receives unexpected keys answers exactly `400` with
+  every leaf code exactly `invalid`; where the refusal is filed (per key, `non_field_errors`, nested) is not a rule.
+- **Superadmin parity (622):** on an unresolvable makerspace-addressed tenant route a superadmin gets the same
+  `404 not_found` a Space Manager gets; nothing is admitted.
+- **Object-storage outages answer `503` with code `storage_unavailable`** on every machine-document route (ordinary and
+  type documents, upload and DELETE) through the shared `storage_unavailable_response`; the OpenAPI entry documents the
+  503. A provider failure on a type-document DELETE never frees counted bytes (571).
+
+- **Owner-first switch registry (677, 679).** Nineteen owner-object routes resolve the owner's own standing before
+  the module switch (events, membership, notifications answer a concealed `404 not_found`; bookings
+  `403 membership_required`). They are listed, with their module and concealed answer, in
+  `tests/modules/switch_matrix_owner_first.py` (count pinned). For exactly those routes `validate_snapshot`
+  requires the base, cold and concealed answers to be equal and the untyped module gate to remain, instead of
+  `contracts.off`; every other gated route must still refuse when off, and a listed route that leaks a switch code
+  or succeeds is refused. `regen_switch_matrix` carries their reviewed gate forward. Adding a route to the
+  registry is a reviewed owner decision, never a way to silence a failing route.
+
+### The Retry rule (588, 592, 598)
+
+- **Retry is offered only when a retry can succeed: a 5xx, a 429, or no response at all.** One shared `isRetryable`
+  helper (`isRetryable(undefined) === true`) gates every Retry; it is applied centrally in `ErrorBlock`,
+  `publicErrorState`, `DataState` and `adminQueryState` (598).
+- **Refusals (403 permission, module off, 404 not found, 409 conflict) show their decided copy and a way out** (Home,
+  back, contact) and never a Retry; the census asserts Retry **absent** in those phases. A contextless order page shows
+  an "unavailable here" notice. "Refresh usage" is hidden on a refusal; JoinPage shows a 403 as a ready card with Home
+  (592, 598).
+- Deliberately not gated (accepted): mutation-row retries, autosave retries, docs reloads, `window.location.reload`.
+
+### Notifications (602, 605, 606, 608, 612, 620, 623)
+
+The catalogue, defaults and customisation surfaces are in `docs/architecture/notifications.md`; the rules:
+
+- **Mandatory security mail has no opt-out** and goes to every medium the person has VERIFIED: new-device and
+  passkey sign-in, password, MFA and recovery changes, losing a staff/admin/money authority, `access_status` restricted
+  or restored (605a). It uses one narrowly scoped security-purpose transport policy that bypasses optional preferences
+  and quiet hours **only for that list**, and **never** bypasses suppression of a hard-bounced or lawfully-unsubscribed
+  address or a revoked consent (606). Gaining a role is an optional operational notice, default on.
+- **Quiet hours** are per member and apply to non-security, non-time-critical notices only: the inbox still records
+  immediately; push/SMS/WhatsApp defer to the end of the window (605e).
+- **Failure alerts:** the first integration/delivery failure alerts the space managers (inbox + email) at once, then a
+  per-integration-and-kind cooldown (default 6 h, editable 1-24 h) applies, and continuous failure escalates to platform
+  superadmins (default 24 h, editable 24-168 h). The cadence is **operator-owned (deployment)**; space managers cannot
+  change it (605f, 608).
+- **Quota warnings** at 80 % and 100 %: out-of-band email to space managers, once per period per key. Per-recipient
+  quota pressure aggregates under one recipient-limit key per integration and period, and warning content never lists
+  people's identifiers (608). Optional limit-summary recipient lists are operator-owned, can only **narrow** the current
+  Space Managers (foreign/stale ids inert; absent = all; empty = tenant summaries suppressed); the mandatory quota email
+  still reaches every authorised manager (612). Obsolete queued control/review mail is skipped by the latest-transition
+  validity fence (612).
+- **Hosting invoices** go to the space's managers (billing contacts): issued, due in 7 days, due tomorrow, overdue on
+  days 1, 8, 15, 22 and 29, receipt on payment (605b, 606). Delivery reuses append-only audit receipts and redacted
+  `EmailLog`s; no new receipt model (606).
+- **Manual reminder** `payments area_reminder.send_reminder` has its own catalogue key (242(b), 620). **Event-payout
+  eligibility hold and publish** notify the payee (money defaults: inbox on, email per preference). Any payments-ledger
+  or machine-session-charge writer that creates or changes a debt a member owes must reach the member's charge notice
+  or cite the existing producer (620).
+- **No self-notification of one's own maker-checker action:** `settlement_awaiting_confirmation` does not notify the
+  proposer; the confirmer(s) are notified (623).
+- **`refund_request_approved` is sent only after the provider accepts the refund;** on provider refusal the payer gets no
+  "approved" (staff get `approval_failed`); a retried approval of the same refund never re-notifies (623).
+- **Staff-issued member cards send `card_issued` exactly like auto-issue.** A card job the requester cancelled sends no
+  `card_job_finished` (623).
+- Booking arrival/departure stay audit-only; booking reversal and issue resolution notify the member; gallery
+  publication/withdrawal notify the author in the inbox; report triage `no_issue` is audit-only while the three
+  liability-producing dispositions send an optional private notice to the borrower (605c/d, 608).
+- Notifications are side effects of a workflow that already ran and respect module gates; Telegram stays outbound only.
+  A drift-guarded notifications census (D15) classifies every writer; an event key is tested once on the transition and
+  never on refusal (602, 620).
+
+### Control-plane admin family coverage (621)
+
+Django admin write views under `/control/` are proven by **one generated contract per ModelAdmin and URL kind**, derived
+from the live admin registry with a drift guard in both directions, not per field. The contract asserts: only an active
+superadmin (two-gate control plane) reaches it; CSRF is enforced; the ModelAdmin's own form validation refuses invalid
+input with no write; a valid save writes exactly the model row plus its audit entry where the superadmin action routes
+through a service (never direct status mutation); read-only/immutable models (audit, evidence rows, ledgers) refuse
+change and delete. The D09/D11 guards credit a mount only when its generated contract ran green.
+
+### README, landing page and docs hosting (577, 578, 601, 603, 604)
+
+- Each product serves its own docs at `<domain>/docs` (for SpaceWorks the in-app DocsPage); there is no `docs.<domain>`
+  site or docs repo. The design system lives at `system.<domain>` (577, 578).
+- The README states **every module with its gates, money behaviour and off-behaviour**, verified against the module
+  registry (design rule 12.4 item 3; 630, 631). It and `docs/FEATURES.md` share one Mermaid `flowchart` of module
+  connections drawn only from real `requires`/parent links and cross-module code links, with prose per edge in
+  `docs/FEATURES-INTERCONNECTIONS.md`. Screenshots are light/dark pairs with light as the default `<img>` (632). The
+  landing page and `/features` carry the marketing catalogue; `docs/MODULES.md` stays the developer reference (601, 603).
+- README links must work on GitHub: link the in-repo docs (`docs/FEATURES.md`, `docs/MODULES.md`,
+  `docs/choose-your-hosting.md`), no root-relative app routes and no invented hostname (604).
+
+### Tenant days, report windows, input bounds and concurrency (1.0.0 defect wave, decisions 684-701)
+
+- **Tenant-day rule (627, 684).** A counter, limit, notice or report that speaks of a "day" or "month" uses the
+  space's own timezone, never `.date()` of a UTC instant. Calendar report filters are `CalendarDateRange` values
+  (`operations/report_date_ranges.py`) that remember the dates they were built from; every reader that needs the
+  covered days calls `range_days()`, which returns the first day and the EXCLUSIVE end day. A rolling window (scheduler
+  `now - timedelta`) is aware instants whose day is the UTC accounting day, and a window ending mid-day counts that
+  day (a reviewed behaviour change). Ten report builders and the volunteer-hours, certificate share card,
+  achievements, loan throughput, device report, join funnel, card printing and filament-trend sites follow it.
+- **Evidence/reports stay on the UTC accounting day (685).** `TIME_ZONE` is UTC and both the rolled and live halves
+  of `evidence/reports.py` use that one day; space-local grouping would need an append-only rollup migration, so do
+  not "fix" it piecemeal.
+- **Input bounds (696, 700, 701).** Every writable serializer field has a declared bound derived from its model column
+  or DB constraint, never tighter than the frontend payload or stored data needs. `apps/core/input_bounds.py`
+  `MaxItemsValidator` bounds `DictField`/`ListField`/JSON bodies by item count (a string counts characters). Noteworthy
+  caps: JSON child values 50,000; member-import strings 100,000; editable description 20,000; maintenance summary
+  10,000; `asset_qr_payloads` 2,000; re-auth passwords 4,096; the recovery `acknowledgement` 1,000 (the required text
+  is 224 characters; a cap of 200 made quarantine impossible to acknowledge). A new serializer field without a bound
+  fails the schema census; raise a bound rather than remove it.
+- **Concurrency (698, 699).** The lock certificate requires `select_for_update` and the write in the SAME still-open
+  atomic in the writer's frame. Three real races were fixed: `staff_card_services.record_print`, `trials.remind` (mail
+  via `on_commit`) and `browser_alerts._deliver` (push before the transaction). Never do mail or push I/O inside a
+  locked transaction (613).
+
+
+## Member groupings and grouping-scoped staff (decision 960)
+
+- `apps/groupings` is a CORE app (never tombstoned): a `StaffGroupingScope` row narrows authority, so removing the app would silently widen what a scoped lead sees. It has no module key; `membership.groupings` and `membership.grouping_scoped_staff` switch it.
+- **The seam is `makerspaces/member_unit_scope.py`, not a second filter.** `narrow_by_unit_lookup` ANDs the grouping scope (`groupings/scope.py`) onto the unit scope for every consumer (register, roster, requests, renewals, reports, card scan, collection sheet payers). Values of one dimension are ORed, dimensions ANDed; a tree value covers its subtree; a member with no value in a scoped dimension is hidden. A unit-path lookup the grouping scope cannot translate FAILS CLOSED (empty). Organization grants and superadmin are never narrowed. Never filter by grouping in a view.
+- A scoped actor cannot hand out a value outside their scope, clear a scoped dimension, or change space-wide settings or any staff scope (`grouping_scope_forbids` / `unit_scope_forbids`).
+- Smart groups: `groupings/smart.py` -- `evaluate(group, membership)` and `smart_group_queryset(group, space, actor=, base=)` share the leaf matchers in `smart_facts.py` and must agree; the compiled queryset starts from the viewer-narrowed community members of ONE space. Answer and age facts live in encrypted columns, so they are matched in Python and compiled to `pk__in`; sensitive answers never match. Leaves are NULL-safe so `NOT` of a member with no term/plan is true.
+- The activity feed (`audit/views_activity.py`) reuses the audit reader tenant and area scope and, for a scoped viewer, shows only entries about in-scope members (via `membership_id` meta or the membership target) plus their own actions; anything with no resolvable member subject is hidden (fail closed).
+- Every audit action is a literal string at its call site (no ternary action names: `DYNAMIC_EXACT_ACTIONS` guard).
+- **One rule for every surface that names a PERSON (decision 963).** Any staff endpoint that returns or acts on a member goes through `member_unit_scope`: `narrow_memberships` / `narrow_user_queryset(qs, actor, space_id, user_lookup, action)` for lists and pickers, `require_member_in_scope` / `require_user_in_scope(actor, space_id, user_id, action)` for one person (a 404, identical to not-found: no existence oracle). A person with no membership (guest, account-only borrower) belongs to no scope, so a scoped actor never reaches them. Pass the surface's own concrete action (an organization grant of THAT action lifts the scope). Aggregates take `actor` and compute over the scoped members only, labelled with `meta.scope = in_scope_members` (`operations/report_member_scope.py`; the runner passes the actor for `SCOPED_MEMBER_REPORT_KEYS` and `COMPLETENESS_ACTOR_REPORT_KEYS`). Area workflow lists (loans, bookings, shop orders, repairs, incidents) stay area-scoped by their area role: the member scope applies to the member register, person pickers, person-naming exports, aggregates and acts on a member. Adding a new member-returning staff route means calling this rule; a route that skips it leaks a scoped lead's out-of-scope members.
+
+## Who can use (eligibility policy, decision 977)
+
+- `apps/groupings/eligibility.py` is the ONE place audience is decided: `evaluate / check / require`. Rule rows live in
+  `groupings.EligibilityPolicy` (area + `item_key`; "" = the space default, "room:12" an item override); rule shape and
+  validation in `eligibility_schema.py`. Audiences: public, signed_in, members, plans, units, smart_group, organisation,
+  certified_for, staff, invite; modifiers: min_age, guardian_consent, good_standing, member_priority_days.
+- **No row means the area's built-in behaviour.** An upgrade never opens or closes anything; hooks are no-ops until a
+  Space Manager saves a rule. A hook ADDS a refusal on top of the existing gate, it never replaces one.
+- Refusal is 403 `eligibility_refused` with a `code`/`reason_code` (e.g. `members_only`, `plan_required`); a deleted or
+  archived smart group fails closed (`group_required`). Staff acting for a member bypass the hook.
+- Hooked entry points: booking create, event registration, public loan request, machine session start, shop checkout,
+  guest-pass issue (sponsor), public inventory list/detail. Settings: `GET/PUT admin/makerspaces/<id>/eligibility[/<area>]`
+  (manage_makerspace), audited as `eligibility.policy_updated`. It has no module key: it is core, like groupings.
+
+
+## Account profile photo and member card photo review (JOIN-D, decisions 11-13)
+
+- **The profile photo is account-level and private.** `accounts.AccountProfilePhoto` (one row per person) holds a face in the
+  private bucket under `account/<user_id>/profile/<uuid>` -- the account namespace the storage reservations exempt from every
+  tenant budget. It is NOT the public avatar (`makerspaces.AccountProfile.avatar_key`). Upload is a staging-only presign and ONE
+  server finalize (`accounts/profile_photo_storage.py`): consent required, EXIF/GPS stripped by the re-encode, long edge
+  capped, stored type is what the server wrote. The crop box is four 0..1 fractions kept for re-editing; the server never cuts
+  by it. It is omitted from every tenant export and dump, travels with the account (`UNIQUE_RESOLVE` merge row, purge via
+  `account_purge`, subject export section `account_profile/profile_photo.json` with no key), and the object is
+  coordination-only in the backup ownership registry.
+- **A card holds its OWN copy.** "Use my profile photo for my card" (`cards.profile_photo`, default on, route
+  `member/makerspaces/<id>/member-card/photo/from-profile`) stages the bytes under the card's own `member-cards/<space>/` key and
+  promotes them through `member_card_storage.finalize_photo`, stamping THIS space's consent. Cards stay immutable in shape:
+  removing or replacing the profile photo never touches a card, and revoking a card never touches the profile photo.
+- **Approval is opt-in per space** (`cards.photo_approval`, default OFF). With it on, a photo the HOLDER supplies (their upload,
+  a profile copy, the join form's photo -- `actor` is the holder or None) is `pending`: `member_card_storage.photo_bytes` returns
+  None, so it is in no print, preview or eraser job. Staff-supplied photos are never pending. Withholding follows the ROW's state,
+  not the switch: turning the switch off never prints an unreviewed photo. Reject deletes the bytes and keeps the staff note
+  (scoped PII, never audit meta). Decision route `admin/member-cards/<pk>/photo-review` needs MANAGE_MEMBER_CARDS and the actor's
+  member-unit scope; the Requests-hub `card_photo` source (`operations/requests_hub/sources_card_photo.py`) lists pending rows.
+- **A photo change flags `photo_reprint_needed`; the QR is never rotated.** Set when a card that was printed (or already had a
+  photo) changes photo; cleared by `record_print` unless the photo is still withheld. The background-eraser staleness behaviour
+  (`_purge_stale_cutout` on commit) is unchanged because every path still goes through `finalize_photo`/`replace_photo_bytes`.
+- A join photo that arrives after the card exists is applied by `card_designs/join_photo.py`, subscribed to the join contract
+  (`on_form_completed`, `on_membership_activated`); it never copies the profile photo behind the applicant's back.
+
+## Durable member answers and "complete your details" (join package, decisions 7 and 10)
+
+- `apps/member_answers` is a CORE app (never tombstoned): it holds encrypted personal data that must stay readable, exportable and erasable. It has no module key; `membership.member_answers` and `membership.details_gate_access` (default off, needs the first) switch it, and everything is inert while they are off (nobody is incomplete, nothing is asked, no reminder is sent, stored answers are kept).
+- `MemberAnswer` is one row per (membership, question key); `value` is scoped-PII text (registry `encryption/registry_member_answers.py`). The per-request snapshot (`MembershipRequest.application_answers`) stays the audit record and version; a form change never rewrites or deletes a stored answer.
+- **Completeness is a comparison, never a flag.** `member_answers/completeness.py` compares the stored answers (durable rows, with the admitting application's snapshot filling any question that has no durable row yet) with the required, currently visible, member-typeable questions of the form the member's plan uses (`requirements.py`: the space form, or the plan's own). Adding a required question makes members incomplete; relaxing or removing one clears them. Files and derived ages are never required of a member.
+- **Every write goes through `store.record_answers`** (row read FOR UPDATE, one transaction) and writes `membership.answers_changed` with the changed question KEYS only (`membership_answer_audit.record_keys`) -- never a value. The member's own path is `services.save_details` (`PUT /member/makerspaces/<id>/details`, own membership only, validated by the join form's own validator); the join flow feeds it through the `join_contract` hooks (`on_form_completed`, `on_membership_activated`) and the renewal re-ask (`confirm_renewal`). The copy is best effort: a failure is logged and never undoes an activation or renewal.
+- Staff surfaces never loosen scope: the register `details=incomplete|complete` filter (`member_register_filters._apply_details`) and the smart-group condition `{"field": "details", "op": "incomplete"|"complete"}` (registered into `groupings/smart_extra.py`) only shrink an already viewer-narrowed set, decrypt at most `completeness.MAX_CANDIDATES` members, and the evaluator and compiler share `completeness`.
+- A held renewal: `membership_renewal_conditions.hold_reason` returns `details` while the member is incomplete (the renewal opens on the next sweep once they complete). Current access is never blocked unless the space turns on `membership.details_gate_access`, which only makes the details endpoint report `blocking: true` and the member area open the task at once.
+- Reminders: `reminders.send_details_reminders` (rides the hourly membership sweep, one tenant at a time) sends the catalogue event `("members", "details_needed")` at most `MAX_ROUNDS` times a week apart; the envelope is re-checked at delivery and a member who completes has the bookkeeping cleared.
+- Erasure: the per-space erasure (`membership_erasure.anonymise`) and the account-deletion scrub (`account_purge_scrub.scrub_tenant`) call `purge.erase_for_membership`; the capability purge plan for `membership.member_answers` deletes both tables for the space. Tenant dumps carry the rows with the membership; a stub-linked person's answers never travel.
+
+## Membership pause, space notice board and lost and found (COMP-4, decisions 976-980)
+
+- **Pause (`membership.freeze`, `membership.freeze_self_service`)** is a `MembershipFreeze` row per pause (one ACTIVE per membership, DB-enforced). While it is active and the switch is on (`membership_freeze.is_frozen`, inert with the module or switch off): `raise_renewal`, `raise_term_start` and `create_for_active_membership` raise nothing, `membership_renewals._process` skips the membership (the term neither expires nor renews), `create_term` refuses, `request_access.require_current_term` refuses borrowing whatever `lapsed_members_cannot_borrow` says, and `membership_plan_payment_mode.rail_blocked` refuses an online rail for its renewal. A new charge seam on a membership term MUST ask `is_frozen` first.
+- **Resume** (`membership_freeze_services.end_freeze`, by staff, the member, or the hourly sweep `membership_freeze_sweeps.run_freeze_resumes` piggybacking `run_membership_renewals_task`) moves the paused term's `ends_at` (and `grace_until`/`renewal_retry_at`) and every LATER active term's start and end by the span actually paused, and writes a `TermStanding.EXTENDED` history row. A pause is never deleted. Pause and resume notices on the member dashboard are derived from the member's own freeze rows (`membership_freeze.freeze_notices`), so the "member notices come only from the member's own rows" rule holds. No outbound mail is sent at pause or resume.
+- **Notice board (`notifications.notice_board`)**: `notifications.SpaceNotice` / `SpaceNoticeDismissal`. It is the SPACE speaking, served by its own member endpoint labelled `space_notice`; it is never merged into the dashboard's derived notices feed. A notice is never deleted (remove stamps `removed_at`/`removed_by`); every post, edit, remove, dismissal and announcement is audited with ids and flags only, never text. Audience `members` is read by active members only; `public` is also served by `GET /api/v1/public/<slug>/notices/` (live ones, no author or audit fields). A newly pinned, already-live notice is announced ONCE (`announced_at`) through the existing member-broadcast envelope, in its own savepoint, only while `membership.broadcasts` is on; a notification failure never undoes the post.
+- **Lost and found (`membership.lost_found`)**: `makerspaces.LostFoundItem`, status `found` then `claimed` (handed over) or `disposed`, forward only (also a check constraint). A member's "this is mine" is a claim request that changes no status; one open request per item. Items are never deleted.
+
+## Tests / quizzes on the form engine (`apps/forms_quiz`, decisions 975 and 978)
+
+- A test is a v2 form validated with `context="quiz"`; only that context may carry the answer key. Members only ever receive `strip_for_member(schema)` (points and `manual` survive; `correct` and feedback never do) and, per `show_results`, `member_view` of their own attempt.
+- Every save that changes the schema writes one immutable `FormVersion`; an attempt is graded and reviewed against the revision the member received, never the live schema.
+- `submit_attempt` locks the membership row, so the attempts limit cannot be beaten by two simultaneous submits. `QuizAttempt.answers` is scoped-PII encrypted text; the verdict in `result` carries no answers.
+- Staff routes need `manage_members` + `membership.quizzes` (404 when off or across spaces, 403 without the action) and narrow people by the member-unit scope (`allowed_member_ids`). A pass grants nothing (decision 978: no certification or induction link).
+
+## Member skills and projects (decisions 978-982)
+
+- **Skills are self-declared, projects are open.** The data is the member's own `AccountProfile.skills` (level 1 learning, 2
+  proficient, 3 can teach) and `AccountProject` rows; there is no taxonomy, certification link, verified badge or
+  endorsement, and no per-project audience. `AccountProject.public_visible` means *published* (false = draft: only the owner and
+  teammates see it).
+- **One visibility rule** lives in `makerspaces/showcase_projects.py` (`visible_projects`, `project_payload`): a project lists on its
+  owner's profile and on every teammate's, on the public `/@handle` card and in the space gallery. Whether a person's projects show
+  at all is still their profile's `show_projects` switch; skills still obey `is_visible` and `show_skills`.
+- **Teammates are auto-accepted** (no confirm step) and may edit the project, but only the owner deletes it or manages the team;
+  anyone may remove themselves. A teammate must share an active space with the owner and be a listable, visible account; every
+  refusal is one 400. Minors are never shown on someone else's project to non-editors; the open web shows only teammates with a
+  public handle (decision 549).
+- **Staff hide is per space.** `ShowcaseHide` (the only tenant-scoped model) hides one member's skill or one project from THIS space's
+  directory and gallery. It never edits the account row, and a scoped actor (`member_unit_scope`) can only hide members in scope.
+  Both staff and member routes need the default-on capability `membership.showcase` (404 when off, hides kept).
+- **Images use the existing member public-image pipeline** (presign, finalize, content sniff, key-collision refusal, storage charge
+  to the space whose namespace minted the key). The banner is `AccountProject.image_key`; gallery images are `ProjectImage` rows
+  (max 12) and count as holders in `public_image_key_in_use`, the ownership registry, `recompute_storage` and the account purge.
+- `ProjectImage` and `ProjectTeammate` are account-level (omitted from tenant exports and dumps like the rest of the profile);
+  `project_id` on `ShowcaseHide` is a bare integer and is not remapped by a tenant dump.
+
+
+### Project teammate safeguards (decision 987, SECFIX-JOIN F-4, TEAMMATE-UI)
+
+Owner decision 981 keeps teammates **auto-added** (no confirm step for an adult), so the safeguards sit around it:
+
+- **Notice.** `ProjectTeammate.seen_at` is null until the person sees the add. `GET member/project-notices` returns `invites`,
+  `added` (unseen only) and `blocks`, each with the other person's **display name only** (never handle or contact detail);
+  `POST` marks them seen. The member Projects tab ("Project notices", `features/showcase/ProjectNotices.tsx`) renders it, and
+  renders nothing when all three lists are empty.
+- **Leave = block.** A teammate who removes themselves, or a person who declines an invitation, writes a `TeammateBlock`
+  (per owner and person, across all of that owner's projects). The owner cannot re-add them and gets the same generic 400
+  ("That person cannot be added.") as for "no such person" or "not in your spaces", so a block is never an oracle. Only the
+  person lifts it (`DELETE member/project-notices/blocks/<owner_id>`, "Unblock"). The leave dialog says this before it acts.
+- **Rate limit.** An owner adds (teammates plus invitations) at most 20 people an hour; the 21st is a 429.
+- **Minors are invited, never added.** An account a space recorded as under 18 becomes a `ProjectInvite`. Accepting needs
+  the minors rules' guardian consent (400 `guardian_consent_required` otherwise); declining writes the block. A pending
+  invite is not a teammate, so no profile, `/@handle` or gallery read lists the project for them. The add response is the
+  project without the new person, which is how the owner UI knows to say "Invitation sent".
+- **Frontend.** All routes are member-only (`memberRequest`); query keys carry the account id
+  (`["member","project-notices",selfId]`); every notice write also invalidates `["member","projects"]`.
+
+### Member page and staff 360 stay one set (decision 977, INTERCONNECT-FINAL)
+
+- The staff member 360 (`admin_api/member_activity.py`) has a `membership` area (`member_activity_membership.py`) that mirrors what
+  the member sees under "You in this space": plan, live pause, live card, groupings, certifications, tests passed, pending
+  lost-and-found claims and published projects. Each fact is read only while its capability is on (an off feature adds no key, never
+  a zero); counts go to every staff viewer the 360 admits, linked rows (a pause, a claim, a test awaiting grading) only to
+  `manage_members`; the unit/grouping narrowing is the view's `require_user_in_scope`. A new member-page section must add its fact
+  here in the same change.
+- Unseen project notices (invitations plus "you were added") badge the member nav's Account tab (`useProjectNoticeCount`); blocks do not count.
+- `GET member/makerspaces/<id>/machine-access` also returns `tagged_out_machines` (empty while `safety.tagout` is off) so the locked-out
+  notice shows under the machine a member holds access to.
+- Requests hub sources `lost_found_claim` and `quiz_grading` (people area, `manage_members`, unit-narrowed) open their desks; staff search
+  entities `lost_found` and `quizzes` follow the same gates.

@@ -59,7 +59,7 @@
   produced, including recorded costs for those consumption sources. Consumable pools and
   independent manual pool usage/costs stay — they belong to `machines`.
 
-### printing (retired in 0.12.0)
+### printing (retired in 1.0.0)
 
 `printing` is no longer a module (decision 340b). It was the 3D print queue on top of
 `machine_service`, which already takes service requests for every machine type, so it is part of
@@ -200,7 +200,7 @@ Required by the members-only events path. Bookings can run without this module.
   private object stored only with the member's recorded consent, and revoking a card deletes the photo
   and blanks the name immediately while the redacted row, the revoked QR, the scans and the audit entries
   stay; a fresh card can then be issued. Revoking the membership revokes its card too. Cards print as one CR80 card or an A4/Letter sheet; nothing rendered is stored.
-- **Lifecycle (since 0.12.0), 14 switches, all off by default.** Plan types — rolling, financial
+- **Lifecycle (since 1.0.0), 14 switches, all off by default.** Plan types — rolling, financial
   year (ends at the space's financial year end; April by default, set by the Space Manager as a finance
   setting), fixed end date and lifetime — with separate new and renewal prices and per-plan overrides of
   the joining fee, rejoin rule (never / once / each join / after a lapse of N days), payment timing, join

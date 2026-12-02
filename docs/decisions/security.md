@@ -27,7 +27,7 @@ Part of the [decisions index](../decisions.md). Newest first. Each entry keeps i
 ### D-338 — GitHub profile badge rule
 - **Area:** security
 - **Date:** 11 November
-- **Decision:** A profile shows the GitHub contribution calendar and badge only when the owner has a linked GitHub sign-in matching the username; otherwise the username is a plain unverified link. New 0.12.0 reports honour Machine Manager scope.
+- **Decision:** A profile shows the GitHub contribution calendar and badge only when the owner has a linked GitHub sign-in matching the username; otherwise the username is a plain unverified link. New 1.0.0 reports honour Machine Manager scope.
 - **Why:** Prevent claiming someone else's GitHub identity.
 - **Status:** current
 

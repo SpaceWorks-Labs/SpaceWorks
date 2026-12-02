@@ -36,7 +36,7 @@ Authority comes from **actions**, never from role names. Each space has ten fixe
 
 A membership has a primary role and optional extra roles. Space Manager and Member must stand alone; the other eight combine freely, for example Event Manager plus Booking Manager. Guest Admin and Print Manager are retired.
 
-**Area managers** are the roles that run one area. Each sees only what it manages: lists, details, reports, searches and feeds narrow to the actor's area on the server, not just in the console. The Space Manager sees all areas, grouped by area. Machine Manager and Technician scope is per person, by machine type and/or individual machine (new in 0.12.0): nothing selected means no machines, and a selected type includes machines added to it later.
+**Area managers** are the roles that run one area. Each sees only what it manages: lists, details, reports, searches and feeds narrow to the actor's area on the server, not just in the console. The Space Manager sees all areas, grouped by area. Machine Manager and Technician scope is per person, by machine type and/or individual machine (new in 1.0.0): nothing selected means no machines, and a selected type includes machines added to it later.
 
 **Staff on one account.** There is one account per person. A staff role is added to a person's own account, either by picking an active member or by an emailed invitation the person accepts. Only the superadmin grants or changes the Space Manager role. Nobody changes their own roles, and the last active Space Manager cannot be removed. Every staff role requires two-step sign-in (authenticator or passkey) with a single 3-day grace for someone who has just gained a role.
 

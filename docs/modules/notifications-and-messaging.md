@@ -37,7 +37,7 @@ Extra features: `notifications.inbox_snooze`, `notifications.web_push`, `notific
 
 ## Platform credentials and usage limits
 
-New in 0.12.0. A space with no credentials of its own for a channel can fall back to the platform's shared ones. The Space Manager chooses which channels the space uses, whether the platform credentials may be used, and can save the space's own credentials (these are never counted against any limit). The superadmin can set a monthly limit per space on the shared path only; by default there is none. When a limit is reached, new sends on the shared path are refused or skipped and staff are told once per month. Details and the list of limits: [Platform and superadmin](platform.md#usage-limits-on-platform-credentials).
+New in 1.0.0. A space with no credentials of its own for a channel can fall back to the platform's shared ones. The Space Manager chooses which channels the space uses, whether the platform credentials may be used, and can save the space's own credentials (these are never counted against any limit). The superadmin can set a monthly limit per space on the shared path only; by default there is none. When a limit is reached, new sends on the shared path are refused or skipped and staff are told once per month. Details and the list of limits: [Platform and superadmin](platform.md#usage-limits-on-platform-credentials).
 
 ## Switching it on and off
 
@@ -77,7 +77,7 @@ None. SMS and WhatsApp use provider billing, and platform metering counts messag
 
 All of them: loans, requests, machine queue and repairs, bookings, events and hackathons, membership and renewals, payments and refunds, shop orders, donations, backups and security. Details by area are on each area's page.
 
-Added in 0.12.0:
+Added in 1.0.0:
 
 - **Monthly allowance reached.** When a monthly quota the platform operator set for your space (events, bookings, payments) stops something new from starting, the Space Managers and the operator get one notice in their inbox for that month. Anything already started can still be paid, settled and refunded.
 - **Hours bank running low.** When an organization's included hours at your space fall to a fifth, and again when they run out, the Space Managers and Booking Managers are told once for that period. Bookings over the limit are charged for the remainder.

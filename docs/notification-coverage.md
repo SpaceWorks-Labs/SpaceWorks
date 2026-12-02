@@ -194,7 +194,7 @@ request still be the accepted head of its bucket/queue at delivery and is never 
 Imported tenants never replay them: markers travel as data and rows imported as accepted carry
 `imported_head_notified`. See `docs/notification-contract.md` ("Owner self-notices").
 
-## Release 0.12.0 coverage by module (decision 221(f))
+## Release 1.0.0 coverage by module (decision 221(f))
 
 Every notice below goes through the one pipeline: an envelope with the member's preferences,
 quiet hours and digest behaviour, gated by its source module or capability

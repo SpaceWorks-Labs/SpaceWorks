@@ -49,7 +49,7 @@ export const CURATED_DOCS: Curated[] = [
   ]),
   ...group("Hosting", [
     "install-and-update.md", "self-hosting.md", "README-HOSTING.md", "deploy-production.md", "own-domain-and-frontend.md",
-    "single-tenant-frontend.md", "backup-and-restore.md", "update-recovery.md", "upgrade-to-0.12.0.md",
+    "single-tenant-frontend.md", "backup-and-restore.md", "update-recovery.md", "upgrade-to-1.0.0.md",
     "account-portability.md", "scoped-pii-encryption.md", "helm.md", "supabase-deployment.md",
     "monitoring-and-analytics.md", "grafana-setup.md", "metabase-setup.md", "analytics-views.md", "platform-monitoring.md",
     "web-telemetry-providers.md", "events/operations.md", "events/reimbursement-operations.md",
@@ -74,7 +74,7 @@ export const CURATED_DOCS: Curated[] = [
     "privacy-sheet-import.md",
   ]),
   ...group("Project", ["future-work.md", "security-summary-0.12.0.md"]),
-  ...group("Changelog", ["release-0.12.0.md", "release-0.11.0.md", "upgrade-to-0.11.0.md", "security-summary-0.11.0.md"]),
+  ...group("Changelog", ["release-1.0.0.md", "release-0.11.0.md", "upgrade-to-0.11.0.md", "security-summary-0.11.0.md"]),
 ];
 
 /** `README-HOSTING.md` opens with a banner, not a `# Title`. */

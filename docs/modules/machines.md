@@ -19,7 +19,7 @@ Machines covers everything that is operated rather than borrowed: 3D printers, l
 | Instructor | Opens a supervised session for guests or members who have no machine access yet. |
 | Space Manager | Everything, and the rate card. |
 
-Modules: `machines` (registry, operators, usage, documents) and `machine_service` (job requests and consoles for every machine type: 3D printers, lasers, CNC, cutters). The 3D print queue is one machine type inside Machine service; the separate `printing` module was retired in 0.12.0 and a space that had it keeps Machine service on.
+Modules: `machines` (registry, operators, usage, documents) and `machine_service` (job requests and consoles for every machine type: 3D printers, lasers, CNC, cutters). The 3D print queue is one machine type inside Machine service; the separate `printing` module was retired in 1.0.0 and a space that had it keeps Machine service on.
 
 ## Switching it on and off
 
@@ -117,9 +117,9 @@ Machine rows host warranty, consumables and service history, so they are not pur
 
 - **One uniform job flow for every machine type.** The 3D-printer form moved onto it and its old links still work.
 - **A visible lifecycle for every job**, including needs-changes, rejected, failed and cancelled states, with every step audited.
-- **Machine scope is per person** for Machine Manager and Technician, by machine type and/or individual machine (new in 0.12.0).
+- **Machine scope is per person** for Machine Manager and Technician, by machine type and/or individual machine (new in 1.0.0).
 - **Metered sessions are optional** and bill only when machine charging is on; prepaid credits and a wallet were considered and declined.
-- **Device adapters (new in 0.12.0).** Switch on `machines.integrations` (off by default) to connect printers, power relays, door controllers, shelf pointers and scanners through a vendor-neutral adapter API; vendor adapters live outside this repository. Child switches `.access`, `.usage_billing` and `.video` turn on card, NFC or PIN access decisions, usage records and a short audited camera watch. The adapter never decides on its own: sessions, machine access, bookings and charges follow the normal rules, and an adapter is never a user. The same API carries job dispatch, kiosk checkout, camera watch with optional audio, timelapses, detections, telemetry history, an offline access list for doors and remote configuration. SpaceWorks never automates on its own: rules live in the adapter. See [Manage device adapters](../how-to/adapter-console.md).
+- **Device adapters (new in 1.0.0).** Switch on `machines.integrations` (off by default) to connect printers, power relays, door controllers, shelf pointers and scanners through a vendor-neutral adapter API; vendor adapters live outside this repository. Child switches `.access`, `.usage_billing` and `.video` turn on card, NFC or PIN access decisions, usage records and a short audited camera watch. The adapter never decides on its own: sessions, machine access, bookings and charges follow the normal rules, and an adapter is never a user. The same API carries job dispatch, kiosk checkout, camera watch with optional audio, timelapses, detections, telemetry history, an offline access list for doors and remote configuration. SpaceWorks never automates on its own: rules live in the adapter. See [Manage device adapters](../how-to/adapter-console.md).
 - **What printing ships now.** The foundation only: print requests through the job workflow, label printers, and enrolled printers that pull jobs and report back. Vendor adapters are built separately; see [Machine printing and connecting machines](../how-to/machine-printing.md).
 - **Technician requests are notify-only.** Money is never sent automatically; payouts are recorded as repair expenses once approved.
 

@@ -42,7 +42,7 @@ def test_unset_secret_404_before_database(endpoint, settings):
 def test_bad_secret_is_generic_403_and_never_runs(endpoint, secret):
     response = request(endpoint, HTTP_X_CRON_SECRET=secret)
     assert response.status_code == 403
-    assert response.data == {"code": "forbidden"}
+    assert response.data == {"code": "forbidden", "detail": "You do not have permission to do this."}
     endpoint[2].assert_not_called()
 
 
@@ -122,7 +122,7 @@ def test_nonempty_invalid_or_browser_json_remains_forbidden(endpoint, body, cont
         secure=True, HTTP_X_CRON_SECRET="correct-secret", **extra,
     ))
     assert response.status_code == 403
-    assert response.data == {"code": "forbidden"}
+    assert response.data == {"code": "forbidden", "detail": "You do not have permission to do this."}
     endpoint[2].assert_not_called()
 
 

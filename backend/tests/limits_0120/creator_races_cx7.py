@@ -1,5 +1,5 @@
 """Race real creator services on independent database connections."""
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Barrier
 
 from django.db import close_old_connections, connection, connections

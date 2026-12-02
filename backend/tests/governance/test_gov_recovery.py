@@ -227,7 +227,7 @@ def test_reset_preserves_enrolment_and_invalidates_pre_reset_mfa(settings):
     assert result.status_code == 200 and result.data["mfa_required"]
 
 
-@pytest.mark.skip(reason="Feature not in release 0.12.0: apps.makerspaces.staff_retirement.retire_staff_accounts (separate staff accounts retired by #63/#66)")
+@pytest.mark.skip(reason="Feature not in release 1.0.0: apps.makerspaces.staff_retirement.retire_staff_accounts (separate staff accounts retired by #63/#66)")
 def test_retired_staff_cannot_request_recovery():
     from django.db import transaction
     from apps.makerspaces.staff_retirement import retire_staff_accounts

@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 from apps.makerspaces.module_registry import MODULE_KEYS, core_module_keys
 from apps.makerspaces.capability_definitions import FEATURES, RETIRED_FEATURES
+from tests.modules.switch_matrix_not_found_gates import NOT_FOUND_GATED
+from tests.modules.switch_matrix_owner_first import OWNER_FIRST, OWNER_FIRST_COUNT
 from tests.modules.test_switch_matrix_on_responses import REVIEWED_ON
 
 SNAPSHOT_PATH = Path(__file__).with_name("switch_matrix_snapshot.json")
@@ -52,7 +54,15 @@ def validate_snapshot(candidate, expected=None):
             problems.append((route, "missing route observation"))
             continue
         status, code, _ = candidate["cold"][route]
-        if status != 404 or code not in OFF_CODES:
+        if route in OWNER_FIRST:
+            # Owner decision 677: a non-owner gets the reviewed concealed answer in every state (520/525/534).
+            module, concealed, _decision = OWNER_FIRST[route]
+            for state in ("base", "cold"):
+                if tuple(candidate[state][route]) != concealed:
+                    problems.append((route, "owner-first route must conceal", state, candidate[state][route]))
+            if module not in candidate["gates"].get(route, ()) or route in candidate["typed"]:
+                problems.append((route, "owner-first route must keep its untyped module gate", module))
+        elif status != 404 or (code not in OFF_CODES and not (code == "not_found" and route in NOT_FOUND_GATED)):
             problems.append((route, "off must refuse", candidate["cold"][route]))
         if candidate["base"][route][1] in SWITCH_CODES:
             problems.append((route, "on still refuses", candidate["base"][route]))
@@ -177,3 +187,36 @@ def test_regeneration_rejects_a_new_gate_without_an_independent_reviewed_on_reco
     with pytest.raises(ValueError, match="reviewed on response changed or unreviewed"):
         validate_snapshot(candidate, expected)
     assert route not in REVIEWED_ON
+
+
+def test_owner_first_registry_is_closed_and_real():
+    """Owner decision 677: the owner-first exemption is a fixed, reviewed list of existing gated routes."""
+    snapshot = json.loads(SNAPSHOT_PATH.read_text(encoding="utf-8"))
+    optional = set(MODULE_KEYS) - set(core_module_keys())
+    assert len(OWNER_FIRST) == OWNER_FIRST_COUNT == 19
+    for route, (module, concealed, decision) in OWNER_FIRST.items():
+        assert route in snapshot["base"], route
+        assert module in optional and module in snapshot["gates"][route], route
+        assert concealed[0] in (403, 404) and concealed[1] not in SWITCH_CODES, route
+        assert decision in (520, 525, 534), route
+
+
+def test_owner_first_exemption_cannot_cover_an_unlisted_route():
+    """A gated route outside the registry whose off answer is concealment is still refused."""
+    candidate = json.loads(SNAPSHOT_PATH.read_text(encoding="utf-8"))
+    route = next(r for r in sorted(candidate["typed"]) if r not in OWNER_FIRST and r in candidate["gates"])
+    candidate["cold"][route] = [404, "not_found", None]
+    candidate["typed"] = [r for r in candidate["typed"] if r != route]
+    with pytest.raises(ValueError, match="off must refuse"):
+        validate_snapshot(candidate)
+
+
+def test_owner_first_route_must_keep_concealing():
+    """A listed route that starts leaking a switch code (or success) to a non-owner is refused."""
+    candidate = json.loads(SNAPSHOT_PATH.read_text(encoding="utf-8"))
+    route = sorted(OWNER_FIRST)[0]
+    for leaked in ([404, "module_disabled", OWNER_FIRST[route][0]], [200, None, None]):
+        bad = copy.deepcopy(candidate)
+        bad["cold"][route] = leaked
+        with pytest.raises(ValueError, match="Snapshot contradicts switch contracts"):
+            validate_snapshot(bad)

@@ -22,7 +22,7 @@ def mail():
 def test_full_delivery_ignores_all_free_caps_and_deadlines(settings, profile):
     settings.SPACEWORKS_DEPLOYMENT_PROFILE = profile
     settings.FREE_EMAIL_DAILY_CAP = 0
-    log = SimpleNamespace(pk=1, attempts=0, retry_generation=0)
+    log = SimpleNamespace(pk=1, attempts=0, retry_generation=0, source_kind="")
     with patch("apps.integrations.mail_providers.delivery.reserve") as reserve:
         with delivery_deadline(time.monotonic() - 100):
             msg = mail()
@@ -34,7 +34,7 @@ def test_full_delivery_ignores_all_free_caps_and_deadlines(settings, profile):
 
 def test_content_idempotency_survives_attempt_count_and_mime_boundary_changes(settings):
     settings.SPACEWORKS_DEPLOYMENT_PROFILE = "full"
-    log = SimpleNamespace(pk=1, attempts=0, retry_generation=0)
+    log = SimpleNamespace(pk=1, attempts=0, retry_generation=0, source_kind="")
     keys = []
     for attempt in range(2):
         log.attempts = attempt
@@ -90,7 +90,7 @@ def test_free_send_never_holds_an_outer_row_transaction_during_provider_io(setti
     msg = mail()
     with patch.object(msg, "send") as provider:
         with pytest.raises(ImproperlyConfigured, match="after transaction commit"):
-            send(SimpleNamespace(pk=1, attempts=0, retry_generation=0), msg)
+            send(SimpleNamespace(pk=1, attempts=0, retry_generation=0, source_kind=""), msg)
     provider.assert_not_called()
 
 
@@ -102,7 +102,7 @@ def test_provider_outcome_updates_reservation_conservatively(settings, outcome):
     msg = mail()
     msg.connection = SimpleNamespace(spaceworks_mail_config=validate_config(
         "resend", {"api_key": "secret"}, "mail@example.org"))
-    log = SimpleNamespace(pk=1, attempts=0, retry_generation=0)
+    log = SimpleNamespace(pk=1, attempts=0, retry_generation=0, source_kind="")
     receipt = SimpleNamespace(state="reserved")
     error = requests.Timeout() if outcome == "uncertain" else ProviderRejected(401)
     with patch("apps.integrations.mail_providers.delivery.account_budget"), \
@@ -127,7 +127,7 @@ def test_accepted_receipt_recovers_provider_id_without_a_second_send(settings):
     with patch("apps.integrations.mail_providers.delivery.account_budget"), \
          patch("apps.integrations.mail_providers.delivery.reserve", return_value=receipt), \
          patch.object(msg, "send") as provider:
-        assert send(SimpleNamespace(pk=1, attempts=0, retry_generation=0), msg) == 1
+        assert send(SimpleNamespace(pk=1, attempts=0, retry_generation=0, source_kind=""), msg) == 1
     provider.assert_not_called()
     assert msg.spaceworks_provider_message_id == "accepted-provider-id"
 

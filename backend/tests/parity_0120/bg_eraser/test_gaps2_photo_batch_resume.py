@@ -23,9 +23,10 @@ def _stalled_batch(slug):
     return batch_id, cards
 
 
-def test_a_stalled_batch_is_resumed_and_finished_not_closed_as_expired(store, applied):
+def test_a_stalled_batch_is_resumed_and_finished_not_closed_as_expired(store, applied, django_capture_on_commit_callbacks):
     batch_id, cards = _stalled_batch("pb-resume")
-    assert photo_batch_apply.expire_stalled() == 0  # nothing had to be closed
+    with django_capture_on_commit_callbacks(execute=True):  # staged files are deleted once the chunk commits
+        assert photo_batch_apply.expire_stalled() == 0  # nothing had to be closed
     batch = CardPhotoBatch.objects.get(pk=batch_id)
     assert (batch.state, batch.applied_count, batch.skipped_count) == ("done", 2, 0)
     assert sorted(pk for _actor, pk, _size in applied) == sorted([cards["a"].pk, cards["b"].pk])
@@ -33,14 +34,16 @@ def test_a_stalled_batch_is_resumed_and_finished_not_closed_as_expired(store, ap
     assert not CardPhotoBatchItem.objects.exclude(file_key="").exists()
 
 
-def test_a_batch_whose_resume_fails_is_closed_and_its_photos_are_deleted(store, applied, monkeypatch):
+def test_a_batch_whose_resume_fails_is_closed_and_its_photos_are_deleted(store, applied, monkeypatch,
+                                                                          django_capture_on_commit_callbacks):
     batch_id, _cards = _stalled_batch("pb-resume-fails")
 
     def broken(_batch_id):
         raise RuntimeError("storage down")
 
     monkeypatch.setattr(photo_batch_apply, "apply_chunk", broken)
-    assert photo_batch_apply.expire_stalled() == 1
+    with django_capture_on_commit_callbacks(execute=True):
+        assert photo_batch_apply.expire_stalled() == 1
     batch = CardPhotoBatch.objects.get(pk=batch_id)
     assert batch.state == "done" and batch.applied_count == 0 and batch.skipped_count == 2
     assert set(CardPhotoBatchItem.objects.values_list("error_code", flat=True)) == {"expired"}

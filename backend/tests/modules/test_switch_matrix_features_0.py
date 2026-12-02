@@ -38,4 +38,4 @@ def test_capability_off_refuses_the_route_and_on_restores_it(case):
     space.enabled_features = sorted(set(space.enabled_features) | off_set)
     space.save(update_fields=["enabled_features"])
     status, code, _named = probe(client, route[0], url)
-    assert code != "feature_disabled" and status == route_map()["base"][route][0], (route, status, code)
+    assert (status, code) == tuple(route_map()["base"][route][:2]), (route, status, code)

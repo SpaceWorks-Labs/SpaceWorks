@@ -1,6 +1,6 @@
 """A due-only scheduler claim prevents duplicate runs while work happens outside locks."""
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from datetime import timedelta
 from io import StringIO
 from threading import Event

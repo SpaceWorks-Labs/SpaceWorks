@@ -1,7 +1,7 @@
 """Page upload writers charge class/per-file quotas before publishing private bytes."""
 from types import SimpleNamespace
 from unittest.mock import Mock
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Barrier
 
 import pytest

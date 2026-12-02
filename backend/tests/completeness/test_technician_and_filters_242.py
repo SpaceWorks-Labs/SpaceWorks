@@ -32,7 +32,7 @@ def test_a_technician_sees_the_work_orders_assigned_to_them_and_no_others():
     WorkOrder.objects.create(makerspace=space, subject_type="machine", machine=machine, title="Theirs", assignee=other)
     assert list(visible(tech, space).values_list("pk", flat=True)) == [mine.pk]
     listed = authenticated_client(tech).get(reverse("admin-work-orders", args=[space.pk]))
-    assert listed.status_code == 200 and [row["id"] for row in listed.json()] == [mine.pk]
+    assert listed.status_code == 200 and [row["id"] for row in listed.json()["results"]] == [mine.pk]
 
 
 def test_a_covering_technician_reads_machine_incidents_read_only():

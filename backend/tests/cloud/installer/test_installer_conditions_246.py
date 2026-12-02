@@ -79,12 +79,12 @@ def test_cosign_present_but_signature_files_missing_refuses(host):
 
 
 @pytest.mark.parametrize("installed,allowed", [
-    ("0.12.0-main.7.abcdef012345", True),    # the same release: a re-run, not a downgrade
-    ("0.12.0-main.1.aaaaaaaaaaaa", True),    # an earlier build of the same version
+    ("1.0.0-main.7.abcdef012345", True),    # the same release: a re-run, not a downgrade
+    ("1.0.0-main.1.aaaaaaaaaaaa", True),    # an earlier build of the same version
     ("0.11.0", True),                        # an older version upgrades forward
-    ("0.12.0-main.99.aaaaaaaaaaaa", False),  # a later build of the same version
-    ("0.12.1", False),
-    ("1.0.0", False),
+    ("1.0.0-main.99.aaaaaaaaaaaa", False),  # a later build of the same version
+    ("1.0.1", False),
+    ("2.0.0", False),
 ])
 def test_upgrades_are_forward_only(host, installed, allowed):
     root = host[0] / "installed"

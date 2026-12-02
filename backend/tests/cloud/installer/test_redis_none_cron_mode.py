@@ -98,7 +98,8 @@ def test_redis_answer_numbers_map_to_the_setting_words():
 
 def none_answers(*redis):
     # model, website, HTTPS (own proxy), domain | storage local | gate=yes | database local | Redis | email later
-    return (["", "", "3", "api.example.org", "", "y", "1", *(redis or ("3",)), "1",
+    # | sign-in: SpaceWorks accounts only
+    return (["", "", "3", "api.example.org", "", "y", "1", *(redis or ("3",)), "1", "1",
              "", "Test Organization", "My Lab", "", ""] + question_tail())
 
 

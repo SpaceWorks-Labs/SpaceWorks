@@ -23,6 +23,7 @@ from apps.makerspaces.capabilities import FEATURES
 from apps.makerspaces.capability_definitions import RETIRED_FEATURES
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.module_registry import BY_KEY, MODULE_KEYS, core_module_keys
+from tests.modules.switch_matrix_not_found_gates import NOT_FOUND_GATED
 
 CORE = frozenset(core_module_keys())
 OPTIONAL = tuple(sorted(MODULE_KEYS - CORE))
@@ -132,6 +133,11 @@ def probe(client, method, url, *, body=None):
         if re.search(r"\b(CREATE|ALTER|DROP)\s+ROLE\b|\b(?:ensure_login|drop_login)\s*\(", sql, re.I):
             raise AssertionError("The switch probe must never provision or revoke database roles")
         if re.match(r"\s*(INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE)\b", sql, re.I):
+            # The sampled RLS capability audit (tenant_rls.capabilities.record_use) is a system security signal
+            # written on the first use of a capability per process, not a write by the route under test; the D07,
+            # m1e and backup-246 guards already exclude it (owner approval 2026-11-20). Any other write still counts.
+            if re.match(r'\s*INSERT\s+INTO\s+"audit_auditlog"', sql, re.I) and "rls.capability_used" in repr(params):
+                return execute(sql, params, many, context)
             writes.append(sql.split(None, 1)[0])
         return execute(sql, params, many, context)
 
@@ -247,11 +253,23 @@ MULTI_FEATURE_GATED = {
     (method, "/api/v1/admin/makerspaces/<int:makerspace_id>/wallet-credentials"):
         frozenset({"membership.wallet_passes", "events.wallet_passes"}) for method in ("GET", "PATCH")
 }
+# Deployment-level switch with a DECIDED generic ack: `member_accounts` is read across every live makerspace
+# (`deployment_modules.any_makerspace_enables`), and when it is off `MemberSignUpView` answers the same generic 200 ack
+# as the honeypot BEFORE validating, so an unauthenticated caller learns nothing about how the deployment is configured
+# (view comment, `views_registration.py`). With it on, the crawl's empty probe body is refused 400 by the serializer
+# (the all-on baseline). Route -> (module key, status while that module is off).
+DEPLOYMENT_ACK_GATED = {
+    ("POST", "/api/v1/auth/member-sign-up"): ("member_accounts", 200),
+    # Reviewed (INTEGRATE-2): with the `email` module off the staff delivery test answers a typed 400 validation refusal
+    # ("Email is disabled ...", `email_module_blocks`), not the 404 of a surface the module owns; with it on the probe's
+    # base answer stands. The route is not a module-gated surface, so it must not be sampled as "unrelated".
+    ("POST", "/api/v1/integrations/makerspace/<int:makerspace_id>/delivery-test"): ("email", 400),
+}
 # Not an API surface of a tenant: process health and the recovery probe answer a deliberate typed 503.
 TYPED_503 = {"/api/v1/live/", "/api/v1/health/readiness/", "/api/v1/auth/forgot-password"}
 
 
-def compute_route_map():
+def compute_route_map(discover_not_found=False):
     """(SLOW, ~10 min: only `regen_switch_matrix.py` calls it) The route -> switch map from crawls of the live URL conf.
 
     `gates`: {route: frozenset(modules)}. A module is in a route's gate set when turning ONLY that module (and what
@@ -271,7 +289,8 @@ def compute_route_map():
     # crawl count, so a 404 for a missing object is never mistaken for a gate.
     candidates = typed | {
         r for r, v in cold.items()
-        if v[0] == 404 and v[1] in (None, "shop_closed", "capability_disabled") and r in base
+        if v[0] == 404 and (v[1] in (None, "shop_closed", "capability_disabled") or (
+            v[1] == "not_found" and (" ".join(r) in NOT_FOUND_GATED or discover_not_found))) and r in base
         and base[r][0] not in (404, 401) and base[r][0] < 500
     }
     templates = {t for _m, t in candidates}

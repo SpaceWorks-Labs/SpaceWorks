@@ -16,11 +16,14 @@ from django.core.exceptions import ValidationError
 from apps.makerspaces.module_install import ModuleInstallError, install_module, uninstall_module
 from apps.makerspaces.module_registry import BY_KEY
 from tests.modules.switch_matrix_helpers import (
-    CORE, MODULE_KEYS, MULTI_GATED, OPTIONAL, closure_on, feasible_pairs, fill, live_space, pairwise_rows, probe, root_client,
+    CORE, DEPLOYMENT_ACK_GATED, MODULE_KEYS, MULTI_GATED, OPTIONAL, closure_on, feasible_pairs, fill, live_space, pairwise_rows, probe, root_client,
     route_map,
 )
 
+from tests.modules.switch_matrix_owner_first import OWNER_FIRST
+
 pytestmark = pytest.mark.django_db
+OWNER_FIRST_ROUTES = {tuple(key.split(" ", 1)): concealed for key, (_m, concealed, _d) in OWNER_FIRST.items()}
 
 ROWS = pairwise_rows()
 PER_MODULE = 2
@@ -58,18 +61,27 @@ def test_row_enabled_set_works_and_disabled_set_refuses(index):
         status, code, named = probe(client, route[0], fill(route[1], space))
         group = state["gates"].get(route, frozenset())
         refused_expected = MULTI_GATED[route] <= off if route in MULTI_GATED else bool(group & off)
-        if refused_expected:
+        if route in OWNER_FIRST_ROUTES:
+            # Owner decision 677: a non-owner gets the reviewed concealed answer whatever the switch (520/525/534).
+            if (status, code, named) != OWNER_FIRST_ROUTES[route]:
+                problems.append((route, "owner-first route must conceal", status, code, named))
+        elif refused_expected:
             typed = route in state["typed"]
             if status != 404 or (typed and (code != "module_disabled" or named not in off)) or (not typed and (status, code) != state["cold"][route][:2]):
                 problems.append((route, "should be refused by an off module", status, code, named))
         elif status != state["base"][route][0] or code == "module_disabled":
             problems.append((route, "enabled set differs from all-on", status, code, named, state["base"][route]))
     ungated = sorted(r for r, v in state["base"].items() if r not in state["gates"] and r not in state["candidates"]
-                     and r not in state["features"] and r not in MULTI_GATED and v[0] < 500)
+                     and r not in state["features"] and r not in MULTI_GATED and r not in DEPLOYMENT_ACK_GATED and v[0] < 500)
     for route in ungated[:: max(1, len(ungated) // UNOWNED_SAMPLE)][:UNOWNED_SAMPLE]:
         status = probe(client, route[0], fill(route[1], space))
         if status[0] != state["base"][route][0] and status[0] != 429:
             problems.append((route, "unrelated surface changed", state["base"][route][0], status))
+    for route, (key, off_status) in DEPLOYMENT_ACK_GATED.items():
+        status = probe(client, route[0], fill(route[1], space))
+        expected = off_status if key in off else state["base"][route][0]
+        if status[0] != expected and status[0] != 429:
+            problems.append((route, "deployment-gated generic ack", expected, status))
     assert not problems, "\n" + "\n".join(map(str, problems[:15]))
 
 

@@ -20,7 +20,8 @@ def test_explicit_code_beats_the_invite_unit_which_beats_the_existing_unit():
     member = community_member(space, "ob1-join-member")
     assign.assign_member_unit(boss, member, north.pk)
     link, code = links.create_link(boss, space, unit_id=kochi.pk)
-    assert resolve_join_unit(space, member.user, None, "south", code).pk == south.pk
+    # SECFIX-JOIN F-6: the invitation wins over the applicant's own code (a lead's link cannot place anyone elsewhere).
+    assert resolve_join_unit(space, member.user, None, "south", code).pk == kochi.pk
     assert resolve_join_unit(space, member.user, None, None, code).pk == kochi.pk
     assert resolve_join_unit(space, member.user, None, None, None).pk == north.pk
     assert resolve_join_unit(space, user("ob1-join-stranger"), None, None, None) is None

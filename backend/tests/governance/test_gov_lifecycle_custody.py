@@ -2,7 +2,7 @@
 
 import pytest as _legacy_pytest
 
-_legacy_pytest.skip('Not in release 0.12.0: apps.backup.activation, apps.backup.custody, apps.backup.models.ArchiveCustodyAlarmDelivery, apps.backup.models.ArchiveRecipientReservation (+8 more)', allow_module_level=True)
+_legacy_pytest.skip('Not in release 1.0.0: apps.backup.activation, apps.backup.custody, apps.backup.models.ArchiveCustodyAlarmDelivery, apps.backup.models.ArchiveRecipientReservation (+8 more)', allow_module_level=True)
 
 import uuid
 from datetime import timedelta

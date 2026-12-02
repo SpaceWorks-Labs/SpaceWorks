@@ -35,6 +35,8 @@ def disable_module(makerspace, key, actor=None):
     enabled = set(makerspace.enabled_modules or [])
     if key not in enabled:
         return []
+    removed = []
     for dependent in dependents_of(key, enabled - {key}):
-        disable_module(makerspace, dependent, actor=actor)
-    return uninstall_module(makerspace, key, actor=actor)
+        removed += disable_module(makerspace, dependent, actor=actor)
+    # Everything uninstalled, deepest dependent first and `key` last, so a caller can put it all back.
+    return [*removed, *uninstall_module(makerspace, key, actor=actor)]

@@ -3,7 +3,7 @@
 Each test starts two threads behind a barrier, each with its own DB connection, against the real
 service entry points (request_workflow, operations.services). PostgreSQL row locks are required.
 """
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Barrier
 
 import pytest

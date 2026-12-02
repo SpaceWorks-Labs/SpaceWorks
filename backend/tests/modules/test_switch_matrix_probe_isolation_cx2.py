@@ -85,16 +85,26 @@ def test_probe_rollback_discards_writes_and_own_callbacks_but_preserves_outer_ca
     ("website", "Prepare website assets before domain transactions."),
 ])
 def test_real_caller_atomic_still_trips_the_unmodified_preparation_guard(kind, message):
-    with transaction.atomic():
-        assert in_domain_transaction() is True
-        with pytest.raises(RuntimeError) as caught:
-            if kind == "credentials":
-                with prepare_event_credentials(()):
-                    pytest.fail("Credential preparation accepted a domain transaction")
-            else:
-                prepared_page_write(lambda target, **kwargs: None)(None, actor=None)
-        assert type(caught.value) is RuntimeError
-        assert str(caught.value) == message
+    from contextlib import ExitStack
+    from apps.encryption.events_admission import issue_grant, strict_scope
+    with ExitStack() as stack:
+        if kind == "credentials":
+            # R26: the events-owned credential engine demands a live admission BEFORE its own ordering
+            # guard, so the guard is only reachable inside an admitted strict scope. The grant is the
+            # engine's own, issued for no event, so the transaction-ordering guard is what trips.
+            stack.enter_context(strict_scope(fresh=True))
+            issue_grant(event_ids=(), tenant_ids=(), account_ids=(), subject=("guard order probe",),
+                        capabilities=("guard order probe",))
+        with transaction.atomic():
+            assert in_domain_transaction() is True
+            with pytest.raises(RuntimeError) as caught:
+                if kind == "credentials":
+                    with prepare_event_credentials(()):
+                        pytest.fail("Credential preparation accepted a domain transaction")
+                else:
+                    prepared_page_write(lambda target, **kwargs: None)(None, actor=None)
+            assert type(caught.value) is RuntimeError
+            assert str(caught.value) == message
 
 
 def test_probe_rejects_a_caller_held_domain_transaction_instead_of_hiding_it():

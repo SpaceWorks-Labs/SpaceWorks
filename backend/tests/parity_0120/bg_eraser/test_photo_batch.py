@@ -107,13 +107,15 @@ def test_choose_resolves_ambiguous_and_unmatched_and_guards_the_holder(store):
     assert choose(ambiguous, {"decision": "skip"}).json()["items"][0]["decision"] == "skip"
 
 
-def test_apply_attaches_through_the_normal_photo_path_with_one_audit_row_per_photo(store, applied):
+def test_apply_attaches_through_the_normal_photo_path_with_one_audit_row_per_photo(store, applied,
+                                                                                    django_capture_on_commit_callbacks):
     space, sm, cards = _space("pb-apply")
     api = client(sm)
     batch_id = _create(api, space).json()["id"]
     _add(api, space, batch_id, ("TNK-0001.jpg", jpeg()), ("TNK-0002.jpg", jpeg()), ("nobody.jpg", jpeg()))
     assert api.post(_url(space, "admin-card-photo-batch-apply", batch_id)).status_code == 202
-    assert photo_batch_apply.apply_chunk(batch_id) is False
+    with django_capture_on_commit_callbacks(execute=True):  # staged files are deleted once the chunk commits (FIX-955)
+        assert photo_batch_apply.apply_chunk(batch_id) is False
     assert sorted(card_pk for _actor, card_pk, _size in applied) == sorted([cards["a"].pk, cards["b"].pk])
     assert all(actor == sm for actor, _pk, _size in applied)
     batch = CardPhotoBatch.objects.get(pk=batch_id)

@@ -185,6 +185,13 @@ REVIEWED_ON_GROUPS = {
         'POST /api/v1/admin/makerspace/<int:makerspace_id>/anthias-players',
     ),
     (400, None, None): (
+        'GET /api/v1/integrations/makerspace/<int:makerspace_id>/discord/oauth/callback',
+        'GET /api/v1/integrations/makerspace/<int:makerspace_id>/mattermost/oauth/callback',
+        'GET /api/v1/integrations/makerspace/<int:makerspace_id>/slack/oauth/callback',
+        'POST /api/v1/integrations/makerspace/<int:makerspace_id>/discord/oauth/callback',
+        'POST /api/v1/integrations/makerspace/<int:makerspace_id>/mattermost/oauth/callback',
+        'POST /api/v1/integrations/makerspace/<int:makerspace_id>/slack/oauth/callback',
+        # Decision 1129(a): the chat OAuth return needs no session; without a configuration or a valid state it answers the typed 400 `proof` refusal.
         'POST /api/v1/admin/makerspace/<int:makerspace_id>/billing/cash-handovers',
         'POST /api/v1/admin/makerspace/<int:makerspace_id>/billing/collection-sheet',
         'POST /api/v1/admin/makerspace/<int:makerspace_id>/containers',
@@ -263,6 +270,12 @@ REVIEWED_ON_GROUPS = {
         'POST /api/v1/public/m/<str:makerspace_slug>/shop/orders/',
         'POST /api/v1/public/m/<str:makerspace_slug>/shop/quote/',
     ),
+    # Decision 1119(c): a signed chat callback for a missing space or an unconfigured channel answers the same refusal as a bad signature.
+    (403, 'invalid_signature', None): (
+        'POST /api/v1/integrations/makerspace/<int:makerspace_id>/discord/inbound',
+        'POST /api/v1/integrations/makerspace/<int:makerspace_id>/mattermost/inbound',
+        'POST /api/v1/integrations/makerspace/<int:makerspace_id>/slack/inbound',
+    ),
     (403, 'member_account_required', None): (
         'POST /api/v1/public/<slug:makerspace_slug>/membership-requests',
     ),
@@ -315,6 +328,7 @@ REVIEWED_ON_GROUPS = {
         'GET /api/v1/admin/makerspace/<int:makerspace_id>/finance/entries/<int:entry_id>/receipt-url',
         'GET /api/v1/admin/makerspace/<int:makerspace_id>/finance/events/<int:event_id>',
         'GET /api/v1/admin/makerspace/<int:makerspace_id>/finance/events/<int:event_id>/linked',
+        'PUT /api/v1/admin/makerspace/<int:makerspace_id>/finance/events/<int:event_id>/budget',
         'GET /api/v1/admin/makerspace/<int:makerspace_id>/inventory/import/jobs/<int:job_id>',
         'GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-types/<int:machine_type_id>/policy',
         'GET /api/v1/admin/makerspace/<int:makerspace_id>/machine-use/<str:kind>/<int:pk>/event',
@@ -343,9 +357,6 @@ REVIEWED_ON_GROUPS = {
         'GET /api/v1/admin/makerspaces/<int:makerspace_id>/minors/<int:profile_id>/consents',
         'GET /api/v1/admin/makerspaces/<int:makerspace_id>/saved-report-views/<int:pk>',
         'GET /api/v1/admin/makerspaces/<int:makerspace_id>/staff/<int:membership_id>/unit-scope',
-        'GET /api/v1/integrations/makerspace/<int:makerspace_id>/discord/oauth/callback',
-        'GET /api/v1/integrations/makerspace/<int:makerspace_id>/mattermost/oauth/callback',
-        'GET /api/v1/integrations/makerspace/<int:makerspace_id>/slack/oauth/callback',
         'GET /api/v1/member/makerspaces/<int:makerspace_id>/event-registrations/<int:pk>/equipment/',
         'GET /api/v1/member/makerspaces/<int:makerspace_id>/event-series/<int:series_id>/passes/',
         'GET /api/v1/member/makerspaces/<int:makerspace_id>/orders/<int:order_id>/',
@@ -362,6 +373,10 @@ REVIEWED_ON_GROUPS = {
         'GET /api/v1/public/<slug:makerspace_slug>/membership-invites/<str:code>',
         'GET /api/v1/public/<slug:makerspace_slug>/membership-plans/<slug:plan_slug>',
         'GET /api/v1/public/<slug:makerspace_slug>/spaces/<uuid:public_token>/availability/',
+        'GET /api/v1/public/m/<str:makerspace_slug>/shop/events/<uuid:public_token>/offers/',
+        'GET /api/v1/public/m/<str:makerspace_slug>/shop/orders/<str:token>/',
+        'GET /api/v1/public/m/<str:makerspace_slug>/shop/products/<slug:product_slug>/',
+        'POST /api/v1/public/m/<str:makerspace_slug>/shop/orders/<str:token>/checkout/',
         'POST /api/v1/admin/makerspace/<int:makerspace_id>/anthias-players/<int:pk>/sync',
         'POST /api/v1/admin/makerspace/<int:makerspace_id>/anthias-players/<int:pk>/test',
         'POST /api/v1/admin/makerspace/<int:makerspace_id>/donations/<int:pk>/cancel',
@@ -405,13 +420,7 @@ REVIEWED_ON_GROUPS = {
         'POST /api/v1/admin/makerspaces/<int:makerspace_id>/minors/<int:profile_id>/clear',
         'POST /api/v1/admin/makerspaces/<int:makerspace_id>/volunteer-credits/<int:credit_id>/void',
         'POST /api/v1/admin/makerspaces/<int:makerspace_id>/volunteer-hours/<int:entry_id>/decide',
-        'POST /api/v1/integrations/makerspace/<int:makerspace_id>/discord/inbound',
-        'POST /api/v1/integrations/makerspace/<int:makerspace_id>/discord/oauth/callback',
-        'POST /api/v1/integrations/makerspace/<int:makerspace_id>/mattermost/inbound',
-        'POST /api/v1/integrations/makerspace/<int:makerspace_id>/mattermost/oauth/callback',
-        'POST /api/v1/integrations/makerspace/<int:makerspace_id>/slack/inbound',
         'POST /api/v1/integrations/makerspace/<int:makerspace_id>/slack/install/start',
-        'POST /api/v1/integrations/makerspace/<int:makerspace_id>/slack/oauth/callback',
         'POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/cancel',
         'POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/<int:request_id>/vouch',
         'POST /api/v1/member/makerspaces/<int:makerspace_id>/event-registrations/<int:pk>/change-type/',
@@ -454,6 +463,115 @@ REVIEWED_ON_GROUPS = {
     ),
 }
 
+# Decision 960 (groupings, smart groups, reminder messaging): the all-on answers of the new capability-gated routes.
+# Observed in the all-on crawl, none of them a switch refusal: lists/settings answer 200, an empty probe body is refused 400,
+# and the object routes answer the plain missing-object 404 for the crawl's unused id.
+_G = "/api/v1/admin/makerspaces/<int:makerspace_id>/"
+_R = "/api/v1/admin/makerspace/<int:makerspace_id>/reminder-messaging"
+_GROUPINGS_960 = {
+    (200, None, None): ("GET " + _R, "GET " + _G + "grouping-dimensions", "GET " + _G + "smart-groups"),
+    (400, None, None): ("POST " + _R + "/preview", "POST " + _G + "grouping-dimensions",
+                        "POST " + _G + "grouping-dimensions/<int:pk>/values", "POST " + _G + "smart-groups"),
+    (404, "not_found", None): tuple(
+        "POST " + _G + path for path in (
+            "grouping-dimensions/<int:pk>/archive", "grouping-dimensions/<int:pk>/restore",
+            "grouping-values/<int:pk>/archive", "grouping-values/<int:pk>/restore",
+            "smart-groups/<int:pk>/archive", "smart-groups/<int:pk>/restore")) + tuple(
+        "GET " + _G + path for path in (
+            "smart-groups/<int:pk>", "smart-groups/<int:pk>/preview",
+            "memberships/<int:membership_id>/groupings", "staff/<int:membership_id>/grouping-scope")),
+}
+for _triple, _routes in _GROUPINGS_960.items():
+    REVIEWED_ON_GROUPS[_triple] = tuple(REVIEWED_ON_GROUPS.get(_triple, ())) + _routes
+
+# INTEGRATE-2 (decision 984b): on-responses of the reviewed not_found-gated routes (see switch_matrix_not_found_gates).
+_NOT_FOUND_GATED_984 = {
+    (200, None, None): (
+        'GET /api/v1/admin/makerspace/<int:makerspace_id>/adapter-credentials',
+        'GET /api/v1/admin/makerspace/<int:makerspace_id>/adapters',
+        'GET /api/v1/admin/makerspace/<int:makerspace_id>/anthias-players',
+        'GET /api/v1/admin/makerspace/<int:makerspace_id>/presence-displays',
+        'GET /api/v1/admin/makerspace/<int:makerspace_id>/presence-now-config',
+        'GET /api/v1/admin/makerspace/<int:makerspace_id>/presence-sessions/current',
+        'GET /api/v1/admin/makerspace/<int:makerspace_id>/presence-sessions/privacy',
+        'GET /api/v1/admin/makerspace/<int:makerspace_id>/shelf-checks',
+        'GET /api/v1/admin/makerspace/<int:makerspace_id>/shelf-pointer/locations',
+        'GET /api/v1/admin/makerspaces/<int:makerspace_id>/image-adapter',
+        'GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-sessions',
+        'GET /api/v1/public/<slug:makerspace_slug>/events-calendar.ics',
+        'GET /api/v1/public/makerspaces/<slug:makerspace_slug>/machines/now/',
+        'GET /api/v1/public/makerspaces/<slug:makerspace_slug>/presence/here-now/',
+        'GET /api/v1/public/makerspaces/<slug:makerspace_slug>/presence/now/',
+    ),
+    (400, None, None): (
+        'GET /api/v1/admin/makerspace/<int:makerspace_id>/presence-sessions/check-in-guests',
+        'POST /api/v1/admin/makerspace/<int:makerspace_id>/presence-sessions/check-in',
+        'POST /api/v1/admin/makerspace/<int:makerspace_id>/presence-sessions/check-out',
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-sessions',
+        'POST /api/v1/public/<slug:makerspace_slug>/presence-sessions',
+        'POST /api/v1/public/<slug:makerspace_slug>/presence-sessions/current/renew',
+    ),
+    (403, 'account_inactive', None): (
+        'GET /api/v1/public/<slug:makerspace_slug>/presence-sessions/current',
+        'GET /api/v1/public/<slug:makerspace_slug>/presence-sessions/preferences',
+        'GET /api/v1/public/<slug:makerspace_slug>/presence-sessions/projects',
+        'POST /api/v1/public/<slug:makerspace_slug>/presence-sessions/current/end',
+    ),
+    (400, "[ErrorDetail(string='This field is required.', code='required')]", None): (
+        'POST /api/v1/admin/makerspace/<int:makerspace_id>/presence-displays',
+    ),
+    (201, None, None): (
+        'POST /api/v1/admin/makerspace/<int:makerspace_id>/presence-displays/link',
+        'POST /api/v1/admin/makerspace/<int:makerspace_id>/shelf-pointer/clear',
+    ),
+    (400, 'invalid', None): (
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/image-adapter/test',
+    ),
+}
+for _triple, _routes in _NOT_FOUND_GATED_984.items():
+    REVIEWED_ON_GROUPS[_triple] = tuple(REVIEWED_ON_GROUPS.get(_triple, ())) + _routes
+
+# INTEGRATE-2: on-responses of the gated routes the join, completeness and showcase lanes added (crawl-observed and reviewed:
+# empty-body validation, absent object, or an empty list for a fresh space).
+_INTEGRATE2_ROUTES = {
+    (400, None, None): (
+        'GET /api/v1/admin/makerspace/<int:makerspace_id>/finance/accounting-export',
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/lost-found',
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes',
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/preview',
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/hides',
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/space-notices',
+    ),
+    (200, None, None): (
+        'GET /api/v1/admin/makerspaces/<int:makerspace_id>/lost-found',
+        'GET /api/v1/admin/makerspaces/<int:makerspace_id>/membership-pauses',
+        'GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes',
+        'GET /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/projects',
+        'GET /api/v1/admin/makerspaces/<int:makerspace_id>/showcase/skills',
+        'GET /api/v1/admin/makerspaces/<int:makerspace_id>/space-notices',
+    ),
+    (404, 'not_found', None): (
+        'GET /api/v1/admin/makerspaces/<int:makerspace_id>/quiz-attempts/<int:pk>',
+        'GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>',
+        'GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/attempts',
+        'GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/results',
+        'GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/versions',
+        'GET /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/versions/diff',
+        'GET /api/v1/admin/makerspaces/<int:makerspace_id>/space-notices/<int:pk>/image',
+        'GET /api/v1/member/makerspaces/<int:makerspace_id>/admission/form',
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/lost-found/<int:pk>/claim',
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/lost-found/<int:pk>/claim/decline',
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/lost-found/<int:pk>/dispose',
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/quiz-attempts/<int:pk>/grade',
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/quizzes/<int:pk>/archive',
+    ),
+    (415, 'unsupported_media_type', None): (
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/space-notices/<int:pk>/image',
+    ),
+}
+for _triple, _routes in _INTEGRATE2_ROUTES.items():
+    REVIEWED_ON_GROUPS[_triple] = tuple(REVIEWED_ON_GROUPS.get(_triple, ())) + _routes
+
 REVIEWED_ON = {route: triple for triple, routes in REVIEWED_ON_GROUPS.items() for route in routes}
 MISSING_OBJECT_ON = frozenset(route for route, value in REVIEWED_ON.items() if value[0] == 404)
 VALIDATION_ON = frozenset(route for route, value in REVIEWED_ON.items() if value[0] in (400, 415))
@@ -466,3 +584,26 @@ def assert_reviewed_on(route, response):
     expected = REVIEWED_ON[identity]
     assert tuple(response) == expected, (identity, response, expected)
 
+
+# INTEGRATE-3 (application-form file questions, decisions 989/990). Reviewed honestly, module ON: the crawl sends an empty
+# body, so presign/complete answer 400 from the request serializer (a validation refusal, never a gate or success); the
+# signed-link GET of an asset that does not exist answers 404 not_found (a missing object, not a module refusal).
+_INTEGRATE3_ROUTES = {
+    (400, None, None): (
+        'POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/files',
+        'POST /api/v1/member/makerspaces/<int:makerspace_id>/admission/files/complete',
+        # POST-INT3 (decision 1000): the desk routes now carry an explicit membership gate (off -> 404 module_disabled, `cold`);
+        # module on, the empty crawl body is still a serializer 400.
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/walk-in-files',
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/walk-in-files/complete',
+    ),
+    (404, 'not_found', None): (
+        'GET /api/v1/member/makerspaces/<int:makerspace_id>/admission/files/<int:asset_id>/link',
+    ),
+}
+for _triple, _routes in _INTEGRATE3_ROUTES.items():
+    REVIEWED_ON_GROUPS[_triple] = tuple(REVIEWED_ON_GROUPS.get(_triple, ())) + _routes
+REVIEWED_ON = {route: triple for triple, routes in REVIEWED_ON_GROUPS.items() for route in routes}
+MISSING_OBJECT_ON = frozenset(route for route, value in REVIEWED_ON.items() if value[0] == 404)
+VALIDATION_ON = frozenset(route for route, value in REVIEWED_ON.items() if value[0] in (400, 415))
+AUTHORITY_REFUSAL_ON = frozenset(route for route, value in REVIEWED_ON.items() if value[0] in (401, 403))

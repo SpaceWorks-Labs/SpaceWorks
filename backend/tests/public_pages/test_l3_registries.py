@@ -99,7 +99,11 @@ def test_edge_crawler_and_reserved_root_snapshots():
         text = (root / relative).read_text(encoding="utf-8")
         assert "/share/pages/" in text and "/share/e/" in text
         assert "/share/events/" in text and "/share/bookings/" in text
-        assert "/share/profiles/" not in text
+        # CX13 added the `/@handle` card: its crawler rewrite is the ONE sanctioned `/share/profiles/` target in a
+        # Caddy config. The bare `/handle` page alias still goes to `/share/pages/`, and nginx has neither.
+        profile_targets = [line.strip() for line in text.splitlines() if "/share/profiles/" in line]
+        allowed = ["rewrite * /share/profiles/{re.member_profile_card.1}/"] if relative.startswith("deploy/") else []
+        assert profile_targets == allowed
 
 
 def test_events_retention_adapters_survive_runtime_tombstone(monkeypatch):

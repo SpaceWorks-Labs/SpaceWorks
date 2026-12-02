@@ -7,7 +7,7 @@ import pytest as _pytest_stale
 _pytest_stale.skip("staff accounts retired by #63/#66 (d55545d7)", allow_module_level=True)
 
 
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Event
 
 import pytest

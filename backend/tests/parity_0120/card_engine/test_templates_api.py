@@ -4,7 +4,7 @@ from django.urls import reverse
 
 from apps.card_designs import resolution
 from apps.card_designs.models import CardDesign, CardTemplate
-from tests.l3_local.helpers import card_space, client, manager, member
+from tests.l3_local.helpers import card_space, client, custom_staff, manager, member
 
 from .conftest import document, layer, png
 
@@ -69,17 +69,23 @@ def test_writes_are_audited():
     assert {"card_template.created", "card_template.deleted"} <= actions
 
 
-def test_another_space_and_a_plain_member_get_404():
+def test_another_space_gets_404_a_plain_member_404_and_staff_without_the_actions_403():
     space, other = card_space("tpl-own"), card_space("tpl-other")
     owner = manager(space)
     pk = _create(client(owner), space, _design(space, owner)).json()["id"]
     outsider = client(manager(other, "outsider"))
     assert outsider.get(reverse("admin-card-template", kwargs={"pk": pk})).status_code == 404
     assert _list(outsider, space).status_code == 404
+    # 733: the object-level 403 needs STAFF standing; a plain member (membership only) gets the same 404 as a
+    # stranger, for the list and for an existing template alike.
     user, _membership = member(space)
     plain = client(user)
     assert _list(plain, space).status_code == 404
     assert plain.get(reverse("admin-card-template", kwargs={"pk": pk})).status_code == 404
+    # 593(1): staff with standing in the space but none of the three template actions is refused with 403.
+    staff = client(custom_staff(space, ["machine_manager"], "mm"))
+    assert _list(staff, space).status_code == 403
+    assert staff.get(reverse("admin-card-template", kwargs={"pk": pk})).status_code == 403
 
 
 def test_the_card_templates_limit_refuses_a_new_template_when_set():

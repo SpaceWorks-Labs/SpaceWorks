@@ -1,4 +1,6 @@
 """O-B4 numbering engine: token rendering and validation (no database)."""
+from types import SimpleNamespace
+
 import pytest
 from rest_framework.exceptions import ValidationError
 
@@ -31,7 +33,7 @@ def test_validate_refuses_bad_prefix_width_literal_and_length():
 
 def test_empty_pattern_means_no_scheme():
     assert numbering.validate("", "") == ("", "")
-    assert numbering.preview("", "") == []
+    assert numbering.preview(SimpleNamespace(timezone="UTC"), "", "") == []
 
 
 def test_year_token_resets_the_counter_only_for_year_patterns():

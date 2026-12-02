@@ -41,7 +41,7 @@ def test_two_real_invite_probes_keep_reviewed_triple_and_roll_back_link_and_audi
                                      target_id=str(link.pk))
         assert (audit.actor_id, audit.target_type, audit.meta) == (
             link.created_by_id, "makerspaces.membershipinvitelink",
-            {"link_id": link.pk, "plan_id": None, "max_uses": 2, "unit_id": None},
+            {"link_id": link.pk, "plan_id": None, "max_uses": 2, "unit_id": None, "grouping_presets": 0},
         )
         assert (MembershipInviteLink.objects.count(), AuditLog.objects.count()) == (before[0] + 1, before[1] + 1)
         assert secrets.token_urlsafe is real_entropy

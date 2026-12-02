@@ -22,15 +22,19 @@ def _open_application(**overrides):
     return space, actor, applicant, _application(space, applicant)
 
 
-def test_changes_can_be_asked_once_and_resubmission_returns_to_the_queue():
+def test_changes_can_be_asked_up_to_three_times_and_resubmission_returns_to_the_queue():
     space, actor, applicant, row = _open_application()
     sent = changes.request_changes(actor, row, "  Please explain your skills.  ")
     assert sent.state == "changes_requested" and sent.changes_rounds == 1 and sent.changes_note == "Please explain your skills."
     assert sent.expires_at > row.created_at
     back = changes.resubmit(applicant, sent, {})
     assert back.state == "requested"
+    for round_no in (2, 3):  # decision 975: up to three rounds, no longer a single one
+        again = changes.request_changes(actor, back, f"Round {round_no}")
+        assert again.changes_rounds == round_no
+        back = changes.resubmit(applicant, again, {})
     with pytest.raises(AdmissionError) as error:
-        changes.request_changes(actor, back, "Again")
+        changes.request_changes(actor, back, "Fourth")
     assert error.value.detail["code"] == "membership_changes_already_asked"
     actions = set(AuditLog.objects.filter(makerspace=space).values_list("action", flat=True))
     assert {"membership.changes_requested", "membership.request_resubmitted"} <= actions

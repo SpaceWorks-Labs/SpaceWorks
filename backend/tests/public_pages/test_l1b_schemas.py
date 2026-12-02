@@ -65,7 +65,9 @@ def test_openapi_documents_projected_and_event_unions_without_generic_payloads()
         "about", "gallery", "team", "testimonials", "links", "stats", "location", "upcoming_events",
         "linked_makerspaces", "organization_events", "functional_content",
         # 0.12.0 sections: membership plans, sponsors, shop and crew (`PUBLIC_PAYLOADS`).
-        "membership_plans", "sponsors", "shop", "crew"}
+        "membership_plans", "sponsors", "shop", "crew",
+        # Decision 960 (item 7): hero, live counts, card showcase, timeline, image+text, downloads, video.
+        "hero", "live_counts", "card_showcase", "timeline", "image_text", "downloads", "video"}
     # Release 2 (#128 C-36): an event page also carries the opt-in public crew section.
     assert set(components["EventEditorialSectionInput"]["discriminator"]["mapping"]) == {
         "about", "gallery", "team", "testimonials", "links", "crew"}

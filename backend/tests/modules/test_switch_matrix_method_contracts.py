@@ -28,6 +28,7 @@ METHOD_ON_GROUPS = {
         f"PATCH {SPACE}grafana/connection",
         f"PATCH {SPACE}shop/settings/",
         f"PUT {SPACE}staff-cards/settings",
+        f"PATCH {ADMIN}reminder-messaging",  # decision 960: FEAT-MESSAGING settings; an empty PATCH changes nothing
         f"PATCH {SPACE}telemetry",
         "PATCH /api/v1/integrations/makerspace/<int:makerspace_id>/timing-policy",
         "PATCH /api/v1/notifications/preferences/<int:makerspace_id>",
@@ -49,6 +50,9 @@ METHOD_ON_GROUPS = {
         f"PUT {SPACE}machine-types/<int:type_id>/job-settings",
         f"PATCH {SPACE}machine-types/<int:type_id>/setup",
         f"PATCH {SPACE}member-units/<int:pk>",
+        f"PATCH {SPACE}smart-groups/<int:pk>",  # decision 960: FEAT-GROUPINGS
+        f"PUT {SPACE}memberships/<int:membership_id>/groupings",
+        f"PUT {SPACE}staff/<int:membership_id>/grouping-scope",
         f"PUT {SPACE}membership-plans/<int:plan_id>/units",
         f"PUT {SPACE}memberships/<int:membership_id>/unit",
         f"DELETE {SPACE}saved-report-views/<int:pk>",
@@ -71,6 +75,26 @@ METHOD_ON_GROUPS = {
         f"DELETE {SPACE}grafana/token",
     ),
 }
+# INTEGRATE-2: variants of the routes the join, completeness, presence and showcase lanes added (source-reviewed: a missing
+# object answers 404, an empty valid settings write answers 200, an empty preference write is a validation refusal).
+_INTEGRATE2 = {
+    (404, "not_found", None, "missing_object"): (
+        f"DELETE {SPACE}quizzes/<int:pk>/archive",
+        f"DELETE {SPACE}space-notices/<int:pk>/image",
+        f"PATCH {SPACE}quizzes/<int:pk>",
+        f"PUT /api/v1/member/makerspaces/<int:makerspace_id>/admission/form",
+    ),
+    (200, None, None, "success"): (
+        f"PATCH {ADMIN}presence-sessions/privacy",
+        f"PATCH {SPACE}image-adapter",
+        f"PUT {ADMIN}presence-now-config",
+    ),
+    (400, None, None, "validation"): (
+        "PATCH /api/v1/public/<slug:makerspace_slug>/presence-sessions/preferences",
+    ),
+}
+for _value, _routes in _INTEGRATE2.items():
+    METHOD_ON_GROUPS[_value] = tuple(METHOD_ON_GROUPS.get(_value, ())) + _routes
 METHOD_ON = {route: value[:3] for value, routes in METHOD_ON_GROUPS.items() for route in routes}
 METHOD_CLASSIFICATIONS = {route: value[3] for value, routes in METHOD_ON_GROUPS.items() for route in routes}
 METHOD_BODIES = {

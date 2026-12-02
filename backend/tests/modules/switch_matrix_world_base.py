@@ -12,12 +12,11 @@ machine jobs, membership dues, charges, notifications, report rows ...) is built
   non-superuser, and for modules that store nothing.
 """
 
-import hashlib
-
 import pytest
 from django.apps import apps as django_apps
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
+from django.db import connection
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -31,12 +30,11 @@ from apps.makerspaces.module_registry import MODULE_KEYS
 from apps.operations.management.commands import _showcase_data as data
 from apps.payments.models import Payment
 from tests.module_helpers import disable_module
-from tests.modules.switch_matrix_helpers import OPTIONAL
+from tests.modules.switch_matrix_helpers import LIVE_FEATURES, OPTIONAL
 
 
 # Rows that legitimately change when a switch flips: the audit trail grows, the tenant row holds the switches.
 SWITCH_TABLES = {"audit.AuditLog", "makerspaces.Makerspace"}
-VOLATILE = {"updated_at", "modified_at", "last_seen_at", "last_login"}
 PLAN_KEYS = [plan.key for plan in PLANS if plan.key in MODULE_KEYS]
 SIDE_TABLES = {"encryption.PiiBlindIndex", "operations.ReportMetricRollup", "operations.ReportRollupCursor",
                "tenant_migration.ExternalTenantReference"}
@@ -49,21 +47,23 @@ def _models():
 
 
 def snapshot(*, values=False):
-    out = {}
+    # Aggregate in bounded batches. Hundreds of separate ORM queries per switch made
+    # complete registry retention prohibitively slow. Hash raw columns, including timestamps.
+    statements = []
+    quote = connection.ops.quote_name
     for model in _models():
         label = model._meta.label
         if label in SWITCH_TABLES:
             continue
-        rows = model._base_manager.order_by("pk")
-        if values:
-            fields = [f.attname for f in model._meta.concrete_fields if f.attname not in VOLATILE]
-            digest = hashlib.sha1()
-            for row in rows.values_list(*fields):
-                digest.update(repr(row).encode())
-            out[label] = (rows.count(), digest.hexdigest())
-        else:
-            out[label] = rows.count()
-    return out
+        digest = (f", md5(COALESCE(string_agg(to_jsonb(t)::text, '' ORDER BY t.{quote(model._meta.pk.column)}), ''))"
+                  if values else "")
+        statements.append(f"SELECT '{label}', count(*){digest} FROM {quote(model._meta.db_table)} t")
+    result = {}
+    with connection.cursor() as cursor:
+        for start in range(0, len(statements), 128):
+            cursor.execute(" UNION ALL ".join(statements[start:start + 128]))
+            result.update({row[0]: (row[1], row[2]) if values else row[1] for row in cursor.fetchall()})
+    return result
 
 
 def diff(before, after):

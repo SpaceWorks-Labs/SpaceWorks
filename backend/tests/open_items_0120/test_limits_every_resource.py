@@ -117,8 +117,14 @@ def test_kiosk_stations_count_scanner_and_handover_only(switch_off):
     assert eq.extra_used(lab, "kiosk_stations") == 1
 
 
-def test_webhook_endpoints_count_webhook_destinations_and_refuse_the_create_route(switch_off):
+def test_webhook_endpoints_count_webhook_destinations_and_refuse_the_create_route(switch_off, monkeypatch):
+    import socket
+
     from apps.integrations.models_destinations import NotificationDestination
+    # No real DNS in tests (a live lookup once blocked a run for 50 minutes): one public answer,
+    # as tests/test_webhook_ssrf.py stubs it.
+    monkeypatch.setattr("apps.integrations.webhook_validation.socket.getaddrinfo", lambda *_args, **_kwargs: [
+        (socket.AF_INET, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", ("93.184.216.34", 443))])
     lab = make_hosted_space("lim-webhook-ep")
     NotificationDestination.objects.create(makerspace=lab, channel="slack", label="chat", webhook_url="x")
     assert eq.extra_used(lab, "webhook_endpoints") == 0  # only the outbound `webhook` channel counts

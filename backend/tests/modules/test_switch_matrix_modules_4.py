@@ -9,7 +9,7 @@ switched on again it must answer exactly its all-on baseline status and never `m
 import pytest
 
 from tests.modules.switch_matrix_helpers import (
-    MODULE_KEYS, case_id, dependents_closure, fill, live_space, module_cases, probe, root_client, route_map,
+    MODULE_KEYS, assert_no_tenant_oracle, case_id, dependents_closure, fill, live_space, module_cases, probe, root_client, route_map,
 )
 
 pytestmark = pytest.mark.django_db
@@ -34,5 +34,6 @@ def test_module_off_refuses_the_route_and_on_restores_it(case):
     space.enabled_modules = sorted(set(space.enabled_modules) | off_set)
     space.save(update_fields=["enabled_modules"])
     status, code, _named = probe(client, route[0], url)
-    assert status == state["base"][route][0], f"on again: {route} answers {status}, baseline {state['base'][route][0]}"
+    assert (status, code) == tuple(state["base"][route][:2]), ("on again", route, status, code)
     assert code != "module_disabled"
+    assert_no_tenant_oracle(route, space, key)

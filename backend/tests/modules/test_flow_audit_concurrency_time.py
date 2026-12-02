@@ -3,7 +3,7 @@
 Real PostgreSQL row locks, two threads released by one barrier; the loser must get a typed refusal and the shared
 quantity/slot must never go below zero or be double-booked.
 """
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone as dt_tz
 from threading import Barrier
 from zoneinfo import ZoneInfo

@@ -209,26 +209,12 @@ def test_makerspace_logo_and_cover_upload_attach(monkeypatch, settings):
     user = make_member("public-image-brand-user", makerspace)
     client = authenticated_client(user)
 
-    logo_upload = client.post(
-        logo_url(makerspace),
-        {"content_type": "image/webp", "filename": "logo.webp"},
-        format="json",
-    )
-    cover_upload = client.post(
-        cover_url(makerspace),
-        {"content_type": "image/jpeg", "filename": "cover.jpg"},
-        format="json",
-    )
-    logo_attach = client.put(
-        logo_url(makerspace),
-        {"object_key": logo_upload.data["object_key"]},
-        format="json",
-    )
-    cover_attach = client.put(
-        cover_url(makerspace),
-        {"object_key": cover_upload.data["object_key"]},
-        format="json",
-    )
+    logo_upload = client.post(logo_url(makerspace),
+        {"content_type": "image/webp", "filename": "logo.webp"}, format="json")
+    cover_upload = client.post(cover_url(makerspace),
+        {"content_type": "image/jpeg", "filename": "cover.jpg"}, format="json")
+    logo_attach = client.put(logo_url(makerspace), {"object_key": logo_upload.data["object_key"]}, format="json")
+    cover_attach = client.put(cover_url(makerspace), {"object_key": cover_upload.data["object_key"]}, format="json")
     directory = APIClient().get(reverse("public-makerspaces"))
 
     assert logo_upload.status_code == 201
@@ -239,7 +225,8 @@ def test_makerspace_logo_and_cover_upload_attach(monkeypatch, settings):
     assert makerspace.logo_key == logo_upload.data["object_key"]
     assert makerspace.cover_image_key == cover_upload.data["object_key"]
     assert directory.status_code == 200
-    row = directory.data[0]
+    assert directory.data["count"] == 1
+    row, = directory.data["results"]
     assert row["logo_url"] == f"http://cdn.test/public-images/{makerspace.logo_key}"
     assert row["cover_image_url"] == f"http://cdn.test/public-images/{makerspace.cover_image_key}"
     assert AuditLog.objects.filter(action="makerspace.logo_attached").exists()

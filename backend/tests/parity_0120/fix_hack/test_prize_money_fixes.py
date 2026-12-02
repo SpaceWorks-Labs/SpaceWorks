@@ -26,8 +26,8 @@ def _award(pk, prize_id, snapshot_id):
 
 
 def _teams(monkeypatch, teams):
-    monkeypatch.setattr(prize_lineage, "runtime",
-                        lambda: SimpleNamespace(snapshot=lambda i: SimpleNamespace(team_id=teams[i])))
+    # `_team` is the one seam that maps an award to its team (the snapshot's submission); stub it, not the ORM.
+    monkeypatch.setattr(prize_lineage, "_team", lambda award: teams[award.submission_snapshot_id])
 
 
 def test_lineage_joins_awards_of_the_same_prize_and_team_across_revisions(monkeypatch):
@@ -152,7 +152,7 @@ def test_prize_step_notices_are_in_the_catalogue_and_gated_by_the_payout_capabil
     from apps.integrations.notification_catalog import FEATURE_EVENTS
     from apps.integrations.notification_catalog_sources import EVENT_SOURCES
     from apps.integrations.notification_enums import NotificationFeature as F
-    for name in ("prize_split_proposed", "prize_claim_verified", "prize_forfeited", "prize_recovery_opened"):
+    for name in ("prize_split_proposed", "prize_claim_verified", "prize_forfeited", "prize_recovery_opened", "prize_fulfilled"):
         assert name in FEATURE_EVENTS[F.EVENTS]
         assert EVENT_SOURCES[(F.EVENTS, name)] == "events.prize_payouts"
 

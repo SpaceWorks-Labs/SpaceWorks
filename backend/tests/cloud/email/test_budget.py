@@ -1,4 +1,3 @@
-from conftest import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from datetime import datetime, timezone
 from threading import Barrier
 
@@ -10,6 +9,7 @@ from apps.integrations.mail_providers.budget import BudgetDeferred, models, rese
 from apps.integrations.mail_providers.budget_config import AccountBudget, account_budget, credential_fingerprint
 from apps.integrations.mail_providers.config import validate_config
 from apps.integrations.models_email import EmailLog
+from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 
 
 @pytest.fixture

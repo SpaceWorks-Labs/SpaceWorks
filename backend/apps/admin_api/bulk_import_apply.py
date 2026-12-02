@@ -7,7 +7,8 @@ from apps.admin_api.bulk_import_rows import QUANTITY_BUCKET_FIELDS
 from apps.audit import services as audit
 from apps.boxes.external_qr import assign_external_qr
 from apps.boxes.models import Box, QrCode
-from apps.inventory.models import Category, InventoryProduct
+from apps.inventory.models import Category, InventoryProduct, TrackingMode
+from apps.inventory.tracking_conversion import add_units
 from apps.makerspaces import limits
 from apps.operations.cloud_jobs import bounded
 
@@ -19,6 +20,8 @@ def apply_import(actor, makerspace, rows, mapping, progress_callback=None, allow
         return {**preview, "applied": False}
     created = 0
     updated = 0
+    # The columns the sheet really carries (the preview resolved the default mapping when none was sent).
+    mapped = {field for field, column in (mapping or preview.get("mapping") or {}).items() if column}
     with transaction.atomic():
         import_names = {
             item["data"]["name"]
@@ -42,7 +45,7 @@ def apply_import(actor, makerspace, rows, mapping, progress_callback=None, allow
                 continue
             try:
                 with transaction.atomic():
-                    was_created = _apply_import_row(actor, makerspace, item)
+                    was_created = _apply_import_row(actor, makerspace, item, bool(mapping.get("tracking_mode")), mapped)
             except IntegrityError as exc:
                 _record_row_integrity_error(preview, item, exc)
                 continue
@@ -67,7 +70,16 @@ def apply_import(actor, makerspace, rows, mapping, progress_callback=None, allow
     }
 
 
-def _apply_import_row(actor, makerspace, item):
+# Optional columns whose normalised value has a default: on UPDATE an absent column must leave the field alone
+# (decision 1139); only a column that is present, even with an empty cell, may write it.
+_DEFAULTED_ON_ABSENT = {
+    "box": "box_code", "is_public": "is_public", "public_self_checkout_enabled": "public_self_checkout_enabled",
+    "show_public_count": "show_public_count", "public_availability_mode": "public_availability_mode",
+    "image_key": "image_key",
+}
+
+
+def _apply_import_row(actor, makerspace, item, mode_mapped=False, mapped=None):
     data = dict(item["data"])
     box_id = data.pop("box_id", None)
     qr_code = data.pop("qr_code", "")
@@ -90,12 +102,26 @@ def _apply_import_row(actor, makerspace, item):
         makerspace=makerspace, name=name, defaults=create_defaults
     )
     if was_created:
+        if product.tracking_mode == TrackingMode.INDIVIDUAL:
+            # Decision 1091: an individual item's stock is its units; never a bare bucket count.
+            if product.available_quantity != product.total_quantity or any(
+                    getattr(product, field) for field in QUANTITY_BUCKET_FIELDS
+                    if field not in {"total_quantity", "available_quantity"}):
+                raise IntegrityError("Individual-tracked items import with all stock available; other buckets must be 0.")
+            add_units(product, product.total_quantity)
         _link_qr(actor, makerspace, product, qr_code)
         return True
+    mode = data.pop("tracking_mode", product.tracking_mode)  # never written on update (decision 1091)
+    if mode_mapped and mode != product.tracking_mode:
+        raise IntegrityError("Tracking mode of an existing item changes only through the convert-tracking action.")
     update_defaults = {
         field: value for field, value in data.items() if field not in QUANTITY_BUCKET_FIELDS
     }
     update_defaults["box"] = box
+    if mapped is not None:
+        for field, column in _DEFAULTED_ON_ABSENT.items():
+            if column not in mapped:
+                update_defaults.pop(field, None)
     for field, value in update_defaults.items():
         setattr(product, field, value)
     product.save(update_fields=[*update_defaults.keys(), "updated_at"])

@@ -6,7 +6,8 @@ from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
+from django.utils.translation import gettext
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -137,11 +138,12 @@ class MachineListCreateView(APIView):
         responses={
             201: MachineSerializer,
             400: OpenApiResponse(description='Invalid machine details.'),
+            404: OpenApiResponse(description='Unknown machine type, or one outside this makerspace.'),
         },
     )
     def post(self, request, makerspace_id, *args, **kwargs):
         makerspace = require_module(makerspace_id, 'machines')
-        serializer = MachineSerializer(data=request.data)
+        serializer = MachineSerializer(data=request.data, context={'machine_types': _machine_types_for(makerspace_id)})
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         machine_type = get_object_or_404(
@@ -185,7 +187,7 @@ class MachineDetailView(APIView):
         tags=['Admin machines'],
         summary='Retrieve a machine',
         request=None,
-        responses={200: MachineSerializer},
+        responses={403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."), 200: MachineSerializer},
     )
     def get(self, request, pk, *args, **kwargs):
         machine = _resolved_machine(request.user, pk)
@@ -196,14 +198,23 @@ class MachineDetailView(APIView):
         summary='Update a machine',
         request=MachineSerializer,
         responses={
+            403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."),
             200: MachineSerializer,
-            400: OpenApiResponse(description='Invalid machine details.'),
+            400: OpenApiResponse(description='Invalid machine details; machine_type_id is refused with code machine_type_immutable because the type cannot change after creation (decision 1131).'),
+            409: OpenApiResponse(description='machine_retired: a retired machine takes no edits until it is reactivated (decision 1131).'),
         },
     )
     def patch(self, request, pk, *args, **kwargs):
         machine = _resolved_machine(request.user, pk)
         if not access.can_manage_machine(request.user, machine):
             raise PermissionDenied()
+        if not machine.is_active:
+            from apps.machines.service_errors import MachineRetired
+            raise MachineRetired()
+        if hasattr(request.data, 'keys') and 'machine_type_id' in request.data:
+            from rest_framework.exceptions import ErrorDetail
+            raise ValidationError({'machine_type_id': [ErrorDetail(
+                gettext('The machine type cannot be changed after creation.'), code='machine_type_immutable')]})
         serializer = MachineSerializer(machine, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
         # machine_type is immutable after creation: changing it could move a machine

@@ -1,9 +1,8 @@
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.serializers_lending_history import (
     LendingHistoryResponseSerializer,
 )
@@ -42,13 +41,8 @@ class InventoryLendingHistoryView(APIView):
     def get(self, request, pk):
         from apps.accounts import rbac
 
-        # Product-first scoping 404s for non-audit roles / cross-tenant.
-        scoped = rbac.scope_by_action(
-            request.user,
-            rbac.Action.VIEW_AUDIT,
-            InventoryProduct.objects.all(),
-        )
-        product = get_object_or_404(scoped, pk=pk)
+        # 593: no-standing and cross-tenant actors get 404; local staff without VIEW_AUDIT get 403.
+        product = gate_local_action(request.user, rbac.Action.VIEW_AUDIT, InventoryProduct.objects.all(), pk=pk)
         limit, offset = _page(request.query_params)
         all_items = (
             HardwareRequestItem.objects.filter(

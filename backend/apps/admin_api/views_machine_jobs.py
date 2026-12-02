@@ -7,7 +7,9 @@ from decimal import Decimal
 
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
+from django.http import Http404
 from rest_framework import serializers
+from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -15,12 +17,13 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_machine_service import MachineServiceRequestSerializer
 from apps.admin_api.views_machine_service_common import (
     SERVICE_ERRORS, _manage_queryset, _manageable_request, _readable_or_collectable_request, _response,
-    _visible_makerspace,
+    _visible_makerspace, refuse_if_terminal,
 )
 from apps.machines import service_workflow_board as board, service_workflow_review as review
 from apps.machines.models import MachineConsumablePool, MachineJobBatch
 from apps.machines.service_workflow_batch import complete_batch, start_batch
 from apps.machines.service_workflow_collect import mark_uncollected
+from apps.core.input_bounds import MaxItemsValidator, bounded_json_dict
 
 JOB = {200: MachineServiceRequestSerializer, **SERVICE_ERRORS}
 
@@ -37,7 +40,7 @@ class JobQuoteRequestSerializer(serializers.Serializer):
     consumable_pool_id = serializers.IntegerField(required=False, allow_null=True, min_value=1)
     note = serializers.CharField(required=False, allow_blank=True, max_length=2000, default="")
     # Decision 341: staff estimates for the type's profile consumables, priced into the quote.
-    consumable_estimates = serializers.ListField(child=serializers.DictField(), required=False, max_length=32,
+    consumable_estimates = serializers.ListField(child=bounded_json_dict(50), required=False, max_length=32,
                                                  default=list)
 
 
@@ -95,7 +98,9 @@ class QueueNowView(_JobAction):
     @extend_schema(tags=["Admin machine service"], summary="Queue a prepaid job whose charge is settled",
                    request=None, responses=JOB)
     def post(self, request, pk):
-        row, _ = self.job(request, pk)
+        # Bodyless: look the job up directly instead of through `job()`, which decodes a body.
+        row = _manageable_request(request.user, pk)
+        refuse_if_terminal(row)  # 1190(2): a finished job cannot be queued, whatever its prepay flags say
         return _response(review.promote_prepaid(row, actor=request.user) or row)
 
 
@@ -135,9 +140,9 @@ class UncollectedView(APIView):
 class BatchStartSerializer(serializers.Serializer):
     job_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), min_length=2, max_length=50)
     machine_id = serializers.IntegerField(min_value=1)
-    plans = serializers.DictField(child=serializers.DictField(), required=False, default=dict,
+    plans = serializers.DictField(child=bounded_json_dict(20), required=False, default=dict,
                                   help_text="Per job id: estimated_minutes, consumable_pool_id, planned_grams or "
-                                            "planned_quantity -- each job's share, adjustable by staff.")
+                                            "planned_quantity -- each job's share, adjustable by staff.", validators=[MaxItemsValidator(100)])
     note = serializers.CharField(required=False, allow_blank=True, max_length=200, default="")
 
 
@@ -145,7 +150,7 @@ class BatchCompleteSerializer(serializers.Serializer):
     actual_minutes = serializers.IntegerField(min_value=0)
     actual_quantity = serializers.DecimalField(required=False, allow_null=True, max_digits=12, decimal_places=2,
                                                min_value=Decimal("0"))
-    splits = serializers.DictField(required=False, default=dict)
+    splits = serializers.DictField(required=False, default=dict, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(100)])
     pickup_location = serializers.CharField(required=False, allow_blank=True, max_length=120, default="")
 
 
@@ -179,8 +184,13 @@ class BatchCompleteView(APIView):
     @extend_schema(tags=["Admin machine service"], summary="Finish a batch run; time and material are split",
                    request=BatchCompleteSerializer, responses={200: BatchResponseSerializer, **SERVICE_ERRORS})
     def post(self, request, pk):
-        batch = get_object_or_404(MachineJobBatch.objects.all(), pk=pk)
-        space = _visible_makerspace(request.user, batch.makerspace_id)
+        batch = MachineJobBatch.objects.filter(pk=pk).first()
+        if batch is None:
+            raise NotFound()  # bare: missing and foreign ids answer the same body (existence oracle, GAP-MACH2)
+        try:
+            space = _visible_makerspace(request.user, batch.makerspace_id)
+        except Http404:
+            raise NotFound() from None
         running = batch.jobs.filter(status="in_progress").values_list("pk", flat=True)
         if _manage_queryset(request.user, space.pk).filter(pk__in=list(running)).count() != len(running):
             raise serializers.ValidationError({"batch": gettext("This batch has jobs outside your machine scope.")})

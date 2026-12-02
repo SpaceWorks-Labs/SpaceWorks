@@ -2,6 +2,7 @@ from apps.accounts.staff_identity import person_q
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, OpenApiParameter, PolymorphicProxySerializer
+from apps.admin_api.member_request_filters import request_search as _request_search
 from apps.admin_api.list_options import LIST_PARAMETERS, ORDER_PAGE_PARAMETERS, choice_filter, identity_filter, order_list
 from apps.admin_api.serializers_member_list import MembershipListResponseSerializer, MembershipRequestListResponseSerializer
 from rest_framework import status
@@ -144,7 +145,9 @@ class AdminMembershipRequestListView(APIView):
     permission_classes = [IsActiveStaff]
     pagination_class = MembershipPagination
 
-    @extend_schema(description="Requires manage_members in this makerspace; staff role administration and waiver publishing require manage_makerspace.", tags=["Admin memberships"], parameters=[*ORDER_PAGE_PARAMETERS, OpenApiParameter("makerspace_id", int, required=True), OpenApiParameter("state", str)], responses={200: MembershipRequestListResponseSerializer, **ERRORS})
+    @extend_schema(description="Requires manage_members in this makerspace; staff role administration and waiver publishing require manage_makerspace.", tags=["Admin memberships"], parameters=[*ORDER_PAGE_PARAMETERS, OpenApiParameter("makerspace_id", int, required=True), OpenApiParameter("state", str),
+        # DEEP-UX-3: one request by id (a stable detail link) and a search over the applicant or invited email.
+        OpenApiParameter("id", int, description="Select one request within the authorized queue."), OpenApiParameter("q", str, description="Search the applicant's username, name or email, or the invited email.")], responses={200: MembershipRequestListResponseSerializer, **ERRORS})
     def get(self, request):
         makerspace = _makerspace(request.user, request.query_params.get("makerspace_id"))
         queryset = MembershipRequest.objects.filter(makerspace=makerspace).select_related("user", "assigned_role", "admission_payment").prefetch_related("vouches__voucher")
@@ -159,6 +162,7 @@ class AdminMembershipRequestListView(APIView):
         selected_state = choice_filter(request.query_params, "state", MembershipRequest.State.values)
         if selected_state:
             queryset = queryset.filter(state=selected_state)
+        queryset = _request_search(queryset, request.query_params)
         pager = self.pagination_class()
         page = pager.paginate_queryset(order_list(queryset, request.query_params, {"created_at", "state"}, "-created_at"), request)
         return pager.get_paginated_response(MembershipRequestSerializer(page, many=True, context=_admission_context(request.user, page)).data)

@@ -14,6 +14,7 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_machine_candidates import OperatorCandidateSerializer
 from apps.machines import access
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.models import MakerspaceMembership
 from apps.openapi_errors import errors
 
@@ -40,6 +41,7 @@ class MachineUsageCandidatesView(APIView):
             user__retired_at__isnull=True,
             user__deletion_requested_at__isnull=True,
         )
+        query = narrow_memberships(query, request.user, machine.makerspace_id, "manage_machines")  # decision 963
         term = request.query_params.get("q", "").strip()[:100]
         if term:
             query = query.filter(Q(user__username__icontains=term) | Q(user__display_name__icontains=term))

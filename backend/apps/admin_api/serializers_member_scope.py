@@ -12,21 +12,21 @@ class AssignableMachineTypeSerializer(serializers.Serializer):
 class AssignableMachineSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     name = serializers.CharField()
-    machine_type_id = serializers.IntegerField()
+    machine_type_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
 
 
 class MemberMachineScopeSerializer(serializers.Serializer):
     membership_id = serializers.IntegerField()
     scoping_applies = serializers.BooleanField()
-    machine_type_ids = serializers.ListField(child=serializers.IntegerField())
-    machine_ids = serializers.ListField(child=serializers.IntegerField())
+    machine_type_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), max_length=1000)
+    machine_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), max_length=1000)
     available_machine_types = AssignableMachineTypeSerializer(many=True)
     available_machines = AssignableMachineSerializer(many=True)
 
 
 class MemberMachineScopeWriteSerializer(serializers.Serializer):
-    machine_type_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False)
-    machine_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False)
+    machine_type_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), required=False, max_length=1000)
+    machine_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), required=False, max_length=1000)
 
     def validate_machine_type_ids(self, value):
         if len(set(value)) != len(value):

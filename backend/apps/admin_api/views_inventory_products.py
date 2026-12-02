@@ -29,7 +29,8 @@ from apps.admin_api.serializers_inventory import (
 from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.inventory import availability
-from apps.inventory.models import InventoryProduct
+from apps.inventory.models import InventoryProduct, TrackingMode
+from apps.inventory.tracking_conversion_blockers import TrackingConversionRefused
 from apps.makerspaces.guards import require_module
 from apps.openapi_errors import errors
 
@@ -97,7 +98,7 @@ class InventoryListCreateView(generics.ListCreateAPIView):
 @extend_schema_view(
     get=extend_schema(request=None, responses={200: InventoryProductAdminSerializer, **errors(400, 401, 403, 404)}),
     patch=extend_schema(request=InventoryProductAdminUpdateSerializer,
-                        responses={200: InventoryProductAdminUpdateSerializer, **errors(400, 401, 403, 404, 423)}),
+                        responses={200: InventoryProductAdminUpdateSerializer, **errors(400, 401, 403, 404, 409, 423)}),
 )
 @extend_schema(tags=["Admin inventory"], summary="Retrieve or update inventory product")
 class InventoryDetailView(generics.RetrieveUpdateAPIView):
@@ -116,11 +117,14 @@ class InventoryDetailView(generics.RetrieveUpdateAPIView):
             if self.request.method == "PATCH"
             else rbac.Action.VIEW_INVENTORY
         )
-        return rbac.scope_by_action(self.request.user, action, InventoryProduct.objects.select_related("makerspace", "box"))
+        scope = rbac.scope_by_action_or_local_staff if self.request.method == "PATCH" else rbac.scope_by_action
+        return scope(self.request.user, action, InventoryProduct.objects.select_related("makerspace", "box"))
 
     def get_object(self):
         product = super().get_object()
         require_module(product.makerspace, "public_inventory")
+        if self.request.method == "PATCH":
+            require_action(self.request.user, rbac.Action.EDIT_INVENTORY, product.makerspace_id)
         return product
 
     @transaction.atomic
@@ -147,11 +151,11 @@ class InventoryQuantityAdjustmentView(APIView):
         tags=["Admin inventory"],
         summary="Adjust inventory quantity buckets",
         request=InventoryQuantityAdjustmentSerializer,
-        responses={200: InventoryProductAdminSerializer},
+        responses={200: InventoryProductAdminSerializer, **errors(400, 401, 403, 404, 409)},
     )
     def post(self, request, pk, *args, **kwargs):
         product = get_object_or_404(
-            rbac.scope_by_action(
+            rbac.scope_by_action_or_local_staff(
                 request.user,
                 rbac.Action.VIEW_INVENTORY,
                 InventoryProduct.objects.select_related("makerspace"),
@@ -159,7 +163,14 @@ class InventoryQuantityAdjustmentView(APIView):
             pk=pk,
         )
         require_module(product.makerspace_id, "public_inventory")
+        require_action(request.user, rbac.Action.VIEW_INVENTORY, product.makerspace_id)
         require_action(request.user, rbac.Action.EDIT_INVENTORY, product.makerspace_id)
+        if product.tracking_mode == TrackingMode.INDIVIDUAL:
+            # Decision 1091: an individual item's counts are its units (a bucket-only edit is erased by the next unit change).
+            raise TrackingConversionRefused(
+                "individual_stock_is_unit_owned",
+                gettext("This item is individually tracked: add units or move a unit to the fix shelf instead of adjusting counts."),
+            )
         serializer = InventoryQuantityAdjustmentSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data

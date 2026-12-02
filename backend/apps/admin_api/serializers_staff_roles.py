@@ -18,10 +18,10 @@ class StaffRoleCreateSerializer(serializers.Serializer):
                                        help_text="Grant to this community member of the space.")
     email = serializers.EmailField(max_length=254, required=False,
                                    help_text="Send an invitation to this address instead.")
-    roles = serializers.ListField(child=serializers.CharField(), allow_empty=False, max_length=8)
-    machine_type_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), default=list)
-    machine_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), default=list,
-                                        help_text="Individual machines of this space, unioned with the types.")
+    roles = serializers.ListField(child=serializers.CharField(max_length=80), allow_empty=False, max_length=8)
+    machine_type_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), default=list, max_length=1000)
+    machine_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), default=list,
+                                        help_text="Individual machines of this space, unioned with the types.", max_length=1000)
     expires_in_days = serializers.IntegerField(min_value=1, max_value=30, default=7,
                                                help_text="Invitation lifetime (email invitations only).")
 
@@ -32,9 +32,11 @@ class StaffRoleCreateSerializer(serializers.Serializer):
 
 
 class StaffRoleChangeSerializer(serializers.Serializer):
-    roles = serializers.ListField(child=serializers.CharField(), allow_empty=False, max_length=8, required=False)
-    machine_type_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False)
-    machine_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), required=False,
+    roles = serializers.ListField(child=serializers.CharField(max_length=80), allow_empty=False, max_length=8, required=False)
+    machine_type_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807),
+                                             required=False, max_length=1000)
+    machine_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807),
+                                        required=False, max_length=1000,
                                         help_text="Replaces the individual machines; omit to keep them.")
 
     def validate(self, attrs):
@@ -141,7 +143,7 @@ class StaffMachineTypeChoiceSerializer(serializers.Serializer):
 class StaffMachineChoiceSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     name = serializers.CharField()
-    machine_type_id = serializers.IntegerField()
+    machine_type_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
 
 
 class StaffRolePolicySerializer(serializers.Serializer):

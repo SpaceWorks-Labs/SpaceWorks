@@ -21,13 +21,14 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.accounts.models import User
-from apps.admin_api.machine_access import resolve_machine
+from apps.admin_api.machine_access import refuse_if_retired, resolve_machine
 from apps.admin_api.permissions import IsActiveStaff
 from apps.audit import services as audit
 from apps.machines import access
 from apps.machines.access_grants_services import bulk_grant, can_grant, manageable_grants, revoke_access
 from apps.machines.models import Machine, MachineAccessGrant, MachineType
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.openapi_errors import errors
 
@@ -75,11 +76,11 @@ class MachineAccessGrantPageSerializer(serializers.Serializer):
 
 
 class MachineAccessCreateSerializer(serializers.Serializer):
-    member_ids = serializers.ListField(child=serializers.IntegerField(), max_length=200, required=False, default=list)
+    member_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), max_length=200, required=False, default=list)
     # The member register selects memberships, not accounts: either id list works (same space only).
-    membership_ids = serializers.ListField(child=serializers.IntegerField(), max_length=200, required=False, default=list)
-    machine_id = serializers.IntegerField(required=False, allow_null=True)
-    machine_type_id = serializers.IntegerField(required=False, allow_null=True)
+    membership_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), max_length=200, required=False, default=list)
+    machine_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+    machine_type_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     expires_at = serializers.DateTimeField(required=False, allow_null=True)
     note = serializers.CharField(required=False, allow_blank=True, max_length=1000, default="")
 
@@ -164,12 +165,17 @@ class MachineAccessView(APIView):
                 Q(makerspace=space) | Q(makerspace__isnull=True)), pk=v["machine_type_id"])
         if not can_grant(request.user, space, machine=machine, machine_type=machine_type):
             raise PermissionDenied()
+        if machine is not None:
+            refuse_if_retired(machine)  # 1136(a), 1190: a grant on a retired machine was a 201 (MACH-FINISH)
         wanted = set(v["member_ids"]) | set(MakerspaceMembership.objects.filter(
             makerspace=space, pk__in=v["membership_ids"]).values_list("user_id", flat=True))
         # Only this space's active members are ever looked up (L-M4): an account that exists elsewhere
         # and an id that exists nowhere get the same answer, so the route is no global user-id oracle.
-        members = list(User.objects.filter(is_active=True, pk__in=MakerspaceMembership.objects.filter(
-            makerspace=space, status="active", user_id__in=wanted).values("user_id")))
+        # Decision 963: a unit/grouping-limited machine manager reaches only members inside their scope; an
+        # out-of-scope id gets the same "not a member" answer as an id that exists nowhere.
+        members = list(User.objects.filter(is_active=True, pk__in=narrow_memberships(MakerspaceMembership.objects.filter(
+            makerspace=space, status="active", user_id__in=wanted), request.user, space.pk,
+            "manage_machines").values("user_id")))
         found = {m.pk for m in members}
         done, failed = bulk_grant(request.user, space, members, machine=machine, machine_type=machine_type,
                                   expires_at=v.get("expires_at"), note=v.get("note", ""))
@@ -202,6 +208,7 @@ class MachineOpenAccessView(APIView):
         require_module(machine.makerspace_id, "machines")
         if not access.is_machine_admin(request.user, machine):
             raise PermissionDenied()
+        refuse_if_retired(machine)  # 1136(a), 1190
         data = OpenAccessSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         value = data.validated_data["open_to_all_members"]

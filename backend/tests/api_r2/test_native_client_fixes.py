@@ -134,11 +134,10 @@ def test_native_header_on_slug_route_is_checked_against_the_slug(method, name):
     assert "could not be resolved" not in str(getattr(matched, "data", "") or "")
 
     mismatched = _call(_client(access, other), method, name, home.slug)
-    assert mismatched.status_code == 403
-    assert "does not match" in str(mismatched.data["detail"])
-
     unknown = _call(_client(access, home), method, name, "no-such-space")
-    assert unknown.status_code == 403
+    # Decision 1119(b): a foreign public slug and a missing slug answer the SAME 403 text, so the refusal tells nothing about which exists.
+    assert mismatched.status_code == unknown.status_code == 403
+    assert str(mismatched.data["detail"]) == str(unknown.data["detail"]) == "Makerspace target could not be resolved."
 
 
 @pytest.mark.django_db

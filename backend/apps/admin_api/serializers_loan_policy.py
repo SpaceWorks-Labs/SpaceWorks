@@ -2,6 +2,7 @@ from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
 
 from apps.makerspaces.models_loan_policy import MakerspaceLoanPolicy, validate_reminder_offsets
+from apps.core.input_bounds import MaxItemsValidator
 
 
 @extend_schema_field({
@@ -10,7 +11,7 @@ from apps.makerspaces.models_loan_policy import MakerspaceLoanPolicy, validate_r
     "description": "Signed whole hours from due time: negative before, zero due, positive overdue.",
 })
 class LoanReminderOffsetsField(serializers.JSONField):
-    pass
+    default_validators = [MaxItemsValidator(100)]  # the schema above says maxItems 100
 
 
 class ReturnPolicySerializer(serializers.ModelSerializer):

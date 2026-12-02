@@ -40,7 +40,7 @@ class MemberUnitListSerializer(serializers.Serializer):
 
 class MemberUnitCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=120)
-    parent_id = serializers.IntegerField(required=False, allow_null=True)
+    parent_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     code = serializers.CharField(max_length=6, required=False, allow_blank=True)
     payment_instructions = serializers.CharField(max_length=2000, required=False, allow_blank=True)
     sort_order = serializers.IntegerField(required=False, min_value=0, max_value=100000)
@@ -54,7 +54,7 @@ class MemberUnitUpdateSerializer(serializers.Serializer):
 
 
 class MemberUnitMoveSerializer(serializers.Serializer):
-    parent_id = serializers.IntegerField(allow_null=True, help_text="The new parent; null makes it a top-level unit.")
+    parent_id = serializers.IntegerField(allow_null=True, help_text="The new parent; null makes it a top-level unit.", min_value=1, max_value=9223372036854775807)
 
 
 class MemberUnitLevelsSerializer(serializers.Serializer):
@@ -62,7 +62,7 @@ class MemberUnitLevelsSerializer(serializers.Serializer):
 
 
 class UnitAssignmentSerializer(serializers.Serializer):
-    unit_id = serializers.IntegerField(allow_null=True, help_text="Null removes the assignment.")
+    unit_id = serializers.IntegerField(allow_null=True, help_text="Null removes the assignment.", min_value=1, max_value=9223372036854775807)
 
 
 class UnitAssignmentResultSerializer(serializers.Serializer):
@@ -71,7 +71,7 @@ class UnitAssignmentResultSerializer(serializers.Serializer):
 
 
 class PlanUnitsSerializer(serializers.Serializer):
-    unit_ids = serializers.ListField(child=serializers.IntegerField(), max_length=500,
+    unit_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), max_length=500,
                                      help_text="Empty means the plan is offered in every unit.")
 
 
@@ -86,5 +86,5 @@ class MemberImportReviewSerializer(serializers.Serializer):
 
 
 class ReviewDecisionSerializer(serializers.Serializer):
-    id = serializers.IntegerField(help_text="The ImportedMember id.")
-    review_status = serializers.CharField()
+    id = serializers.IntegerField(help_text="The ImportedMember id.", min_value=1, max_value=9223372036854775807)
+    review_status = serializers.CharField(max_length=32)

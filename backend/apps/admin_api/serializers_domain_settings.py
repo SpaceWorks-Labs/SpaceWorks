@@ -12,6 +12,7 @@ from rest_framework import serializers
 
 from apps.makerspaces.domain_settings import DOMAINS
 from apps.makerspaces.models import Makerspace
+from apps.core.input_bounds import MaxItemsValidator
 
 
 _UNKNOWN = "Unknown or read-only setting."
@@ -44,13 +45,13 @@ class DomainSettingValuesSerializer(serializers.Serializer):
         required=False, help_text="events domain.",
     )
     event_reminder_lead_hours = serializers.ListField(
-        child=serializers.IntegerField(), required=False, help_text="events domain.",
+        child=serializers.IntegerField(min_value=1, max_value=8760), required=False, help_text="events domain.", max_length=100,
     )
     booking_requester_notifications_enabled = serializers.BooleanField(
         required=False, help_text="bookings domain.",
     )
     booking_reminder_lead_hours = serializers.ListField(
-        child=serializers.IntegerField(), required=False, help_text="bookings domain.",
+        child=serializers.IntegerField(min_value=1, max_value=8760), required=False, help_text="bookings domain.", max_length=100,
     )
     filament_low_stock_threshold_grams = serializers.DecimalField(
         max_digits=10, decimal_places=2, required=False, help_text="machines domain.",
@@ -75,7 +76,7 @@ class DomainSettingsSerializer(serializers.Serializer):
 class DomainSettingsUpdateSerializer(serializers.Serializer):
     features = serializers.DictField(
         child=serializers.BooleanField(), required=False,
-        help_text="Feature key -> on/off. Only this domain's keys; others are refused.",
+        help_text="Feature key -> on/off. Only this domain's keys; others are refused.", validators=[MaxItemsValidator(200)],
     )
     settings = DomainSettingValuesSerializer(required=False)
 

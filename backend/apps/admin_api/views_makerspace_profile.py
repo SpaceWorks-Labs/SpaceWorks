@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.serializers_makerspace_profile import (
     MakerspaceProfileSerializer, ProfileErrorSerializer, ProfileGateErrorSerializer,
     profile_payload,
@@ -34,6 +34,10 @@ class MakerspaceProfileView(APIView):
     def _queryset(self, request):
         return rbac.scope_by_action(request.user, rbac.Action.MANAGE_MAKERSPACE,
                                     servable_queryset(), field="id")
+
+    def _gate(self, request, makerspace_id):
+        # 593: local staff without MANAGE_MAKERSPACE get 403; no-standing actors keep 404.
+        gate_local_action(request.user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(), field="id", pk=makerspace_id)
 
     def handle_exception(self, exc):
         if isinstance(exc, ParseError):
@@ -83,6 +87,7 @@ class MakerspaceProfileView(APIView):
         responses={200: MakerspaceProfileSerializer, **errors(401, 403, 404)},
     )
     def get(self, request, makerspace_id):
+        self._gate(request, makerspace_id)
         makerspace = get_object_or_404(self._queryset(request), pk=makerspace_id)
         payments = rbac.scope_by_action(request.user, rbac.Action.MANAGE_MAKERSPACE,
                                        MakerspacePaymentSettings.objects.filter(makerspace=makerspace))
@@ -101,6 +106,7 @@ class MakerspaceProfileView(APIView):
     )
     def patch(self, request, makerspace_id):
         # Check scope before validation, then validate before creating any rows.
+        self._gate(request, makerspace_id)
         get_object_or_404(self._queryset(request), pk=makerspace_id)
         serializer = MakerspaceProfileSerializer(data=request.data, partial=True)
         if not serializer.is_valid():

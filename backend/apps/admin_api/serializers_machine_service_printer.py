@@ -52,7 +52,7 @@ class PrinterPoolVisibilitySerializer(serializers.Serializer):
 
 class PrinterPoolCorrectionSerializer(serializers.Serializer):
     quantity_delta = serializers.DecimalField(max_digits=12, decimal_places=2)
-    reason = serializers.CharField(allow_blank=False, trim_whitespace=True)
+    reason = serializers.CharField(allow_blank=False, trim_whitespace=True, max_length=2000)
 
 
 class TypedManualUsageSerializer(serializers.Serializer):
@@ -64,7 +64,7 @@ class TypedManualUsageSerializer(serializers.Serializer):
     duration_minutes = serializers.IntegerField(min_value=0)
     outcome = serializers.ChoiceField(choices=("success", "failed"))
     percent_complete = serializers.IntegerField(min_value=0, max_value=100, default=100)
-    reason = serializers.CharField(required=False, allow_blank=True)
+    reason = serializers.CharField(required=False, allow_blank=True, max_length=2000)
     grams = serializers.DecimalField(required=False, max_digits=12, decimal_places=2, min_value=Decimal("0"), default=Decimal("0"))
     quantity = serializers.DecimalField(required=False, max_digits=12, decimal_places=2, min_value=Decimal("0"))
     metering_unit = serializers.ChoiceField(choices=("minutes", "weight", "volume", "length", "count"), required=False)

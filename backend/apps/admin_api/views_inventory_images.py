@@ -23,6 +23,7 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.inventory.models import InventoryProduct
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.limits import charge_upload
+from apps.openapi_errors import errors
 
 
 class InventoryProductImageView(APIView):
@@ -30,7 +31,7 @@ class InventoryProductImageView(APIView):
 
     def _product(self, request, pk):
         product = get_object_or_404(
-            rbac.scope_by_action(
+            rbac.scope_by_action_or_local_staff(
                 request.user,
                 rbac.Action.VIEW_INVENTORY,
                 InventoryProduct.objects.select_related("makerspace"),
@@ -38,6 +39,7 @@ class InventoryProductImageView(APIView):
             pk=pk,
         )
         require_module(product.makerspace_id, "public_inventory")
+        require_action(request.user, rbac.Action.VIEW_INVENTORY, product.makerspace_id)
         require_action(request.user, rbac.Action.EDIT_INVENTORY, product.makerspace_id)
         return product
 
@@ -46,6 +48,7 @@ class InventoryProductImageView(APIView):
         summary="Create an inventory product image upload URL",
         request=PublicImageUploadRequestSerializer,
         responses={
+            **errors(401, 403, 404),
             201: PublicImageUploadResponseSerializer,
             400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
             409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
@@ -82,6 +85,7 @@ class InventoryProductImageView(APIView):
         summary="Attach an uploaded image to an inventory product",
         request=PublicImageAttachRequestSerializer,
         responses={
+            **errors(401, 403, 404),
             200: InventoryProductAdminSerializer,
             400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
             409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
@@ -157,7 +161,9 @@ class InventoryProductImageView(APIView):
     @extend_schema(
         tags=["Admin inventory"],
         summary="Clear an inventory product image",
+        request=None,
         responses={
+            **errors(401, 403, 404),
             200: InventoryProductAdminSerializer,
         },
     )

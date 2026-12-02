@@ -8,14 +8,13 @@ partially-applied write.
 """
 
 from django.http import Http404
-from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.serializers_domain_settings import (
     DomainSettingsSerializer,
     DomainSettingsUpdateSerializer,
@@ -39,8 +38,8 @@ _DOMAIN = OpenApiParameter(
     ),
 )
 _NOT_FOUND = errors(404, e404=(
-    "Unknown domain, or the makerspace is not servable or the actor lacks this "
-    "domain's action there."
+    "Unknown domain, or the makerspace is not servable or the actor has no standing there "
+    "(staff standing without this domain's action is 403)."
 ))
 
 
@@ -51,10 +50,10 @@ class MakerspaceDomainSettingsView(APIView):
         spec = DOMAINS.get(domain)
         if spec is None:
             raise Http404
-        spaces = rbac.scope_by_action(
-            request.user, spec.action, servable_queryset(), field="id",
+        # 593/1069: staff standing without the domain action is 403; no standing or an unservable space is 404.
+        makerspace = gate_local_action(
+            request.user, spec.action, servable_queryset(), field="id", pk=makerspace_id,
         )
-        makerspace = get_object_or_404(spaces, pk=makerspace_id)
         self.check_object_permissions(request, makerspace)
         return makerspace
 

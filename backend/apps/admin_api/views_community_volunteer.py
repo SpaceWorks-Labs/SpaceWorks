@@ -18,7 +18,7 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_membership_l4_common import staff_space
 from apps.admin_api.views_roles import ERRORS
 from apps.makerspaces import volunteer_credit, volunteer_hours
-from apps.makerspaces.models import VolunteerCredit, VolunteerHourEntry
+from apps.makerspaces.models import MakerspaceMembership, VolunteerCredit, VolunteerHourEntry
 from apps.makerspaces.serializers_community import (
     VoidInputSerializer, VolunteerCreditSerializer, VolunteerDecisionSerializer, VolunteerEntrySerializer,
     VolunteerImportResultSerializer, VolunteerLogInputSerializer,
@@ -62,7 +62,7 @@ class VolunteerHoursListView(APIView):
         data = VolunteerLogInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = dict(data.validated_data)
-        member = User.objects.filter(pk=values.pop("member_id", None)).first()
+        member = User.objects.filter(pk=values.pop("member_id", None), pk__in=MakerspaceMembership.objects.filter(makerspace=space, status="active").values("user_id")).first()  # gmem3: no account oracle
         if member is None:
             raise NotFound(gettext("No account matches that member."))
         entry = volunteer_hours.log_hours(request.user, space, member, by_staff=True, **values)

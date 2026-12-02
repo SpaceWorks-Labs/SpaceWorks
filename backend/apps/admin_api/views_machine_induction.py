@@ -44,10 +44,14 @@ def _overview(actor, event):
     member_ids = set(MakerspaceMembership.objects.filter(
         makerspace=event.makerspace, status="active").values_list("user_id", flat=True))
     attendees = []
+    from apps.makerspaces.member_unit_scope import allowed_user_ids
+    in_scope = allowed_user_ids(actor, event.makerspace_id, rbac.Action.MANAGE_MACHINES)  # decision 963
     # The attendee list is the event's data: it is shown only through an induction link for a
     # certification the reader may grant, never for an arbitrary event of the space.
     for registration in induction.attendees(event) if links else ():
         user = registration.member
+        if in_scope is not None and user.pk not in in_scope:
+            continue
         held = [row.certification_type_id for row in links if induction.holds_type(user, row.certification_type)]
         attendees.append({"user_id": user.pk, "name": _name(user), "is_member": user.pk in member_ids,
                           "certified_type_ids": held})

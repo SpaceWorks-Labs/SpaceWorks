@@ -165,21 +165,21 @@ class ApiClientDetailView(RecentReauthenticationMixin, generics.RetrieveUpdateDe
             changing_scopes or "client_type" in serializer.validated_data
         )
         with transaction.atomic():
+            # Every PATCH re-reads the row under FOR UPDATE: serializer.save() full-saves
+            # the instance, so a stale one would overwrite a concurrent revoke/rename.
+            # Do not join the nullable makerspace FK in this FOR UPDATE query.
+            serializer.instance = ApiClient.objects.select_for_update().get(
+                pk=serializer.instance.pk
+            )
+            previous_scopes = list(serializer.instance.scopes)
+            makerspace = _related_makerspace(serializer.instance.makerspace_id)
+            serializer.instance.makerspace = makerspace
             if changing_scope_ceiling:
-                # Do not join the nullable makerspace FK in this FOR UPDATE query.
-                serializer.instance = ApiClient.objects.select_for_update().get(
-                    pk=serializer.instance.pk
-                )
-                previous_scopes = list(serializer.instance.scopes)
-                makerspace = _related_makerspace(serializer.instance.makerspace_id)
-                serializer.instance.makerspace = makerspace
                 # is_valid() ran before the lock. Check the combined incoming values
                 # against the row state that will actually be persisted.
                 serializer.validate_client_type_scope_ceiling(
                     serializer.validated_data
                 )
-            else:
-                makerspace = serializer.instance.makerspace
             was_active = serializer.instance.is_active
             reactivating = (
                 not was_active

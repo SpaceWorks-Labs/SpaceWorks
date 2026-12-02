@@ -1,5 +1,7 @@
 from django.utils.translation import gettext
+from django.db import IntegrityError, transaction
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 
 from apps.integrations.models_destinations import (
     NotificationDestination,
@@ -9,12 +11,23 @@ from apps.integrations.notification_enums import ChatNotificationChannel
 from apps.integrations.webhook_validation import validate_webhook_url
 
 
+def save_destination(destination):
+    """Translate only the label constraint, after the failed savepoint is rolled back."""
+    try:
+        with transaction.atomic():
+            destination.save()
+    except IntegrityError as exc:
+        if getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None) != "uniq_notification_destination_label":
+            raise
+        raise serializers.ValidationError({"label": [UniqueValidator.message]}, code="unique") from exc
+
+
 class DestinationScopeSerializer(serializers.Serializer):
     machine_type_ids = serializers.ListField(
-        child=serializers.IntegerField(), required=False
+        child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), required=False, max_length=1000
     )
-    machine_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
-    category_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
+    machine_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), required=False, max_length=1000)
+    category_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), required=False, max_length=1000)
 
 
 class NotificationDestinationSerializer(serializers.ModelSerializer):
@@ -83,6 +96,17 @@ class NotificationDestinationWriteSerializer(serializers.Serializer):
     is_active = serializers.BooleanField(required=False, default=True)
     payload_version = serializers.ChoiceField(choices=(1, 2), required=False)
     scope = DestinationScopeSerializer(required=False)
+
+    def validate_unique_label(self, makerspace, attrs):
+        # Called under the shared tenant lock by both POST and PUT.
+        duplicates = NotificationDestination.objects.filter(
+            makerspace=makerspace, channel=attrs["channel"], label=attrs["label"],
+        )
+        existing = self.context.get("instance")
+        if existing is not None:
+            duplicates = duplicates.exclude(pk=existing.pk)
+        if duplicates.exists():
+            raise serializers.ValidationError({"label": [UniqueValidator.message]}, code="unique")
 
     def validate(self, attrs):
         channel = attrs["channel"]

@@ -12,6 +12,7 @@ from apps.machines import job_risk
 from apps.machines.service_queue_eta_serializers import ServiceRequestEtaSerializer, eta_for
 from apps.payments.models import Payment
 from apps.payments.serializers import StaffPaymentSerializer
+from apps.core.input_bounds import MaxItemsValidator, bounded_json_dict
 
 
 class ServiceRequesterSerializer(serializers.Serializer):
@@ -156,12 +157,12 @@ class MachineServiceSubmitSerializer(serializers.Serializer):
     requester_id = serializers.IntegerField(min_value=1)
     machine_id = serializers.IntegerField(min_value=1)
     title = serializers.CharField(max_length=200, trim_whitespace=True)
-    description = serializers.CharField(required=False, allow_blank=True)
-    source_link = serializers.URLField(required=False, allow_blank=True)
-    requester_name = serializers.CharField(required=False, allow_blank=True)
-    contact_email = serializers.EmailField(required=False, allow_blank=True)
+    description = serializers.CharField(required=False, allow_blank=True, max_length=10000)
+    source_link = serializers.URLField(required=False, allow_blank=True, max_length=2000)
+    requester_name = serializers.CharField(required=False, allow_blank=True, max_length=200)
+    contact_email = serializers.EmailField(required=False, allow_blank=True, max_length=254)
     contact_phone = serializers.CharField(required=False, allow_blank=True, max_length=32)
-    capability_payload = serializers.JSONField(required=False)
+    capability_payload = serializers.JSONField(required=False, validators=[MaxItemsValidator(100)])
     certification_override_reason = serializers.CharField(
         required=False, allow_blank=True, max_length=1000, write_only=True,
         help_text="Submits the job for a member who lacks a required certification. Honoured only "
@@ -172,7 +173,7 @@ class MachineServiceSubmitSerializer(serializers.Serializer):
 class ServiceAcceptSerializer(serializers.Serializer):
     estimated_minutes = serializers.IntegerField(required=False, min_value=0)
     planned_grams = serializers.DecimalField(required=False, max_digits=12, decimal_places=2, min_value=Decimal("0"))
-    note = serializers.CharField(required=False, allow_blank=True)
+    note = serializers.CharField(required=False, allow_blank=True, max_length=2000)
     override_length = serializers.BooleanField(required=False, default=False,
                                                help_text="Accept a job longer than the type allows.")
 
@@ -184,7 +185,7 @@ FAIL_CODES = ("adhesion", "nozzle_jam", "material_ran_out", "machine_fault", "po
 
 
 class ServiceRejectSerializer(serializers.Serializer):
-    reason = serializers.CharField(allow_blank=False, trim_whitespace=True)
+    reason = serializers.CharField(allow_blank=False, trim_whitespace=True, max_length=2000)
     code = serializers.ChoiceField(required=False, allow_blank=True, default="", choices=REJECT_CODES)
 
 
@@ -220,14 +221,14 @@ class ServiceCompleteSerializer(serializers.Serializer):
     actual_minutes = serializers.IntegerField(min_value=0)
     actual_grams = serializers.DecimalField(required=False, max_digits=12, decimal_places=2, min_value=Decimal("0"))
     actual_quantity = serializers.DecimalField(required=False, max_digits=12, decimal_places=2, min_value=Decimal("0"))
-    consumptions = ServiceConsumptionInputSerializer(many=True, required=False, default=list)
+    consumptions = ServiceConsumptionInputSerializer(many=True, required=False, default=list, max_length=100)
     # Decision 341: actual use of the type's profile consumables, by key.
-    profile_consumptions = serializers.ListField(child=serializers.DictField(), required=False, max_length=32,
+    profile_consumptions = serializers.ListField(child=bounded_json_dict(50), required=False, max_length=32,
                                                  default=list)
 
 
 class ServiceFailSerializer(ServiceCompleteSerializer):
-    reason = serializers.CharField(allow_blank=False, trim_whitespace=True)
+    reason = serializers.CharField(allow_blank=False, trim_whitespace=True, max_length=2000)
     percent_complete = serializers.IntegerField(min_value=0, max_value=100)
     code = serializers.ChoiceField(required=False, allow_blank=True, default="", choices=FAIL_CODES)
     fault = serializers.ChoiceField(required=False, allow_blank=True, default="", choices=("space", "member"),
@@ -249,6 +250,8 @@ class EmptyServiceActionSerializer(serializers.Serializer):
 
 
 class ServiceFilePresignSerializer(serializers.Serializer):
+    """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
+    size = serializers.IntegerField(required=False, min_value=1)
     filename = serializers.CharField(max_length=255)
     content_type = serializers.CharField(max_length=128)
 

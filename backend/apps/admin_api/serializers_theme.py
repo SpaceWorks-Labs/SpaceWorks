@@ -1,5 +1,6 @@
 from drf_spectacular.utils import OpenApiResponse, extend_schema_field
 from rest_framework import serializers
+from apps.core.input_bounds import MaxItemsValidator
 
 
 @extend_schema_field({
@@ -20,6 +21,7 @@ from rest_framework import serializers
 })
 class ThemeConfigField(serializers.JSONField):
     """Document the closed JSON object while retaining existing partial blobs."""
+    default_validators = [MaxItemsValidator(4)]  # THEME_KEYS: mode, primary_color, accent_color, logo_url
 
 
 MAKERSPACE_WRITE_ERRORS = {

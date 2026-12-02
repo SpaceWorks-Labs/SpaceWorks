@@ -24,6 +24,7 @@ PASSWORD = "strong-device-password"
 MISMATCH = "Makerspace target does not match the selected makerspace."
 CONTEXT_MISMATCH = "Account context does not match this makerspace."
 UNRESOLVED = "Makerspace target could not be resolved."
+STAFF_ROLE = "A staff role in this makerspace is required."
 
 
 def bearer(access):
@@ -87,13 +88,13 @@ def test_event_programme_route_checks_the_events_space_against_the_header(phone,
         ]
     else:
         assert admitted.data == {"count": 0, "next": None, "previous": None, "results": []}
+    # Decision 625: an event id in the path is an object lookup, so a foreign event and a missing one
+    # answer byte-identically (the fixed-tenant wording would reveal that the other tenant's id exists).
     mismatch = call(client, own, "get", template.format(pk=theirs.pk))
-    # The account surface pins the staff grant before native header validation runs.
-    assert_gate_refusal(mismatch, CONTEXT_MISMATCH)
     missing = call(client, own, "get", template.format(pk=987654))
-    assert missing.status_code == 403
-    assert missing.data["code"] == "permission_denied"
-    assert missing.data["detail"] == "A staff role in this makerspace is required."
+    assert_gate_refusal(mismatch, STAFF_ROLE)
+    assert_gate_refusal(missing, STAFF_ROLE)
+    assert mismatch.content == missing.content
 
 
 def test_event_image_and_insights_resolve_their_space(phone):
@@ -105,7 +106,12 @@ def test_event_image_and_insights_resolve_their_space(phone):
     assert cleared.data["image_url"] is None
     mine.refresh_from_db()
     assert mine.image_key == ""
-    assert_gate_refusal(call(client, own, "delete", f"/api/v1/admin/events/{theirs.pk}/image"), CONTEXT_MISMATCH)
+    foreign_image = call(client, own, "delete", f"/api/v1/admin/events/{theirs.pk}/image")
+    missing_image = call(client, own, "delete", "/api/v1/admin/events/987654/image")
+    assert_gate_refusal(foreign_image, STAFF_ROLE)
+    assert_gate_refusal(missing_image, STAFF_ROLE)
+    assert foreign_image.content == missing_image.content
+    # A makerspace named in the query is visible in the request itself: the context-mismatch text stays.
     assert_gate_refusal(call(client, own, "get", f"/api/v1/admin/events/insights/?makerspace={other.pk}"), CONTEXT_MISMATCH)
     insights = call(client, own, "get", f"/api/v1/admin/events/insights/?makerspace={own.pk}")
     assert insights.status_code == 200
@@ -126,10 +132,28 @@ def test_api_client_by_id_matches_the_selected_space_and_a_global_client_is_refu
     assert {key: detail.data[key] for key in ("id", "label", "client_id", "makerspace")} == {
         "id": owned.pk, "label": "own", "client_id": "ck_mobstaff_own", "makerspace": own.pk,
     }
-    assert_gate_refusal(call(client, own, "get", f"/api/v1/admin/api-clients/{foreign.pk}"), MISMATCH)
-    assert_gate_refusal(call(client, own, "get", f"/api/v1/admin/api-clients/{global_client.pk}"), UNRESOLVED)
+    # Decision 625: foreign, global-owner and missing client ids all answer the same body.
+    missing = call(client, own, "get", "/api/v1/admin/api-clients/987654")
+    assert_gate_refusal(missing, STAFF_ROLE)
+    for pk in (foreign.pk, global_client.pk):
+        refused = call(client, own, "get", f"/api/v1/admin/api-clients/{pk}")
+        assert_gate_refusal(refused, STAFF_ROLE)
+        assert refused.content == missing.content
     rotate = call(client, own, "post", f"/api/v1/admin/api-clients/{foreign.pk}/rotate-secret")
-    assert_gate_refusal(rotate, MISMATCH)
+    assert_gate_refusal(rotate, STAFF_ROLE)
+    assert rotate.content == call(client, own, "post", "/api/v1/admin/api-clients/987654/rotate-secret").content
+
+
+def test_path_visible_makerspace_mismatch_keeps_the_context_text_and_objects_never_derive_it(phone):
+    client, own, other = phone
+    # The makerspace id is in the PATH: the caller can already see the mismatch, so it is named.
+    path_visible = call(client, own, "get", f"/api/v1/admin/makerspace/{other.pk}/api-clients")
+    assert_gate_refusal(path_visible, CONTEXT_MISMATCH)
+    # Foreign == missing for an object route, and never the context-mismatch wording.
+    foreign_event = call(client, own, "get", f"/api/v1/admin/events/{make_event(other).pk}/teams/")
+    missing_event = call(client, own, "get", "/api/v1/admin/events/987654/teams/")
+    assert foreign_event.content == missing_event.content
+    assert foreign_event.data["detail"] != CONTEXT_MISMATCH
 
 
 def test_telegram_test_alert_takes_its_space_from_the_body(phone, monkeypatch):

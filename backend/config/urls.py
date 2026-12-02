@@ -187,6 +187,8 @@ urlpatterns = [
     # Release 2 L3: the shared card engine (designs, jobs, member-card extras).
     path("api/v1/admin/", include("apps.card_designs.urls_admin")),
     path("api/v1/member/", include("apps.card_designs.urls_member")),
+    path("api/v1/member/", include("apps.groupings.urls_member")),  # decision 960: my grouping values (read-only)
+    path("api/v1/member/", include("apps.member_answers.urls")),  # join package: complete my details
     path("api/v1/public/", include("apps.card_designs.urls_public")),
     # Apple's pass web service: pass-token auth, outside the HMAC-protected public prefixes.
     path("api/v1/wallet/", include("apps.card_designs.urls_wallet")),
@@ -229,6 +231,19 @@ urlpatterns = [
     path("api/v1/integrations/", include("apps.integrations.urls")),
     *separable("procurement", "api/v1/procurement/", "apps.procurement.urls"),
     *separable("notifications", "api/v1/notifications/", "apps.notifications.urls"),
+    # Decision 980 (COMP-4): membership pause (staff and the member's own).
+    path("api/v1/admin/", include("apps.makerspaces.urls_membership_freeze_admin")),
+    path("api/v1/member/", include("apps.makerspaces.urls_membership_freeze_member")),
+    # Decision 975 (JOIN-B2): tests / quizzes on the form engine (staff and the member's own).
+    path("api/v1/admin/", include("apps.forms_quiz.urls_admin")),
+    path("api/v1/member/", include("apps.forms_quiz.urls_member")),
+    # Decision 980 (COMP-4): lost and found.
+    path("api/v1/admin/", include("apps.makerspaces.urls_lost_found_admin")),
+    path("api/v1/member/", include("apps.makerspaces.urls_lost_found_member")),
+    # Decision 980 (COMP-4): the space notice board (staff, member and public reads).
+    *separable("notifications", "api/v1/admin/", "apps.notifications.urls_notices_admin"),
+    *separable("notifications", "api/v1/member/", "apps.notifications.urls_notices_member"),
+    *separable("notifications", "api/v1/", "apps.notifications.urls_notices_public"),
     path("schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
         "api/docs/",

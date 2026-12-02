@@ -21,10 +21,10 @@ class MakerspacePaymentSettingsSerializer(serializers.ModelSerializer):
         write_only=True, required=False, allow_blank=True, max_length=255
     )
     stripe_secret_key = serializers.CharField(
-        write_only=True, required=False, allow_blank=True
+        write_only=True, required=False, allow_blank=True, max_length=256
     )
     stripe_webhook_secret = serializers.CharField(
-        write_only=True, required=False, allow_blank=True
+        write_only=True, required=False, allow_blank=True, max_length=256
     )
     stripe_secret_key_set = serializers.SerializerMethodField()
     stripe_webhook_secret_set = serializers.SerializerMethodField()
@@ -165,10 +165,10 @@ class PlatformStripeConnectSettingsSerializer(serializers.ModelSerializer):
         write_only=True, required=False, allow_blank=True, max_length=255
     )
     stripe_secret_key = serializers.CharField(
-        write_only=True, required=False, allow_blank=True
+        write_only=True, required=False, allow_blank=True, max_length=256
     )
     stripe_webhook_secret = serializers.CharField(
-        write_only=True, required=False, allow_blank=True
+        write_only=True, required=False, allow_blank=True, max_length=256
     )
     stripe_secret_key_set = serializers.SerializerMethodField()
     stripe_webhook_secret_set = serializers.SerializerMethodField()

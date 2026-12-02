@@ -12,6 +12,10 @@ is refused by `clean_params`):
     staff / verified / minor / volunteer = true|false          waiver_needed = true
     title                  member title id (any assignment)    unit   unit id; the unit and everything beneath it
     status                 membership status (default "active" where a caller applies it)
+    grouping               "<dimension id>:<value id>" -- members holding that value or one beneath it (membership.groupings)
+    smart_group            smart group id -- members matching its saved conditions (membership.groupings)
+    details                "incomplete" | "complete" -- members whose answers on file do / do not cover the questions the
+                           join form CURRENTLY requires (membership.member_answers; ignored while it is off)
 
 `standing` keeps its roster meaning (account access: active | restricted | suspended); the register's term
 standings are the `chip` values. Unit scope (O-B1) is applied here whenever `actor` is passed, so a scoped lead can
@@ -37,7 +41,7 @@ CHIPS = (*TERM_CHIPS, *REQUEST_CHIPS)
 # The register's historical `standing=` values, accepted as chip aliases.
 LEGACY_STANDINGS = {"ending_soon": "expiring"}
 PARAMS = ("q", "role", "standing", "joined_after", "joined_before", "plan", "staff", "verified", "minor",
-          "volunteer", "waiver_needed", "status", "title", "unit", "chip")
+          "volunteer", "waiver_needed", "status", "title", "unit", "chip", "grouping", "smart_group", "details")
 _NUMBER = re.compile(r"(\d{1,9})\s*$")
 
 
@@ -94,6 +98,37 @@ def _search(queryset, term):
     return queryset.filter(query)
 
 
+def _apply_groupings(queryset, params, space):
+    """Decision 960: the grouping and smart-group filters. Inert (ignored, like an unknown value) while
+    `membership.groupings` is off; the queryset is already scope-narrowed, so a filter can only ever shrink it."""
+    from apps.makerspaces.membership_features import membership_feature_on
+    if not membership_feature_on(space, "groupings"):
+        return queryset
+    from apps.groupings.filters import apply_grouping_filter, apply_smart_group_filter
+    return apply_smart_group_filter(apply_grouping_filter(queryset, params.get("grouping"), space),
+                                    params.get("smart_group"), space)
+
+
+def _apply_details(queryset, params, space):
+    """Join package (decision 10): the "incomplete details" filter. Inert while `membership.member_answers` is off or
+    for an unknown value; the queryset is already scope-narrowed, so it can only shrink it. Decrypting answers is
+    bounded: more than `MAX_CANDIDATES` members to test is a 400 asking to narrow the list first."""
+    wanted = params.get("details")
+    if wanted not in ("incomplete", "complete"):
+        return queryset
+    from apps.member_answers import completeness
+    if not completeness.store.feature_on(space):
+        return queryset
+    try:
+        rows = list(queryset[:completeness.MAX_CANDIDATES + 1])
+        if len(rows) > completeness.MAX_CANDIDATES:
+            raise completeness.TooManyMembers()
+        bad = completeness.incomplete_ids(space, rows)
+    except completeness.TooManyMembers:
+        raise ValidationError({"details": gettext("Too many members to check at once; narrow the list first.")}) from None
+    return queryset.filter(pk__in=sorted(bad if wanted == "incomplete" else {m.pk for m in rows} - bad))
+
+
 def apply_member_filters(queryset, params, space, *, actor=None, action=rbac.Action.MANAGE_MEMBERS, now=None):
     """Narrow a `MakerspaceMembership` queryset (already tenant-scoped) by the contract in `params`."""
     from apps.admin_api.roster_filters import apply_roster_filters
@@ -116,6 +151,8 @@ def apply_member_filters(queryset, params, space, *, actor=None, action=rbac.Act
         unit = MemberUnit.objects.filter(makerspace=space, pk=int(params["unit"])).first()
         queryset = (queryset.filter(unit_assignment__unit__path__startswith=unit.path) if unit is not None
                     else queryset.none())
+    queryset = _apply_groupings(queryset, params, space)
+    queryset = _apply_details(queryset, params, space)
     chip = chip_from_params(params)
     if chip in TERM_CHIPS:
         queryset = queryset.filter(pk__in=term_chip_member_ids(space, chip, now))

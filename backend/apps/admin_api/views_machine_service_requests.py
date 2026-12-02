@@ -26,6 +26,7 @@ from apps.admin_api.views_machine_service_common import (
 )
 from apps.machines import role_scope, service_workflow
 from apps.machines.models import Machine
+from apps.makerspaces.member_unit_scope import narrow_memberships, narrow_user_queryset
 from apps.makerspaces.models import MakerspaceMembership
 from apps.payments.models import Payment
 
@@ -44,6 +45,8 @@ class MachineServiceRequestListCreateView(APIView):
             request.user, makerspace_id, rbac.Action.COLLECT_SERVICE_REQUEST
         )
         rows = _read_or_collect_queryset(request.user, makerspace.pk)
+        # Decision 963: a unit/grouping-limited machine staff member reads only in-scope members' requests.
+        rows = narrow_user_queryset(rows, request.user, makerspace.pk, "requester_id", "manage_machines")
         status_value = request.query_params.get("status")
         if status_value not in (None, ""):
             rows = rows.filter(status=status_value)
@@ -94,7 +97,7 @@ class MachineServiceRequestListCreateView(APIView):
         serializer = MachineServiceSubmitSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        member = get_object_or_404(
+        member = get_object_or_404(narrow_memberships(
             MakerspaceMembership.objects.select_related("user").filter(
                 person_q("user__"),
                 makerspace=makerspace,
@@ -102,8 +105,7 @@ class MachineServiceRequestListCreateView(APIView):
                 user_id=data["requester_id"],
                 user__is_active=True,
                 user__access_status=User.AccessStatus.ACTIVE,
-            )
-        )
+            ), request.user, makerspace.pk, "manage_machines"))  # decision 963: scope
         machine = get_object_or_404(
             Machine.objects.filter(
                 role_scope.scoped_q(request.user, [makerspace.pk]),

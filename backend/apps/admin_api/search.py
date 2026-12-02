@@ -30,7 +30,8 @@ class SearchInput(serializers.Serializer):
 
 class SearchHit(serializers.Serializer):
     entity = serializers.ChoiceField(choices=["requests", "inventory", "members", "bookings", "events", "machines",
-                                          "jobs", "shop", "payments", "incidents", "passes"])
+                                          "jobs", "shop", "payments", "incidents", "passes",
+                                          "organizations", "work_orders", "volunteers", "to_buy", "donations", "lost_found", "quizzes"])
     id = serializers.IntegerField()
     label = serializers.CharField()
     tab = serializers.CharField()
@@ -73,6 +74,8 @@ def search_hits(actor, space, term, limit):
 
     if rbac.can(actor, rbac.Action.MANAGE_MEMBERS, space.pk):
         rows = rbac.scope_by_action(actor, rbac.Action.MANAGE_MEMBERS, MakerspaceMembership.objects.filter(person_q("user__"), makerspace=space).select_related("user"))
+        from apps.makerspaces.member_unit_scope import narrow_memberships
+        rows = narrow_memberships(rows, actor, space.pk, rbac.Action.MANAGE_MEMBERS)  # decision 963: unit/grouping scope
         # Username is the existing unencrypted account identifier. Name/email
         # fuzzy discovery needs a separate global-PII indexing product decision.
         add("members", rows.filter(user__username__icontains=term), lambda row: row.user.username, query=lambda row: {"id": str(row.pk)})
@@ -94,7 +97,8 @@ def search_hits(actor, space, term, limit):
         rows = access.scope_machines_for_actor(actor, Machine.objects.filter(makerspace=space))
         add("machines", apply_q(rows, term), lambda row: row.name, query=lambda row: {"machine": str(row.pk)})
     from apps.admin_api.search_sources_more import extra_hits  # decision 242: jobs, shop, payments, incidents, passes
-    return hits + extra_hits(actor, space, term, limit)
+    from apps.admin_api.search_sources_r3 import r3_hits  # decision 976: organisations, work orders, volunteers, to-buy, donations
+    return hits + extra_hits(actor, space, term, limit) + r3_hits(actor, space, term, limit)
 
 
 class StaffSearchView(APIView):

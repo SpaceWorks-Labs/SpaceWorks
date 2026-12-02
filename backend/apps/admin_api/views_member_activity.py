@@ -9,8 +9,10 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.member_activity import build_member_activity
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.member_activity_person import MemberActivityPersonSerializer, person_facts
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.makerspaces.member_unit_scope import require_user_in_scope
 from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.servability import servable_queryset
 
@@ -29,7 +31,7 @@ class _RowSerializer(serializers.Serializer):
 
 
 class MemberActivityAreaSerializer(serializers.Serializer):
-    area = serializers.ChoiceField(choices=["lending", "bookings", "machines", "events", "shop", "money", "safety", "people"])
+    area = serializers.ChoiceField(choices=["membership", "lending", "bookings", "machines", "events", "shop", "money", "safety", "people"])
     count = serializers.IntegerField(help_text="Every row of this member in the area, whoever the viewer is.")
     rows_visible = serializers.BooleanField(help_text="False: the viewer does not manage this area, counts only.")
     rows = _RowSerializer(many=True, allow_null=True)
@@ -39,6 +41,14 @@ class MemberActivityAreaSerializer(serializers.Serializer):
     guest_passes = serializers.IntegerField(required=False)
     volunteer_entries = serializers.IntegerField(required=False)
     certifications = serializers.IntegerField(required=False)
+    machine_access = serializers.IntegerField(required=False, help_text="Live machine access grants (people area).")
+    plan = serializers.CharField(required=False, allow_blank=True, help_text="Membership area: the active term's plan name.")
+    paused = serializers.BooleanField(required=False, help_text="Membership area: a live membership pause (membership.freeze).")
+    card = serializers.BooleanField(required=False, help_text="Membership area: a live ID card is issued.")
+    groupings = serializers.IntegerField(required=False)
+    projects = serializers.IntegerField(required=False, help_text="Published projects (own or as teammate).")
+    quizzes_passed = serializers.IntegerField(required=False, help_text="Distinct tests passed (membership.quizzes).")
+    lost_found_claims = serializers.IntegerField(required=False, help_text="Pending lost-and-found claims (membership.lost_found).")
 
 
 class MemberActivitySerializer(serializers.Serializer):
@@ -51,6 +61,8 @@ class MemberActivitySerializer(serializers.Serializer):
     # Open item A26: the borrower drawer shows restriction state beside loans and charges.
     access_status = serializers.ChoiceField(choices=["active", "restricted", "suspended"], required=False)
     is_member = serializers.BooleanField(required=False, help_text="False for an account-only borrower of this space.")
+    # DEEP-UX-3: whose footprint this is -- name, membership facts, and (manage_members) contact and standing.
+    person = MemberActivityPersonSerializer(required=False)
 
 
 # Decision 248: counts open to every staff role holding any area action in the space; the builders still
@@ -83,12 +95,15 @@ class MemberActivityView(APIView):
     def get(self, request, makerspace_id, user_id):
         space = get_object_or_404(servable_queryset(), pk=makerspace_id)
         if not _holds_area_action(request.user, space.pk):
-            raise NotFound()
-        membership = MakerspaceMembership.objects.select_related("user").filter(
+            deny_local(request.user, space.pk)  # 593(1): staff with standing but no area action get 403
+        # Decision 963: a unit/grouping-limited viewer gets a 404 for anyone outside their scope (no existence oracle).
+        require_user_in_scope(request.user, space.pk, user_id, rbac.Action.MANAGE_MEMBERS)
+        membership = MakerspaceMembership.objects.select_related("user", "assigned_role").filter(
             makerspace=space, user_id=user_id).first()
         user = membership.user if membership else _account_only_borrower(space, user_id)
         data = build_member_activity(request.user, space, user)
-        return Response({**data, "access_status": user.access_status, "is_member": membership is not None})
+        return Response({**data, "access_status": user.access_status, "is_member": membership is not None,
+                         "person": person_facts(request.user, space, user, membership)})
 
 
 def _account_only_borrower(space, user_id):

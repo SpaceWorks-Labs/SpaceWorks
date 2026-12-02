@@ -1,12 +1,15 @@
 from rest_framework import serializers
 
+from apps.managed_hosting.serializers import CurrencyLimitUsageSerializer
+
 
 class UsageResourceSerializer(serializers.Serializer):
+    amounts = CurrencyLimitUsageSerializer(many=True, required=False, allow_null=True)
     key = serializers.CharField(help_text="Resource limit key, including daily sms and whatsapp logical messages.")
     label = serializers.CharField()
     used = serializers.IntegerField(allow_null=True)
     limit = serializers.IntegerField(allow_null=True)
-    unit = serializers.ChoiceField(choices=("bytes", "count"))
+    unit = serializers.ChoiceField(choices=("bytes", "count", "amount"))
     area = serializers.CharField(required=False, help_text="Console area of the key; resources are grouped by it.")
 
 

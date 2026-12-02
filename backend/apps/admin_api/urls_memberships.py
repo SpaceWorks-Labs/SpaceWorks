@@ -21,6 +21,7 @@ from apps.admin_api.views_member_memberships import (
     AdminRequestRevokeView,
     AdminWaiverView,
 )
+from apps.admin_api.views_member_request_files import AdminRequestFileView
 from apps.admin_api.views_memberships import (
     MembershipListCreateView,
     MembershipRoleAssignView,
@@ -29,6 +30,7 @@ from apps.admin_api.views_roles import (
     RoleListCreateView,
 )
 from apps.admin_api.views_walk_in import WalkInMemberCreateView
+from apps.admin_api.views_walk_in_files import WalkInFileCompleteView, WalkInFilePresignView
 from apps.makerspaces.member_card_admin_views import (
     MemberCardIssueView,
     MemberCardListView,
@@ -49,6 +51,7 @@ roster_urlpatterns = [
     path("makerspace/<int:makerspace_id>/membership-invitations", AdminInvitationView.as_view(), name="admin-membership-invitations"),
     path("membership-requests/<int:pk>/approve", AdminRequestApproveView.as_view(), name="admin-membership-request-approve"),
     path("membership-requests/<int:pk>/revoke", AdminRequestRevokeView.as_view(), name="admin-membership-request-revoke"),
+    path("membership-requests/<int:pk>/files/<int:asset_id>", AdminRequestFileView.as_view(), name="admin-membership-request-file"),
     path("memberships/<int:pk>/revoke", AdminMembershipRevokeM2View.as_view(), name="admin-membership-revoke-m2"),
     path("memberships/<int:pk>/role", AdminMembershipRoleM2View.as_view(), name="admin-membership-role-m2"),
     path("memberships/<int:pk>/capabilities", AdminMembershipCapabilitiesView.as_view(), name="admin-membership-capabilities"),
@@ -70,6 +73,8 @@ management_urlpatterns = [
         WalkInMemberCreateView.as_view(),
         name="admin-walk-in-member-create",
     ),
+    path("makerspaces/<int:makerspace_id>/walk-in-files", WalkInFilePresignView.as_view(), name="admin-walk-in-file-presign"),
+    path("makerspaces/<int:makerspace_id>/walk-in-files/complete", WalkInFileCompleteView.as_view(), name="admin-walk-in-file-complete"),
     path("makerspaces/<int:makerspace_id>/member-cards", MemberCardListView.as_view(), name="admin-member-cards"),
     path("makerspaces/<int:makerspace_id>/member-cards/<int:membership_id>/issue", MemberCardIssueView.as_view(), name="admin-member-card-issue"),
     path("makerspaces/<int:makerspace_id>/member-cards.pdf", MemberCardSheetView.as_view(), name="admin-member-cards-sheet"),

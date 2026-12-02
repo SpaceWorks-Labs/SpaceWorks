@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.platform_authority import is_platform_superadmin
 from apps.accounts.reauthentication import require_recent_reauth
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin
 from apps.admin_api.serializers_security_settings import (
     SecurityLockRequestSerializer, SecuritySettingsSerializer, SecuritySettingsUpdateSerializer,
 )
@@ -80,7 +80,7 @@ class SecuritySettingsView(APIView):
 
 
 class SecuritySettingLockView(APIView):
-    permission_classes = [IsActiveStaff]
+    permission_classes = [IsActiveSuperAdmin]
     serializer_class = SecuritySettingsSerializer
 
     def _locked_space(self, request, makerspace_id):

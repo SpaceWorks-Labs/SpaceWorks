@@ -30,10 +30,12 @@ class RestrictUserView(APIView):
     @extend_schema(
         tags=["Admin users"],
         summary="Restrict or suspend a user",
+        description="A changed access status queues a mandatory private security confirmation after commit.",
         request=RestrictUserSerializer,
         responses={200: UserSerializer},
         examples=[RESTRICT_USER_EXAMPLE],
     )
+    @transaction.atomic
     def post(self, request, pk, *args, **kwargs):
         user = get_object_or_404(User, pk=pk)
         require_user_access_mutation(request.user, user)
@@ -93,8 +95,9 @@ class RestoreUserAccessView(APIView):
                     "makerspace"
                 ).order_by("makerspace_id")
                 for membership in memberships:
+                    # 527: a retained staff row (even revoked) already owns its seat.
                     limits.check_quota(
-                        membership.makerspace, "staff", adding=1
+                        membership.makerspace, "staff", adding=0
                     )
             user.access_status = User.AccessStatus.ACTIVE
             user.restriction_reason = ""

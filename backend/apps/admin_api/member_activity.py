@@ -136,7 +136,13 @@ def people(actor, space, user):
                   volunteer_entries=hours.count(), machine_access=access.count())
 
 
-AREAS = (lending, bookings, machines, events, shop, money, safety, people)
+def membership(actor, space, user):
+    from apps.admin_api.member_activity_membership import membership_profile
+
+    return membership_profile(actor, space, user)
+
+
+AREAS = (membership, lending, bookings, machines, events, shop, money, safety, people)
 
 
 def build_member_activity(actor, space, user):

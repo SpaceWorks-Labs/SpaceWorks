@@ -18,6 +18,7 @@ from apps.admin_api.serializers_machine_service import (
     ServiceFileUrlSerializer,
 )
 from apps.admin_api.views_machine_service import _manageable_request
+from apps.admin_api.views_machine_service_common import refuse_if_terminal
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
 from apps.hardware_requests.exceptions import ErrorSerializer
@@ -27,11 +28,11 @@ from apps.makerspaces.guards import require_module
 
 
 FILE_ERRORS = {
-    400: OpenApiResponse(ErrorSerializer, description="Invalid attachment input."),
+    400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
     401: OpenApiResponse(description="Authentication required."),
     403: OpenApiResponse(description="Machine management permission required."),
     404: OpenApiResponse(description="Service request or file was not found."),
-    409: OpenApiResponse(ErrorSerializer, description="Attachment conflict."),
+    409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
     503: OpenApiResponse(description="Private storage is unavailable."),
 }
 
@@ -101,6 +102,7 @@ class MachineServiceFilePresignView(APIView):
     )
     def post(self, request, pk, *args, **kwargs):
         service_request = _manageable_request(request.user, pk)
+        refuse_if_terminal(service_request)  # 1190(7)
         serializer = ServiceFilePresignSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:

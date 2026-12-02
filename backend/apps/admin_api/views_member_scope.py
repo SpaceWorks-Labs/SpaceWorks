@@ -1,4 +1,6 @@
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext
+from rest_framework.exceptions import ValidationError
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -51,7 +53,7 @@ class MemberMachineScopeView(RecentReauthenticationMixin, APIView):
         return Response(MemberMachineScopeSerializer(_payload(space, membership)).data)
 
     @extend_schema(tags=["Admin memberships"],
-                   description="Requires manage_makerspace. Replaces the member's type scope and/or individual-machine scope (a list left out is kept); the reach is the union. Exempt or memberships without a Machine Manager/Technician role return 409.",
+                   description="Requires manage_makerspace and recent reauthentication. Scope loss queues a mandatory private security confirmation; gains queue an optional operational notice. Replaces the member's type scope and/or individual-machine scope (a list left out is kept); the reach is the union. Exempt or memberships without a Machine Manager/Technician role return 409.",
                    request=MemberMachineScopeWriteSerializer,
                    responses={200: MemberMachineScopeSerializer, **ERRORS})
     def put(self, request, makerspace_id, membership_id):
@@ -59,6 +61,9 @@ class MemberMachineScopeView(RecentReauthenticationMixin, APIView):
         membership = _membership(request.user, space, membership_id)
         serializer = MemberMachineScopeWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        if membership.status != "active":
+            # Same rule as the staff-roles API: restore a revoked row before changing its scope.
+            raise ValidationError({"detail": gettext("Restore this staff row before changing it.")})
         scopes.set_member_machine_scope(makerspace=space, membership=membership,
                                        actor=request.user, **serializer.validated_data)
         membership = _membership(request.user, space, membership_id)

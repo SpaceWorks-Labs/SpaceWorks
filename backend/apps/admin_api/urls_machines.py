@@ -1,6 +1,7 @@
 from django.urls import path
 
 from apps.admin_api.views_machine_downtime import MachineDowntimeView, MachineLockoutView
+from apps.machines.views_tagout import MachineTagOutReleaseView, MachineTagOutView
 
 from apps.admin_api.views_machine_candidates import MachineOperatorCandidatesView
 from apps.admin_api.views_machine_consumables import (
@@ -97,6 +98,8 @@ urlpatterns = [
     ),
     # Lane L12: the downtime ledger and maintenance lockout (machines.maintenance).
     path('machines/<int:pk>/downtime', MachineDowntimeView.as_view(), name='admin-machine-downtime'),
+    path('machines/<int:pk>/tagout', MachineTagOutView.as_view(), name='admin-machine-tagout'),
+    path('machines/<int:pk>/tagout/release', MachineTagOutReleaseView.as_view(), name='admin-machine-tagout-release'),
     path('machines/<int:pk>/lockout', MachineLockoutView.as_view(), name='admin-machine-lockout'),
     path(
         'machines/<int:pk>/retire',

@@ -1,5 +1,8 @@
+from apps.core.input_bounds import FERNET_255_MAX_BYTES, MaxUtf8BytesValidator
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import generics, serializers
+from django.db import transaction
+from django.utils.translation import gettext_lazy
 
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.audit import services as audit
@@ -12,10 +15,14 @@ from apps.integrations.email_provider_serializers import EmailProviderFields, va
 
 
 class PlatformEmailSettingsSerializer(EmailProviderFields, serializers.ModelSerializer):
+    from apps.integrations.notification_event_preferences import OperationalNoticeSettingsField
+    operational_notices = OperationalNoticeSettingsField(required=False,
+        help_text=gettext_lazy("Platform operational and governance templates, bounded failure timing and per-space optional summary recipients. Security confirmations and quota email defaults cannot be changed."))
     smtp_password = serializers.CharField(
         write_only=True,
         required=False,
-        allow_blank=True,
+        allow_blank=True, max_length=FERNET_255_MAX_BYTES,
+        validators=[MaxUtf8BytesValidator(FERNET_255_MAX_BYTES)],  # "fernet:" + token in a 255-char column
     )
     smtp_password_set = serializers.SerializerMethodField()
 
@@ -32,6 +39,7 @@ class PlatformEmailSettingsSerializer(EmailProviderFields, serializers.ModelSeri
             "smtp_use_tls",
             "smtp_use_ssl",
             "from_email",
+            "operational_notices",
             "updated_at",
         )
         read_only_fields = ("id", "smtp_password_set", "updated_at")
@@ -42,24 +50,35 @@ class PlatformEmailSettingsSerializer(EmailProviderFields, serializers.ModelSeri
     def get_smtp_password_set(self, obj) -> bool:
         return bool(obj.smtp_password)
 
+    def validate_operational_notices(self, value):
+        from django.core.exceptions import ValidationError
+        from apps.integrations.operational_notice_settings import validate
+        try:
+            return validate(value)
+        except ValidationError as exc:
+            raise serializers.ValidationError(exc.messages) from None
+
     def validate(self, attrs):
         validate_provider_update(attrs, self.instance, tenant=False)
         return attrs
 
     def update(self, instance, validated_data):
-        apply_provider_update(instance, validated_data)
-        smtp_password = validated_data.pop("smtp_password", None)
-        if smtp_password is not None:
-            instance.set_smtp_password(smtp_password)
-        for attr, value in validated_data.items():
-            setattr(instance, attr, value)
-        instance.save()
+        # Re-read the singleton FOR UPDATE so a stale copy cannot overwrite a concurrent settings save.
+        with transaction.atomic():
+            instance = PlatformEmailSettings.objects.select_for_update().get(pk=instance.pk)
+            apply_provider_update(instance, validated_data)
+            smtp_password = validated_data.pop("smtp_password", None)
+            if smtp_password is not None:
+                instance.set_smtp_password(smtp_password)
+            for attr, value in validated_data.items():
+                setattr(instance, attr, value)
+            instance.save()
         return instance
 
 
 @extend_schema_view(
     get=extend_schema(responses={200: PlatformEmailSettingsSerializer, **errors(401, 403)}),
-    patch=extend_schema(responses={200: PlatformEmailSettingsSerializer, **errors(400, 401, 403)}),
+    patch=extend_schema(request=PlatformEmailSettingsSerializer, responses={200: PlatformEmailSettingsSerializer, **errors(400, 401, 403)}),
 )
 @extend_schema(
     tags=["Platform"],

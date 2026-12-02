@@ -40,13 +40,13 @@ _RESULT = inline_serializer("MemberImportResult", {
 
 
 class MemberImportUploadSerializer(import_sources.ImportSourceSerializer):
-    file = serializers.FileField(required=False, help_text="With source `file` (the default): CSV, TSV or .xlsx.")
+    file = serializers.FileField(required=False, help_text="With source `file` (the default): CSV, TSV or .xlsx.", max_length=255)
     # JSON objects in multipart form fields: {field: column} and the staff row choices.
-    mapping = serializers.CharField(required=False, allow_blank=True)
-    record_only_rows = serializers.CharField(required=False, allow_blank=True)
-    skip_rows = serializers.CharField(required=False, allow_blank=True)
+    mapping = serializers.CharField(required=False, allow_blank=True, max_length=100000)
+    record_only_rows = serializers.CharField(required=False, allow_blank=True, max_length=100000)
+    skip_rows = serializers.CharField(required=False, allow_blank=True, max_length=100000)
     # Parity O-B1: land every row in this unit; `verify` holds them for the unit lead to approve first.
-    unit_id = serializers.IntegerField(required=False)
+    unit_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
     verify = serializers.BooleanField(required=False, default=False)
 
 

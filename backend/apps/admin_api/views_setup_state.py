@@ -1,5 +1,4 @@
 """Read-only first-run progress, derived from tenant rows rather than browser ticks."""
-from django.shortcuts import get_object_or_404
 from django.db.models import F
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
@@ -8,7 +7,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.accounts.models_staff_invitations import StaffInvitation
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit.models import AuditLog
 from apps.inventory.models import InventoryProduct
 from apps.makerspaces.servability import servable_queryset
@@ -31,8 +30,7 @@ class MakerspaceSetupStateView(APIView):
                    request=None, responses={200: SetupStateSerializer, **errors(401, 403, 404)})
     def get(self, request, makerspace_id):
         action = rbac.Action.MANAGE_MAKERSPACE
-        spaces = rbac.scope_by_action(request.user, action, servable_queryset(), field="id")
-        space = get_object_or_404(spaces, pk=makerspace_id)
+        space = gate_local_action(request.user, action, servable_queryset(), field="id", pk=makerspace_id)  # 593
         def scoped(query):
             return rbac.scope_by_action(request.user, action, query).filter(makerspace=space)
 

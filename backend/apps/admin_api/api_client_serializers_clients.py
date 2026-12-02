@@ -16,10 +16,10 @@ TENANT_CLIENT_TYPES = frozenset({"server", "peer"})
 
 class ApiClientSerializer(serializers.ModelSerializer):
     scopes = serializers.ListField(
-        child=serializers.CharField(), required=True, allow_empty=False
+        child=serializers.CharField(max_length=100), required=True, allow_empty=False, max_length=100
     )
     allowed_origins = serializers.ListField(
-        child=serializers.CharField(), allow_empty=False
+        child=serializers.CharField(max_length=255), allow_empty=False, max_length=20
     )
     backend_base_url = serializers.SerializerMethodField()
     public_api_base_url = serializers.SerializerMethodField()
@@ -142,7 +142,7 @@ class ApiClientCreateResponseSerializer(ApiClientSerializer):
 class ApiKeyRequestSerializer(serializers.ModelSerializer):
     # Required explicitly so the model's blank/default=list cannot bypass validation.
     allowed_origins = serializers.ListField(
-        child=serializers.CharField(), allow_empty=False
+        child=serializers.CharField(max_length=255), allow_empty=False, max_length=20
     )
 
     class Meta:
@@ -154,6 +154,7 @@ class ApiKeyRequestSerializer(serializers.ModelSerializer):
         read_only_fields = [
             "id", "status", "resolution_note", "created_at", "resolved_at",
         ]
+        extra_kwargs = {"reason": {"max_length": 2000}}
 
     def validate_allowed_origins(self, value):
         try:

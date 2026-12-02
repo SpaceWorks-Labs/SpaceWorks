@@ -9,6 +9,7 @@ from apps.machines.retired import RetiredCertificationView
 from apps.accounts.staff_identity import person_q
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
+from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.models import MakerspaceMembership
 from apps.openapi_errors import errors
 from .views_certification_types import _resolved_type
@@ -44,6 +45,7 @@ class CertificationMembersView(RetiredCertificationView, APIView):
             person_q("user__"), makerspace_id=row.makerspace_id, status="active", user__is_active=True,
             user__access_status="active",
         ).order_by("user__display_name", "user__username", "pk")
+        rows = narrow_memberships(rows, request.user, row.makerspace_id, rbac.Action.MANAGE_MACHINES)  # decision 963
         paginator = PageNumberPagination()
         paginator.page_size = 24
         page = paginator.paginate_queryset(rows, request, view=self)

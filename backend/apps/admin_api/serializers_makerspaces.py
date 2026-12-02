@@ -1,4 +1,5 @@
 from django.utils.translation import gettext
+from apps.core.input_bounds import FERNET_200_MAX_BYTES, MaxItemsValidator, MaxUtf8BytesValidator
 from apps.integrations.email_provider_serializers import EmailProviderFields
 from apps.admin_api.serializers_space_email import SpaceEmailSenderFields
 from apps.admin_api.serializers_theme import ThemeConfigField
@@ -75,7 +76,7 @@ class MakerspaceSerializer(
         child=serializers.IntegerField(min_value=1, max_value=8760),
         max_length=100, required=False, validators=[validate_reminder_lead_hours],
     )
-    resource_limit_overrides = serializers.JSONField(required=False)
+    resource_limit_overrides = serializers.JSONField(required=False, validators=[MaxItemsValidator(100)])  # KNOWN_LIMIT_KEYS is about 60
     default_locale = serializers.ChoiceField(
         choices=django_languages(), required=False,
         help_text="The language shared output and members without a preference use (phase 8 i18n).",
@@ -90,11 +91,15 @@ class MakerspaceSerializer(
         write_only=True,
         required=False,
         allow_blank=True,
+        max_length=FERNET_200_MAX_BYTES,  # "fernet:" + Fernet token in a 200-char column (apps/core/input_bounds.py)
+        validators=[MaxUtf8BytesValidator(FERNET_200_MAX_BYTES)],
     )
     smtp_password = serializers.CharField(
         write_only=True,
         required=False,
         allow_blank=True,
+        max_length=FERNET_200_MAX_BYTES,  # "fernet:" + Fernet token in a 200-char column (apps/core/input_bounds.py)
+        validators=[MaxUtf8BytesValidator(FERNET_200_MAX_BYTES)],
     )
     telegram_bot_token_set = serializers.SerializerMethodField()
     smtp_password_set = serializers.SerializerMethodField()
@@ -223,6 +228,8 @@ class MakerspaceSerializer(
             "created_at",
             "updated_at",
         ]
+        extra_kwargs = {"presence_preset_minutes": {"validators": [MaxItemsValidator(10)]},
+                        "enabled_features": {"validators": [MaxItemsValidator(1000)]}}  # one key per switch; far above the registry
         read_only_fields = [
             "space_noun",
             "timezone", "country", "opening_hours",

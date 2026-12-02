@@ -1,6 +1,8 @@
+from django.db import transaction
 from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import generics, serializers
+from apps.core.input_bounds import MaxItemsValidator
 
 from apps.accounts.models_social import PlatformSocialAuthSettings
 from apps.admin_api.permissions import IsActiveSuperAdmin
@@ -10,7 +12,7 @@ from apps.openapi_errors import errors
 
 class PlatformSocialAuthSettingsSerializer(serializers.ModelSerializer):
     apple_private_key = serializers.CharField(
-        write_only=True, required=False, allow_blank=True
+        write_only=True, required=False, allow_blank=True, max_length=8192
     )
     apple_private_key_set = serializers.BooleanField(read_only=True)
     github_client_secret = serializers.CharField(
@@ -22,6 +24,10 @@ class PlatformSocialAuthSettingsSerializer(serializers.ModelSerializer):
     google_enabled = serializers.SerializerMethodField()
     apple_enabled = serializers.SerializerMethodField()
     github_enabled = serializers.SerializerMethodField()
+    clerk_enabled = serializers.SerializerMethodField()
+
+    def get_clerk_enabled(self, obj) -> bool:
+        return self._login_methods().clerk_enabled
 
     def get_google_enabled(self, obj) -> bool:
         return self._login_methods().google_enabled
@@ -42,7 +48,7 @@ class PlatformSocialAuthSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = PlatformSocialAuthSettings
         fields = (
-            "google_enabled", "apple_enabled", "github_enabled",
+            "google_enabled", "apple_enabled", "github_enabled", "clerk_enabled",
             "google_web_client_id",
             "google_ios_client_id",
             "google_android_client_id",
@@ -59,6 +65,7 @@ class PlatformSocialAuthSettingsSerializer(serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = ("apple_private_key_set", "github_client_secret_set", "updated_at")
+        extra_kwargs = {"apple_native_app_ids": {"validators": [MaxItemsValidator(10)]}}
 
     def validate_apple_native_app_ids(self, value):
         if not isinstance(value, list) or len(value) > 10:
@@ -97,15 +104,19 @@ class PlatformSocialAuthSettingsSerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
         private_key = validated_data.pop("apple_private_key", None)
         github_secret = validated_data.pop("github_client_secret", "")
-        if validated_data.pop("clear_github_client_secret", False):
-            instance.set_github_client_secret("")
-        elif github_secret:
-            instance.set_github_client_secret(github_secret)
-        if private_key is not None:
-            instance.set_apple_private_key(private_key)
-        for field, value in validated_data.items():
-            setattr(instance, field, value)
-        instance.save()
+        clear_github = validated_data.pop("clear_github_client_secret", False)
+        # Re-read the singleton FOR UPDATE so a stale copy cannot overwrite a concurrent settings save.
+        with transaction.atomic():
+            instance = PlatformSocialAuthSettings.objects.select_for_update().get(pk=instance.pk)
+            if clear_github:
+                instance.set_github_client_secret("")
+            elif github_secret:
+                instance.set_github_client_secret(github_secret)
+            if private_key is not None:
+                instance.set_apple_private_key(private_key)
+            for field, value in validated_data.items():
+                setattr(instance, field, value)
+            instance.save()
         return instance
 
 

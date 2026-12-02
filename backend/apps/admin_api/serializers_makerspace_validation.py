@@ -184,6 +184,9 @@ class MakerspaceValidationMixin:
             )
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.message_dict) from exc
+        if self.instance is not None and ("enabled_features" in attrs or "enabled_modules" in attrs):
+            from apps.makerspaces.switch_off_guards import require_switch_off_allowed
+            require_switch_off_allowed(self.instance.pk, enabled_features)
         if "enabled_features" in attrs:
             attrs["enabled_features"] = enabled_features
         if "resource_limit_overrides" in attrs:

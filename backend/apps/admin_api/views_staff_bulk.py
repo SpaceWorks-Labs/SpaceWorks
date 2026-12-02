@@ -21,10 +21,10 @@ from django.utils.translation import gettext
 
 class StaffInviteItemSerializer(serializers.Serializer):
     email = serializers.EmailField(max_length=254)
-    roles = serializers.ListField(child=serializers.CharField(), allow_empty=False, max_length=8)
-    machine_type_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), default=list)
-    machine_ids = serializers.ListField(child=serializers.IntegerField(min_value=1), default=list,
-                                        help_text="Individual machines, unioned with the types.")
+    roles = serializers.ListField(child=serializers.CharField(max_length=80), allow_empty=False, max_length=8)
+    machine_type_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), default=list, max_length=1000)
+    machine_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), default=list,
+                                        help_text="Individual machines, unioned with the types.", max_length=1000)
     expires_in_days = serializers.IntegerField(min_value=1, max_value=30, default=7)
 
 
@@ -53,6 +53,9 @@ class StaffRoleBulkInviteView(StaffRoleBase):
     def post(self, request, makerspace_id):
         data = StaffInviteBulkSerializer(data=request.data)
         data.is_valid(raise_exception=True)
+        # 593/733: a refusal about the SPACE (foreign id 404, staff without the action 403) is the route's,
+        # not a per-row `bulk_failed`; only row-level refusals are wrapped below.
+        self.context_for(request, makerspace_id)
         issued = []
         with transaction.atomic():
             for index, values in enumerate(data.validated_data["invites"]):

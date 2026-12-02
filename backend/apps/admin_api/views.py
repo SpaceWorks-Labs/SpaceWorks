@@ -20,6 +20,7 @@ from apps.admin_api.views_inventory import (
     _assert_box_in_makerspace,
     _assert_category_in_makerspace,
 )
+from apps.admin_api.views_inventory_conversion import InventoryConvertTrackingView
 from apps.admin_api.views_inventory_export import InventoryExportView
 from apps.admin_api.views_lending_history import InventoryLendingHistoryView
 from apps.admin_api.views_domain_verification import MakerspaceVerifyDomainView
@@ -78,6 +79,7 @@ __all__ = [
     "InventoryAssetListView",
     "InventoryAssetStatusActionView",
     "InventoryDetailView",
+    "InventoryConvertTrackingView",
     "InventoryExportView",
     "InventoryLendingHistoryView",
     "InventoryListCreateView",

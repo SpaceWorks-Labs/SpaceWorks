@@ -1,7 +1,7 @@
 from django.utils.translation import gettext
 from django.db import IntegrityError
 from django.db.models import Count
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
 
@@ -11,6 +11,7 @@ from apps.admin_api.serializers_inventory import CategoryAdminSerializer
 from apps.audit import services as audit
 from apps.inventory.models import Category
 from apps.makerspaces.guards import require_module
+from apps.openapi_errors import errors
 
 
 @extend_schema(tags=["Admin inventory"], summary="List or create inventory categories")
@@ -53,17 +54,19 @@ class CategoryListCreateView(generics.ListCreateAPIView):
         )
 
 
-@extend_schema(
-    tags=["Admin inventory"],
-    summary="Retrieve, update, or delete inventory category",
+@extend_schema_view(
+    get=extend_schema(responses={200: CategoryAdminSerializer, **errors(401, 403, 404)}),
+    patch=extend_schema(responses={200: CategoryAdminSerializer, **errors(400, 401, 403, 404)}),
+    delete=extend_schema(responses={204: None, **errors(401, 403, 404)}),
 )
+@extend_schema(tags=["Admin inventory"], summary="Retrieve, update, or delete inventory category")
 class CategoryDetailView(generics.RetrieveUpdateDestroyAPIView):
     serializer_class = CategoryAdminSerializer
     permission_classes = [IsActiveStaff]
     http_method_names = ["get", "patch", "delete", "head", "options"]
 
     def get_queryset(self):
-        return rbac.scope_by_action(
+        return rbac.scope_by_action_or_local_staff(
             self.request.user,
             rbac.Action.VIEW_INVENTORY,
             Category.objects.select_related("makerspace").annotate(
@@ -74,6 +77,9 @@ class CategoryDetailView(generics.RetrieveUpdateDestroyAPIView):
     def get_object(self):
         category = super().get_object()
         require_module(category.makerspace_id, "public_inventory")
+        require_action(self.request.user, rbac.Action.VIEW_INVENTORY, category.makerspace_id)
+        if self.request.method in {"PATCH", "DELETE"}:
+            require_action(self.request.user, rbac.Action.EDIT_INVENTORY, category.makerspace_id)
         return category
 
     def perform_update(self, serializer):

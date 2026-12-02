@@ -35,12 +35,12 @@ class NotificationRecipientSerializer(serializers.Serializer):
 
 
 class NotificationRecipientUpdateSerializer(serializers.Serializer):
-    id = serializers.IntegerField()
+    id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     receives_notifications = serializers.BooleanField()
 
 
 class NotificationRecipientsPatchSerializer(serializers.Serializer):
-    recipients = NotificationRecipientUpdateSerializer(many=True)
+    recipients = NotificationRecipientUpdateSerializer(many=True, max_length=500)
 
 
 @extend_schema(tags=["Makerspaces"], summary="List or toggle staff email notification recipients")

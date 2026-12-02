@@ -11,7 +11,6 @@ the only module writer.
 
 from django.urls import reverse
 from django.utils.translation import gettext
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied
@@ -20,7 +19,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.accounts.platform_authority import is_platform_superadmin
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.serializers_modules import (
     ModuleGroupListSerializer, ModuleInstallResultSerializer, ModuleUninstallResultSerializer,
 )
@@ -42,7 +41,7 @@ class ModuleActionSerializer(serializers.Serializer):
     cannot be called with `data=` at request time.
     """
 
-    key = serializers.CharField()
+    key = serializers.CharField(max_length=64)
 
 
 _ERRORS = {
@@ -63,15 +62,8 @@ def _makerspace(actor, makerspace_id):
     # Archived spaces are excluded everywhere but /control/, and installing a module on
     # one would be a change nobody can see the effect of.
     # Resolved through rbac, like every other staff makerspace lookup.
-    return get_object_or_404(
-        rbac.scope_by_action(
-            actor,
-            rbac.Action.MANAGE_MAKERSPACE,
-            servable_queryset(),
-            field="id",
-        ),
-        pk=makerspace_id,
-    )
+    # 593: local staff without MANAGE_MAKERSPACE get 403; no-standing actors keep 404.
+    return gate_local_action(actor, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(), field="id", pk=makerspace_id)
 
 
 def module_lock_reason(row):

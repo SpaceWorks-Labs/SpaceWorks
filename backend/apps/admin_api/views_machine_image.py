@@ -6,7 +6,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.admin_api.machine_access import resolve_machine
+from apps.admin_api.machine_access import refuse_if_retired, resolve_machine
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_inventory import (
     PublicImageAttachRequestSerializer,
@@ -15,6 +15,7 @@ from apps.admin_api.serializers_inventory import (
 )
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
+from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.inventory import public_image_storage
 from apps.machines import access, services
 from apps.machines.serializers import MachineSerializer
@@ -41,7 +42,8 @@ class MachineImageView(APIView):
         request=PublicImageUploadRequestSerializer,
         responses={
             201: PublicImageUploadResponseSerializer,
-            400: OpenApiResponse(description="Invalid image upload request."),
+            400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+            409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
             403: OpenApiResponse(description="Machine management access is required."),
             404: OpenApiResponse(description="Machine not found."),
             503: OpenApiResponse(description="Public image storage is unavailable."),
@@ -49,6 +51,7 @@ class MachineImageView(APIView):
     )
     def post(self, request, pk, *args, **kwargs):
         machine = self._machine(request, pk)
+        refuse_if_retired(machine)  # 1136(a), 1190(6)
         serializer = PublicImageUploadRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         content_type = serializer.validated_data["content_type"]
@@ -64,7 +67,7 @@ class MachineImageView(APIView):
         from apps.makerspaces.limits import check_upload_headroom
         check_upload_headroom(machine.makerspace)  # #234: refuse before the upload when storage is full
         try:
-            upload = public_image_storage.presigned_upload(object_key, content_type)
+            upload = public_image_storage.presigned_upload(object_key, content_type, **({"exact_bytes": serializer.validated_data.get("size")} if serializer.validated_data.get("size") is not None else {}))
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response(
@@ -78,7 +81,8 @@ class MachineImageView(APIView):
         request=PublicImageAttachRequestSerializer,
         responses={
             200: MachineSerializer,
-            400: OpenApiResponse(description="Invalid image object key or size."),
+            400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+            409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
             403: OpenApiResponse(description="Machine management access is required."),
             404: OpenApiResponse(description="Machine not found."),
             503: OpenApiResponse(description="Public image storage is unavailable."),
@@ -125,11 +129,11 @@ class MachineImageView(APIView):
             raise ValidationError({"object_key": gettext("Uploaded file is not a valid image.")})
         old_key = machine.image_key
         if object_key != old_key:
-            charge_upload(machine.makerspace, result.size)
+            charge_upload(machine.makerspace, result.size, object_key=object_key)
         machine = services.update_image(machine, request.user, object_key)
         return self._response(request, machine)
 
-    @extend_schema(
+    @extend_schema(request=None,
         tags=["Admin machines"],
         summary="Clear a machine image",
         responses={
@@ -140,5 +144,6 @@ class MachineImageView(APIView):
     )
     def delete(self, request, pk, *args, **kwargs):
         machine = self._machine(request, pk)
+        refuse_if_retired(machine)  # 1136(a), 1190
         machine = services.remove_image(machine, request.user)
         return self._response(request, machine)

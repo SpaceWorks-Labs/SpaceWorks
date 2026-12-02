@@ -55,11 +55,11 @@ class StaffMembershipSerializer(serializers.ModelSerializer):
 
 
 class StaffCreateSerializer(serializers.Serializer):
-    username = serializers.CharField()
-    email = serializers.EmailField(required=False, allow_blank=True)
-    first_name = serializers.CharField(required=False, allow_blank=True)
-    last_name = serializers.CharField(required=False, allow_blank=True)
-    makerspace_id = serializers.IntegerField()
+    username = serializers.CharField(max_length=150)
+    email = serializers.EmailField(required=False, allow_blank=True, max_length=254)
+    first_name = serializers.CharField(required=False, allow_blank=True, max_length=150)
+    last_name = serializers.CharField(required=False, allow_blank=True, max_length=150)
+    makerspace_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     # Fixed staff roles only; Member uses the community admission surface.
     role = serializers.ChoiceField(
         choices=[
@@ -73,7 +73,7 @@ class StaffCreateSerializer(serializers.Serializer):
             MakerspaceMembership.Role.SHOP_MANAGER,
         ]
     )
-    password = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    password = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=4096)
 
     def validate_password(self, value):
         if not value:
@@ -96,7 +96,7 @@ class StaffCreateSerializer(serializers.Serializer):
 
 
 class RestrictUserSerializer(serializers.Serializer):
-    reason = serializers.CharField(allow_blank=False, trim_whitespace=True)
+    reason = serializers.CharField(allow_blank=False, trim_whitespace=True, max_length=2000)
     status = serializers.ChoiceField(
         choices=[User.AccessStatus.RESTRICTED, User.AccessStatus.SUSPENDED],
         default=User.AccessStatus.RESTRICTED,
@@ -108,7 +108,7 @@ class ResetPasswordRequestSerializer(serializers.Serializer):
         write_only=True,
         required=False,
         allow_blank=False,
-        min_length=8,
+        min_length=8, max_length=4096,
     )
 
 

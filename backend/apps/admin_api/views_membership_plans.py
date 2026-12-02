@@ -15,7 +15,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.views_roles import ERRORS
 from apps.admin_api.serializers_membership_plans import (
     MembershipPlanSerializer,
@@ -40,6 +40,12 @@ def _gated_makerspace(actor, makerspace_id, action=_MANAGE):
 
 def _scoped(actor, queryset, field="makerspace_id"):
     return rbac.scope_by_action(actor, _MANAGE, queryset, field=field)
+
+
+def _require_in_scope(actor, membership):
+    """REVIEW-960 F2 / decision 963: an act ON a member is 404 outside the actor's unit/grouping scope."""
+    from apps.makerspaces.member_unit_scope import require_member_in_scope
+    require_member_in_scope(actor, membership, rbac.Action.MANAGE_MEMBERS)
 
 
 class MembershipPlanListCreateView(APIView):
@@ -97,9 +103,9 @@ class MembershipPlanDetailView(APIView):
     )
     @previewable
     def patch(self, request, pk):
-        row = get_object_or_404(
-            rbac.scope_by_action(request.user, rbac.Action.MANAGE_MAKERSPACE,
-                                 MembershipPlan.objects.select_related("makerspace")), pk=pk
+        row = get_object_or_404(  # 593: local staff resolve the plan; the gate below answers 403
+            rbac.scope_by_action_or_local_staff(request.user, rbac.Action.MANAGE_MAKERSPACE,
+                                                MembershipPlan.objects.select_related("makerspace")), pk=pk
         )
         makerspace = _gated_makerspace(request.user, row.makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
         from apps.makerspaces.member_unit_scope import require_space_wide
@@ -112,6 +118,9 @@ class MembershipPlanDetailView(APIView):
                 makerspace = require_module_locked(makerspace, "membership")
                 sac_before = row.sac_code
                 row = serializer.save()
+                if "currency" in serializer.validated_data:
+                    from apps.makerspaces.membership_admission_settings import validate_plan_currency_change
+                    validate_plan_currency_change(makerspace, row)  # decision 1128
                 if row.sac_code != sac_before:  # parity O-B3: log that the code changed (not personal data)
                     audit.record(request.user, "membership_plan.sac_changed", makerspace=makerspace, target=row,
                                  meta={"plan_id": row.pk, "cleared": not row.sac_code})
@@ -131,9 +140,13 @@ class MembershipTermListCreateView(APIView):
     permission_classes = [IsActiveStaff]
 
     def _membership(self, actor, pk):
+        # 593: staff with standing but without MANAGE_MEMBERS get 403 (after the membership switch); no standing keeps 404.
+        gate_local_action(actor, _MANAGE, MakerspaceMembership.objects.all(), pk=pk,
+                          before=lambda sid: require_module(sid, "membership"))
         membership = get_object_or_404(
             _scoped(actor, MakerspaceMembership.objects.select_related("makerspace")), pk=pk
         )
+        _require_in_scope(actor, membership)
         return membership, _gated_makerspace(actor, membership.makerspace_id)
 
     @extend_schema(
@@ -181,6 +194,9 @@ class MembershipTermCancelView(APIView):
         responses={200: MembershipTermSerializer, 400: INVALID, **ERRORS},
     )
     def post(self, request, pk):
+        # 593(1): staff with standing but without MANAGE_MEMBERS get 403 (after the membership switch); no standing keeps 404.
+        gate_local_action(request.user, _MANAGE, MembershipTerm.objects.all(), field="membership__makerspace_id", pk=pk,
+                          before=lambda sid: require_module(sid, "membership"))
         term = get_object_or_404(
             _scoped(
                 request.user,
@@ -190,6 +206,7 @@ class MembershipTermCancelView(APIView):
             pk=pk,
         )
         _gated_makerspace(request.user, term.membership.makerspace_id)
+        _require_in_scope(request.user, term.membership)
         term = cancel_term(request.user, term)
         term = MembershipTerm.objects.select_related("plan").get(pk=term.pk)
         return Response(MembershipTermSerializer(term).data)

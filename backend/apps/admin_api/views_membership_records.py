@@ -45,15 +45,19 @@ class MembershipRecordView(APIView):
         return Response(MembershipRecordSerializer(row, context={"request": request}).data)
 
 
+def _title_assignments(membership):
+    """The member's titles, answered after a read or a write (no request needed)."""
+    rows = MembershipTitleAssignment.objects.filter(membership=membership).select_related("title")
+    return Response(TitleAssignmentSerializer(rows, many=True).data)
+
+
 class MembershipTitleAssignmentsView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=TAGS, summary="A member's display titles",
                    responses={200: TitleAssignmentSerializer(many=True), **ERRORS})
     def get(self, request, pk):
-        membership = staff_membership(request.user, pk, "titles")
-        rows = MembershipTitleAssignment.objects.filter(membership=membership).select_related("title")
-        return Response(TitleAssignmentSerializer(rows, many=True).data)
+        return _title_assignments(staff_membership(request.user, pk, "titles"))
 
     @extend_schema(tags=TAGS, summary="Give a member a display title",
                    description="Titles grant no permissions. `primary` makes it the one printed on the card. "
@@ -78,7 +82,7 @@ class MembershipTitleUnassignView(APIView):
         membership = staff_membership(request.user, pk, "titles")
         title = get_object_or_404(MembershipTitle, pk=title_id, makerspace_id=membership.makerspace_id)
         membership_titles.unassign(request.user, membership, title)
-        return MembershipTitleAssignmentsView().get(request, pk)
+        return _title_assignments(membership)
 
 
 class MembershipConsentLedgerView(APIView):

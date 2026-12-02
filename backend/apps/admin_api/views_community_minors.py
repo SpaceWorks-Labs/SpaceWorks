@@ -174,7 +174,8 @@ class MinorConsentRecordView(APIView):
 
     @extend_schema(tags=[TAG], summary="Record a guardian's signature taken at the desk",
                    description="Paper or in person, on the CURRENT consent text. 409 `guardian_terms_missing` "
-                               "when no text is published. Valid for the policy's consent_valid_days. Audited.",
+                               "when no text is published; operation_id_reused when an operation ID is replayed with "
+                               "different consent details, actor or terms. Valid for consent_valid_days. Audited.",
                    request=ConsentInputSerializer, responses={201: ConsentSerializer, **ERRORS})
     def post(self, request, makerspace_id, profile_id):
         space = staff_space(request.user, makerspace_id, "minors")

@@ -48,6 +48,7 @@ class CertificationTypeSerializer(serializers.ModelSerializer):
         # cleared by DELETE (soft-delete) rather than edited straight to False, so the
         # deactivation is audited as such.
         read_only_fields = ["id", "is_active", "created_at", "updated_at"]
+        extra_kwargs = {"description": {"max_length": 5000}}
 
 
 class CertificationTypeUpdateSerializer(CertificationTypeSerializer):
@@ -89,13 +90,13 @@ class CertificationGrantSerializer(serializers.ModelSerializer):
 
 
 class CertificationGrantCreateSerializer(serializers.Serializer):
-    membership_id = serializers.IntegerField()
+    membership_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     expires_at = serializers.DateTimeField(required=False, allow_null=True)
-    notes = serializers.CharField(required=False, allow_blank=True, default="")
+    notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=2000)
 
 
 class CertificationGrantRevokeSerializer(serializers.Serializer):
-    notes = serializers.CharField(required=False, allow_blank=True, default="")
+    notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=2000)
 
 
 class CertificationTypePageSerializer(serializers.Serializer):

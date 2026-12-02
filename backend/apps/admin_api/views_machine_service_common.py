@@ -145,3 +145,13 @@ def _response(row, code=status.HTTP_200_OK):
     # Rebuilt after any mutation: an action response never reuses a pre-mutation snapshot.
     context = {"queue_snapshot": queue_snapshot_for([row])}
     return Response(MachineServiceRequestSerializer(row, context=context).data, status=code)
+
+
+_TERMINAL = frozenset({"completed", "collected", "uncollected", "rejected", "failed", "cancelled"})
+
+
+def refuse_if_terminal(row):
+    """1190(2)/(7): a finished job takes no new queueing or attachments (409 service_invalid_transition)."""
+    from apps.machines.service_errors import ServiceInvalidTransition
+    if row.status in _TERMINAL:
+        raise ServiceInvalidTransition("A finished job cannot be changed.")

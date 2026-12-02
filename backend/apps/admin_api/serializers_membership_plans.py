@@ -3,17 +3,20 @@ from django.utils.translation import gettext
 import re
 
 from rest_framework import serializers
+from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
+from apps.core.input_bounds import MaxItemsValidator
 from apps.payments.money_fields import MoneyField
 
 from apps.admin_api.serializers_membership_plan_rules import validate_plan_rules
 from apps.forms_schema.serializers import CustomFormSchemaField
+from apps.groupings.models import SmartGroup
 from apps.makerspaces.models import InvitationRequest, MembershipPlan, MembershipTerm
 
 _CURRENCY = re.compile(r"^[A-Za-z]{3}$")
 
 
 class MembershipPlanSerializer(serializers.ModelSerializer):
-    application_schema = CustomFormSchemaField(required=False, allow_null=True)
+    application_schema = CustomFormSchemaField(required=False, allow_null=True, schema_context="application")
     renewal_price = MoneyField(max_digits=13, decimal_places=3, read_only=True)
 
     class Meta:
@@ -25,7 +28,7 @@ class MembershipPlanSerializer(serializers.ModelSerializer):
             "reminder_days_before", "reminder_days_after",
             # Release 2 (G16, X5, X6, X8, X9): type, prices, per-plan overrides, listing.
             "plan_type", "fixed_end_date", "renewal_amount", "renewal_price", "joining_fee",
-            "rejoin_rule", "rejoin_after_days", "payment_timing", "join_mode", "application_schema",
+            "rejoin_rule", "rejoin_after_days", "payment_timing", "join_mode", "join_order", "application_schema",
             "late_renewal", "slug", "description", "sort_order", "is_public", "archived_at",
             # Decision 221(d): hours each term includes before the hourly booking price.
             "included_booking_hours", "included_machine_hours",
@@ -33,10 +36,26 @@ class MembershipPlanSerializer(serializers.ModelSerializer):
             "sac_code",
             # Parity O-B2: what the join form collects (`membership.join_photo`, `membership.join_contact_fields`).
             "join_photo", "join_phone", "join_state",
+            # FEAT-RENEWAL: payment mode + hand-payment instructions, renewal conditions.
+            "payment_mode", "payment_instructions", "renewal_requires_approval", "renewal_reask_answers",
+            "renewal_reask_photo", "renewal_extra_grace_days", "renew_into", "renewal_smart_group",
         ]
         # `makerspace` comes from the URL, never the body: accepting it would let a
         # manager in one space price memberships in another.
         read_only_fields = ["id", "created_at", "updated_at", "archived_at"]
+        extra_kwargs = {"description": {"max_length": 5000},
+                        "reminder_days_before": {"validators": [MaxItemsValidator(10)]},
+                        "reminder_days_after": {"validators": [MaxItemsValidator(10)]}}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Fail closed: with no makerspace known nothing is selectable. A foreign or missing group answers the
+        # same 404 (decision 733/1088), not a field-keyed 400; an archived one is still refused in validation.
+        space = self.context.get("makerspace")
+        space_id = getattr(space, "pk", None) or getattr(self.instance, "makerspace_id", None)
+        queryset = SmartGroup.objects.none() if space_id is None else SmartGroup.objects.filter(makerspace_id=space_id)
+        self.fields["renewal_smart_group"] = ConcealedPrimaryKeyRelatedField(
+            queryset=queryset, required=False, allow_null=True)
 
     def validate_sac_code(self, value):
         from apps.makerspaces.platform import feature_enabled
@@ -102,7 +121,7 @@ class MembershipTermSerializer(serializers.ModelSerializer):
 
 
 class MembershipTermCreateSerializer(serializers.Serializer):
-    plan_id = serializers.IntegerField()
+    plan_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     starts_at = serializers.DateTimeField(required=False, allow_null=True)
 
 

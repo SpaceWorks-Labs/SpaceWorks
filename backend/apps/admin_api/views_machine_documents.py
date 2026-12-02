@@ -7,6 +7,7 @@ from rest_framework.views import APIView
 from apps.hardware_requests.exceptions import ErrorSerializer
 
 from apps.admin_api.machine_access import (
+    refuse_if_retired,
     resolve_machine,
     resolve_machine_document,
 )
@@ -52,6 +53,7 @@ class MachineDocumentPresignView(APIView):
         summary='Create a machine document upload URL',
         request=DocumentPresignSerializer,
         responses={
+            403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."),
             201: OpenApiResponse(DocumentUploadResponseSerializer, description='Machine document upload details.'),
             400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
             409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
@@ -64,6 +66,7 @@ class MachineDocumentPresignView(APIView):
         machine = _resolved_machine(request.user, pk)
         if not access.can_manage_machine(request.user, machine):
             raise PermissionDenied()
+        refuse_if_retired(machine)  # 1136(a), 1190
         serializer = DocumentPresignSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -88,7 +91,7 @@ class MachineDocumentsView(APIView):
         tags=['Admin machines'],
         summary='List machine documents',
         request=None,
-        responses={200: MachineDocumentSerializer(many=True)},
+        responses={403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."), 200: MachineDocumentSerializer(many=True)},
     )
     def get(self, request, pk, *args, **kwargs):
         machine = _resolved_machine(request.user, pk)
@@ -103,6 +106,7 @@ class MachineDocumentsView(APIView):
         summary='Finalize a machine document upload',
         request=DocumentFinalizeSerializer,
         responses={
+            403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."),
             201: MachineDocumentSerializer,
             400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
             409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
@@ -142,6 +146,7 @@ class MachineDocumentUrlView(APIView):
         summary='Create a signed machine document view URL',
         request=None,
         responses={
+            403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."),
             200: OpenApiResponse(SignedUrlSerializer, description='Signed machine document URL.'),
             503: OpenApiResponse(
                 ErrorSerializer, description='storage_unavailable: Machine document storage is unavailable.'
@@ -167,6 +172,7 @@ class MachineDocumentDeleteView(APIView):
         summary='Delete a machine document',
         request=None,
         responses={
+            403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."),
             204: None,
             503: OpenApiResponse(ErrorSerializer, description='storage_unavailable: Machine document storage is unavailable.'),
         },

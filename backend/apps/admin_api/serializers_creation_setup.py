@@ -54,4 +54,4 @@ class MakerspaceCreationSetupSerializer(serializers.Serializer):
 
 class CreationInviteDeliverySerializer(serializers.Serializer):
     """Whether the invitation email was sent. The link goes to the invitee only."""
-    delivery_status = serializers.CharField()
+    delivery_status = serializers.CharField(max_length=32)

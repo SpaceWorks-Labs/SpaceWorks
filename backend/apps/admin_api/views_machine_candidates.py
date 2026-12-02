@@ -9,6 +9,7 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_machine_candidates import OperatorCandidateSerializer
 from apps.machines import access
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.models import MakerspaceMembership
 
 
@@ -40,4 +41,5 @@ class MachineOperatorCandidatesView(APIView):
             .select_related('user')
             .order_by('user__username', 'user_id')
         )
+        memberships = narrow_memberships(memberships, request.user, machine.makerspace_id, 'manage_machines')  # decision 963
         return Response(OperatorCandidateSerializer(memberships, many=True).data)

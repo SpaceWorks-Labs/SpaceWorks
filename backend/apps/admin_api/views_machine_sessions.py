@@ -13,7 +13,8 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from django.http import Http404
+from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -58,26 +59,40 @@ def _space(actor, makerspace_id):
 
 
 def _scoped(actor, space):
+    from apps.makerspaces.member_unit_scope import narrow_user_queryset
     machines = access.scope_machines_for_actor(actor, Machine.objects.filter(makerspace=space))
-    return event_use.with_event(MachineSession.objects.filter(makerspace=space, machine__in=machines).select_related(
+    rows = narrow_user_queryset(MachineSession.objects.filter(makerspace=space, machine__in=machines), actor,
+                                space.pk, "member_id", "manage_machines")  # decision 963: in-scope members' sessions
+    return event_use.with_event(rows.select_related(
         "makerspace", "machine", "machine_type", "member")).prefetch_related("amendments__actor", "amendments__member")
 
 
 def _session(actor, pk):
-    row = get_object_or_404(MachineSession.objects.select_related("makerspace", "machine"), pk=pk)
-    _space(actor, row.makerspace_id)
+    row = MachineSession.objects.select_related("makerspace", "machine").filter(pk=pk).first()
+    if row is None:
+        raise NotFound()  # bare: missing and foreign ids answer the same body (existence oracle, GAP-MACH2)
+    try:
+        _space(actor, row.makerspace_id)
+    except Http404:
+        raise NotFound() from None
+    if row.member_id:  # decision 963: a session of an out-of-scope member does not exist for a scoped actor
+        from apps.makerspaces.member_unit_scope import require_user_in_scope
+        require_user_in_scope(actor, row.makerspace_id, row.member_id, "manage_machines")
     if not access.can_manage_machine(actor, row.machine):
         raise PermissionDenied(gettext("This machine is outside your management scope."))
     return row
 
 
-def _member(space, member_id, *, active=False):
+def _member(space, member_id, *, active=False, actor=None):
     from apps.accounts.models import User
     from apps.accounts.staff_identity import person_q
+    from apps.makerspaces.member_unit_scope import narrow_user_queryset
     memberships = {"makerspace_memberships__makerspace": space}
     if active:
         memberships["makerspace_memberships__status"] = "active"
-    member = User.objects.filter(person_q(), pk=member_id, **memberships).first()
+    candidates = narrow_user_queryset(  # decision 963: out of scope answers like a non-member (no oracle)
+        User.objects.filter(person_q(), pk=member_id, **memberships), actor, space.pk, "pk", "manage_machines")
+    member = candidates.first()
     if member is None:
         raise ValidationError({"member_id": gettext("Choose a member of this makerspace.")})
     return member
@@ -144,7 +159,7 @@ class MachineSessionListView(APIView):
             "makerspace", "machine_type").filter(makerspace=space, is_active=True)), pk=payload.validated_data["machine_id"])
         if not access.can_manage_machine(request.user, machine):
             raise PermissionDenied(gettext("This machine is outside your management scope."))
-        member = _member(space, payload.validated_data["member_id"])
+        member = _member(space, payload.validated_data["member_id"], actor=request.user)
         with transaction.atomic():
             row = service.start(machine, member, actor=request.user, source=MachineSession.Source.STAFF)
             event_use.manage(request.user, row, payload.validated_data["event_id"])  # decision 342
@@ -185,7 +200,7 @@ class MachineSessionAssignView(_SessionAction):
         row = _session(request.user, pk)
         payload = SessionAssignSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        member = _member(row.makerspace, payload.validated_data["member_id"], active=True)
+        member = _member(row.makerspace, payload.validated_data["member_id"], active=True, actor=request.user)
         service.assign(row, request.user, member=member, reason=payload.validated_data["reason"])
         return self.done(request, row)
 

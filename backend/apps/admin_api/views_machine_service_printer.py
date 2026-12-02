@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.serializers_machine_service_printer import (
     PrinterPoolCorrectionSerializer, PrinterPoolCreateSerializer, PrinterPoolSerializer,
     PrinterPoolVisibilitySerializer, TypedManualUsageResponseSerializer,
@@ -44,6 +44,8 @@ def _space(actor, makerspace_id):
 
 
 def _pool(actor, pk):
+    gate_local_action(actor, rbac.Action.MANAGE_MACHINES, MachineConsumablePool.objects.all(), pk=pk,
+                      before=lambda sid: require_module(sid, "machine_service"))  # 593
     queryset = scoped_pools(
         actor,
         MachineConsumablePool.objects.select_related("makerspace", "machine__machine_type"),

@@ -24,7 +24,8 @@ from apps.makerspaces.models import MembershipPlan
 
 def _plan(actor, pk):
     return get_object_or_404(
-        rbac.scope_by_action(actor, rbac.Action.MANAGE_MAKERSPACE, MembershipPlan.objects.all()), pk=pk)
+        rbac.scope_by_action_or_local_staff(actor, rbac.Action.MANAGE_MAKERSPACE, MembershipPlan.objects.all()),
+        pk=pk)  # 593: _set_archived's gate answers 403 for local staff
 
 
 def _set_archived(actor, plan, archived):

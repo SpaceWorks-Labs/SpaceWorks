@@ -6,6 +6,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
+from apps.makerspaces.guards import SurfaceOff, require_module, require_module_locked
 from apps.operations.cloud_jobs import bounded
 from apps.operations.cloud_jobs.contracts import ChunkResult, GuardLost
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
@@ -31,6 +32,10 @@ def chunk(context):
             status="failed", error="Requester authority changed.", completed_at=timezone.now())
         from apps.operations.cloud_jobs.outcomes import TaskReportedFailure
         raise TaskReportedFailure()
+    try:
+        require_module(job.makerspace_id, "bulk_import")
+    except SurfaceOff:
+        _fail_disabled(job)
     rows = _job_rows(job)
     digest = hashlib.sha256(json.dumps(rows, sort_keys=True, separators=(",", ":"),
                                         allow_nan=False).encode()).hexdigest()
@@ -41,39 +46,53 @@ def chunk(context):
         with fanout_tenant_write(makerspace_id, operation="bulk_import", counts=counts) as allowed:
             if not allowed:
                 continue
-            with transaction.atomic(), bounded.scope(context):
-                job = candidates().select_for_update().get(pk=job.pk)
-                previous = dict(job.result or {})
-                checkpoint = previous.pop("cloud_checkpoint", {})
-                if checkpoint.get("sha256", digest) != digest:
-                    raise GuardLost("bulk_import_source_changed")
-                start = job.processed_rows
-                page = rows[start:start + min(context.limit, 25)]
-                context.check()
-                result = (bulk_import.apply_import(job.actor, job.makerspace, page, job.mapping,
-                                                  allow_partial=True)
-                          if job.mode == "apply" else bulk_import.preview_import(job.makerspace, page, job.mapping))
-                context.check()
-                for key in ("rows", "errors", "warnings"):
-                    for item in result.get(key, []):
-                        item["row"] += start
-                    result[key] = previous.get(key, []) + result.get(key, [])
-                summary = result["summary"]
-                for key in summary:
-                    summary[key] += previous.get("summary", {}).get(key, 0)
-                for key in ("created", "updated"):
-                    result[key] = previous.get(key, 0) + result.get(key, 0)
-                job.processed_rows = start + len(page)
-                complete = job.processed_rows >= len(rows)
-                result["cloud_checkpoint"] = {"state": "complete" if complete else "ready", "sha256": digest}
-                result["valid"] = not result["errors"]
-                job.result, job.total_rows = result, len(rows)
-                job.status = "completed" if complete else "running"
-                job.created_count, job.updated_count = result["created"], result["updated"]
-                job.error_count, job.warning_count = len(result["errors"]), len(result["warnings"])
-                job.completed_at = timezone.now() if complete else None
-                job.save(update_fields=["result", "total_rows", "processed_rows", "status", "created_count",
-                    "updated_count", "error_count", "warning_count", "completed_at", "updated_at"])
+            try:
+                with transaction.atomic(), bounded.scope(context):
+                    maker = require_module_locked(makerspace_id, "bulk_import")
+                    job = candidates().select_for_update().get(pk=job.pk)
+                    previous = dict(job.result or {})
+                    checkpoint = previous.pop("cloud_checkpoint", {})
+                    if checkpoint.get("sha256", digest) != digest:
+                        raise GuardLost("bulk_import_source_changed")
+                    start = job.processed_rows
+                    page = rows[start:start + min(context.limit, 25)]
+                    context.check()
+                    result = (bulk_import.apply_import(job.actor, maker, page, job.mapping,
+                                                      allow_partial=True)
+                              if job.mode == "apply" else bulk_import.preview_import(maker, page, job.mapping))
+                    context.check()
+                    for key in ("rows", "errors", "warnings"):
+                        for item in result.get(key, []):
+                            item["row"] += start
+                        result[key] = previous.get(key, []) + result.get(key, [])
+                    summary = result["summary"]
+                    for key in summary:
+                        summary[key] += previous.get("summary", {}).get(key, 0)
+                    for key in ("created", "updated"):
+                        result[key] = previous.get(key, 0) + result.get(key, 0)
+                    job.processed_rows = start + len(page)
+                    complete = job.processed_rows >= len(rows)
+                    result["cloud_checkpoint"] = {"state": "complete" if complete else "ready", "sha256": digest}
+                    result["valid"] = not result["errors"]
+                    job.result, job.total_rows = result, len(rows)
+                    job.status = "completed" if complete else "running"
+                    job.created_count, job.updated_count = result["created"], result["updated"]
+                    job.error_count, job.warning_count = len(result["errors"]), len(result["warnings"])
+                    job.completed_at = timezone.now() if complete else None
+                    job.save(update_fields=["result", "total_rows", "processed_rows", "status", "created_count",
+                        "updated_count", "error_count", "warning_count", "completed_at", "updated_at"])
+            except SurfaceOff as exc:
+                if (exc.kind, exc.key) != ("module", "bulk_import"):
+                    raise
+                # Outside the page savepoint, so failure survives its rollback.
+                _fail_disabled(job)
     if page is None:  # frozen tenant: no progress this chunk
         return ChunkResult(False)
     return ChunkResult(False, processed=len(page))
+
+
+def _fail_disabled(job):
+    from apps.operations.cloud_jobs.outcomes import TaskReportedFailure
+    BulkImportJob.objects.filter(pk=job.pk, status__in=("pending", "running")).update(
+        status="failed", error="Bulk import is switched off.", completed_at=timezone.now())
+    raise TaskReportedFailure()

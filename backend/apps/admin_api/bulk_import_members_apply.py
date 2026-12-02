@@ -26,7 +26,8 @@ DETAIL_FIELDS = ("name", "phone", "state_code", "gstin")
 def _invite(actor, space, imported, role):
     from apps.makerspaces.notifications_p2_members import notify_invitation
     if MembershipRequest.objects.filter(makerspace=space, invite_email=imported.email,
-                                        state__in=("requested", "invited", "awaiting_vouches", "awaiting_payment", "changes_requested")).exists():
+                                        state__in=("requested", "invited", "awaiting_vouches", "awaiting_payment", "changes_requested",
+                                                  "accepted_awaiting_form", "held")).exists():
         return False
     request = MembershipRequest.objects.create(
         makerspace=space, user=None, invite_email=imported.email, kind=MembershipRequest.Kind.INVITE,

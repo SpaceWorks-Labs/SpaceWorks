@@ -15,10 +15,10 @@ ROLE_SET_VALIDATION_ERROR = OpenApiResponse(
 
 
 class RoleSetInputSerializer(serializers.Serializer):
-    role_id = serializers.IntegerField(required=False, help_text="Single-role set; omit role_ids.")
+    role_id = serializers.IntegerField(required=False, help_text="Single-role set; omit role_ids.", min_value=1, max_value=9223372036854775807)
     role_ids = serializers.ListField(
-        child=serializers.IntegerField(), required=False, allow_empty=False,
-        help_text="Complete role set. Space Manager and Member must each be assigned alone.",
+        child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), required=False, allow_empty=False,
+        help_text="Complete role set. Space Manager and Member must each be assigned alone.", max_length=1000,
     )
 
     def validate(self, attrs):

@@ -50,11 +50,14 @@ class StaffListCreateView(RecentReauthenticationMixin, generics.ListCreateAPIVie
         )
         if scope is rbac.ALL:
             return queryset.order_by("user__username")
+        manage_scope = rbac.makerspaces_for_action(
+            self.request.user,
+            rbac.Action.MANAGE_MAKERSPACE,
+        )
+        if not manage_scope:
+            # Staff standing (IsActiveStaff) without the action anywhere: 403, not a 200 empty list (593(1)/(2)).
+            raise PermissionDenied()
         if target_role in _SM_DELEGABLE_ROLES:
-            manage_scope = rbac.makerspaces_for_action(
-                self.request.user,
-                rbac.Action.MANAGE_MAKERSPACE,
-            )
             if manage_scope is rbac.ALL:
                 return queryset.order_by("user__username")
             return queryset.filter(makerspace_id__in=manage_scope).order_by(
@@ -83,13 +86,17 @@ class StaffListCreateView(RecentReauthenticationMixin, generics.ListCreateAPIVie
 class MembershipRevokeView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(responses={204: None, **{code: ErrorSerializer for code in (400, 401, 403, 404, 423, 503)}})
+    @extend_schema(request=None, responses={204: None, **{code: ErrorSerializer for code in (400, 401, 403, 404, 423, 503)}})
     def delete(self, request, pk):
         from django.shortcuts import get_object_or_404
         from apps.accounts.staff_account_lifecycle import revoke
 
-        membership = get_object_or_404(rbac.scope_by_action(
-            request.user, rbac.Action.MANAGE_MAKERSPACE, MakerspaceMembership.both_tracks()), pk=pk)
+        from apps.admin_api.permissions import gate_local_action
+
+        # 593/733: staff standing without manage_makerspace is 403; foreign or unknown ids stay 404.
+        membership = gate_local_action(
+            request.user, rbac.Action.MANAGE_MAKERSPACE,
+            MakerspaceMembership.both_tracks().select_related("makerspace"), pk=pk)
         if membership.track != MakerspaceMembership.Track.STAFF:
             raise ValidationError({"detail": gettext("Use the community membership revocation workflow.")})
         revoke(request.user, membership.makerspace_id, membership.pk,

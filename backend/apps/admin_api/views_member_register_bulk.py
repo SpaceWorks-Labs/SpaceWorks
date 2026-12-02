@@ -22,18 +22,19 @@ from apps.makerspaces import member_register_bulk as bulk
 from apps.makerspaces import membership_admission_changes as changes
 from apps.makerspaces.models import MembershipRequest
 from django.utils.translation import gettext
+from apps.core.input_bounds import MaxItemsValidator
 
 TAGS = ["Admin memberships"]
 
 
 class RegisterBulkInputSerializer(serializers.Serializer):
     action = serializers.ChoiceField(choices=tuple(bulk.ACTIONS))
-    membership_ids = serializers.ListField(child=serializers.IntegerField(), min_length=1, max_length=bulk.MAX_ROWS,
+    membership_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), min_length=1, max_length=bulk.MAX_ROWS,
                                            required=False)
-    filter = serializers.DictField(required=False)
-    title_id = serializers.IntegerField(required=False)
+    filter = serializers.DictField(required=False, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
+    title_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
     primary = serializers.BooleanField(required=False, default=False)
-    unit_id = serializers.IntegerField(required=False, allow_null=True)
+    unit_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
 
     def validate(self, attrs):
         if ("membership_ids" in attrs) == ("filter" in attrs):

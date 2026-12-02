@@ -1,5 +1,7 @@
+from django.db import transaction
 from django.utils.translation import gettext
 from rest_framework import serializers
+from apps.core.input_bounds import FERNET_200_MAX_BYTES, MaxUtf8BytesValidator
 
 from apps.integrations.smtp_validation import validate_smtp_settings
 from apps.integrations.webhook_validation import validate_webhook_url
@@ -16,11 +18,11 @@ class ApiIntegrationSettingsSerializer(EmailProviderFields, serializers.ModelSer
         read_only=True,
     )
     telegram_bot_token = serializers.CharField(
-        write_only=True, required=False, allow_blank=True
-    )
+        write_only=True, required=False, allow_blank=True, max_length=FERNET_200_MAX_BYTES,
+        validators=[MaxUtf8BytesValidator(FERNET_200_MAX_BYTES)])
     smtp_password = serializers.CharField(
-        write_only=True, required=False, allow_blank=True
-    )
+        write_only=True, required=False, allow_blank=True, max_length=FERNET_200_MAX_BYTES,
+        validators=[MaxUtf8BytesValidator(FERNET_200_MAX_BYTES)])
     telegram_bot_token_set = serializers.SerializerMethodField()
     smtp_password_set = serializers.SerializerMethodField()
     slack_webhook_url = serializers.CharField(
@@ -91,24 +93,28 @@ class ApiIntegrationSettingsSerializer(EmailProviderFields, serializers.ModelSer
         return attrs
 
     def update(self, instance, validated_data):
-        apply_provider_update(instance, validated_data)
-        missing = object()
-        telegram_bot_token = validated_data.pop("telegram_bot_token", missing)
-        smtp_password = validated_data.pop("smtp_password", missing)
-        slack_webhook_url = validated_data.pop("slack_webhook_url", missing)
-        mattermost_webhook_url = validated_data.pop("mattermost_webhook_url", missing)
-        discord_webhook_url = validated_data.pop("discord_webhook_url", missing)
-        for field, value in validated_data.items():
-            setattr(instance, field, value)
-        if telegram_bot_token is not missing:
-            instance.set_telegram_bot_token(telegram_bot_token)
-        if smtp_password is not missing:
-            instance.set_smtp_password(smtp_password)
-        if slack_webhook_url is not missing:
-            instance.set_slack_webhook_url(slack_webhook_url)
-        if mattermost_webhook_url is not missing:
-            instance.set_mattermost_webhook_url(mattermost_webhook_url)
-        if discord_webhook_url is not missing:
-            instance.set_discord_webhook_url(discord_webhook_url)
-        instance.save()
+        # Re-read the Makerspace row FOR UPDATE: a settings PUT must not write a stale full-row copy over a
+        # concurrent change (plan, quota, another settings group) made since the serializer loaded it.
+        with transaction.atomic():
+            instance = Makerspace.objects.select_for_update().get(pk=instance.pk)
+            apply_provider_update(instance, validated_data)
+            missing = object()
+            telegram_bot_token = validated_data.pop("telegram_bot_token", missing)
+            smtp_password = validated_data.pop("smtp_password", missing)
+            slack_webhook_url = validated_data.pop("slack_webhook_url", missing)
+            mattermost_webhook_url = validated_data.pop("mattermost_webhook_url", missing)
+            discord_webhook_url = validated_data.pop("discord_webhook_url", missing)
+            for field, value in validated_data.items():
+                setattr(instance, field, value)
+            if telegram_bot_token is not missing:
+                instance.set_telegram_bot_token(telegram_bot_token)
+            if smtp_password is not missing:
+                instance.set_smtp_password(smtp_password)
+            if slack_webhook_url is not missing:
+                instance.set_slack_webhook_url(slack_webhook_url)
+            if mattermost_webhook_url is not missing:
+                instance.set_mattermost_webhook_url(mattermost_webhook_url)
+            if discord_webhook_url is not missing:
+                instance.set_discord_webhook_url(discord_webhook_url)
+            instance.save()
         return instance

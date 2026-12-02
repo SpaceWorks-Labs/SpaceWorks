@@ -90,6 +90,9 @@ def _target_for_reset(actor, pk, is_superadmin):
     if is_superadmin:
         return get_object_or_404(User, pk=pk)
     scope = rbac.makerspaces_for_action(actor, rbac.Action.MANAGE_MAKERSPACE)
+    if not scope:
+        # 593/1069: staff standing (IsActiveStaff) without the action anywhere is 403, not a 404.
+        raise PermissionDenied()
     base = User.objects.all()
     if scope is not rbac.ALL:
         base = base.filter(makerspace_memberships__makerspace_id__in=scope).distinct()

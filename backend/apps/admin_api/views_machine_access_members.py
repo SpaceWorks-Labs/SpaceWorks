@@ -9,6 +9,8 @@ from apps.accounts.pii_presentation import MASK, pii_visible
 from apps.accounts.staff_identity import person_q
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_machine_access import _space
+from apps.accounts import rbac
+from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.models import MakerspaceMembership
 from apps.openapi_errors import errors
 
@@ -32,6 +34,7 @@ class MachineAccessCandidatesView(APIView):
         space = _space(request.user, makerspace_id)
         rows = MakerspaceMembership.objects.select_related("user").filter(
             person_q("user__"), makerspace=space, status="active", user__is_active=True, user__access_status="active")
+        rows = narrow_memberships(rows, request.user, space.pk, rbac.Action.MANAGE_MACHINES)  # decision 963
         term = request.query_params.get("q", "").strip()[:80]
         if term:
             rows = rows.filter(Q(user__display_name__icontains=term) | Q(user__username__icontains=term))

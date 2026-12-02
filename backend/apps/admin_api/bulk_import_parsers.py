@@ -20,7 +20,7 @@ def rows_from_upload(uploaded_file):
     data = uploaded_file.read()
     if name.endswith(".json"):
         parsed = json.loads(data.decode("utf-8-sig"))
-        if not isinstance(parsed, list):
+        if not isinstance(parsed, list) or any(not isinstance(row, dict) for row in parsed):
             raise ValueError("JSON import must be a list of row objects.")
         validate_row_count(parsed)
         return parsed

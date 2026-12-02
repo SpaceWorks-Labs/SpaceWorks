@@ -7,10 +7,10 @@ from apps.inventory.models import InventoryAsset
 
 
 class InventoryQuantityAdjustmentSerializer(serializers.Serializer):
-    delta_available = serializers.IntegerField(default=0)
-    delta_damaged = serializers.IntegerField(default=0)
-    delta_lost = serializers.IntegerField(default=0)
-    reason = serializers.CharField(allow_blank=False, trim_whitespace=True)
+    delta_available = serializers.IntegerField(default=0, min_value=-2147483647, max_value=2147483647)
+    delta_damaged = serializers.IntegerField(default=0, min_value=-2147483647, max_value=2147483647)
+    delta_lost = serializers.IntegerField(default=0, min_value=-2147483647, max_value=2147483647)
+    reason = serializers.CharField(allow_blank=False, trim_whitespace=True, max_length=2000)
 
     def validate(self, attrs):
         deltas = [
@@ -26,7 +26,7 @@ class InventoryQuantityAdjustmentSerializer(serializers.Serializer):
 class PublicImageUploadRequestSerializer(serializers.Serializer):
     """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
     size = serializers.IntegerField(required=False, min_value=1)
-    content_type = serializers.CharField(allow_blank=False)
+    content_type = serializers.CharField(allow_blank=False, max_length=127)
     filename = serializers.CharField(allow_blank=False, max_length=255)
 
 
@@ -116,6 +116,7 @@ class InventoryAssetAdminUpdateSerializer(serializers.ModelSerializer):
             "notes",
             "public_self_checkout_enabled",
         ]
+        extra_kwargs = {"notes": {"max_length": 5000}}
 
     def validate_box(self, value):
         if value is not None and value.makerspace_id != self.instance.makerspace_id:

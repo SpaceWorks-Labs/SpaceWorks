@@ -25,6 +25,7 @@ from apps.machines.certification_grants import issue_grant
 from apps.machines.models import CertificationGrant
 from apps.machines.notifications_certifications import notify_certification
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.models import MakerspaceMembership
 from apps.openapi_errors import errors
 from .views_certification_types import _resolved_type
@@ -74,11 +75,11 @@ class CertificationGrantListCreateView(RetiredCertificationView, APIView):
         serializer = CertificationGrantCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        membership = rbac.scope_by_makerspace(
+        membership = narrow_memberships(rbac.scope_by_makerspace(
             request.user, MakerspaceMembership.objects.all()
         ).filter(
             pk=data["membership_id"], makerspace_id=row.makerspace_id
-        ).first()
+        ), request.user, row.makerspace_id, rbac.Action.MANAGE_MACHINES).first()  # decision 963: scope
         if membership is None:
             # A membership in another makerspace is "unknown" here, never a 403 that
             # confirms it exists elsewhere.

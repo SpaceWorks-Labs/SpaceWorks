@@ -4,17 +4,18 @@ from rest_framework import serializers
 
 from apps.admin_api import bulk_import
 from apps.admin_api.models import BulkImportJob
+from apps.core.input_bounds import MaxItemsValidator, bounded_json_dict
 
 
 class BulkImportPreviewSerializer(serializers.Serializer):
-    file = serializers.FileField(required=False)
+    file = serializers.FileField(required=False, max_length=255)
     rows = serializers.ListField(
-        child=serializers.DictField(),
+        child=bounded_json_dict(200),
         required=False,
         allow_empty=False,
         max_length=bulk_import.MAX_IMPORT_ROWS,
     )
-    mapping = serializers.JSONField(required=False)
+    mapping = serializers.JSONField(required=False, validators=[MaxItemsValidator(200)])
 
     def validate(self, attrs):
         return _validate_import_payload(attrs)
@@ -22,14 +23,14 @@ class BulkImportPreviewSerializer(serializers.Serializer):
 
 class BulkImportJobCreateSerializer(serializers.Serializer):
     mode = serializers.ChoiceField(choices=BulkImportJob.Mode.choices)
-    file = serializers.FileField(required=False)
+    file = serializers.FileField(required=False, max_length=255)
     rows = serializers.ListField(
-        child=serializers.DictField(),
+        child=bounded_json_dict(200),
         required=False,
         allow_empty=False,
         max_length=bulk_import.MAX_IMPORT_ROWS,
     )
-    mapping = serializers.JSONField(required=False)
+    mapping = serializers.JSONField(required=False, validators=[MaxItemsValidator(200)])
 
     def validate(self, attrs):
         return _validate_import_payload(attrs)
@@ -58,7 +59,7 @@ class BulkImportJobSerializer(serializers.ModelSerializer):
 
 
 class BulkImportSheetSerializer(serializers.Serializer):
-    file = serializers.FileField(help_text="The .xlsx workbook to read; only its first sheet is used.")
+    file = serializers.FileField(help_text="The .xlsx workbook to read; only its first sheet is used.", max_length=255)
 
 
 class BulkImportSheetResultSerializer(serializers.Serializer):
@@ -99,6 +100,10 @@ def _mapping_value(value):
             raise serializers.ValidationError({"mapping": gettext("Mapping must be valid JSON.")}) from exc
     if not isinstance(value, dict):
         raise serializers.ValidationError({"mapping": gettext("Mapping must be an object.")})
+    invalid = {field: gettext("Must be a string.") for field, column in value.items()
+               if column is not None and not isinstance(column, str)}
+    if invalid:
+        raise serializers.ValidationError({"mapping": invalid})
     return value
 
 

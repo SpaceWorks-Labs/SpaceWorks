@@ -7,6 +7,7 @@ PII window on the space sees masks (#114.1).
 from rest_framework import serializers
 
 from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
+from apps.core.input_bounds import MaxItemsValidator
 from apps.makerspaces.models import (
     ImportedMember, MakerspaceMembership, MembershipErasureRequest, MembershipInviteLink, MembershipRecord,
     MembershipTitle, MembershipTitleAssignment,
@@ -53,7 +54,7 @@ class TitleAssignmentSerializer(serializers.ModelSerializer):
 
 
 class TitleAssignInputSerializer(serializers.Serializer):
-    title_id = serializers.IntegerField()
+    title_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     primary = serializers.BooleanField(required=False, default=False)
 
 
@@ -63,8 +64,8 @@ class InviteLinkSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = MembershipInviteLink
-        fields = ("id", "label", "plan", "plan_name", "unit", "max_uses", "uses", "expires_at", "revoked_at", "live",
-                  "created_at")
+        fields = ("id", "label", "plan", "plan_name", "unit", "grouping_values", "max_uses", "uses", "expires_at",
+                  "revoked_at", "live", "created_at")
         read_only_fields = fields
 
     def get_live(self, obj) -> bool:
@@ -74,8 +75,11 @@ class InviteLinkSerializer(serializers.ModelSerializer):
 
 class InviteLinkCreateSerializer(serializers.Serializer):
     label = serializers.CharField(max_length=120, required=False, allow_blank=True)
-    plan_id = serializers.IntegerField(required=False, allow_null=True)
-    unit_id = serializers.IntegerField(required=False, allow_null=True)  # parity O-B1
+    plan_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+    unit_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)  # parity O-B1
+    # Decision 975: grouping values the link presets, {"<dimension_id>": value_id} (needs membership.groupings).
+    grouping_values = serializers.DictField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807),
+                                            required=False, validators=[MaxItemsValidator(50)])
     max_uses = serializers.IntegerField(min_value=1, max_value=10000, required=False, default=1)
     expires_at = serializers.DateTimeField(required=False, allow_null=True)
 
@@ -112,11 +116,14 @@ class WorklistRowSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializ
         return {"term_id": term.pk, "plan_id": term.plan_id, "plan_name": term.plan.name,
                 "ends_at": term.ends_at, "grace_ends_at": row["grace_ends_at"], "standing": row["standing"],
                 "renewal_payment_status": term.renewal_payment.status if term.renewal_payment_id else "",
-                "reminded_today": row["reminded_today"]}
+                "reminded_today": row["reminded_today"],
+                # FEAT-RENEWAL: the plan holds this renewal until staff approve it.
+                "renewal_approval_pending": bool(term.status == "active" and term.plan.renewal_requires_approval
+                                                 and term.renewal_approved_at is None)}
 
 
 class MembershipIdsSerializer(serializers.Serializer):
-    membership_ids = serializers.ListField(child=serializers.IntegerField(), min_length=1, max_length=200)
+    membership_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), min_length=1, max_length=200)
 
 
 class ExtendInputSerializer(serializers.Serializer):
@@ -126,7 +133,7 @@ class ExtendInputSerializer(serializers.Serializer):
 
 
 class BulkDecideInputSerializer(serializers.Serializer):
-    request_ids = serializers.ListField(child=serializers.IntegerField(), min_length=1, max_length=100)
+    request_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), min_length=1, max_length=100)
     decision = serializers.ChoiceField(choices=("approve", "reject"))
     reason = serializers.CharField(max_length=1000, required=False, allow_blank=True, default="")
 

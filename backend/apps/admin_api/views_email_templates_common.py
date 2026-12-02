@@ -1,9 +1,10 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q
 from django.http import Http404
+from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, PermissionDenied
 
 from apps.accounts import rbac
 from apps.integrations.email_streams import (
@@ -40,6 +41,7 @@ STREAM_ACTIONS = {
     "membership": (rbac.Action.MANAGE_MAKERSPACE,),
     "devices": (rbac.Action.MANAGE_DEVICES,),
     "payments": (rbac.Action.MANAGE_MAKERSPACE,),
+    "accounts": (rbac.Action.MANAGE_MAKERSPACE,),
     "stock": (rbac.Action.EDIT_INVENTORY, rbac.Action.MANAGE_PRINTING, rbac.Action.MANAGE_MAKERSPACE),
     "certifications": (rbac.Action.MANAGE_MACHINES, rbac.Action.MANAGE_MAKERSPACE),
 }
@@ -68,6 +70,8 @@ def _resolve_makerspace(actor, makerspace_id, stream):
         qs = qs.filter(id__in=scope) if scope else qs.none()
     makerspace = qs.first()
     if makerspace is None:
+        if rbac.scope_by_makerspace(actor, Makerspace.objects.all(), makerspace_field="pk").filter(pk=makerspace_id).exists():
+            raise PermissionDenied()
         raise Http404
     if stream == "stock" and email_template_type_scope(actor, makerspace.pk, "printing") is not None and not any(
         rbac.can(actor, action, makerspace.pk)
@@ -149,7 +153,7 @@ def _visible_streams(actor, makerspace_id):
     for stream in STREAM_ACTIONS:
         try:
             makerspace = _resolve_makerspace(actor, makerspace_id, stream)
-        except (Http404, NotFound, serializers.ValidationError):  # NotFound: a stream whose module is off
+        except (Http404, NotFound, PermissionDenied, serializers.ValidationError):  # Unavailable streams stay absent.
             continue
         type_scope = email_template_type_scope(actor, makerspace_id, stream)
         if type_scope is not None and not any(
@@ -172,7 +176,7 @@ def _space_detail_payload(makerspace, stream, audience, key):
     ).first()
     return {
         "stream": stream, "audience": audience, "key": key,
-        "label": entry.label, "description": entry.description, "fields": entry.fields,
+        "label": gettext(entry.label), "description": gettext(entry.description), "fields": entry.fields,
         "subject": row.subject if row else entry.default_subject,
         "text_body": row.text_body if row else entry.default_text,
         "html_body": row.html_body if row else entry.default_html,
@@ -208,7 +212,7 @@ def _type_detail_payload(makerspace, machine_type, stream, audience, key):
     ).first()
     return {
         "stream": stream, "audience": audience, "key": key,
-        "label": entry.label, "description": entry.description, "fields": entry.fields,
+        "label": gettext(entry.label), "description": gettext(entry.description), "fields": entry.fields,
         "subject": row.subject if row else fallback[0],
         "text_body": row.text_body if row else fallback[1],
         "html_body": row.html_body if row else fallback[2],
@@ -244,10 +248,12 @@ def _list_payload(actor, makerspace, visible_streams):
     }
     payload = []
     for (stream, audience, key), entry in iter_entries():
-        if stream not in visible_streams:
+        from apps.integrations.notification_catalog_money import template_live
+        if stream not in visible_streams or not template_live(makerspace, stream, key):
             continue
         type_scope = scopes[stream]
-        can_edit_default = type_scope is None
+        from apps.integrations.notification_catalog_money import template_editable
+        can_edit_default = type_scope is None and template_editable(actor, makerspace, stream, key)
         types = []
         for machine_type in firing_types.get((stream, audience), ()):
             row = type_rows.get((stream, audience, key, machine_type.pk))
@@ -260,7 +266,7 @@ def _list_payload(actor, makerspace, visible_streams):
         # A narrowed actor cannot read the space row. These flags therefore describe no
         # selectable row; per-type flags above drive every badge they can actually see.
         payload.append({
-            "stream": stream, "audience": audience, "key": key, "label": entry.label,
+            "stream": stream, "audience": audience, "key": key, "label": gettext(entry.label),
             "is_active": row.is_active if row and can_edit_default else True,
             "is_overridden": row is not None if can_edit_default else False,
             "can_edit_space_default": can_edit_default, "overridable_types": types,

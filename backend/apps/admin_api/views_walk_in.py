@@ -27,6 +27,7 @@ from apps.makerspaces.views_admission import public_admission_payload
 from apps.makerspaces.models import MembershipRequest
 from apps.makerspaces.membership_admission_settings import settings_for
 from apps.makerspaces.platform import module_enabled
+from apps.core.input_bounds import MaxItemsValidator
 
 ERRORS = {**ROLE_ERRORS, 423: ROLE_ERRORS[400], 503: ROLE_ERRORS[400]}
 
@@ -35,9 +36,9 @@ class WalkInMemberCreateSerializer(serializers.Serializer):
     display_name = serializers.CharField(max_length=200)
     # Both optional: a walk-in may give only a name, and the record is worth having
     # anyway -- the Hard Rules need a named person on the handover, not a reachable one.
-    email = serializers.EmailField(required=False, allow_blank=True, default="")
+    email = serializers.EmailField(required=False, allow_blank=True, default="", max_length=254)
     phone = serializers.CharField(max_length=32, required=False, allow_blank=True, default="")
-    application_answers = serializers.JSONField(required=False, allow_null=True)
+    application_answers = serializers.JSONField(required=False, allow_null=True, validators=[MaxItemsValidator(200)])
 
 
 class WalkInGuestPassOutcomeSerializer(serializers.Serializer):

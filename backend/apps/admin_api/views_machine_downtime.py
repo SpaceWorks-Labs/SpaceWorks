@@ -8,7 +8,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.admin_api.machine_access import resolve_machine
+from apps.admin_api.machine_access import refuse_if_retired, resolve_machine
 from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.machines import access, downtime
@@ -78,6 +78,7 @@ class MachineDowntimeView(APIView):
     @transaction.atomic
     def patch(self, request, pk):
         machine = _machine(request, pk, manage=True)
+        refuse_if_retired(machine)  # 1136(a), 1190
         payload = DowntimeUpdateSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         downtime.update_open(machine, request.user, **payload.validated_data)

@@ -133,7 +133,9 @@ def test_revoked_member_is_still_refused_on_the_phone():
     assert client.post(_intent(space, debt)).status_code == 403
 
 
-def test_rail_switched_off_answers_typed_503_not_500(monkeypatch):
+def test_rail_removed_from_the_runtime_answers_the_module_gate_404_not_500(monkeypatch):
+    # Decisions 673/448: the `payments` module key belongs to the rail, so a rail that is removed from the runtime drops
+    # the module and the module gate answers first (404 module_disabled), never a 500. The ledger stays readable.
     space = make_space("native-pay-rail-off")
     member = make_payer("native-pay-rail-off-member", space)
     payment = configured_payment(space, member)
@@ -141,10 +143,21 @@ def test_rail_switched_off_answers_typed_503_not_500(monkeypatch):
     monkeypatch.setattr(registry, "runtime_active", lambda label: label != "payments_rail" and original(label))
     client = device_client(member, space)
     refused = client.post(_intent(space, payment))
-    assert refused.status_code == 503 and refused.data["code"] == "payments_unavailable"
+    assert refused.status_code == 404 and refused.data["code"] == "module_disabled", refused.data
     listed = client.get(_payments(space))  # the ledger survives: the debt is still readable
     assert listed.status_code == 200
     assert next(row for row in listed.data if row["id"] == payment.pk)["online_payment_available"] is False
+
+
+def test_module_on_but_no_provider_credentials_answers_typed_503_not_500():
+    # Decision 673: only a rail that is configured away while the module is ON owes the typed 503.
+    from apps.payments.models import MakerspacePaymentSettings
+    space = make_space("native-pay-no-provider")
+    member = make_payer("native-pay-no-provider-member", space)
+    payment = configured_payment(space, member)
+    MakerspacePaymentSettings.objects.filter(makerspace=space).delete()
+    refused = device_client(member, space).post(_intent(space, payment))
+    assert refused.status_code == 503 and refused.data["code"] == "payments_unavailable", refused.data
 
 
 def test_receipt_downloads_with_the_bearer_token_alone():

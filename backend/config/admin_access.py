@@ -42,7 +42,11 @@ class AdminSuperuserOnlyMiddleware:
                 # The React staff console uses JWT, not this session, so this is safe.
                 logout(request)
                 return HttpResponseForbidden()
-        return self.get_response(request)
+        response = self.get_response(request)
+        if request.path == self.admin_login_path:
+            from apps.accounts.device_memory import attach
+            attach(response, request)
+        return response
 
     def process_view(self, request, callback, callback_args, callback_kwargs):
         if request.method != "POST" or not self._is_admin_path(request.path):

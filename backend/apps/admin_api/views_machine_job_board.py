@@ -58,7 +58,7 @@ class BoardSerializer(serializers.Serializer):
     waiting_on_member = MachineServiceRequestSerializer(many=True)
     ready = MachineServiceRequestSerializer(many=True)
     overdue_pickup_ids = serializers.ListField(child=serializers.IntegerField())
-    no_show_member_ids = serializers.ListField(child=serializers.IntegerField())
+    no_show_member_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), max_length=1000)
 
 
 def _machine_type(space, type_id):

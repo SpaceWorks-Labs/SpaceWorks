@@ -18,6 +18,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.models import User
 from apps.admin_api.permissions import IsActiveStaff
+from apps.core.ascii_int import ascii_int
 from apps.admin_api.views_membership_l4_common import staff_space
 from apps.admin_api.views_roles import ERRORS
 from apps.makerspaces import guest_pass_day, guest_pass_issue, guest_pass_lifecycle
@@ -25,6 +26,7 @@ from apps.makerspaces.models import DayPassProduct, GuestPass
 from apps.makerspaces.serializers_guest_passes import (
     DeskSaleSerializer, PurchaseResultSerializer, RevokeInputSerializer, StaffIssueSerializer, StaffPassSerializer,
 )
+from apps.payments.money import minor_unit_exponent
 from django.utils.translation import gettext
 
 TAG = "Admin guest passes"
@@ -68,7 +70,9 @@ class GuestPassListView(APIView):
                                # Decision 242 (PE5): sponsor, holder, search and per-event filters.
                                OpenApiParameter("sponsor", int), OpenApiParameter("holder", int),
                                OpenApiParameter("q", str, description="Holder or sponsor username."),
-                               OpenApiParameter("event", int, description="Passes issued for this event.")],
+                               OpenApiParameter("event", int, description="Passes issued for this event."),
+                               # DEEP-UX-3: one pass, the stable link from the member 360 and the Requests hub.
+                               OpenApiParameter("id", int, description="Select one pass within this space.")],
                    responses={200: StaffPassSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "guest_passes")
@@ -79,10 +83,12 @@ class GuestPassListView(APIView):
                 rows = rows.filter(**{field: value})
         params = request.query_params
         for field, lookup in (("sponsor", "sponsor_id"), ("holder", "holder_id")):
-            if str(params.get(field, "")).isdigit():
-                rows = rows.filter(**{lookup: int(params[field])})
-        if str(params.get("event", "")).isdigit():
-            rows = rows.filter(operation_id__startswith=f"event-{int(params['event'])}-reg-")
+            if (number := ascii_int(params.get(field))) is not None:
+                rows = rows.filter(**{lookup: number})
+        if (number := ascii_int(params.get("id"))) is not None:
+            rows = rows.filter(pk=number)
+        if (number := ascii_int(params.get("event"))) is not None:
+            rows = rows.filter(operation_id__startswith=f"event-{number}-reg-")
         if term := (params.get("q") or "").strip():
             from django.db.models import Q
             rows = rows.filter(Q(holder__username__icontains=term) | Q(sponsor__username__icontains=term))
@@ -93,14 +99,18 @@ class GuestPassListView(APIView):
     @extend_schema(tags=[TAG], summary="Issue a guest pass",
                    description="Free pass for an existing account, for today or a later local day. Naming a "
                                "`sponsor_id` makes it a sponsored pass (the sponsor must be an active member). "
-                               "Staff are not held to the sponsor tenure, presence or guest limit. Audited.",
+                               "Staff are not held to the sponsor tenure, presence or guest limit. Audited. "
+                               "409 operation_id_reused if the same ID names different issuing details.",
                    request=StaffIssueSerializer, responses={201: StaffPassSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "guest_passes")
         data = StaffIssueSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = data.validated_data
-        sponsor = User.objects.filter(pk=values["sponsor_id"]).first() if values.get("sponsor_id") else None
+        # A sponsor is someone with a membership row HERE: a bare platform id must not reveal (404 vs refusal)
+        # whether an account exists in another tenant.
+        sponsor = (get_object_or_404(User.objects.filter(makerspace_memberships__makerspace=space).distinct(),
+                                     pk=values["sponsor_id"]) if "sponsor_id" in values else None)
         row, created = guest_pass_issue.issue_staff_pass(
             request.user, space, _resolve_user(values, space), day=values.get("day"), sponsor=sponsor,
             operation_id=values.get("operation_id"))
@@ -142,7 +152,8 @@ class GuestPassDeskSaleView(APIView):
     @extend_schema(tags=[TAG], summary="Sell a day pass at the desk",
                    description="Requires manage_members and membership.day_passes. A priced pass records the "
                                "amount owed; settle it through the normal payment reconciliation (cash receipt). "
-                               "The pass unlocks once the charge is paid or waived.",
+                               "The pass unlocks once the charge is paid or waived. "
+                               "409 operation_id_reused if the day, holder, product or actor changed.",
                    request=DeskSaleSerializer, responses={201: PurchaseResultSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "day_passes")
@@ -155,5 +166,6 @@ class GuestPassDeskSaleView(APIView):
             operation_id=values.get("operation_id"))
         return Response(PurchaseResultSerializer({
             "pass_id": row.pk, "status": row.status, "payment_id": payment.pk if payment else None,
-            "payment_status": payment.status if payment else None, "amount": str(product.amount),
+            "payment_status": payment.status if payment else None,
+            "amount": format(payment.amount, f".{minor_unit_exponent(payment.currency)}f") if payment else "0",
             "currency": payment.currency if payment else product.currency}).data, status=status.HTTP_201_CREATED)

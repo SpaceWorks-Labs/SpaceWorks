@@ -7,7 +7,7 @@ from rest_framework.response import Response
 
 from apps.accounts import rbac
 from apps.accounts.models import User
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, gate_local_action
 from apps.admin_api import settings_audit
 from apps.admin_api.serializers_theme import MAKERSPACE_WRITE_ERRORS
 from apps.admin_api.serializers_makerspaces import (
@@ -70,6 +70,10 @@ class MakerspaceListCreateView(generics.ListCreateAPIView):
     serializer_class = MakerspaceSerializer
     permission_classes = [IsActiveStaff]
     pagination_class = None
+
+    def get_permissions(self):
+        # 593/1069: a superadmin-only write gets the class as well as the inline check.
+        return [IsActiveSuperAdmin()] if self.request.method in ("POST",) else super().get_permissions()
 
     def create(self, request, *args, **kwargs):
         if not (request.user.is_superuser or request.user.role == User.Role.SUPERADMIN):
@@ -180,6 +184,14 @@ class MakerspaceDetailView(generics.RetrieveUpdateAPIView):
         return rbac.scope_by_action(self.request.user, action, queryset, field="id")
 
     def get_object(self):
+        # 593: staff standing without the action is 403; no standing (or a missing/unservable row) stays 404.
+        action = (
+            rbac.Action.MANAGE_MAKERSPACE
+            if self.request.method == "PATCH"
+            else rbac.Action.VIEW_INVENTORY
+        )
+        gate_local_action(
+            self.request.user, action, servable_queryset(), field="id", pk=self.kwargs[self.lookup_field])
         self._makerspace_object = super().get_object()
         return self._makerspace_object
 

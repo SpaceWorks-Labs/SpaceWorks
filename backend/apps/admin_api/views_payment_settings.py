@@ -9,7 +9,7 @@ from rest_framework import status
 
 from apps.accounts import rbac
 from apps.accounts.reauthentication import require_recent_reauth
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.serializers_payments import (
     MakerspacePaymentSettingsSerializer,
     PaymentProviderConflictSerializer,
@@ -32,14 +32,8 @@ class MakerspacePaymentSettingsView(APIView):
     http_method_names = ["get", "patch", "head", "options"]
 
     def _makerspace(self, request, makerspace_id):
-        return get_object_or_404(
-            rbac.scope_by_action(
-                request.user,
-                rbac.Action.MANAGE_MAKERSPACE,
-                servable_queryset(),
-                field="id",
-            ),
-            pk=makerspace_id,
+        return gate_local_action(  # 593: local staff without MANAGE_MAKERSPACE get 403
+            request.user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(), field="id", pk=makerspace_id,
         )
 
     @extend_schema(

@@ -50,7 +50,10 @@ def client_for(user):
 
 def url(space, row=None, action=""):
     base = f"/api/v1/admin/makerspaces/{space.pk}/staff-roles/"
-    return base if row is None else f"{base}{row.pk}/{action + '/' if action else ''}"
+    if row is None:
+        return base
+    # One literal f-string per route shape, so the citation check can match the detail and the action paths.
+    return f"{base}{row.pk}/{action}/" if action else f"{base}{row.pk}/"
 
 
 def member(space, username):

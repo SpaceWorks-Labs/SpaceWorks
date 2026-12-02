@@ -13,7 +13,9 @@ from apps.admin_api.views_inventory import InventoryPagination
 from apps.audit import services as audit
 from apps.inventory import availability
 from apps.inventory.models import InventoryProduct
+from apps.inventory.tracking_conversion_blockers import TrackingConversionRefused
 from apps.makerspaces.guards import require_module
+from apps.openapi_errors import errors
 
 
 class NeedsFixShelfListView(generics.ListAPIView):
@@ -49,7 +51,7 @@ class NeedsFixActionView(APIView):
         tags=["Admin inventory"],
         summary="Move inventory units to, from, or out of the to-be-fixed shelf",
         request=NeedsFixActionSerializer,
-        responses={200: InventoryProductAdminSerializer},
+        responses={200: InventoryProductAdminSerializer, **errors(400, 401, 403, 404, 409)},
     )
     def post(self, request, pk, *args, **kwargs):
         product = get_object_or_404(
@@ -80,6 +82,9 @@ class NeedsFixActionView(APIView):
                     target=locked,
                     meta={"quantity": data["quantity"]},
                 )
+        except availability.UnitOwnedStock as exc:
+            # Decision 1091: an individual item's counts are its units; point at the per-unit fix-shelf action.
+            raise TrackingConversionRefused("individual_stock_is_unit_owned", str(exc)) from exc
         except availability.InsufficientStock as exc:
             raise ValidationError(str(exc)) from exc
         return Response(InventoryProductAdminSerializer(locked).data)

@@ -4,7 +4,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.admin_api.serializers_loan_policy import ReturnPolicySerializer
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module
@@ -27,6 +27,9 @@ class ReturnPolicyView(APIView):
             ).filter(pk=makerspace_id).first()
             if makerspace is not None:
                 return require_module(makerspace, "request_workflow")
+        space = servable_queryset().filter(pk=makerspace_id).first()
+        if space is not None:  # 593(1): standing without either action is 403, after the module gate (673)
+            deny_local(request.user, space.pk, before=lambda _id: require_module(space, "request_workflow"))
         raise Http404
 
     @extend_schema(tags=["Admin makerspaces"], request=None,

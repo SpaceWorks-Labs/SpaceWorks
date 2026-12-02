@@ -23,6 +23,7 @@ from apps.admin_api.views_roles import ERRORS, _makerspace
 from apps.admin_api.views_member_memberships import _makerspace as member_makerspace
 from apps.audit import services as audit
 from apps.makerspaces import role_services
+from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.payments.models import Payment
 
@@ -42,7 +43,7 @@ class MembershipListCreateView(RecentReauthenticationMixin, APIView):
             .select_related("user", "makerspace", "assigned_role").prefetch_related(additional_roles_prefetch())
             .order_by("user__username")
         )
-        memberships = list(memberships)
+        memberships = list(narrow_memberships(memberships, request.user, makerspace.pk, rbac.Action.MANAGE_MEMBERS))
         context = scoped_payment_context(
             request.user,
             rbac.Action.VIEW_FINANCE,
@@ -127,6 +128,10 @@ class MembershipRoleAssignView(RecentReauthenticationMixin, APIView):
         )
         serializer = MembershipRoleAssignSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        if membership.status != "active":
+            # Same rule as the staff-roles API: restore a revoked row before changing its roles.
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({"detail": gettext("Only active memberships can change role.")})
         roles = resolve_role_set(makerspace, serializer.validated_data)
         membership = role_services.set_membership_roles(
             makerspace=makerspace,

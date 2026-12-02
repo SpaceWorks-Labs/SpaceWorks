@@ -49,7 +49,7 @@ class MembershipCreateSerializer(RoleSetInputSerializer):
     last_name = serializers.CharField(
         required=False, allow_blank=True, max_length=User._meta.get_field("last_name").max_length
     )
-    password = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    password = serializers.CharField(write_only=True, required=False, allow_blank=True, max_length=4096)
 
     def validate_password(self, value):
         if not value:

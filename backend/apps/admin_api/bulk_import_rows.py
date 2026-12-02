@@ -1,3 +1,5 @@
+from django.utils.translation import gettext
+
 from apps.boxes.external_qr import value_error
 from apps.boxes.models import Box
 from apps.boxes.qr_lookup import normalize_scanned
@@ -51,11 +53,16 @@ def _normalize_row(makerspace, row, mapping):
         if column:
             data[field] = row.get(column)
     for field in REQUIRED_FIELDS:
-        if data.get(field) in {None, ""}:
+        if data.get(field) in (None, ""):
             errors[field] = "This field is required."
+    if "name" in data and data["name"] is not None and not isinstance(data["name"], str):
+        errors["name"] = gettext("Must be a string.")
+        # Invalid rows still appear in the preview. Keep their normalized name
+        # safe for the QR conflict pass, which indexes names in sets and dicts.
+        data["name"] = ""
     for field in DETAIL_WARNING_FIELDS:
         column = mapping.get(field)
-        if column and data.get(field) in {None, ""}:
+        if column and data.get(field) in (None, ""):
             warnings[field] = "Optional detail is blank."
 
     for field in [
@@ -68,6 +75,9 @@ def _normalize_row(makerspace, row, mapping):
     ]:
         if field in data:
             data[field] = _int_value(data[field], field, errors)
+    # A missing required bucket is a row error, and still needs a safe value
+    # while the preview checks the independent bucket-sum invariant below.
+    data.setdefault("available_quantity", 0)
     data.setdefault("reserved_quantity", 0)
     data.setdefault("issued_quantity", 0)
     data.setdefault("damaged_quantity", 0)
@@ -128,7 +138,7 @@ def _normalize_row(makerspace, row, mapping):
 def _int_value(value, field, errors):
     try:
         parsed = int(value)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         errors[field] = "Must be an integer."
         return 0
     if parsed < 0:
@@ -146,7 +156,7 @@ def _existing_names(makerspace, rows, mapping):
     name_column = mapping.get("name")
     if not name_column:
         return set()
-    names = [row.get(name_column) for row in rows if row.get(name_column)]
+    names = [row[name_column] for row in rows if isinstance(row.get(name_column), str) and row[name_column]]
     return set(
         InventoryProduct.objects.filter(
             makerspace=makerspace,

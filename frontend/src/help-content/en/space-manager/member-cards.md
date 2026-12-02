@@ -33,6 +33,19 @@ Under **Settings** in Member cards, choose whether to **Issue a card when a memb
 
 Stay inside the dashed safe area. Cards keep the last published design until you publish a new one. A member's card uses their title's design, then their plan's, then the space default.
 
+## More of the card editor
+
+The editor is two-sided: switch between **Front** and **Back**, show both sides at once, copy the layout to the other side, or mirror the decoration onto it. The **Add**, **Elements**, **Colours**, **Brand** and **Fields** panels hold what you need:
+
+- **Elements**: shapes, lines and arrows, bands, frames, corner accents, badges, seals and patterns.
+- **Text**: upper, lower or title case, curved text, outline, hollow and shadow, and ready-made text styles. Pictures can be adjusted (brightness, contrast, saturation, blur), cropped, replaced and given alt text.
+- **Colours**: an eyedropper, the colours already in the design, and **replace everywhere** across both sides.
+- **Brand**: your fonts and saved colours, colours suggested from your logo and a small logo maker; **apply brand to both sides** is one undo step.
+- **Fields**: live fields previewed with a real member, so you can check long names.
+- Smart guides show gaps while you move, rulers give you guides to drag out, and you can flip a layer, copy a style onto another with the format painter, type an exact position, zoom and pan, and turn the card between landscape and portrait with the layout re-flowed.
+
+The print PDF has the front page, then the back, each with bleed and crop marks; PNG export gives one image per side or a combined sheet.
+
 ## Bulk cards, numbering and desk printing
 
 - **Bulk** tab: choose members by search, standing, plan or title, then make print sheets, one PDF per card or a ZIP. It reaches only members you may manage.

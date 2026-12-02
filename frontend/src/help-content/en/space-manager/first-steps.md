@@ -25,7 +25,7 @@ resumes where you stopped.
 
 ## A sensible order
 
-1. [Choose modules and features](help:space-manager/modules-and-features) for what your space actually does.
+1. [Choose modules and features](help:space-manager/modules-and-features) for what your space actually does. If the installer already asked which areas you run, this is where you change them.
 2. [Set up the public site](help:space-manager/public-site-and-branding): name, logo, hours.
 3. [Add your team](help:space-manager/staff-and-roles) and decide [who can change settings](help:space-manager/settings-and-grants).
 4. [Choose how people get notified](help:space-manager/notifications-and-channels).

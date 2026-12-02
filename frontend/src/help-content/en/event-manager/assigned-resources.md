@@ -14,6 +14,6 @@ Organisers can give you access to a single event or a single bookable resource w
 
 ![Screenshot: the Assigned resources list](screenshot:em-assigned-resources)
 
-Invitations expire after seven days. What you can do (check people in, manage registrations, judge, and so on) is set by the organiser and can change at any time.
+Invitations expire after seven days. What you can do (check people in, manage registrations, judge, and so on) is set by the organiser and can change at any time. If an organiser removes your access, you are sent a notice that it ended.
 
 > **Who can do this:** anyone invited to help with one event or resource.

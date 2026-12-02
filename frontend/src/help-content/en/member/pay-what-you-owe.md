@@ -10,7 +10,7 @@ Everything you owe a space is in the **Payments** tab of your member area: booki
 
 1. Open **Payments**.
 2. Press **Pay now** on a charge to pay by card or the space's online payment.
-3. A charge that says **Pay at the space** has no online payment: pay at the desk and staff record it.
+3. A charge that says **Pay at the space** has no online payment: pay at the desk and staff record it with a receipt. It is still on your list either way, because the space records what you owe even when it takes no online payments.
 
 ![Screenshot: the Payments tab with a charge to pay](screenshot:member-payments)
 
@@ -32,5 +32,7 @@ Staff check that the money arrived and confirm your payment.
 ## A pay link
 
 Staff can send a pay link for a charge, even to someone without an account. Open it and pay; it expires after a while.
+
+If you owe a charge, you can see it here with a live account even without a membership, for example a loan late fee. A membership that has been revoked can't use this tab.
 
 > **Who can do this:** anyone who owes a charge, with or without a membership. "Nothing to pay. You are all settled." means you're clear.

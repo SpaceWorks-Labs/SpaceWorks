@@ -17,7 +17,7 @@ Disqualified or withdrawn projects never advance. Results come from the final ro
 
 ## Prize payouts
 
-Set a prize per winner, then record each payout by hand when it's paid. A mistake is corrected with a reversal entry, never by editing. Payouts are expenses in the finance ledger; nothing is paid automatically.
+Set a prize per winner, then record each payout by hand when it's paid. A mistake is corrected with a reversal entry, never by editing. Payouts are expenses in the finance ledger; nothing is paid automatically. Recording a prize as fulfilled tells the winner, and the earlier steps (confirming a split, verified payee details, forfeiture) notify them too.
 
 ## Entry fees and paid teams
 

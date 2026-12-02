@@ -29,4 +29,20 @@ actions: manage_members
 
 **Invite member** invites someone straight in.
 
+## How a plan is paid, and what a renewal needs
+
+With **plan rules** on, each plan has a **How this plan is paid** choice: **Free** (nothing is charged: no joining fee, first term or renewal), **Paid, online or in hand** (members pay online when a payment service is set up, and in hand otherwise) or **Paid, in hand only** (members read your **Payment instructions**, say they have paid, and your team confirms the receipt).
+
+Under **Payment and renewal conditions** you can also:
+
+- tick **Staff approve each renewal**, then press **Approve renewal** in the renewal desk (the term opens at the next renewal sweep);
+- tick **Members re-confirm their application answers to renew** or **Members send a current photo to renew**;
+- add **Extra grace days** on top of the plan's own grace days;
+- choose **Renew into another plan**, after some years of membership or from an age (the age comes from the date of birth on the member's application, and a member with no date of birth is not moved).
+
+These conditions apply to the automatic renewal. A term you open yourself counts as your approval. Every change to a member's application answers is recorded in the audit log by question, never by what was written.
+## Vouching
+
+Under **Membership admission**, choose **Vouches replace staff approval** or keep staff approval as well, set **Vouches required**, **Minimum voucher tenure (days)**, **Vouch expiry (days)** and **Pending applicants per voucher**. Vouchers must be active, unrestricted members; a vouch records accountability and never restricts anyone by itself. The applicant waits at **Membership awaiting vouches** until enough are in. See [Vouch for an applicant](help:member/vouch-for-an-applicant) for the member's side.
+
 > **Who can do this:** anyone holding the members action reviews requests; plans and admission settings are the Space Manager's.

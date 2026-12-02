@@ -14,7 +14,7 @@ One Space Works account works at every space you join on this site.
 4. Press **Create account**, then open the email we send and verify your address.
 5. Sign in. If you are asked to **Verify your email**, type the code from the email and press **Verify email**.
 
-Some spaces also offer Google, Apple or GitHub buttons. If self sign-up is closed, the screen asks you to ask a staff member to add you.
+Some spaces also offer Google, Apple or GitHub buttons (for example **Continue with GitHub**). Which of these appear is chosen by the platform operator and needs the provider's keys to be set up first. GitHub signs you in only when your GitHub account has a verified primary email. If self sign-up is closed, the screen asks you to ask a staff member to add you.
 
 ![Screenshot: the member sign-in screen with Sign in and Create account](screenshot:member-sign-in)
 

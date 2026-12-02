@@ -23,6 +23,6 @@ If something you borrowed, booked or used isn't working, tell the space from the
 
 ![Screenshot: the Report a problem form](screenshot:member-something-broken)
 
-The space emails you when it's fixed.
+The space emails you when it's fixed. For a borrowed tool, you may also get an optional private notice when staff review the report; for a room, a notice when the booking issue is resolved. If staff change your loan's return date, you are notified of the new deadline.
 
 > **Who can do this:** the person whose loan, job or booking it is. Borrowers without an account use their confirmed email.

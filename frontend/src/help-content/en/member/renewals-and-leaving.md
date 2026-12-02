@@ -30,4 +30,7 @@ Your membership stays active until its end date.
 
 Leaving ends your membership at once. A person who is the space's only manager can't leave until someone else takes over.
 
+## When a renewal needs something from you
+
+Depending on your plan, **Your renewal** on the membership screen may say your renewal is **waiting for the team** (you will be told when it opens), that you will **move to another plan** when you renew, or ask you to **Confirm your details to renew**. Check your answers and, if asked, add a current photo and agree to its storage, then press **Confirm my details**. If the plan is paid in hand, **How to pay** shows the space's instructions; after you have paid, say so on your payments page and the team will confirm it.
 > **Who can do this:** active members, in spaces that switch on member self-service.

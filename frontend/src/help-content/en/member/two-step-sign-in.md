@@ -4,7 +4,9 @@ summary: Protect your account with an authenticator app or a passkey, and manage
 order: 25
 keywords: mfa, 2fa, authenticator, passkey, recovery codes, security, remembered device, totp
 ---
-Two-step sign-in asks for something only you have after your password. It is optional for members and required for every staff role.
+Two-step sign-in asks for something only you have after your password. It is optional for members and required for every staff role. Whether members can turn it on is a choice made when the server was installed; if it was switched off, the page says two-step sign-in is turned off on this deployment, and staff still need it.
+
+The platform superadmin is not forced to enrol. If the superadmin turns it on, signing in and the `/control/` step ask for it every time, as long as two-step sign-in is switched on for the deployment.
 
 ## Set up an authenticator app
 
@@ -48,4 +50,4 @@ Every staff role needs two-step sign-in. When you're given a role, a banner in t
 
 After the grace period, staff screens stay blocked until you set it up; your member area keeps working. Lost your device and your recovery codes? Ask your Space Manager to reset your authenticator.
 
-> **Who can do this:** every account holder. Two-step sign-in is optional for members and required for staff.
+> **Who can do this:** every account holder. Two-step sign-in is optional for members and the platform superadmin, and required for staff.

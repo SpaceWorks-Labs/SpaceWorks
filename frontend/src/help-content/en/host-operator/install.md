@@ -10,7 +10,7 @@ The installer sets up Space Works on a Linux server with Docker. Nothing changes
 2. Choose the **Hosting** shape: one makerspace, several, or a hosted platform.
 3. Choose whether this server serves the **Website** or only the API, how it gets **HTTPS** (plain, automatic, or your own proxy), and **Storage** (the bundled store or your own S3-compatible bucket).
 4. Choose whether the control plane (`/control/`) is reachable from the web.
-5. Answer the rest: your web address, organisation and first space, member two-step sign-in, sign-in providers, the areas your space runs, the admin login, and optional payments.
+5. Answer the rest: your web address, organisation and first space, member two-step sign-in, sign-in providers, the areas your space runs, the admin login, and optional payments. See [Choose areas and sign-in options](help:host-operator/areas-and-sign-in-choices).
 6. Read the summary and confirm.
 7. Save the address and login the installer prints. Keep the generated `.env` file backed up somewhere safe, off the server.
 

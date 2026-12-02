@@ -30,6 +30,10 @@ Under **Communication channels**, press **Turn on** for a channel, enter its det
 - **Email templates** lets you edit the wording of the emails Space Works sends.
 - **Delivery log** shows every message sent, including ones a switched-off module skipped.
 
+## When notices are delivered
+
+Quiet hours, the daily digest, reimbursement reminders and which notices can never be delayed are covered in [Notification times, quiet hours and notices](help:space-manager/notification-timing-and-notices).
+
 ## Your own inbox
 
 **Inbox** in the console holds staff notices for your space. **My channels** sets where you personally are notified.

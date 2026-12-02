@@ -37,6 +37,14 @@ The banner informs; it doesn't stop anything working. Empty text hides it.
 
 On a hosted platform you can also **Request a subdomain**; the platform team approves it.
 
+## Build the public page
+
+The public page is made of sections you add, reorder and fill in. Besides the existing ones (about, gallery, team, links, stats, location, events, plans, sponsors and others), you can add a **hero** with one button, **live counts** (members, items available and events this month; any value under five shows as "Fewer than 5"), a **card showcase** from the card designer's sample preview, a **timeline**, a **picture with text**, **downloads** and a **video**.
+
+- Start from a **template**, then edit it.
+- Use the preview toggles to see the page in light or dark and on a phone or a desktop before you publish.
+- Videos accept only YouTube and Vimeo links. They play from the privacy-enhanced hosts, and the page allows no other embedded frame.
+- Downloads are page images or HTTPS links; only those marked public are shown to visitors.
 > **Who can do this:** the Space Manager.
 
 

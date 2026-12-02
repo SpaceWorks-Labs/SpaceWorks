@@ -77,8 +77,12 @@ def ensure_global_pii_write_fence(request):
     test's flush truncates it, which would make later transactional mapped
     writes and fence tests fail closed on a spuriously missing global fence.
     Re-seed it (open) before each DB test to preserve the production invariant.
+
+    A test may reach the database without the marker, by requesting the `db` or `transactional_db` fixture
+    (`tests/makerspaces/test_setup_areas.py` does); those must be re-seeded too, or the first mapped PII write after any
+    transactional test fails with `pii write fence missing` (GAP-MEMBER3C, `tests/test_pii_fence_isolation_gm3y.py`).
     """
-    if not request.node.get_closest_marker("django_db"):
+    if not (request.node.get_closest_marker("django_db") or {"db", "transactional_db"} & set(request.fixturenames)):
         return
     if connection.needs_rollback:
         return
@@ -344,3 +348,4 @@ def restore_contributions_ports():
     saved = ports._adapter
     yield
     ports._adapter = saved
+

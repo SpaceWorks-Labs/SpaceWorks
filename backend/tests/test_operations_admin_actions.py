@@ -71,10 +71,12 @@ def test_stock_transfer_admin_add_is_enabled_for_custom_service_flow():
 
 def test_generate_qr_assets_admin_action_creates_assets_and_qr_codes():
     makerspace = make_space("ops-qr-assets-action")
+    # Decision 1091: a unit QR never flips the tracking mode, so the item is individually tracked first
+    # (a quantity item is refused with "convert first": tests/inventory/test_recover_lend_inventory.py).
     product = make_product(
         makerspace,
         name="Router",
-        tracking_mode=TrackingMode.QUANTITY,
+        tracking_mode=TrackingMode.INDIVIDUAL,
         total_quantity=0,
         available_quantity=0,
     )

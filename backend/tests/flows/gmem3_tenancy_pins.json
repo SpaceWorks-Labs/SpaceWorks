@@ -1,0 +1,106 @@
+{
+"browser-alert-subscriptions|DELETE": [
+404,
+"not_found"
+],
+"browser-firebase-challenge|DELETE": [
+404,
+"not_found"
+],
+"browser-firebase-challenge|POST": [
+404,
+"not_found"
+],
+"browser-firebase-confirm|POST": [
+404,
+"not_found"
+],
+"browser-firebase-may-resume|POST": [
+404,
+"not_found"
+],
+"member-admission-file|DELETE": [
+404,
+"not_found"
+],
+"member-admission-form|PUT": [
+404,
+"not_found"
+],
+"member-card-photo|DELETE": [
+403,
+"membership_required"
+],
+"member-card-photo|POST": [
+403,
+"membership_required"
+],
+"member-card|PATCH": [
+403,
+"membership_required"
+],
+"member-day-pass-purchase|POST": [
+404,
+"feature_disabled"
+],
+"member-erasure-request-withdraw|POST": [
+404,
+"not_found"
+],
+"member-guardian-consent-revoke|POST": [
+404,
+"not_found"
+],
+"member-guardian-consent-sign|POST": [
+404,
+"not_found"
+],
+"member-guest-pass-waiver|POST": [
+404,
+"feature_disabled"
+],
+"member-lost-found-claim|POST": [
+404,
+"not_found"
+],
+"member-membership-consents|DELETE": [
+404,
+"not_found"
+],
+"member-membership-consents|POST": [
+404,
+"not_found"
+],
+"member-profile-image|DELETE": [
+403,
+"membership_required"
+],
+"member-profile-image|POST": [
+403,
+"membership_required"
+],
+"member-profile-project-import|POST": [
+403,
+"membership_required"
+],
+"member-profile|PATCH": [
+403,
+"membership_required"
+],
+"member-profile|PUT": [
+403,
+"membership_required"
+],
+"member-sponsored-guest-revoke|POST": [
+404,
+"feature_disabled"
+],
+"member-sponsored-guests|POST": [
+404,
+"feature_disabled"
+],
+"member-waiver-accept|POST": [
+404,
+"not_found"
+]
+}

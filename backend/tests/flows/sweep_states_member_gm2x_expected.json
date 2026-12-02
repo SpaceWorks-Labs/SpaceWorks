@@ -1,0 +1,162 @@
+{
+"member-machine-job-resubmit|POST|accepted": [
+409,
+"service_invalid_transition",
+"accepted"
+],
+"member-machine-job-resubmit|POST|cancelled": [
+409,
+"service_invalid_transition",
+"cancelled"
+],
+"member-machine-job-resubmit|POST|collected": [
+409,
+"service_invalid_transition",
+"collected"
+],
+"member-machine-job-resubmit|POST|completed": [
+409,
+"service_invalid_transition",
+"completed"
+],
+"member-machine-job-resubmit|POST|failed": [
+409,
+"service_invalid_transition",
+"failed"
+],
+"member-machine-job-resubmit|POST|pending": [
+409,
+"service_invalid_transition",
+"pending"
+],
+"member-machine-job-resubmit|POST|quoted": [
+409,
+"service_invalid_transition",
+"quoted"
+],
+"member-machine-job-resubmit|POST|rejected": [
+409,
+"service_invalid_transition",
+"rejected"
+],
+"member-machine-job-resubmit|POST|uncollected": [
+409,
+"service_invalid_transition",
+"uncollected"
+],
+"member-machine-service-cancel|POST|accepted": [
+200,
+null,
+"cancelled"
+],
+"member-machine-service-cancel|POST|cancelled": [
+200,
+null,
+"cancelled"
+],
+"member-machine-service-cancel|POST|changes_requested": [
+200,
+null,
+"cancelled"
+],
+"member-machine-service-cancel|POST|collected": [
+409,
+"service_invalid_transition",
+"collected"
+],
+"member-machine-service-cancel|POST|completed": [
+409,
+"service_invalid_transition",
+"completed"
+],
+"member-machine-service-cancel|POST|failed": [
+409,
+"service_invalid_transition",
+"failed"
+],
+"member-machine-service-cancel|POST|pending": [
+200,
+null,
+"cancelled"
+],
+"member-machine-service-cancel|POST|quoted": [
+200,
+null,
+"cancelled"
+],
+"member-machine-service-cancel|POST|rejected": [
+409,
+"service_invalid_transition",
+"rejected"
+],
+"member-machine-service-cancel|POST|uncollected": [
+409,
+"service_invalid_transition",
+"uncollected"
+],
+"member-machine-session-start|POST|retired": [
+404,
+"not_found",
+false
+],
+"member-machine-session-stop|POST|ended": [
+409,
+"session_closed",
+false
+],
+"member-machine-session-stop|POST|open": [
+200,
+null,
+false
+],
+"member-supervised-session-close|POST|closed": [
+409,
+"supervised_session_closed",
+false
+],
+"member-supervised-session-close|POST|open": [
+200,
+null,
+false
+],
+"member-supervised-session-open|POST|retired": [
+404,
+"not_found",
+false
+],
+"member-supervised-supervisee-remove|DELETE|closed": [
+200,
+null,
+false
+],
+"member-supervised-supervisee-remove|DELETE|open": [
+200,
+null,
+true
+],
+"member-supervised-use-end|POST|ended": [
+409,
+"use_closed",
+false
+],
+"member-supervised-use-end|POST|open": [
+200,
+null,
+false
+],
+"member-supervised-use-start|POST|closed": [
+409,
+"supervised_session_closed",
+false
+],
+"member-supervised-use-start|POST|open": [
+409,
+"use_already_open",
+true
+],
+"member-supervised-supervisees|POST|closed": [
+409,
+"supervised_session_closed",
+false
+]
+}

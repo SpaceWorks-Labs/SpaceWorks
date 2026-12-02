@@ -96,3 +96,32 @@ def test_an_80g_pledge_shares_one_encrypted_tax_identity_with_every_period_gift(
     # A status-only change needs no tenant key: the PAN is not on the pledge row.
     from apps.payments.donations.pledges import change_pledge
     assert change_pledge(pledge, actor=donor, action="pause").status == "paused"
+
+
+def test_staff_pledge_amount_edits_are_held_to_the_same_rules_as_the_donors():
+    """FLOW-MONEY: the staff route stored any amount raw; a sub-unit pledge then failed every period silently."""
+    space, manager, donor = setup("pledge-staff-amt", "finance.recurring_donations")
+    pledge = _pledge(space, donor)
+    url = f"/api/v1/admin/makerspace/{space.pk}/donations/pledges/{pledge.pk}"
+    for bad in ("0.001", "0"):
+        refused = client(manager).post(url, {"action": "update", "amount": bad}, format="json")
+        assert refused.status_code == 400, (bad, refused.content)
+    pledge.refresh_from_db()
+    assert str(pledge.amount) in ("200.00", "200.000", "200")
+    ok = client(manager).post(url, {"action": "update", "amount": "350"}, format="json")
+    assert ok.status_code == 200, ok.content
+
+
+def test_resuming_a_live_pledge_or_pausing_a_paused_one_changes_nothing():
+    """FLOW-MONEY: a stray 'resume' on an active pledge used to skip its due period and audit a resume that never was."""
+    space, manager, donor = setup("pledge-noop", "finance.recurring_donations")
+    pledge = _pledge(space, donor)
+    ago = timezone.localdate() - timedelta(days=3)
+    DonationPledge.objects.filter(pk=pledge.pk).update(starts_on=ago, next_due_on=ago)
+    url = f"/api/v1/member/makerspaces/{space.pk}/pledges/{pledge.pk}"
+    assert client(donor).post(url, {"action": "resume"}, format="json").status_code == 200
+    pledge.refresh_from_db()
+    assert pledge.next_due_on == ago and not AuditLog.objects.filter(action="pledge.resumed").exists()
+    client(donor).post(url, {"action": "pause"}, format="json")
+    client(donor).post(url, {"action": "pause"}, format="json")
+    assert AuditLog.objects.filter(action="pledge.paused").count() == 1

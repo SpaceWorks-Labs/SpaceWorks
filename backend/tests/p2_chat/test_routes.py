@@ -70,7 +70,7 @@ def test_oauth_head_never_exchanges_code(chat, monkeypatch):
     monkeypatch.setattr("apps.integrations.notification_discord.api", exchange)
     request = APIRequestFactory().head("/oauth/callback?state=anything&code=anything")
     response = ChatOAuthCallbackView.as_view(channel="discord")(request, makerspace_id=c.space.pk)
-    assert response.status_code == 401
+    assert response.status_code == 405  # decision 1129(a): the provider return needs no session; HEAD is simply not allowed
     request = APIRequestFactory().head("/oauth/callback?state=anything&code=anything")
     force_authenticate(request, user=c.user)
     response = ChatOAuthCallbackView.as_view(channel="discord")(request, makerspace_id=c.space.pk)

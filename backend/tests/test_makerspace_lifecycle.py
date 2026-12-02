@@ -377,6 +377,7 @@ def populate_full_purge_graph(makerspace, survivor, actor):
             amount="5.00",
             currency="usd",
             created_by=actor,
+            status=Payment.Status.WAIVED,  # decision 1132a: a purge refuses unsettled (pending) money
         ),
         Payment(
             makerspace=survivor,

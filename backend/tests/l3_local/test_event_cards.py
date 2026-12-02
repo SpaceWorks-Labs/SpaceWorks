@@ -53,7 +53,9 @@ def test_every_organiser_publishes_without_approval_and_check_in_only_staff_cann
     assert response.status_code == 200, response.content
     assert AuditLog.objects.filter(action="card_design.published").exists()
     door = custom_staff(space, ["handover"], "door")
-    assert client(door).get(f"/api/v1/admin/card-designs/{design.pk}").status_code == 404
+    # Check-in-only staff are standing staff of the space without the edit action: 403, not 404 (rules 593/622;
+    # decision 965's require_edit). The organiser half above is unchanged.
+    assert client(door).get(f"/api/v1/admin/card-designs/{design.pk}").status_code == 403
     assert client(door).get(f"/api/v1/admin/events/{event.pk}/id-cards").status_code in (403, 404)
 
 

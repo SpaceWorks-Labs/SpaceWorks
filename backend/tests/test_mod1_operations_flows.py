@@ -209,19 +209,19 @@ def test_stocktake_forbidden_transitions_and_double_apply_never_double_adjust():
     product = make_product(space, total_quantity=10, available_quantity=10)
     sid = _session(mgr, space)
     base = f"/api/v1/admin/stocktakes/{sid}"
-    # approve / apply before complete are refused
-    assert root.post(f"{base}/approve").status_code == 400
-    assert root.post(f"{base}/apply-adjustments").status_code == 400
+    # Decision 607: a refused state change is 409 invalid_transition (not 400); a duplicate count bucket stays a 400 validation error.
+    assert root.post(f"{base}/approve").status_code == 409
+    assert root.post(f"{base}/apply-adjustments").status_code == 409
     assert _count(mgr, sid, product, 7).status_code == 201
     assert _count(mgr, sid, product, 6).status_code == 400  # same bucket counted twice
     assert mgr.post(f"{base}/complete").status_code == 200
-    assert mgr.post(f"{base}/complete").status_code == 400  # completing twice
-    assert _count(mgr, sid, product, 5).status_code == 400  # no counting after completion
-    assert root.post(f"{base}/apply-adjustments").status_code == 400  # still not approved
+    assert mgr.post(f"{base}/complete").status_code == 409  # completing twice
+    assert _count(mgr, sid, product, 5).status_code == 409  # no counting after completion
+    assert root.post(f"{base}/apply-adjustments").status_code == 409  # still not approved
     assert root.post(f"{base}/approve").status_code == 200
-    assert root.post(f"{base}/approve").status_code == 400
+    assert root.post(f"{base}/approve").status_code == 409
     assert root.post(f"{base}/apply-adjustments").status_code == 200
-    assert root.post(f"{base}/apply-adjustments").status_code == 400  # a retry must not adjust again
+    assert root.post(f"{base}/apply-adjustments").status_code == 409  # a retry must not adjust again
     product.refresh_from_db()
     assert product.available_quantity == 7 and product.total_quantity == 7
     assert StocktakeLedgerEntry.objects.filter(stocktake_id=sid).count() == 1

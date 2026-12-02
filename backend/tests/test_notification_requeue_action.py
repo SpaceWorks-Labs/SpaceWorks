@@ -118,7 +118,7 @@ def test_a_space_manager_cannot_reach_the_requeue_action(monkeypatch):
 
     response = _post(client, [failed])
 
-    assert response.status_code in {302, 403, 404} or response.redirect_chain
+    assert response.status_code == 403  # GAP-MEMBER2C: exact; the same cell as the gm2b roles test
     failed.refresh_from_db()
     assert failed.status == NotificationDeliveryStatus.FAILED
     assert not AuditLog.objects.filter(action="notification.delivery_requeued").exists()

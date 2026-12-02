@@ -1,6 +1,7 @@
 """C2: organiser thank-you certificates for approved co-organisers."""
 import pytest
 
+from apps.events.certificates.merge import issue_date_label
 from apps.events.contributions.models_roles import EventRoleAssignment
 from apps.events.credentials.errors import ProgrammeConflict
 from apps.tenant_migration.semantic_certificate_proof import remap_contribution_proof
@@ -25,7 +26,8 @@ def test_approved_co_organiser_receives_an_organiser_certificate():
     assert row.kind == "organiser_thanks" and row.recipient_member_id == member.pk
     assert row.layout_snapshot["contribution_proof"] == {"version": 1, "role_assignment_id": role.pk,
                                                          "role": "co_organizer"}
-    assert row.layout_snapshot["merge"] == {"kind": "Organiser", "award": "", "role": "Organiser", "place": ""}
+    assert row.layout_snapshot["merge"] == {"kind": "Organiser", "award": "", "role": "Organiser", "place": "",
+                                            "issue_date": issue_date_label(event.makerspace, row.issued_at)}
 
 
 def test_organiser_kind_must_match_the_role_and_needs_approval():

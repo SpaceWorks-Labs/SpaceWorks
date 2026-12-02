@@ -1,0 +1,386 @@
+{
+ "anon|admin-event-invite-revoke": [
+  401,
+  "not_authenticated"
+ ],
+ "anon|admin-event-promo-revoke": [
+  401,
+  "not_authenticated"
+ ],
+ "anon|admin-event-registration-answers": [
+  401,
+  "not_authenticated"
+ ],
+ "anon|admin-event-registration-approve": [
+  401,
+  "not_authenticated"
+ ],
+ "anon|admin-event-registration-cancel": [
+  401,
+  "not_authenticated"
+ ],
+ "anon|admin-event-registration-collect-payment": [
+  401,
+  "not_authenticated"
+ ],
+ "anon|admin-event-registration-correct-attendance": [
+  401,
+  "not_authenticated"
+ ],
+ "anon|admin-event-registration-mark-attended": [
+  401,
+  "not_authenticated"
+ ],
+ "anon|admin-event-registration-pay-link": [
+  401,
+  "not_authenticated"
+ ],
+ "anon|admin-event-registration-promote": [
+  401,
+  "not_authenticated"
+ ],
+ "anon|admin-event-registration-reject": [
+  401,
+  "not_authenticated"
+ ],
+ "anon|admin-event-registration-restore": [
+  401,
+  "not_authenticated"
+ ],
+ "anon|admin-event-series-invite-revoke": [
+  401,
+  "not_authenticated"
+ ],
+ "anon|admin-event-speaker-remove": [
+  401,
+  "not_authenticated"
+ ],
+ "anon|admin-event-staff-grant-detail": [
+  401,
+  "not_authenticated"
+ ],
+ "anon|admin-event-staff-grant-revoke": [
+  401,
+  "not_authenticated"
+ ],
+ "foreign|admin-event-invite-revoke": [
+  404,
+  "not_found"
+ ],
+ "foreign|admin-event-promo-revoke": [
+  404,
+  "not_found"
+ ],
+ "foreign|admin-event-registration-answers": [
+  404,
+  "not_found"
+ ],
+ "foreign|admin-event-registration-approve": [
+  404,
+  "not_found"
+ ],
+ "foreign|admin-event-registration-cancel": [
+  404,
+  "not_found"
+ ],
+ "foreign|admin-event-registration-collect-payment": [
+  404,
+  "not_found"
+ ],
+ "foreign|admin-event-registration-correct-attendance": [
+  404,
+  "not_found"
+ ],
+ "foreign|admin-event-registration-mark-attended": [
+  404,
+  "not_found"
+ ],
+ "foreign|admin-event-registration-pay-link": [
+  404,
+  "not_found"
+ ],
+ "foreign|admin-event-registration-promote": [
+  404,
+  "not_found"
+ ],
+ "foreign|admin-event-registration-reject": [
+  404,
+  "not_found"
+ ],
+ "foreign|admin-event-registration-restore": [
+  404,
+  "not_found"
+ ],
+ "foreign|admin-event-series-invite-revoke": [
+  404,
+  "not_found"
+ ],
+ "foreign|admin-event-speaker-remove": [
+  404,
+  "not_found"
+ ],
+ "foreign|admin-event-staff-grant-detail": [
+  404,
+  "not_found"
+ ],
+ "foreign|admin-event-staff-grant-revoke": [
+  404,
+  "not_found"
+ ],
+ "machine|admin-event-invite-revoke": [
+  403,
+  "permission_denied"
+ ],
+ "machine|admin-event-promo-revoke": [
+  403,
+  "permission_denied"
+ ],
+ "machine|admin-event-registration-answers": [
+  403,
+  "permission_denied"
+ ],
+ "machine|admin-event-registration-approve": [
+  403,
+  "permission_denied"
+ ],
+ "machine|admin-event-registration-cancel": [
+  403,
+  "permission_denied"
+ ],
+ "machine|admin-event-registration-collect-payment": [
+  403,
+  "permission_denied"
+ ],
+ "machine|admin-event-registration-correct-attendance": [
+  403,
+  "permission_denied"
+ ],
+ "machine|admin-event-registration-mark-attended": [
+  403,
+  "permission_denied"
+ ],
+ "machine|admin-event-registration-pay-link": [
+  403,
+  "permission_denied"
+ ],
+ "machine|admin-event-registration-promote": [
+  403,
+  "permission_denied"
+ ],
+ "machine|admin-event-registration-reject": [
+  403,
+  "permission_denied"
+ ],
+ "machine|admin-event-registration-restore": [
+  403,
+  "permission_denied"
+ ],
+ "machine|admin-event-series-invite-revoke": [
+  403,
+  "permission_denied"
+ ],
+ "machine|admin-event-speaker-remove": [
+  403,
+  "permission_denied"
+ ],
+ "machine|admin-event-staff-grant-detail": [
+  403,
+  "permission_denied"
+ ],
+ "machine|admin-event-staff-grant-revoke": [
+  403,
+  "permission_denied"
+ ],
+ "member|admin-event-invite-revoke": [
+  403,
+  "permission_denied"
+ ],
+ "member|admin-event-promo-revoke": [
+  403,
+  "permission_denied"
+ ],
+ "member|admin-event-registration-answers": [
+  403,
+  "permission_denied"
+ ],
+ "member|admin-event-registration-approve": [
+  403,
+  "permission_denied"
+ ],
+ "member|admin-event-registration-cancel": [
+  403,
+  "permission_denied"
+ ],
+ "member|admin-event-registration-collect-payment": [
+  403,
+  "permission_denied"
+ ],
+ "member|admin-event-registration-correct-attendance": [
+  403,
+  "permission_denied"
+ ],
+ "member|admin-event-registration-mark-attended": [
+  403,
+  "permission_denied"
+ ],
+ "member|admin-event-registration-pay-link": [
+  403,
+  "permission_denied"
+ ],
+ "member|admin-event-registration-promote": [
+  403,
+  "permission_denied"
+ ],
+ "member|admin-event-registration-reject": [
+  403,
+  "permission_denied"
+ ],
+ "member|admin-event-registration-restore": [
+  403,
+  "permission_denied"
+ ],
+ "member|admin-event-series-invite-revoke": [
+  403,
+  "permission_denied"
+ ],
+ "member|admin-event-speaker-remove": [
+  403,
+  "permission_denied"
+ ],
+ "member|admin-event-staff-grant-detail": [
+  403,
+  "permission_denied"
+ ],
+ "member|admin-event-staff-grant-revoke": [
+  403,
+  "permission_denied"
+ ],
+ "missing|admin-event-invite-revoke": [
+  404,
+  "not_found"
+ ],
+ "missing|admin-event-promo-revoke": [
+  404,
+  "not_found"
+ ],
+ "missing|admin-event-registration-answers": [
+  404,
+  "not_found"
+ ],
+ "missing|admin-event-registration-approve": [
+  404,
+  "not_found"
+ ],
+ "missing|admin-event-registration-cancel": [
+  404,
+  "not_found"
+ ],
+ "missing|admin-event-registration-collect-payment": [
+  404,
+  "not_found"
+ ],
+ "missing|admin-event-registration-correct-attendance": [
+  404,
+  "not_found"
+ ],
+ "missing|admin-event-registration-mark-attended": [
+  404,
+  "not_found"
+ ],
+ "missing|admin-event-registration-pay-link": [
+  404,
+  "not_found"
+ ],
+ "missing|admin-event-registration-promote": [
+  404,
+  "not_found"
+ ],
+ "missing|admin-event-registration-reject": [
+  404,
+  "not_found"
+ ],
+ "missing|admin-event-registration-restore": [
+  404,
+  "not_found"
+ ],
+ "missing|admin-event-series-invite-revoke": [
+  404,
+  "not_found"
+ ],
+ "missing|admin-event-speaker-remove": [
+  404,
+  "not_found"
+ ],
+ "missing|admin-event-staff-grant-detail": [
+  404,
+  "not_found"
+ ],
+ "missing|admin-event-staff-grant-revoke": [
+  404,
+  "not_found"
+ ],
+ "own|admin-event-invite-revoke": [
+  200,
+  null
+ ],
+ "own|admin-event-promo-revoke": [
+  200,
+  null
+ ],
+ "own|admin-event-registration-answers": [
+  200,
+  null
+ ],
+ "own|admin-event-registration-approve": [
+  409,
+  "invalid_transition"
+ ],
+ "own|admin-event-registration-cancel": [
+  200,
+  null
+ ],
+ "own|admin-event-registration-collect-payment": [
+  400,
+  null
+ ],
+ "own|admin-event-registration-correct-attendance": [
+  409,
+  "invalid_transition"
+ ],
+ "own|admin-event-registration-mark-attended": [
+  200,
+  null
+ ],
+ "own|admin-event-registration-pay-link": [
+  409,
+  "nothing_to_collect"
+ ],
+ "own|admin-event-registration-promote": [
+  409,
+  "invalid_transition"
+ ],
+ "own|admin-event-registration-reject": [
+  409,
+  "invalid_transition"
+ ],
+ "own|admin-event-registration-restore": [
+  409,
+  "not_cancelled"
+ ],
+ "own|admin-event-series-invite-revoke": [
+  200,
+  null
+ ],
+ "own|admin-event-speaker-remove": [
+  200,
+  null
+ ],
+ "own|admin-event-staff-grant-detail": [
+  400,
+  null
+ ],
+ "own|admin-event-staff-grant-revoke": [
+  200,
+  null
+ ]
+}

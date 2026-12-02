@@ -23,6 +23,8 @@ def staged(world, monkeypatch):  # noqa: F811
     for module in (admission_stages, admission_stage_flow):
         monkeypatch.setattr(module, "feature_enabled", lambda *args: True)
     monkeypatch.setattr("apps.events.hackathons.admission_stage_review.require_feature", lambda event: None)
+    # 673: the write boundary now admits the command through the capability rules, which check the feature first.
+    monkeypatch.setattr("apps.events.feature_gates.require_feature", lambda event, key: None)
     world.config.review_mode = "batch"
     world.config.save()
     return world

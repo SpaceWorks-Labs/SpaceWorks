@@ -5,8 +5,8 @@ import pytest
 from rest_framework.exceptions import ValidationError
 
 from apps.events.certificates.layout import normalize_document
-from apps.events.certificates.merge import (document_title, frozen_merge, issuance_merge, kind_title,
-                                            merge_values, ordinal, sample_merge)
+from apps.events.certificates.merge import (document_title, frozen_merge, issuance_merge, issue_date_label,
+                                            kind_title, merge_values, ordinal, sample_merge)
 from apps.events.notification_envelopes import certificate_copy
 
 from .helpers import attended_certificate
@@ -37,7 +37,8 @@ def test_new_tags_are_certificate_only_and_old_tags_still_work():
 @pytest.mark.django_db(transaction=True)
 def test_issuance_freezes_labels_and_crew_role_carries_the_real_role():
     event, member, row = attended_certificate("c1-freeze")
-    assert row.layout_snapshot["merge"] == {"kind": "Attendance", "award": "", "role": "Attendee", "place": ""}
+    assert row.layout_snapshot["merge"] == {"kind": "Attendance", "award": "", "role": "Attendee", "place": "",
+                                            "issue_date": issue_date_label(event.makerspace, row.issued_at)}
     values = merge_values(row)
     assert values["kind"] == "Attendance" and values["role"] == "Attendee" and values["crewRole"] == "Attendee"
     assert document_title(row) == f"Certificate of attendance {row.serial}"
@@ -81,8 +82,10 @@ def test_notification_copy_names_the_kind():
 def test_role_merge_for_registration_kinds():
     event, member, row = attended_certificate("c1-roles")
     merge = issuance_merge(event_id=event.pk, kind="participant", member_id=member.pk,
-                           subject_kind="registration", subject_id=row.registration_id)
-    assert merge == {"kind": "Participant", "award": "", "role": "Participant", "place": ""}
+                           subject_kind="registration", subject_id=row.registration_id,
+                           makerspace=event.makerspace, issued_at=row.issued_at)
+    assert merge == {"kind": "Participant", "award": "", "role": "Participant", "place": "",
+                     "issue_date": issue_date_label(event.makerspace, row.issued_at)}
 
 
 @pytest.mark.django_db(transaction=True)
@@ -98,5 +101,7 @@ def test_award_labels_with_ordinal_place(monkeypatch, kind, rank, award, place):
     prize = HackathonPrize.objects.create(event=event, name="Best design")
     monkeypatch.setattr(merge_module, "_place", lambda **kwargs: rank)
     value = issuance_merge(event_id=event.pk, kind=kind, member_id=member.pk, subject_kind="registration",
-                           subject_id=row.registration_id, award_id=prize.pk, result_revision_id=1)
-    assert value == {"kind": kind.title(), "award": award, "role": "Participant", "place": place}
+                           subject_id=row.registration_id, award_id=prize.pk, result_revision_id=1,
+                           makerspace=event.makerspace, issued_at=row.issued_at)
+    assert value == {"kind": kind.title(), "award": award, "role": "Participant", "place": place,
+                     "issue_date": issue_date_label(event.makerspace, row.issued_at)}

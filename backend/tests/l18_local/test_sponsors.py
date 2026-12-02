@@ -131,3 +131,24 @@ def test_event_sponsors_are_linked_never_copied_and_show_on_the_event_wall():
     link_id = linked.json()["id"]
     assert client(manager).delete(url(space, f"/event-links/{link_id}")).status_code == 204
     assert APIClient().get(f"/api/v1/public/{space.slug}/events/{event.public_token}/sponsors").json()["results"] == []
+
+
+def test_refulfilling_or_reopening_a_perk_twice_changes_nothing_and_audits_once():
+    """FLOW-MONEY: the first fulfilment (who, when) is evidence; a repeat must not re-stamp it."""
+    space, manager, donor = setup("sp-refulfil", "finance.sponsors")
+    tier = client(manager).post(url(space, "/tiers"), {"name": "Gold", "rank": 1, "amount": "100000"},
+                                format="json").json()
+    client(manager).post(url(space, "/perks"), {"tier": tier["id"], "description": "Logo"}, format="json")
+    sponsor = _sponsor(space, manager, tier=tier["id"])
+    item = SponsorPerk.objects.get(sponsor=sponsor)
+    other = staff("sp-refulfil-b", space, "space_manager")
+    first = client(manager).post(url(space, f"/perks/{item.pk}/fulfil"), {}, format="json")
+    again = client(other).post(url(space, f"/perks/{item.pk}/fulfil"), {}, format="json")
+    assert first.status_code == again.status_code == 200
+    item.refresh_from_db()
+    assert item.fulfilled_by == manager and again.json()["fulfilled_at"] == first.json()["fulfilled_at"]
+    assert AuditLog.objects.filter(action="perk.fulfilled", target_id=str(item.pk)).count() == 1
+    reopen = {"fulfilled": False}
+    client(manager).post(url(space, f"/perks/{item.pk}/fulfil"), reopen, format="json")
+    client(manager).post(url(space, f"/perks/{item.pk}/fulfil"), reopen, format="json")
+    assert AuditLog.objects.filter(action="perk.reopened", target_id=str(item.pk)).count() == 1

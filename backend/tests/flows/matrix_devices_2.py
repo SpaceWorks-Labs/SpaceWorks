@@ -1,0 +1,233 @@
+"""Edit-flow registry for the `devices` module (second half) (decision 1123). GENERATED-SEED: promote `seen` evidence
+into `states`/`roles`/`tenancy` as the FLOW lane reviews it; missing states count as uncovered."""
+from tests.flows.matrix_kit import E
+
+EDIT_FLOW_MATRIX = {
+    ("device-adapter-access", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_api/test_access_and_locate.py::test_a_door_admits_an_active_member_and_refuses_a_lapsed_one"], "closed_or_archived": ["tests/devices/test_signed_identity_a_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-access-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_credential_naming_a_home_binding_gets_the_missing_binding_answer"],
+    ),
+    ("device-adapter-artifact-complete", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_media/test_audio_artifacts_detections.py::test_an_artifact_uploads_to_staging_completes_once_and_staff_can_read_it"], "closed_or_archived": ["tests/devices/test_signed_identity_a_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-artifact-complete-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_credential_cannot_address_a_home_object_by_id"],
+    ),
+    ("device-adapter-artifact-request", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_media/test_audio_artifacts_detections.py::test_an_artifact_uploads_to_staging_completes_once_and_staff_can_read_it"], "closed_or_archived": ["tests/devices/test_signed_identity_a_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-artifact-request-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_credential_naming_a_home_binding_gets_the_missing_binding_answer"],
+    ),
+    ("device-adapter-command-ack", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_api/test_commands_status_events.py::test_a_control_command_is_leased_acknowledged_and_audited_with_the_staff_actor"], "closed_or_archived": ["tests/devices/test_signed_identity_a_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/parity_0120/adapter_api/test_commands_status_events.py::test_a_wrong_lease_token_is_a_typed_conflict"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-command-ack-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_credential_cannot_address_a_home_object_by_id"],
+    ),
+    ("device-adapter-command-lease", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_api/test_commands_status_events.py::test_a_control_command_is_leased_acknowledged_and_audited_with_the_staff_actor"], "closed_or_archived": ["tests/devices/test_signed_identity_a_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-command-lease-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_credential_never_leases_a_home_command"],
+    ),
+    ("device-adapter-config-ack", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_media/test_history_diagnostics_cache_config.py::test_staff_push_a_versioned_config_the_adapter_fetches_and_acknowledges"], "closed_or_archived": ["tests/devices/test_signed_identity_a_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-config-ack-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_credential_cannot_ack_a_home_config_version"],
+    ),
+    ("device-adapter-events", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_api/test_commands_status_events.py::test_events_are_idempotent_by_operation_id_and_a_fault_reaches_the_maintenance_log"], "closed_or_archived": ["tests/devices/test_signed_identity_a_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-events-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_credential_naming_a_home_binding_gets_the_missing_binding_answer"],
+    ),
+    ("device-adapter-hello", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_api/test_auth_and_gating.py::test_hello_declares_capabilities_and_lists_bindings"], "closed_or_archived": ["tests/devices/test_signed_identity_a_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-hello-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_hello_never_returns_a_home_binding"],
+    ),
+    ("device-adapter-job-ack", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_api/test_job_dispatch.py::test_lease_ack_progress_report_goes_through_the_printer_claim_path_into_staff_review"], "closed_or_archived": ["tests/devices/test_signed_identity_a_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/parity_0120/adapter_api/test_job_dispatch.py::test_a_report_before_the_ack_is_refused_and_files_need_the_live_job"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-job-ack-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_credential_cannot_address_a_home_object_by_id"],
+    ),
+    ("device-adapter-job-lease", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_api/test_job_dispatch.py::test_lease_ack_progress_report_goes_through_the_printer_claim_path_into_staff_review"], "closed_or_archived": ["tests/devices/test_signed_identity_a_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/parity_0120/adapter_api/test_job_dispatch.py::test_the_area_clear_gate_holds_the_lease_until_the_area_is_confirmed"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-job-lease-POST]"],
+    ),
+    ("device-adapter-job-progress", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_api/test_job_dispatch.py::test_lease_ack_progress_report_goes_through_the_printer_claim_path_into_staff_review"], "closed_or_archived": ["tests/devices/test_signed_identity_a_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/parity_0120/adapter_api/test_nca_audit_conformance.py::test_job_progress_and_report_are_404_once_the_switch_is_off"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-job-progress-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_credential_cannot_address_a_home_object_by_id"],
+    ),
+    ("device-adapter-job-report", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_api/test_job_dispatch.py::test_lease_ack_progress_report_goes_through_the_printer_claim_path_into_staff_review"], "closed_or_archived": ["tests/devices/test_signed_identity_a_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/parity_0120/adapter_api/test_job_dispatch.py::test_a_terminal_report_is_idempotent_and_a_different_one_conflicts"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-job-report-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_credential_cannot_address_a_home_object_by_id"],
+    ),
+    ("device-adapter-kiosk-end", "DELETE"): E(
+        "generic",
+        states={"live": ["tests/census/test_inv_lane_b_06_D07.py::test_lane_b_device_route_conceals_a_foreign_and_missing_id", "tests/parity_0120/adapter_api/test_kiosk_checkout.py::test_the_session_is_bound_to_its_device_and_ends_on_delete_or_expiry"], "closed_or_archived": ["tests/devices/test_signed_identity_a_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-kiosk-end-DELETE]"],
+        tenancy=["tests/census/test_inv_lane_b_06_D07.py::test_lane_b_device_route_conceals_a_foreign_and_missing_id"],
+    ),
+    ("device-adapter-kiosk-evidence", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_api/test_kiosk_checkout.py::test_issue_and_return_run_through_the_self_checkout_workflow_with_evidence"], "closed_or_archived": ["tests/devices/test_signed_identity_a_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/parity_0120/adapter_api/test_nca_audit_conformance.py::test_kiosk_evidence_of_a_disallowed_type_is_a_typed_400"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-kiosk-evidence-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_credential_cannot_address_a_home_object_by_id"],
+    ),
+    ("device-adapter-kiosk-issue", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_api/test_kiosk_checkout.py::test_issue_and_return_run_through_the_self_checkout_workflow_with_evidence"], "closed_or_archived": ["tests/devices/test_signed_identity_a_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/parity_0120/adapter_api/test_kiosk_checkout.py::test_issue_without_evidence_is_refused_and_creates_no_loan"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-kiosk-issue-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_credential_cannot_address_a_home_object_by_id"],
+    ),
+    ("device-adapter-kiosk-return", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_api/test_kiosk_checkout.py::test_issue_and_return_run_through_the_self_checkout_workflow_with_evidence"], "closed_or_archived": ["tests/devices/test_signed_identity_a_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/parity_0120/adapter_api/test_kiosk_checkout.py::test_return_needs_a_remark_and_a_photo"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-kiosk-return-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_credential_cannot_address_a_home_object_by_id"],
+    ),
+    ("device-adapter-kiosk-scan", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_api/test_kiosk_checkout.py::test_issue_and_return_run_through_the_self_checkout_workflow_with_evidence"], "closed_or_archived": ["tests/devices/test_signed_identity_a_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/parity_0120/adapter_api/test_kiosk_checkout.py::test_an_ineligible_tool_cannot_be_issued_even_with_a_valid_session_and_photo"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-kiosk-scan-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_credential_cannot_address_a_home_object_by_id"],
+    ),
+    ("device-adapter-kiosk-start", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_api/test_kiosk_checkout.py::test_issue_and_return_run_through_the_self_checkout_workflow_with_evidence"], "closed_or_archived": ["tests/devices/test_signed_identity_b_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/parity_0120/adapter_api/test_kiosk_checkout.py::test_unknown_credential_is_denied_and_opens_no_session"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-kiosk-start-POST]"],
+    ),
+    ("device-adapter-media-recording", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_api/test_media_label_notify.py::test_recording_is_opt_in_needs_its_switch_and_expires"], "closed_or_archived": ["tests/devices/test_signed_identity_b_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-media-recording-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_credential_cannot_address_a_home_object_by_id"],
+    ),
+    ("device-adapter-media-signal", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_api/test_media_label_notify.py::test_signaling_is_relayed_between_viewer_and_adapter_only_while_the_watch_is_open"], "closed_or_archived": ["tests/devices/test_signed_identity_b_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/parity_0120/adapter_api/test_media_label_notify.py::test_signaling_is_relayed_between_viewer_and_adapter_only_while_the_watch_is_open"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-media-signal-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_credential_cannot_address_a_home_object_by_id"],
+    ),
+    ("device-adapter-media-snapshot", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_api/test_media_label_notify.py::test_only_the_viewer_may_use_a_watch_and_a_snapshot_needs_an_open_watch"], "closed_or_archived": ["tests/devices/test_signed_identity_b_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/parity_0120/adapter_api/test_media_label_notify.py::test_only_the_viewer_may_use_a_watch_and_a_snapshot_needs_an_open_watch"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-media-snapshot-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_credential_cannot_address_a_home_object_by_id"],
+    ),
+    ("device-adapter-offline-decisions", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_media/test_history_diagnostics_cache_config.py::test_offline_decisions_are_reconciled_into_the_access_log_idempotently"], "closed_or_archived": ["tests/devices/test_signed_identity_b_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/devices/test_offline_intent_defects_f.py::test_offline_replay_refuses_changed_intent_without_any_other_effect"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-offline-decisions-POST]"],
+    ),
+    ("device-adapter-session-start", "POST"): E(
+        "generic",
+        states={"live": ["tests/machines/test_signed_session_census_cx9_wp2r3a.py::test_every_signed_start_obeys_zero_last_replay_next_and_exact_audits"], "closed_or_archived": ["tests/machines/test_signed_session_census_cx9_wp2r3a.py::test_every_signed_start_obeys_zero_last_replay_next_and_exact_audits", "tests/devices/test_closed_states_gm3b.py::test_a_session_start_for_an_unbound_binding_and_an_unknown_credential_are_refused_without_a_session", "tests/devices/test_signed_identity_a_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/devices/test_signed_identity_b_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-session-start-POST]"],
+    ),
+    ("device-adapter-session-stop", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/secfix_a/test_f3_session_minutes.py::test_an_honest_report_is_billed_as_reported_and_not_held"], "closed_or_archived": ["tests/devices/test_closed_states_gm3b.py::test_stopping_a_session_twice_is_200_then_the_typed_409_and_a_foreign_session_is_the_missing_404", "tests/devices/test_signed_identity_a_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/devices/test_signed_identity_b_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-session-stop-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_credential_cannot_address_a_home_object_by_id"],
+    ),
+    ("device-adapter-status", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_api/test_commands_status_events.py::test_status_is_stored_then_stale_then_validated"], "closed_or_archived": ["tests/devices/test_signed_identity_b_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-status-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_status_report_for_a_home_binding_is_unknown_binding_and_writes_nothing"],
+    ),
+    ("device-adapter-usage", "POST"): E(
+        "generic",
+        states={"live": ["tests/parity_0120/adapter_api/test_access_and_locate.py::test_usage_log_is_idempotent_by_operation_id"], "closed_or_archived": ["tests/devices/test_signed_identity_b_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-adapter-usage-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devsig_gm2x.py::test_a_foreign_credential_naming_a_home_binding_gets_the_missing_binding_answer"],
+    ),
+    ("device-command-ack", "POST"): E(
+        "generic",
+        states={"live": ["tests/devices/test_command_leases.py::test_lease_returns_token_once_stores_digest_and_acks_after_long_print"], "closed_or_archived": ["tests/devices/test_signed_identity_b_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/devices/test_command_leases.py::test_expired_ack_commits_requeue_backoff_and_old_token_cannot_ack_new_lease", "tests/devices/test_command_leases.py::test_cross_device_and_revoked_principals_cannot_claim_or_ack"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-command-ack-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devstaff_gm2x.py::test_a_foreign_printer_credential_cannot_ack_a_home_command"],
+    ),
+    ("device-command-lease", "POST"): E(
+        "generic",
+        states={"live": ["tests/devices/test_command_leases.py::test_lease_returns_token_once_stores_digest_and_acks_after_long_print"], "closed_or_archived": ["tests/devices/test_signed_identity_b_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/devices/test_command_leases.py::test_two_pollers_lease_one_command_exactly_once"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-command-lease-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devstaff_gm2x.py::test_a_foreign_printer_credential_never_leases_a_home_command"],
+    ),
+    ("device-enrollment-challenge", "POST"): E(
+        "generic",
+        states={"live": ["tests/devices/test_enrollment.py::test_enrollment_activates_the_device_and_is_single_use"], "closed_or_archived": ["tests/devices/test_enrollment.py::test_expired_enrollment_is_gone", "tests/devices/test_enrollment.py::test_wrong_token_and_unknown_enrollment_look_identical"]},
+        na={"roles": "public by design: the caller proves itself with the token or code in the request body, so no role family applies"},
+    ),
+    ("device-enrollment-complete", "POST"): E(
+        "generic",
+        states={"live": ["tests/devices/test_enrollment.py::test_enrollment_activates_the_device_and_is_single_use"], "closed_or_archived": ["tests/devices/test_enrollment.py::test_expired_enrollment_is_gone", "tests/devices/test_enrollment.py::test_a_signature_from_a_different_key_is_rejected"]},
+        na={"roles": "public by design: the caller proves itself with the token or code in the request body, so no role family applies"},
+    ),
+    ("device-heartbeat", "POST"): E(
+        "generic",
+        states={"live": ["tests/backup/test_recovery.py::test_quarantine_kills_restored_device_authority_even_after_acknowledgement", "tests/devices/test_authentication.py::test_a_replayed_nonce_is_refused", "tests/devices/test_authentication.py::test_a_valid_signed_heartbeat_records_presence_without_a_user_actor"], "closed_or_archived": ["tests/devices/test_authentication.py::test_closed_source_gate_refuses_with_423_and_claims_no_nonce", "tests/tenant_migration/test_source_gate.py::test_stale_or_expired_owner_has_no_authority"]},
+        roles=["tests/devices/test_authentication.py::test_missing_credentials_are_401_with_a_challenge_header", "tests/devices/test_cross_audit_protocol_conditions_cx9_wp2.py::test_bad_signature_cannot_consume_the_nonce_that_a_valid_retry_needs", "tests/devices/test_offline.py::test_failed_or_replayed_signed_request_cannot_recover"],
+        tenancy=["tests/devices/test_authentication.py::test_unservable_tenants_are_rejected_even_with_the_module_on", "tests/tenant_migration/test_source_gate.py::test_stale_or_expired_owner_has_no_authority", "tests/tombstone/test_devices_removed_surfaces.py::test_device_endpoints_return_404"],
+    ),
+    ("device-integration-job-report", "POST"): E(
+        "generic",
+        states={"live": ["tests/devices/test_job_reports.py::test_started_attaches_once_and_a_different_run_conflicts"], "closed_or_archived": ["tests/devices/test_signed_identity_b_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/devices/test_job_reports.py::test_terminal_reports_need_a_started_run_and_a_complete_body"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-integration-job-report-POST]"],
+    ),
+    ("device-label-command-result", "POST"): E(
+        "generic",
+        states={"live": ["tests/devices/test_label_delivery.py::test_success_replay_is_identical_and_conflicting_operation_cannot_finish_twice"], "closed_or_archived": ["tests/devices/test_signed_identity_b_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/devices/test_label_delivery.py::test_permanent_or_exhausted_failure_is_terminal"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-label-command-result-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devstaff_gm2x.py::test_a_foreign_label_credential_cannot_report_a_home_label_result"],
+    ),
+    ("device-printer-job-result", "POST"): E(
+        "generic",
+        states={"live": ["tests/census/test_device_results_census_D02.py::test_printer_result_changed_report_under_the_same_key_is_a_typed_conflict", "tests/census/test_device_results_census_D02.py::test_printer_result_retry_is_a_no_op_on_the_claimed_report", "tests/census/test_inv_lane_b_06_D07.py::test_lane_b_device_route_conceals_a_foreign_and_missing_id", "tests/devices/test_printer_results.py::test_signed_result_api_uses_device_principal_and_keeps_actor_null"], "closed_or_archived": ["tests/devices/test_signed_identity_b_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/devices/test_printer_results.py::test_report_cannot_finish_unacknowledged_or_rotated_command"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-printer-job-result-POST]"],
+        tenancy=["tests/census/test_inv_lane_b_06_D07.py::test_lane_b_device_route_conceals_a_foreign_and_missing_id"],
+    ),
+    ("device-printer-job-telemetry", "POST"): E(
+        "generic",
+        states={"live": ["tests/devices/test_cross_audit_telemetry_ingestion_cx9_wp2.py::test_signed_ingestion_zero_max_next_counts_loss_once_and_replay_never_recounts"], "closed_or_archived": ["tests/devices/test_signed_identity_b_cx9_wp2r3b.py::test_each_signed_operation_refuses_invalid_identity_without_any_nonce_or_domain_change", "tests/devices/test_printer_jobs.py::test_telemetry_after_short_lease_expiry_is_advisory_and_audited_without_user_actor"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[device-printer-job-telemetry-POST]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devstaff_gm2x.py::test_a_foreign_printer_credential_cannot_report_telemetry_on_a_home_job"],
+    ),
+    ("member-adapter-watch-end", "DELETE"): E(
+        "generic",
+        states={"live": ["tests/devices/test_adapter_watch_aim_credential_mod2b.py::test_ending_a_watch_audits_once_and_a_repeat_ends_nothing_and_audits_nothing_more", "tests/devices/test_adapter_watch_aim_credential_mod2b.py::test_signal_poll_on_an_ended_watch_is_a_typed_409_and_the_video_switch_off_hides_it", "tests/devices/test_watch_switch_recovery_cx5.py::test_watch_gate_dependencies_restore_the_same_watch_without_mutating_it_while_off", "tests/devices/test_owner_routes_cx11b_g3.py::test_owner_route_effect_standing_and_switch"], "closed_or_archived": ["tests/devices/test_adapter_watch_aim_credential_mod2b.py::test_ending_a_watch_audits_once_and_a_repeat_ends_nothing_and_audits_nothing_more"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[member-adapter-watch-end-DELETE]"],
+        tenancy=["tests/flows/test_sweep_tenancy_devstaff_gm2x.py::test_member_watch_routes_conceal_another_spaces_watch"],
+    ),
+    ("member-adapter-watch-signal", "POST"): E(
+        "generic",
+        states={"live": ["tests/devices/test_adapter_watch_aim_credential_mod2b.py::test_signal_poll_on_an_ended_watch_is_a_typed_409_and_the_video_switch_off_hides_it", "tests/devices/test_adapter_watch_aim_credential_mod2b.py::test_signal_validates_the_message_and_refuses_push_to_talk_kinds_on_the_signal_route", "tests/parity_0120/adapter_api/test_media_label_notify.py::test_signaling_is_relayed_between_viewer_and_adapter_only_while_the_watch_is_open", "tests/devices/test_owner_routes_cx11b_g3.py::test_owner_route_effect_standing_and_switch"], "closed_or_archived": ["tests/devices/test_adapter_watch_aim_credential_mod2b.py::test_signal_poll_on_an_ended_watch_is_a_typed_409_and_the_video_switch_off_hides_it"]},
+        roles=["tests/parity_0120/adapter_media/test_audio_artifacts_detections.py::test_talk_is_staff_only_push_to_talk_and_every_press_is_audited"],
+        tenancy=["tests/flows/test_sweep_tenancy_devstaff_gm2x.py::test_member_watch_routes_conceal_another_spaces_watch"],
+    ),
+    ("member-adapter-watch-start", "POST"): E(
+        "generic",
+        states={"live": ["tests/census/test_inv_lane_b_06_D07.py::test_lane_b_device_route_conceals_a_foreign_and_missing_id", "tests/parity_0120/adapter_api/test_media_label_notify.py::test_a_job_owner_can_watch_only_their_own_in_progress_request", "tests/devices/test_owner_routes_cx11b_g3.py::test_owner_route_effect_standing_and_switch"], "closed_or_archived": ["tests/parity_0120/adapter_api/test_media_label_notify.py::test_a_job_owner_can_watch_only_their_own_in_progress_request"]},
+        roles=["tests/flows/test_sweep_roles_mach.py::test_anonymous_is_denied_on_every_member_side_route[member-adapter-watch-start-POST]"],
+        tenancy=["tests/census/test_inv_lane_b_06_D07.py::test_lane_b_device_route_conceals_a_foreign_and_missing_id"],
+    ),
+    ("member-adapter-watch-talk", "POST"): E(
+        "generic",
+        states={"live": ["tests/devices/test_adapter_watch_aim_credential_mod2b.py::test_a_watch_without_a_talk_channel_refuses_talk_with_a_403_and_no_audit", "tests/devices/test_adapter_watch_aim_credential_mod2b.py::test_talk_needs_a_talk_watch_the_talk_switch_and_every_press_audits_once", "tests/devices/test_adapter_watch_aim_credential_mod2b.py::test_talk_presses_are_capped_with_a_typed_429", "tests/devices/test_owner_routes_cx11b_g3.py::test_owner_route_effect_standing_and_switch"], "closed_or_archived": ["tests/devices/test_adapter_watch_aim_credential_mod2b.py::test_a_watch_without_a_talk_channel_refuses_talk_with_a_403_and_no_audit"]},
+        roles=["tests/devices/test_adapter_watch_aim_credential_mod2b.py::test_a_watch_without_a_talk_channel_refuses_talk_with_a_403_and_no_audit", "tests/parity_0120/adapter_media/test_audio_artifacts_detections.py::test_a_watch_without_talk_and_a_stranger_cannot_use_the_talk_route", "tests/parity_0120/adapter_media/test_audio_artifacts_detections.py::test_talk_is_staff_only_push_to_talk_and_every_press_is_audited"],
+        tenancy=["tests/flows/test_sweep_tenancy_devstaff_gm2x.py::test_member_watch_routes_conceal_another_spaces_watch"],
+    ),
+}

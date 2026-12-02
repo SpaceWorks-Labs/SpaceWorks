@@ -425,7 +425,7 @@ def test_stocktake_apply_is_guarded_after_row_lock():
     second = super_client.post(f"/api/v1/admin/stocktakes/{created.data['id']}/apply-adjustments")
 
     assert first.status_code == 200
-    assert second.status_code == 400
+    assert second.status_code == 409  # decision 607: refused state change is 409 invalid_transition
     product.refresh_from_db()
     assert product.available_quantity == 4
     assert InventoryAdjustment.objects.filter(stocktake_id=created.data["id"]).count() == 1

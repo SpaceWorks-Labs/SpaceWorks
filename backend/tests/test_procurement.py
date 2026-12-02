@@ -279,7 +279,9 @@ def test_received_status_delete_and_export_all_succeed():
     assert received.status_code == 200
     assert csv_export.status_code == 200
     assert xlsx_export.status_code == 200
-    assert deleted.status_code == 204
+    # Decision 1139 (B3): a received purchase is a record of money spent and is never deleted.
+    assert deleted.status_code == 409 and deleted.data["code"] == "purchase_received_cannot_delete"
+    assert ToBuyItem.objects.filter(pk=item.pk).exists()
 
 
 

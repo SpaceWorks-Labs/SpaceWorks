@@ -99,6 +99,11 @@ def test_render_certificate_kinds_signatures_and_pages():
 @pytest.mark.django_db
 def test_render_share_images(render_output):
     from apps.events.certificates.outputs import share_image
+    from tests.idcards_best.certs.helpers import attended_certificate
+    # The public name is read inside the event's own read admission, so every row needs the event
+    # (and a real, opted-in, active certificate) it belongs to.
+    event, _member, real = attended_certificate("render-share")
+    type(real).objects.filter(pk=real.pk).update(holder_name_public=True)
     files = []
     for kind, name, show in (("winner", "short", True), ("attendance", "long", True), ("mentor_thanks", "malayalam", True),
                              ("participant", "arabic", True), ("organiser_thanks", "long", False)):
@@ -106,7 +111,7 @@ def test_render_share_images(render_output):
                               layout_snapshot={"merge": {"award": "1st place · Best hardware hack" if kind == "winner" else ""}},
                               holder_name_public=show, recipient_name=NAMES[name], award_id=None,
                               event_title="Community Hardware Hackathon 2026", event_timezone_name="Asia/Kolkata",
-                              event_starts_at=timezone.now(), serial=uuid4())
+                              event_starts_at=timezone.now(), serial=uuid4(), pk=real.pk, event=event)
         fname = f"share-{kind}-{name}{'' if show else '-hidden'}.png"
         _save(fname, share_image(row))
         files.append(fname)

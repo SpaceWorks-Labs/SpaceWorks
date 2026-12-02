@@ -116,7 +116,9 @@ def test_receipt_cross_tenant_and_stream_rbac(monkeypatch):
     assert authenticated_client(print_manager).post(receipt_presign_url(hardware_item), {"filename": "r.pdf", "content_type": "application/pdf"}, format="json").status_code == 404
     assert authenticated_client(inventory_manager).post(receipt_presign_url(printing_item), {"filename": "r.pdf", "content_type": "application/pdf"}, format="json").status_code == 404
     assert authenticated_client(other_member).get(receipt_url(receipt)).status_code == 404
-    assert authenticated_client(guest_admin).get(receipt_url(receipt)).status_code == 404
+    # Decisions 593/1069: staff standing here but no procurement stream action is 403, never the 404 of "no standing"
+    # (the other space's member above keeps the 404).
+    assert authenticated_client(guest_admin).get(receipt_url(receipt)).status_code == 403
 
 
 def test_receipt_finalize_rejects_foreign_makerspace_key(monkeypatch):

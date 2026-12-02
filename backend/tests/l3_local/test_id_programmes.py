@@ -16,7 +16,7 @@ FEATURE = ("membership.id_programmes",)
 
 def _owned(slug):
     space = card_space(slug, features=FEATURE)
-    org = Organization.objects.create(name=f"Org {slug}", slug=f"org-{slug}")
+    org = Organization.objects.create(name=f"Org {slug}", slug=f"org-{slug}", public_profile_enabled=True)
     OrganizationMakerspace.objects.create(organization=org, makerspace=space, relationship="owner")
     return space, org
 
@@ -124,12 +124,16 @@ def test_invite_links_only_with_the_verified_email():
 
 
 def test_staff_without_programme_authority_cannot_see_programmes():
+    # Decisions 593/1069: standing in the host space but no VIEW_ID_PROGRAMMES is 403 (the role is told it
+    # lacks the action); no standing at all is 404 (the programme does not exist for them).
     space, _org, sm, programme = _programme("ip-mask")
     programme_cards.add(sm, programme, name="Masked", email="masked@example.com")
     other = custom_staff(space, ["event_manager"], "viewer")
-    assert client(other).get(f"/api/v1/admin/id-programmes/{programme.pk}/cards").status_code == 404
+    assert client(other).get(f"/api/v1/admin/id-programmes/{programme.pk}/cards").status_code == 403
     assert client(other).patch(f"/api/v1/admin/id-programmes/{programme.pk}", {"name": "X"},
-                               format="json").status_code == 404
+                               format="json").status_code == 403
+    outsider = custom_staff(card_space("ip-mask-outside", features=FEATURE), ["space_manager"], "outsider")
+    assert client(outsider).get(f"/api/v1/admin/id-programmes/{programme.pk}/cards").status_code == 404
 
 
 def test_capability_off_hides_every_route():

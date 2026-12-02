@@ -2,6 +2,7 @@
 import pytest
 
 from apps.events import attendance_confirmation
+from apps.events.exceptions import DuplicateRegistration
 from apps.events.hackathons.admission_errors import ProgrammeError
 from apps.integrations.models_contract import NotificationEnvelope
 from tests.events.collab_helpers import make_event, make_member, make_space
@@ -25,7 +26,13 @@ def test_a_full_event_waitlists_the_registrant_and_tells_only_them_once(settings
     waiting = register(event, second)
     assert waiting.status == "waitlisted"
     assert list(mine.values_list("event", "recipient_id")) == [("registration_waitlisted", second.pk)]
-    register(event, second)  # registering again is the idempotent replay of the same standing
+    # The service refuses a bare duplicate (DuplicateRegistration, tests/events/test_services.py); the idempotent
+    # replay is the member route's `repair_duplicate=True` (views_public.py), which returns the existing standing.
+    with pytest.raises(DuplicateRegistration):
+        register(event, second)
+    from apps.events import services
+    replay = services.register(event, member=second, actor=second, repair_duplicate=True)
+    assert replay.pk == waiting.pk and replay.status == "waitlisted"
     assert list(mine.values_list("event", "recipient_id")) == [("registration_waitlisted", second.pk)]
 
 

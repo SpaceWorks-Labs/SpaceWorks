@@ -111,9 +111,10 @@ def release_due(campaign_id):
     row.makerspace = event.makerspace
     if row.status != "scheduled" or row.available_at is None or row.available_at > timezone.now():
         return
+    from django.http import Http404
     try:
         authorize(row, row.created_by)
-    except APIException:
+    except (APIException, Http404):  # 1204: a sender with no staff standing left is a 404, still a refusal
         row.status, row.completed_at = "cancelled", timezone.now()
     else:
         row.status = "queued"

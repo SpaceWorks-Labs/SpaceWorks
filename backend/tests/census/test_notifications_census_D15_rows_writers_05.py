@@ -47,7 +47,7 @@ WRITERS = (
     ('apps/integrations/admin_suppression.py::PlatformSuppressionAdmin.save_model', '607e9d7e9766be47d89a0c7dabe719776521d9ee220210edbd520b298e87da1d'),
     ('apps/integrations/broadcasts_delivery.py::finished', '1fd14872ef3fac10319acdd31aa680116da5dc26dbb597bfff447ca17c6a38ed'),
     ('apps/integrations/broadcasts_delivery.py::retry', '171083266ebba193a1c74a92a3f97e5360c1d0777d6dfba3523ec6dc9170a87f'),
-    ('apps/integrations/broadcasts_worker.py::broadcast_batch', '69e04741b3d9285c30fa2eef68e2cfbdcc09f405fdb31be98b71fb193f5b0a2c'),
+    ('apps/integrations/broadcasts_worker.py::broadcast_batch', '9dbd9778898c4dd1b4666bf831fd7f5681163096ff18bab62b65773b6e71b7ee'),
     ('apps/integrations/broadcasts_worker.py::transition', '780adf0976289ab01e57e3ac0ebce5443b9f2b65579b15bf849127e4743b9e87'),
     ('apps/integrations/delivery_services.py::retry_delivery', 'eb99b68828715361831cc1c68aa7f455cd5e9cc79896ebbfd788e9cb9f8bca13'),
     ('apps/integrations/delivery_tests.py::queue_destination_test', '44384f2c9f3a866b16e6dbc4f98032e6a8572c2e788035b0565fd70685a0f08c'),

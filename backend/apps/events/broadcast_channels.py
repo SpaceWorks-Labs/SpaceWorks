@@ -19,17 +19,31 @@ def enqueue_channels(campaign_id):
     enqueue("event_broadcast", campaign_id)
 
 
+def campaign_revision(campaign):
+    """`delivery_revision` reads the encrypted body and is a strict events entry. The integrations worker
+    (broadcast_batch, a delivery prepare) has no admission, so it takes one for exactly this event (decision 583)."""
+    from apps.encryption.events_admission import strict_active, strict_scope
+    from .notice_admission import run_admitted
+    from .programme.broadcast_preview import delivery_revision
+    if strict_active():
+        return delivery_revision(campaign)
+    with strict_scope(fresh=True):
+        return run_admitted(campaign.event, lambda: delivery_revision(campaign))
+
+
 def emit_channels(campaign, account):
     from apps.integrations.models_contract import NotificationDelivery
     from apps.integrations.notification_outbox import emit
     from .broadcasts import render_recipient
-    from .programme.broadcast_preview import delivery_revision
     values = render_recipient(campaign, account)
+    revision = campaign_revision(campaign)
+    if revision is None:  # the event or its module is gone: nothing is reserved
+        return
     with transaction.atomic():
         envelope = emit(
             makerspace=campaign.makerspace, recipient=account, feature="events", stream="events",
             event="broadcast", audience="member", dedup_key=f"ev:broadcast:{campaign.pk}:{account.pk}",
-            source_kind="events.broadcast", source_id=str(campaign.pk), revision=delivery_revision(campaign), subject=campaign,
+            source_kind="events.broadcast", source_id=str(campaign.pk), revision=revision, subject=campaign,
             context={"campaign_id": campaign.pk, "event_id": campaign.event_id},
             rendered={"subject": values["subject"], "text": values["text_body"], "html": values.get("html_body", ""),
                       "link": local_link(campaign.makerspace, "member")},
@@ -87,13 +101,12 @@ def personal_source_eligible(envelope):
     from apps.notifications.inbox import eligible_owner
     from .broadcasts import authorize, registrations
     from .models_broadcasts import EventBroadcast
-    from .programme.broadcast_preview import delivery_revision
     if not str(envelope.source_id).isdigit():
         return False
     campaign = EventBroadcast.objects.select_related("event__makerspace", "created_by").filter(
         pk=envelope.source_id, makerspace_id=envelope.makerspace_id).first()
     if (campaign is None or campaign.status not in {"queued", "sending", "sent", "failed"}
-            or envelope.revision != delivery_revision(campaign)
+            or envelope.revision != campaign_revision(campaign)
             or envelope.context.get("campaign_id") != campaign.pk
             or envelope.context.get("event_id") != campaign.event_id):
         return False

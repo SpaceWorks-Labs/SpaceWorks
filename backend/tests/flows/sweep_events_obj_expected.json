@@ -192,68 +192,68 @@
   "permission_denied"
  ],
  "member|admin-event-invite-revoke": [
-  403,
-  "permission_denied"
+  404,
+  "not_found"
  ],
  "member|admin-event-promo-revoke": [
-  403,
-  "permission_denied"
+  404,
+  "not_found"
  ],
  "member|admin-event-registration-answers": [
-  403,
-  "permission_denied"
+  404,
+  "not_found"
  ],
  "member|admin-event-registration-approve": [
-  403,
-  "permission_denied"
+  404,
+  "not_found"
  ],
  "member|admin-event-registration-cancel": [
-  403,
-  "permission_denied"
+  404,
+  "not_found"
  ],
  "member|admin-event-registration-collect-payment": [
-  403,
-  "permission_denied"
+  404,
+  "not_found"
  ],
  "member|admin-event-registration-correct-attendance": [
-  403,
-  "permission_denied"
+  404,
+  "not_found"
  ],
  "member|admin-event-registration-mark-attended": [
-  403,
-  "permission_denied"
+  404,
+  "not_found"
  ],
  "member|admin-event-registration-pay-link": [
-  403,
-  "permission_denied"
+  404,
+  "not_found"
  ],
  "member|admin-event-registration-promote": [
-  403,
-  "permission_denied"
+  404,
+  "not_found"
  ],
  "member|admin-event-registration-reject": [
-  403,
-  "permission_denied"
+  404,
+  "not_found"
  ],
  "member|admin-event-registration-restore": [
-  403,
-  "permission_denied"
+  404,
+  "not_found"
  ],
  "member|admin-event-series-invite-revoke": [
-  403,
-  "permission_denied"
+  404,
+  "not_found"
  ],
  "member|admin-event-speaker-remove": [
-  403,
-  "permission_denied"
+  404,
+  "not_found"
  ],
  "member|admin-event-staff-grant-detail": [
-  403,
-  "permission_denied"
+  404,
+  "not_found"
  ],
  "member|admin-event-staff-grant-revoke": [
-  403,
-  "permission_denied"
+  404,
+  "not_found"
  ],
  "missing|admin-event-invite-revoke": [
   404,

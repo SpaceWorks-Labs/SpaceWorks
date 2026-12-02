@@ -2,8 +2,9 @@ from tests.events.manual_grant_fixture import create_manual_grant
 from unittest.mock import Mock
 import pytest
 from django.db import IntegrityError, transaction
+from django.http import Http404
 from django.utils import timezone
-from rest_framework.exceptions import PermissionDenied, Throttled, ValidationError
+from rest_framework.exceptions import Throttled, ValidationError
 
 from apps.audit.models import AuditLog
 from apps.events.models import EventRegistration, EventStaffGrant
@@ -123,10 +124,11 @@ def test_status_callback_crash_recovers_without_resending(monkeypatch):
 def test_authority_cross_tenant_filters_and_hour_budget(monkeypatch):
     space, actor, user, event, registration = fixture(monkeypatch)
     stranger = account("stranger")
-    with pytest.raises(PermissionDenied):
+    # Decision 1204: no staff standing (a plain account, or a manager of another space) is the 404 a missing id gets.
+    with pytest.raises(Http404):
         compose(event, stranger, subject="Hi", body="Hi", statuses=["registered"])
     other = open_event(event_space("foreign"))
-    with pytest.raises(PermissionDenied):
+    with pytest.raises(Http404):
         compose(other, actor, subject="Hi", body="Hi", statuses=["registered"])
     with pytest.raises(ValidationError):
         compose(event, actor, subject="Hi", body="{{ checkin_token }}", statuses=["registered"])

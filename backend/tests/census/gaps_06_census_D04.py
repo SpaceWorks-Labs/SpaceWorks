@@ -154,7 +154,7 @@ GAPS = {
     'apps/hosting_requests/workflow.py::request_changes': ('d6fa252ef715f592df1ef83569436710e536cdb275dd4917e8c69482f4a8af92', 'CENSUS-D04-PROOF-1358', 'No executable DST/month/year boundary adapter; signals: call:now.'),
     'apps/id_programmes/cards.py::decide': ('3a0a82480c852dd67008b8d1f2677c9c620ed60b7fa09387e44bd6326cee9596', 'CENSUS-D04-PROOF-1359', 'No executable DST/month/year boundary adapter; signals: call:now.'),
     'apps/id_programmes/services.py::archive': ('f1d55ee70cb468771dea3447ec0c348c0bb6232d18e80acd4feb8c460526806b', 'CENSUS-D04-PROOF-1363', 'No executable DST/month/year boundary adapter; signals: call:now.'),
-    'apps/integrations/broadcasts_worker.py::transition': ('445cb43aea4c2fa6e1bd3d76936f2eefd02b8acf27e1b5ec432480a28a7e61e6', 'CENSUS-D04-PROOF-1364', 'No executable DST/month/year boundary adapter; signals: call:now.'),
+    'apps/integrations/broadcasts_worker.py::transition': ('d6552c995700fbcc9160d92d4985d49944154d0f42e5ca751770b4d28d77f8f6', 'CENSUS-D04-PROOF-1364', 'No executable DST/month/year boundary adapter; signals: call:now.'),
     'apps/integrations/digests.py::digest_due': ('47a5d1ba599b6248e12c31cc2b8ab3ff680650f82fc2c86ba114700e3feba53a', 'CENSUS-D04-PROOF-1365', 'No executable DST/month/year boundary adapter; signals: name.'),
     'apps/integrations/dispatch_channels_delivery.py::_deliver_notification': ('0c4a162938117f42b248a8c0273bd6a6183eb8ac05ad8a59fa79446658ff6245', 'CENSUS-D04-PROOF-1366', 'No executable DST/month/year boundary adapter; signals: call:now.'),
     'apps/integrations/dispatch_delivery.py::_deliver': ('5bd66b3b4548dfef85da936f36ce3ecf19b93350ae3278a3a88239f38ccbfb30', 'CENSUS-D04-PROOF-1367', 'No executable DST/month/year boundary adapter; signals: call:now.'),

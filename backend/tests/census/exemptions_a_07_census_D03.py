@@ -88,10 +88,10 @@ EXEMPTIONS = {
         '171083266ebba193a1c74a92a3f97e5360c1d0777d6dfba3523ec6dc9170a87f',
         'the function takes select_for_update (makerspace = Makerspace.objects.select_for_update().get(pk=log.makerspace_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/integrations/broadcasts_worker.py::broadcast_batch::get_or_create#1': (
-        '69e04741b3d9285c30fa2eef68e2cfbdcc09f405fdb31be98b71fb193f5b0a2c',
+        '9dbd9778898c4dd1b4666bf831fd7f5681163096ff18bab62b65773b6e71b7ee',
         'the function takes select_for_update (makerspace = Makerspace.objects.select_for_update().get(pk=candidate.makerspace_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/integrations/broadcasts_worker.py::broadcast_batch::save#1': (
-        '69e04741b3d9285c30fa2eef68e2cfbdcc09f405fdb31be98b71fb193f5b0a2c',
+        '9dbd9778898c4dd1b4666bf831fd7f5681163096ff18bab62b65773b6e71b7ee',
         'the function takes select_for_update (makerspace = Makerspace.objects.select_for_update().get(pk=candidate.makerspace_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/integrations/dispatch_outbox.py::_reserve_email::create#1': (
         '9815f9809a4fb239896b1a2b01fd36e2137f54bb99f2b38cb13046047055f365',

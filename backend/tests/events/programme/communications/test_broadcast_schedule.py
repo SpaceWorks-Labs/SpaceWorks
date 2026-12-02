@@ -10,7 +10,10 @@ from rest_framework.exceptions import ValidationError
 
 from apps.audit.models import AuditLog
 from apps.events.models_broadcasts import EventBroadcast, EventBroadcastPreview
-from apps.events.programme.broadcast_preview import create_composer, create_preview, preview_response
+from apps.events.event_permissions import MANAGE_REGISTRATIONS
+from apps.events.programme.broadcast_preview import create_composer, create_preview as _create_preview, preview_response as _preview_response
+from apps.encryption.events_admission import strict_scope
+from apps.events import event_authority
 from apps.events.programme.broadcast_schedule import cancel_composer, release_due, resume_scheduled_broadcasts, schedule
 from apps.events.programme.commands import ProgrammeConflict
 from apps.events.services_broadcasts import change
@@ -18,6 +21,23 @@ from apps.integrations.broadcasts_worker import broadcast_batch
 from tests.events.lane_d_helpers import fixture
 
 pytestmark = pytest.mark.django_db
+
+
+def create_preview(campaign, actor, payload):
+    """Take the request admission the HTTP view takes first (broadcast_views.get_campaign -> event_authority.get_event).
+
+    Decisions 1206/1232 (EVT-NOTIFY-2 item 1): the service reads the encrypted body in preview_response, so a
+    bare service call has no grant; the production route does (proved by test_broadcast_http_admission_en2).
+    """
+    with strict_scope(fresh=True, request=True):  # the HTTP entry: one request holder
+        event_authority.get_event(actor, campaign.event_id, MANAGE_REGISTRATIONS)  # publishes the request grant
+        return _create_preview(campaign, actor, payload)
+
+
+def preview_response(preview, actor):
+    with strict_scope(fresh=True, request=True):
+        event_authority.get_event(actor, preview.campaign.event_id, MANAGE_REGISTRATIONS)
+        return _preview_response(preview, actor)
 
 
 def composer(event, actor):

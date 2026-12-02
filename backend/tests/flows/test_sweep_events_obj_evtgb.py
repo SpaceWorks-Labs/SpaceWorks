@@ -2,7 +2,8 @@
 
 The EVT-GAP-A sweep sends the event id as <pk>, so these routes answered 404 to everyone (vacuous). Here each
 route is driven with a REAL object of space A:
-* roles   -- anonymous, a plain Member-role staff row and a machine manager must be refused (401/403/404);
+* roles   -- (decisions 733/1204: the Member-role row has no STAFF standing, so it gets the missing-id 404; the
+             machine manager has standing and gets 403) anonymous, a plain Member-role staff row and a machine manager must be refused (401/403/404);
 * tenancy -- space B's manager sends the same request for the real id and for a missing id: identical answers.
 `own` (space A's manager) is the positive control. Observations are pinned in sweep_events_obj_expected.json;
 while that file is missing the module only prints SWEEPOBJ lines (discovery).

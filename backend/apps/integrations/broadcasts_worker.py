@@ -54,9 +54,10 @@ def broadcast_batch(kind, pk):
         campaign.makerspace = makerspace
         if campaign.status not in {"queued", "sending"} or campaign.recipients_complete:
             return
+        from django.http import Http404
         try:
             adapter.authorize(campaign, campaign.created_by)
-        except APIException:
+        except (APIException, Http404):  # 1204: no staff standing is a 404, still a refusal
             transition(adapter, campaign, "cancelled")
             return
         if campaign.status == "queued":

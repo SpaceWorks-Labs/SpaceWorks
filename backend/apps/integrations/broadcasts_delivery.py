@@ -31,9 +31,10 @@ def prepare(log):
     campaign = delivery.campaign
     if campaign.status not in {"queued", "sending"}:
         return False
+    from django.http import Http404
     try:
         adapter.authorize(campaign, campaign.created_by)
-    except APIException:
+    except (APIException, Http404):  # 1204: no staff standing is a 404, still a refusal
         return False
     if not adapter.eligible(campaign, delivery.recipient):
         return False

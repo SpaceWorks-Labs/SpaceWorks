@@ -26,8 +26,12 @@ def test_crew_choices_and_public_commands_cannot_outgrow_the_reviewed_matrix():
     import inspect
     assert tuple(value for value, _ in EventCrewMember._meta.get_field("state").flatchoices) == FAMILY.states
     assert set(service.LIVE) == LIVE
-    assert {name for name, value in vars(service).items() if inspect.isfunction(value)
-            and value.__module__ == service.__name__ and hasattr(value, "__wrapped__")} == {
+    # The runtime fence now wraps every helper of the module too (all carry __wrapped__), so the public commands are
+    # the functions the SOURCE decorates with @event_write, read from the AST (EVT-NOTIFY-2 item 6).
+    import ast
+    tree = ast.parse(inspect.getsource(service))
+    assert {node.name for node in tree.body if isinstance(node, ast.FunctionDef) and any(
+        "event_write" in ast.dump(decorator) for decorator in node.decorator_list)} == {
         "signup", "add", "decide", "end", "update", "reorder"}
     # Reorder is a non-state command. It remains outside this field/writer credit.
     assert FAMILY.commands == ("approve", "decline", "withdraw", "remove", "update")
@@ -111,6 +115,14 @@ def test_crew_command_from_every_live_state(source, command):
     assert actions_since(audits) == expected
     if command in {"approve", "decline"}:
         assert_notice_since(notices, w, result, "crew_decided")
+    elif source == "approved" and command in {"withdraw", "remove"}:
+        # Releasing the place cancels its registration, and that lifecycle notice is now actually written
+        # (staff room row, the staff actor, the registrant): exactly these three, nothing else.
+        assert sorted(((e.event, e.audience, e.recipient_id, e.source_kind)
+                       for e in NotificationEnvelope.objects.order_by("pk")[notices:]), key=str) == sorted([
+            ("registration_cancelled", "staff", None, "legacy.lifecycle"),
+            ("registration_cancelled", "staff", w.actor.pk, "events.lifecycle"),
+            ("registration_cancelled", "requester", w.actor.pk, "events.lifecycle")], key=str)
     else:
         assert NotificationEnvelope.objects.count() == notices
     assert Payment.objects.count() == payments
@@ -121,8 +133,10 @@ def test_crew_command_from_every_live_state(source, command):
                 place.discount_amount, place.ticket_type_id, place.promo_code_id) == (
             w.event.pk, w.actor.pk, True, "cancelled" if released else "registered", 0, 0, None, None)
         assert (place.calendar_sequence, place.version) == (2 if released else 1, 2 if released else 1)
+    # The three lifecycle envelopes above carry their delivery rows (only on a released place).
+    deliveries = ("integrations.NotificationDelivery",) if source == "approved" and command in {"withdraw", "remove"} else ()
     assert_other_models_unchanged(before, row._meta.label, "events.EventRegistration", "audit.AuditLog",
-                                 "integrations.NotificationEnvelope")
+                                 "integrations.NotificationEnvelope", *deliveries)
     after = snapshot()
     with pytest.raises(ProgrammeError) as replay:
         invoke(w, row, command)
@@ -178,6 +192,14 @@ def test_crew_creation_and_duplicate_from_every_live_state(source, creation):
     assert Payment.objects.count() == payments
     if creation == "add":
         assert_notice_since(notices, w, result, "crew_invited")
+    elif source == "approved" and command in {"withdraw", "remove"}:
+        # Releasing the place cancels its registration, and that lifecycle notice is now actually written
+        # (staff room row, the staff actor, the registrant): exactly these three, nothing else.
+        assert sorted(((e.event, e.audience, e.recipient_id, e.source_kind)
+                       for e in NotificationEnvelope.objects.order_by("pk")[notices:]), key=str) == sorted([
+            ("registration_cancelled", "staff", None, "legacy.lifecycle"),
+            ("registration_cancelled", "staff", w.actor.pk, "events.lifecycle"),
+            ("registration_cancelled", "requester", w.actor.pk, "events.lifecycle")], key=str)
     else:
         assert NotificationEnvelope.objects.count() == notices
     assert_other_models_unchanged(before, result._meta.label, "events.EventRegistration", "audit.AuditLog",

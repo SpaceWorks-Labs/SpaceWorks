@@ -26,7 +26,7 @@ WRITERS = (
     ('apps/events/programme/broadcast_draft.py::save_draft.update', 'd8ef436385c7ed80f457d91821b218f3cb8e8a0f23fef9a0acbe5b17ef3f9835'),
     ('apps/events/programme/broadcast_preview.py::create_preview.create', 'ecba0697bc4e33448346233a8aa1e84bd363e5ab504727eda44b9e0d950d50fd'),
     ('apps/events/programme/broadcast_schedule.py::_confirm_locked', '9a1fcec70d4c1e276ac894fcc8cb75a2e0f9b0997418800b7fa2dfb7fed64b39'),
-    ('apps/events/programme/broadcast_schedule.py::release_due', 'f0c87fec36dc742e806b7e0071caaea1eab53fdb90316352dbfbd2a0782d49fb'),
+    ('apps/events/programme/broadcast_schedule.py::release_due', '3f28e145daaed771839e6aa95bfd0e3056b858e04ffa963fdef109c9ee63b5cb'),
     ('apps/events/programme/broadcast_test.py::test_self.reserve', 'e45a986ff815ebceca9d33e42c672faa006df0d466ce0394163046eb91b01487'),
     ('apps/events/programme/forms.py::save_form.apply', '75d28a281e6714c0b58ea9e6e8943f762e3feb555ddba5afde68a551f9168851'),
     ('apps/events/programme/providers.py::append_stage_revision_locked', '0ed836613cacd8b9ac92a697232c5978229d735cd16eef8cf4f58767929f97f6'),

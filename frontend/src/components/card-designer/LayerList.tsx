@@ -23,7 +23,7 @@ export function LayerList({ groups = [], onGroupMeta, layers, selection, onPick,
   if (!layers.length) return <p className="text-sm text-muted">{t`No layers on this side yet. Add one above.`}</p>;
   const ordered = [...layers].reverse();
   const labels = groupLabels(layers);
-  const tool = "grid h-11 w-11 shrink-0 place-items-center rounded-control text-muted hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40";
+  const tool = "grid h-11 w-11 shrink-0 place-items-center rounded-control border border-transparent text-muted hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:border-line disabled:bg-surface disabled:text-muted";
   const drop = (event: DragEvent, targetIndex: number) => {
     event.preventDefault();
     if (dragging && onMoveTo) onMoveTo(dragging, targetIndex);
@@ -44,6 +44,8 @@ export function LayerList({ groups = [], onGroupMeta, layers, selection, onPick,
         const name = layerName(layer);
         const selected = selection.includes(layer.id);
         const group = layer.group ? labels[layer.group] : null;
+        const groupName = group ? t`${name}, group ${group}` : name;
+        const visibleName = layer.hidden ? t`${groupName}, hidden` : groupName;
         const stackIndex = layers.length - 1 - position;
         const firstOfGroup = layer.group && ordered.findIndex((item) => item.group === layer.group) === position;
         const groupRow = layer.group ? groups.find((item) => item.id === layer.group) : undefined;
@@ -65,14 +67,14 @@ export function LayerList({ groups = [], onGroupMeta, layers, selection, onPick,
         return <Fragment key={layer.id}>{header}<li draggable={!readOnly && !layer.locked}
           onDragStart={() => setDragging(layer.id)} onDragEnd={() => setDragging(null)}
           onDragOver={(event) => { if (dragging) event.preventDefault(); }} onDrop={(event) => drop(event, stackIndex)}
-          className={`flex flex-wrap items-center justify-end gap-x-1 rounded-control border ${selected ? "border-accent-ink bg-accent-soft" : "border-transparent"} ${dragging === layer.id ? "opacity-50" : ""}`}>
+          className={`flex flex-wrap items-center justify-end gap-x-1 rounded-control border ${selected ? "border-accent-ink bg-accent-soft" : "border-transparent"} ${dragging === layer.id ? "border-dashed" : ""}`}>
           {renaming === layer.id ? <input autoFocus className="desk-input m-1 min-h-11 min-w-0 flex-1" maxLength={40} aria-label={t`Layer name`}
             defaultValue={layer.name} placeholder={name}
             onBlur={(event) => { onPatch(layer.id, { name: event.target.value }); setRenaming(null); }}
             onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") setRenaming(null); }} />
           : <button type="button" aria-pressed={selected} onClick={(event) => pick(layer.id, event)} onKeyDown={(event) => keyMove(event, layer.id)}
-            aria-label={`${name}${group ? `, group ${group}` : ""}${layer.hidden ? ", hidden" : ""}${layer.locked ? ", locked" : ""}`}
-            className={`flex min-h-11 min-w-0 flex-1 basis-full items-center gap-2 px-2 text-left text-sm @md:basis-0 focus-visible:outline-2 focus-visible:outline-focus ${layer.hidden ? "text-muted line-through" : "text-ink"}`}>
+            aria-label={layer.locked ? t`${visibleName}, locked` : visibleName}
+            className={`flex min-h-11 min-w-0 flex-1 basis-full items-center gap-2 px-2 text-left text-sm @md:basis-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${layer.hidden ? "text-muted line-through" : "text-ink"}`}>
             {group ? <span aria-hidden="true" title={t`Group ${group}`}
               className="grid h-5 min-w-5 shrink-0 place-items-center rounded border border-accent-ink px-1 text-[11px] font-bold text-accent-ink">{group}</span> : null}
             <span className="truncate">{name}</span>

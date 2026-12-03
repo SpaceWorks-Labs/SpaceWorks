@@ -19,7 +19,7 @@ const ALIGN: { edge: AlignEdge; icon: LucideIcon }[] = [
   { edge: "right", icon: AlignEndVertical }, { edge: "top", icon: AlignStartHorizontal },
   { edge: "middle", icon: AlignCenterHorizontal }, { edge: "bottom", icon: AlignEndHorizontal },
 ];
-const tool = "desk-button-ghost min-h-11 min-w-11 px-2 disabled:opacity-40";
+const tool = "desk-button-ghost min-h-11 min-w-11 px-2";
 const Divider = () => <span aria-hidden="true" className="mx-1 h-6 w-px bg-line" />;
 
 function stackButtons(): { op: StackOp; icon: LucideIcon; label: string }[] {

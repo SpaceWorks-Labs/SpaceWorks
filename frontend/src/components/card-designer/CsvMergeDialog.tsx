@@ -2,7 +2,7 @@
 // data field, which are ignored, the first cards drawn by the server from the published version), then print every row
 // on the PUBLISHED design: preview and PDF come from the same version and renderer.
 import { useMutation } from "@tanstack/react-query";
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { staffRequest, staffRequestBlob } from "../../lib/api";
@@ -20,6 +20,7 @@ const MAX_BYTES = 256 * 1024;
 
 export function CsvMergeDialog({ design, open, onClose }: { design: CardDesign; open: boolean; onClose: () => void }) {
   const [csv, setCsv] = useState("");
+  const [reading, setReading] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
   const [paper, setPaper] = useState<Paper>("a4");
   const [cropMarks, setCropMarks] = useState(true);
@@ -31,32 +32,47 @@ export function CsvMergeDialog({ design, open, onClose }: { design: CardDesign; 
       body: JSON.stringify({ csv, dry_run: false, paper, crop_marks: cropMarks }) }), `card-design-${design.id}-csv.pdf`),
   });
   const report = check.data;
+  const rows = report?.rows ?? 0;
+  const busy = reading || check.isPending || print.isPending;
   async function readFile(file: File) {
+    if (busy) return;
     setFileError(null);
+    check.reset();
+    print.reset();
     if (file.size > MAX_BYTES) { setFileError(t`A CSV merge takes at most 256 KB.`); return; }
-    const text = await file.text();
-    setCsv(text);
-    check.mutate(text);
+    setReading(true);
+    try {
+      const text = await file.text();
+      setCsv(text);
+      check.mutate(text);
+    } catch {
+      setFileError(t`The CSV file couldn't be read.`);
+    } finally {
+      setReading(false);
+    }
   }
   const footer = <div className="flex flex-wrap justify-end gap-2">
-    <button type="button" className="desk-button-ghost min-h-11" onClick={onClose}>{t`Close`}</button>
-    <button type="button" className="desk-button min-h-11" disabled={!report?.rows || !report.published || print.isPending}
-      onClick={() => print.mutate()}>{print.isPending ? <><BoxArt size={16} mono />{t`Making the PDF…`}</> : t`Print ${report?.rows ?? 0} cards`}</button>
+    <button type="button" className="desk-button-ghost min-h-11" disabled={busy} onClick={onClose}>{t`Close`}</button>
+    <button type="button" className="desk-button min-h-11" disabled={busy || !rows || !report?.published} onClick={() => print.mutate()}>
+      {print.isPending ? <><BoxArt size={16} mono />{t`Making the PDF…`}</> : plural(rows, { one: "Print # card", other: "Print # cards" })}</button>
   </div>;
-  return <Modal open={open} onClose={onClose} title={t`Cards from a CSV file`} footer={footer} size="xl">
+  return <Modal open={open} onClose={onClose} title={t`Cards from a CSV file`} footer={footer} size="xl" busy={busy}>
     <div className="grid gap-4">
       <p className="text-sm text-muted">{t`The first row names the data fields (name, role, number, valid_until, first_name, field:… ), then one row per card, up to 200. These cards have no record in Space Works: their check and desk QR codes stay empty and photos print initials. Use member or staff cards when you need those.`}</p>
       <label className="desk-button min-h-11 cursor-pointer justify-self-start">
         {t`Choose a CSV file`}
-        <input type="file" accept=".csv,text/csv" className="sr-only" onChange={(event) => {
-          const file = event.target.files?.[0]; event.target.value = ""; if (file) void readFile(file);
+        <input type="file" accept=".csv,text/csv" className="sr-only" disabled={busy} onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          if (file) void readFile(file);
         }} />
       </label>
       {fileError ? <ErrorText message={fileError} /> : null}
-      {check.isPending ? <p role="status" className="text-sm text-muted">{t`Checking the file…`}</p> : null}
+      {reading || check.isPending ? <p role="status" className="text-sm text-muted">{t`Checking the file…`}</p> : null}
       {check.error ? <ErrorText message={check.error.message} /> : null}
       {report ? <section className="grid gap-3" aria-label={t`What the file gives`}>
-        <p className="text-sm text-ink">{t`${report.rows} cards. Fields filled: ${report.columns.join(", ") || "none"}.`}</p>
+        <p className="text-sm text-ink">{plural(report.rows, { one: "# card.", other: "# cards." })}</p>
+        <p className="text-sm text-ink">{report.columns.length ? t`Fields filled: ${report.columns.join(", ")}.` : t`No fields filled.`}</p>
         {report.unknown_columns.length ? <p className="text-sm text-warn-ink">{t`Ignored columns (not a data field): ${report.unknown_columns.join(", ")}.`}</p> : null}
         {report.published ? null : <p role="alert" className="text-sm text-danger">{t`Publish the design first: a CSV run prints the published version.`}</p>}
         {report.images.length ? <p className="text-xs text-muted">{t`The first cards, drawn from the published version exactly as the PDF prints them.`}</p> : null}

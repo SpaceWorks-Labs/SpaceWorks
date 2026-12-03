@@ -47,8 +47,8 @@ describe("masks and outlines", () => {
 describe("gradients", () => {
   it("radial radius is a share of half the diagonal", () => {
     const css = gradientCss({ type: "radial", angle_deg: 0, cx_pct: 30, cy_pct: 70, radius_pct: 50,
-      stops: [{ colour: "#000000", at: 0 }, { colour: "#FFFFFF", at: 100 }] }, 30, 40);
-    expect(css).toContain("circle 12.5mm at 30% 70%");
+      stops: [{ colour: "#000000", at: 0 }, { colour: "#FFFFFF", at: 100 }] }, 30, 40, false, 5);
+    expect(css).toContain("circle 62.5px at 30% 70%");
   });
   it("interpolates alpha straight, not premultiplied", () => {
     const samples = sampleStops([{ colour: "#000000", at: 0, alpha_pct: 0 }, { colour: "#FFFFFF", at: 100, alpha_pct: 100 }], 3);

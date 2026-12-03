@@ -66,7 +66,8 @@ export function VersionCompare({ designId, older, newer, values, onClose }: {
   return <Modal open onClose={onClose} title={t`Compare version ${older} with version ${newer}`} size="xl"
     footer={<div className="flex justify-end"><button type="button" className="desk-button min-h-11" onClick={onClose}>{t`Close`}</button></div>}>
     {a.isLoading || b.isLoading ? <LogoLoader size={48} className="min-h-40 py-3" /> : null}
-    {a.isError || b.isError ? <ErrorBlock error={a.error ?? b.error} resource={t`these versions`} /> : null}
+    {a.isError ? <ErrorBlock error={a.error} resource={t`these versions`} onRetry={() => void a.refetch()} /> : null}
+    {b.isError ? <ErrorBlock error={b.error} resource={t`these versions`} onRetry={() => void b.refetch()} /> : null}
     {a.data && b.data && diff && sideDiff ? <div className="grid gap-4">
       {twoSided ? <SegmentedControl label={t`Side`} value={side} onChange={(value) => setSide(value as SideName)}
         options={[{ value: "front", label: t`Front` }, { value: "back", label: t`Back` }]} /> : null}

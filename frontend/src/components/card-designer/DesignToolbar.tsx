@@ -36,13 +36,16 @@ export function DesignToolbar({ design, document, view, onAdopt, history, canEdi
   const [message, setMessageState] = useState<{ tone: "info" | "error"; text: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [csvOpen, setCsvOpen] = useState(false);
+  const running = useRef(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const setMessage = (next: { tone: "info" | "error"; text: string } | null) => { setMessageState(next); messageSlot?.(next); };
   const fail = (error: unknown, fallback: string) => setMessage({ tone: "error", text: error instanceof Error ? error.message : fallback });
 
   async function run(key: string, work: () => Promise<string>, fallback: string) {
+    if (running.current) return;
+    running.current = true;
     setBusy(key); setMessage(null);
-    try { setMessage({ tone: "info", text: await work() }); } catch (error) { fail(error, fallback); } finally { setBusy(null); }
+    try { setMessage({ tone: "info", text: await work() }); } catch (error) { fail(error, fallback); } finally { running.current = false; setBusy(null); }
   }
   const holderId = person.kind === "holder" ? person.holder.id : null;
   const testPrint = () => run("print", async () => {
@@ -85,7 +88,7 @@ export function DesignToolbar({ design, document, view, onAdopt, history, canEdi
     return result.notes.length ? result.notes.join(" ") : t`Design imported.`;
   }, t`That file isn't a card design.`);
 
-  const menu = [
+  const fileActions = [
     { label: document.back_enabled ? t`Print-ready PDF, front and back (bleed and crop marks)` : t`Print-ready PDF (bleed and crop marks)`, onClick: () => void printReady("pdf") },
     ...(document.back_enabled ? [
       { label: t`Print-ready PNG, front (300 dpi, bleed)`, onClick: () => void printReady("png", "front") },
@@ -96,6 +99,9 @@ export function DesignToolbar({ design, document, view, onAdopt, history, canEdi
       { label: t`Download the design file`, onClick: () => void exportFile() },
       { label: t`Import a design file`, onClick: () => fileInput.current?.click() }] : []),
     ...papers().map((paper) => ({ label: t`Calibration sheet, ${paper.label}`, onClick: () => void calibrate(paper.value) })),
+  ];
+  const menu = [
+    ...fileActions.map((action) => ({ ...action, disabled: Boolean(busy) })),
     { label: checks.count ? t`Checks (${checks.count} to look at)` : t`Checks (all passed)`, onClick: onShowChecks },
     { label: t`Keyboard shortcuts`, onClick: onShortcuts },
   ];
@@ -107,12 +113,13 @@ export function DesignToolbar({ design, document, view, onAdopt, history, canEdi
     <SegmentedControl label={t`Zoom`} value={String(zoom)} onChange={(value) => onZoom(value === "fit" ? "fit" : Number(value))}
       options={zoomPresets().map((item) => ({ value: String(item.value), label: item.label }))} />
     <PreviewAsControl design={design} document={document} person={person} onPerson={onPerson} />
-    <button type="button" className="desk-button min-h-11" disabled={busy === "print"} onClick={() => void testPrint()}>
+    <button type="button" className="desk-button min-h-11" disabled={Boolean(busy)} onClick={() => void testPrint()}>
       <Printer size={16} aria-hidden="true" /> {busy === "print" ? t`Making the PDF…` : t`Test print`}</button>
     <OverflowMenu label={t`File`} showLabel actions={menu} />
-    <input ref={fileInput} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-hidden="true"
+    <input ref={fileInput} type="file" accept="application/json,.json" disabled={Boolean(busy)} className="sr-only" tabIndex={-1} aria-hidden="true"
       onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; if (file) void importFile(file); }} />
     {csvOpen ? <CsvMergeDialog design={design} open onClose={() => setCsvOpen(false)} /> : null}
+    {busy ? <p role="status" className="basis-full text-sm text-muted">{t`Preparing the file…`}</p> : null}
     {message && !messageSlot ? <p role={message.tone === "error" ? "alert" : "status"}
       className={`basis-full text-sm ${message.tone === "error" ? "text-danger" : "text-muted"}`}>{message.text}</p> : null}
   </div>;

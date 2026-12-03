@@ -45,7 +45,7 @@ export function AddLayerMenu({ side, stock, domain, designId, onAdd, onAssetColo
     {full ? <p className="text-sm text-muted">{t`A side holds at most ${MAX_LAYERS} layers.`}</p> : null}
     <div className="grid grid-cols-3 gap-2">
       {items.map(({ kind, label, icon: Icon }) => <button key={kind} type="button" disabled={full}
-        className="grid min-h-16 place-items-center gap-1 rounded-control border border-line bg-panel px-2 py-2 text-xs font-semibold text-ink hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40"
+        className="grid min-h-16 place-items-center gap-1 rounded-control border border-line bg-panel px-2 py-2 text-xs font-semibold text-ink hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:border-line disabled:bg-surface disabled:text-muted"
         onClick={() => onAdd(newLayer(kind, side, stock, kind === "data_field" ? { field, text: `{{${field}}}` } : {}))}>
         <Icon size={18} aria-hidden="true" />{label}
       </button>)}

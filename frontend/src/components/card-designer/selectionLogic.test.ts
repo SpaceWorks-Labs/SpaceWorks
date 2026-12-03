@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { alignLayers, distributeLayers } from "./alignment";
 import { copyLayers, duplicateLayers, pasteLayers } from "./clipboard";
-import { MAX_LAYERS } from "./designDocument";
+import { duplicateLayer, MAX_LAYERS } from "./designDocument";
 import { doc, layer, side } from "./designerFixtures.test";
 import { boundsOf, clickSelection, groupLabels, groupLayers, pruneSelection, removeLayers, selectAll, ungroupLayers } from "./selection";
 
@@ -60,6 +60,24 @@ describe("selection and groups", () => {
 });
 
 describe("align and distribute", () => {
+  it("aligns centres, top edges and bottom edges to the card and the selection", () => {
+    const s = side([layer({ id: "a", x_mm: 10, y_mm: 10 }), layer({ id: "b", x_mm: 30, y_mm: 30 })], 80, 50);
+    expect(alignLayers(s, ["a"], "centre")).toEqual({ a: { x_mm: 35, y_mm: 10 } });
+    expect(alignLayers(s, ["a"], "top")).toEqual({ a: { x_mm: 10, y_mm: 0 } });
+    expect(alignLayers(s, ["a"], "bottom")).toEqual({ a: { x_mm: 10, y_mm: 40 } });
+    expect(alignLayers(s, ["a", "b"], "centre")).toEqual({ a: { x_mm: 20, y_mm: 10 }, b: { x_mm: 20, y_mm: 30 } });
+    expect(alignLayers(s, ["a", "b"], "top")).toEqual({ b: { x_mm: 30, y_mm: 10 } });
+    expect(alignLayers(s, ["a", "b"], "bottom")).toEqual({ a: { x_mm: 10, y_mm: 30 } });
+  });
+
+  it("distributes vertical gaps and evenly spaces the centres of overlapping units", () => {
+    const a = layer({ id: "a", y_mm: 0 });
+    const b = layer({ id: "b", y_mm: 12 });
+    const c = layer({ id: "c", y_mm: 40 });
+    expect(distributeLayers(side([a, b, c]), ["a", "b", "c"], "vertical")).toEqual({ b: { x_mm: 10, y_mm: 20 } });
+    const overlapping = [{ ...a, h_mm: 20 }, { ...b, y_mm: 4, h_mm: 20 }, { ...c, y_mm: 12, h_mm: 20 }];
+    expect(distributeLayers(side(overlapping), ["a", "b", "c"], "vertical")).toEqual({ b: { x_mm: 10, y_mm: 6 } });
+  });
   it("one layer aligns to the card, or to the safe area", () => {
     const s = side([layer({ id: "a", x_mm: 30, y_mm: 20, w_mm: 10, h_mm: 10 })]);
     expect(alignLayers(s, ["a"], "left")).toEqual({ a: { x_mm: 0, y_mm: 20 } });
@@ -114,6 +132,25 @@ describe("copy, paste and duplicate", () => {
     const full = Array.from({ length: MAX_LAYERS }, () => layer());
     const document = doc(full);
     expect(pasteLayers(document, "front", [layer()], { makeId })).toEqual({ document, ids: [] });
+  });
+
+  it("pastes exactly one of three layers when one slot is left", () => {
+    const document = doc(Array.from({ length: 59 }, () => layer()));
+    const clip = [layer({ name: "First" }), layer({ name: "Second" }), layer({ name: "Third" })];
+    const result = pasteLayers(document, "front", clip, { makeId: () => "only-copy" });
+    expect(result.ids).toEqual(["only-copy"]);
+    expect(result.document.front.layers).toHaveLength(60);
+    expect(result.document.front.layers[59].name).toBe("First");
+  });
+
+  it("keeps the identical document and returns no new IDs when duplicating at 60 layers", () => {
+    const document = doc(Array.from({ length: 60 }, (_, index) => layer({ id: `item-${index}` })));
+    const batch = duplicateLayers(document, "front", ["item-0", "item-1"]);
+    expect(batch.document).toBe(document);
+    expect(batch.ids).toEqual([]);
+    const single = duplicateLayer(document, "front", "item-0");
+    expect(single.document).toBe(document);
+    expect(single.id).toBeNull();
   });
 
   it("duplicate renames named layers", () => {

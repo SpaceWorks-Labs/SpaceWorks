@@ -5,20 +5,22 @@ import { useId, useMemo, type CSSProperties, type ReactNode } from "react";
 import type { Layer } from "./cardTypes";
 import { PT_TO_MM } from "./cardGeometry";
 import { canonicalFamily, cssFamily } from "./fontLoader";
+import { useFontEpoch } from "./studioMeasure";
 import { canvasMeasure, fitText } from "./textFit";
 
 /** Font size (CSS px) and wrapping for a text layer, matching the renderer's shrink-to-fit. */
-export function useFittedText(layer: Layer, text: string, px: number): CSSProperties {
+export function useFittedText(layer: Layer, text: string, px: number): { style: CSSProperties; lines: string[] } {
+  const epoch = useFontEpoch();
   const family = canonicalFamily(layer.font_family ?? "Outfit");
   const weight = layer.font_weight ?? 400;
   const style = useMemo(() => ({ family: `SW Card ${family}`, weight, sizePt: layer.font_size_pt ?? 10,
     lineHeight: layer.line_height ?? 1.2, trackingPt: layer.tracking_pt ?? 0, uppercase: layer.uppercase,
     shrink: layer.shrink_to_fit !== false }), [family, weight, layer.font_size_pt, layer.line_height, layer.tracking_pt,
     layer.uppercase, layer.shrink_to_fit]);
-  const fitted = useMemo(() => fitText(text, style, layer.w_mm / PT_TO_MM, layer.h_mm / PT_TO_MM, canvasMeasure(style)),
-    [text, style, layer.w_mm, layer.h_mm]);
-  return { fontFamily: `${cssFamily(family)}, ${family}, sans-serif`, fontWeight: weight,
-    fontSize: fitted.sizePt * PT_TO_MM * px, whiteSpace: fitted.oneLine ? "nowrap" : undefined };
+  const fitted = useMemo(() => fitText(text, style, layer.w_mm / PT_TO_MM, layer.h_mm / PT_TO_MM, canvasMeasure(style, epoch)),
+    [text, style, layer.w_mm, layer.h_mm, epoch]);
+  return { style: { fontFamily: `${cssFamily(family)}, ${family}, sans-serif`, fontWeight: weight,
+    fontSize: fitted.sizePt * PT_TO_MM * px, whiteSpace: "pre" }, lines: fitted.lines };
 }
 
 export { BarcodeView } from "./BarcodeView";

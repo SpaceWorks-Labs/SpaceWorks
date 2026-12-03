@@ -51,7 +51,7 @@ export function FieldsPanel({ design, document, sideName, selection, editing, va
       <ul className="grid gap-1">
         {group.fields.map((field) => <li key={field.key} className="flex items-stretch gap-1">
           <button type="button" disabled={readOnly} onClick={() => add(field.key)}
-            className="desk-button-ghost min-h-11 min-w-0 flex-1 justify-between gap-2 text-left disabled:opacity-40">
+            className="desk-button-ghost min-h-11 min-w-0 flex-1 justify-between gap-2 text-left">
             <span className="min-w-0 truncate text-sm text-ink">{field.label}</span>
             <span className="min-w-0 max-w-[45%] truncate text-xs text-muted">{OPT_IN.has(field.key) ? t`Sample` : values[field.key] || t`(empty)`}</span>
           </button>

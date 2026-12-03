@@ -1,7 +1,7 @@
 // The simple logo maker (CARD-STUDIO-CANVA B4): initials on a shape, with an optional icon, drawn live and saved as the
 // space logo through the existing logo route. No artwork leaves the browser until "Save as the space logo".
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { useSaveLogo, type SpaceBrandKit } from "./brandApi";
 import { iconPaths } from "./IconLayerView";
@@ -30,12 +30,17 @@ export function LogoMaker({ designId, kit, disabled, onSaved }: { designId: numb
   const [spec, setSpec] = useState<LogoSpec>({ initials: initialsOf(kit.makerspace_name ?? ""), shape: "circle",
     background: kit.logo_colours?.[0]?.hex ?? kit.colours[0]?.hex ?? "#006E63", foreground: "#FFFFFF", font: "Outfit" });
   const save = useSaveLogo(designId, kit.makerspace_id);
+  const saving = useRef(false);
+  const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const ratio = pairRatio(spec.foreground, spec.background);
   const letters = spec.initials || t`no letters`;
   const shapeName = SHAPE_LABELS()[spec.shape];
   const patch = (change: Partial<LogoSpec>) => { setSpec({ ...spec, ...change }); save.reset(); setFailure(null); };
   async function saveLogo() {
+    if (disabled || saving.current) return;
+    saving.current = true;
+    setBusy(true);
     setFailure(null);
     try {
       const blob = await renderLogoPng(spec);
@@ -43,9 +48,12 @@ export function LogoMaker({ designId, kit, disabled, onSaved }: { designId: numb
       onSaved?.();
     } catch (error) {
       setFailure(error instanceof Error ? error.message : t`The logo could not be saved.`);
+    } finally {
+      saving.current = false;
+      setBusy(false);
     }
   }
-  return <div className="grid gap-3">
+  return <fieldset className="grid min-w-0 gap-3" disabled={disabled || busy}>
     <LogoPreview spec={spec} label={t`Logo preview: ${letters} on a ${shapeName}`} />
     <label className="grid gap-1 text-xs font-semibold text-muted">
       <span>{t`Letters (1 to ${MAX_INITIALS})`}</span>
@@ -61,9 +69,9 @@ export function LogoMaker({ designId, kit, disabled, onSaved }: { designId: numb
     <StudioFontPicker family={spec.font} weight={logoWeight(spec.font)} disabled={disabled} onChange={(font) => patch({ font })} />
     <IconPicker label={t`Icon (optional)`} value={spec.icon ?? ""} disabled={disabled} onPick={(icon) => patch({ icon })} />
     {spec.icon ? <button type="button" className="desk-button-ghost min-h-11" disabled={disabled} onClick={() => patch({ icon: undefined })}>{t`Remove the icon`}</button> : null}
-    <button type="button" className="desk-button-primary min-h-11" disabled={disabled || save.isPending || !spec.initials} onClick={() => void saveLogo()}>
-      {save.isPending ? t`Saving…` : t`Save as the space logo`}</button>
+    <button type="button" className="desk-button-primary min-h-11" disabled={disabled || busy || !spec.initials} onClick={() => void saveLogo()}>
+      {busy ? t`Saving…` : t`Save as the space logo`}</button>
     {failure ? <p role="alert" className="text-xs text-danger">{failure}</p> : null}
     {save.isSuccess ? <p role="status" className="text-sm text-muted">{t`Saved. Every logo layer set to "The space's logo" now shows it.`}</p> : null}
-  </div>;
+  </fieldset>;
 }

@@ -43,12 +43,14 @@ export function mirroredAcross(layer: Layer, width: number): Layer {
 
 export function mirrorDecoration(document: CardDocument, from: SideName, makeId: () => string = newLayerId): CardDocument {
   const source = document[from];
-  const decoration = source.layers.filter((layer) => DECORATION_KINDS.has(layer.kind)).map((layer) => mirroredAcross(layer, source.page_width_mm));
-  const { copies, rows } = cloneLayers(decoration, source.groups, makeId);
   return withSide(document, other(from), (target) => {
     const kept = target.layers.filter((layer) => !DECORATION_KINDS.has(layer.kind));
+    const room = Math.max(0, MAX_LAYERS - kept.length);
+    const decoration = source.layers.filter((layer) => DECORATION_KINDS.has(layer.kind)).slice(0, room)
+      .map((layer) => mirroredAcross(layer, source.page_width_mm));
+    const { copies, rows } = cloneLayers(decoration, source.groups, makeId);
     const groups = [...(target.groups ?? []).filter((row) => kept.some((layer) => layer.group === row.id)), ...rows];
     return { ...target, background: source.background, overlay: source.overlay, pattern: source.pattern,
-      layers: [...copies, ...kept].slice(0, MAX_LAYERS), groups: groups.length ? groups : undefined };
+      layers: [...copies, ...kept], groups: groups.length ? groups : undefined };
   });
 }

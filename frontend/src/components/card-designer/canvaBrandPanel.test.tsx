@@ -150,3 +150,14 @@ describe("the swatches under every colour field", () => {
     expect(kitSwatches(kit({ saved_colours: ["red", "#12345"], logo_colours: [] })).every((swatch) => /^#[0-9A-F]{6}$/.test(swatch.hex))).toBe(true);
   });
 });
+
+it("preserves a brand-kit refusal after retrying an outage", async () => {
+  const { StructuredApiError } = await import("../../lib/api");
+  api.staffRequest.mockRejectedValueOnce(new StructuredApiError(503, { code: "service_unavailable", detail: "The brand kit is unavailable." }))
+    .mockRejectedValueOnce(new StructuredApiError(403, { code: "permission_denied", detail: "You cannot see this brand kit." }));
+  mount(kit());
+  expect(await screen.findByText("The brand kit is unavailable.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByText("You cannot see this brand kit.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+});

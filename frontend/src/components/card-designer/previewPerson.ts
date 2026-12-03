@@ -43,7 +43,7 @@ export function previewLabel(person: PreviewPerson) {
     return person.long ? t`${found.long} (long sample)` : t`${found.short} (sample)`;
   }
   if (person.kind === "holder") return person.holder.name || t`Hidden name`;
-  return `${SAMPLE_SHORT.name} (sample)`;
+  return t`${SAMPLE_SHORT.name} (sample)`;
 }
 
 /** Client-side search over the returned holders: name, number or label, any word order. */

@@ -19,18 +19,18 @@ export function UploadButton({ designId, kind, label, onUploaded, disabled }: {
   const [failure, setFailure] = useState<string | null>(null);
   const assets = useStudioAssets();
   return <div className="grid gap-1">
-    <label className={`desk-button min-h-11 cursor-pointer text-center ${disabled || busy ? "pointer-events-none opacity-60" : ""}`}>
+    <label className={`desk-button min-h-11 cursor-pointer text-center has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${disabled || busy ? "pointer-events-none !border-line !bg-surface !text-muted" : ""}`}>
       {busy ? <><BoxArt size={16} mono />{t`Uploading…`}</> : label}
       <input type="file" accept={ACCEPT} className="sr-only" disabled={disabled || busy} onChange={async (event) => {
         const file = event.target.files?.[0];
         event.target.value = "";
-        if (!file) return;
+        if (!file || disabled || busy) return;
         setBusy(true); setFailure(null);
         try {
           const asset = assets ? await assets.upload(kind, file) : await uploadAsset(designId, kind, file);
           onUploaded(asset.asset_id, asset.mean_colour);
         } catch (error) {
-          setFailure(error instanceof Error ? error.message : "The image couldn't be uploaded.");
+          setFailure(error instanceof Error ? error.message : t`The image couldn't be uploaded.`);
         } finally {
           setBusy(false);
         }

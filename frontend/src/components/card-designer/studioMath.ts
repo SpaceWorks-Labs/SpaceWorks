@@ -56,12 +56,12 @@ export function sampleStops(stops: GradientStop[], samples = 24): GradientStop[]
 }
 
 /** A CSS gradient for `spec` on a page of `widthMm` x `heightMm`. Radial radius is a share of half the diagonal. */
-export function gradientCss(spec: GradientSpec, widthMm: number, heightMm: number, withAlpha = false) {
+export function gradientCss(spec: GradientSpec, widthMm: number, heightMm: number, withAlpha = false, px = 96 / 25.4) {
   const stops = (withAlpha ? sampleStops(spec.stops) : sortedStops(spec.stops));
   const list = stops.map((stop) => `${withAlpha ? rgbaCss(stop.colour, stop.alpha_pct ?? 100) : rgbCss(stop.colour)} ${Math.round(cssNumber(stop.at, 0, 0, 100) * 100) / 100}%`).join(", ");
   if (spec.type === "radial") {
     const radius = cssNumber(spec.radius_pct, 100, 10, 300) / 100 * Math.hypot(cssNumber(widthMm, 0, 0, 1000), cssNumber(heightMm, 0, 0, 1000)) / 2;
-    return `radial-gradient(circle ${Math.max(0.01, radius)}mm at ${cssNumber(spec.cx_pct, 50, 0, 100)}% ${cssNumber(spec.cy_pct, 50, 0, 100)}%, ${list})`;
+    return `radial-gradient(circle ${Math.max(0.01, radius * px)}px at ${cssNumber(spec.cx_pct, 50, 0, 100)}% ${cssNumber(spec.cy_pct, 50, 0, 100)}%, ${list})`;
   }
   return `linear-gradient(${cssNumber(spec.angle_deg, 0, 0, 360)}deg, ${list})`;
 }

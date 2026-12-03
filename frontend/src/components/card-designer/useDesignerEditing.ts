@@ -35,7 +35,15 @@ export function useDesignerEditing({ update, sideName, side, stock, selection, s
     patchOne: (id: string, change: Partial<Layer>) => patch({ [id]: change }),
     selectAll: () => setSelection(selectAll(side)),
     clear: () => setSelection([]),
-    add: (layer: Layer) => { update((current) => addLayer(current, sideName, layer)); setSelection([layer.id]); },
+    add: (layer: Layer) => {
+      let added = false;
+      update((current) => {
+        const next = addLayer(current, sideName, layer);
+        added = next !== current;
+        return next;
+      });
+      if (added) setSelection([layer.id]);
+    },
     groupMeta: (id: string, change: Partial<{ name: string; locked: boolean; hidden: boolean }>) => update((current) => setGroupMeta(current, sideName, id, change)),
     reorderTo: (id: string, to: number) => update((current) => moveLayerTo(current, sideName, id, to)),
     reorder: (id: string, direction: "up" | "down") => update((current) => moveLayer(current, sideName, id, direction)),
@@ -75,8 +83,10 @@ export function useDesignerEditing({ update, sideName, side, stock, selection, s
       for (const layer of selectedLayers(side, selection).filter((item) => !item.locked && !item.hidden)) {
         const min = minimumSize(layer, stock, side);
         const square = isQrKind(layer.kind);
-        const w = Math.min(side.page_width_mm - layer.x_mm, Math.max(min.w, round1(layer.w_mm + (square ? dw || dh : dw))));
-        const h = square ? w : Math.min(side.page_height_mm - layer.y_mm, Math.max(min.h, round1(layer.h_mm + dh)));
+        const maxH = side.page_height_mm - layer.y_mm;
+        const maxW = side.page_width_mm - layer.x_mm;
+        const w = Math.max(min.w, Math.min(square ? Math.min(maxW, maxH) : maxW, round1(layer.w_mm + (square ? dw || dh : dw))));
+        const h = square ? w : Math.max(min.h, Math.min(maxH, round1(layer.h_mm + dh)));
         patches[layer.id] = { w_mm: w, h_mm: h };
       }
       patch(patches);

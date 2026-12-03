@@ -93,3 +93,22 @@ describe("card designer editing", () => {
     expect(await screen.findByRole("dialog", { name: "Keyboard shortcuts" })).toBeInTheDocument();
   });
 });
+
+it("omits draft template actions for a read-only designer and reports a holder-details refusal", async () => {
+  const { StructuredApiError } = await import("../../lib/api");
+  api.staffRequest.mockImplementation(async (path: string) => {
+    if (path === "/admin/card-designs/7") return design;
+    if (path === "/admin/card-designs/7/holders/42") {
+      throw new StructuredApiError(403, { code: "permission_denied", detail: "You cannot preview this card holder." });
+    }
+    return [];
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><CardDesigner designId={7} canEdit={false}
+    initialPerson={{ kind: "holder", holder: { id: 42, kind: "member_card", name: "Priya Raman", number: "ID-42", label: "Member" } }} />
+  </QueryClientProvider>);
+  expect(await screen.findByText("You cannot preview this card holder.")).toBeVisible();
+  expect(client.getQueryState(["card-design-holder-values", 7, 42])?.error).toMatchObject({ status: 403, code: "permission_denied" });
+  expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Templates" })).not.toBeInTheDocument();
+});

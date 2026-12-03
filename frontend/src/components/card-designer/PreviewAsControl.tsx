@@ -14,7 +14,7 @@ import { LogoLoader } from "../LogoLoader";
 import { SearchField } from "../ui/SearchField";
 import { isRetryable } from "../../lib/api/errors";
 
-const option = (on: boolean) => `flex min-h-11 w-full items-center gap-3 rounded-control border px-2 py-2 text-left text-sm text-ink focus-visible:outline-2 focus-visible:outline-focus ${on ? "border-accent-ink bg-accent-soft" : "border-transparent hover:bg-hover"}`;
+const option = (on: boolean) => `flex min-h-11 w-full items-center gap-3 rounded-control border px-2 py-2 text-left text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${on ? "border-accent-ink bg-accent-soft" : "border-transparent hover:bg-hover"}`;
 const mark = (on: boolean) => <span aria-hidden="true" className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 ${on ? "border-accent-ink" : "border-line"}`}>
   {on ? <span className="h-2.5 w-2.5 rounded-full bg-accent-ink" /> : null}</span>;
 
@@ -62,11 +62,11 @@ export function PreviewAsControl({ design, document, person, onPerson }: {
               className={option(selectedHolder === holder.id)} onClick={() => choose({ kind: "holder", holder })}>
               {mark(selectedHolder === holder.id)}
               <span className="min-w-0"><span className="block truncate">{holder.name || t`Name hidden`}
-                {holder.pii_masked ? <span className="text-muted"> (hidden)</span> : null}</span>
+                {holder.pii_masked ? <span className="text-muted"> {t`(hidden)`}</span> : null}</span>
                 <span className="block truncate text-xs text-muted">{[holder.number, holder.label].filter(Boolean).join(" · ")}</span></span>
             </button>)}
           </div>
-          <p className="text-xs text-muted">{t`The card shows their name and number; every other field stays a sample.`}</p>
+          <p className="text-xs text-muted">{t`Fields without a holder value show sample data.`}</p>
         </div>
       </div>
     </Modal>
@@ -77,6 +77,7 @@ export function PreviewAsControl({ design, document, person, onPerson }: {
 function ExactPreview({ design, document, person, onClose }: {
   design: CardDesign; document: CardDocument; person: PreviewPerson; onClose: () => void;
 }) {
+  const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{ urls: { side: "front" | "back"; url: string }[]; error: unknown; loading: boolean }>(
     { urls: [], error: null, loading: true });
   const holderId = person.kind === "holder" ? person.holder.id : null;
@@ -96,17 +97,21 @@ function ExactPreview({ design, document, person, onClose }: {
     return () => { live = false; made.forEach((url) => URL.revokeObjectURL(url)); };
     // One render per opening: the dialog shows the design as it was when it was opened.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the render inputs are deliberately read once at mount (see the comment above)
-  }, []);
+  }, [attempt]);
   return <Modal open onClose={onClose} title={t`Exact preview`} size="xl"
     footer={<div className="flex justify-end"><button type="button" className="desk-button min-h-11" onClick={onClose}>{t`Close`}</button></div>}>
     <div className="grid gap-3">
       <p className="text-sm text-muted">{t`Drawn by the print engine for ${previewLabel(person)}, marked PREVIEW. Sensitive extras are never shown.`}</p>
       {state.loading ? <LogoLoader size={48} className="min-h-56 py-3" /> : null}
-      {state.error ? <ErrorBlock error={state.error} resource={t`preview`} /> : null}
+      {state.error ? <ErrorBlock error={state.error} resource={t`preview`} onRetry={() => {
+        setState({ urls: [], error: null, loading: true });
+        setAttempt((value) => value + 1);
+      }} /> : null}
       <div className="grid gap-3 md:grid-cols-2">
         {state.urls.map(({ side, url }) => <figure key={side} className="grid gap-1">
           <img src={url} className="w-full rounded-control border border-line bg-white"
-            alt={t`The ${side} of the card as it will print for ${previewLabel(person)}`} />
+            alt={side === "front" ? t`The front of the card as it will print for ${previewLabel(person)}`
+              : t`The back of the card as it will print for ${previewLabel(person)}`} />
           <figcaption className="text-xs text-muted">{side === "front" ? t`Front` : t`Back`}</figcaption>
         </figure>)}
       </div>

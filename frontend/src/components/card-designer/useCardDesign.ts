@@ -23,48 +23,102 @@ export function useCardDesign(design: CardDesign, canEdit: boolean) {
   const [error, setError] = useState<string | null>(null);
   const [undoStack, setUndo] = useState<CardDocument[]>([]);
   const [redoStack, setRedo] = useState<CardDocument[]>([]);
+  const [storedDraft, setDeviceDraft] = useState<DeviceDraft | null>(() => canEdit ? readDeviceDraft(design.id, design.revision) : null);
   const revision = useRef(design.revision);
-  const latest = useRef(document);
+  const latest = useRef(design.document);
+  const persisted = useRef(design.document);
+  const inFlight = useRef<Promise<boolean> | null>(null);
+  const queued = useRef(false);
+  const conflicted = useRef(false);
+  const adoption = useRef(0);
   const timer = useRef<number | null>(null);
-  latest.current = document;
 
-  useEffect(() => {
-    // Adopt a newer server copy (a publish, another tab) only while nothing local is unsaved.
-    if (design.revision > revision.current && status === "saved") {
-      revision.current = design.revision;
-      setDocument(design.document);
-    }
-  }, [design.revision, design.document, status]);
+  const clearTimer = useCallback(() => {
+    if (timer.current !== null) window.clearTimeout(timer.current);
+    timer.current = null;
+  }, []);
 
-  const save = useCallback(async () => {
-    if (!canEdit) return;
-    setStatus("saving");
-    try {
-      const saved = await saveDesign(design.id, latest.current, revision.current);
-      revision.current = saved.revision;
-      client.setQueryData(designKey(design.id), saved);
-      clearDeviceDraft(design.id);
-      setError(null);
-      setStatus((current) => (current === "pending" ? "pending" : "saved"));
-    } catch (failure) {
-      if (failure instanceof StructuredApiError && failure.status === 409) {
-        setStatus("conflict");
-      } else {
-        const kept = writeDeviceDraft(design.id, revision.current, latest.current);
-        setStatus("error");
-        setError(`${failure instanceof Error ? failure.message : "The design couldn't be saved."}${
-          kept ? " Your changes are kept on this device until it saves." : ""}`);
-      }
+  const save = useCallback((): Promise<boolean> => {
+    clearTimer();
+    if (conflicted.current) return Promise.resolve(false);
+    if (inFlight.current) {
+      queued.current = true;
+      return inFlight.current;
     }
-  }, [canEdit, client, design.id]);
+    if (!canEdit) return Promise.resolve(true);
+    const generation = adoption.current;
+    // Schedule the drain after installing its promise so every caller shares one writer.
+    inFlight.current = Promise.resolve().then(async () => {
+      do {
+        queued.current = false;
+        if (generation !== adoption.current) return false;
+        const snapshot = latest.current;
+        if (snapshot === persisted.current) {
+          setStatus("saved");
+          setError(null);
+          return true;
+        }
+        setStatus("saving");
+        try {
+          const saved = await saveDesign(design.id, snapshot, revision.current);
+          if (generation !== adoption.current) return false;
+          revision.current = saved.revision;
+          persisted.current = snapshot;
+          client.setQueryData(designKey(design.id), saved);
+          clearDeviceDraft(design.id);
+          setDeviceDraft(null);
+          setError(null);
+          setStatus(latest.current === snapshot ? "saved" : "pending");
+        } catch (failure) {
+          if (generation !== adoption.current) return false;
+          if (failure instanceof StructuredApiError && failure.status === 409) {
+            conflicted.current = true;
+            clearTimer();
+            setStatus("conflict");
+          } else {
+            const kept = writeDeviceDraft(design.id, revision.current, latest.current);
+            const message = failure instanceof Error ? failure.message : t`The design couldn't be saved.`;
+            setStatus("error");
+            setError(kept ? t`${message} Your changes are kept on this device until it saves.` : message);
+          }
+          return false;
+        }
+      } while (queued.current);
+      return true;
+    }).finally(() => {
+      inFlight.current = null;
+    });
+    return inFlight.current;
+  }, [canEdit, clearTimer, client, design.id]);
+
+  const flush = useCallback(async () => {
+    // Edits made while waiting for an autosave still need to reach the server before publishing.
+    while (await save()) {
+      if (!canEdit || latest.current === persisted.current) return true;
+    }
+    return false;
+  }, [canEdit, save]);
 
   const schedule = useCallback(() => {
-    if (timer.current) window.clearTimeout(timer.current);
+    clearTimer();
+    if (conflicted.current) return;
     setStatus("pending");
     timer.current = window.setTimeout(() => void save(), SAVE_DELAY_MS);
-  }, [save]);
+  }, [clearTimer, save]);
 
-  useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current); }, []);
+  useEffect(() => clearTimer, [clearTimer]);
+
+  // Offer a device copy only while its base still matches the current server revision.
+  const deviceDraft = canEdit && storedDraft?.revision === design.revision && storedDraft.revision === revision.current
+    ? storedDraft : null;
+  const observedRevision = useRef(design.revision);
+  useEffect(() => {
+    const previous = observedRevision.current;
+    if (previous === design.revision) return;
+    observedRevision.current = design.revision;
+    if (readDeviceDraft(design.id, previous)) clearDeviceDraft(design.id);
+    setDeviceDraft(null);
+  }, [design.id, design.revision]);
 
   const update = useCallback((change: (current: CardDocument) => CardDocument, record = true) => {
     if (!canEdit) return;
@@ -107,43 +161,53 @@ export function useCardDesign(design: CardDesign, canEdit: boolean) {
     schedule();
   }, [undoStack, redoStack, schedule]);
 
-  const reload = useCallback(async () => {
-    await client.invalidateQueries({ queryKey: designKey(design.id) });
-    const fresh = client.getQueryData<CardDesign>(designKey(design.id));
-    if (fresh) {
-      revision.current = fresh.revision;
-      setDocument(fresh.document);
-    }
-    setStatus("saved");
-  }, [client, design.id]);
-
   /** Take a server copy as the working copy (after a reset, an import or a reload): local edits are dropped. */
   const adopt = useCallback((fresh: CardDesign) => {
-    if (timer.current) window.clearTimeout(timer.current);
+    clearTimer();
+    adoption.current += 1;
+    conflicted.current = false;
     revision.current = fresh.revision;
     latest.current = fresh.document;
+    persisted.current = fresh.document;
     setDocument(fresh.document);
     setUndo([]);
     setRedo([]);
+    setDeviceDraft(null);
     setStatus("saved");
     setError(null);
-  }, []);
+  }, [clearTimer]);
 
-  // Edits kept on this device after a failed save, offered back when the designer reopens.
-  const [deviceDraft, setDeviceDraft] = useState<DeviceDraft | null>(() => canEdit ? readDeviceDraft(design.id, design.revision) : null);
+  useEffect(() => {
+    // A newer server copy can replace the working copy once every local edit has been saved.
+    if (design.revision > revision.current && status === "saved") adopt(design);
+  }, [adopt, design, status]);
+
+  const reload = useCallback(async () => {
+    clearTimer();
+    await inFlight.current;
+    const key = designKey(design.id);
+    try {
+      await client.invalidateQueries({ queryKey: key }, { throwOnError: true });
+      const fresh = client.getQueryData<CardDesign>(key);
+      if (fresh && fresh.revision >= revision.current) {
+        clearDeviceDraft(design.id);
+        adopt(fresh);
+      }
+    } catch {
+      // Keep the working copy and conflict visible when the server cannot be reached.
+    }
+  }, [adopt, clearTimer, client, design.id]);
+
   const restoreDeviceDraft = useCallback(() => {
-    if (!deviceDraft) return;
-    setUndo((stack) => [...stack.slice(-(HISTORY - 1)), latest.current]);
-    latest.current = deviceDraft.document;
-    setDocument(deviceDraft.document);
+    if (!deviceDraft || deviceDraft.revision !== revision.current || conflicted.current) return;
+    update(() => deviceDraft.document);
     setDeviceDraft(null);
-    schedule();
-  }, [deviceDraft, schedule]);
+  }, [deviceDraft, update]);
   const discardDeviceDraft = useCallback(() => { clearDeviceDraft(design.id); setDeviceDraft(null); }, [design.id]);
 
   /** The revision the working copy is based on (for compare-and-swap actions such as a restore). */
   const currentRevision = useCallback(() => revision.current, []);
 
   return { document, update, adopt, checkpoint, undo, redo, canUndo: undoStack.length > 0, canRedo: redoStack.length > 0,
-    status, error, retry: save, reload, flush: save, currentRevision, deviceDraft, restoreDeviceDraft, discardDeviceDraft };
+    status, error, retry: save, reload, flush, currentRevision, deviceDraft, restoreDeviceDraft, discardDeviceDraft };
 }

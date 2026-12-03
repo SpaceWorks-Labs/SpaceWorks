@@ -131,13 +131,17 @@ describe("rulers", () => {
 });
 
 describe("cards from a CSV, published preview", () => {
-  it("shows the server's renders of the published version", async () => {
+  it.each([
+    [[{ name: "Asha Rao" }], "Print 1 card"],
+    [[{ name: "Asha Rao" }, { name: "Ben Ode" }], "Print 2 cards"],
+  ] as const)("shows the server's renders of the published version with %j", async (preview, printLabel) => {
     const design = { id: 9, document: doc([]) } as unknown as CardDesign;
-    api.staffRequest.mockResolvedValue({ columns: ["name"], unknown_columns: [], rows: 1, preview: [{ name: "Asha Rao" }],
+    api.staffRequest.mockResolvedValue({ columns: ["name"], unknown_columns: [], rows: preview.length, preview,
       published: true, images: ["data:image/png;base64,AAAA"] });
     wrap(<CsvMergeDialog design={design} open onClose={vi.fn()} />);
-    fireEvent.change(screen.getByLabelText("Choose a CSV file"), { target: { files: [new File(["name,Asha Rao"], "a.csv")] } });
+    const file = new File([["name", ...preview.map(({ name }) => name)].join("\n")], "a.csv");
+    fireEvent.change(screen.getByLabelText("Choose a CSV file"), { target: { files: [file] } });
     expect(await screen.findByRole("img", { name: "Card for Asha Rao" })).toHaveAttribute("src", "data:image/png;base64,AAAA");
-    expect(screen.getByRole("button", { name: "Print 1 cards" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: printLabel })).toBeEnabled();
   });
 });

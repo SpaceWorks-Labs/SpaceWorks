@@ -1,9 +1,9 @@
 // Publish, or submit for approval when this design needs it; approvers approve or send it back.
 // Autosave only keeps a draft: cards keep printing the published version until one of these.
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-import type { CardDesign } from "./cardTypes";
+import type { CardDesign, CardReview } from "./cardTypes";
 import { SAVE_STATUS_LABELS, type SaveStatus } from "./useCardDesign";
 import { useApproveDesign, usePublishDesign, useRejectDesign, useSubmitDesign } from "./designerApi";
 
@@ -11,9 +11,19 @@ const STATUS_LABELS: Record<CardDesign["status"], string> = {
   draft: t`Draft`, pending_approval: t`Waiting for approval`, published: t`Published`,
 };
 
+function submittedMessage({ revision, note }: CardReview) {
+  return note ? t`Revision ${revision} was submitted for approval: “${note}”`
+    : t`Revision ${revision} was submitted for approval.`;
+}
+
+function sentBackMessage({ revision, note }: CardReview) {
+  return note ? t`Revision ${revision} was sent back: “${note}”`
+    : t`Revision ${revision} was sent back.`;
+}
+
 export function DesignActions({ design, saveStatus, saveError, canEdit, flush, onRetry, onReload }: {
   design: CardDesign; saveStatus: SaveStatus; saveError: string | null; canEdit: boolean;
-  flush: () => Promise<void>; onRetry: () => void; onReload: () => void;
+  flush: () => Promise<boolean>; onRetry: () => void; onReload: () => void;
 }) {
   const publish = usePublishDesign(design.id);
   const submit = useSubmitDesign(design.id);
@@ -21,15 +31,24 @@ export function DesignActions({ design, saveStatus, saveError, canEdit, flush, o
   const reject = useRejectDesign(design.id);
   const [note, setNote] = useState("");
   const [rejecting, setRejecting] = useState(false);
+  const actionInFlight = useRef(false);
+  const [actionPending, setActionPending] = useState(false);
   const failure = [publish, submit, approve, reject].find((mutation) => mutation.isError)?.error;
-  const busy = [publish, submit, approve, reject].some((mutation) => mutation.isPending) || saveStatus === "saving";
+  const busy = actionPending || saveStatus === "saving" || [publish, submit, approve, reject].some((mutation) => mutation.isPending);
   const pending = design.pending_approval;
   const sentBack = !pending && design.last_review?.decision === "rejected" ? design.last_review : null;
   const changed = design.has_unpublished_changes || saveStatus === "pending";
 
   async function run(action: () => Promise<unknown>) {
-    await flush();
-    await action().catch(() => undefined);
+    if (actionInFlight.current) return;
+    actionInFlight.current = true;
+    setActionPending(true);
+    try {
+      if (await flush()) await action().catch(() => undefined);
+    } finally {
+      actionInFlight.current = false;
+      setActionPending(false);
+    }
   }
 
   return <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" aria-label={t`Publishing`} role="group">
@@ -42,10 +61,10 @@ export function DesignActions({ design, saveStatus, saveError, canEdit, flush, o
       {!design.published_at ? <span className="hidden text-muted min-[1800px]:inline">{t`Cards use the built-in design until you publish.`}</span> : null}
     </div>
     {saveStatus === "error" ? <p role="alert" className="basis-full text-sm text-danger">{saveError}
-      {" "}<button type="button" className="underline" onClick={onRetry}>{t`Try again`}</button></p> : null}
-    {saveStatus === "conflict" ? <p role="alert" className="basis-full text-sm text-danger">{t`Someone else saved this design.${" "}`}<button type="button" className="underline" onClick={onReload}>{t`Load their version`}</button> {t` (your unsaved edits are dropped).`}</p> : null}
-    {pending ? <p className="basis-full text-sm text-muted">{t`Revision ${pending.revision} was submitted for approval${pending.note ? `: “${pending.note}”` : "."}`}</p> : null}
-    {sentBack ? <p className="basis-full text-sm text-warn-ink">{t`Revision ${sentBack.revision} was sent back${sentBack.note ? `: “${sentBack.note}”` : "."}`}</p> : null}
+      {" "}<button type="button" className="desk-button-ghost min-h-11 underline" onClick={onRetry}>{t`Try again`}</button></p> : null}
+    {saveStatus === "conflict" ? <div role="alert" className="basis-full text-sm text-danger"><p>{t`Someone else saved this design.`}</p><p>{t`Loading their version drops your unsaved edits.`}</p><button type="button" className="desk-button-ghost min-h-11 underline" onClick={onReload}>{t`Load their version`}</button></div> : null}
+    {pending ? <p className="basis-full text-sm text-muted">{submittedMessage(pending)}</p> : null}
+    {sentBack ? <p className="basis-full text-sm text-warn-ink">{sentBackMessage(sentBack)}</p> : null}
     {failure ? <p role="alert" className="basis-full text-sm text-danger">{failure instanceof Error ? failure.message : t`That didn't work.`}</p> : null}
     <div className="flex flex-wrap gap-2">
       {canEdit && !design.needs_approval ? <button type="button" className="desk-button-primary min-h-11" disabled={busy || saveStatus === "conflict"}

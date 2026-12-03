@@ -1,6 +1,34 @@
 // Pure layout maths for the certificate and badge designer: snapping with guides, aspect-locked
 // resize, rotation steps, page alignment and text contrast. Millimetres throughout.
-import type { Layer, LayerDocument } from "../layout";
+import { brandFamily, type Layer, type LayerDocument } from "../layout";
+import { canvasMeasure, MIN_PT, wrap, type Measure } from "../../../../components/card-designer/textFit";
+
+export const PT_MM = 25.4 / 72;
+
+export function compatTextValue(layer: Layer, values?: Record<string, string>) {
+  // i18n-ignore: SAMPLE is the renderer's literal preview serial.
+  if (layer.type === "certificate_id") return values?.certificate_id ?? values?.serial ?? "SAMPLE";
+  return Object.entries(values ?? {}).reduce((text, [tag, value]) => text.split(`{{${tag}}}`).join(value), layer.text ?? "");
+}
+
+/** The stored v2 certificate and credential badge metrics: explicit lines, or the server's refusal. */
+export function fitCompat(text: string, layer: Layer, measure?: Measure, fontEpoch?: number) {
+  if ([...text].length > 1000) return { error: "too_long" as const };
+  const value = layer.uppercase ? text.toUpperCase() : text;
+  const width = layer.width_mm / PT_MM, height = layer.height_mm / PT_MM;
+  const widthOf = measure ?? canvasMeasure({ family: brandFamily(layer), weight: layer.font_weight ?? 400,
+    trackingPt: layer.tracking_pt ?? 0 }, fontEpoch) ?? ((line, size) => [...line].length * size * 0.55);
+  let sizePt = layer.font_size_pt ?? 12;
+  while (true) {
+    const lines = wrap(value, sizePt, width, widthOf, true);
+    const leadingPt = sizePt * (layer.line_height ?? 1.3);
+    if (lines && lines.length * leadingPt <= height) {
+      return { lines, sizePt, leadingPt, firstBaselineMm: sizePt * PT_MM };
+    }
+    if (sizePt <= MIN_PT || layer.shrink_to_fit === false) return { error: "overflow" as const };
+    sizePt = Math.max(MIN_PT, sizePt - 0.5);
+  }
+}
 
 export type Box = { x_mm: number; y_mm: number; width_mm: number; height_mm: number };
 export type Guide = { axis: "x" | "y"; at: number };

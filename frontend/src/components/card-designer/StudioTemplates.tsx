@@ -14,7 +14,7 @@ import { fitInside } from "./canvasMath";
 import { CardThumbnail } from "./CardThumbnail";
 import { useResetDesign, useTemplates } from "./designerApi";
 import { saveBlob } from "./designerHistoryApi";
-import { exportTemplate, templateName, useApplyTemplate, useDeleteTemplate, useDuplicateTemplate, useImportTemplate,
+import { exportTemplate, isTemplateRevisionConflict, templateName, useApplyTemplate, useDeleteTemplate, useDuplicateTemplate, useImportTemplate,
   useSaveAsTemplate, useStudioTemplates, useTemplateDocument, type StudioTemplate } from "./templateApi";
 import { useCardFonts } from "./useCardFonts";
 import { Toggle } from "./inspectorFields";
@@ -35,7 +35,8 @@ function SpaceCard({ item, design, values, busy, onUse, onDuplicate, onDelete, o
     <div className="flex min-h-24 flex-wrap items-start justify-center gap-2">
       {document ? <CardThumbnail side={document.front} designId={design.id} values={values} mono={document.mono}
         width={fitInside(170, 130, document.front.page_width_mm, document.front.page_height_mm)} label={t`${name}, front`} />
-        : <LogoLoader size={48} className="min-h-24 py-3 max-w-32" />}
+        : detail.isLoading ? <LogoLoader size={48} className="min-h-24 py-3 max-w-32" /> : null}
+      {detail.isError ? <ErrorBlock error={detail.error} onRetry={() => void detail.refetch()} /> : null}
     </div>
     <div className="grid gap-2">
       <span className="text-sm font-semibold text-ink">{name}
@@ -43,7 +44,7 @@ function SpaceCard({ item, design, values, busy, onUse, onDuplicate, onDelete, o
       <div className="flex flex-wrap gap-2">
         <button type="button" className="desk-button-primary min-h-11" disabled={busy} onClick={onUse}>{t`Use ${name}`}</button>
         <button type="button" className="desk-button-ghost min-h-11" disabled={busy} onClick={onDuplicate}>{t`Duplicate`}</button>
-        <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Download ${name} as a file`} onClick={onExport}>
+        <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Download ${name} as a file`} disabled={busy} onClick={onExport}>
           <Download size={16} aria-hidden="true" /></button>
         <button type="button" className="desk-button-danger-outline min-h-11" disabled={busy} onClick={onDelete}>{t`Delete`}</button>
       </div>
@@ -51,9 +52,9 @@ function SpaceCard({ item, design, values, busy, onUse, onDuplicate, onDelete, o
   </li>;
 }
 
-export function StudioTemplates({ design, makerspaceId, values, flush, revision, onAdopt, onError, kind = "card", open: controlled, onClose }: {
+export function StudioTemplates({ design, makerspaceId, values, flush, revision, onAdopt, kind = "card", open: controlled, onClose }: {
   design: CardDesign; makerspaceId?: number; values: Record<string, string>; flush: () => Promise<void>;
-  revision: () => number; onAdopt: (design: CardDesign) => void; onError: (error: unknown) => void; kind?: "card" | "certificate";
+  revision: () => number; onAdopt: (design: CardDesign) => void; kind?: "card" | "certificate";
   /** Controlled mode (opened from the rail): no trigger button is drawn. */ open?: boolean; onClose?: () => void;
 }) {
   const [own, setOwn] = useState(false);
@@ -64,6 +65,9 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
   const [keep, setKeep] = useState(true);
   const [name, setName] = useState("");
   const [note, setNote] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const running = useRef(false);
   const [deleting, setDeleting] = useState<StudioTemplate | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const builtins = useTemplates(design.id, open);
@@ -76,35 +80,58 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
   const remove = useDeleteTemplate(makerspaceId ?? 0);
   const shown = useMemo(() => (builtins.data ?? []).filter((item) => item.theme === theme), [builtins.data, theme]);
   useCardFonts(design.id, useMemo(() => shown.map((item) => item.document), [shown]));
-  const busy = [reset, apply, save, importer, duplicate, remove].some((mutation) => mutation.isPending);
+  const run = async (action: () => Promise<unknown>) => {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    setError(null);
+    setNote(null);
+    try {
+      await action();
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  };
+  const close = () => { setError(null); setNote(null); setOpen(false); };
 
   const done = (saved: CardDesign & { unplaced_fields?: string[] }) => {
     onAdopt(saved);
     setNote(saved.unplaced_fields?.length ? t`Applied. These fields were not in the template and were added small at the bottom: ${saved.unplaced_fields.join(", ")}.` : null);
-    if (!saved.unplaced_fields?.length) setOpen(false);
+    if (!saved.unplaced_fields?.length) close();
   };
-  const chooseBuiltin = async (item: CardTemplate) => { await flush(); reset.mutateAsync({ template: item.key, theme: item.theme }).then(done).catch(onError); };
-  const chooseSpace = async (item: StudioTemplate) => {
+  const chooseBuiltin = (item: CardTemplate) => run(async () => {
     await flush();
-    apply.mutateAsync({ template: item.id, expected_revision: revision(), keep_fields: keep }).then(done).catch(onError);
-  };
-  const saveCurrent = async () => {
+    done(await reset.mutateAsync({ template: item.key, theme: item.theme }));
+  });
+  const chooseSpace = (item: StudioTemplate) => run(async () => {
     await flush();
-    save.mutateAsync({ design_id: design.id, name: name.trim(), description: "" })
-      .then(() => { setName(""); setNote(t`Saved as a template for this space.`); }).catch(onError);
-  };
-  const importFile = async (chosen: File) => {
+    done(await apply.mutateAsync({ template: item.id, expected_revision: revision(), keep_fields: keep }));
+  });
+  const saveCurrent = () => run(async () => {
+    await flush();
+    await save.mutateAsync({ design_id: design.id, name: name.trim(), description: "" });
+    setName("");
+    setNote(t`Saved as a template for this space.`);
+  });
+  const importFile = (chosen: File) => run(async () => {
     let parsed: unknown;
-    try { parsed = JSON.parse(await chosen.text()); } catch { onError(new Error(t`That file isn't a template.`)); return; }
-    importer.mutateAsync(parsed).then(() => { setTab("space"); setNote(t`Template imported.`); }).catch(onError);
-  };
-  const download = (item: StudioTemplate) => exportTemplate(item.id)
-    .then((body) => saveBlob(new Blob([JSON.stringify(body, null, 2)], { type: "application/json" }), `card-template-${item.id}.json`)).catch(onError);
+    try { parsed = JSON.parse(await chosen.text()); } catch { throw new Error(t`That file isn't a template.`); }
+    await importer.mutateAsync(parsed);
+    setTab("space");
+    setNote(t`Template imported.`);
+  });
+  const download = (item: StudioTemplate) => run(async () => {
+    const body = await exportTemplate(item.id);
+    saveBlob(new Blob([JSON.stringify(body, null, 2)], { type: "application/json" }), `card-template-${item.id}.json`);
+  });
 
   return <>
     {controlled === undefined ? <button type="button" className="desk-button min-h-11" onClick={() => setOpen(true)}>
       <LayoutTemplate size={16} aria-hidden="true" /> {t` Templates`}</button> : null}
-    <Modal open={open} onClose={() => setOpen(false)} title={t`Templates`} size="xl">
+    <Modal open={open} onClose={close} busy={busy} title={t`Templates`} size="xl">
       <div className="grid gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SegmentedControl label={t`Template source`} value={tab} onChange={(value) => setTab(value as Tab)}
@@ -112,9 +139,15 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
           {tab === "builtin" ? <SegmentedControl label={t`Template colours`} value={theme} onChange={(value) => setTheme(value as "light" | "dark")}
             options={[{ value: "light", label: t`Light` }, { value: "dark", label: t`Dark` }]} /> : null}
         </div>
+        {isTemplateRevisionConflict(error) ? <>
+          <ErrorBlock error={new Error(t`Someone else saved this design.`)} />
+          <p className="text-sm text-muted">{t`Reload to see their changes.`}</p>
+        </> : <ErrorBlock error={error} />}
         {note ? <p role="status" className="text-sm text-muted">{note}</p> : null}
         {tab === "builtin" ? <>
           <p className="text-sm text-muted">{t`Shown with ${values.name}. Choosing one replaces the draft; every template stays fully editable.`}</p>
+          {builtins.isLoading ? <LogoLoader size={48} className="min-h-40 py-3" /> : null}
+          {builtins.data && !shown.length ? <p className="text-sm text-muted">{t`No built-in templates match these colours.`}</p> : null}
           {builtins.isError ? <ErrorBlock error={builtins.error} resource={t`templates`} onRetry={isRetryable(builtins.error) ? () => void builtins.refetch() : undefined} /> : null}
           <ul className="grid gap-3 sm:grid-cols-2" aria-label={t`Built-in templates`}>
             {shown.map((item) => {
@@ -136,9 +169,9 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
               <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Save this design as a template`}</span>
                 <input className="desk-input min-h-11" maxLength={80} value={name} onChange={(event) => setName(event.target.value)} placeholder={t`Template name`} /></label>
               <button type="button" className="desk-button min-h-11" disabled={busy || name.trim().length < 2} onClick={() => void saveCurrent()}>{t`Save as template`}</button>
-              <button type="button" className="desk-button-ghost min-h-11" onClick={() => file.current?.click()}>
+              <button type="button" className="desk-button-ghost min-h-11" disabled={busy} onClick={() => file.current?.click()}>
                 <Upload size={16} aria-hidden="true" /> {t` Import a template file`}</button>
-              <input ref={file} type="file" accept="application/json,.json" className="sr-only" tabIndex={-1} aria-hidden="true"
+              <input ref={file} type="file" accept="application/json,.json" disabled={busy} className="sr-only" tabIndex={-1} aria-hidden="true"
                 onChange={(event) => { const chosen = event.target.files?.[0]; event.target.value = ""; if (chosen) void importFile(chosen); }} />
             </div>
             {space.isLoading ? <LogoLoader size={48} className="min-h-40 py-3" /> : null}
@@ -148,7 +181,7 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
             <ul className="grid gap-3 sm:grid-cols-2" aria-label={t`This space's templates`}>
               {(space.data ?? []).filter((item) => item.source === "space").map((item) => <SpaceCard key={item.id} item={item} design={design}
                 values={values} busy={busy} onUse={() => void chooseSpace(item)} onExport={() => void download(item)}
-                onDuplicate={() => duplicate.mutate(item.id, { onError })} onDelete={() => setDeleting(item)} />)}
+                onDuplicate={() => void run(() => duplicate.mutateAsync(item.id))} onDelete={() => setDeleting(item)} />)}
             </ul>
           </>}
         </>}
@@ -156,6 +189,8 @@ export function StudioTemplates({ design, makerspaceId, values, flush, revision,
     </Modal>
     <ConfirmDialog open={deleting !== null} title={t`Delete this template?`} confirmLabel={t`Delete the template`} pending={remove.isPending}
       message={t`${deleting ? templateName(deleting) : ""} is removed from this space. Designs that already used it are not changed.`}
-      onCancel={() => setDeleting(null)} onConfirm={() => { if (deleting) remove.mutate(deleting.id, { onError, onSettled: () => setDeleting(null) }); }} />
+      onCancel={() => setDeleting(null)} onConfirm={() => { if (deleting) void run(async () => {
+        try { await remove.mutateAsync(deleting.id); } finally { setDeleting(null); }
+      }); }} />
   </>;
 }

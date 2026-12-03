@@ -124,3 +124,28 @@ describe("the drawing", () => {
     await expect(renderLogoPng({ initials: "A", shape: "circle", background: "#000000", foreground: "#FFFFFF", font: "Outfit" }, 64, () => canvas)).rejects.toThrow();
   });
 });
+
+it("guards the logo save while the artwork is still rendering", async () => {
+  vi.stubGlobal("Path2D", class {});
+  const canvas = vi.spyOn(HTMLCanvasElement.prototype, "getContext")
+    .mockReturnValue({ clearRect: vi.fn(), fill: vi.fn(), fillText: vi.fn() } as unknown as CanvasRenderingContext2D);
+  let renderPng!: BlobCallback;
+  const toBlob = vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((callback) => { renderPng = callback; });
+  upload.uploadPublicImage.mockResolvedValue(undefined);
+  try {
+    wrap(<LogoMaker designId={1} kit={kit} />);
+    const save = screen.getByRole("button", { name: "Save as the space logo" });
+    toBlob.mockClear();
+    fireEvent.click(save);
+    expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
+    fireEvent.click(save);
+    await waitFor(() => expect(renderPng).toBeTypeOf("function"));
+    expect(toBlob).toHaveBeenCalledTimes(1);
+    renderPng(new Blob(["png"], { type: "image/png" }));
+    expect(await screen.findByText('Saved. Every logo layer set to "The space\'s logo" now shows it.')).toBeVisible();
+    expect(upload.uploadPublicImage).toHaveBeenCalledTimes(1);
+  } finally {
+    canvas.mockRestore();
+    toBlob.mockRestore();
+  }
+});

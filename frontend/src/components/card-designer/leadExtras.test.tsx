@@ -20,7 +20,8 @@ describe("textFit", () => {
     expect(fitted.sizePt).toBeLessThan(11);
   });
   it("wraps at full size when two lines fit", () => {
-    expect(fitText("Alexandra Montgomery", style, 100, 30, measure)).toEqual({ sizePt: 11, oneLine: false });
+    expect(fitText("Alexandra Montgomery", style, 100, 30, measure))
+      .toEqual({ sizePt: 11, oneLine: false, lines: ["Alexandra", "Montgomery"] });
   });
   it("falls back to wrapping when even 60 % is too wide", () => {
     const fitted = fitText("Alexandra Montgomery-Fitzgerald Junior", style, 60, 30, measure);
@@ -30,7 +31,7 @@ describe("textFit", () => {
     expect(wrap("abcdefghij", 10, 30, measure).length).toBeGreaterThan(1);
   });
   it("draws at the design size without a measurer", () => {
-    expect(fitText("x", style, 10, 10, null)).toEqual({ sizePt: 11, oneLine: false });
+    expect(fitText("x", style, 10, 10, null)).toEqual({ sizePt: 11, oneLine: false, lines: ["x"] });
   });
 });
 
@@ -89,4 +90,20 @@ describe("describeFace", () => {
     expect(faceAspect({ ...face, document: { ...doc, front: { ...doc.front, page_width_mm: 53.98, page_height_mm: 85.6 } } }))
       .toBe("53.98 / 85.6");
   });
+});
+
+it("offers a v3 device draft only at its exact base revision", () => {
+  const current: CardDocument = { ...doc, version: 3 };
+  try {
+    expect(writeDeviceDraft(17, 5, current)).toBe(true);
+    expect(readDeviceDraft(17, 5)).toMatchObject({ revision: 5, document: current });
+    expect(readDeviceDraft(17, 6)).toBeNull();
+
+    window.localStorage.setItem("sw:card-design-draft:17", JSON.stringify({
+      revision: 5, savedAt: "2026-11-18T00:00:00Z", document: { ...current, version: 99 },
+    }));
+    expect(readDeviceDraft(17, 5)).toBeNull();
+  } finally {
+    clearDeviceDraft(17);
+  }
 });

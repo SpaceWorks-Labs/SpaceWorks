@@ -13,7 +13,7 @@ export function readDeviceDraft(designId: number, revision: number): DeviceDraft
     const raw = window.localStorage.getItem(key(designId));
     if (!raw) return null;
     const value = JSON.parse(raw) as DeviceDraft;
-    return value && value.revision === revision && value.document?.version === 2 ? value : null;
+    return value && value.revision === revision && (value.document?.version === 2 || value.document?.version === 3) ? value : null;
   } catch {
     return null;
   }

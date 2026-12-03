@@ -8,6 +8,7 @@ import type { CardFont } from "./cardTypes";
 import { prepareFont, useFonts } from "./designerApi";
 import { loadCardFont } from "./fontLoader";
 import { LogoLoader } from "../LogoLoader";
+import { ErrorBlock } from "../ui/ErrorBlock";
 import { SearchField } from "../ui/SearchField";
 
 const SCRIPTS = [
@@ -43,12 +44,12 @@ export function FontPicker({ designId, family, weight, onChange, disabled }: {
         const result = await prepareFont(designId, font.family);
         await client.invalidateQueries({ queryKey: ["card-fonts", designId] });
         if (result.state !== "ready" && result.state !== "bundled") {
-          setFailure(result.state === "preparing" ? `${font.family} is being fetched. Pick it again in a moment.`
-            : `${font.family} couldn't be fetched to the server.`);
+          setFailure(result.state === "preparing" ? t`Pick ${font.family} again once it finishes fetching.`
+            : t`${font.family} couldn't be fetched to the server.`);
           return;
         }
       } catch (error) {
-        setFailure(error instanceof Error ? error.message : "The font couldn't be prepared.");
+        setFailure(error instanceof Error ? error.message : t`The font couldn't be prepared.`);
         return;
       } finally {
         setBusy(null);
@@ -77,7 +78,8 @@ export function FontPicker({ designId, family, weight, onChange, disabled }: {
         </select>
       </div>
       {fonts.isLoading ? <LogoLoader label={t`Loading fonts…`} size={48} className="min-h-16 py-3" /> : null}
-      {fonts.isError ? <p className="text-sm text-danger">{t`The font list couldn't load.`}</p> : null}
+      {fonts.isError ? <ErrorBlock error={fonts.error} onRetry={() => void fonts.refetch()} /> : null}
+      {fonts.data && !fonts.data.results.length ? <p className="text-sm text-muted">{t`No fonts match this search.`}</p> : null}
       <ul className="max-h-64 overflow-y-auto" aria-label={t`Fonts`}>
         {fonts.data?.results.map((font) => <li key={font.family}>
           <button type="button" disabled={busy !== null}

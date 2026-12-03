@@ -1,7 +1,7 @@
 // Version history: every saved revision, newest first. Pick one to see it; "Restore this
 // version" saves it as a NEW draft (compare-and-swap on the current revision). Publishing
 // stays separate, so cards keep the published version until someone publishes.
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
@@ -83,8 +83,10 @@ export function HistoryPanel({ designId, canEdit, values, prepare, onRestored, o
       <h3 className="text-sm font-semibold text-ink">{t`Version history`}</h3>
       <p className="text-sm text-muted">{t`Each save keeps a version. Restoring one makes it a new draft; cards keep the published version until you publish.`}</p>
     </div>
-    {outcome?.tone === "conflict" ? <p role="alert" className="text-sm text-danger">{outcome.text}{" "}
-      <button type="button" className="underline" onClick={onReload}>{t`Load their version`}</button> {t` (your unsaved edits are dropped).`}</p> : null}
+    {outcome?.tone === "conflict" ? <div role="alert" className="text-sm text-danger"><p>{outcome.text}</p>
+      <p>{t`Loading their version drops your unsaved edits.`}</p>
+      <button type="button" className="desk-button-ghost min-h-11 underline" onClick={onReload}>{t`Load their version`}</button>
+    </div> : null}
     {outcome && outcome.tone !== "conflict" ? <p role={outcome.tone === "error" ? "alert" : "status"}
       className={`text-sm ${outcome.tone === "error" ? "text-danger" : "text-muted"}`}>{outcome.text}</p> : null}
     {list.isLoading ? <LogoLoader size={48} className="min-h-40 py-3" /> : null}
@@ -100,7 +102,7 @@ export function HistoryPanel({ designId, canEdit, values, prepare, onRestored, o
             {item.is_published ? <Badge tone="success">{t`Published`}</Badge> : null}
             {item.review ? <Badge tone={REVIEW[item.review].tone}>{REVIEW[item.review].label}</Badge> : null}
           </span>
-          <span className="text-xs text-muted">{item.created_by || t`Someone`} · <RelativeTime date={item.created_at} /> · {item.layers} layers</span>
+          <span className="text-xs text-muted">{item.created_by || t`Someone`} · <RelativeTime date={item.created_at} /> · {plural(item.layers, { one: "# layer", other: "# layers" })}</span>
         </button>
         {chosen === item.revision ? preview : null}
       </li>)}

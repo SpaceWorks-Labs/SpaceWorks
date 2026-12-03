@@ -5,6 +5,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { BoxSpinner } from "../BoxSpinner";
+import { ErrorBlock } from "../ui/ErrorBlock";
 import { ErrorText } from "../ui/ErrorText";
 import { applyBrandFonts } from "./applyBrand";
 import { useSaveBrandKit, type BrandKitChange } from "./brandApi";
@@ -23,7 +24,8 @@ export function BrandPanel({ design, document, update, readOnly }: PanelProps) {
   const [making, setMaking] = useState(false);
   const [applied, setApplied] = useState<string | null>(null);
   if (query.isLoading) return <BoxSpinner size={24} mono />;
-  if (query.isError || !kit) return <ErrorText message={t`The brand kit couldn't be loaded.`} />;
+  if (query.isError) return <ErrorBlock error={query.error} onRetry={() => void query.refetch()} />;
+  if (!kit) return <ErrorText message={t`The brand kit couldn't be loaded.`} />;
   const disabled = readOnly || save.isPending;
   const onSave = (change: BrandKitChange) => { setApplied(null); save.mutate(change); };
   function applyBrand() {

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { doc, layer } from "./designerFixtures.test";
+import { guidesOf } from "./GuidesOverlay";
 import { issueCount, preflight } from "./preflight";
 import { filterHolders, previewValues } from "./previewPerson";
 import { designerCommand } from "./shortcuts";
@@ -13,6 +14,37 @@ const qr = (extra = {}) => layer({ id: "qr", kind: "desk_qr", x_mm: 60, y_mm: 20
 const ids = (issues: { id: string }[]) => issues.map((issue) => issue.id.split(":")[0]);
 
 describe("preflight", () => {
+  const findings = (issues: ReturnType<typeof preflight>) => issues.map(({ id, severity }) => [id, severity]);
+
+  it("uses the certificate's 10 mm safe area for text", () => {
+    const certificate = doc([name({ x_mm: 5, y_mm: 12 })], [],
+      { version: 3, kind: "certificate", stock: "a4-landscape", guides: { ...guidesOf(), safe_mm: 10 } });
+    certificate.front.page_width_mm = 297;
+    certificate.front.page_height_mm = 210;
+    expect(findings(preflight(certificate, "event_card"))).toEqual([["safe:front:name", "warn"]]);
+  });
+
+  it("rejects partial opacity and a barcode that is turned 45 degrees", () => {
+    const barcode = layer({ id: "bar", kind: "barcode", source: "number", x_mm: 20, y_mm: 24,
+      w_mm: 30, h_mm: 6, rotation: 45, opacity: 50 });
+    expect(findings(preflight(doc([name(), qr({ opacity: 50 }), barcode]), "member_cards"))).toEqual([
+      ["qr-opacity:front:qr", "error"], ["barcode-opacity:front:bar", "error"], ["barcode-angle:front:bar", "error"],
+    ]);
+  });
+
+  it("matches the server's 0.01 mm tolerance for both scan code sizes", () => {
+    const barcode = layer({ id: "bar", kind: "barcode", source: "number", x_mm: 10, y_mm: 32, w_mm: 30, h_mm: 6 });
+    expect(findings(preflight(doc([name(), qr({ w_mm: 17.98 }), { ...barcode, h_mm: 5.98 }]), "member_cards")))
+      .toEqual([["qr-size:front:qr", "error"], ["barcode-size:front:bar", "error"]]);
+    expect(findings(preflight(doc([name(), qr({ w_mm: 17.99 }), { ...barcode, h_mm: 5.99 }]), "member_cards"))).toEqual([]);
+  });
+
+  it("warns for a QR or barcode crossing the safe area and flags a barcode beyond the page", () => {
+    const barcode = layer({ id: "bar", kind: "barcode", source: "number", x_mm: 65, y_mm: 42, w_mm: 30, h_mm: 6 });
+    expect(findings(preflight(doc([name(), qr({ x_mm: 2 }), barcode]), "member_cards"))).toEqual([
+      ["barcode-edge:front:bar", "error"], ["safe:front:qr", "warn"], ["safe:front:bar", "warn"],
+    ]);
+  });
   it("passes a clean member card", () => {
     expect(preflight(doc([name(), qr()]), "member_cards")).toEqual([]);
   });

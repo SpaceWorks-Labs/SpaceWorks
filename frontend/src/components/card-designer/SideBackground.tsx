@@ -14,7 +14,7 @@ export function SideBackground({ side, mono, imageUrl, px }: { side: Side; mono:
   </>;
   return <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
     {background.kind === "colour" ? <div className="absolute inset-0" style={{ background: rgbCss(background.colour) }} /> : null}
-    {background.kind === "gradient" ? <div className="absolute inset-0" style={{ background: gradientCss(background, w, h) }} /> : null}
+    {background.kind === "gradient" ? <div className="absolute inset-0" style={{ background: gradientCss(background, w, h, false, px) }} /> : null}
     {background.kind === "image" ? <>
       <div className="absolute inset-0" style={{ background: rgbCss(background.fallback ?? "#FFFFFF") }} />
       {imageUrl ? <img src={imageUrl} alt="" className="absolute inset-0"
@@ -23,7 +23,7 @@ export function SideBackground({ side, mono, imageUrl, px }: { side: Side; mono:
             .filter(Boolean).join(" ") || undefined }} /> : null}
       {background.dim_pct > 0 ? <div className="absolute inset-0" style={{ background: rgbaCss("#000000", background.dim_pct) }} /> : null}
     </> : null}
-    {overlay ? <div className="absolute inset-0" style={{ background: gradientCss(overlay, w, h, true) }} /> : null}
+    {overlay ? <div className="absolute inset-0" style={{ background: gradientCss(overlay, w, h, true, px) }} /> : null}
     {side.pattern ? <PatternSvg pattern={side.pattern} w={w} h={h} px={px} mono={false} /> : null}
   </div>;
 }

@@ -70,11 +70,16 @@ export function snapBox(side: Side, exclude: Set<string>, box: Box, threshold = 
   const { xs, ys } = guideLines(side, exclude, lines);
   const guides: Guide[] = [];
   const pick = (start: number, size: number, lines: number[], axis: "x" | "y") => {
+    let best: { distance: number; line: number; offset: number } | undefined;
     for (const offset of [0, size / 2, size]) {
-      const hit = lines.find((line) => Math.abs(start + offset - line) <= threshold);
-      if (hit !== undefined) { guides.push({ axis, at: hit }); return round1(hit - offset); }
+      for (const line of lines) {
+        const distance = Math.abs(start + offset - line);
+        if (distance <= threshold && (!best || distance < best.distance)) best = { distance, line, offset };
+      }
     }
-    return null;
+    if (!best) return null;
+    guides.push({ axis, at: best.line });
+    return round1(best.line - best.offset);
   };
   return { x: pick(box.x, box.w, xs, "x"), y: pick(box.y, box.h, ys, "y"), guides };
 }
@@ -101,8 +106,8 @@ export function equalSpacing(side: Side, exclude: Set<string>, box: Box, thresho
   return { x: x?.at ?? null, y: y?.at ?? null, hints: [x?.hint, y?.hint].filter((hint): hint is SpacingHint => Boolean(hint)) };
 }
 
-/** Move a selection from where the drag started: grid, then guides, then equal spacing (unless
- *  `free`, Alt held), clamped so the selection stays on the card. */
+/** Move from where the drag started: guides and equal spacing take priority over the grid.
+ *  Alt skips snapping. The result is clamped so the selection stays on the card. */
 export function moveSelection(side: Side, start: Layer[], dx: number, dy: number,
   options: { gridMm: number; free?: boolean; guides?: SnapGuides }) {
   const box = boundsOf(start);
@@ -111,12 +116,11 @@ export function moveSelection(side: Side, start: Layer[], dx: number, dy: number
   let x = box.x + dx, y = box.y + dy;
   let guides: Guide[] = [], hints: SpacingHint[] = [];
   if (!options.free) {
-    x = snap(x, options.gridMm); y = snap(y, options.gridMm);
     const snapped = snapBox(side, exclude, { ...box, x, y }, SNAP_THRESHOLD_MM, options.guides);
     const spaced = equalSpacing(side, exclude, { ...box, x, y });
     guides = snapped.guides;
-    if (snapped.x !== null) x = snapped.x; else if (spaced.x !== null) x = spaced.x;
-    if (snapped.y !== null) y = snapped.y; else if (spaced.y !== null) y = spaced.y;
+    x = snapped.x ?? spaced.x ?? snap(x, options.gridMm);
+    y = snapped.y ?? spaced.y ?? snap(y, options.gridMm);
     hints = spaced.hints.filter((hint) => (hint.axis === "x" ? snapped.x === null : snapped.y === null));
   }
   x = clamp(x, 0, Math.max(0, side.page_width_mm - box.w));
@@ -129,12 +133,9 @@ export function moveSelection(side: Side, start: Layer[], dx: number, dy: number
 
 const PROPORTIONAL = new Set(["photo", "image", "logo"]);
 
-export function minimumSize(layer: Layer, stock: string, side: Side) {
+export function minimumSize(layer: Layer, stock: string, _side: Side) {
   if (isQrKind(layer.kind)) return { w: qrMinimum(stock), h: qrMinimum(stock) };
-  if (layer.kind === "barcode") {
-    const min = barcodeMinimum(symbologyOf(layer), layer.source);
-    return { w: Math.min(min.w, side.page_width_mm - layer.x_mm), h: min.h };
-  }
+  if (layer.kind === "barcode") return barcodeMinimum(symbologyOf(layer), layer.source);
   return { w: 1, h: 0.5 };
 }
 
@@ -154,8 +155,9 @@ export function resizeLayer(side: Side, layer: Layer, dx: number, dy: number,
   const ratio = qr ? 1 : layer.w_mm / (layer.h_mm || 1);
   const scale = Math.max((layer.w_mm + dx) / layer.w_mm, (layer.h_mm + dy) / layer.h_mm);
   let w = step(layer.w_mm * scale);
-  w = clamp(w, Math.max(min.w, min.h * ratio), Math.max(min.w, Math.min(maxW, maxH * ratio)));
-  return { w_mm: round1(w), h_mm: round1(w / ratio) };
+  const minW = Math.max(min.w, min.h * ratio);
+  w = clamp(w, minW, Math.max(minW, Math.min(maxW, maxH * ratio)));
+  return { w_mm: Math.max(min.w, round1(w)), h_mm: Math.max(min.h, round1(w / ratio)) };
 }
 
 /** The angle for the rotate handle: QR and barcodes snap to right angles, Shift snaps to 15°. */

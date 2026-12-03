@@ -39,7 +39,7 @@ function StyleButtons({ side, stock, full, onAdd, brand }: Pick<AddMenuProps, "s
     {TEXT_PRESETS().map((preset) => {
       const patch = presetPatch(preset.id, { pageWidthMm: side.page_width_mm, pageHeightMm: side.page_height_mm, brand });
       return <button key={preset.id} type="button" disabled={full} onClick={() => onAdd(presetLayer(preset.id, side, stock, brand))}
-        className="grid min-h-16 content-center gap-0.5 rounded-control border border-line bg-panel px-2 py-2 text-left text-ink hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40">
+        className="grid min-h-16 content-center gap-0.5 rounded-control border border-line bg-panel px-2 py-2 text-left text-ink hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:border-line disabled:bg-surface disabled:text-muted">
         <span className="truncate text-sm" style={{ fontFamily: `"SW Card ${patch.font_family}", ${patch.font_family}, sans-serif`, fontWeight: patch.font_weight,
           textTransform: patch.text_case === "upper" ? "uppercase" : undefined }}>{preset.sample}</span>
         <span className="text-xs text-muted">{preset.label}</span>

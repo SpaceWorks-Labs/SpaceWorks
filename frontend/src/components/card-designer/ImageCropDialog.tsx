@@ -11,7 +11,7 @@ import { clamp } from "./studioMath";
 
 const label = (aspect: CropAspect, text: string) => (aspect === null ? t`Free` : text);
 
-export function ImageCropDialog({ source, mode, aspect: initialAspect, shape, onApply, onCancel }: ImageCropDialogProps) {
+export function ImageCropDialog({ source, mode, aspect: initialAspect, shape, onCirclePreviewChange, onApply, onCancel }: ImageCropDialogProps) {
   const [url, setUrl] = useState<string | null>(typeof source === "string" ? source : null);
   const [natural, setNatural] = useState<Size | null>(null);
   const [aspect, setAspect] = useState<CropAspect>(initialAspect);
@@ -19,6 +19,8 @@ export function ImageCropDialog({ source, mode, aspect: initialAspect, shape, on
   const [focal, setFocal] = useState({ x: 50, y: 50 });
   const [failure, setFailure] = useState<string | null>(null);
   const imageRef = useRef<HTMLImageElement>(null);
+  const [baking, setBaking] = useState(false);
+  const bakeInFlight = useRef(false);
   const drag = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -55,12 +57,14 @@ export function ImageCropDialog({ source, mode, aspect: initialAspect, shape, on
   }
 
   async function apply() {
-    if (!natural) return;
+    if (!natural || bakeInFlight.current) return;
     setFailure(null);
     if (mode === "zoomFocal") {
       onApply({ zoom: clampZoom(zoom), focal_x_pct: Math.round(focal.x), focal_y_pct: Math.round(focal.y) });
       return;
     }
+    bakeInFlight.current = true;
+    setBaking(true);
     try {
       const target = bakeBox(frame, natural, zoom, focal.x, focal.y);
       const canvas = document.createElement("canvas");
@@ -73,13 +77,16 @@ export function ImageCropDialog({ source, mode, aspect: initialAspect, shape, on
       onApply({ blob });
     } catch {
       setFailure(t`This picture could not be cropped. Try another file.`);
+    } finally {
+      bakeInFlight.current = false;
+      setBaking(false);
     }
   }
 
-  return <Modal open onClose={onCancel} title={t`Crop picture`}
+  return <Modal open onClose={onCancel} busy={baking} title={t`Crop picture`}
     footer={<div className="desk-actions flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-      <button type="button" className="desk-button w-full sm:w-auto" onClick={onCancel}>{t`Cancel`}</button>
-      <button type="button" className="desk-button-primary w-full sm:w-auto" disabled={!natural} onClick={() => void apply()}>{t`Apply crop`}</button>
+      <button type="button" className="desk-button w-full sm:w-auto" disabled={baking} onClick={onCancel}>{t`Cancel`}</button>
+      <button type="button" className="desk-button-primary w-full sm:w-auto" disabled={!natural || baking} onClick={() => void apply()}>{t`Apply crop`}</button>
     </div>}>
     <div className="grid gap-3">
       <div role="group" aria-label={t`Frame shape`} className="flex flex-wrap gap-1">
@@ -109,6 +116,10 @@ export function ImageCropDialog({ source, mode, aspect: initialAspect, shape, on
         <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Up–down`}</span>
           <input type="range" min={0} max={100} step={1} value={Math.round(focal.y)} onChange={(event) => setFocal({ ...focal, y: Number(event.target.value) })} /></label>
       </div>
+      {onCirclePreviewChange ? <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
+        <input type="checkbox" checked={shape === "circle"} onChange={(event) => onCirclePreviewChange(event.target.checked)} />
+        {t`Preview as a circle`}
+      </label> : null}
       {shape === "circle" ? <p className="text-xs text-muted">{t`The circle only previews the shape. The saved picture stays square.`}</p> : null}
       {failure ? <p role="alert" className="text-xs text-danger">{failure}</p> : null}
     </div>

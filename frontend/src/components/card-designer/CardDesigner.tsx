@@ -78,9 +78,11 @@ function DesignerBody({ design, canEdit, title, makerspaceId, initialPerson }: {
   const selection = pruneSelection(side, rawSelection);
   // The real member's every printable field (not only name and number); samples fill whatever the server has no value for.
   const holderValues = useHolderValues(design.id, person.kind === "holder" ? person.holder.id : null);
-  const values = previewValues(person, person.kind === "holder" ? holderValues.data?.values : null);
+  const values = useMemo(() => previewValues(person, person.kind === "holder" ? holderValues.data?.values : null),
+    [person, holderValues.data?.values]);
   const holderCutout = useHolderCutout(person.kind === "holder" ? person.holder : null);
-  const photoState = person.kind === "holder" ? holderPhotoState(holderCutout.data ?? null, person.holder.cutout) : SAMPLE_PHOTO;
+  const photoState = useMemo(() => person.kind === "holder"
+    ? holderPhotoState(holderCutout.data ?? null, person.holder.cutout) : SAMPLE_PHOTO, [person, holderCutout.data]);
   const documentColours = useMemo(() => collectColours(document), [document]);
   const proof = useCallback(() => exactPreview(design.id, document, view.side, { format: "png", longNames: false, dpi: 150 }),
     [design.id, document, view.side]);
@@ -113,9 +115,12 @@ function DesignerBody({ design, canEdit, title, makerspaceId, initialPerson }: {
 
   const advanced = mode === "advanced";
   const [templatesOpen, setTemplatesOpen] = useState(false);
-  const templates = <StudioTemplates design={design} makerspaceId={makerspaceId} values={values} flush={working.flush}
-    revision={working.currentRevision} kind={document.kind} onAdopt={adopt} onError={() => undefined}
-    open={advanced ? templatesOpen : undefined} onClose={() => setTemplatesOpen(false)} />;
+  const flushForTools = async () => {
+    if (!await working.flush()) throw new Error(t`Save your draft before continuing.`);
+  };
+  const templates = canEdit ? <StudioTemplates design={design} makerspaceId={makerspaceId} values={values} flush={flushForTools}
+    revision={working.currentRevision} kind={document.kind} onAdopt={adopt}
+    open={advanced ? templatesOpen : undefined} onClose={() => setTemplatesOpen(false)} /> : null;
   const flagged = issues.filter((issue) => issue.severity !== "info").length;
   const panelBox = "min-h-0 min-w-0 overflow-y-auto overscroll-contain rounded-card border border-line bg-panel p-3 [&_.grid>*]:min-w-0 [&_input]:min-w-0";
 
@@ -136,15 +141,21 @@ function DesignerBody({ design, canEdit, title, makerspaceId, initialPerson }: {
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         {phone ? null : <ModeSwitch mode={mode} onChange={changeMode} />}
-        <DesignToolbar design={design} document={document} view={view} onAdopt={adopt} canEdit={canEdit} flush={working.flush}
+        <DesignToolbar design={design} document={document} view={view} onAdopt={adopt} canEdit={canEdit} flush={flushForTools}
           person={person} onPerson={setPerson} zoom={zoom} onZoom={setZoom}
           checks={{ count: issueCount(issues), errors: issues.filter((issue) => issue.severity === "error").length }}
           onShowChecks={() => { changeMode("advanced"); setPanel("checks"); }} onShortcuts={() => setShortcuts(true)}
           history={{ undo: working.undo, redo: working.redo, canUndo: working.canUndo, canRedo: working.canRedo }} />
       </div>
     </header>
-    <div className={`grid grid-cols-1 gap-3 lg:h-[calc(100vh-10rem)] lg:min-h-[36rem] ${advanced ? "lg:grid-cols-[4rem_16.5rem_minmax(0,1fr)_20rem]" : "lg:grid-cols-[19rem_minmax(0,1fr)]"}`}>
-      {advanced ? <StudioRail panel={panel} onPanel={setPanel} onTemplates={() => setTemplatesOpen(true)} flagged={flagged} /> : null}
+    {person.kind === "holder" ? <>
+      {holderValues.isLoading ? <LogoLoader label={t`Loading card holder…`} size={32} className="min-h-11 py-2" /> : null}
+      <ErrorBlock error={holderValues.error} resource={t`card holder details`} onRetry={() => void holderValues.refetch()} />
+      {holderCutout.isLoading ? <LogoLoader label={t`Loading the cut-out…`} size={32} className="min-h-11 py-2" /> : null}
+      <ErrorBlock error={holderCutout.error} resource={t`the cut-out`} onRetry={() => void holderCutout.refetch()} />
+    </> : null}
+    <div className={`grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 lg:h-[calc(100vh-10rem)] lg:min-h-[36rem] ${advanced ? "lg:grid-cols-[4rem_16.5rem_minmax(0,1fr)_20rem]" : "lg:grid-cols-[19rem_minmax(0,1fr)]"}`}>
+      {advanced ? <StudioRail panel={panel} onPanel={setPanel} onTemplates={canEdit ? () => setTemplatesOpen(true) : undefined} flagged={flagged} /> : null}
       <div className={panelBox}>
         {advanced ? <DesignerSidePanel panel={panel} design={design} document={document} sideName={view.side}
           selection={selection} editing={editing} onPick={pick} onAssetColour={rememberColour} update={update}

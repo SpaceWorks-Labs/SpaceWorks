@@ -40,6 +40,15 @@ describe("copy the front layout to the back", () => {
 });
 
 describe("mirror the front decoration on the back", () => {
+  it("preserves all 58 back layers and adds only two copies at the cap", () => {
+    const kept = Array.from({ length: 58 }, (_, index) => layer({ id: `own-${index}`, kind: "text" }));
+    const start = doc(front, kept);
+    let next = 0;
+    const mirrored = mirrorDecoration(start, "front", () => `copy-${++next}`);
+    expect(mirrored.back.layers).toHaveLength(60);
+    expect(mirrored.back.layers.slice(0, 2).map((item) => [item.id, item.kind])).toEqual([["copy-1", "band"], ["copy-3", "shape"]]);
+    expect(mirrored.back.layers.slice(2).every((item, index) => item === kept[index])).toBe(true);
+  });
   it("mirrors decoration left to right and keeps the back's own data layers on top", () => {
     const start = doc(front, [layer({ id: "bt", kind: "text", text: "Return me" }), layer({ id: "bq", kind: "verify_qr" }), layer({ id: "bs", kind: "shape" })]);
     start.front.background = { kind: "colour", colour: "#006E63" };

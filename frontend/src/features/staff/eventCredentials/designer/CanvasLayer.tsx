@@ -1,11 +1,10 @@
 import { t } from "@lingui/core/macro";
 import type { KeyboardEvent, PointerEvent } from "react";
 import { Image, Lock, PenLine, QrCode } from "lucide-react";
-import { mergeTags } from "../badgeStocks";
+import { rgbCss } from "../../../../components/card-designer/studioMath";
 import { brandFamily, layerColour, type Layer } from "../layout";
-import type { Corner } from "./geometry";
+import { PT_MM, type Corner, type fitCompat } from "./geometry";
 
-const PT_MM = 25.4 / 72;
 const CORNERS: Corner[] = ["nw", "ne", "sw", "se"];
 const CORNER_STYLE: Record<Corner, string> = { nw: "-left-2 -top-2 cursor-nwse-resize", ne: "-right-2 -top-2 cursor-nesw-resize",
   sw: "-bottom-2 -left-2 cursor-nesw-resize", se: "-bottom-2 -right-2 cursor-nwse-resize" };
@@ -24,21 +23,21 @@ export function layerLabel(layer: Layer) {
   return String(unhandled);
 }
 
-type Props = { layer: Layer; scale: number; selected: boolean; values?: Record<string, string>;
+type Props = { layer: Layer; scale: number; selected: boolean; textPlan?: ReturnType<typeof fitCompat>;
   signature?: { name: string; title: string };
   onPointerDown: (event: PointerEvent, mode: "move" | "resize" | "rotate", corner?: Corner) => void;
   onSelect: () => void; onKeyDown: (event: KeyboardEvent) => void };
 
 /** One layer on the canvas: an approximate rendering, keyboard focus, and handles when selected. */
-export function CanvasLayer({ layer, scale, selected, values, signature, onPointerDown, onSelect, onKeyDown }: Props) {
+export function CanvasLayer({ layer, scale, selected, textPlan, signature, onPointerDown, onSelect, onKeyDown }: Props) {
   const fontPx = (layer.font_size_pt ?? 12) * PT_MM * scale;
   const colour = layerColour(layer);
-  const text = layer.type === "certificate_id" ? "6f1c2a9e-1b2c-4d5e-8f90-123456789abc"
-    : values ? mergeTags(layer.text ?? "", values) : layer.text ?? "";
   // Outfit or Unbounded, as the server prints it; a legacy "Gilroy" layer is Outfit (decision 220(c)).
   const textStyle = { fontFamily: brandFamily(layer), fontWeight: layer.font_weight ?? 400, fontSize: `${fontPx}px`,
     lineHeight: layer.line_height ?? 1.3, letterSpacing: `${(layer.tracking_pt ?? 0) * PT_MM * scale}px`, color: colour,
     textAlign: layer.align ?? "left", textTransform: layer.uppercase ? "uppercase" : "none" } as const;
+  const width = layer.width_mm * scale;
+  const align = layer.align ?? "left";
   return <div className={`absolute ${layer.locked ? "" : "cursor-move"} ${selected ? "z-10" : ""}`}
     style={{ left: layer.x_mm * scale, top: layer.y_mm * scale, width: layer.width_mm * scale, height: layer.height_mm * scale,
       transform: `rotate(${layer.rotation}deg)`, opacity: layer.opacity ?? 1 }}>
@@ -47,8 +46,15 @@ export function CanvasLayer({ layer, scale, selected, values, signature, onPoint
       className={`h-full w-full overflow-hidden outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${selected ? "ring-2 ring-focus" : "ring-1 ring-line/60 hover:ring-outline"}`}
       onPointerDown={(event) => { onSelect(); if (!layer.locked) onPointerDown(event, "move"); }}
       onFocus={onSelect} onKeyDown={onKeyDown}>
-      {layer.type === "text" || layer.type === "certificate_id"
-        ? <div className="whitespace-pre-wrap break-words" style={textStyle}>{text}</div>
+      {textPlan
+        ? !textPlan.error && <svg width={width} height={layer.height_mm * scale} className="block overflow-hidden"
+          fill={rgbCss(colour)} fontFamily={textStyle.fontFamily} fontWeight={textStyle.fontWeight} fontSize={textPlan.sizePt * PT_MM * scale}
+          letterSpacing={textStyle.letterSpacing} style={{ whiteSpace: "pre" }}>
+          {textPlan.lines.map((line, index) => <text key={index} {...{ dir: "auto" }} direction="ltr" style={{ unicodeBidi: "plaintext" }}
+            x={{ left: 0, center: width / 2, right: width }[align]}
+            textAnchor={{ left: "start", center: "middle", right: "end" }[align] as "start" | "middle" | "end"}
+            y={(textPlan.firstBaselineMm + index * textPlan.leadingPt * PT_MM) * scale}>{line}</text>)}
+        </svg>
         : layer.type === "signature"
           ? <div className="flex h-full flex-col items-stretch justify-end" style={textStyle}>
             <PenLine aria-hidden="true" className="mx-auto mb-1 opacity-60" style={{ width: fontPx * 2, height: fontPx * 2, color: colour }} />

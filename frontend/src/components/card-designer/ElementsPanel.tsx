@@ -12,7 +12,7 @@ const GROUPS = (): { id: PresetGroup; title: string }[] => [
   { id: "lines", title: t`Lines and dividers` }, { id: "frames", title: t`Frames and corners` },
   { id: "bands", title: t`Bands` }, { id: "badges", title: t`Badges and seals` }];
 
-const tile = "grid min-h-11 place-items-center rounded-control border border-line bg-panel px-2 py-2 text-xs font-semibold text-ink hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-40";
+const tile = "grid min-h-11 place-items-center rounded-control border border-line bg-panel px-2 py-2 text-xs font-semibold text-ink hover:border-accent-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:border-line disabled:bg-surface disabled:text-muted";
 
 export function ElementsPanel({ document, sideName, update, readOnly }: PanelProps) {
   const [refused, setRefused] = useState(false);

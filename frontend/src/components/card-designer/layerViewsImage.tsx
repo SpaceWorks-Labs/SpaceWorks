@@ -1,5 +1,7 @@
 // Image and photo layers of the studio: framing (zoom and focal point), masks, sticker outline, shadow.
 // Static drawing; the canvas adds interaction. (Split from layerViewsMedia; lane L3 owns this file.)
+import { t } from "@lingui/core/macro";
+import { ImageOff } from "lucide-react";
 import { useId, type ReactNode } from "react";
 
 import type { Layer } from "./cardTypes";
@@ -59,12 +61,18 @@ export function PhotoLayerView({ layer, px, values, mono, photo, state = SAMPLE_
   </div>;
 }
 
-export function ImageLayerView({ layer, px, url, mono }: { layer: Layer; px: number; url: string | null; mono: boolean }) {
+export function ImageLayerView({ layer, px, url, mono, failed }: {
+  layer: Layer; px: number; url: string | null; mono: boolean; failed?: boolean;
+}) {
   const id = `o${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const { filter: tone, defs } = usePhotoFilter(layer, false);  // an image layer takes the grey / duotone filter too
   const frame = imageFrameStyle(layer.fit ?? "contain", layer.zoom, layer.focal_x_pct, layer.focal_y_pct);
   const flip = `${layer.flip_x ? "scaleX(-1) " : ""}${layer.flip_y ? "scaleY(-1)" : ""}`.trim();
   const transform = `${frame.transform ?? ""} ${flip}`.trim() || undefined;
+  if (failed) return <div role="img" aria-label={t`Image could not be loaded`}
+    className="grid h-full w-full place-items-center overflow-hidden border border-dashed border-danger-line bg-surface text-danger">
+    <ImageOff aria-hidden="true" className="h-1/2 w-1/2" />
+  </div>;
   if (!url) return <div className="h-full w-full bg-surface" />;
   return <div className="h-full w-full" style={{ filter: shadowStyle(layer.shadow, px) }}>
     {defs}

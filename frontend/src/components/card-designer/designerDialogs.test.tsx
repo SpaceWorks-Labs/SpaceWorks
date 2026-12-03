@@ -141,3 +141,89 @@ describe("sheet preview", () => {
     expect(screen.getByRole("button", { name: "Start print job" })).toBeDisabled();
   });
 });
+
+it("offers the circle preview inside the logo crop dialog", async () => {
+  const { LogoUpload } = await import("./LogoUpload");
+  const originalCreate = URL.createObjectURL;
+  const originalRevoke = URL.revokeObjectURL;
+  URL.createObjectURL = vi.fn(() => "blob:logo");
+  URL.revokeObjectURL = vi.fn();
+  const view = wrap(<LogoUpload designId={design.id} makerspaceId={2} />);
+  try {
+    fireEvent.change(screen.getByLabelText("Upload a logo"), { target: { files: [new File(["img"], "logo.png", { type: "image/png" })] } });
+    const dialog = screen.getByRole("dialog", { name: "Crop picture" });
+    const preview = within(dialog).getByRole("checkbox", { name: "Preview as a circle" });
+    expect(preview).not.toBeChecked();
+    fireEvent.click(preview);
+    expect(preview).toBeChecked();
+    expect(within(dialog).getByText("The circle only previews the shape. The saved picture stays square.")).toBeVisible();
+  } finally {
+    view.unmount();
+    URL.createObjectURL = originalCreate;
+    URL.revokeObjectURL = originalRevoke;
+  }
+});
+
+it("retries a failed exact preview and names the rendered face", async () => {
+  const { PreviewAsControl } = await import("./PreviewAsControl");
+  const originalCreate = URL.createObjectURL;
+  const originalRevoke = URL.revokeObjectURL;
+  URL.createObjectURL = vi.fn(() => "blob:preview");
+  URL.revokeObjectURL = vi.fn();
+  api.staffRequestBlob.mockRejectedValueOnce(new StructuredApiError(503, { code: "service_unavailable", detail: "Preview rendering failed." }))
+    .mockResolvedValueOnce(new Blob(["PNG"]));
+  const view = wrap(<PreviewAsControl design={design} document={doc([])} person={{ kind: "short" }} onPerson={vi.fn()} />);
+  try {
+    fireEvent.click(screen.getByRole("button", { name: "Exact preview" }));
+    const dialog = screen.getByRole("dialog", { name: "Exact preview" });
+    expect(await within(dialog).findByText("Couldn't load preview. Try again.")).toBeVisible();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Retry" }));
+    expect(await within(dialog).findByAltText("The front of the card as it will print for Priya Raman (sample)")).toBeVisible();
+  } finally {
+    view.unmount();
+    URL.createObjectURL = originalCreate;
+    URL.revokeObjectURL = originalRevoke;
+  }
+});
+
+it("renders checks with exact singular copy and a named keyboard target", async () => {
+  const { PreflightPanel } = await import("./PreflightPanel");
+  const select = vi.fn();
+  wrap(<PreflightPanel issues={[{ id: "issue", severity: "error", side: "front", layerId: "qr", message: "The QR needs more space." }]} onPick={select} />);
+  expect(screen.getByText("1 issue to fix before publishing.")).toBeVisible();
+  const issue = screen.getByRole("button", { name: "Must fix: The QR needs more space." });
+  expect(issue).toHaveAccessibleDescription("Select the layer.");
+  fireEvent.click(issue);
+  expect(select).toHaveBeenCalledExactlyOnceWith("front", "qr");
+});
+
+it("retries a version comparison read without retrying a version refusal", async () => {
+  const { VersionCompare } = await import("./VersionCompare");
+  let olderCalls = 0;
+  api.staffRequest.mockImplementation(async (path: string) => {
+    if (path.endsWith("/3")) {
+      olderCalls += 1;
+      if (olderCalls === 1) throw new StructuredApiError(503, { code: "service_unavailable", detail: "Version unavailable." });
+      return { revision: 3, document: doc([]) };
+    }
+    throw new StructuredApiError(403, { code: "permission_denied", detail: "You cannot see version 5." });
+  });
+  wrap(<VersionCompare designId={design.id} older={3} newer={5} values={{ name: "Priya" }} onClose={vi.fn()} />);
+  expect(await screen.findByText("Couldn't load these versions. Try again.")).toBeVisible();
+  expect(await screen.findByText("You cannot see version 5.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument());
+  expect(api.staffRequest.mock.calls.filter(([path]) => path === "/admin/card-designs/1/revisions/5")).toHaveLength(1);
+  expect(olderCalls).toBe(2);
+});
+
+it("offers Retry on the font catalogue outage and shows the empty result", async () => {
+  const { FontPicker } = await import("./FontPicker");
+  api.staffRequest.mockRejectedValueOnce(new StructuredApiError(503, { code: "service_unavailable", detail: "The font catalogue is unavailable." }))
+    .mockResolvedValueOnce({ count: 0, results: [] });
+  wrap(<FontPicker designId={design.id} family="Outfit" weight={400} onChange={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "Outfit" }));
+  expect(await screen.findByText("The font catalogue is unavailable.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByText("No fonts match this search.")).toBeVisible();
+});

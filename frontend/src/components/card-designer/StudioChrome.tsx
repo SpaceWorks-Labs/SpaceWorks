@@ -25,16 +25,16 @@ const items = (): RailItem[] => [...builtin().map((item) => ({ ...item, order: B
   .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
 export function StudioRail({ panel, onPanel, onTemplates, flagged, noHistory, certificate }: {
-  panel: Panel; onPanel: (panel: Panel) => void; onTemplates: () => void; flagged: number;
+  panel: Panel; onPanel: (panel: Panel) => void; onTemplates?: () => void; flagged: number;
   /** Certificate mode: the panels that make sense for a one-page certificate (Brand, Fields) stay in the rail. */ certificate?: boolean;
   /** A certificate draft: no revision history and no space artwork library here (its artwork is the event's). */ noHistory?: boolean;
 }) {
   return <nav aria-label={t`Tools`} className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible" onKeyDown={(event) => rove(event, "button", false)}>
-    {items().filter((item) => !(noHistory && (item.key === "library" || (item.key === "history" && !certificate))) && (item.visible?.({ noHistory: Boolean(noHistory), certificate: Boolean(certificate) }) ?? true)).map(({ key, label, icon: Icon }) => {
+    {items().filter((item) => (item.key !== "templates" || onTemplates) && !(noHistory && (item.key === "library" || (item.key === "history" && !certificate))) && (item.visible?.({ noHistory: Boolean(noHistory), certificate: Boolean(certificate) }) ?? true)).map(({ key, label, icon: Icon }) => {
       const active = key === panel;
       return <button key={key} type="button" aria-pressed={key === "templates" ? undefined : active}
         aria-label={key === "checks" && flagged ? t`${label}, ${flagged} to look at` : label} title={label}
-        onClick={() => (key === "templates" ? onTemplates() : onPanel(key))}
+        onClick={() => (key === "templates" ? onTemplates?.() : onPanel(key))}
         className={`relative grid min-h-14 min-w-14 flex-1 place-items-center gap-0.5 rounded-control border px-1 py-1.5 text-[11px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus lg:flex-none ${active ? "border-accent-ink bg-accent-soft text-ink" : "border-transparent text-muted hover:bg-hover hover:text-ink"}`}>
         <Icon size={20} aria-hidden="true" />
         <span className="leading-tight">{label}</span>
@@ -44,7 +44,7 @@ export function StudioRail({ panel, onPanel, onTemplates, flagged, noHistory, ce
   </nav>;
 }
 
-const chip = (on: boolean) => `min-h-11 rounded-control px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-focus ${on ? "bg-panel text-ink shadow-sm" : "text-muted hover:text-ink"} disabled:opacity-40`;
+const chip = (on: boolean) => `min-h-11 rounded-control border border-transparent px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${on ? "border-line bg-panel text-ink" : "text-muted hover:text-ink"} disabled:border-line disabled:bg-surface disabled:text-muted`;
 const check = "flex min-h-11 items-center gap-2 text-sm text-ink";
 
 export function CanvasBar({ document, view, onView, onDocument, canEdit, frontOnly = false }: {

@@ -12,7 +12,8 @@ export const BARCODE_MIN_WIDTH_MM = { number: 30, desk: 75 } as const;
 export const BARCODE_MIN_HEIGHT_MM = 6;
 
 export function withSide(document: CardDocument, side: SideName, change: (current: Side) => Side): CardDocument {
-  return { ...document, [side]: change(document[side]) };
+  const next = change(document[side]);
+  return next === document[side] ? document : { ...document, [side]: next };
 }
 
 export function patchLayer(document: CardDocument, side: SideName, id: string, patch: Partial<Layer>) {
@@ -83,7 +84,8 @@ export function duplicateLayer(document: CardDocument, side: SideName, id: strin
   const copy: Layer = { ...source, id: newLayerId(), name: source.name ? `${source.name} copy`.slice(0, 40) : "",
     x_mm: round1(Math.min(source.x_mm + 2, document[side].page_width_mm - source.w_mm)),
     y_mm: round1(Math.min(source.y_mm + 2, document[side].page_height_mm - source.h_mm)) };
-  return { document: addLayer(document, side, copy), id: copy.id };
+  const next = addLayer(document, side, copy);
+  return { document: next, id: next === document ? null : copy.id };
 }
 
 /** Change the stock: both sides take the new size and layers scale to fit it. */

@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useId, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
 import type { Guides, Layer, Side, SideName, Watermark } from "./cardTypes";
 import { useAssetUrl } from "./CardLayerView";
@@ -20,7 +20,7 @@ import { WatermarkView } from "./WatermarkView";
 import { boundsOf, clickSelection, groupLabels, moveUnits, selectedLayers, type Patches } from "./selection";
 
 type Drag = { mode: DragMode; start: { x: number; y: number }; layers: Layer[]; layer: Layer;
-  moved: boolean; collapseTo: string[] | null };
+  patches: Patches | null; collapseTo: string[] | null };
 type Feedback = { guides: Guide[]; hints: SpacingHint[]; readout: Readout | null; gaps: Gap[] };
 const IDLE: Feedback = { guides: [], hints: [], readout: null, gaps: [] };
 
@@ -43,6 +43,7 @@ export function CardCanvas({ side, designId, values, mono, stock, selection, gri
   const surface = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ width: 480, height: 560 });
   const [feedback, setFeedback] = useState<Feedback>(IDLE);
+  const [preview, setPreview] = useState<Patches | null>(null);
   const drag = useRef<Drag | null>(null);
   const [marquee, setMarquee] = useState<MarqueeRect | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -66,30 +67,35 @@ export function CardCanvas({ side, designId, values, mono, stock, selection, gri
   const px = width / side.page_width_mm;
   const zoomed = zoom !== "fit" && zoom !== 1;
   const chosen = new Set(selection);
+  const interaction = useRef({ side, selection, readOnly, onSelect });
+  interaction.current = { side, selection, readOnly, onSelect };
   const labels = groupLabels(side.layers);
   const single = selection.length === 1 ? side.layers.find((layer) => layer.id === selection[0]) ?? null : null;
   const pan = usePanZoom({ viewport, surface, px, handTool });
   const guideLock = useGuideLockRef();
   const guideDrag = useGuideDrag({ surface, px, widthMm: side.page_width_mm, heightMm: side.page_height_mm,
     rulers: guidesOf(guides).rulers, onChange: readOnly ? undefined : onGuides });
-  const bounds = selection.length > 1 ? boundsOf(selectedLayers(side, selection).filter((layer) => !layer.hidden)) : null;
+  const displayed = preview ? side.layers.map((layer) => preview[layer.id] ? { ...layer, ...preview[layer.id] } : layer) : side.layers;
+  const bounds = selection.length > 1 ? boundsOf(displayed.filter((layer) => chosen.has(layer.id) && !layer.hidden)) : null;
 
   function onPointerMove(event: ReactPointerEvent) {
     const active = drag.current;
     if (!active || !active.layers.length) return;
     const { dx, dy } = pointerDeltaMm(active.start, { x: event.clientX, y: event.clientY }, px);
-    if (!active.moved && Math.hypot(dx * px, dy * px) < 3) return;
-    active.moved = true;
+    if (!active.patches) {
+      if (Math.hypot(dx * px, dy * px) < 3) return;
+      onCheckpoint();
+    }
     const start = active.layer;
     if (active.mode === "move") {
       const result = moveSelection(side, active.layers, dx, dy, { gridMm, free: event.altKey, guides });
-      onPatch(result.patches, false);
+      active.patches = result.patches;
       setFeedback({ guides: result.guides, hints: result.hints,
         gaps: result.box ? nearestGaps(side, result.box, active.layers.map((item) => item.id)) : [],
         readout: result.box ? { box: result.box, text: t`X ${mm(result.box.x)} · Y ${mm(result.box.y)} mm` } : null });
     } else if (active.mode === "resize") {
       const size = resizeLayer(side, start, dx, dy, { gridMm, stock, shift: event.shiftKey, free: event.altKey });
-      onPatch({ [start.id]: size }, false);
+      active.patches = { [start.id]: size };
       const resized = { x: start.x_mm, y: start.y_mm, w: size.w_mm, h: size.h_mm };
       setFeedback({ guides: [], hints: [], gaps: nearestGaps(side, resized, [start.id]), readout: { box: resized,
         text: t`W ${mm(size.w_mm)} × H ${mm(size.h_mm)} mm` } });
@@ -97,10 +103,11 @@ export function CardCanvas({ side, designId, values, mono, stock, selection, gri
       const rect = surface.current!.getBoundingClientRect();
       const centre = { x: rect.left + (start.x_mm + start.w_mm / 2) * px, y: rect.top + (start.y_mm + start.h_mm / 2) * px };
       const rotation = rotationAt(start, centre, { x: event.clientX, y: event.clientY }, event.shiftKey);
-      onPatch({ [start.id]: { rotation } }, false);
+      active.patches = { [start.id]: { rotation } };
       setFeedback({ guides: [], hints: [], gaps: [], readout: { box: { x: start.x_mm, y: start.y_mm, w: start.w_mm, h: start.h_mm },
         text: `${Math.round(rotation)}°` } });
     }
+    setPreview(active.patches);
   }
 
   const currentZoom = () => (zoom === "fit" ? width / room.width : zoom);
@@ -168,11 +175,14 @@ export function CardCanvas({ side, designId, values, mono, stock, selection, gri
     drag.current = null;
     pointerFocus.current = false;
     setFeedback(IDLE);
+    setPreview(null);
+    if (active?.patches && !readOnly) onPatch(active.patches, false);
     // A plain click (no drag) inside a bigger selection narrows it to what was clicked.
-    if (active && !active.moved && active.collapseTo) onSelect(active.collapseTo);
+    if (active && !active.patches && active.collapseTo) onSelect(active.collapseTo);
   }
 
-  function begin(event: ReactPointerEvent, layer: Layer, mode: Drag["mode"]) {
+  const begin = useCallback((event: ReactPointerEvent, layer: Layer, mode: DragMode) => {
+    const { side, selection, readOnly, onSelect } = interaction.current;
     event.stopPropagation();
     pointerFocus.current = true;
     const additive = event.shiftKey || event.ctrlKey || event.metaKey;
@@ -183,12 +193,14 @@ export function CardCanvas({ side, designId, values, mono, stock, selection, gri
     const collapseTo = mode === "move" && next.length > clicked.length ? clicked : null;
     const units = readOnly ? [] : mode === "move" ? moveUnits(selectedLayers(side, next).filter((item) => !item.hidden))
       .filter((unit) => unit.every((item) => !item.locked)).flat() : layer.locked ? [] : [layer];
-    if (units.length) {
-      onCheckpoint();
-      event.currentTarget.setPointerCapture?.(event.pointerId);
-    }
-    drag.current = { mode, start: { x: event.clientX, y: event.clientY }, layers: units, layer, moved: false, collapseTo };
-  }
+    if (units.length) event.currentTarget.setPointerCapture?.(event.pointerId);
+    drag.current = { mode, start: { x: event.clientX, y: event.clientY }, layers: units, layer, patches: null, collapseTo };
+  }, []);
+  const focus = useCallback((layer: Layer) => {
+    const { side, selection, onSelect } = interaction.current;
+    if (!pointerFocus.current && !selection.includes(layer.id)) onSelect(clickSelection(side.layers, [], layer.id));
+    pointerFocus.current = false;
+  }, []);
 
   return <div ref={viewport} data-card-viewport="" tabIndex={zoomed ? 0 : undefined} role={zoomed ? "region" : undefined}
     aria-label={zoomed ? t`${label}, zoomed in. Scroll to see all of it.` : undefined}
@@ -198,7 +210,7 @@ export function CardCanvas({ side, designId, values, mono, stock, selection, gri
       onAddGuide={readOnly ? undefined : onAddGuide}
       drag={readOnly || !onGuides ? undefined : { onStart: guideDrag.startNew, wasDrag: guideDrag.wasDrag }}>
     <div ref={surface} role="group" aria-label={label} data-card-canvas=""
-      className="relative select-none overflow-hidden rounded-[3.18mm] outline outline-1 outline-line"
+      className="relative select-none overflow-hidden outline outline-1 outline-line"
       style={{ width, height: side.page_height_mm * px }}
       onPointerMove={onSurfaceMove} onPointerUp={onSurfaceUp} onPointerCancel={onSurfaceUp}
       onWheel={onWheel} onPointerDown={onSurfaceDown}>
@@ -215,13 +227,10 @@ export function CardCanvas({ side, designId, values, mono, stock, selection, gri
         style={{ left: Math.min(marquee.x0, marquee.x1) * px, top: Math.min(marquee.y0, marquee.y1) * px,
           width: Math.abs(marquee.x1 - marquee.x0) * px, height: Math.abs(marquee.y1 - marquee.y0) * px }} /> : null}
       <span id={hintId} className="sr-only">{t`Arrow keys move the selection, Shift for 5 mm; Alt with arrows resizes. Shift-click adds to the selection; Alt-click picks one layer in a group.`}</span>
-      {side.layers.map((layer) => layer.hidden ? null : <CanvasLayerItem key={layer.id} layer={layer} px={px} values={values}
+      {displayed.map((layer) => layer.hidden ? null : <CanvasLayerItem key={layer.id} layer={layer} px={px} values={values}
         designId={designId} mono={mono} photoState={photoState} selected={chosen.has(layer.id)} readOnly={readOnly}
         handles={single?.id === layer.id && !readOnly && !layer.locked} group={layer.group ? labels[layer.group] : null}
-        hintId={hintId} onBegin={begin} onFocus={(item) => {
-          if (!pointerFocus.current && !chosen.has(item.id)) onSelect(clickSelection(side.layers, [], item.id));
-          pointerFocus.current = false;
-        }} />)}
+        hintId={hintId} onBegin={begin} onFocus={focus} />)}
       <CanvasOverlays px={px} guides={feedback.guides} hints={feedback.hints} bounds={bounds} readout={feedback.readout} gaps={feedback.gaps} />
     </div>
     </CanvasFrame>

@@ -14,7 +14,7 @@ export function LogoUpload({ designId, makerspaceId, disabled }: { designId: num
   const [round, setRound] = useState(false);
   const save = useSaveLogo(designId, makerspaceId);
   return <div className="grid gap-2">
-    <label className={`desk-button min-h-11 cursor-pointer text-center ${disabled || save.isPending ? "pointer-events-none opacity-60" : ""}`}>
+    <label className={`desk-button min-h-11 cursor-pointer text-center has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus ${disabled || save.isPending ? "pointer-events-none !border-line !bg-surface !text-muted" : ""}`}>
       {save.isPending ? t`Uploading…` : t`Upload a logo`}
       <input type="file" accept={ACCEPT} className="sr-only" disabled={disabled || save.isPending} onChange={(event) => {
         const picked = event.target.files?.[0] ?? null;
@@ -24,16 +24,13 @@ export function LogoUpload({ designId, makerspaceId, disabled }: { designId: num
     </label>
     {save.isError ? <p role="alert" className="text-xs text-danger">{save.error instanceof Error ? save.error.message : t`The logo could not be uploaded.`}</p> : null}
     {save.isSuccess ? <p role="status" className="text-sm text-muted">{t`Logo saved.`}</p> : null}
-    {file ? <>
+    {file ?
       <ImageCropDialog source={file} mode="bake" aspect={CROP_ASPECTS[0].aspect} shape={round ? "circle" : "rect"}
-        onCancel={() => setFile(null)}
+        onCirclePreviewChange={setRound} onCancel={() => setFile(null)}
         onApply={(result) => {
           if (!("blob" in result)) return;
           setFile(null);
           save.mutate(result.blob);
-        }} />
-      <label className="flex min-h-11 items-center gap-2 text-sm text-ink">
-        <input type="checkbox" checked={round} onChange={(event) => setRound(event.target.checked)} />{t`Preview as a circle`}</label>
-    </> : null}
+        }} /> : null}
   </div>;
 }

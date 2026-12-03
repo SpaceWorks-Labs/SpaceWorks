@@ -1,7 +1,7 @@
 // One layer on the free canvas: the focusable, selectable box (a keyboard stop), its drawing, and for a single
 // unlocked selection the resize (bottom-right) and rotate (top) handles. The canvas owns the drag logic.
 import { t } from "@lingui/core/macro";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import { memo, type PointerEvent as ReactPointerEvent } from "react";
 
 import type { Layer } from "./cardTypes";
 import { CardLayerView } from "./CardLayerView";
@@ -19,7 +19,7 @@ function label(layer: Layer, group: string | null) {
   return group ? t`${name} layer, group ${group}` : t`${name} layer`;
 }
 
-export function CanvasLayerItem({ layer, px, values, designId, mono, photoState, selected, handles, readOnly, group, hintId,
+export const CanvasLayerItem = memo(function CanvasLayerItem({ layer, px, values, designId, mono, photoState, selected, handles, readOnly, group, hintId,
   onBegin, onFocus }: {
   layer: Layer; px: number; values: Record<string, string>; designId: number; mono: boolean; photoState?: PhotoState;
   selected: boolean; handles: boolean; readOnly: boolean; group: string | null; hintId: string;
@@ -39,4 +39,4 @@ export function CanvasLayerItem({ layer, px, values, designId, mono, photoState,
         onPointerDown={(event) => onBegin(event, layer, "rotate")}><span className={dot} /></span>
     </> : null}
   </div>;
-}
+});

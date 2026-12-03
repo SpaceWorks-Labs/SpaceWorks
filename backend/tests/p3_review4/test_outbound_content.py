@@ -46,6 +46,7 @@ def test_payment_document_body_contains_canonical_url_and_local_inbox_link(world
 
 
 def test_smtp_source_rerender_preserves_outbound_links(world, monkeypatch):
+    from apps.integrations.models import EmailLog
     from apps.integrations.models_contract import NotificationDelivery
     from apps.integrations.notification_email_source import prepare
     from apps.integrations.delivery_content import content
@@ -58,8 +59,13 @@ def test_smtp_source_rerender_preserves_outbound_links(world, monkeypatch):
     monkeypatch.setattr("apps.integrations.notification_sources.render", lambda _: {
         "subject": "Notice", "text": "Body", "html": "<p>Body</p>", "link": local_link(world.space, "member")})
     monkeypatch.setattr("apps.hardware_requests.notifications_p2_email.render_email", lambda _, value: value)
-    log = Bag(source_metadata={"delivery_id": delivery.pk}, source_id=envelope.pk,
-              makerspace_id=world.space.pk, recipient_id=world.owner.pk)
+    log = EmailLog.objects.create(
+        makerspace=world.space, recipient=world.owner, to_email=world.owner.email,
+        feature=envelope.feature, stream=envelope.stream, event=envelope.event,
+        audience=envelope.audience, subject="Booking update",
+        source_kind="notification.envelope", source_id=envelope.pk,
+        source_metadata={"delivery_id": delivery.pk},
+    )
     assert prepare(log)
     result = content(log)
     url = public_url(world.space, "member", "").rstrip("/")

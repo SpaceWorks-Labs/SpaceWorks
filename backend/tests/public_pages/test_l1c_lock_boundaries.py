@@ -3,7 +3,8 @@
 from threading import Event as Signal
 import pytest
 from django.db import transaction
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from django.http import Http404
+from rest_framework.exceptions import ValidationError
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.events.models import Event, EventSeries
@@ -81,7 +82,10 @@ def test_all_storage_calls_are_outside_atomic_and_domain_locks_are_released(even
 def test_pending_quota_reservation_blocks_second_writer_during_storage(event_owner, object_store, monkeypatch):
     space, actor, event = event_owner
     size = len(website_assets.webp(picture().read()))
-    monkeypatch.setattr(limits, "resource_limit", lambda *args: size)
+    # CX7 (decision 1260) checks the original file against its separate upload cap.
+    baseline_limit = limits.resource_limit
+    monkeypatch.setattr(limits, "resource_limit",
+                        lambda space, key: size if key == "storage" else baseline_limit(space, key))
     entered, release = Signal(), Signal()
     def pause(bucket, verb, key):
         if verb == "put" and not key.startswith("staging/"):
@@ -90,11 +94,15 @@ def test_pending_quota_reservation_blocks_second_writer_during_storage(event_own
     object_store.hook = pause
     with database_worker(lambda: upload(event, actor)) as (future, _):
         try:
-            assert entered.wait(5)
+            if not entered.wait(5):
+                if future.done():
+                    future.result()
+                pytest.fail("First upload did not reach the final storage write within 5 seconds.")
             assert not EventPage.objects.filter(event=event).exists()
             assert Cleanup.objects.filter(storage_accounted=False, completed_at__isnull=True).count() == 1
-            with pytest.raises(ValidationError):
+            with pytest.raises(ValidationError) as raised:
                 upload(event, actor)
+            assert (raised.value.status_code, str(raised.value.detail["code"])) == (400, "limit_reached")
         finally:
             release.set()
         asset = future.result(timeout=15)
@@ -118,8 +126,10 @@ def test_authority_revocation_commits_during_storage_and_finalizer_refuses(event
         with database_worker(change) as (future, _):
             future.result(timeout=10)
     object_store.hook = revoke
-    with pytest.raises(PermissionDenied):
+    # Decisions 593(1), 733 and 1204 conceal the event once staff standing is revoked.
+    with pytest.raises(Http404) as raised:
         upload(event, actor)
+    assert type(raised.value) is Http404
     assert not EventPage.objects.filter(event=event).exists()
     assert not object_store.private
     assert Cleanup.objects.get().completed_at

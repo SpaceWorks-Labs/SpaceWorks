@@ -71,13 +71,22 @@ def test_sponsor_charges_and_pledges_follow_the_donations_mode(mode):
     from apps.payments.donations.sponsors import raise_charge
     from tests.return_helpers import make_member, make_space
     space = set_mode(make_space(f"mm-sponsor-{mode}"), "donations", mode)
+    # Decision 550 requires opting into fundraising before testing charge tracking.
+    space.enabled_features = sorted(
+        set(space.enabled_features) | {"finance.donations", "finance.sponsors", "finance.recurring_donations"}
+    )
+    space.save(update_fields=["enabled_features"])
     staff = make_member(f"mm-sponsor-{mode}-sm", space)
     sponsor = Sponsor.objects.create(makerspace=space, name="Acme", created_by=staff)
     if mode == FREE:
-        with pytest.raises(DonationRefused):
+        with pytest.raises(DonationRefused) as sponsor_refused:
             raise_charge(sponsor, actor=staff, amount=Decimal("500.00"))
-        with pytest.raises(DonationRefused):
+        assert sponsor_refused.value.status_code == 400
+        assert sponsor_refused.value.detail["code"] == "charges_off"
+        with pytest.raises(DonationRefused) as pledge_refused:
             create_pledge(space, _donor(space, f"mm-pledge-{mode}"), amount=Decimal("10.00"), interval="monthly")
+        assert pledge_refused.value.status_code == 400
+        assert pledge_refused.value.detail["code"] == "charges_off"
         assert charges(space, "sponsorship") == []
         return
     _charge, payment = raise_charge(sponsor, actor=staff, amount=Decimal("500.00"))

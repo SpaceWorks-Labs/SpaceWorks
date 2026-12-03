@@ -79,11 +79,10 @@ class AnalyticsView(APIView):
         responses={200: ANALYTICS_REPORT_RESPONSE, **ERROR_RESPONSES},
     )
     def get(self, request, makerspace_id, report_key="summary", *args, **kwargs):
-        # Inventory-first resolution, deliberately: scoping the queryset by the REPORT's
-        # own action would turn "you may not run this report" into a 404 instead of a
-        # 403, which is the contract pinned by
-        # test_report_rbac_status_codes_match_inventory_first_resolution.
-        makerspace = _makerspace_for_report_view(request.user, makerspace_id, report_key, request.query_params.get("subject_kind"))
+        makerspace = _makerspace_for_report_view(
+            request.user, makerspace_id, report_key, request.query_params.get("subject_kind"),
+            before=lambda sid: require_module(sid, "reports"),
+        )
         definition = reports.validate_report_key(report_key)
         if not definition.previewable:
             raise reports.ReportNotFound()
@@ -91,8 +90,8 @@ class AnalyticsView(APIView):
         from apps.payments.payout_session import is_payout_report, require_full_session
         if is_payout_report(definition):
             require_full_session(request)  # payee money is session-only (#224c)
-        require_report_action(request.user, definition, makerspace.id, request.query_params)
         require_module(makerspace, "reports")
+        require_report_action(request.user, definition, makerspace.id, request.query_params)
         _require_source_modules(makerspace, definition.required_modules)
         # Membership/money builders resolve calendar labels per space, including
         # organization runs; only subject adapters take pre-resolved instants.
@@ -116,7 +115,9 @@ class ReportCatalogView(APIView):
         responses={200: ReportCatalogSerializer, **ERROR_RESPONSES},
     )
     def get(self, request, makerspace_id, *args, **kwargs):
-        makerspace = _makerspace_for_catalog(request.user, makerspace_id)
+        makerspace = _makerspace_for_catalog(
+            request.user, makerspace_id, before=lambda sid: require_module(sid, "reports"),
+        )
         require_module(makerspace, "reports")
         entries = []
         for definition in REPORT_DEFINITIONS:

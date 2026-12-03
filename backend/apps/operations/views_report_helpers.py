@@ -59,13 +59,16 @@ def _date_param(request, name):
     return parsed
 
 
-def refuse_handout_only(user, makerspace):
+def refuse_handout_only(user, makerspace, *, before=None):
     """Decision 224(d): a counter-only (handout-only) role gets no inventory-wide report or export.
 
     The desk role holds view_inventory for item lookup and availability, which are served by
     the hardware routes, not here; reports and exports are a manager's surface.
+    An optional surface guard runs before the local refusal (673).
     """
     if rbac.is_handout_only(user, makerspace.id):
+        if before is not None:
+            before(makerspace.id)
         raise PermissionDenied()
     return makerspace
 
@@ -91,7 +94,7 @@ def makerspace_for_members_view(user, makerspace_id):
     return refuse_handout_only(user, get_object_or_404(queryset, pk=makerspace_id))
 
 
-def _makerspace_for_report_view(user, makerspace_id, report_key, subject_kind=None):
+def _makerspace_for_report_view(user, makerspace_id, report_key, subject_kind=None, *, before=None):
     """Inventory scope UNION the requested report's own action scope.
 
     Resolving through inventory alone locked out a VIEW_AUDIT-only reader (custom role or
@@ -129,11 +132,11 @@ def _makerspace_for_report_view(user, makerspace_id, report_key, subject_kind=No
     if space is None:
         # 593: staff standing with neither inventory nor the report's action is 403; no standing is 404.
         from apps.admin_api.permissions import deny_local
-        deny_local(user, makerspace_id)
-    return refuse_handout_only(user, space)
+        deny_local(user, makerspace_id, before=before)
+    return refuse_handout_only(user, space, before=before)
 
 
-def _makerspace_for_catalog(user, makerspace_id):
+def _makerspace_for_catalog(user, makerspace_id, *, before=None):
     queryset = Makerspace.objects.none()
     from .report_types import definition_actions
     actions = {action for definition in REPORT_DEFINITIONS if not definition.platform_only
@@ -146,8 +149,8 @@ def _makerspace_for_catalog(user, makerspace_id):
     if space is None:
         # 593: staff standing without any report action is 403; no standing (or no such space) is 404.
         from apps.admin_api.permissions import deny_local
-        deny_local(user, makerspace_id)
-    return refuse_handout_only(user, space)
+        deny_local(user, makerspace_id, before=before)
+    return refuse_handout_only(user, space, before=before)
 
 
 def _require_superadmin(user):

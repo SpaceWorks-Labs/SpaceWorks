@@ -26,6 +26,16 @@ ROLE_RESULTS = [
     ("fundraising", (200, 404, 404)), ("member", (403, 403, 403)),
 ]
 
+# 593/1069 (1070): with reports on, local staff missing the report action get 403.
+REPORTS_ON_ROLE_RESULTS = {
+    "machine_manager": (200, 200, 403),
+    "event_manager": (200, 403, 403),
+    "booking_manager": (200, 403, 403),
+    "technician": (200, 403, 403),
+    "shop_manager": (200, 403, 403),
+    "fundraising": (200, 403, 403),
+}
+
 
 def urls(space):
     return [reverse("report-catalog", args=[space.pk]),
@@ -41,10 +51,12 @@ def test_each_builtin_report_action_has_one_exact_result(role, statuses, native,
     actor = staff_account(space, "wp6-report-reader", role)
     client = personal_client(actor, space, native) if role == "member" else client_for(actor, space, native)
     # Browser members resolve through action-scoped querysets (no staff standing).
-    # Native member grants are refused earlier by staff-origin authentication.
+    # Native member grants are refused earlier by the delegated-route policy.
     if role == "member" and not native:
         statuses = (404, 404, 404)
-    if not installed:
+    if installed:
+        statuses = REPORTS_ON_ROLE_RESULTS.get(role, statuses)
+    else:
         space.enabled_modules.remove("reports")
         space.save(update_fields=["enabled_modules"])
     for url, status in zip(urls(space), statuses):
@@ -52,13 +64,32 @@ def test_each_builtin_report_action_has_one_exact_result(role, statuses, native,
         baseline = AuditLog.objects.count()
         with no_domain_writes():
             response = client.get(url)
-        if not installed and status == 200:
-            assert (response.status_code, response.data["code"], response.data["module"]) == (
-                404, "module_disabled", "reports")
+        if not installed:
+            # 673/675: the fixture gives active staff standing to every role except Member.
+            # Handover has that standing, so the reports gate precedes its desk-only refusal.
+            if role != "member":
+                expected = (404, {
+                    "detail": "reports is turned off for this makerspace.",
+                    "code": "module_disabled",
+                    "module": "reports",
+                })
+            elif native:
+                expected = (403, {
+                    "detail": "Native member sessions cannot use delegated authority.",
+                    "code": "permission_denied",
+                })
+            else:
+                expected = (404, {"detail": "Not found.", "code": "not_found"})
+            assert (response.status_code, response.data) == expected, (role, url)
             assert AuditLog.objects.count() == baseline
             continue
         assert response.status_code == status, (role, url, response.data)
-        if status != 200:
+        if status == 403 and installed and role in REPORTS_ON_ROLE_RESULTS:
+            assert response.data == {
+                "detail": "You do not have permission to perform this action.",
+                "code": "permission_denied",
+            }
+        elif status != 200:
             assert response.data["code"] == ("permission_denied" if status == 403 else "not_found")
         elif url.endswith("/catalog"):
             keys = {row["key"] for row in response.data["results"]}

@@ -5,20 +5,23 @@ repeat-damage rows only, read-only. Handout-only desks are refused by the shared
 """
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import require_action
+from apps.admin_api.permissions import gate_local_action, require_action
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.models import Makerspace
 from apps.operations import accountability
 
 
 def accountability_for(user, makerspace_id):
-    from .views_report_helpers import _makerspace_for_action_or_local_staff, makerspace_for_members_view
+    from .views_report_helpers import makerspace_for_members_view, refuse_handout_only
     if rbac.can(user, rbac.Action.MANAGE_MEMBERS, makerspace_id):
         makerspace = makerspace_for_members_view(user, makerspace_id)
-        require_action(user, rbac.Action.MANAGE_MEMBERS, makerspace.id)
         require_module(makerspace, "reports")
+        require_action(user, rbac.Action.MANAGE_MEMBERS, makerspace.id)
         return accountability.accountability_data(makerspace.id)
-    # 593: staff standing without view_inventory is 403 from require_action; no standing stays 404.
-    makerspace = _makerspace_for_action_or_local_staff(user, makerspace_id, rbac.Action.VIEW_INVENTORY)
-    require_action(user, rbac.Action.VIEW_INVENTORY, makerspace.id)
+    makerspace = gate_local_action(
+        user, rbac.Action.VIEW_INVENTORY, Makerspace.objects.all(), field="id", pk=makerspace_id,
+        before=lambda sid: require_module(sid, "reports"),
+    )
     require_module(makerspace, "reports")
+    refuse_handout_only(user, makerspace)
     return accountability.inventory_read_view(makerspace.id)

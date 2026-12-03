@@ -12,4 +12,5 @@ MULTI_SCOPE_BOUNDARIES = frozenset({
     "apps.events.hackathons.admission_transactions.command",
     "apps.integrations.notification_attachment_sources.attachment_source_boundary",
     "apps.integrations.notification_media._source_boundaries",
+    "apps.tenant_migration.gate_runtime.assert_request_write_allowed",  # Lock setup for one HTTP admission.
 })

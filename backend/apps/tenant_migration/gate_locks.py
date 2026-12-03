@@ -13,6 +13,10 @@ SOURCE_GATE_LOCK_NAMESPACE = 734_310
 UNSCOPED_WRITER_LOCK_KEY = 0
 
 
+def is_tenant_lock_key(value):
+    return isinstance(value, int) and 0 < value <= 2**31 - 1
+
+
 def acquire_shared(makerspace_id):
     _execute_transaction("pg_advisory_xact_lock_shared", makerspace_id)
 

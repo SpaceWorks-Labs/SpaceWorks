@@ -1,5 +1,6 @@
 from django.utils.translation import gettext
 import re
+from contextlib import nullcontext
 
 from rest_framework.exceptions import AuthenticationFailed
 from rest_framework.exceptions import PermissionDenied
@@ -16,8 +17,10 @@ from apps.accounts.claim_sessions import (
 from apps.accounts.claim_tenants import claim_tenant_matches
 from apps.accounts.claim_tokens import ClaimAccessToken
 from apps.accounts.claim_routes import CLAIM_REACHABLE_PREFIXES
-from apps.accounts.models import User
-from apps.accounts.authentication_device import heartbeat_device_grant, validated_device_grant
+from apps.accounts.authentication_device import (
+    heartbeat_device_grant,  # noqa: F401 - existing import surface
+    record_native_request, validate_device_scope, validated_device_grant,
+)
 from apps.accounts.tokens import validate_auth_generation
 from config.locale_resolution import activate_authenticated_locale, display
 
@@ -36,13 +39,40 @@ class SpaceWorksJWTAuthentication(JWTAuthentication):
     """Adds immediate device-grant checks while preserving ordinary JWT behavior."""
 
     def authenticate(self, request):
-        claim_authenticated = self._authenticate_claim(request)
+        return self._authenticate(request, record=True)
+
+    def validate(self, request):
+        """Admit a principal for a response-only probe without recording activity."""
+        return self._authenticate(request, record=False)
+
+    paused_targets = ()
+
+    def _authenticate(self, request, *, record):
+        from apps.tenant_migration.gate_runtime import late_http_admission
+
+        claim_authenticated = self._authenticate_claim(request, record=record)
         if claim_authenticated is not False:
             return claim_authenticated
         authenticated = super().authenticate(request)
         if authenticated is None:
             return None
         user, token = authenticated
+        with late_http_admission(request) if record else nullcontext():
+            grant, surface, restricted_ok = self._validate_session(request, user, token, record=record)
+            if record:
+                _assert_source_gate(request, user)
+        if record and grant is not None:
+            grant = record_native_request(request, user, token, restricted_ok=restricted_ok)
+        from apps.accounts.native_event_grants import session_authority_for
+        request.session_authority = session_authority_for(grant) if grant and grant.authority != "member" else surface
+        from apps.makerspaces.handle_gate import assert_handle_chosen
+        assert_handle_chosen(request, user)  # decision 308: typed `handle_required`
+        if record and grant is None:
+            from apps.accounts.channel_activity import note_web_request
+            note_web_request(request, user, token)
+        return authenticated
+
+    def _validate_session(self, request, user, token, *, record):
         if user.is_tenant_dump_stub or user.deletion_requested_at is not None:
             raise AuthenticationFailed(gettext("Account is not available."))
         validate_auth_generation(token)
@@ -63,12 +93,16 @@ class SpaceWorksJWTAuthentication(JWTAuthentication):
             mark_native_session(user)
             if not token.get("device_family_id"):
                 raise AuthenticationFailed(gettext("Invalid device authorization."))
-            grant = validated_device_grant(user, token, restricted_ok=restricted_ok)
+            grant = validated_device_grant(
+                user, token, restricted_ok=restricted_ok, record_revocations=record,
+                paused_targets=self.paused_targets if not record else (),
+            )
+            if not record:
+                request.validated_native_grant = grant
             # #162(2): a member grant carries no staff authority, a staff grant only its tenant's.
             from apps.accounts.session_authority import limit_staff_authority
             limit_staff_authority(user, [grant.staff_makerspace_id] if grant.authority == "staff" else ())
-        from apps.accounts.surface_policy import enforce_request
-        enforce_request(user, token, request, grant=grant, restricted_ok=restricted_ok)
+        self._enforce_surface(user, token, request, grant=grant, restricted_ok=restricted_ok)
         from apps.accounts.mfa_policy import assert_verified
         assert_verified(user, token)
         from apps.backup.recovery import assert_principal_allowed
@@ -94,46 +128,15 @@ class SpaceWorksJWTAuthentication(JWTAuthentication):
             validate_session(user, token)
             if request.headers.get("X-Makerspace-Id") is not None:
                 raise PermissionDenied(gettext("Native makerspace selection requires a device grant."))
-            _assert_source_gate(request, user)
-            request.session_authority = surface
-            from apps.makerspaces.handle_gate import assert_handle_chosen
-            assert_handle_chosen(request, user)  # decision 308: typed `handle_required`
-            from apps.accounts.channel_activity import note_web_request
-            note_web_request(request, user, token)
-            return authenticated
-        staff = grant.authority == "staff"
-        if grant.authority in ("staff", "event") and token.get("mfa_source") != "verified":
-            raise AuthenticationFailed(gettext("Native staff and event sessions require MFA."))
-        request.device_grant = grant
-        request.native_app_registration = grant.registration
-        from apps.makerspaces.origin_scope import validate_native_makerspace_scope
+        else:
+            validate_device_scope(request, user, token, grant, paused_targets=self.paused_targets if not record else ())
+        return grant, surface, restricted_ok
 
-        from apps.accounts.delegated_routes import DELEGABLE, MEMBERSHIP_ONLY, route_class
-        staff_route = route_class(getattr(request.resolver_match, "url_name", None)) in {DELEGABLE, MEMBERSHIP_ONLY}
-        if staff and staff_route and request.headers.get("X-Makerspace-Id") is None:
-            raise PermissionDenied(gettext("Native staff APIs require X-Makerspace-Id."))
-        selected = validate_native_makerspace_scope(request, user, grant)
-        membership = getattr(request, "selected_makerspace_membership", None)
-        activate_authenticated_locale(request, user, getattr(membership, "makerspace", None))
-        if staff and selected is not None:
-            kwargs = getattr(request.resolver_match, "kwargs", {}) or {}
-            for key in ("makerspace_id", "makerspace_pk"):
-                if key in kwargs and str(kwargs[key]) != str(selected):
-                    raise PermissionDenied(gettext("Makerspace target does not match the selected makerspace."))
-        _assert_source_gate(request, user)
-        grant = heartbeat_device_grant(user, token, restricted_ok=restricted_ok)
-        request.device_grant = grant
-        from apps.accounts.device_activity import record_device_activity
-        from apps.accounts.channel_activity import app_version_from, note_phone_request
-        record_device_activity(grant, getattr(request, "selected_makerspace_membership", None), app_version_from(request))
-        note_phone_request(request, grant, getattr(request, "selected_makerspace_membership", None))
-        from apps.accounts.native_event_grants import session_authority_for
-        request.session_authority = session_authority_for(grant) if grant.authority != "member" else surface
-        from apps.makerspaces.handle_gate import assert_handle_chosen
-        assert_handle_chosen(request, user)  # decision 308: typed `handle_required`
-        return user, token
+    def _enforce_surface(self, user, token, request, **kwargs):
+        from apps.accounts.surface_policy import enforce_request
+        enforce_request(user, token, request, **kwargs)
 
-    def _authenticate_claim(self, request):
+    def _authenticate_claim(self, request, *, record):
         header = self.get_header(request)
         if header is None:
             return False
@@ -153,9 +156,9 @@ class SpaceWorksJWTAuthentication(JWTAuthentication):
         try:
             claim = validated_claim_session(token)
         except ClaimSessionInvalid as exc:
-            from apps.presence.services import expire_claim_presence
-
-            expire_claim_presence(token.get("claim_session_id"))
+            if record:
+                from apps.presence.services import expire_claim_presence
+                expire_claim_presence(token.get("claim_session_id"))
             raise AuthenticationFailed(gettext("Claim session is no longer active.")) from exc
         if isinstance(policy, Refused):
             raise PermissionDenied(display(policy.reason))
@@ -184,7 +187,8 @@ class SpaceWorksJWTAuthentication(JWTAuthentication):
         request.session_authority = "member"
         request.selected_makerspace_id = claim.membership.makerspace_id
         activate_authenticated_locale(request, user, claim.membership.makerspace_id)
-        _assert_source_gate(request, user)
+        if record:
+            _assert_source_gate(request, user)
         return user, token
 
 
@@ -261,7 +265,12 @@ def _effective_session_surface(token):
 def _assert_source_gate(request, user=None):
     from apps.makerspaces.servability import admit_superadmin
     from apps.tenant_migration.gate_runtime import assert_request_write_allowed
+    from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 
     # #110/#190: a live platform superadmin also reaches paused spaces for this request.
     admit_superadmin(user)
-    assert_request_write_allowed(request, user=user)
+    try:
+        assert_request_write_allowed(request, user=user)
+    except SourceMigrationGateClosed as exc:
+        exc.admission_request = request
+        raise

@@ -207,7 +207,10 @@ class FrontendHMACMiddleware(PublishableKeyMixin, ClientScopeMixin):
                 return False
             request.api_client = client
             request.api_client_signature_verified = True
-            telemetry.record_signed_client_observation(request, client)
+            # The outer source gate has already refused this write. Signature and
+            # nonce checks still apply to the response-only admission pass.
+            if getattr(request, "source_gate_refusal", None) is None:
+                telemetry.record_signed_client_observation(request, client)
             return True
         except Exception:  # fail safe - never 500 the request flow
             set_failure_reason(request, BAD_SIGNATURE)
@@ -246,7 +249,7 @@ class FrontendHMACMiddleware(PublishableKeyMixin, ClientScopeMixin):
                 set_failure_reason(request, ORIGIN_DENIED)
                 return False
             valid = self._scope_checks_ok(request, client)
-            if valid:
+            if valid and getattr(request, "source_gate_refusal", None) is None:
                 telemetry.record_browser_client_observation(request, client)
             return valid
         except Exception:

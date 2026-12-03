@@ -2,18 +2,19 @@ from django.utils.translation import gettext
 from urllib.parse import urlsplit
 
 from django.conf import settings
+from django.db.models import Q
 from rest_framework.exceptions import PermissionDenied
 
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.makerspaces.origin_scope_routes import (
     QUERY_SCOPED_ROUTES,
-    MAKERSPACE_KWARG_ROUTES as _MAKERSPACE_KWARG_ROUTES,
-    MODEL_LOOKUPS as _MODEL_LOOKUPS,
+    MAKERSPACE_KWARG_ROUTES as _MAKERSPACE_KWARG_ROUTES,  # noqa: F401 - compatibility export
+    MODEL_LOOKUPS as _MODEL_LOOKUPS,  # noqa: F401 - compatibility export
     TARGET_SET_LOOKUPS,
     request_route_targets,
 )
 from apps.makerspaces.platform import makerspace_staff_origins
-from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.servability import servable_q, servable_queryset
 
 
 NO_STAFF_ORIGIN_SCOPE = object()
@@ -55,7 +56,7 @@ def origin_scoped_makerspace_id(request):
     return getattr(request, 'selected_makerspace_id', None)
 
 
-def validate_native_makerspace_scope(request, user, grant):
+def validate_native_makerspace_scope(request, user, grant, *, paused_targets=()):
     raw = request.headers.get('X-Makerspace-Id')
     if raw is None:
         return None
@@ -91,11 +92,20 @@ def validate_native_makerspace_scope(request, user, grant):
             )
 
     track = MakerspaceMembership.Track.STAFF if staff_grant else MakerspaceMembership.Track.COMMUNITY
-    memberships = servable_queryset(MakerspaceMembership.track_manager(track).filter(
+    tenant_scope = servable_q("makerspace")
+    if paused_targets and grant.authority in {"staff", "member"}:
+        # Used only by the suspension response probe. The route and header
+        # still have to identify the same tenant and the active row is required.
+        tenant_scope |= Q(
+            makerspace_id__in=paused_targets, makerspace__archived_at__isnull=True,
+            makerspace__lifecycle_state=Makerspace.LifecycleState.SUSPENDED,
+        )
+    memberships = MakerspaceMembership.track_manager(track).filter(
+        tenant_scope,
         user=user,
         makerspace_id=makerspace_id,
         status='active',
-    ), relation="makerspace").select_related('makerspace', 'assigned_role')
+    ).select_related('makerspace', 'assigned_role')
     membership = memberships.first()
     own_charges = False
     if membership is None:

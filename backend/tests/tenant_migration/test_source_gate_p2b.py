@@ -8,6 +8,7 @@ from apps.tenant_migration import middleware as gate_middleware
 from apps.tenant_migration.middleware import SourceMigrationGateMiddleware
 from tests.accounts.account_factories import make_staff as staff_account
 from tests.return_helpers import authenticated_client
+from tests.stage4.helpers import bearer_client
 from tests.tenant_migration.source_gate_helpers import (
     close_gate,
     make_actor,
@@ -67,25 +68,31 @@ def test_unscoped_login_is_not_refused_while_a_tenant_is_quiesced():
     assert response.status_code == 204
 
 
-def test_unresolvable_object_route_keeps_view_outcome_instead_of_423():
+def test_unresolvable_object_route_keeps_view_outcome_instead_of_423(monkeypatch):
     actor = make_actor("p2b-unresolved")
     frozen = make_space("p2b-unresolved-frozen")
     frozen.frontend_domain = "p2b-unresolved.example.test"
     frozen.frontend_domain_status = Makerspace.DomainStatus.VERIFIED
     frozen.save(update_fields=["frontend_domain", "frontend_domain_status"])
-    close_gate(frozen, actor)
-    middleware = SourceMigrationGateMiddleware(
-        lambda _request: HttpResponse(status=404)
-    )
+    local = staff_account(frozen, username="p2b-unresolved-manager")
+    client = bearer_client(local)
     url = reverse("admin-membership-capabilities", args=[2_147_483_647])
 
-    response = middleware(
-        RequestFactory().patch(
+    def patch():
+        return client.patch(
             f"{url}?makerspace_id=bogus",
-            data="{}",
-            content_type="application/json",
+            {"can_refer": True}, format="json",
             HTTP_ORIGIN="https://p2b-unresolved.example.test",
         )
-    )
 
-    assert response.status_code == 404
+    def unexpected_lock(makerspace_id):
+        pytest.fail(f"An unresolved object selected tenant lock {makerspace_id}.")
+
+    ordinary = patch()
+    close_gate(frozen, actor)
+    monkeypatch.setattr(gate_middleware, "boundary_tenant_write", unexpected_lock)
+    response = patch()
+
+    for result in (ordinary, response):
+        assert (result.status_code, result.json()["code"]) == (404, "not_found")
+        assert result.content == b'{"detail":"Not found.","code":"not_found"}'

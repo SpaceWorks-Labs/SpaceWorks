@@ -77,7 +77,8 @@ def test_staff_invitation_management_effect_and_switch(native, name, key, monkey
                      (lambda: send(peer_client, method, url), (403, "permission_denied"))],
             audit=("staff_invitation.revoked",))
         return
-    actions = () if method == "GET" else ("staff_invitation.revoked",) if name.endswith("revoke") else ("staff_invitation.sent",)
+    # Decision 1127: a resend audits the retired link (revoked, reason "resent") before the fresh send.
+    actions = () if method == "GET" else ("staff_invitation.revoked", "staff_invitation.sent")
     cycle(space, key, lambda: send(client, method, url), check,
           off=(404, "feature_disabled" if "." in key else "module_disabled"), audit=actions,
           foreign=lambda: send(foreign, method, url), foreign_native=native)

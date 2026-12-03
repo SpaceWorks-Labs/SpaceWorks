@@ -159,7 +159,11 @@ def test_resend_cooldown_and_login_by_email_or_username(monkeypatch):
         assert response.data["user"]["display_name"] == "Legacy Member"
         assert response.data["user"]["phone"] == "123"
         assert response.data["user"]["email_verified"] is False
+    # Decision 361: a restricted PERSON may still sign in (the session is then held to the narrow
+    # restricted-route admission on every request); a deactivated account never signs in.
     User.objects.filter(pk=user.pk).update(access_status=User.AccessStatus.RESTRICTED)
+    assert client.post(LOGIN_URL, {"username": user.email, "password": PASSWORD}, format="json").status_code == 200
+    User.objects.filter(pk=user.pk).update(is_active=False)
     assert client.post(LOGIN_URL, {"username": user.email, "password": PASSWORD}, format="json").status_code == 401
 
 

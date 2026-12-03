@@ -15,7 +15,8 @@ def account_schema():
 
 
 def test_all_account_routes_document_auth_and_typed_errors(account_schema):
-    assert len(account_schema["paths"]) == 9
+    # 9 owned-account paths plus the subject-export list and detail (the download path makes 11).
+    assert len(account_schema["paths"]) == 11
     for operations in account_schema["paths"].values():
         for method, operation in operations.items():
             if method not in {"get", "post", "patch", "delete"}:

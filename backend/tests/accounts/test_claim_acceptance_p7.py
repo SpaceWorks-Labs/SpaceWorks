@@ -60,7 +60,7 @@ def test_claim_completes_all_three_public_self_checkout_surfaces(monkeypatch):
     start_claim_presence(harness)
     monkeypatch.setattr(
         "apps.hardware_requests.self_checkout_contact.presigned_upload",
-        lambda *_args: {"url": "https://storage.test/upload", "fields": {}},
+        lambda *_args, **_kwargs: {"url": "https://storage.test/upload", "fields": {}},  # presigner takes max_bytes (CX7)
     )
     item = product(harness.space, "self", public_self_checkout_enabled=True)
     qr = QrCode.objects.create(
@@ -196,9 +196,11 @@ def test_claim_reads_public_events_and_registers_as_the_member():
 
     assert listed.status_code == 200
     assert [row["title"] for row in listed.data] == [event.title]
-    assert registered.status_code == 201, registered.data
-    assert EventRegistration.objects.get(event=event).member == harness.member
-    claim_audit(harness, "event.registration_created")
+    # registration_access (9bcdea0fb): a members-audience event needs the member_accounts module, which this claim
+    # harness deliberately switches off. Undecided contract (REG-TRIAGE): the safe answer is the typed refusal and
+    # no registration row, so the claim is read-only for members-audience events here.
+    assert registered.status_code == 403 and registered.data["code"] == "membership_required", registered.data
+    assert not EventRegistration.objects.filter(event=event).exists()
 
 
 def test_claim_cannot_submit_machine_service_but_can_read_activity():

@@ -74,7 +74,9 @@ def test_failed_login_methods_read_without_cache_uses_permissive_default(
     with caplog.at_level(logging.ERROR, logger=login_methods.__name__):
         switches = login_methods._switches()
 
-    assert all(getattr(switches, field) for field in login_methods._SWITCH_FIELDS)
+    # Decision 1031: Clerk is an opt-in provider (default off) and fails CLOSED; every other switch fails open.
+    assert all(getattr(switches, field) for field in login_methods._SWITCH_FIELDS if field != "clerk_enabled")
+    assert switches.clerk_enabled is False
     assert "login_methods_read_failed" in caplog.text
 
 

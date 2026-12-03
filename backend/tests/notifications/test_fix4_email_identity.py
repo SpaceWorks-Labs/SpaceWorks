@@ -9,6 +9,7 @@ from django.core.mail import get_connection
 from django.db import close_old_connections, IntegrityError, transaction
 from django.utils import timezone
 
+from apps.integrations import dispatch_delivery
 from apps.integrations.models_contract import NotificationDelivery
 from apps.integrations.models_email import EmailLog
 from apps.integrations.notification_builtin import send_builtin
@@ -57,22 +58,33 @@ def test_sent_log_reconciles_worker_death_without_another_mail(email_delivery):
 
 def test_accepted_receipt_survives_failed_sent_write(email_delivery, monkeypatch):
     _, row, _ = email_delivery
-    original = EmailLog.save
+    original = dispatch_delivery.lease_save
+
     class WorkerDeath(BaseException):
         pass
-    def die_before_sent(log, *args, **kwargs):
-        if log.source_kind == "notification.envelope" and log.status == "sent" and "status" in kwargs.get("update_fields", ()):
+
+    def die_before_sent(log, update_fields):
+        if (log.source_kind == "notification.envelope"
+                and log.status == EmailLog.Status.SENT and "status" in update_fields):
             raise WorkerDeath()
-        return original(log, *args, **kwargs)
-    monkeypatch.setattr(EmailLog, "save", die_before_sent)
-    with pytest.raises(WorkerDeath):
-        send(row.pk)
-    monkeypatch.setattr(EmailLog, "save", original)
+        return original(log, update_fields)
+
+    # Decision 1256 requires canonical sends to run outside a transaction.
+    assert transaction.get_autocommit()
+    with monkeypatch.context() as patch:
+        # FIX-876 finalizes mail with a lease-checked update.
+        patch.setattr(dispatch_delivery, "lease_save", die_before_sent)
+        with pytest.raises(WorkerDeath):
+            send(row.pk)
+
     log = EmailLog.objects.get(source_kind="notification.envelope")
-    assert (log.source_metadata["canonical_acceptance"], len(mail.outbox)) == ("accepted", 1)
+    assert (log.status, log.source_metadata["canonical_acceptance"], len(mail.outbox)) == (
+        EmailLog.Status.PENDING, "accepted", 1)
     expire(row)
     send(row.pk)
     row.refresh_from_db()
+    log.refresh_from_db()
+    assert log.status == EmailLog.Status.SENT
     assert (row.state, row.attempt_count, row.provider_id, row.last_error) == ("sent", 1, f"email:{log.pk}", "")
     assert EmailLog.objects.filter(source_kind="notification.envelope").count() == 1
     assert len(mail.outbox) == 1

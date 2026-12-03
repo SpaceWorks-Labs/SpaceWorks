@@ -33,13 +33,15 @@ def _prerequisites(key, seen=None):
     """Every module and feature key the capability needs, transitively."""
     definition = FEATURES[key]
     modules = {m for m in (definition.parent_module, *definition.requires_modules) if m}
-    features = set(definition.requires_features)
+    required_features = set(definition.requires_features)
     if key in LOAN_FEATURES and key != "loans.enabled":
         # The Inventory master and its own parent module (decision 254).
-        master_modules, master_features = _prerequisites("loans.enabled")
-        modules |= master_modules
-        features |= master_features | {"loans.enabled"}
-    for feature in definition.requires_features:
+        required_features.add("loans.enabled")
+    if key == "finance.sponsors":
+        # The stored sponsor choice reads off while its donations master is off (decision 550).
+        required_features.add("finance.donations")
+    features = required_features.copy()
+    for feature in required_features:
         sub_modules, sub_features = _prerequisites(feature)
         modules |= sub_modules
         features |= sub_features

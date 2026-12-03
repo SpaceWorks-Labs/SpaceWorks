@@ -97,7 +97,10 @@ def test_invitation_feature_off_rolls_back_creation_and_never_delivers():
                 "first_staff_invite": {"email": "desk@example.test", "role_slug": "space_manager"}
             }), format="json",
         )
-    assert response.status_code == 400, response.data
+    # The shared SurfaceOff guard returns a typed 404 for disabled features (#95, #183B).
+    assert response.status_code == 404, response.data
+    assert response.data["code"] == "feature_disabled"
+    assert response.data["feature"] == "staff.invitations"
     assert not Makerspace.objects.filter(slug="wizard-forge").exists()
     assert not StaffInvitation.objects.exists()
     delivery.assert_not_called()

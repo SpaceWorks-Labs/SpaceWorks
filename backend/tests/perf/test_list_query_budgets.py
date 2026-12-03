@@ -1,6 +1,6 @@
 """Query budgets for the hot list endpoints.
 
-Each test seeds more rows than one page holds and asserts the request stays under a fixed
+Each test seeds multiple rows and asserts the request stays under a fixed
 number of queries. A budget is a ceiling, not a target: the point is that adding a
 ``SerializerMethodField`` that hits the database per row turns a 6-query page into a
 30-query page, and this file is what turns that into a red build instead of a slow queue.
@@ -29,6 +29,12 @@ ROWS = 30  # more than one PageNumberPagination page (24)
 # membership + role resolution, module and servability checks, count + page) regardless of
 # row count. An N+1 on a 30-row seed would put them at 50+, so 24 catches it with headroom.
 BUDGET = 24
+# Decisions 593/733: the queue's local-staff/action gate checks tenant servability and
+# role authority before the page query. Allow the four queries over the old ceiling
+# seen on both handover lists. Pending also resolves REJECT_REQUEST alongside
+# ACCEPT_REQUEST (three queries for role scope, organization grants and servability).
+HANDOVER_QUEUE_BUDGET = BUDGET + 4
+PENDING_QUEUE_BUDGET = HANDOVER_QUEUE_BUDGET + 3
 
 
 @pytest.fixture
@@ -84,7 +90,7 @@ def test_pending_requests_queue(space, client, django_assert_max_num_queries):
             status=HardwareRequest.Status.PENDING_APPROVAL
         )
     url = reverse("hardware_requests:pending-requests", kwargs={"makerspace_id": space.pk})
-    with django_assert_max_num_queries(BUDGET):
+    with django_assert_max_num_queries(PENDING_QUEUE_BUDGET):
         _assert_page(client.get(url))
 
 
@@ -92,7 +98,7 @@ def test_accepted_requests_queue(space, client, django_assert_max_num_queries):
     for product in _products(space):
         make_accepted_request(space, product, 1)
     url = reverse("hardware_requests:accepted-requests", kwargs={"makerspace_id": space.pk})
-    with django_assert_max_num_queries(BUDGET):
+    with django_assert_max_num_queries(HANDOVER_QUEUE_BUDGET):
         _assert_page(client.get(url))
 
 
@@ -100,7 +106,7 @@ def test_active_loans_list(space, manager, client, django_assert_max_num_queries
     for product in _products(space, n=12):
         make_issued_request(space, manager, [(product, 1)])
     url = reverse("hardware_requests:active-loans", kwargs={"makerspace_id": space.pk})
-    with django_assert_max_num_queries(BUDGET):
+    with django_assert_max_num_queries(HANDOVER_QUEUE_BUDGET):
         _assert_page(client.get(url))
 
 

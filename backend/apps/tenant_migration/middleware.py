@@ -1,12 +1,13 @@
 from contextlib import ExitStack
 
-from django.http import HttpResponse, JsonResponse
+from django.http import JsonResponse
 from django.urls import Resolver404, resolve
 
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.origin_scope import origin_scoped_makerspace_id
 from apps.makerspaces.origin_scope_routes import authoritative_route_resolution
 from apps.makerspaces.servability import servable_queryset
+from apps.space_controls.errors import SpaceSuspended
 from apps.tenant_migration.gate_errors import (
     SourceMigrationGateClosed,
     SourceMigrationGateUnavailable,
@@ -22,7 +23,6 @@ from apps.space_controls.superadmin_bypass import mark_dispatched
 
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
-DELEGATED_LOCK_CODES = frozenset({"space_read_only", "tenant_migration_quiesced"})
 
 
 class SourceMigrationGateMiddleware:
@@ -51,14 +51,16 @@ class SourceMigrationGateMiddleware:
             # sender/cutover/source lock order. Tenant status/proof application
             # remains protected by its own inner tenant_write transaction.
             return self.get_response(request)
-        makerspace_ids = _makerspace_ids(request, match)
+        targets, recognized = authoritative_route_resolution(request)
+        makerspace_ids = _makerspace_ids(request, match, targets, recognized)
         from apps.space_controls import superadmin_bypass
         from apps.space_controls.write_policy import http_context
         bypass = superadmin_bypass.for_request(request, match.url_name or "")
+        addressed = bool(targets or {"makerspace_slug", "public_code"}.intersection(match.kwargs))
         with http_context(request.path_info, match.url_name or ""), superadmin_bypass.scope(bypass):
-            return self._dispatch(request, match, makerspace_ids)
+            return self._dispatch(request, match, makerspace_ids, addressed)
 
-    def _dispatch(self, request, match, makerspace_ids):
+    def _dispatch(self, request, match, makerspace_ids, addressed):
         try:
             refusal_exempt = match.view_name in HTTP_EXEMPTIONS
             if match.view_name in SELF_LOCKING_HTTP_ROUTES:
@@ -76,29 +78,93 @@ class SourceMigrationGateMiddleware:
                 mark_dispatched()
                 return self.get_response(request)
         except SourceMigrationGateClosed as exc:
-            return _concealed_from(request, makerspace_ids, exc) or _locked_response(exc)
+            exc = _lifecycle_refusal(exc, makerspace_ids)
+            if addressed and hasattr(match.func, "cls"):
+                # Stop at process_view after the ordinary request middleware has run.
+                # Response middleware then handles CORS, locale, and security headers.
+                request.source_gate_refusal = (makerspace_ids, exc)
+                return self.get_response(request)
+            return _locked_response(exc)
         except SourceMigrationGateUnavailable as exc:
             return _unavailable_response(exc)
+
+    def process_view(self, request, view_func, view_args, view_kwargs):
+        refusal = getattr(request, "source_gate_refusal", None)
+        if refusal is None:
+            return None
+        from apps.tenant_migration.locked_request import locked_api_response
+
+        targets, exc = refusal
+        return locked_api_response(request, request.resolver_match, targets, exc, _lock_payload(exc))
 
     def process_exception(self, request, exception):
         """Render refusals raised after authentication resolves the tenant."""
         if isinstance(exception, SourceMigrationGateClosed):
+            match = getattr(request, "resolver_match", None)
+            if match is not None and exception.code == SourceMigrationGateClosed.code:
+                targets, recognized = authoritative_route_resolution(request)
+                exception = _lifecycle_refusal(exception, _makerspace_ids(request, match, targets, recognized))
             return _locked_response(exception)
         if isinstance(exception, SourceMigrationGateUnavailable):
             return _unavailable_response(exception)
         return None
 
 
-def _makerspace_ids(request, match):
+def _lifecycle_refusal(refusal, targets):
+    # The source gate checks the freeze first. A pause owns the HTTP response
+    # even when the source boundary also forbids the write.
+    if refusal.code == SourceMigrationGateClosed.code and Makerspace.objects.filter(
+        pk__in=targets, lifecycle_state=Makerspace.LifecycleState.SUSPENDED,
+    ).exists():
+        return SpaceSuspended()
+    return refusal
+
+
+def admit_paused_staff_notice(request, principal, targets):
+    """Finish checking a browser JWT for a refusal after staff scoping hid the space."""
+    from rest_framework.exceptions import NotFound
+
+    from apps.accounts.delegated_routes import DELEGABLE, MEMBERSHIP_ONLY, route_class
+    from apps.accounts.mfa_policy import assert_verified
+    from apps.accounts.staff_identity import require_staff_mfa, staff_holder_q
+    from apps.accounts.staff_network import assert_staff_network
+    from apps.accounts.web_sessions import validate_session
+    from apps.backup.recovery import assert_principal_allowed
+    from apps.makerspaces.handle_gate import assert_handle_chosen
+    from apps.makerspaces.origin_scope import staff_origin_scope_allows
+    from apps.makerspaces.origin_scope_routes import request_route_targets
+
+    user, token = principal
+    name, route_targets, invalid, _recognized = request_route_targets(request)
+    if (
+        invalid or route_targets != set(targets) or not staff_origin_scope_allows(request)
+        or route_class(name) not in {DELEGABLE, MEMBERSHIP_ONLY}
+        or token.get("surface") != "member" or token.get("device_grant_id")
+        or request.headers.get("X-Makerspace-Id") is not None
+        or (user.self_registered_at is not None and user.email_verified_at is None)
+    ):
+        raise NotFound()
+    holders = type(user)._base_manager.filter(pk=user.pk)
+    if not all(holders.filter(staff_holder_q(target)).exists() for target in targets):
+        raise NotFound()
+    assert_staff_network(request, user, targets)
+    require_staff_mfa(user, token, route=name)
+    assert_verified(user, token)
+    assert_principal_allowed(user)
+    validate_session(user, token)
+    request.session_authority = "member"
+    assert_handle_chosen(request, user)
+    return principal
+
+
+def _makerspace_ids(request, match, targets, route_recognized):
+    # Gate resolution is advisory: failures fall through to an unscoped lock. The
+    # middleware must never decide whether a route exists or who may call it.
+    if targets:
+        return tuple(sorted(targets))
     selected = getattr(request, "selected_makerspace_id", None)
     if selected is not None:
         return (selected,)
-
-    # Gate resolution is advisory: failures fall through to an unscoped lock. The
-    # middleware must never decide whether a route exists or who may call it.
-    targets, route_recognized = authoritative_route_resolution(request)
-    if targets:
-        return tuple(sorted(targets))
 
     identifier = match.kwargs.get("makerspace_slug")
     if identifier is not None:
@@ -147,114 +213,15 @@ def _public_identifier_makerspace_id(identifier):
         return None
 
 
-class _DelegatedLockAuthentication:
-    """Use the delegated credential only for the lock response's standing check."""
-
-    def __init__(self, authenticator, makerspace_ids):
-        self.authenticator = authenticator
-        self.makerspace_ids = makerspace_ids
-
-    def authenticate(self, request):
-        actor = self.authenticator.bare_user(request, self.makerspace_ids)
-        return (actor, None) if actor is not None else None
-
-
-def _concealed_from(request, makerspace_ids, refusal):
-    """The response that hides a locked space from a caller with no standing in it, or None (CEN-AE defect 2, decision 1081(2)).
-
-    The lock is taken before the view authenticates, so a suspended, read-only or frozen pk-addressed space used to answer 423 where a
-    missing one answered 404 -- an existence oracle. Only the space's own members, staff and grant holders need to learn it is locked;
-    an outsider or an anonymous caller gets the missing space's 404. The caller is resolved exactly as the view would resolve it (the
-    view's own authenticators: session, token, forced auth); an authentication failure (bad token, CSRF) answers as the view would, which
-    is the same for a real and a missing space. Standing comes from membership, organization and grant ROWS, never the action set that
-    the lock empties. Routes not addressed by the numeric path id keep the 423: a public slug names a public space.
-    """
-    match = getattr(request, "resolver_match", None)
-    if not makerspace_ids or "makerspace_id" not in (getattr(match, "kwargs", None) or {}):
-        return None
-    from rest_framework.exceptions import APIException
-    from rest_framework.renderers import JSONRenderer
-    from rest_framework.request import Request
-    from rest_framework.views import APIView
-    from apps.apiclients.person_auth import OAuthPersonAuthentication, PersonalAccessTokenAuthentication
-    callback = match.func
-    view_class = getattr(callback, "cls", APIView)
-    try:
-        view = view_class(**getattr(callback, "initkwargs", {}))
-        view.args, view.kwargs = match.args, match.kwargs
-        authenticators = view.get_authenticators()
-        if refusal.code in DELEGATED_LOCK_CODES:
-            authenticators = [
-                _DelegatedLockAuthentication(authenticator, makerspace_ids)
-                if type(authenticator) in (PersonalAccessTokenAuthentication, OAuthPersonAuthentication)
-                else authenticator
-                for authenticator in authenticators
-            ]
-        # The view's parsers too: an authenticator may read the body (signed API clients), and a Request with no parsers answers 415.
-        drf_request = Request(request, authenticators=authenticators, parsers=view.get_parsers(),
-                              parser_context=view.get_parser_context(request))
-        view.request = drf_request
-        try:
-            actor = drf_request.user
-        except (SourceMigrationGateClosed, SourceMigrationGateUnavailable):
-            actor = _bare_jwt_user(authenticators, drf_request)
-            if actor is None:
-                return _not_found_response()
-        except APIException as failure:
-            # The existing JWT standing check also covers refusals from its route policy.
-            actor = _bare_jwt_user(authenticators, drf_request)
-            if actor is None:
-                response = view.handle_exception(failure)
-                response.headers["Content-Type"] = "application/json"
-                return HttpResponse(JSONRenderer().render(response.data), status=response.status_code,
-                                    headers=response.headers)
-    except Exception:  # noqa: BLE001 -- an unverifiable caller has no standing
-        return _not_found_response()
-    if actor is None or not getattr(actor, "is_authenticated", False):
-        return _not_found_response()
-    return None if all(_has_row_standing(actor, makerspace_id) for makerspace_id in makerspace_ids) else _not_found_response()
-
-
-def _bare_jwt_user(authenticators, request):
-    """Resolve the JWT identity for the existing lock standing check."""
-    from rest_framework_simplejwt.authentication import JWTAuthentication
-    for authenticator in authenticators:
-        if isinstance(authenticator, JWTAuthentication):
-            try:
-                found = JWTAuthentication.authenticate(authenticator, request)
-            except Exception:  # noqa: BLE001
-                return None
-            if found:
-                return found[0]
-    return None
-
-
-def _has_row_standing(actor, makerspace_id):
-    """Member, staff, organization member or grant holder of this space, whatever its lock state (rows, not rbac's action set)."""
-    if getattr(actor, "is_superuser", False) or getattr(actor, "account_kind", None) == "platform":
-        return True
-    from apps.makerspaces.models import MakerspaceMembership
-    if MakerspaceMembership._base_manager.filter(makerspace_id=makerspace_id, user_id=actor.pk, status="active").exists():  # both tracks
-        return True
-    from apps.organizations.models import OrganizationMembership
-    if OrganizationMembership.objects.filter(user_id=actor.pk, status="active",
-                                             organization__makerspace_links__makerspace_id=makerspace_id).exists():
-        return True
-    from apps.makerspaces.resource_grant_sources import has_authority
-    return has_authority(actor, makerspace_ids=[makerspace_id])
-
-
-def _not_found_response():
-    from rest_framework.exceptions import NotFound
-    return JsonResponse({"detail": str(NotFound.default_detail), "code": NotFound.default_code}, status=404,
-                        json_dumps_params={"separators": (",", ":"), "ensure_ascii": False})
-
-
-def _locked_response(exc):
+def _lock_payload(exc):
     payload = {"detail": str(exc), "code": exc.code}
     if getattr(exc, "purpose", None):
         payload["purpose"] = exc.purpose
-    return JsonResponse(payload, status=423)
+    return payload
+
+
+def _locked_response(exc):
+    return JsonResponse(_lock_payload(exc), status=423)
 
 
 def _unavailable_response(exc):

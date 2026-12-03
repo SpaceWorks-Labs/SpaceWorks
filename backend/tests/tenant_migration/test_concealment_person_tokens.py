@@ -24,7 +24,6 @@ from tests.hardware_requests.test_phase2_person_credential_boundary import deleg
 from tests.makerspaces.test_hidden_space_and_export_1129 import MISSING, _lock
 from tests.return_helpers import authenticated_client, make_member, make_space, make_user
 
-
 pytestmark = pytest.mark.django_db(transaction=True)
 LOCKS = [("read_only", "space_read_only"), ("frozen", "tenant_migration_quiesced")]
 
@@ -35,17 +34,23 @@ def delegated_routes(settings):
     settings.HMAC_PROTECTED_PATH_PREFIXES = ["/api/v1/public/"]
 
 
-def _token(kind, actor, space, scopes):
+def _token(kind, actor, space, scopes, *, session=None):
     if kind == "pat":
         binding = {"makerspace": space.pk} if any(scope.startswith("staff:") for scope in scopes) else {}
-        response = _create(actor, scopes=scopes, **binding)
+        if session is None:
+            response = _create(actor, scopes=scopes, **binding)
+        else:
+            response = session.post("/api/v1/auth/access-tokens", {
+                "name": "Sync", "scopes": scopes, "expires_in_days": 30, **binding,
+            }, format="json")
         assert response.status_code == 201, response.content
         return response.json()["token"]
     registered = _register(space, allowed_scopes=scopes)
     assert registered.status_code == 201, registered.content
     app = registered.json()
     verifier, query = _query(app, scope=" ".join(scopes))
-    consent = authenticated_client(actor).post(f"/api/v1/auth/oauth/authorize?{query}", {"allow": True}, format="json")
+    session = session if session is not None else authenticated_client(actor)
+    consent = session.post(f"/api/v1/auth/oauth/authorize?{query}", {"allow": True}, format="json")
     assert consent.status_code == 200, consent.content
     code = parse_qs(urlsplit(consent.json()["redirect_to"]).query)["code"][0]
     exchanged = APIClient().post("/api/v1/oauth/token/", {
@@ -71,6 +76,9 @@ def _assert_same_refusal(answer, missing, status, code):
     assert (missing.status_code, missing.json()["code"]) == (status, code), missing.content
     assert (answer.status_code, answer.json()["code"]) == (status, code), answer.content
     assert answer.content == missing.content
+    assert {key: value for key, value in answer.headers.items() if key != "X-Request-ID"} == {
+        key: value for key, value in missing.headers.items() if key != "X-Request-ID"
+    }
 
 
 @pytest.mark.parametrize("kind", ["pat", "oauth"])
@@ -105,6 +113,7 @@ def test_delegated_bearer_concealment_and_revocation(kind, state, code):
     assert (missing.status_code, missing.json()["code"]) == (401, "authentication_failed"), missing.content
     assert (revoked.status_code, revoked.json()["code"]) == (401, "authentication_failed"), revoked.content
     assert revoked.content == missing.content
+    assert revoked["WWW-Authenticate"] == missing["WWW-Authenticate"] == 'Bearer realm="api"'
 
 
 @pytest.mark.parametrize("kind", ["pat", "oauth"])
@@ -198,7 +207,7 @@ def test_locked_space_checks_live_oauth_connection(change):
 
 
 @pytest.mark.parametrize("kind", ["pat", "oauth"])
-@pytest.mark.parametrize("state,code", [*LOCKS, ("suspended", "not_found")])
+@pytest.mark.parametrize("state,code", [*LOCKS, ("suspended", "not_found"), ("suspended_frozen", "not_found")])
 def test_community_member_delegated_write_respects_lock_type(kind, state, code):
     space = world("delegated-community", {"membership"}, {"membership.volunteer_credit"})
     actor = make_user("delegated-community-actor", access_status=User.AccessStatus.ACTIVE)
@@ -207,11 +216,38 @@ def test_community_member_delegated_write_respects_lock_type(kind, state, code):
     client = _bearer(_token(kind, actor, space, ["account:write"]))
     opened = _member_post(client, space.pk)
     assert opened.status_code == 201, opened.content
-    _lock(space, state)
+    if state == "suspended_frozen":
+        _lock(space, "suspended")
+        _lock(space, "frozen")
+    else:
+        _lock(space, state)
 
     refused = _member_post(client, space.pk)
-    if state == "suspended":
+    if state.startswith("suspended"):
         _assert_same_refusal(refused, _member_post(client, MISSING), 404, code)
     else:
         assert (refused.status_code, refused.json()["code"]) == (423, code), refused.content
     assert VolunteerHourEntry.objects.filter(makerspace=space, member=actor).count() == 1
+
+
+@pytest.mark.parametrize("kind", ["pat", "oauth"])
+def test_member_read_scope_gets_ordinary_missing_space_refusal(kind):
+    space = world("delegated-member-read", {"membership"}, {"membership.volunteer_credit"})
+    actor = make_user("delegated-member-reader", access_status=User.AccessStatus.ACTIVE)
+    make_membership(actor, space)
+    client = _bearer(_token(kind, actor, space, ["account:read"]))
+    _lock(space, "read_only")
+    _assert_same_refusal(_member_post(client, space.pk), _member_post(client, MISSING), 403, "permission_denied")
+
+
+@pytest.mark.parametrize("kind", ["pat", "oauth"])
+def test_bulk_import_lock_requires_edit_inventory(kind):
+    space = world("delegated-import-action", {"bulk_import"})
+    actor = make_member("delegated-event-manager", space, membership_role="event_manager")
+    client = _bearer(_token(kind, actor, space, ["staff:write"]))
+    ordinary = _staff_post(client, space)
+    assert (ordinary.status_code, ordinary.json()["code"]) == (403, "permission_denied"), ordinary.content
+    _lock(space, "frozen")
+    path, body, _ = route(space, "bulk_import")
+    missing = client.post(path.replace(f"/makerspace/{space.pk}/", f"/makerspace/{MISSING}/"), body, format="json")
+    _assert_same_refusal(_staff_post(client, space), missing, 404, "not_found")

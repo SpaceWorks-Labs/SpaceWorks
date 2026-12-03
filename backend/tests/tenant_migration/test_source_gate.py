@@ -1,15 +1,15 @@
-import json
 import uuid
 from datetime import timedelta
 
 import pytest
 from django.http import HttpResponse
 from django.test import RequestFactory
+from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
-from tests.accounts.mfa_helpers import complete_enrollment
 
-from apps.makerspaces.models import Makerspace
+from apps.admin_api.views_makerspaces import MakerspaceDetailView
+from apps.makerspaces.models import Makerspace, MembershipRequest
 from apps.tenant_migration.gate_errors import (
     SourceMigrationGateClosed,
     SourceMigrationOwnershipError,
@@ -23,6 +23,11 @@ from apps.tenant_migration.source_gate import (
     heartbeat,
     quiesced_snapshot,
 )
+from tests.accounts.account_factories import make_membership
+from tests.accounts.mfa_helpers import complete_enrollment
+from tests.makerspaces.test_membership_j2 import user
+from tests.return_helpers import make_member
+from tests.stage4.helpers import bearer_client
 from tests.tenant_migration.source_gate_helpers import (
     close_gate as _closed,
     make_actor as _actor,
@@ -32,49 +37,67 @@ from tests.tenant_migration.source_gate_helpers import (
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
-def test_scoped_refusal_never_becomes_a_deployment_wide_423():
+def test_scoped_refusal_never_becomes_a_deployment_wide_423(settings):
+    settings.API_CLIENT_AUTH_REQUIRED = False
+    origin = "https://frozen.example.test"
+    settings.CORS_ALLOWED_ORIGINS = [origin]
     actor = _actor()
     frozen = _space("frozen")
     frozen.frontend_domain = "frozen.example.test"
     frozen.frontend_domain_status = Makerspace.DomainStatus.VERIFIED
     frozen.save(update_fields=["frontend_domain", "frontend_domain_status"])
     unrelated = _space("unrelated")
+    unrelated.enabled_modules = sorted(set(unrelated.enabled_modules) | {"member_accounts", "membership"})
+    unrelated.save(update_fields=["enabled_modules"])
+    local = user("gate-standing-member")
+    outsider = user("gate-outsider")
+    make_membership(local, frozen)
+    make_membership(outsider, unrelated)
     _closed(frozen, actor)
-    middleware = SourceMigrationGateMiddleware(lambda _request: HttpResponse(status=204))
-    requests = RequestFactory()
 
-    frozen_response = middleware(
-        requests.post(f"/api/v1/public/{frozen.slug}/membership-requests")
-    )
-    unrelated_response = middleware(
-        requests.post(f"/api/v1/public/{unrelated.slug}/membership-requests")
-    )
-    login_response = middleware(
-        requests.post("/api/v1/auth/login", HTTP_ORIGIN="https://frozen.example.test")
-    )
-    refresh_response = middleware(
-        requests.post("/api/v1/auth/refresh", HTTP_ORIGIN="https://frozen.example.test")
-    )
+    def request_membership(client, slug):
+        return client.post(reverse("public-membership-request", args=[slug]), {}, format="json")
 
-    assert frozen_response.status_code == 423
-    assert json.loads(frozen_response.content)["code"] == "tenant_migration_quiesced"
-    assert unrelated_response.status_code == 204
-    assert login_response.status_code == 204
-    assert refresh_response.status_code == 204
+    local_client = bearer_client(local)
+    outsider_client = bearer_client(outsider)
+    frozen_response = request_membership(local_client, frozen.slug)
+    assert (frozen_response.status_code, frozen_response.json()["code"]) == (423, "tenant_migration_quiesced")
+    missing = request_membership(outsider_client, "unknown-source-gate-space")
+    concealed = request_membership(outsider_client, frozen.slug)
+    assert (missing.status_code, missing.json()["code"]) == (404, "not_found")
+    assert (concealed.status_code, concealed.content) == (missing.status_code, missing.content)
+    assert not MembershipRequest.objects.filter(makerspace=frozen).exists()
+
+    unrelated_response = request_membership(local_client, unrelated.slug)
+    assert (unrelated_response.status_code, unrelated_response.json()["outcome"]) == (201, "requested")
+    assert MembershipRequest.objects.filter(makerspace=unrelated, user=local).count() == 1
+
+    session = APIClient(HTTP_ORIGIN=origin)
+    login = session.post(reverse("auth-login"), {"username": local.username, "password": "password"}, format="json")
+    assert (login.status_code, login.json()["surface"]) == (200, "member"), login.content
+    refresh = session.post(reverse("auth-refresh"), {}, format="json", HTTP_X_REFRESH_CSRF="1")
+    assert refresh.status_code == 200 and refresh.json()["access"], refresh.content
 
 
-def test_late_service_guard_refusal_is_rendered_as_typed_423():
-    middleware = SourceMigrationGateMiddleware(lambda _request: HttpResponse(status=204))
-    response = middleware.process_exception(
-        RequestFactory().post("/api/v1/unscoped"),
-        SourceMigrationGateClosed("Tenant writes are frozen."),
+def test_late_service_guard_refusal_is_rendered_as_typed_423(monkeypatch):
+    space = _space("late-service-refusal")
+    client = bearer_client(make_member("late-service-manager", space))
+
+    def refuse_update(_view, _serializer):
+        raise SourceMigrationGateClosed("Tenant writes are frozen.")
+
+    monkeypatch.setattr(MakerspaceDetailView, "perform_update", refuse_update)
+    response = client.patch(
+        reverse("admin-makerspace", args=[space.pk]), {"name": "Renamed"}, format="json",
     )
 
     assert response.status_code == 423
-    assert json.loads(response.content) == {
+    assert response.json() == {
         "detail": "Tenant writes are frozen.",
         "code": "tenant_migration_quiesced",
     }
+    space.refresh_from_db()
+    assert space.name == "late-service-refusal"
 
 
 def test_login_and_refresh_remain_available_while_one_tenant_is_closed(settings):

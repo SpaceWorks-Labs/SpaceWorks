@@ -5,11 +5,14 @@ import pytest
 from django.urls import reverse
 
 from apps.audit.models import AuditLog
+from apps.makerspaces.models import MakerspaceMembership
 from apps.space_controls.errors import SpaceControlConflict, SpaceReadOnly
 from apps.space_controls.models import SpaceControlState
 from apps.space_controls.services_access import lift_read_only, set_read_only
 from apps.space_controls.write_policy import enforcing_read_only, fanout_context
 from apps.tenant_migration.gate_runtime import fanout_tenant_write, tenant_write
+from tests.return_helpers import make_product
+from tests.stage4.helpers import bearer_client
 
 from .helpers import REASON, api, control, manager, member, space, superadmin
 
@@ -29,35 +32,42 @@ def world(mailbox, django_capture_on_commit_callbacks):
 
 # One write route per module family; the guard refuses them all before any view runs.
 WRITES = [
-    ("admin-staff-invitations", {"email": "new@example.test", "roles": ["inventory_manager"]}),
-    ("admin-module-install", {"module": "events"}),
-    ("admin-membership-invitations", {"email": "join@example.test"}),
-    ("admin-member-cards", {}),
-    ("admin-work-orders", {"title": "Fix the lathe"}),
-    ("admin-consumables", {"name": "PLA"}),
-    ("machine-materials", {"name": "Plywood"}),
-    ("admin-saved-views", {"name": "Mine"}),
-    ("report-schedules", {"name": "Weekly"}),
-    ("admin-makerspace-waiver", {"text": "Be safe"}),
+    ("post", "admin-staff-roles", {"email": "new@example.test", "roles": ["inventory_manager"]}),
+    ("post", "admin-module-install", {"module": "events"}),
+    ("post", "admin-membership-invitations", {"email": "join@example.test"}),
+    ("post", "admin-member-card-issue", {}),
+    ("post", "admin-work-orders", {"title": "Fix the lathe"}),
+    ("post", "admin-consumable-use", {"quantity": 1}),
+    ("post", "machine-materials", {"name": "Plywood"}),
+    ("post", "admin-saved-views", {"name": "Mine"}),
+    ("post", "report-schedules", {"name": "Weekly"}),
+    ("put", "admin-makerspace-waiver", {"body": "Be safe", "version": "1"}),
 ]
 
 
-@pytest.mark.parametrize("name, body", WRITES)
-def test_writes_are_refused_for_staff(world, name, body):
-    url = reverse(name, kwargs={"makerspace_id": world.lab.pk})
-    for actor in (world.boss, member(world.lab, f"{name}-member")):
-        response = api(actor).post(url, body, format="json")
-        assert response.status_code == 423, (name, response.status_code)
-        assert response.json()["code"] == "space_read_only"
+def write_url(world, name):
+    kwargs = {"makerspace_id": world.lab.pk}
+    if name == "admin-member-card-issue":
+        kwargs["membership_id"] = MakerspaceMembership.objects.get(makerspace=world.lab, user=world.person).pk
+    if name == "admin-consumable-use":
+        kwargs["pk"] = make_product(world.lab, name="PLA", is_consumable=True).pk
+    return reverse(name, kwargs=kwargs)
 
 
-@pytest.mark.parametrize("name, body", WRITES)
-def test_the_superadmin_may_write_and_every_such_write_is_audited(world, name, body):
+@pytest.mark.parametrize("method, name, body", WRITES)
+def test_writes_are_refused_for_staff(world, method, name, body):
+    url = write_url(world, name)
+    for client in (bearer_client(world.boss, recent=True), api(world.boss), api(member(world.lab, f"{name}-member"))):
+        response = getattr(client, method)(url, body, format="json")
+        assert (response.status_code, response.json()["code"]) == (423, "space_read_only"), (name, response.content)
+
+
+@pytest.mark.parametrize("method, name, body", WRITES)
+def test_the_superadmin_may_write_and_every_such_write_is_audited(world, method, name, body):
     # #195 (#110/#190): nothing is switched off for the superadmin. A real bearer token is
     # needed: the gate recognises the superadmin before authentication and confirms after it.
-    from tests.stage4.helpers import bearer_client
-    url = reverse(name, kwargs={"makerspace_id": world.lab.pk})
-    response = bearer_client(world.root, recent=True).post(url, body, format="json")
+    url = write_url(world, name)
+    response = getattr(bearer_client(world.root, recent=True), method)(url, body, format="json")
     assert response.status_code != 423, (name, response.status_code)
     entry = AuditLog.objects.filter(action="space_control.superadmin_bypass", makerspace=world.lab).latest("created_at")
     assert entry.actor == world.root and entry.meta["bypass_space_control"] == "read_only"
@@ -129,7 +139,7 @@ def test_banner_carries_the_reason_and_the_manager_is_mailed(world):
 def test_lift_restores_writes(world, django_capture_on_commit_callbacks):
     with django_capture_on_commit_callbacks(execute=True):
         assert control(world.root, world.lab, "read-only/lift").json()["state"] == "active"
-    url = reverse("admin-staff-invitations", kwargs={"makerspace_id": world.lab.pk})
+    url = reverse("admin-staff-roles", kwargs={"makerspace_id": world.lab.pk})
     response = api(world.root).post(url, {"email": "new@example.test", "roles": ["inventory_manager"]},
                                     format="json")
     assert response.status_code != 423

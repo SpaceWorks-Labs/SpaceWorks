@@ -131,16 +131,19 @@ def test_phone_active_archived_unknown_uniform_start_one_lookup_one_send(archive
 
     with connection.execute_wrapper(capture_user_selects):
         known = APIClient().post(LOGIN_START, {"phone": NUMBER}, format="json")
+    # Unknown and cooldown requests check response parity outside the known-number SQL capture.
     unknown = APIClient().post(LOGIN_START, {"phone": OTHER_NUMBER}, format="json")
     cooled = APIClient().post(LOGIN_START, {"phone": NUMBER}, format="json")
     assert known.status_code == unknown.status_code == cooled.status_code == 200
     assert known.content == unknown.content == cooled.content
     assert len(sms_on) == 1
-    # `_issue` locks this exact account before it checks the cooldown. Count every other user SELECT.
+    assert len(user_selects) == 2, user_selects
+    (identity_sql, identity_params), (lock_sql, lock_params) = user_selects
+    assert '"accounts_user"."phone_e164" = %s' in identity_sql, identity_sql
+    assert NUMBER in identity_params and "FOR UPDATE" not in identity_sql, user_selects
+    # `_issue` locks the already-resolved account by primary key before checking cooldown.
     expected_lock = 'FROM "accounts_user" WHERE "accounts_user"."id" = %s LIMIT 21 FOR UPDATE'
-    account_locks = [sql for sql, params in user_selects if sql.endswith(expected_lock) and params == (user.pk,)]
-    assert len(account_locks) == 1, user_selects
-    assert len(user_selects) - len(account_locks) == 1, user_selects
+    assert lock_sql.endswith(expected_lock) and lock_params == (user.pk,), user_selects
     row = PhoneVerificationChallenge.objects.get(user=user)
     assert row.purpose == ("restore" if archived else "login")
     assert bool(row.credential_fingerprint) == archived

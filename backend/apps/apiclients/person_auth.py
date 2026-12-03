@@ -13,7 +13,7 @@ from django.core.cache import cache
 from django.conf import settings
 from django.utils import timezone
 from rest_framework.authentication import BaseAuthentication, get_authorization_header
-from rest_framework.exceptions import AuthenticationFailed, NotFound, PermissionDenied, Throttled
+from rest_framework.exceptions import AuthenticationFailed, Throttled
 
 from . import person_scopes
 from .models_tokens import PAT_PREFIX, PersonalAccessToken, digest
@@ -37,41 +37,17 @@ def _assert_person_proofs(user, claims):
         raise AuthenticationFailed(gettext("Verify the account email first."))
 
 
-def _covers_locked_route(request, scopes, makerspace_id, locked_ids):
-    # Account and public scopes can be unbound. A credential with a tenant binding
-    # may disclose a lock only on that tenant, including on those route families.
-    if makerspace_id is not None and set(locked_ids) != {makerspace_id}:
-        return False
-    try:
-        person_scopes.admit(request, scopes, makerspace_id)
-    except PermissionDenied:
-        return False
-    return True
-
-
-def admit_person(request, user, mfa_claims, scopes, makerspace_id, *, locked_ids=()):
+def admit_person(request, user, mfa_claims, scopes, makerspace_id, *, check_source_gate=True):
+    """Apply ordinary admission. Only the response-only gate probe skips the write check."""
     from apps.accounts.authentication import _assert_source_gate
     from apps.accounts.surface_policy import PERSON_KIND, enforce_request, token_kind
     if token_kind(user) != PERSON_KIND or user.is_tenant_dump_stub or user.deletion_requested_at is not None:
         raise AuthenticationFailed(gettext("This account cannot use access tokens."))
     claims = {"kind": PERSON_KIND, "surface": "member", **(mfa_claims or {})}
-    if locked_ids and user.access_status != "active":
-        from apps.accounts.account_status_refusal import account_refusal
-        raise account_refusal(user, gettext("Account is not available."))
-    if locked_ids and not _covers_locked_route(request, scopes, makerspace_id, locked_ids):
-        from apps.accounts.surface_policy import validate_account_token
-        # Preserve independent account and proof refusals. The route policy can
-        # depend on the tenant, so run it only after a credential covers the lock.
-        validate_account_token(user, claims)
-        _assert_person_proofs(user, claims)
-        raise NotFound()
     enforce_request(user, claims, request)
     _assert_person_proofs(user, claims)
-    if locked_ids:
-        # Middleware already has the refusal. The identity is only for its
-        # standing check, so there is no dispatch or token-use update here.
-        return user
-    _assert_source_gate(request)
+    if check_source_gate:
+        _assert_source_gate(request)
     person_scopes.admit(request, scopes, makerspace_id)
     request.session_authority = "member"
 
@@ -102,13 +78,12 @@ class PersonalAccessTokenAuthentication(BaseAuthentication):
         request.person_credential = row
         return row.user, row
 
-    def bare_user(self, request, locked_ids):
-        """Resolve the credential for the middleware's lock response only."""
+    def bare_user(self, request):
+        """Validate once for the lock response, without updating last_used_at."""
         row = _validated_pat(request)
         if row is None:
             return None
-        return admit_person(request, row.user, row.mfa_claims, row.scopes, row.makerspace_id,
-                            locked_ids=locked_ids)
+        return row.user, row, row.mfa_claims, row.scopes, row.makerspace_id
 
     def authenticate_header(self, request):
         return 'Bearer realm="api"'
@@ -144,13 +119,9 @@ class OAuthPersonAuthentication(BaseAuthentication):
         request.person_credential = token
         return user, token
 
-    def bare_user(self, request, locked_ids):
+    def bare_user(self, request):
         """Resolve the credential for the middleware's lock response only."""
-        resolved = self._validated_token(request)
-        if resolved is None:
-            return None
-        user, _, mfa_claims, scopes, makerspace_id = resolved
-        return admit_person(request, user, mfa_claims, scopes, makerspace_id, locked_ids=locked_ids)
+        return self._validated_token(request)
 
     def authenticate_header(self, request):
         return 'Bearer realm="api"'

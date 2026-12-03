@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { assetStatusLabel } from "../staff/panels/InventoryPanelShared";
 import { useMutation } from "@tanstack/react-query";
+import { useRef } from "react";
 import { KioskLayout } from "../../components/layouts";
 import { Card, EmptyState, KeyValueCard, ScanWorkbench, StatusPill } from "../../components/ui";
 import { ThemeToggle } from "../../components/ThemeToggle";
@@ -20,20 +21,26 @@ const fieldLabel = (key: string) => ({ id: t`ID`, name: t`Name`, label: t`Label`
 export function ScannerPage() {
   const online = useStationConnection();
   const context = currentSessionContext();
+  const resolving = useRef(false);
   const resolve = useMutation({ mutationFn: (payload: string) => {
     return staffRequest<ResolveResult>("/admin/qr/resolve", {
       method: "POST", body: JSON.stringify({ payload: payload.trim() }),
     }, context);
-  } });
+  }, onSettled: () => { resolving.current = false; } });
+  function resolveLabel(payload: string) {
+    if (resolving.current) return;
+    resolving.current = true;
+    resolve.mutate(payload);
+  }
   const target = resolve.data?.target;
   const title = target ? String(target.name ?? target.label ?? target.product ?? t`Label resolved`) : t`Scan a label`;
   return <KioskLayout context={{ title: t`Scanner`, subtitle: t`Scan a label or paste its code.` }} connection={{ online }}
     mode="work" headerActions={[]} state={{ status: "ready" }}
     work={{ capture: <ScanWorkbench searchLabel={t`QR payload`} helper={t`Scan or paste QR payload. Only labels your staff role in this makerspace can see are resolved.`}
-      onFind={payload => resolve.mutate(payload)} onScan={payload => resolve.mutate(payload)} findPending={resolve.isPending}
+      onFind={resolveLabel} onScan={resolveLabel} findPending={resolve.isPending}
       result={resolve.isError ? { tone: "danger", title: t`Couldn't resolve this label`, summary: resolve.error.message,
         // Decision 588: a refused label (403/404) is resolved the same way again, so it offers the next scan instead.
-        next: isRetryable(resolve.error) ? { label: t`Try again`, onClick: () => { if (resolve.variables) resolve.mutate(resolve.variables); } }
+        next: isRetryable(resolve.error) ? { label: t`Try again`, onClick: () => { if (resolve.variables) resolveLabel(resolve.variables); } }
           : { label: t`Next scan`, onClick: () => resolve.reset() } } : target ? {
           tone: "success", title, summary: t`${targetTypeLabel(String(target.type ?? "product"))} · Label resolved`,
           next: { label: t`Next scan`, onClick: () => resolve.reset() },

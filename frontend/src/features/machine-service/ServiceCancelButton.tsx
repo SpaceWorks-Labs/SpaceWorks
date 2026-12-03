@@ -1,8 +1,9 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQueryClient, type QueryKey } from "@tanstack/react-query";
 
 import { ConfirmDialog } from "../../components/ui";
+import { StructuredApiError } from "../../lib/api/errors";
 
 /** Cancel with an explicit confirmation, then refetch every affected server view.
  *
@@ -19,24 +20,34 @@ export function ServiceCancelButton({ title, onCancel, invalidate, label = t`Can
 }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  const cancelling = useRef(false);
   const cancel = useMutation({
     mutationFn: onCancel,
     onSuccess: async () => {
       setOpen(false);
       await Promise.all(invalidate.map(queryKey => queryClient.invalidateQueries({ queryKey })));
     },
+    onSettled: () => { cancelling.current = false; },
   });
+  const refused = cancel.error instanceof StructuredApiError && cancel.error.status < 500;
+  const confirmLabel = refused ? t`Close` : cancel.isPending ? t`Cancelling…` : cancel.error ? t`Retry` : t`Yes, cancel job`;
   const message = staff
     ? t`Cancel "${title}"? Any reserved material goes back to its pool, nothing is charged, and the requester is told.`
     : t`Cancel "${title}"? Any reserved material goes back to its pool and nothing is charged. This can't be undone.`;
   return <div className="grid gap-1">
     <button className="desk-button-danger-outline" type="button" disabled={cancel.isPending || cancel.isSuccess}
-      onClick={() => setOpen(true)}>
+      onClick={() => { cancel.reset(); setOpen(true); }}>
       {cancel.isSuccess ? t`Cancelled` : label}
     </button>
-    {cancel.error ? <p className="text-sm text-danger" role="alert">{cancel.error.message}</p> : null}
+    {!open && cancel.error ? <p className="text-sm text-danger" role="alert">{cancel.error.message}</p> : null}
     <ConfirmDialog open={open} title={t`Cancel this job?`} message={message} tone="danger"
-      confirmLabel={cancel.isPending ? t`Cancelling…` : t`Yes, cancel job`} cancelLabel={t`Keep job`} pending={cancel.isPending}
-      onConfirm={() => cancel.mutate()} onCancel={() => setOpen(false)} />
+      confirmLabel={confirmLabel}
+      cancelLabel={t`Keep job`} pending={cancel.isPending} error={cancel.error}
+      onConfirm={() => {
+        if (refused) { setOpen(false); return; }
+        if (cancelling.current) return;
+        cancelling.current = true;
+        cancel.mutate();
+      }} onCancel={() => setOpen(false)} />
   </div>;
 }

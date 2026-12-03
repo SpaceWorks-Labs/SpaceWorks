@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
+import { StructuredApiError } from "../../lib/api/errors";
 import type { CardDesign, CardDocument } from "./cardTypes";
 import { designKey } from "./designerApi";
 
@@ -52,13 +53,25 @@ export const useRenameTemplate = (makerspaceId: number) => useTemplateMutation(m
 
 export const exportTemplate = (pk: number | string) => staffRequest<Record<string, unknown>>(`/admin/card-templates/${pk}/export`);
 
+// DRF may send the CAS refusal as a field-keyed body without a top-level code.
+export const isTemplateRevisionConflict = (error: unknown) => error instanceof StructuredApiError && error.status === 409
+  && (error.code === "card_design_conflict" || (!error.code && "revision" in error.body));
+
 export type AppliedTemplate = CardDesign & { unplaced_fields?: string[] };
 
 export function useApplyTemplate(designId: number) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { template: number | string; expected_revision: number; keep_fields: boolean }) =>
-      staffRequest<AppliedTemplate>(`/admin/card-designs/${designId}/apply-template`, { method: "POST", body: JSON.stringify(body) }),
-    onSuccess: (design) => client.setQueryData(designKey(designId), design),
+    mutationFn: async (body: { template: number | string; expected_revision: number; keep_fields: boolean }): Promise<AppliedTemplate> => {
+      const { design, unplaced_fields } = await staffRequest<{ design: CardDesign; unplaced_fields: string[] }>(
+        `/admin/card-designs/${designId}/apply-template`, { method: "POST", body: JSON.stringify(body) });
+      return { ...design, unplaced_fields };
+    },
+    onSuccess: ({ unplaced_fields: _unplaced, ...design }) => client.setQueryData(designKey(designId), design),
+    onError: (error) => {
+      if (isTemplateRevisionConflict(error)) {
+        void client.invalidateQueries({ queryKey: designKey(designId) });
+      }
+    },
   });
 }

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { memberRequest, staffRequest } from "../../lib/api";
@@ -10,8 +10,10 @@ vi.mock("../../lib/api", async (original) => ({ ...(await original<typeof import
   staffRequest: vi.fn(), memberRequest: vi.fn() }));
 
 const base: Cutout = { available: true, state: "none", error_code: "", use: "original", image_url: "", width: 0, height: 0, requested_at: null };
-const show = (target: Parameters<typeof CutoutPanel>[0]["target"]) =>
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CutoutPanel target={target} /></QueryClientProvider>);
+const show = (target: Parameters<typeof CutoutPanel>[0]["target"]) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return { ...render(<QueryClientProvider client={client}><CutoutPanel target={target} /></QueryClientProvider>), client };
+};
 const staff = { scope: "staff", photoPath: "/admin/member-cards/7/photo" } as const;
 const member = { scope: "member", cardPath: "/member/cards/member_card/7" } as const;
 
@@ -62,6 +64,8 @@ describe("CutoutPanel", () => {
     expect(await screen.findByText("The card uses the cut-out.")).toBeVisible();
     expect(staffRequest).toHaveBeenCalledWith("/admin/member-cards/7/photo-cutout", { method: "PATCH", body: JSON.stringify({ use: "cutout" }) });
     fireEvent.click(screen.getByRole("button", { name: "Discard cut-out" }));
+    const confirmation = await screen.findByRole("dialog", { name: "Discard this cut-out?" });
+    fireEvent.click(within(confirmation).getByRole("button", { name: "Discard cut-out" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/member-cards/7/photo-cutout", { method: "DELETE" }));
   });
 
@@ -70,4 +74,39 @@ describe("CutoutPanel", () => {
     show(staff);
     expect(await screen.findByText(/found no person in the photo/)).toBeVisible();
   });
+});
+
+it("shows a privacy opt-out failure and can retry the same setting", async () => {
+  const { StructuredApiError } = await import("../../lib/api");
+  const failure = new StructuredApiError(503, { code: "service_unavailable", detail: "Your eraser preference couldn't be saved." });
+  const request = vi.mocked(memberRequest);
+  request.mockReset().mockResolvedValueOnce({ ...base, opted_out: false }).mockRejectedValueOnce(failure)
+    .mockResolvedValueOnce({ ...base, opted_out: true });
+  const { client } = show(member);
+  const label = "Never send my photo to the background-removal service";
+  const checkbox = await screen.findByRole("checkbox", { name: label });
+  const optOutCall = [`${member.cardPath}/photo/cutout`, { method: "PUT", body: JSON.stringify({ opted_out: true }) }];
+  const writes = () => request.mock.calls.filter(([, init]) => init?.method === "PUT");
+  expect(checkbox).not.toBeChecked();
+  fireEvent.click(checkbox);
+  expect(await screen.findByText("Your eraser preference couldn't be saved.", { exact: true })).toBeVisible();
+  expect(client.getMutationCache().getAll()[0].state.error).toMatchObject({ status: 503, code: "service_unavailable" });
+  expect(checkbox).not.toBeChecked();
+  expect(writes()).toEqual([optOutCall]);
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  await waitFor(() => expect(checkbox).toBeChecked());
+  expect(screen.getByRole("checkbox", { name: label })).toBe(checkbox);
+  expect(writes()).toEqual([optOutCall, optOutCall]);
+  expect(screen.queryByText("Your eraser preference couldn't be saved.", { exact: true })).not.toBeInTheDocument();
+});
+
+it("offers Retry when the eraser read fails, then shows the eraser", async () => {
+  const { StructuredApiError } = await import("../../lib/api");
+  vi.mocked(staffRequest).mockReset()
+    .mockRejectedValueOnce(new StructuredApiError(503, { code: "service_unavailable", detail: "The eraser service is unavailable." }))
+    .mockResolvedValueOnce(base);
+  show(staff);
+  expect(await screen.findByText("The eraser service is unavailable.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByRole("heading", { name: "Remove the background" })).toBeVisible();
 });

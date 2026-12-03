@@ -6,6 +6,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 
 import { staffRequest } from "../../lib/api";
+import { ErrorBlock } from "../ui/ErrorBlock";
 import { BoxSpinner } from "../BoxSpinner";
 import { ErrorText } from "../ui/ErrorText";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
@@ -55,7 +56,7 @@ export function AssetLibrary({ designId, side, stock, readOnly, onBackground, on
     {readOnly ? null : <UploadButton designId={designId} kind="image" label={t`Upload a picture`}
       onUploaded={() => void client.invalidateQueries({ queryKey: libraryKey(designId) })} />}
     {library.isLoading ? <BoxSpinner size={24} mono /> : null}
-    {library.isError ? <ErrorText message={t`The library couldn't be loaded.`} /> : null}
+    {library.isError ? <ErrorBlock error={library.error} onRetry={() => void library.refetch()} /> : null}
     {library.data && !library.data.length ? <p className="text-sm text-muted">{t`No pictures yet.`}</p> : null}
     <ul className="grid grid-cols-2 gap-2">
       {library.data?.map((asset) => <li key={asset.asset_id} className="grid gap-1">

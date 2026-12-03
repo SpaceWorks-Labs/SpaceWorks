@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { staffRequest } from "../../lib/api";
@@ -55,6 +55,8 @@ describe("EraserProviderCard", () => {
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/image-adapter",
       { method: "PATCH", body: JSON.stringify({ use_platform_provider: false }) }));
     fireEvent.click(screen.getByRole("button", { name: "Remove" }));
+    const confirmation = await screen.findByRole("dialog", { name: "Remove the eraser service?" });
+    fireEvent.click(within(confirmation).getByRole("button", { name: "Remove service" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/image-adapter",
       { method: "PATCH", body: JSON.stringify({ clear: true }) }));
   });

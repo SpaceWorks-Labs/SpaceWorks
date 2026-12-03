@@ -1,7 +1,9 @@
 import { t } from "@lingui/core/macro";
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useRef } from "react";
 
 import { memberRequest } from "../../lib/api";
+import { StructuredApiError } from "../../lib/api/errors";
 
 export type TypeGuide = {
   machine_type_id: number; machine_type_name: string; training_notes: string; notes_at_session_start: boolean; notes_at_job_request: boolean;
@@ -16,14 +18,25 @@ export const fetchGuideDocumentUrl = (docId: number) => memberRequest<{ url: str
 
 /**
  * "Before you use it": a machine type's training notes and documents. It renders nothing while there is nothing to show, while loading
- * and for a refusal (a non-member gets a 403), so it can sit on any member screen without an empty box.
+ * and when the guide read is refused. The document URL endpoint conceals a non-member's access with 404.
  */
 export function MachineTypeGuide({ makerspaceId, typeId, when = "always" }: { makerspaceId?: number; typeId?: number; when?: GuideMoment }) {
   const enabled = Boolean(makerspaceId && typeId);
   const guide = useQuery({ queryKey: guideKey(makerspaceId ?? 0, typeId ?? 0), enabled, retry: false, staleTime: 60_000, queryFn: () => fetchTypeGuide(makerspaceId!, typeId!) });
-  const open = useMutation({ mutationFn: fetchGuideDocumentUrl, onSuccess: ({ url }) => window.open(url, "_blank", "noopener,noreferrer") });
+  const opening = useRef(false);
+  const open = useMutation({
+    mutationFn: fetchGuideDocumentUrl,
+    onSuccess: ({ url }) => { window.open(url, "_blank", "noopener,noreferrer"); },
+    onSettled: () => { opening.current = false; },
+  });
+  function openDocument(docId: number) {
+    // Ignore a second click even before React has rendered the disabled button.
+    if (opening.current) return;
+    opening.current = true;
+    open.mutate(docId);
+  }
   const data = guide.data;
-  if (!data) return null;
+  if (!data || guide.isError) return null;
   if (when === "session_start" && !data.notes_at_session_start) return null;
   if (when === "job_request" && !data.notes_at_job_request) return null;
   const notes = data.training_notes.trim();
@@ -32,7 +45,10 @@ export function MachineTypeGuide({ makerspaceId, typeId, when = "always" }: { ma
     <h3 id={`guide-${data.machine_type_id}`} className="title-section">{t`Before you use it`}</h3>
     {notes ? <p className="whitespace-pre-wrap break-words text-sm">{notes}</p> : null}
     {data.documents.length ? <ul className="grid gap-1">{data.documents.map(doc => <li key={doc.id}>
-      <button type="button" className="desk-button-ghost min-h-11 max-w-full justify-start break-words text-left" disabled={open.isPending} onClick={() => open.mutate(doc.id)}>{doc.title}</button></li>)}</ul> : null}
-    {open.isError ? <p role="alert" className="text-sm text-danger">{t`Couldn't open that document. Try again.`}</p> : null}
+      <button type="button" className="desk-button-ghost min-h-11 max-w-full justify-start break-words text-left" disabled={open.isPending} onClick={() => openDocument(doc.id)}>{doc.title}</button></li>)}</ul> : null}
+    {open.isError ? <p role="alert" className="text-sm text-danger">
+      {open.error instanceof StructuredApiError && open.error.status < 500
+        ? open.error.message : t`Couldn't open that document. Try again.`}
+    </p> : null}
   </section>;
 }

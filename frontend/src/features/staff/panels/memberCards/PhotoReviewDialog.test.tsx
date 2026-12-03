@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PhotoReviewDialog } from "./PhotoReviewDialog";
@@ -44,6 +44,8 @@ describe("PhotoReviewDialog", () => {
     fireEvent.change(screen.getByLabelText(/Why is it not accepted/), { target: { value: "Face not visible" } });
     expect(reject).toBeEnabled();
     fireEvent.click(reject);
+    const confirmation = await screen.findByRole("dialog", { name: "Reject this photo?" });
+    fireEvent.click(within(confirmation).getByRole("button", { name: "Reject photo" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(PATH,
       { method: "POST", body: JSON.stringify({ decision: "reject", note: "Face not visible" }) }));
     await waitFor(() => expect(decided).toHaveBeenCalledWith("reject"));

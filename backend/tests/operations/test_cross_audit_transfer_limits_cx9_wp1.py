@@ -90,10 +90,20 @@ def test_transfer_methods_distinguish_inventory_read_edit_and_platform_authority
     roles = {"space_manager", "inventory_manager"} | ({"handover"} if method == "GET" else set())
     before, audits = snapshot(), AuditLog.objects.count()
     if slug not in roles or operation == "cross":
+        member_detail = slug == "member" and operation == "detail"
         with no_domain_writes():
             response = getattr(client, method.lower())(url, {} if method == "GET" else body, format="json")
-        # 593: the detail route also answers 403 to local standing without VIEW_INVENTORY.
-        assert response_pair(response) == (403, "permission_denied")
+            if member_detail:
+                missing_pk = row.pk + 100_000
+                assert not StockTransfer.objects.filter(pk=missing_pk).exists()
+                missing = client.get(reverse("stock-transfer-detail", args=[missing_pk]), format="json")
+        # 733 conceals the object for web members. 734/1231 retain the uniform native member 403.
+        # 593 governs staff with standing who lack the action.
+        expected = (404, "not_found") if member_detail and not native else (403, "permission_denied")
+        assert response_pair(response) == expected
+        if member_detail:
+            assert response_pair(missing) == expected
+            assert response.content == missing.content
         assert snapshot() == before
         return
     response = getattr(client, method.lower())(url, {} if method == "GET" else body, format="json")

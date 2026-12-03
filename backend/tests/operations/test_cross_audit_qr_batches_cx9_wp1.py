@@ -80,20 +80,30 @@ def test_batch_methods_have_exact_role_authority_and_no_denied_effect(native, op
             "item": "qr-print-batch-items", "download": "qr-print-batch-download"}[operation]
     url = reverse(name, args=[space.pk if operation in {"list", "create"} else batch.pk])
     before, audit_count = snapshot(), AuditLog.objects.count()
-    def call():
+    def call(target_url):
         if operation == "create":
-            return client.post(url, {"title": "Role batch"}, format="json")
-        return (client.post(url, {"qr_code_id": qr.pk, "label_text": "Changed"}, format="json")
-                if operation == "item" else client.get(url))
+            return client.post(target_url, {"title": "Role batch"}, format="json")
+        return (client.post(target_url, {"qr_code_id": qr.pk, "label_text": "Changed"}, format="json")
+                if operation == "item" else client.get(target_url))
     allowed = bool(set(slug.split("+")) & {"space_manager", "inventory_manager"})
     if not allowed:
+        # 733 conceals batch IDs from web members. 734/1231 retain the native member's route-level 403.
+        conceals_batch = slug == "member" and not native and operation in {"detail", "item", "download"}
         with no_domain_writes():
-            response = call()
-        # 593(1): same-space standing without MANAGE_QR is 403 on every batch method, item included (decision 718).
-        assert response_pair(response) == (403, "permission_denied")
+            response = call(url)
+            if conceals_batch:
+                missing_pk = batch.pk + 100_000
+                assert not QrPrintBatch.objects.filter(pk=missing_pk).exists()
+                missing = call(reverse(name, args=[missing_pk]))
+        if conceals_batch:
+            assert response_pair(response) == response_pair(missing) == (404, "not_found")
+            assert response.content == missing.content
+        else:
+            # 593(1)/718 cover local staff without MANAGE_QR, including on the item POST.
+            assert response_pair(response) == (403, "permission_denied")
         assert snapshot() == before
     else:
-        response = call()
+        response = call(url)
         assert response_pair(response) == (201 if operation in {"item", "create"} else 200, None)
         if operation == "create":
             assert QrPrintBatch.objects.get(pk=response.data["id"]).title == "Role batch"

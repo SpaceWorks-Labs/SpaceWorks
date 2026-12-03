@@ -191,3 +191,22 @@ def test_donation_and_order_selectors_leave_off_spaces_out():
     assert due_perk_ids(10, today) == []
     assert due_expiries(10) == []
     assert due_reminders(10) == []
+
+
+@pytest.mark.django_db
+def test_each_gated_task_source_excludes_the_switched_off_space():
+    from apps.makerspaces.models import Makerspace
+    from tests.modules.switch_matrix_helpers import live_space
+
+    space = live_space("scheduled-source-matrix", MODULE_KEYS)
+    tenant = Makerspace.objects.filter(pk=space.pk)
+    modules, features = set(space.enabled_modules), set(space.enabled_features)
+    gated = {entry.source for entry in TASK_SOURCES.values() if entry.kind == "gated"}
+    for source in sorted(gated, key=str):
+        assert live_space_ids(source, tenant) == {space.pk}, source
+        clauses = (source,) if isinstance(source, str) else source
+        for clause in clauses:
+            alternatives = set(clause.split("|"))
+            tenant.update(enabled_modules=sorted(modules - alternatives), enabled_features=sorted(features - alternatives))
+            assert live_space_ids(source, tenant) == set(), (source, clause)
+            tenant.update(enabled_modules=sorted(modules), enabled_features=sorted(features))

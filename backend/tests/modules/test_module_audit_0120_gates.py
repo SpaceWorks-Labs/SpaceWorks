@@ -12,7 +12,7 @@ cheap verified probe), so a probe added there is covered here too:
 
 import pytest
 from django.db import transaction
-from django.urls import reverse
+from django.urls import get_resolver, reverse
 
 from apps.makerspaces.module_install import install_module, uninstall_module
 from apps.makerspaces.module_registry import BY_KEY, core_module_keys, with_dependencies
@@ -51,11 +51,18 @@ def _ok(response):
     return 200 <= response.status_code < 300
 
 
-def _refused(response):
-    return 400 <= response.status_code < 500
+def _assert_refused(key, response):
+    assert 400 <= response.status_code < 500, f"{key}: {response.status_code}"
+    if key == "bookings":
+        assert (response.status_code, response.data["code"], response.data["module"]) == (
+            404, "module_disabled", "bookings",
+        )
 
 
 def ship_without(monkeypatch, app_label):
+    # Construct the process-wide URL table before simulating a capability gate.
+    # Otherwise the first probe can cache a URL table without the patched app.
+    assert get_resolver().url_patterns
     real = separability.runtime_active
     fake = lambda label: label != app_label and real(label)  # noqa: E731
     monkeypatch.setattr(separability, "runtime_active", fake)
@@ -78,7 +85,7 @@ def test_a_module_the_deployment_does_not_ship_is_off_in_every_space(key, monkey
 
     response = _probe(key, space, client)
 
-    assert _refused(response), f"{key}: {response.status_code}"
+    _assert_refused(key, response)
     assert key not in available_modules(space)
     space.refresh_from_db()
     assert key in space.enabled_modules  # the tenant's stored choice is never rewritten
@@ -114,7 +121,7 @@ def test_switching_a_module_off_in_one_space_leaves_another_space_untouched(key)
     refused = _probe(key, off, client)
     served = _probe(key, on, client)
 
-    assert _refused(refused), f"{key} off: {refused.status_code}"
+    _assert_refused(key, refused)
     assert _ok(served), f"{key} on in the other space: {served.status_code} {getattr(served, 'data', '')}"
 
 
@@ -125,7 +132,7 @@ def test_switching_a_module_off_then_on_restores_its_surface(key):
 
     uninstall_module(space, key)
     space.refresh_from_db()
-    assert _refused(_probe(key, space, client)), key
+    _assert_refused(key, _probe(key, space, client))
     install_module(space, key)
     space.refresh_from_db()
     response = _probe(key, space, client)

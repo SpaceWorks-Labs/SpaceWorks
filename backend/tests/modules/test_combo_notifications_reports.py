@@ -19,6 +19,7 @@ from apps.operations.models import ReportSchedule
 from apps.operations.report_registry import REPORT_DEFINITIONS
 from apps.operations.report_schedule_services import run_report_schedules
 from tests.module_helpers import disable_module
+from tests.payments.switch_helpers_cx11b_p2 import no_policy_writes
 from tests.return_helpers import authenticated_client, make_member, make_space
 
 pytestmark = pytest.mark.django_db
@@ -102,20 +103,53 @@ def test_schedule_refuses_a_report_whose_source_module_is_off():
     assert "module_disabled" in str(response.data)
 
 
-def test_a_schedule_whose_source_module_goes_away_later_is_skipped_and_audited():
-    space = make_space("combo-sched-skip")
-    manager = make_member("combo-sched-skip-mgr", space)
-    schedule = ReportSchedule.objects.create(
+def _booking_report_schedule(space, now):
+    manager = make_member(f"{space.slug}-mgr", space)
+    return ReportSchedule.objects.create(
         makerspace=space, report_key="booking-utilization", format="csv", cadence="daily",
-        next_run_at=timezone.now() - timedelta(minutes=1), created_by=manager,
+        next_run_at=now - timedelta(minutes=1), created_by=manager,
         recipient_emails=["ops@example.test"],
     )
+
+
+def test_a_schedule_with_a_disabled_source_stays_due():
+    # Decision 537: skip before claiming or writing anything so the schedule can resume.
+    space = make_space("combo-sched-skip")
+    now = timezone.now()
+    schedule = _booking_report_schedule(space, now)
     disable_module(space, "bookings")
 
-    run_report_schedules()
+    with no_policy_writes():
+        assert run_report_schedules(now=now) == {"delivered": 0, "failed": 0, "skipped": 1}
 
-    skipped = AuditLog.objects.get(action="report_schedule.skipped", target_id=str(schedule.pk))
-    assert skipped.meta["reason"] == "module_disabled:bookings"
+    schedule.refresh_from_db()
+    assert (schedule.next_run_at, schedule.last_run_at) == (now - timedelta(minutes=1), None)
+    assert not AuditLog.objects.filter(
+        action="report_schedule.skipped", makerspace=space, target_id=str(schedule.pk),
+    ).exists()
+    assert not schedule.deliveries.exists()
+
+
+def test_a_schedule_whose_source_module_goes_away_later_is_skipped_and_audited(monkeypatch):
+    space = make_space("combo-sched-claimed")
+    now = timezone.now()
+    schedule = _booking_report_schedule(space, now)
+
+    def disable_source_after_claim(claimed, _now):
+        # The claim has already succeeded by the time cleanup runs.
+        assert claimed.pk == schedule.pk and claimed.last_run_at == now
+        disable_module(claimed.makerspace, "bookings")
+
+    monkeypatch.setattr(
+        "apps.operations.report_schedule_services._sweep_expired", disable_source_after_claim,
+    )
+
+    assert run_report_schedules(now=now) == {"delivered": 0, "failed": 0, "skipped": 1}
+
+    skipped = AuditLog.objects.get(
+        action="report_schedule.skipped", makerspace=space, target_id=str(schedule.pk),
+    )
+    assert skipped.meta == {"schedule_id": schedule.pk, "reason": "module_disabled:bookings"}
     assert not schedule.deliveries.exists()
 
 

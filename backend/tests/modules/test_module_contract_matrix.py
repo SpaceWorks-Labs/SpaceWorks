@@ -223,7 +223,11 @@ def test_optional_module_primary_surface_refuses_when_only_its_key_is_absent(mod
     assert response.status_code >= 400, (
         f"{module_key} negative probe unexpectedly returned {response.status_code}"
     )
-    if module_key == "presence":
+    if module_key == "bookings":
+        assert (response.status_code, response.data["code"], response.data["module"]) == (
+            404, "module_disabled", "bookings",
+        )
+    elif module_key == "presence":
         # The public presence surface conceals an unavailable tenant/module with 404.
         assert response.status_code == 404
     else:

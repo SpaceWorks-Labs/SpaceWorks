@@ -147,3 +147,35 @@ def test_email_blocked_reason_names_the_off_source():
 def test_sources_module_documents_every_override_family():
     text = (APPS / "integrations" / "notification_catalog_sources.py").read_text(encoding="utf-8")
     assert re.search(r"#183B", text)
+
+
+@pytest.mark.django_db
+def test_each_catalogue_source_switch_suppresses_its_own_events():
+    from apps.integrations.recipients import feature_available
+    from apps.makerspaces.capability_definitions import RETIRED_FEATURES
+    from tests.modules.switch_matrix_helpers import live_space
+
+    space = live_space("notif-source-matrix", MODULE_KEYS)
+    modules, features = set(space.enabled_modules), set(space.enabled_features)
+    for family, events in FEATURE_EVENTS.items():
+        for event in events:
+            event_source = sources.event_source(family, event)
+            for source, check in (
+                (sources.family_source(family), lambda: feature_available(space, family)),
+                (event_source, lambda: sources.event_live(space, family, event)),
+            ):
+                if not source:
+                    continue
+                alternatives = set(source.split("|"))
+                if alternatives <= RETIRED_FEATURES:
+                    assert not check(), (family, event, source)
+                    continue
+                space.enabled_modules, space.enabled_features = sorted(modules), sorted(features)
+                assert check(), (family, event, source)
+                if alternatives <= {"public_inventory", "request_workflow"}:
+                    # These module keys are core and their effective source follows Inventory.
+                    alternatives.add("loans.enabled")
+                    alternatives -= {"public_inventory", "request_workflow"}
+                space.enabled_modules = sorted(modules - alternatives)
+                space.enabled_features = sorted(features - alternatives)
+                assert not check(), (family, event, source)

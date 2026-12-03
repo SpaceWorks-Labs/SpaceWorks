@@ -9,6 +9,8 @@ hours and personal preferences are the notification platform's, never chosen her
 Every source predicate reloads the subject through `rbac.scope_notification_policy` (the current tenant) at send, retry
 and digest time, so a stale intent for a deleted, reassigned, closed or restored subject is dropped rather than sent.
 """
+from decimal import Decimal
+
 from django.utils.translation import gettext
 
 from apps.accounts import rbac
@@ -50,15 +52,17 @@ def _episodes(envelope_or_space, kind, source, event, audience):
 
 def _pool_version(pool, episode=None):
     # Normalised: an unsaved instance holds ints, a reloaded one Decimals, and both must give one revision.
-    from decimal import Decimal
     if episode is None:  # the NEXT episode to raise
         episode = _episodes(pool.makerspace, CONSUMABLE, pool.pk, "consumable_low", "staff") + 1
     return revision(pool.pk, f"{Decimal(pool.initial_grams):.2f}", f"{Decimal(pool.low_threshold_grams):.2f}", episode)
 
 
 def _pool_low(pool):
-    threshold = pool.low_threshold_grams
-    return bool(pool.is_active and threshold and threshold > 0 and pool.remaining_grams <= threshold)
+    if not pool.is_active or not pool.low_threshold_grams:
+        return False
+    # Django can leave DecimalField inputs as strings on the instance during save signals.
+    threshold = Decimal(str(pool.low_threshold_grams))
+    return threshold > 0 and Decimal(str(pool.remaining_grams)) <= threshold
 
 
 def _eligible_pool(envelope):
@@ -74,7 +78,10 @@ def _eligible_pool(envelope):
 def notify_consumable_low(pool):
     if not _pool_low(pool):
         return None
-    space, values = pool.makerspace, {"name": _pool_label(pool), "left": f"{pool.remaining_grams:f}"}
+    remaining = pool.remaining_grams
+    if isinstance(remaining, str):
+        remaining = Decimal(remaining)
+    space, values = pool.makerspace, {"name": _pool_label(pool), "left": f"{remaining:f}"}
     return fanout(space=space, feature="stock", stream="stock", event="consumable_low", kind=CONSUMABLE,
                   source=pool.pk, version=_pool_version(pool), subject=pool,
                   staff=_body(space, gettext("%(name)s is running low") % values,

@@ -12,12 +12,19 @@ import pytest
 from apps.integrations.notification_catalog import FEATURE_EVENTS
 from apps.tenant_migration import gate_policy
 
-LABELS = Path(__file__).resolve().parents[3] / "frontend/src/features/notifications/notificationEventLabels.ts"
+NOTIFICATIONS = Path(__file__).resolve().parents[3] / "frontend/src/features/notifications"
+LABEL_FILES = ("notificationEventLabels.ts", "governanceEventLabels.ts")
 
 
-@pytest.mark.skipif(not LABELS.exists(), reason="frontend tree not mounted")
+@pytest.mark.skipif(not NOTIFICATIONS.is_dir(), reason="frontend tree not mounted")
 def test_every_catalogue_event_has_a_translated_frontend_label():
-    labelled = set(re.findall(r'(?:^|[\s{,])"?([a-z0-9_.]+)"?\s*:\s*t`', LABELS.read_text(encoding="utf-8"), re.M))
+    # The UI also resolves keys through governanceEventLabel before falling back to the raw code.
+    pattern = re.compile(r'(?:^|[\s{,])"?([a-z0-9_.]+)"?\s*:\s*t`', re.M)
+    labelled = {
+        key
+        for filename in LABEL_FILES
+        for key in pattern.findall((NOTIFICATIONS / filename).read_text(encoding="utf-8"))
+    }
     missing = sorted({event for events in FEATURE_EVENTS.values() for event in events} - labelled)
     assert not missing, missing
 

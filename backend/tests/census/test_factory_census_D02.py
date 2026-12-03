@@ -80,6 +80,9 @@ def test_uncovered_operation_replay_and_changed_intent(operation, transport, att
                 different = changed_intent(request, contract)
     else:
         different = changed_intent(request, contract)
+    if operation.name == "member-saved-resume-create":
+        assert set(request.body) == set(different.body) == {"filename", "bytes", "mime"}
+        assert request.headers["HTTP_IDEMPOTENCY_KEY"] == different.headers["HTTP_IDEMPOTENCY_KEY"]
     # Header-keyed writers (saved details, participant resumes) carry the
     # documented Idempotency-Key header as their only operation identity.
     operation_id = request.body.get("operation_id") or request.headers.get("HTTP_IDEMPOTENCY_KEY")

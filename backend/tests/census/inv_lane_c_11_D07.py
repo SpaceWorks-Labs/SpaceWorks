@@ -139,7 +139,7 @@ def saved_resume_facts(operation, world):
         asset = _asset(world, state="uploading")
         return {"operation_id": str(uuid4()), "expected_version": asset.version, "generation": asset.generation}
     if operation.bare_name == "member-saved-resume-create":
-        return {"operation_id": str(uuid4()), "filename": "resume.pdf", "mime": "application/pdf", "bytes": 10}
+        return {"filename": "resume.pdf", "mime": "application/pdf", "bytes": 10}
     return {}
 
 

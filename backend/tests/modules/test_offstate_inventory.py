@@ -93,7 +93,11 @@ def _exercise_surface(module, space, client):
             format="json",
         )
     if module == "asset_units":
+        # Decision 1091: a unit QR never flips the tracking mode, so generating units on a quantity-tracked
+        # product is a 409 `convert_first`; the surface is only usable on an individual-tracked product.
         product = _product(space, name="Unit-tracked drill", quantity=0)
+        product.tracking_mode = TrackingMode.INDIVIDUAL
+        product.save(update_fields=["tracking_mode"])
         return client.post(
             f"/api/v1/admin/products/{product.id}/assets/generate",
             {"count": 1},

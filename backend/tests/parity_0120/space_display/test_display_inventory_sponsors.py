@@ -8,6 +8,7 @@ from django.utils import timezone
 from apps.inventory.models import PublicAvailabilityMode
 from apps.payments.donations.models import Sponsor
 from apps.presence.display_panels_extra import inventory_highlights, sponsors_wall
+from tests.l18_local.helpers import switch
 from tests.return_helpers import make_product
 
 pytestmark = pytest.mark.django_db
@@ -22,8 +23,7 @@ def _open_catalogue(space):
 
 
 def _sponsors_on(space):
-    space.enabled_features = sorted(set(space.enabled_features) | {"finance.sponsors"})
-    space.save(update_fields=["enabled_features"])
+    switch(space, "finance.donations", "finance.sponsors")
 
 
 def test_highlights_follow_public_visibility_and_availability_modes_and_never_leak_locations(lane):
@@ -60,16 +60,20 @@ def test_highlights_are_absent_while_the_public_catalogue_is_closed_or_empty(lan
 
 def test_sponsor_wall_shows_only_live_wall_sponsors_with_public_fields(lane):
     space = lane.space
-    assert sponsors_wall(space) is None  # finance.sponsors is off
-    _sponsors_on(space)
     today = timezone.localdate()
     Sponsor.objects.create(makerspace=space, name="Acme", website_url="https://acme.example", blurb="Thanks")
     Sponsor.objects.create(makerspace=space, name="Hidden", show_on_wall=False)
     Sponsor.objects.create(makerspace=space, name="Archived", archived_at=timezone.now())
     Sponsor.objects.create(makerspace=space, name="Ended", ends_on=today - timedelta(days=1))
+    assert sponsors_wall(space) is None  # both switches are off
+    switch(space, "finance.sponsors")
+    assert sponsors_wall(space) is None  # finance.donations is off
+    _sponsors_on(space)
     panel = sponsors_wall(space)
     assert [row["name"] for row in panel["sponsors"]] == ["Acme"]
     assert set(panel["sponsors"][0]) == {"name", "tier", "logo_url"}
+    switch(space, "finance.sponsors", on=False)
+    assert sponsors_wall(space) is None  # finance.sponsors is off
 
 
 def test_screen_state_carries_the_new_panels_only_when_chosen(lane, settings):

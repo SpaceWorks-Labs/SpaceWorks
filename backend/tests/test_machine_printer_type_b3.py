@@ -3,8 +3,10 @@
 from decimal import Decimal
 
 import pytest
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.test import APIRequestFactory, force_authenticate
 
+from apps.admin_api.views_machines import MachineListCreateView, _machine_types_for
 from apps.machines import role_scope
 from apps.machines.models import Machine, MachineType, ServiceQueue
 from apps.machines.serializers import MachineSerializer
@@ -73,16 +75,46 @@ def test_printer_type_contract_drives_full_generic_lifecycle():
 
 def test_printer_contract_rejects_invalid_model_pool_and_cross_tenant_or_type_allocation():
     space, other = make_space("b3-printer-contract"), make_space("b3-printer-other")
-    actor, requester = make_user("b3-printer-contract-operator"), make_user("b3-printer-contract-requester")
+    actor = make_member("b3-printer-contract-operator", space)
+    requester = make_user("b3-printer-contract-requester")
     printer_type = MachineType.objects.get(makerspace__isnull=True, slug="3d_printer")
-    serializer = MachineSerializer(data={
-        "machine_type_id": printer_type.id, "name": "Missing model", "type_payload": {},
-    })
-    assert not serializer.is_valid()
+    payload = {"machine_type_id": printer_type.pk, "name": "Missing model", "type_payload": {}}
+    raw_request = APIRequestFactory().post(f"/api/v1/admin/makerspace/{space.pk}/machines", payload, format="json")
+    force_authenticate(raw_request, user=actor)
+    context = {
+        "request": MachineListCreateView().initialize_request(raw_request),
+        "makerspace": space,
+        "machine_types": _machine_types_for(space.pk),
+    }
+    # Decisions 1085/1087: machine creation resolves the global type before validating the printer payload.
+    serializer = MachineSerializer(data=payload, context=context)
+    with pytest.raises(ValidationError) as missing_model:
+        serializer.is_valid(raise_exception=True)
+    assert missing_model.value.status_code == 400
+    assert missing_model.value.get_full_details() == {
+        "type_payload": [{"message": "3D-printer machines require exactly one non-empty model.", "code": "invalid"}],
+    }
+
+    # Decisions 733/1085/1236: foreign and missing machine types answer the same bare 404.
+    foreign_type = MachineType.objects.create(makerspace=other, slug="b3-foreign-type", name="Foreign type")
+    missing_type_id = MachineType.objects.latest("pk").pk + 1
+    refusals = []
+    for machine_type_id in (foreign_type.pk, missing_type_id):
+        serializer = MachineSerializer(data={**payload, "machine_type_id": machine_type_id}, context=context)
+        with pytest.raises(NotFound) as concealed:
+            serializer.is_valid(raise_exception=True)
+        error = concealed.value
+        refusals.append((error.status_code, error.get_codes(), str(error.detail).encode("utf-8")))
+    assert refusals[0] == refusals[1] == (404, "not_found", b"Not found.")
+
     target = printer(space)
     queue = ServiceQueue.objects.create(makerspace=space, machine_type=printer_type, name="Contract queue")
-    with pytest.raises(ValidationError, match="[Mm]aterial"):
+    with pytest.raises(ValidationError) as invalid_pool:
         create_pool(space, actor, machine=target, material="ABS", color="Blue", initial_grams="10")
+    assert invalid_pool.value.status_code == 400
+    assert invalid_pool.value.get_full_details() == [
+        {"message": "Material and colour are not accepted by this makerspace.", "code": "invalid"},
+    ]
 
     request = submit(
         queue, requester, actor=actor, requester_name="Requester", contact_email="r@example.test",
@@ -94,10 +126,12 @@ def test_printer_contract_rejects_invalid_model_pool_and_cross_tenant_or_type_al
     foreign = printer(other, name="Foreign")
     other_type = MachineType.objects.create(makerspace=space, slug="b3-non-printer", name="Non printer")
     wrong = Machine.objects.create(makerspace=space, machine_type=other_type, name="Other")
-    with pytest.raises(ServiceMachineUnavailable):
+    with pytest.raises(ServiceMachineUnavailable) as foreign_machine:
         start(request, actor, role_scope.EXEMPT, machine_id=foreign.id)
-    with pytest.raises(ServiceMachineUnavailable):
+    assert foreign_machine.value.args == ("Machine is not available for this service request.",)
+    with pytest.raises(ServiceMachineUnavailable) as wrong_type:
         start(request, actor, role_scope.EXEMPT, machine_id=wrong.id)
+    assert wrong_type.value.args == ("Machine is not compatible with this service queue.",)
 
     ordinary = Machine.objects.create(makerspace=space, machine_type=other_type, name="Legacy machine")
     legacy = submit(ordinary, requester, actor=actor, requester_name="Requester", contact_email="r@example.test", contact_phone="1", title="Repair")

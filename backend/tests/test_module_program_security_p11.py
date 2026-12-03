@@ -4,6 +4,8 @@ Every check here corresponds to a finding or an accepted risk in
 `docs/module-program-security-report.md`. They are written as assertions rather than
 prose because a boundary nobody tests is a boundary that quietly moves.
 """
+import json
+
 from tests.account_split.sweep_helpers import (
     configured_membership as _configured_membership,
     create_test_user as _create_test_user,
@@ -437,18 +439,31 @@ def test_profile_mutations_are_audited_without_copying_the_content():
 
     space = make_space("profile-audit")
     membership = member_of(space, "author")
-    authed(membership.user).put(
+    private_bio = "a private sentence"
+    # Decision 549 (CX13) removed the whole-profile switch. Attendance still has a visibility toggle.
+    response = authed(membership.user).put(
         f"/api/v1/member/makerspaces/{space.pk}/profile",
-        {"is_visible": False, "bio": "a private sentence"},
+        {"show_attended_events": False, "bio": private_bio},
         format="json",
     )
+    assert response.status_code == 200
+    assert response.data["show_attended_events"] is False
+    assert response.data["bio"] == private_bio
 
     entry = AuditLog.objects.filter(action="member.profile_updated").latest("id")
+    assert entry.actor_id == membership.user_id
     assert entry.makerspace_id == space.pk
-    assert entry.meta["visibility_changed"] is True
-    assert entry.meta["is_visible"] is False
+    assert entry.meta == {
+        "fields": ["bio", "show_events"],
+        "sections_changed": ["show_events"],
+        "attended_events_shown": False,
+        "attended_events_changed": True,
+        "certifications_shown": True,
+        "projects_before": 0,
+        "projects_after": 0,
+    }
     # The log is append-only, so the bio must NOT be copied into it.
-    assert "a private sentence" not in str(entry.meta)
+    assert private_bio not in json.dumps(entry.meta)
 
 
 def test_the_github_refresh_has_a_scheduled_task():

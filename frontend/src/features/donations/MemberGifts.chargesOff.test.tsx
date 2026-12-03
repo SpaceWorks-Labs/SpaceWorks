@@ -13,7 +13,7 @@ vi.mock("./donationsApi", async original => ({ ...(await original<typeof import(
   donationsApi: { memberGifts: vi.fn(async () => []), memberPledges: vi.fn(async () => []), changeMemberPledge: vi.fn() } }));
 
 function show() {
-  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><MemberGifts makerspaceId={3} makerspaceSlug="lab" /></MemoryRouter></QueryClientProvider>);
+  return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><MemberGifts makerspaceId={3} makerspaceSlug="lab" /></MemoryRouter></QueryClientProvider>);
 }
 
 describe("My gifts (#184)", () => {
@@ -29,4 +29,16 @@ describe("My gifts (#184)", () => {
     show();
     expect(screen.getByRole("link", { name: "Give again" })).toBeVisible();
   });
+});
+
+it("hides Give again when the charges.enabled master is off", () => {
+  state.features = ["finance.donations", "charges.donations"];
+  const off = show();
+  expect(screen.getByRole("heading", { name: "My gifts" })).toBeVisible();
+  expect(screen.queryAllByRole("link", { name: "Give again" })).toHaveLength(0);
+  off.unmount();
+
+  state.features = [...state.features, "charges.enabled"];
+  show();
+  expect(screen.getByRole("link", { name: "Give again" })).toBeVisible();
 });

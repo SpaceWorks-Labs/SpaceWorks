@@ -5,12 +5,14 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { ListLayout } from "../../../components/layouts";
+import { LayoutFrame } from "../../../components/layouts/LayoutFrame";
 import { StatusPill } from "../../../components/ui";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import { StructuredApiError } from "../../../lib/api";
 import { isRetryable } from "../../../lib/api/errors";
 import { useTenantPath } from "../../../lib/tenant";
 import { OrdersUnavailableHere, useMemberSpace } from "../../events/ticketing/MemberOrdersPage";
+import { publicShopOn } from "../../inventory/PublicPageChrome";
 import { memberSpaceFailure } from "../../events/ticketing/memberSpaceFailure";
 import { listMemberShopOrders, orderStatus, shopKeys, shopMoney } from "../../shop/shopApi";
 import { MemberAuthPanel } from "../MemberAuthPanel";
@@ -22,7 +24,10 @@ export function MemberShopOrdersPage() {
   const space = useMemberSpace();
   const tenantPath = useTenantPath(space.makerspaceSlug);
   const [page, setPage] = useState(1);
-  const orders = useQuery({ queryKey: shopKeys.memberOrders(space.makerspaceId, page), enabled: Boolean(space.makerspaceId) && !orderId,
+  const modules = space.bootstrap?.modules;
+  const shopOff = modules !== undefined && !modules.includes("shop");
+  const visitShop = modules === undefined || publicShopOn(space.bootstrap) ? { label: t`Visit the shop`, href: tenantPath("shop") } : undefined;
+  const orders = useQuery({ queryKey: shopKeys.memberOrders(space.makerspaceId, page), enabled: Boolean(space.makerspaceId) && !orderId && !shopOff,
     queryFn: () => listMemberShopOrders(space.makerspaceId, page), retry: false, placeholderData: keepPreviousData });
   if (orders.error instanceof StructuredApiError && orders.error.status === 401) {
     return <MemberAuthPanel makerspaceSlug={space.makerspaceSlug} onAuthenticated={() => { void orders.refetch(); }} />;
@@ -30,14 +35,15 @@ export function MemberShopOrdersPage() {
   if (orderId && /^\d+$/.test(orderId)) return <MemberShopOrderDetail orderId={Number(orderId)} backHref={tenantPath("member/shop-orders")} />;
   // The central list has no selected space (a detail opens by its account-owned ID above): never "no orders yet".
   if (!space.loading && !space.makerspaceSlug) return <OrdersUnavailableHere />;
+  if (shopOff) return <LayoutFrame standalone width="narrow"><p role="alert">{t`This shop is not available.`}</p></LayoutFrame>;
   const rows = orders.data?.results ?? [];
   return <ListLayout standalone header={{ eyebrow: t`Shop`, title: t`My shop orders`,
     // A standalone page outside the member shell: give the way back and on to the shop.
-    secondary: { label: t`Member area`, href: tenantPath("member") }, primary: { label: t`Visit the shop`, href: tenantPath("shop") } }}
+    secondary: { label: t`Member area`, href: tenantPath("member") }, primary: visitShop }}
     state={memberSpaceFailure(space) ?? (space.loading || orders.isPending ? { status: "loading" } : orders.error ? { status: "error", error: orders.error.message,
       // Decision 588: only an outage offers Retry; the header keeps the Member area and shop ways out.
       onRetry: isRetryable(orders.error) ? () => { void orders.refetch(); } : undefined } : { status: "ready" })}
-    isEmpty={!rows.length} empty={{ message: t`You have no shop orders yet.`, action: { label: t`Visit the shop`, href: tenantPath("shop") } }}
+    isEmpty={!rows.length} empty={{ message: t`You have no shop orders yet.`, action: visitShop }}
     pagination={{ page, pageSize: 24, count: orders.data?.count ?? 0, onChange: setPage }}
     body={{ kind: "rows", rows: rows.map(order => {
       const status = orderStatus(order.status);

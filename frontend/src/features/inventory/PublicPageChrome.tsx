@@ -8,6 +8,10 @@ import { machineIntakeAvailable } from "./machineIntakeAvailability";
 
 export const LICENSE_URL = "https://github.com/SpaceWorks-Labs/SpaceWorks/blob/main/LICENSE";
 
+export function publicShopOn(bootstrap?: TenantBootstrap | null) {
+  return bootstrap?.modules?.includes("shop") === true && bootstrap.features?.includes("shop.online") === true;
+}
+
 /** Shared public navigation derives only from the bootstrap already loaded by its caller. */
 export function publicPageChrome(slug: string, name: string, path: (part?: string) => string, bootstrap?: TenantBootstrap | null) {
   const modules = new Set(bootstrap?.modules ?? []);
@@ -19,7 +23,7 @@ export function publicPageChrome(slug: string, name: string, path: (part?: strin
   if (modules.has("bookings")) nav.push({ label: t`Book a space`, href: path("bookings") });
   // One "Request a job" flow for every machine type (#140); the 3D-print link survives only where it is off.
   if (machineIntakeAvailable(bootstrap, slug)) nav.push({ label: t`Request a job`, href: path("machine-jobs/new") });
-  if (modules.has("shop") && bootstrap?.features?.includes("shop.online")) nav.push({ label: t`Shop`, href: path("shop") });
+  if (publicShopOn(bootstrap)) nav.push({ label: t`Shop`, href: path("shop") });
   if (bootstrap?.makerspace.public_stats_enabled) nav.push({ label: t`Stats`, href: path("stats") });
   // Decision 242(m): the bootstrap names a non-profit taking gifts; everyone else gets no Donate link.
   const donate = Boolean((bootstrap?.makerspace as { donate_enabled?: boolean } | undefined)?.donate_enabled);

@@ -17,8 +17,7 @@ vi.mock("../payments/PricePreview", () => ({ PricePreview: () => null }));
 vi.mock("../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../lib/api")>("../../lib/api"), tenantPublicRequest, tenantMemberRequest: tenantPublicRequest, tenantPublicRequestBlob,
   bootstrapTenant: async () => ({ makerspace: { id: 1, name: "Lab" }, branding: {}, theme: {}, modules: [], features: [] }) }));
 
-function show() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, throwOnError: false, experimental_prefetchInRender: false } } });
+function show(client = new QueryClient({ defaultOptions: { queries: { retry: false, throwOnError: false, experimental_prefetchInRender: false } } })) {
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/m/lab/events/token"]}><TenantProvider><Link to="/m/lab/events/next">Next event</Link><Routes><Route path="/m/:slug/events/:publicToken" element={<PublicEventDetailPage />} /></Routes></TenantProvider></MemoryRouter></QueryClientProvider>);
   return client;
 }
@@ -31,6 +30,26 @@ const event = {
 };
 
 describe("public event detail", () => {
+  it("shows public sponsors only while finance.sponsors is on, even with a cached sponsor response", async () => {
+    tenantPublicRequest.mockResolvedValue(event);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, throwOnError: false } } });
+    const bootstrapKey = ["tenant-bootstrap", "lab"];
+    const bootstrap = { makerspace: { id: 1, name: "Lab", slug: "lab" }, branding: {}, theme: {}, modules: ["events"], features: ["finance.donations"] };
+    client.setQueryData(bootstrapKey, bootstrap);
+    client.setQueryData(["public-event-sponsors", "lab", "token"], {
+      results: [{ id: 1, name: "Workshop Partner", tier: "", logo_url: "", website_url: "", blurb: "" }],
+    });
+    show(client);
+    await screen.findByRole("heading", { name: event.title });
+    expect(screen.queryByRole("heading", { name: "Sponsors" })).toBeNull();
+    expect(screen.queryByText("Workshop Partner")).toBeNull();
+    expect(tenantPublicRequest).not.toHaveBeenCalledWith("lab", "/public/lab/events/token/sponsors");
+
+    client.setQueryData(bootstrapKey, { ...bootstrap, features: [...bootstrap.features, "finance.sponsors"] });
+    expect(await screen.findByRole("heading", { name: "Sponsors" })).toBeVisible();
+    expect(screen.getByText("Workshop Partner")).toBeVisible();
+  });
+
   it("starts a fresh registration form when navigating to another event", async () => {
     tenantPublicRequest.mockImplementation((_slug, path, options) => Promise.resolve(options?.method === "POST" ? { status: "registered" } : {
       ...event, public_token: path.includes("/next/") ? "next" : "token",

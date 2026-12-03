@@ -125,6 +125,25 @@ describe("makerspace page", () => {
     expect(screen.getByRole("link", { name: "All events" })).toHaveAttribute("href", "/m/lab/events");
   });
 
+  it("shows the public notice board only while notifications publishes its notice-board flag", async () => {
+    tenantPublicRequest.mockImplementation(async (_slug, path) => {
+      if (path === "/public/lab/notices/") return [{ id: 1, title: "Workshop delayed", body: "Doors open at noon.",
+        pinned: false, starts_at: "2026-11-01T12:00:00Z", ends_at: null, has_image: false, image_alt: "", link_label: "", link_url: "" }];
+      throw new Error(`Unexpected request: ${path}`);
+    });
+    state.bootstrap = bootstrap([]);
+    const off = show();
+    expect(screen.getByRole("heading", { level: 1, name: "Lab" })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Notices" })).toBeNull();
+    expect(tenantPublicRequest).not.toHaveBeenCalledWith("lab", "/public/lab/notices/");
+    off.unmount();
+
+    state.bootstrap = { ...bootstrap(["notifications"]), features: ["notifications.notice_board"] };
+    show();
+    expect(await screen.findByRole("heading", { name: "Notices" })).toBeVisible();
+    expect(screen.getByText("Workshop delayed")).toBeVisible();
+  });
+
   it("hides Featured activities when nothing is upcoming", async () => {
     respond([event("Long gone", { starts_at: "2001-01-01T10:00:00Z", ends_at: "2001-01-01T12:00:00Z" })]);
     const { container } = show();

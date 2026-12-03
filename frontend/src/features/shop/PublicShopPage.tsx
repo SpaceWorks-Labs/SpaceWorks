@@ -9,6 +9,7 @@ import { ShopCartDrawer } from "./ShopCartDrawer";
 import { fetchProducts, fetchShop, shopErrorMessage, shopKeys } from "./shopApi";
 import { ShopProductCard } from "./ShopProductCard";
 import { useShopCart } from "./useShopCart";
+import { publicShopOn } from "../inventory/PublicPageChrome";
 import { useShopSpace } from "./useShopSpace";
 import { isRetryable } from "../../lib/api/errors";
 
@@ -18,13 +19,14 @@ const PAGE_SIZE = 24;
 export function PublicShopPage() {
   const space = useShopSpace();
   const cart = useShopCart(space.slug);
+  const shopOff = space.bootstrap?.modules !== undefined && !publicShopOn(space.bootstrap);
   const selling = space.bootstrap?.charges_tracked?.shop !== false;
   const [category, setCategory] = useState("");
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
   const [categories, setCategories] = useState<string[]>([]);
-  const shop = useQuery({ queryKey: shopKeys.summary(space.slug), queryFn: () => fetchShop(space.slug), enabled: Boolean(space.slug), retry: false });
-  const products = useQuery({ queryKey: shopKeys.products(space.slug, page, category), enabled: Boolean(space.slug && shop.data),
+  const shop = useQuery({ queryKey: shopKeys.summary(space.slug), queryFn: () => fetchShop(space.slug), enabled: !shopOff && Boolean(space.slug), retry: false });
+  const products = useQuery({ queryKey: shopKeys.products(space.slug, page, category), enabled: !shopOff && Boolean(space.slug && shop.data),
     queryFn: () => fetchProducts(space.slug, page, category), placeholderData: keepPreviousData });
   // Categories come from the unfiltered listing, so choosing one never hides the others.
   useEffect(() => {
@@ -32,6 +34,7 @@ export function PublicShopPage() {
     const seen = products.data.results.map(row => row.category).filter(Boolean);
     setCategories(current => [...new Set([...current, ...seen])].sort());
   }, [category, products.data]);
+  if (shopOff) return <PublicLayout {...space.chrome} header={{ title: t`This shop is not available.` }} state={{ status: "ready" }}>{null}</PublicLayout>;
   const failed = !space.slug || shop.error || products.error;
   const state: QueryState = failed ? { status: "error", error: !space.slug ? t`This shop is not available.` : shopErrorMessage(shop.error ?? products.error),
     onRetry: [shop.error, products.error].filter(Boolean).some(isRetryable) ? () => { for (const query of [shop, products]) if (query.error && isRetryable(query.error)) void query.refetch(); } : undefined }

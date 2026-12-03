@@ -23,7 +23,7 @@ beforeEach(() => {
 });
 
 function mount() {
-  render(<QueryClientProvider client={new QueryClient()}>
+  return render(<QueryClientProvider client={new QueryClient()}>
     <ChannelPreferences makerspaceId={8} preferences={preferences} connected={new Set()} member />
   </QueryClientProvider>);
 }
@@ -72,4 +72,17 @@ it("does not submit categories whose edits were reverted or discarded", () => {
   fireEvent.click(screen.getByRole("button", { name: "Discard" }));
   expect(screen.getByRole("button", { name: "Save choices" })).toBeDisabled();
   expect(memberRequest).not.toHaveBeenCalled();
+});
+
+it("hides App push preferences when mobile.push is unavailable", () => {
+  const off = mount();
+  const presence = () => within(screen.getByRole("group", { name: "Presence" }));
+  expect(presence().getByRole("checkbox", { name: "Presence: Inbox" })).toBeVisible();
+  expect(presence().queryAllByRole("checkbox", { name: "Presence: App push" })).toHaveLength(0);
+  off.unmount();
+
+  preferences = preferences.map(row => row.category === "presence"
+    ? { ...row, available_channels: ["in_app", "native_push"] } : row);
+  mount();
+  expect(presence().getByRole("checkbox", { name: "Presence: App push" })).toBeChecked();
 });

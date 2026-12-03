@@ -5,11 +5,11 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { PublicShopProductPage } from "./PublicShopProductPage";
 
-const mocks = vi.hoisted(() => ({ tenant: vi.fn(), selling: true }));
+const mocks = vi.hoisted(() => ({ tenant: vi.fn(), selling: true, modules: ["shop"], features: ["shop.online"] }));
 vi.mock("../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../lib/api")>("../../lib/api"),
   tenantPublicRequest: mocks.tenant }));
 vi.mock("./useShopSpace", () => ({
-  useShopSpace: () => ({ slug: "lab", name: "Lab", bootstrap: { charges_tracked: { shop: mocks.selling } },
+  useShopSpace: () => ({ slug: "lab", name: "Lab", bootstrap: { modules: mocks.modules, features: mocks.features, charges_tracked: { shop: mocks.selling } },
     brandStyle: {}, path: (part = "") => `/m/lab${part ? `/${part}` : ""}`,
     chrome: { makerspace: { slug: "lab", name: "Lab" }, nav: [], footer: { links: [] } } }),
   useMemberSession: () => ["anonymous", vi.fn()],
@@ -20,6 +20,8 @@ beforeEach(() => {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: query.includes("min-width"), media: query,
     addEventListener: vi.fn(), removeEventListener: vi.fn() }));
   mocks.selling = true;
+  mocks.modules = ["shop"];
+  mocks.features = ["shop.online"];
   window.localStorage.clear();
   mocks.tenant.mockImplementation((_slug: string, path: string) => Promise.resolve(path.endsWith("/shop/")
     ? { name: "Lab", currency: "inr", pay_online: false, guest_checkout: true, member_prices: false,
@@ -35,7 +37,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/m/lab/shop/pen"]}>
+  return render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/m/lab/shop/pen"]}>
     <Routes><Route path="/m/:slug/shop/:productSlug" element={<PublicShopProductPage />} /></Routes>
   </MemoryRouter></QueryClientProvider>);
 }
@@ -62,4 +64,19 @@ it("allows a purchase when charges are on without requiring an online rail", asy
   show();
   expect(await screen.findByRole("button", { name: "Add to basket" })).toBeEnabled();
   expect(screen.getByText(/and pay at the desk\./)).toBeVisible();
+});
+
+it.each(["shop", "shop.online"])("%s off hides the public product deep link", async gate => {
+  if (gate === "shop") mocks.modules = [];
+  else mocks.features = [];
+  const view = show();
+  expect(await screen.findByRole("heading", { name: "This shop is not available." })).toBeVisible();
+  expect(screen.queryAllByRole("button", { name: "Add to basket" })).toHaveLength(0);
+  expect(mocks.tenant).not.toHaveBeenCalled();
+  view.unmount();
+
+  mocks.modules = ["shop"];
+  mocks.features = ["shop.online"];
+  show();
+  expect(await screen.findByRole("button", { name: "Add to basket" })).toBeEnabled();
 });

@@ -19,7 +19,8 @@ function useMakerspace() {
   const makerspaceSlug = tenant.mode === "single" ? tenant.slug : slug ?? "";
   const bootstrap = useTenantBootstrap(makerspaceSlug, tenant.mode === "central" && Boolean(makerspaceSlug));
   const makerspaceId = tenant.mode === "single" ? tenant.makerspaceId : bootstrap.data?.makerspace.id ?? null;
-  return { slug: makerspaceSlug, makerspaceId, loading: tenant.loading || bootstrap.isLoading };
+  const modules = (tenant.mode === "single" ? tenant.bootstrap : bootstrap.data)?.modules;
+  return { slug: makerspaceSlug, makerspaceId, modules, loading: tenant.loading || bootstrap.isLoading };
 }
 
 type AddonKind = "reimbursement" | "stages" | "response";
@@ -30,7 +31,8 @@ function EventAddonPage({ kind }: { kind: AddonKind }) {
   const space = useMakerspace();
   const eventId = Number(params.eventId);
   if (space.loading) return <LogoLoader label={t`Loading…`} />;
-  if (!space.makerspaceId || !Number.isSafeInteger(eventId)) return <LayoutFrame standalone width="narrow"><p role="alert">{t`This event page is unavailable here.`}</p></LayoutFrame>;
+  const reimbursementOff = kind === "reimbursement" && !space.modules?.includes("event_reimbursements");
+  if (!space.makerspaceId || !Number.isSafeInteger(eventId) || reimbursementOff) return <LayoutFrame standalone width="narrow"><p role="alert">{t`This event page is unavailable here.`}</p></LayoutFrame>;
   const makerspaceId = space.makerspaceId;
   const go = (suffix: string) => navigate(memberEventAddonHref(space.slug, eventId, suffix));
   const payouts = `${space.slug ? `/m/${encodeURIComponent(space.slug)}` : ""}/member/event-payouts`;

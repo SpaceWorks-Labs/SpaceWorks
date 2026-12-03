@@ -86,3 +86,17 @@ describe("MemberPaymentRows", () => {
     expect(screen.getByText(shown)).toBeVisible();
   });
 });
+
+it("hides checkout when the server reports the rail unavailable", () => {
+  const pending: MemberPayment = { ...base, status: "pending" };
+  const retained = { ...pending, id: 6, checkout_url: "https://rzp.io/i/live" };
+  const show = (online: boolean) => <MemberPaymentRows onCheckout={vi.fn()}
+    payments={[pending, retained].map(payment => ({ ...payment, online_payment_available: online }))} />;
+  const view = render(show(false));
+  expect(screen.getByText("Pay at the space")).toBeVisible();
+  expect(screen.queryAllByRole("button", { name: "Generate payment link" })).toHaveLength(0);
+  expect(screen.queryAllByRole("link", { name: "Pay now" })).toHaveLength(0);
+  view.rerender(show(true));
+  expect(screen.getByRole("button", { name: "Generate payment link" })).toBeVisible();
+  expect(screen.getByRole("link", { name: "Pay now" })).toHaveAttribute("href", retained.checkout_url);
+});

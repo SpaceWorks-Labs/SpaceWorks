@@ -116,7 +116,7 @@ export function MemberPaymentRows({
               </span>
             ))}
           </span>
-          {payment.checkout_url ? (
+          {payment.checkout_url && payment.online_payment_available !== false ? (
             <span className="mt-3 flex"><a className="desk-button-brand w-full sm:w-auto" href={payment.checkout_url}>{t`Pay now`}</a></span>
           ) : payment.status === "pending" && payment.online_payment_available && !claimOpen(payment) ? (
             <span className="mt-3 flex">

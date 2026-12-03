@@ -20,9 +20,9 @@ const activity: MemberActivity = {
   recent_presence_sessions: [], currently_checked_in: false,
   accountability: { membership_active: true, waiver_acceptance_required: true, restriction_code: null },
 };
-function show(section?: "overview" | "loans" | "bookings" | "events", enabled = modules, data = activity) {
+function show(section?: "overview" | "loans" | "bookings" | "events", enabled = modules, data = activity, features?: string[]) {
   return render(<QueryClientProvider client={new QueryClient()}>
-    <MemoryRouter><TenantProvider><MemberActivityPanel section={section} modules={enabled} activity={data} makerspaceId={7} makerspaceSlug="lab" makerspaceName="Lab" /></TenantProvider></MemoryRouter>
+    <MemoryRouter><TenantProvider><MemberActivityPanel section={section} modules={enabled} features={features} activity={data} makerspaceId={7} makerspaceSlug="lab" makerspaceName="Lab" /></TenantProvider></MemoryRouter>
   </QueryClientProvider>);
 }
 
@@ -91,4 +91,13 @@ it("shows the server ETA and an owner Cancel that confirms, posts and refetches 
   fireEvent.click(screen.getByRole("button", { name: "Cancel job" }));
   fireEvent.click(await screen.findByRole("button", { name: "Yes, cancel job" }));
   await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/member/machine-service/requests/41/cancel", expect.objectContaining({ method: "POST" })));
+});
+
+it("hides Report a problem for loans while inventory.issue_reporting is off", () => {
+  const off = show("loans", modules, activity, ["loans.enabled"]);
+  expect(screen.getByRole("heading", { name: "Active loans" })).toBeVisible();
+  expect(screen.queryAllByRole("button", { name: "Report a problem" })).toHaveLength(0);
+  off.unmount();
+  show("loans", modules, activity, ["loans.enabled", "inventory.issue_reporting"]);
+  expect(screen.getByRole("button", { name: "Report a problem" })).toBeVisible();
 });

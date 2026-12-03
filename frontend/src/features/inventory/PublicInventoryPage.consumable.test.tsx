@@ -1,16 +1,16 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { PublicActionCard } from "../../components/layouts/PublicActionCard";
 import { PublicInventoryPage } from "./PublicInventoryPage";
 
-const mock = vi.hoisted(() => ({ member: vi.fn(), desktop: true }));
+const mock = vi.hoisted(() => ({ member: vi.fn(), desktop: true, features: ["inventory.consumables"] }));
 vi.mock("../../lib/api", () => ({ memberRequest: mock.member, staffRequest: vi.fn() }));
 vi.mock("../../lib/api/sessionTokens", () => ({ hasSessionIdentity: () => true, getSessionOwner: () => "1" }));
 vi.mock("./useIntakeScope", () => ({ useIntakeScope: () => ({ context: "person", owner: "1" }) }));
 vi.mock("../../components/layouts/useLayoutMedia", () => ({ useLayoutMedia: () => mock.desktop }));
-vi.mock("../../lib/tenant", () => ({ useTenant: () => ({ mode: "single", slug: "forge", modules: new Set(["inventory"]), bootstrap: { makerspace: { id: 4, name: "Forge" }, branding: {}, features: ["inventory.consumables"] } }), useTenantPath: () => (path: string) => `/m/forge/${path}`,
+vi.mock("../../lib/tenant", () => ({ useTenant: () => ({ mode: "single", slug: "forge", modules: new Set(["inventory"]), bootstrap: { makerspace: { id: 4, name: "Forge" }, branding: {}, features: mock.features } }), useTenantPath: () => (path: string) => `/m/forge/${path}`,
   useOptionalTenant: () => ({ mode: "single" }), tenantPath: (_mode: string, _slug: string, path = "") => `/${path}` }));
 vi.mock("../../lib/useTenantBranding", () => ({ useTenantBranding: () => ({}) }));
 vi.mock("./usePublicInventory", () => ({ useTenantBootstrap: () => ({}), usePublicCategories: () => ({ data: [] }), usePublicInventory: () => ({ data: { results: [], count: 0 }, isLoading: false, isError: false, isFetching: false }) }));
@@ -19,6 +19,27 @@ vi.mock("./useRequestDraft", () => ({ useRequestDraft: () => ({ requestedFor: ""
 vi.mock("./useContactRequest", () => ({ useContactRequest: () => ({ ready: true, payload: {}, details: {}, clear: vi.fn() }) }));
 vi.mock("./ProductQuickViewModal", () => ({ ProductQuickViewModal: () => null }));
 vi.mock("./api", () => ({ submitPublicRequest: vi.fn() }));
+
+beforeEach(() => { mock.features = ["inventory.consumables"]; });
+
+it("offers Plan consumables in public requests only while inventory.consumables is on", async () => {
+  mock.desktop = true;
+  mock.member.mockReset();
+  mock.member.mockImplementation(async path => path === "/auth/me" ? { id: 1 } : { results: [] });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(["member", "cards-account"], { id: 1 });
+  const tree = () => <QueryClientProvider client={client}><MemoryRouter><PublicInventoryPage embedded={({ aside }) => <PublicActionCard {...aside} />} /></MemoryRouter></QueryClientProvider>;
+  mock.features = [];
+  const view = render(tree());
+  expect(screen.getByRole("heading", { name: "Unavailable" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Plan consumables" })).toBeNull();
+  expect(mock.member.mock.calls.some(([path]) => String(path).includes("equipment-kits"))).toBe(false);
+
+  mock.features = ["inventory.consumables"];
+  view.rerender(tree());
+  expect(await screen.findByRole("heading", { name: "Plan consumables" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Save plan" })).toBeVisible();
+});
 
 it.each([true, false])("reaches a consumable-only plan through the catalogue action card with lending off (desktop=%s)", async desktop => {
   mock.desktop = desktop;

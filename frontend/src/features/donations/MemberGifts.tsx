@@ -55,7 +55,7 @@ export function MemberGifts({ makerspaceId, makerspaceSlug }: { makerspaceId: nu
       : gifts.isError ? <ErrorBlock error={gifts.error} onRetry={() => { void gifts.refetch(); }} />
       : gifts.data?.length ? gifts.data.map(gift => <GiftRow key={gift.id} makerspaceId={makerspaceId} gift={gift} />)
       : <p className="text-sm text-muted">{t`You haven't given to this space yet.`}</p>}
-    {pledges.data?.filter(row => row.status !== "cancelled").map(pledge => <PledgeCard key={`${pledge.id}-${pledge.amount}-${pledge.interval}`}
+    {pledgesOn && pledges.data?.filter(row => row.status !== "cancelled").map(pledge => <PledgeCard key={`${pledge.id}-${pledge.amount}-${pledge.interval}`}
       pledge={pledge} onAction={body => change.mutate({ id: pledge.id, body })} pending={change.isPending} error={change.error} />)}
   </section>;
 }

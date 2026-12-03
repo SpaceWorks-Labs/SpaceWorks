@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { memberRequest } from "../../lib/api";
 import { MemberAdmission, MemberVouch } from "./MemberAdmission";
@@ -21,6 +21,9 @@ describe("member admission progress", () => {
     expect(screen.getByText(/Use the Payments tab, or pay at the space/)).toBeVisible();
     expect(screen.getByText("Admission charge: $40.00 · Pending")).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Cancel application" }));
+    const confirmation = await screen.findByRole("dialog", { name: "Cancel this application?" });
+    expect(memberRequest).not.toHaveBeenCalled();
+    fireEvent.click(within(confirmation).getByRole("button", { name: "Cancel application" }));
     await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/7/admission/21/cancel", { method: "POST" }));
     await waitFor(() => expect(client.getQueryState(["member", "memberships"])?.isInvalidated).toBe(true));
   });

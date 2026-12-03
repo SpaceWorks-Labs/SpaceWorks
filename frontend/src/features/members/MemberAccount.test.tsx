@@ -164,6 +164,24 @@ describe("Member account", () => {
     expect(vi.mocked(memberRequest).mock.calls.every(([path]) => !path.endsWith("/profile"))).toBe(true);
   });
 
+  it("offers account self-export only with member_accounts on, even on the data deep link", async () => {
+    const bootstrap = (modules: string[]) => ({ makerspace: { id: 7, name: "Lab" }, modules, features: ["membership.self_export"] } as never);
+    const path = "/m/lab/member/account?section=data";
+    const pageRoute = <Routes><Route path="/m/:slug/member/account" element={<MemberAccountPage />} /></Routes>;
+    vi.mocked(bootstrapTenant).mockResolvedValue(bootstrap(["membership"]));
+    vi.mocked(memberRequest).mockImplementation(async url => url === "/auth/account/deletion" ? deletion : page([]));
+    const off = show(pageRoute, path);
+    await screen.findByRole("navigation", { name: "Your activity history" });
+    expect(screen.queryByRole("link", { name: "Your data" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Request data export" })).toBeNull();
+    expect(vi.mocked(memberRequest).mock.calls.some(([url]) => url.startsWith(`${prefix}/exports`))).toBe(false);
+    off.unmount();
+
+    vi.mocked(bootstrapTenant).mockResolvedValue(bootstrap(["membership", "member_accounts"]));
+    show(pageRoute, path);
+    expect(await screen.findByRole("button", { name: "Request data export" })).toBeVisible();
+  });
+
   it("forgets private offline member data when signing out from Account", async () => {
     const forget = vi.spyOn(offlineCard, "forgetOfflineMemberData").mockImplementation(() => undefined);
     vi.mocked(logout).mockResolvedValue(undefined);

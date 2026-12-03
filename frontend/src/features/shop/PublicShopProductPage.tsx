@@ -10,6 +10,7 @@ import { ShopCartDrawer } from "./ShopCartDrawer";
 import { fetchProduct, fetchShop, priceRange, shopErrorMessage, shopKeys, shopMoney, stockLabel, variantLabel } from "./shopApi";
 import { ShopVariantPicker } from "./ShopVariantPicker";
 import { useShopCart } from "./useShopCart";
+import { publicShopOn } from "../inventory/PublicPageChrome";
 import { useShopSpace } from "./useShopSpace";
 import { isRetryable } from "../../lib/api/errors";
 
@@ -18,13 +19,15 @@ export function PublicShopProductPage() {
   const { productSlug = "" } = useParams();
   const space = useShopSpace();
   const cart = useShopCart(space.slug);
+  const shopOff = space.bootstrap?.modules !== undefined && !publicShopOn(space.bootstrap);
   const selling = space.bootstrap?.charges_tracked?.shop !== false;
   const [open, setOpen] = useState(false);
   const [chosen, setChosen] = useState<number | null>(null);
   const [quantity, setQuantity] = useState(1);
-  const shop = useQuery({ queryKey: shopKeys.summary(space.slug), queryFn: () => fetchShop(space.slug), enabled: Boolean(space.slug), retry: false });
+  const shop = useQuery({ queryKey: shopKeys.summary(space.slug), queryFn: () => fetchShop(space.slug), enabled: !shopOff && Boolean(space.slug), retry: false });
   const query = useQuery({ queryKey: shopKeys.product(space.slug, productSlug), queryFn: () => fetchProduct(space.slug, productSlug),
-    enabled: Boolean(space.slug && productSlug), retry: false });
+    enabled: !shopOff && Boolean(space.slug && productSlug), retry: false });
+  if (shopOff) return <PublicLayout {...space.chrome} header={{ title: t`This shop is not available.` }} state={{ status: "ready" }}>{null}</PublicLayout>;
   const product = query.data;
   const currency = shop.data?.currency ?? "inr";
   const unit = product?.unit ?? "";

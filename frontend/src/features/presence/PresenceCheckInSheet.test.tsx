@@ -36,8 +36,8 @@ const startBody = () => JSON.parse(String((startCalls()[0][1] as RequestInit).bo
 
 function renderSheet(props: Partial<PresenceCheckInSheetProps> = {}) {
   const onClose = vi.fn();
-  render(wrap(<PresenceCheckInSheet slug="lab" open onClose={onClose} presets={[60, 120, 180, 240]} member selfCheckIn optOutAllowed {...props} />));
-  return { onClose };
+  const view = render(wrap(<PresenceCheckInSheet slug="lab" open onClose={onClose} presets={[60, 120, 180, 240]} member selfCheckIn optOutAllowed {...props} />));
+  return { ...view, onClose };
 }
 
 beforeEach(() => { api.memberRequest.mockReset(); respond(); mockGeolocation(inside); });
@@ -119,10 +119,14 @@ describe("PresenceCheckInSheet", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it("disables self check-in where no geofence is configured", () => {
-    renderSheet({ selfCheckIn: false });
+  it("hides the self check-in controls with presence.geofence off", () => {
+    const view = renderSheet({ selfCheckIn: false });
     expect(screen.getByText("Self check-in isn't set up here.", { selector: "strong" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Check in" })).toBeDisabled();
+    expect(screen.queryAllByRole("button", { name: "Check in" })).toHaveLength(0);
+    expect(screen.queryAllByRole("radiogroup", { name: "How long are you staying?" })).toHaveLength(0);
+    view.unmount();
+    renderSheet();
+    expect(screen.getByRole("button", { name: "Check in" })).toBeEnabled();
   });
 
   it("offers the hide toggle only when personal opt-out is allowed", async () => {

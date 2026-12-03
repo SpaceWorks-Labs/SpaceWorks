@@ -23,7 +23,7 @@ export function useMemberSpace() {
   const bootstrap = useTenantBootstrap(makerspaceSlug, tenant.mode === "central");
   const makerspaceId = tenant.mode === "single" ? tenant.makerspaceId : bootstrap.data?.makerspace.id;
   return { makerspaceSlug, makerspaceId: makerspaceId ?? 0, loading: bootstrap.isLoading, error: bootstrap.error,
-    refetch: bootstrap.refetch };
+    refetch: bootstrap.refetch, bootstrap: tenant.mode === "single" ? tenant.bootstrap : bootstrap.data };
 }
 
 /** My ticket orders (G27): each order, its total, and how many of its places are claimed. */

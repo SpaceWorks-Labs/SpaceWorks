@@ -6,11 +6,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PublicShopPage } from "./PublicShopPage";
 import type { ShopPublicProduct, ShopSummary } from "./shopApi";
 
-const mocks = vi.hoisted(() => ({ tenant: vi.fn(), member: vi.fn(), selling: undefined as boolean | undefined }));
+const mocks = vi.hoisted(() => ({ tenant: vi.fn(), member: vi.fn(), selling: undefined as boolean | undefined,
+  modules: ["shop"], features: ["shop.online"] }));
 vi.mock("../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../lib/api")>("../../lib/api"),
   tenantPublicRequest: mocks.tenant, tenantMemberRequest: mocks.member }));
 vi.mock("./useShopSpace", () => ({
-  useShopSpace: () => ({ slug: "lab", name: "Lab", bootstrap: mocks.selling === undefined ? undefined : { charges_tracked: { shop: mocks.selling } },
+  useShopSpace: () => ({ slug: "lab", name: "Lab", bootstrap: { modules: mocks.modules, features: mocks.features, charges_tracked: { shop: mocks.selling } },
     brandStyle: {}, path: (part = "") => `/m/lab${part ? `/${part}` : ""}`,
     chrome: { makerspace: { slug: "lab", name: "Lab" }, nav: [], footer: { links: [] } } }),
   useMemberSession: () => ["anonymous", vi.fn()],
@@ -34,12 +35,14 @@ const quote = { currency: "inr", lines: [{ variant_id: 11, label: "Pen", quantit
 
 function show() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  render(<QueryClientProvider client={client}><MemoryRouter><PublicShopPage /></MemoryRouter></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><MemoryRouter><PublicShopPage /></MemoryRouter></QueryClientProvider>);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.selling = undefined;
+  mocks.modules = ["shop"];
+  mocks.features = ["shop.online"];
   window.localStorage.clear();
   mocks.tenant.mockImplementation((_slug: string, path: string) => Promise.resolve(path.endsWith("/shop/") ? shop
     : path.includes("/products/") ? { count: 3, next: null, previous: null, results: products } : quote));
@@ -104,4 +107,21 @@ describe("public shop page", () => {
     expect(await screen.findByText("Your basket is empty.")).toBeVisible();
     expect(window.localStorage.getItem("spaceworks.shop.cart:lab")).toBeNull();
   });
+});
+
+it.each(["shop", "shop.online"])("%s off hides the public shop even on a direct link", async gate => {
+  if (gate === "shop") mocks.modules = [];
+  else mocks.features = [];
+  const view = show();
+  expect(await screen.findByRole("heading", { name: "This shop is not available." })).toBeVisible();
+  expect(screen.queryAllByRole("button", { name: "Basket" })).toHaveLength(0);
+  expect(screen.queryAllByRole("link", { name: "Pen" })).toHaveLength(0);
+  expect(mocks.tenant).not.toHaveBeenCalled();
+  view.unmount();
+
+  mocks.modules = ["shop"];
+  mocks.features = ["shop.online"];
+  show();
+  expect(await screen.findByRole("link", { name: "Pen" })).toBeVisible();
+  expect(screen.getByRole("button", { name: "Basket" })).toBeVisible();
 });

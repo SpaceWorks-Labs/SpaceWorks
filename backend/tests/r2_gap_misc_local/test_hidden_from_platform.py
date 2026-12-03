@@ -56,7 +56,13 @@ def test_a_no_op_save_writes_no_audit_row():
 
 def test_the_public_space_list_leaves_it_out():
     shown, hidden, _manager = spaces("hide-list")
-    slugs = {row["slug"] for row in APIClient().get("/api/v1/public/makerspaces/").json()}
+    response = APIClient().get("/api/v1/public/makerspaces/")
+    assert response.status_code == 200, response.content
+    page = response.json()
+    rows = page["results"]
+    assert page["count"] == len(rows)
+    assert page["next"] is None
+    slugs = {row["slug"] for row in rows}
     assert shown.slug in slugs and hidden.slug not in slugs
 
 

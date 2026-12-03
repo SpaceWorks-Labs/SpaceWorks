@@ -181,7 +181,7 @@ class ContainerMoveSerializer(serializers.Serializer):
 class AssetGenerateSerializer(serializers.Serializer):
     count = serializers.IntegerField(min_value=1, max_value=200)
     name_prefix = serializers.CharField(required=False, allow_blank=True, max_length=100)
-    serial_numbers = serializers.ListField(child=serializers.CharField(max_length=255), required=False, max_length=200)
+    serial_numbers = serializers.ListField(child=serializers.CharField(max_length=100), required=False, max_length=200)
     print_batch_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     create_print_batch = serializers.BooleanField(default=False)
 
@@ -214,4 +214,4 @@ class QrPrintBatchCreateSerializer(serializers.Serializer):
 class QrPrintBatchItemCreateSerializer(serializers.Serializer):
     qr_code_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     label_text = serializers.CharField(required=False, allow_blank=True, max_length=255)
-    sort_order = serializers.IntegerField(min_value=0, required=False)
+    sort_order = serializers.IntegerField(min_value=0, max_value=2147483647, required=False)

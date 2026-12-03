@@ -16,7 +16,7 @@ def content(kind, over):
     if kind == "columns":
         return "Name,Email," + ",".join(f"Extra{i}" for i in range(38 + over)) + "\nHolder,holder@example.test\n"
     if kind == "cell":
-        return "Name,Email\n" + "界" * (500 + over) + ",holder@example.test\n"
+        return "Name,Email,Extra\nHolder,holder@example.test," + "界" * (500 + over) + "\n"
     # Non-whitespace padding survives DRF's CharField trimming. Every record still
     # has at most 40 columns and every cell at most 500 characters.
     result = "Name,Email," + ",".join(f"Extra{i}" for i in range(38)) + "\n"
@@ -47,9 +47,9 @@ def test_csv_exact_limit_previews_only_twenty_rows_and_next_value_has_no_writes(
     assert (allowed.data["rows_total"], allowed.data["to_create"]) == (total, total)
     assert len(allowed.data["rows"]) == min(20, total)
     assert allowed.data["mapping"] == {"name": 0, "email": 1}
-    assert len(allowed.data["headers"]) == (40 if kind in {"columns", "bytes"} else 2)
+    assert len(allowed.data["headers"]) == (40 if kind in {"columns", "bytes"} else 3 if kind == "cell" else 2)
     if kind == "cell":
-        assert allowed.data["rows"] == [["界" * 500, "holder@example.test"]]
+        assert allowed.data["rows"] == [["Holder", "holder@example.test", "界" * 500]]
     messages = {"rows": "Import at most 2000 rows at a time.", "columns": "Use at most 40 columns.",
                 "cell": "A cell is longer than 500 characters.", "bytes": "Upload a CSV file up to 2 MB."}
     for name in ("admin-id-programme-import-preview", "admin-id-programme-import"):

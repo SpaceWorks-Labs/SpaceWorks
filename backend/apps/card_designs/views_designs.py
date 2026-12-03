@@ -85,10 +85,8 @@ class CardDesignDetailView(APIView):
         design = require_edit(request.user, design_for(request.user, pk))
         data = CardDesignSaveSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        if "name" in data.validated_data:
-            CardDesign.objects.filter(pk=design.pk).update(name=data.validated_data["name"])
         design = designs.save(request.user, design, data.validated_data["document"],
-                              expected_revision=data.validated_data["revision"],
+                              expected_revision=data.validated_data["revision"], name=data.validated_data.get("name"),
                               acted_for=acted_for(request.user, design))
         design.refresh_from_db()
         return Response(CardDesignSerializer(design, context={"request": request}).data)

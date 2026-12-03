@@ -11,6 +11,7 @@ from .holders import spec_for
 from .layout import normalize_document
 from .models import CardDesignAsset, CardHolderExtras
 from .rendering import RenderContext, render_pdf, render_png
+from .render_memo import memoized
 from .storage import read_optional
 
 FORMATS = ("pdf", "png")
@@ -19,18 +20,25 @@ SIDES = ("front", "back")
 
 def assets_for(makerspace_id, document):
     from .layout import asset_ids
-    ids = asset_ids(document)
+    ids = tuple(sorted(asset_ids(document)))
+    if not ids:
+        return {}, {}
+    return memoized("assets", (makerspace_id, ids), lambda: _read_assets(makerspace_id, ids))
+
+
+def _read_assets(makerspace_id, ids):
     rows = CardDesignAsset.objects.filter(makerspace_id=makerspace_id, asset_id__in=ids, ready=True)
     data, colours = {}, {}
     for row in rows:
         key = str(row.asset_id)
-        data[key] = read_optional(row.object_key)
+        data[key] = memoized("asset_bytes", row.object_key, lambda: read_optional(row.object_key))
         colours[key] = row.mean_colour or "#808080"
     return data, colours
 
 
 def extras_values(kind, card):
-    row = CardHolderExtras.objects.filter(**{kind: card}, consent_at__isnull=False).first()
+    row = (card._render_extras if hasattr(card, "_render_extras")
+           else CardHolderExtras.objects.filter(**{kind: card}, consent_at__isnull=False).first())
     if row is None:
         return {}, False
     contact = " · ".join(part for part in (row.emergency_contact_name, row.emergency_contact_phone) if part)
@@ -83,7 +91,8 @@ def cutout_for(kind, card, document):
 
 def document_for(kind, card):
     document, _design = spec_for(kind).design(card)
-    return normalize_document(document, check_contrast=False)
+    return memoized("normalized_document", id(document), lambda: (document, normalize_document(
+        document, check_contrast=False)))[1]
 
 
 def render(kind, card, *, fmt="pdf", side="front", preview_label="", bleed_mm=0.0, crop_marks=False):

@@ -107,6 +107,10 @@ class MemberCardStaffPhotoView(_StaffCardPhotoView):
         from rest_framework.exceptions import ValidationError
         from apps.makerspaces.member_card_admin_views_l3 import _card
         card = _card(actor, pk)
+        from apps.makerspaces.member_unit_scope import require_user_in_scope
+        from apps.accounts import rbac
+        require_user_in_scope(actor, card.makerspace_id, card.membership.user_id if card.membership_id else None,
+                              rbac.Action.MANAGE_MEMBER_CARDS)
         if not card.is_active:
             raise ValidationError({"detail": gettext("A revoked card cannot take a new photo.")})
         return card

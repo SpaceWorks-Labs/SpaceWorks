@@ -101,7 +101,7 @@ class CardApprovalLevelsView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=TAGS, summary="The space and organisation approval levels for card designs (#136)",
-                   request=None, responses={200: ApprovalLevelsSerializer, **errors(401, 404)})
+                   request=None, responses={200: ApprovalLevelsSerializer, **errors(401, 403, 404)})
     def get(self, request, makerspace_id):
         return Response(payload(_space(request.user, makerspace_id)))
 

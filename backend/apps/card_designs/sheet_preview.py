@@ -12,8 +12,9 @@ from math import ceil
 from apps.accounts.pii_presentation import require_pii_access
 from apps.audit import services as audit
 
+from . import batch_cards
 from .cards import context_for, document_for
-from .holders import spec_for
+from .render_memo import render_scope
 from .layout import sides
 from .raster import pdf_page_to_png
 from .sheets import grid, render_sheets
@@ -25,17 +26,19 @@ def _uri(png):
     return "data:image/png;base64," + base64.b64encode(png).decode("ascii")
 
 
+@render_scope()
 def preview(actor, makerspace, kind, card_ids, params, *, scope):
     require_pii_access(actor, makerspace.pk)
-    model = spec_for(kind).model()
     ids = list(card_ids)
     paper, order = params.get("paper", "a4"), params.get("order", "duplex")
     result = {"total": len(ids), "per_page": 0, "sheets": 0, "paper": paper, "order": order, "front": None,
               "back": None, "mixed_sizes": False}
     if not ids:
         return result
-    first = model.objects.filter(pk__in=ids)
-    cards = sorted(first.filter(pk__in=ids[:40]), key=lambda card: ids.index(card.pk))
+    cards = batch_cards.load(kind, makerspace.pk, ids[:40])
+    if not cards:
+        return result
+    batch_cards.prepare(kind, cards)
     rendered = [(document_for(kind, card), card) for card in cards]
     document = rendered[0][0]
     size = (document["front"]["page_width_mm"], document["front"]["page_height_mm"])

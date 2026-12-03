@@ -15,9 +15,11 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.makerspaces.platform import feature_enabled
+from apps.accounts.pii_presentation import require_pii_access
 from apps.openapi_errors import errors
 
 from .stocks import STOCKS
@@ -45,6 +47,8 @@ def fit_to_stock(png, stock):
 
 class MemberCardPrintFaceView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "card_render"
 
     @extend_schema(tags=TAGS, summary="One member card face for desk printing (PNG, 300 dpi)",
                    description="Audited once per card as `member_card.printed` (front face request). Off unless the "
@@ -52,16 +56,21 @@ class MemberCardPrintFaceView(APIView):
                    parameters=[OpenApiParameter("side", str, enum=["front", "back"]),
                                OpenApiParameter("stock", str, enum=sorted(STOCKS), required=False,
                                                 description="Centre the card on this stock; default: the card's own size.")],
-                   request=None, responses={(200, "image/png"): OpenApiTypes.BINARY, **errors(400, 401, 403, 404)})
+                   request=None, responses={(200, "image/png"): OpenApiTypes.BINARY, **errors(400, 401, 403, 404, 429)})
     def get(self, request, pk):
         from apps.makerspaces.member_card_admin_views_l3 import _card
         from apps.makerspaces.member_card_services import record_print
         from .cards import render
         card = _card(request.user, pk)
+        from apps.accounts import rbac
+        from apps.makerspaces.member_unit_scope import require_user_in_scope
+        require_user_in_scope(request.user, card.makerspace_id, card.membership.user_id if card.membership_id else None,
+                              rbac.Action.MANAGE_MEMBER_CARDS)
         if not feature_enabled(card.makerspace, DESK_PRINT):
             raise NotFound()  # decision 218
         if not card.is_active:
             raise PermissionDenied(gettext("A revoked card cannot be printed."))
+        require_pii_access(request.user, card.makerspace_id)
         side, stock = request.query_params.get("side", "front"), request.query_params.get("stock")
         if side not in ("front", "back") or (stock and stock not in STOCKS):
             raise ValidationError({"detail": gettext("Choose the front or back, and a known stock.")})

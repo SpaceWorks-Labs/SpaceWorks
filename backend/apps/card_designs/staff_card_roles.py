@@ -38,9 +38,12 @@ def machine_scope_text(membership):
     if membership is None or not MACHINE_ROLES & set(role_slugs(membership)):
         return ""
     from apps.machines.models_membership_scope import MembershipMachineScope, MembershipMachineTypeScope
-    names = list(MembershipMachineTypeScope.objects.filter(membership=membership).values_list(
-        "machine_type__name", flat=True))
-    names += list(MembershipMachineScope.objects.filter(membership=membership).values_list("machine__name", flat=True))
+    if hasattr(membership, "_render_machine_names"):
+        names = membership._render_machine_names
+    else:
+        names = list(MembershipMachineTypeScope.objects.filter(membership=membership).values_list(
+            "machine_type__name", flat=True))
+        names += list(MembershipMachineScope.objects.filter(membership=membership).values_list("machine__name", flat=True))
     if not names:
         return ""  # nothing assigned yet: print nothing rather than a claim the person does not hold
     shown = ", ".join(names[:MAX_NAMES])

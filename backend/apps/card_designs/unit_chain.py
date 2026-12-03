@@ -11,7 +11,8 @@ def chain(membership):
     """-> list of MemberUnit, outermost first (at most four)."""
     if membership is None or not membership_feature_on(membership.makerspace, "units"):
         return []
-    row = MembershipUnit.objects.filter(membership=membership).select_related("unit").first()
+    row = (membership._render_unit if hasattr(membership, "_render_unit")
+           else MembershipUnit.objects.filter(membership=membership).select_related("unit").first())
     units, unit = [], row.unit if row else None
     while unit is not None and len(units) < 4:
         units.insert(0, unit)

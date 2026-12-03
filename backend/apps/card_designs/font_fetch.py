@@ -64,22 +64,26 @@ def _css(family, weights):
     source = getattr(settings, "CARD_FONT_SOURCE_URL", "https://fonts.googleapis.com/css2")
     query = f"family={family.replace(' ', '+')}:wght@{';'.join(str(w) for w in sorted(weights))}"
     # A plain client asks for TrueType: the faces reportlab can embed.
-    response = httpx.get(f"{source}?{query}", headers={"User-Agent": "SpaceWorks-card-fonts/1"}, timeout=20)
+    response = httpx.get(f"{source}?{query}", headers={"User-Agent": "SpaceWorks-card-fonts/1"},
+                         timeout=20, follow_redirects=False)
     response.raise_for_status()
     return {int(weight): url for weight, url in _FACE.findall(response.text)}
 
 
 def _download(url):
-    import httpx
-    with httpx.stream("GET", url, timeout=60, follow_redirects=True) as response:
-        response.raise_for_status()
-        chunks, size = [], 0
-        for chunk in response.iter_bytes():
-            size += len(chunk)
-            if size > MAX_FONT_BYTES:
-                raise ValueError("font_too_large")
-            chunks.append(chunk)
-    data = b"".join(chunks)
+    from apps import outbound_http
+    from .image_adapter.url_policy import target
+
+    try:
+        response = outbound_http.send(target(url, scope="space"), "GET", max_bytes=MAX_FONT_BYTES,
+                                      connect_timeout=5, read_timeout=60, deadline=65)
+    except outbound_http.OutboundError as exc:
+        if exc.reason == "too_large":
+            raise ValueError("font_too_large") from None
+        raise
+    if response.status != 200:
+        raise ValueError("download_failed")
+    data = response.body
     from fontTools.ttLib import TTFont
     TTFont(io.BytesIO(data), lazy=True).close()
     return data

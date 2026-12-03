@@ -33,7 +33,7 @@ EDGES = {
              *((f"id_programme.{action}", "programme_id") for action in (
                  "created", "updated", "fields_updated", "closed", "deleted", "card_requested", "card_added",
                  "card_deleted", "card_linked", "cards_approved", "cards_rejected", "cards_revoked",
-                 "cards_reinstated", "cards_renewed", "cards_imported"))),
+                 "cards_reinstated", "cards_renewed", "cards_imported", "invites_processed"))),
     # Organizations are deployment-global and never travel: the acting org is source-local provenance.
     **{(f"card_design.{action}", "acted_for_organization_id"): AuditReference(
         AuditReferenceDisposition.SOURCE_LOCAL_SNAPSHOT, "organizations.Organization")
@@ -43,7 +43,8 @@ EDGES = {
     **_remap("id_programmes.IdProgrammeCard", *((f"id_programme.{action}", "card_id") for action in (
         "card_requested", "card_added", "card_updated", "card_deleted", "card_linked", "card_photo_updated",
         "card_photo_removed", "card_downloaded", "card_emailed"))),
-    **_remap("id_programmes.IdProgrammeImport", ("id_programme.cards_imported", "import_id")),
+    **_remap("id_programmes.IdProgrammeImport", ("id_programme.cards_imported", "import_id"),
+             ("id_programme.invites_processed", "import_id")),
     **_remap("events.EventIdCard", *((f"event_card.{action}", "card_id") for action in (
         "issued", "revoked", "role_changed", "downloaded", "emailed", "photo_updated", "photo_removed"))),
     **_remap("events.EventRegistration", ("event_card.issued", "registration_id"),

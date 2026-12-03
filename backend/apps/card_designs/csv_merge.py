@@ -45,7 +45,8 @@ def parse(text):
         body = [row for row in reader if any(cell.strip() for cell in row)]
     except (csv.Error, StopIteration):
         raise ValidationError({"csv": gettext("That file isn't a readable CSV.")}) from None
-    if not header or len(header) > MAX_COLUMNS or len(set(header)) != len(header):
+    if (not header or len(header) > MAX_COLUMNS or len(set(header)) != len(header)
+            or any(len(row) > MAX_COLUMNS for row in body)):
         raise ValidationError({"csv": gettext("Use one header row with up to 40 distinct column names.")})
     if not 1 <= len(body) <= MAX_ROWS:
         raise ValidationError({"csv": gettext("A CSV merge prints 1 to 200 cards.")})

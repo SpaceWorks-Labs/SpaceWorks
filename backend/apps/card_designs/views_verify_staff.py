@@ -16,6 +16,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.accounts.pii_presentation import MASK, pii_visible
 from apps.audit import services as audit
 from apps.makerspaces.platform import module_enabled
 from apps.openapi_errors import errors
@@ -71,6 +72,8 @@ def _panel(actor, token):
     standing = "revoked" if row.retired_at is not None else spec.standing(card)
     values = spec.snapshot(card)
     space_id, actions = card.makerspace_id, []
+    if not pii_visible(actor, space_id, subject=membership.user_id):
+        values["name"] = MASK
     if rbac.can(actor, rbac.Action.MANAGE_MEMBERS, space_id):
         actions.append({"key": "renew", "method": "POST", "path": f"memberships/{membership.pk}/extend"})
     if rbac.can(actor, rbac.Action.RECORD_PAYMENT, space_id):
@@ -95,4 +98,6 @@ class CardVerificationStaffView(APIView):
                                "otherwise a uniform 404. Actions point at the existing service routes.",
                    request=None, responses={200: VerifyStaffPanelSerializer, **errors(401, 404)})
     def get(self, request, token):
-        return Response(_panel(request.user, token))
+        response = Response(_panel(request.user, token))
+        response["Cache-Control"] = "private, no-store"
+        return response

@@ -17,30 +17,41 @@ from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
 
-from .cards import add, decide, email_digest
-from .models import IdProgrammeCard, IdProgrammeImport
+from .cards import MAX_DECISION, add, decide, email_digest, validate_entry
+from .models import IdProgramme, IdProgrammeCard, IdProgrammeImport
 
 MAX_BYTES, MAX_ROWS, MAX_COLUMNS, MAX_CELL, PREVIEW_ROWS = 2 * 1024 * 1024, 2000, 40, 500, 20
 ALIASES = {"name": ("name", "full name", "full_name", "student name", "person"),
            "email": ("email", "e-mail", "email address", "mail")}
 
 
+def csv_size_error():
+    return ValidationError({"file": gettext("Upload a CSV file up to 2 MB.")})
+
+
 def parse(raw):
     if isinstance(raw, str):
         raw = raw.encode("utf-8")
     if not raw or len(raw) > MAX_BYTES:
-        raise ValidationError({"file": gettext("Upload a CSV file up to 2 MB.")})
-    text = raw.decode("utf-8-sig", errors="replace")
-    rows = list(csv.reader(io.StringIO(text, newline="")))
+        raise csv_size_error()
+    try:
+        text = raw.decode("utf-8-sig")
+        rows = list(csv.reader(io.StringIO(text, newline=""), strict=True))
+    except (UnicodeDecodeError, csv.Error):
+        raise ValidationError({"file": gettext("Upload a valid UTF-8 CSV file.")}) from None
+    if "\x00" in text:
+        raise ValidationError({"file": gettext("Upload a valid UTF-8 CSV file.")})
     if not rows or not rows[0]:
         raise ValidationError({"file": gettext("The file has no header row.")})
-    headers = [cell.strip()[:MAX_CELL] for cell in rows[0]]
+    headers = [cell.strip() for cell in rows[0]]
     if len(headers) > MAX_COLUMNS:
         raise ValidationError({"file": gettext('Use at most {MAX_COLUMNS} columns.').format(MAX_COLUMNS=MAX_COLUMNS)})
     body = [row for row in rows[1:] if any(cell.strip() for cell in row)]
     if len(body) > MAX_ROWS:
         raise ValidationError({"file": gettext('Import at most {MAX_ROWS} rows at a time.').format(MAX_ROWS=MAX_ROWS)})
-    for row in body:
+    for row in rows:
+        if len(row) > MAX_COLUMNS:
+            raise ValidationError({"file": gettext('Use at most {MAX_COLUMNS} columns.').format(MAX_COLUMNS=MAX_COLUMNS)})
         if any(len(cell) > MAX_CELL for cell in row):
             raise ValidationError({"file": gettext('A cell is longer than {MAX_CELL} characters.').format(MAX_CELL=MAX_CELL)})
     return headers, body, hashlib.sha256(raw).hexdigest()
@@ -72,13 +83,14 @@ def plan(programme, body, mapping):
     existing = set(IdProgrammeCard.objects.filter(programme=programme).values_list("email_digest", flat=True))
     seen, create, skipped = set(), [], []
     for number, row in enumerate(body, start=2):
-        name, email, answers = _row_values(row, mapping)
+        try:
+            name, email, answers = validate_entry(programme, *_row_values(row, mapping))
+        except ValidationError as exc:
+            codes = exc.get_codes()
+            skipped.append({"row": number, "reason": codes.get("name") or codes.get("email") or "invalid_answers"})
+            continue
         digest = email_digest(email)
-        if not name:
-            skipped.append({"row": number, "reason": "no_name"})
-        elif "@" not in email or len(email) > 254:
-            skipped.append({"row": number, "reason": "bad_email"})
-        elif digest in seen:
+        if digest in seen:
             skipped.append({"row": number, "reason": "duplicate_in_file"})
         elif digest in existing:
             skipped.append({"row": number, "reason": "already_in_programme"})
@@ -107,8 +119,14 @@ def preview(programme, raw):
 @transaction.atomic
 def commit(actor, programme, raw, mapping, *, approve=False, dry_run=False, source="file"):
     headers, body, source_digest = parse(raw)
-    if not isinstance(mapping, dict) or mapping.get("name") is None or mapping.get("email") is None:
+    if (not isinstance(mapping, dict)
+            or any(type(mapping.get(field)) is not int or not 0 <= mapping[field] < len(headers)
+                   for field in ("name", "email"))
+            or any(index is not None and (type(index) is not int or not 0 <= index < len(headers))
+                   for index in mapping.values())):
         raise ValidationError({"mapping": gettext("Map a name column and an email column.")})
+    if not dry_run:
+        programme = IdProgramme.objects.select_for_update().get(pk=programme.pk)
     create, skipped = plan(programme, body, mapping)
     result = {"rows_total": len(body), "created": 0 if dry_run else len(create), "would_create": len(create),
               "skipped": skipped, "dry_run": dry_run}
@@ -116,14 +134,15 @@ def commit(actor, programme, raw, mapping, *, approve=False, dry_run=False, sour
         return result
     cards = [add(actor, programme, name=name, email=email, answers=answers, source=IdProgrammeCard.Source.IMPORT)
              for name, email, answers in create]
-    if approve and cards:
-        decide(actor, programme, "approve", [card.pk for card in cards])
+    if approve:
+        for offset in range(0, len(cards), MAX_DECISION):
+            decide(actor, programme, "approve", [card.pk for card in cards[offset:offset + MAX_DECISION]])
     run = IdProgrammeImport.objects.create(programme=programme, created_by=actor, source_sha256=source_digest,
                                            rows_total=len(body), created=len(cards), skipped=len(skipped),
                                            mapping={key: value for key, value in mapping.items()
                                                     if isinstance(value, int)})
     audit.record(actor, "id_programme.cards_imported", makerspace=programme.makerspace, target=programme,
                  meta={"programme_id": programme.pk, "import_id": run.pk, "count": len(cards), "source": source})
-    from .invites import send_invites
-    transaction.on_commit(lambda: send_invites([card.pk for card in cards]), robust=True)
+    from .invites import queue_invites
+    queue_invites(actor, programme, [card.pk for card in cards], import_id=run.pk)
     return result

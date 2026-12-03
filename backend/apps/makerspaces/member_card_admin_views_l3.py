@@ -12,9 +12,11 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.accounts.pii_presentation import require_pii_access
 from apps.audit import services as audit
 from apps.openapi_errors import errors
 from apps.card_designs.serializers_openapi import CreatedNoteSerializer, PresenceCheckInResultSerializer, QueuedSerializer
@@ -120,6 +122,8 @@ def _card(actor, pk, action=rbac.Action.MANAGE_MEMBER_CARDS):
 
 class MemberCardDownloadView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "card_render"
 
     @extend_schema(tags=TAGS, summary="Download one member card (PDF, or PNG of one side at 300 dpi)", request=None,
                    parameters=[OpenApiParameter("format", str, enum=["pdf", "png"]),
@@ -127,13 +131,15 @@ class MemberCardDownloadView(APIView):
                                OpenApiParameter("bleed_mm", float, description="Print-ready: 0-5 mm mirror bleed."),
                                OpenApiParameter("crop_marks", bool, description="Print-ready PDF: crop marks.")],
                    responses={(200, "application/pdf"): OpenApiTypes.BINARY, (200, "image/png"): OpenApiTypes.BINARY,
-                              **errors(400, 401, 403, 404)})
+                              **errors(400, 401, 403, 404, 429,
+                                       e403="Forbidden, including `pii_access_required` without an open PII window.")})
     def get(self, request, pk):
         from apps.card_designs.cards import render
         from apps.card_designs.downloads import record_download
         card = _card(request.user, pk)
         if not card.is_active:
             raise PermissionDenied(gettext("A revoked card cannot be downloaded."))
+        require_pii_access(request.user, card.makerspace_id)
         from apps.card_designs.print_export import options_from_query
         fmt, side = request.query_params.get("format", "pdf"), request.query_params.get("side", "front")
         data, content_type, filename = render("member_card", card, fmt=fmt, side=side,

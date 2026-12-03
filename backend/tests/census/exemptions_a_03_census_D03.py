@@ -30,12 +30,21 @@ EXEMPTIONS = {
     'apps/card_designs/job_runner.py::_finish::save#1': (
         'f2704eee427465b3ad94151d4d7bd378b9cd0a8a035f6a25541e19b53348c2b9',
         'writes terminal constants for a job this worker holds the lease for; _claim takes it with select_for_update(skip_locked) and refuses a job whose lease_until is still in the future'),
+    'apps/card_designs/job_runner.py::_finish::update#1': (
+        'cf2fa5a913cd1a2817b6c042757db54671f133b8245a06cce5e5a930c1e55c54',
+        'compare-and-set on pk, state=RUNNING and lease_until=job.lease_until (apps/card_designs/job_runner.py:51); a superseded worker writes 0 rows and records no audit or schedules part cleanup; race test tests/card_designs/test_job_runner_lease_cas.py::test_reclaimed_lease_rejects_stale_failure'),
+    'apps/card_designs/job_runner.py::_process_chunk::update#1': (
+        '8d62368ab43d386b21cc4a3c2842d8f605e99cd0e5839a3b42d85f5644b1aafd',
+        'compare-and-set on pk, state=RUNNING and lease_until=<claimed lease> (apps/card_designs/job_runner.py:148); a superseded worker writes 0 rows and discards only its new part; race test tests/card_designs/test_job_runner_lease_cas.py::test_reclaimed_lease_rejects_stale_progress_and_discards_its_part'),
     'apps/card_designs/job_runner.py::run_chunk::save#1': (
         '8eaafc7f26f77802559ceef8ff815aafd01dc506e5f1770fd36cc692eec24073',
         'the job is obtained from _claim (select_for_update skip_locked, lease check), so only the lease holder advances done/failed/attempts'),
     'apps/card_designs/job_runner.py::run_chunk::save#2': (
         '8eaafc7f26f77802559ceef8ff815aafd01dc506e5f1770fd36cc692eec24073',
         'the job is obtained from _claim (select_for_update skip_locked, lease check), so only the lease holder advances done/failed/attempts'),
+    'apps/card_designs/job_runner.py::run_chunk::update#1': (
+        '9bc799b25a8a8c25b11d685c4a967a8d80a8e85f5cbaab84900571f2197655d6',
+        'compare-and-set on pk, state=RUNNING and lease_until=claimed_lease (apps/card_designs/job_runner.py:139); a superseded worker leaves attempts and the new lease intact and records no audit; race test tests/card_designs/test_job_runner_lease_cas.py::test_reclaimed_lease_rejects_stale_failure'),
     'apps/card_designs/jobs.py::enqueue::create#1': (
         '3d84ef07d9ddb9e86c64532da14f4c4bb94abd7db7f0dbc7bea099155ae1b05a',
         '@transaction.atomic; idempotency_key is unique per makerspace/kind and the insert runs in a savepoint whose IntegrityError is mapped to a refusal'),

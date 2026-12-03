@@ -24,9 +24,11 @@ from .serializers import CardJobCreateSerializer, CardJobLinkSerializer, CardJob
 TAGS = ["Card jobs"]
 
 
-def member_card_targets(space, values):
+def member_card_targets(space, values, *, actor=None):
     from apps.makerspaces.models import MemberCard
     rows = MemberCard.objects.filter(makerspace=space)
+    if actor is not None:
+        rows = job_targets_filter.narrow_cards(rows, actor, space.pk)
     if values.get("status", "active") == "active":
         rows = rows.filter(revoked_at__isnull=True, membership__isnull=False)
     if values.get("card_ids"):
@@ -53,7 +55,7 @@ class MemberCardJobListView(APIView):
         space = space_for(request.user, makerspace_id)
         rows = CardJob.objects.filter(makerspace=space, scope="member_cards",
                                       requested_by=request.user).order_by("-created_at")[:20]
-        return Response(CardJobSerializer(rows, many=True).data)
+        return Response(CardJobSerializer([job for job in rows if jobs.visible_to(request.user, job)], many=True).data)
 
     @extend_schema(tags=TAGS, summary="Queue a bulk job: print sheets, one PDF per person, a ZIP, or emails",
                    description="Runs as a Celery job in chunks; poll its progress. Audited.",
@@ -68,7 +70,7 @@ class MemberCardJobListView(APIView):
         design_revision = space.card_designs.filter(domain="member_cards").values_list("published_revision", flat=True)
         job, created = jobs.enqueue(request.user, space, values["kind"], scope="member_cards",
                                     targets=(job_targets_filter.resolve(request.user, space, values["filter"])
-                                             if values.get("filter") else member_card_targets(space, values)),
+                                             if values.get("filter") else member_card_targets(space, values, actor=request.user)),
                                     params=params,
                                     revision=list(design_revision))
         return Response(CardJobSerializer(job).data, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
@@ -99,7 +101,7 @@ class CardJobResultView(APIView):
                    responses={200: CardJobLinkSerializer, **errors(400, 401, 403, 404, 503)})
     def get(self, request, pk):
         try:
-            url = jobs.result_link(request.user, jobs.get_any(request.user, pk))
+            url = jobs.result_link(request.user, pk)
         except StorageUnavailable:
             return storage_unavailable_response()
         response = Response({"url": url})

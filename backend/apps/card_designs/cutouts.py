@@ -11,6 +11,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 from apps.audit import services as audit
 
 from .holders import spec_for
+from .cutout_variants import photo_variant_bytes
 from .image_adapter import client, provider
 from .image_adapter.contract import INPUT_TYPES
 from .image_adapter.errors import AdapterError
@@ -30,6 +31,10 @@ def owner(kind, card):
     if kind != "staff_card":
         return kind, card
     from apps.makerspaces.models import MemberCard
+    if hasattr(card, "_render_member_photo"):
+        return ("member_card", card._render_member_photo) if card._render_member_photo else None
+    if not card.membership_id:
+        return None
     member = MemberCard.objects.filter(membership__user_id=card.membership.user_id, makerspace_id=card.makerspace_id,
                                        revoked_at__isnull=True).exclude(photo_object_key="").first()
     return ("member_card", member) if member else None
@@ -40,6 +45,8 @@ def _current_key(kind, card):
 
 
 def row_for(kind, card):
+    if hasattr(card, "_render_cutout"):
+        return card._render_cutout
     return CardPhotoCutout.objects.filter(**{kind: card}).first()
 
 
@@ -268,20 +275,6 @@ def release_deleted(instance, **_kwargs):
         if space is not None:
             free_storage(space, size)
     transaction.on_commit(_release)
-
-
-def photo_variant_bytes(kind, card, variant="auto"):
-    """Resolve a private cutout; absent or unselected variants fall back to the original."""
-    if variant == "original":
-        return None
-    own = owner(kind, card)
-    row = row_for(*own) if own else None
-    if row is None or _state(row, *own) != "done" or (variant == "auto" and not row.use_cutout):
-        return None
-    if not cutout_on(row.makerspace, own[0]):
-        return None
-    from .storage import read_optional
-    return read_optional(row.cutout_key)
 
 
 def resume_stuck(limit=50):

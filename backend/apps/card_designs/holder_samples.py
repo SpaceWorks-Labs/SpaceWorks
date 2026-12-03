@@ -30,7 +30,7 @@ def _ticket_rows(design):
     return rows.select_related("event__makerspace", "ticket_type")
 
 
-def _queryset(design):
+def _queryset(design, actor):
     if design.domain == "event_ticket":
         return TICKET_KIND, _ticket_rows(design)
     kind = DOMAIN_KIND.get(design.domain)
@@ -43,6 +43,8 @@ def _queryset(design):
     if kind == "member_card":
         rows = model.objects.filter(makerspace_id=design.makerspace_id, revoked_at__isnull=True,
                                     membership__isnull=False)
+        from .job_targets_filter import narrow_cards
+        rows = narrow_cards(rows, actor, design.makerspace_id)
     elif kind == "staff_card":
         rows = model.objects.filter(makerspace_id=design.makerspace_id, revoked_at__isnull=True,
                                     membership__isnull=False)
@@ -53,8 +55,8 @@ def _queryset(design):
     return kind, rows
 
 
-def holders(design):
-    kind, rows = _queryset(design)
+def holders(design, actor=None):
+    kind, rows = _queryset(design, actor)
     if rows is None:
         return kind, []
     return kind, list(rows.order_by("-pk")[:LIMIT])
@@ -62,7 +64,7 @@ def holders(design):
 
 def holder(actor, design, holder_id):
     require_pii_access(actor, design.makerspace_id)
-    kind, rows = _queryset(design)
+    kind, rows = _queryset(design, actor)
     card = rows.filter(pk=holder_id).first() if rows is not None else None
     if card is None:
         raise NotFound(gettext("That person has no live card for this design."))

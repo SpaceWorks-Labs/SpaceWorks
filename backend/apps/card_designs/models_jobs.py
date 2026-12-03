@@ -17,6 +17,7 @@ class CardJob(models.Model):
         BULK_PER_PERSON = "bulk_per_person", gettext_noop("One PDF per person")
         ZIP = "zip", gettext_noop("ZIP of card PDFs")
         EMAIL = "email", gettext_noop("Email cards")
+        PROGRAMME_INVITES = "programme_invites", gettext_noop("Send programme invitations")
         WALLET_ISSUE = "wallet_issue", gettext_noop("Issue wallet pass")
         WALLET_UPDATE = "wallet_update", gettext_noop("Update wallet passes")
         PHOTO_CLEANUP = "photo_cleanup", gettext_noop("Photo background clean-up")

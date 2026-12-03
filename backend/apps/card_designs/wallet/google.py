@@ -82,4 +82,4 @@ def push_update(wallet_pass, content):
     if response.status_code == 404:
         httpx.post(f"{API}/genericClass", json={"id": creds.class_id}, headers=headers, timeout=15)
         response = httpx.post(f"{API}/genericObject", json=body, headers=headers, timeout=15)
-    return response.status_code < 300
+    return response.is_success

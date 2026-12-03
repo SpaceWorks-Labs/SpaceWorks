@@ -51,7 +51,7 @@ def validated(makerspace_id, document, *, check_contrast=True, domain=None):
 
 
 @transaction.atomic
-def save(actor, design, document, *, expected_revision, acted_for=None, unlock=False):
+def save(actor, design, document, *, expected_revision, acted_for=None, unlock=False, name=None):
     design = CardDesign.objects.select_for_update().get(pk=design.pk)
     if expected_revision != design.revision:
         raise DesignConflict({"revision": gettext("Someone else saved this design. Reload to see their changes.")})
@@ -59,8 +59,11 @@ def save(actor, design, document, *, expected_revision, acted_for=None, unlock=F
     if not unlock:
         ensure_unlocked(design.document, document)  # E-B1: a badge_v1 design is edited in the badge designer
     clean = validated(design.makerspace_id, document, check_contrast=False, domain=design.domain)
-    if clean == design.document:
+    renamed = name is not None and name != design.name
+    if clean == design.document and not renamed:
         return design
+    if renamed:
+        design.name = name
     design.document = clean
     design.revision += 1
     design.updated_by = actor
@@ -74,9 +77,16 @@ def save(actor, design, document, *, expected_revision, acted_for=None, unlock=F
     CardDesignRevision.objects.create(design=design, revision=design.revision, document=clean, created_by=actor)
     recent = CardDesignRevision.objects.filter(design=design, created_by=actor, revision__lt=design.revision,
                                                created_at__gte=timezone.now() - SAVE_AUDIT_WINDOW).exists()
-    if not recent:
+    if renamed:
         audit.record(actor, "card_design.saved", makerspace=design.makerspace, target=design,
-                     meta={"design_id": design.pk, "domain": design.domain, "revision": design.revision, "event_id": design.event_id, "programme_id": design.programme_id, "acted_for_organization_id": acted_for})
+                     meta={"design_id": design.pk, "domain": design.domain, "revision": design.revision,
+                           "event_id": design.event_id, "programme_id": design.programme_id,
+                           "acted_for_organization_id": acted_for, "name": name})
+    elif not recent:
+        audit.record(actor, "card_design.saved", makerspace=design.makerspace, target=design,
+                     meta={"design_id": design.pk, "domain": design.domain, "revision": design.revision,
+                           "event_id": design.event_id, "programme_id": design.programme_id,
+                           "acted_for_organization_id": acted_for})
     return design
 
 

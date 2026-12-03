@@ -80,6 +80,8 @@ def photo_bytes(card):
     """The person's own member-card photo in this space, when they hold one (no second upload, no new copy)."""
     from apps.makerspaces.member_card_storage import photo_bytes as read
     from apps.makerspaces.models import MemberCard
+    if hasattr(card, "_render_member_photo"):
+        return read(card._render_member_photo) if card._render_member_photo else None
     user = _user(card)
     if user is None:
         return None

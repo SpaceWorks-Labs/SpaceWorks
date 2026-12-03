@@ -13,43 +13,100 @@ import secrets
 
 from django.conf import settings
 from django.db import transaction
+from django.utils import timezone
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.audit import services as audit
 
-from .models import IdProgrammeCard
+from .models import IdProgramme, IdProgrammeCard
 
 logger = logging.getLogger(__name__)
+SOURCE_KIND = "id_programmes.invite"
 
 
 def _digest(token):
     return hashlib.sha256(("id-programme-invite:" + token).encode()).hexdigest()
 
 
-def send_invites(card_ids):
+def queue_invites(actor, programme, card_ids, *, import_id=None):
+    if card_ids:
+        from apps.card_designs.jobs import enqueue
+        from apps.card_designs.models import CardJob
+        enqueue(actor, programme.makerspace, CardJob.Kind.PROGRAMME_INVITES, scope="id_programme",
+                scope_id=programme.pk, targets=card_ids, params={"import_id": import_id})
+
+
+def send_invites(makerspace_id, programme_id, card_ids, *, import_id=None):
+    programme = IdProgramme.objects.select_related("makerspace").filter(
+        pk=programme_id, makerspace_id=makerspace_id).first()
+    if programme is None:
+        return {}
+    counts = {"sent": 0, "daily_cap": 0, "failed": 0, "skipped": 0}
+    for card_id in card_ids:
+        try:
+            outcome = _send_invite(makerspace_id, programme_id, card_id)
+        except Exception:
+            logger.warning("id_programme_invite_failed", extra={"programme_id": programme_id, "card_id": card_id})
+            outcome = "failed"
+        counts[outcome] += 1
+    audit.record(None, "id_programme.invites_processed", makerspace=programme.makerspace, target=programme,
+                 meta={"programme_id": programme_id, "import_id": import_id, "sent": counts["sent"],
+                       "daily_cap": counts["daily_cap"], "failed": counts["failed"], "skipped": counts["skipped"]})
+    return counts
+
+
+@transaction.atomic
+def _send_invite(makerspace_id, programme_id, card_id):
+    from apps.card_designs.switches import programmes_on
+    from apps.integrations.models import EmailLog
+    from apps.makerspaces.local_time import local_day_bounds, to_local
+    from apps.makerspaces.servability import is_servable
+    from apps.tenant_migration.gate_runtime import assert_write_allowed
+
+    assert_write_allowed(makerspace_id)
+
+    # Serialize quota admission and delivery for one programme. Only the worker can hold this lock during SMTP.
+    programme = IdProgramme.objects.select_for_update(of=("self",), no_key=True).select_related(
+        "makerspace", "organization").filter(pk=programme_id, makerspace_id=makerspace_id).first()
+    if programme is None or not is_servable(programme.makerspace) or not programmes_on(programme.makerspace):
+        return "skipped"
+    card = IdProgrammeCard.objects.select_for_update().filter(
+        pk=card_id, programme=programme, makerspace_id=makerspace_id, user__isnull=True, invite_digest="").first()
+    if card is None or not card.email or card.status in ("revoked", "rejected"):
+        return "skipped"
+    space = programme.makerspace
+    start, end = local_day_bounds(space, to_local(space, timezone.now()).date())
+    used = EmailLog.objects.filter(makerspace=space, source_kind=SOURCE_KIND, source_id=programme_id,
+                                   created_at__gte=start, created_at__lt=end).count()
+    if used >= programme.email_daily_cap:
+        return "daily_cap"
+    return _deliver_invite(programme, card)
+
+
+def _deliver_invite(programme, card):
     from apps.integrations.dispatch_outbox import dispatch_email
+    from apps.integrations.transient_mail import accepted
+    from config.locale_resolution import override_for
+
     base = (getattr(settings, "PUBLIC_APP_BASE_URL", "") or "").rstrip("/")
-    for card in IdProgrammeCard.objects.filter(pk__in=card_ids, user__isnull=True).select_related(
-            "programme__organization", "makerspace"):
-        if not card.email:
-            continue
-        token = secrets.token_urlsafe(32)
-        IdProgrammeCard.objects.filter(pk=card.pk).update(invite_digest=_digest(token))
-        programme = card.programme
-        link = f"{base}/member/cards/accept?invite={token}&card={card.pk}"
-        from config.locale_resolution import override_for
-        with override_for(makerspace=card.makerspace):  # no account yet: the space's language
-            body = gettext(
+
+    token = secrets.token_urlsafe(32)
+    space = programme.makerspace
+    link = f"{base}/member/cards/accept?invite={token}&card={card.pk}"
+    with override_for(makerspace=space):
+        body = gettext(
                 "Hello %(name)s,\n\n%(org)s added you to “%(programme)s”.\n"
                 "Sign in (or create your account) with this email address and open:\n%(link)s\n\n"
                 "Your card appears under My cards once you accept."
             ) % {"name": card.name, "org": programme.organization.name, "programme": programme.name, "link": link}
-        try:
-            dispatch_email(to_email=card.email, subject=gettext('Your {name} card from {name2}').format(name=programme.name, name2=programme.organization.name),
-                           text_body=body, makerspace=card.makerspace, stream="membership", event="programme_invite",
-                           audience="requester", persist_body=False, sync=True)
-        except Exception:
-            logger.warning("id_programme_invite_failed", extra={"card_id": card.pk})
+        subject = gettext('Your {name} card from {name2}').format(name=programme.name, name2=programme.organization.name)
+        log = dispatch_email(to_email=card.email, subject=subject, text_body=body, makerspace=space,
+                             stream="membership", event="programme_invite", audience="requester",
+                             persist_body=False, sync=True, source_kind=SOURCE_KIND, source_id=programme.pk)
+    if not accepted(log):
+        return "failed"
+    IdProgrammeCard.objects.filter(pk=card.pk).update(invite_digest=_digest(token))
+    return "sent"
 
 
 @transaction.atomic

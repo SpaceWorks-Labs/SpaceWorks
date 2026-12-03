@@ -13,9 +13,10 @@ from rest_framework import serializers
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
+from apps.accounts.pii_presentation import PiiMaskingSerializerMixin, require_pii_access
 from apps.openapi_errors import errors
 from apps.card_designs.serializers import CardJobCreateSerializer, CardJobSerializer
 from apps.card_designs.serializers_openapi import CardDesignPairSerializer, ReasonSerializer
@@ -135,14 +136,19 @@ class EventIdCardDetailView(APIView):
 
 class EventIdCardDownloadView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "card_render"
 
     @extend_schema(tags=TAGS, summary="Download one event card", request=None,
                    parameters=[OpenApiParameter("format", str), OpenApiParameter("side", str)],
-                   responses={(200, "application/pdf"): OpenApiTypes.BINARY, **errors(400, 401, 403, 404)})
+                   responses={(200, "application/pdf"): OpenApiTypes.BINARY, (200, "image/png"): OpenApiTypes.BINARY,
+                              **errors(400, 401, 403, 404, 429,
+                                       e403="Forbidden, including `pii_access_required` without an open PII window.")})
     def get(self, request, pk):
         from apps.card_designs.cards import render
         from apps.card_designs.downloads import record_download
         card = organiser_card(request.user, pk)
+        require_pii_access(request.user, card.makerspace_id)
         fmt, side = request.query_params.get("format", "pdf"), request.query_params.get("side", "front")
         data, content_type, filename = render("event_card", card, fmt=fmt, side=side)
         record_download(request.user, "event_card", card, fmt, side)

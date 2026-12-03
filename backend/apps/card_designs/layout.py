@@ -64,6 +64,8 @@ def _background(value):
 
 
 def _watermark(value):
+    if value is not None and not isinstance(value, dict):
+        raise ValidationError({"watermark": gettext("Use a none, text or image watermark.")})
     result = {**DEFAULT_WATERMARK, **(value or {})}
     if set(result) - set(DEFAULT_WATERMARK) or result["kind"] not in WATERMARK_KINDS:
         raise ValidationError({"watermark": gettext("Use a none, text or image watermark.")})
@@ -168,18 +170,23 @@ def _normalize(value, asset_colours, check_contrast):
 
 
 def asset_ids(document):
+    from .layout_layers import asset_id
     ids = set()
-    if document.get("watermark", {}).get("asset_id"):
-        ids.add(document["watermark"]["asset_id"])
+    watermark = document.get("watermark")
+    if isinstance(watermark, dict) and watermark.get("kind") == "image":
+        ids.add(asset_id(watermark.get("asset_id")))
     for side in ("front", "back"):
-        # A badge_v1 / source-only document has no sides until normalize compiles it: nothing to look up yet.
+        # A badge_v1 / source-only document has no sides until normalize compiles it.
         block = document.get(side)
         if not isinstance(block, dict):
             continue
-        background = block.get("background") or {}
-        if background.get("kind") == "image":
-            ids.add(background["asset_id"])
-        ids.update(layer["asset_id"] for layer in block.get("layers", ()) if layer.get("kind") == "image")
+        background = block.get("background")
+        if isinstance(background, dict) and background.get("kind") == "image":
+            ids.add(asset_id(background.get("asset_id")))
+        layers = block.get("layers", [])
+        if isinstance(layers, list):
+            ids.update(asset_id(layer.get("asset_id")) for layer in layers
+                       if isinstance(layer, dict) and layer.get("kind") == "image")
     return ids
 
 

@@ -4,7 +4,7 @@ from .audit_references_targets import AuditReference, AuditReferenceDisposition
 
 R, N = AuditReferenceDisposition.REMAP, AuditReferenceDisposition.NULL
 _CUTOUT = ("requested", "done", "failed", "choice", "discarded")
-_BATCH = ("created", "applied", "item_applied", "finished", "cancelled")
+_BATCH = ("created", "files_added", "item_chosen", "applied", "item_applied", "finished", "cancelled")
 
 EDGES = {
     **{(f"card.photo_cutout_{action}", "card_id"): AuditReference(N, None, "audit_polymorphic_card")
@@ -13,7 +13,9 @@ EDGES = {
        for action in _CUTOUT},
     **{(f"card_photo_batch.{action}", "batch_id"): AuditReference(N, None, "audit_omitted_target_model")
        for action in _BATCH},
-    ("card_photo_batch.item_applied", "item_id"): AuditReference(N, None, "audit_omitted_target_model"),
+    **{(f"card_photo_batch.{action}", "item_id"): AuditReference(N, None, "audit_omitted_target_model")
+       for action in ("item_applied", "item_chosen")},
+    ("card_photo_batch.item_chosen", "holder_id"): AuditReference(N, None, "audit_polymorphic_card"),
     ("card_photo_batch.item_applied", "card_id"): AuditReference(N, None, "audit_polymorphic_card"),
     ("card_photo_batch.created", "event_id"): AuditReference(R, "events.Event"),
     **{(f"card.photo_eraser_{action}", "card_id"): AuditReference(N, None, "audit_polymorphic_card")

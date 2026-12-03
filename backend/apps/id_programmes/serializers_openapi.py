@@ -12,7 +12,8 @@ class DecisionResultSerializer(serializers.Serializer):
 
 class SkippedRowSerializer(serializers.Serializer):
     row = serializers.IntegerField(help_text="Counted from 2, after the header row.")
-    reason = serializers.ChoiceField(choices=("no_name", "bad_email", "duplicate_in_file", "already_in_programme"))
+    reason = serializers.ChoiceField(choices=("no_name", "name_too_long", "bad_email", "invalid_answers",
+                                              "duplicate_in_file", "already_in_programme"))
 
 
 class ImportPreviewResultSerializer(serializers.Serializer):

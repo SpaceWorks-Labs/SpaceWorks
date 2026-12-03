@@ -65,7 +65,7 @@ def check(token, request=None):
     from apps.makerspaces.servability import is_servable
     kind = row.holder_kind
     spec = registered().get(kind)
-    card = spec.model().objects.filter(pk=row.holder_id).first() if spec else None
+    card = spec.model().objects.filter(pk=row.holder_id, makerspace_id=row.makerspace_id).first() if spec else None
     if (card is None or not is_servable(row.makerspace) or not spec.switched_on(card)
             or not spec.public_verify(card) or not _host_ok(request, row.makerspace_id)):
         raise NotFound()

@@ -1,14 +1,16 @@
 """Role-aware event card design resolution (E-B1; `resolution.py` is O-B4's and stays untouched).
 
 `resolve_event_card` tries the person's ROLE variant at each step of the usual chain (ticket type, event,
-each organising organisation's library default, the space default) and then falls back to the ordinary
-`resolution.resolve`, so a role with no design of its own prints the attendee design. A role variant only
-exists, and is only read, while `events.role_badges` is on.
+each organising organisation's library default, the space default) and then tries the same chain for
+the attendee design. A role variant only exists, and is only read, while `events.role_badges` is on.
 """
 from django.db import IntegrityError, transaction
 
+from apps.makerspaces.servability import servable_q, servable_queryset
+
+from .default_templates import default_document
 from .models import CardDesign
-from .resolution import resolve
+from .render_memo import memoized
 from .switches import role_badges_on
 
 DOMAIN = "event_card"
@@ -26,19 +28,42 @@ def _chain(rows, event_id, ticket_type_id, organization_ids):
                       event__isnull=True, ticket_type__isnull=True)
 
 
+def _first_design(rows, event_id, ticket_type_id, org_ids):
+    for queryset in _chain(rows, event_id, ticket_type_id, org_ids):
+        design = queryset.first()
+        if design is not None:
+            return design
+    return None
+
+
 def resolve_event_card(makerspace_id, event_id, ticket_type_id, org_ids, role):
     """-> (document, design or None). Never None: ends at the shipped Event pass template."""
+    key = (makerspace_id, event_id, ticket_type_id, tuple(org_ids), role)
+    return memoized("event_design", key, lambda: _resolve_event_card(*key))
+
+
+def _resolve_event_card(makerspace_id, event_id, ticket_type_id, org_ids, role):
+    rows = CardDesign.objects.filter(
+        servable_q("makerspace"), makerspace_id=makerspace_id, domain=DOMAIN,
+        archived_at__isnull=True, published_document__isnull=False,
+    )
+    target = (event_id, ticket_type_id, org_ids)
     if role in ROLES:
         from apps.makerspaces.models import Makerspace
-        space = Makerspace.objects.filter(pk=makerspace_id).first()
-        if space is not None and role_badges_on(space):
-            rows = CardDesign.objects.filter(makerspace_id=makerspace_id, domain=DOMAIN, card_role=role,
-                                             archived_at__isnull=True, published_document__isnull=False)
-            for queryset in _chain(rows, event_id, ticket_type_id, org_ids):
-                design = queryset.first()
-                if design is not None:
-                    return design.published_document, design
-    return resolve(makerspace_id, DOMAIN, event_id=event_id, ticket_type_id=ticket_type_id, organization_ids=org_ids)
+        space = servable_queryset(Makerspace.objects.filter(pk=makerspace_id)).first()
+        if space is None:
+            return default_document(DOMAIN), None
+        if role_badges_on(space):
+            design = _first_design(rows.filter(card_role=role), *target)
+            if design is not None:
+                return design.published_document, design
+    design = memoized(
+        "event_attendee_design", (makerspace_id, *target),
+        lambda: _first_design(rows.filter(card_role__isnull=True), *target),
+    )
+    if design is not None:
+        return design.published_document, design
+    return default_document(DOMAIN), None
 
 
 def variant(event, role):

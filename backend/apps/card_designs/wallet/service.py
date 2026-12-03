@@ -10,7 +10,7 @@ import logging
 import secrets
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
@@ -145,7 +145,9 @@ def refresh(kind, card):
                 notify(row)
             else:
                 from .google import push_update
-                push_update(row, content)
+                if not push_update(row, content):
+                    logger.warning("wallet_pass_update_failed", extra={"pass_id": row.pk})
+                    continue
         except Exception:
             logger.warning("wallet_pass_update_failed", extra={"pass_id": row.pk})
             continue
@@ -178,14 +180,18 @@ def sweep_changed(*, limit=100):
     from ..switches import live_holder_q
     # A pass is refreshed only while its card kind is on (#183B); with the wallet switch off only an
     # ending (revoked/expired) reaches it (decision 329).
-    rows = WalletPass.objects.filter(live_holder_q(), voided_at__isnull=True).order_by("last_updated_at")[:limit]
+    pending_void = Q(last_updated_at__lt=F("voided_at"))
+    rows = WalletPass.objects.filter(live_holder_q(), Q(voided_at__isnull=True) | pending_void).order_by(
+        "last_updated_at")[:limit]
     refreshed = 0
     for row in rows:
         kind = row.holder_kind
         card = getattr(row, kind)
         content = pass_content(kind, card)
         current = content_digest(content)
-        if not update_allowed(kind, card, row, content):
+        if row.voided_at:
+            refreshed += refresh(kind, card)
+        elif not update_allowed(kind, card, row, content):
             WalletPass.objects.filter(pk=row.pk).update(last_updated_at=timezone.now())  # rotate the bounded batch
         elif row.content_digest and row.content_digest != current:
             refreshed += refresh(kind, card)

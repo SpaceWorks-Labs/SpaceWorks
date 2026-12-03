@@ -4,11 +4,14 @@ Standing: active and not past its valid-until (event end + 1 day) -> valid; acti
 past it -> expired; revoked -> revoked. The event's own card design wins over its
 organising organisation's library default, then the space default.
 """
+from collections import defaultdict
+
 from django.utils import timezone
 from django.utils.text import slugify
 
 from apps.card_designs.holders import HolderKind, register as register_kind
 from apps.card_designs.holders_member import fmt_date
+from apps.card_designs.render_memo import memoized
 
 
 def standing(card):
@@ -17,41 +20,63 @@ def standing(card):
     return "expired" if card.valid_until <= timezone.now() else "valid"
 
 
-def _team(card):
-    """-> (team name, track names). The track comes from the team's submission (a hackathon
-    entry may enter several tracks); a person with no team or no submission prints neither."""
-    return team_for(card.event_id, card.person_id)
+def prepare_chunk(cards):
+    """Load crew and team values only for the holders in each event's current chunk."""
+    from .contributions.crew_reads import crew_labels
+
+    by_event = defaultdict(list)
+    for card in cards:
+        by_event[card.event_id].append(card)
+    for event_cards in by_event.values():
+        event = event_cards[0].event
+        crew = crew_labels(event, [card.registration_id for card in event_cards])
+        teams = _teams(event.pk, {card.person_id for card in event_cards if card.person_id})
+        for card in event_cards:
+            card._render_crew = crew.get(card.registration_id, "")
+            card._render_team = teams.get(card.person_id, ("", ""))
 
 
 def team_for(event_id, member_id):
-    """The same, for an event and a member (the offline roster has registrations that hold no card)."""
-    if not member_id:
-        return "", ""
+    """Team name and submission tracks for one member, including roster members with no card."""
+    return _teams(event_id, {member_id} if member_id else set()).get(member_id, ("", ""))
+
+
+def _teams(event_id, member_ids):
+    if not member_ids:
+        return {}
     try:
         from .hackathons.team_models import HackathonTeamMember
-        row = HackathonTeamMember.objects.filter(event_id=event_id, member_id=member_id,
-                                                 state="active").select_related("team").first()
+        rows = list(HackathonTeamMember.objects.filter(
+            event_id=event_id, team__event_id=event_id, member_id__in=member_ids, state="active",
+        ).select_related("team__submission"))
     except Exception:
-        return "", ""
-    if row is None:
-        return "", ""
-    return row.team.name, _tracks(row.team)
+        return {}
+    tracks = _tracks(event_id, {row.team_id: row.team for row in rows})
+    return {row.member_id: (row.team.name, tracks.get(row.team_id, "")) for row in rows}
 
 
-def _tracks(team):
+def _tracks(event_id, teams):
+    """Resolve the submission tracks in display order, with at most three names per team."""
     try:
         from .judging.models_definitions import HackathonTrack
-        submission = getattr(team, "submission", None)
-        ids = [value for value in (submission.track_ids if submission else []) if isinstance(value, int)]
-        names = HackathonTrack.objects.filter(event_id=team.event_id, pk__in=ids).order_by("order", "pk")
-        return " · ".join(names.values_list("name", flat=True)[:3])
+        by_team = {}
+        for team_id, team in teams.items():
+            submission = getattr(team, "submission", None)
+            ids = submission.track_ids if submission else []
+            by_team[team_id] = {value for value in ids if isinstance(value, int)} if isinstance(ids, list) else set()
+        track_ids = set().union(*by_team.values())
+        names = {pk: (order, pk, name) for pk, order, name in
+                 HackathonTrack.objects.filter(event_id=event_id, pk__in=track_ids).values_list("pk", "order", "name")}
+        return {team_id: " · ".join(name for _, _, name in sorted(names[pk] for pk in ids if pk in names)[:3])
+                for team_id, ids in by_team.items()}
     except Exception:
-        return ""
+        return {}
 
 
 def _organisers(event):
     from .models import EventOrganizer
-    return list(EventOrganizer.objects.filter(event=event).select_related("organization").order_by("pk"))
+    return memoized("event_card_organisers", event.pk, lambda: list(
+        EventOrganizer.objects.filter(event=event).select_related("organization").order_by("pk")))
 
 
 def resolved_design(card):
@@ -76,8 +101,9 @@ def snapshot(card):
     event, space = card.event, card.makerspace
     organisers = _organisers(event)
     live = tokens.live("event_card", card)
-    team, track = _team(card)
-    return {**projection(event, card.registration, _printed_tags(card)), "name": card.printed_name,
+    team, track = card._render_team if hasattr(card, "_render_team") else team_for(card.event_id, card.person_id)
+    values = projection(event, card.registration, _printed_tags(card), crew=getattr(card, "_render_crew", None))
+    return {**values, "name": card.printed_name,
             "number": f"EV-{card.event_id}-{card.registration_id}",
             "event": event.title, "plan": card.get_role_display(), "role": card.get_role_display(),
             "team": team, "track": track, "space": (space.branding_config or {}).get("display_name") or space.name,

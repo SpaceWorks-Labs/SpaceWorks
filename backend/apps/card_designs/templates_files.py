@@ -129,7 +129,8 @@ def import_file(actor, space, value):
     for item in files:
         if (not isinstance(item, dict) or set(item) - {"ref", "kind", "content_type", "data_base64"}
                 or not isinstance(item.get("ref"), str) or item["ref"] in mapping
-                or item.get("content_type") not in ALLOWED or item.get("kind") not in ("background", "image", "watermark")):
+                or not isinstance(item.get("content_type"), str) or item["content_type"] not in ALLOWED
+                or item.get("kind") not in ("background", "image", "watermark")):
             raise ValidationError({"file": gettext("An image in this template file is not valid.")})
         try:
             data = base64.b64decode(item["data_base64"], validate=True)

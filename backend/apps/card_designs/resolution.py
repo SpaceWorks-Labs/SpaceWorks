@@ -25,7 +25,10 @@ def resolve(makerspace_id, domain, **target):
     A ticket or pass is front only at RENDER time too (EVENT-DESIGNS, decision 1002): whatever back an older stored or
     published ticket document carries is not drawn, so every output (download, email, preview) prints one page."""
     from .layout_domains import front_only
-    document, design = _resolve(makerspace_id, domain, **target)
+    from .render_memo import memoized
+    key = (makerspace_id, domain, tuple(sorted((name, tuple(value) if name == "organization_ids" else value)
+                                              for name, value in target.items())))
+    document, design = memoized("design", key, lambda: _resolve(makerspace_id, domain, **target))
     return front_only(document, domain), design
 
 

@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.accounts.pii_presentation import require_pii_access
 from apps.audit import services as audit
 
 from . import photo_batch_holders as roster
@@ -42,6 +43,7 @@ def get_batch(actor, space_id, batch_id):
     if batch is None:
         raise NotFound()
     space, event = roster.authorise(actor, batch.kind, space_id, batch.event_id)
+    require_pii_access(actor, space.pk)
     return batch, space, event
 
 
@@ -49,6 +51,7 @@ def get_batch(actor, space_id, batch_id):
 def create(actor, space, kind, event, *, holders_consented, remove_backgrounds):
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(space.pk)
+    require_pii_access(actor, space.pk)
     if not holders_consented:
         raise ValidationError({"holders_consented": gettext("Confirm the people in these photos agreed to them being stored and printed.")})
     if remove_backgrounds and not eraser_available(space, kind):
@@ -71,7 +74,7 @@ def _key(batch):
     return f"card-photo-batches/{batch.makerspace_id}/{batch.pk}/{uuid.uuid4().hex}"
 
 
-def add_files(batch, space, event, uploads):
+def add_files(batch, space, event, uploads, *, actor=None):
     """Store, validate and match the uploaded photos. -> number of non-image files skipped.
 
     One photo at a time (M11): read, re-encode, store, drop the bytes, so a request holds one photo in memory,
@@ -120,13 +123,16 @@ def add_files(batch, space, event, uploads):
         with transaction.atomic():
             # L-M2: two uploads to one batch both passed the cap on the count they read; re-check under the lock.
             locked = CardPhotoBatch.objects.select_for_update().get(pk=batch.pk)
-            if locked.state != CardPhotoBatch.State.DRAFT:
+            if locked.state != CardPhotoBatch.State.DRAFT or locked.expires_at <= timezone.now():
                 raise ValidationError({"detail": gettext("This batch is no longer open.")})
             cap = photo_batch_intake.MAX_FILES
             if locked.items.count() + len(rows) > cap:
                 raise ValidationError({"files": gettext("A batch holds at most %(n)d photos.") % {"n": cap}})
             CardPhotoBatchItem.objects.bulk_create(rows)
             CardPhotoBatch.objects.filter(pk=batch.pk).update(file_count=batch.items.count())
+            if rows:
+                audit.record(actor or batch.created_by, "card_photo_batch.files_added", makerspace=space, target=batch,
+                             meta={"batch_id": batch.pk, "count": len(rows)})
     except Exception:
         for key in written:
             discard_file(key)
@@ -162,11 +168,12 @@ def _status(item):
 def review(batch, space, event):
     people = roster.holders(batch, space, event)
     by_id = {person["id"]: person for person in people}
+    expired = batch.expires_at <= timezone.now()
     short = lambda p: {"id": p["id"], "name": p["name"], "number": p["number"]}  # noqa: E731
     items = []
     for item in batch.items.all():
         try:
-            url = signed_url(item.file_key) if item.file_key else ""
+            url = signed_url(item.file_key) if item.file_key and not expired else ""
         except Exception:
             url = ""
         holder = by_id.get(item.holder_id)
@@ -182,13 +189,13 @@ def review(batch, space, event):
             "items": items, "holders": [short(p) for p in people]}
 
 
-def choose(batch, space, event, item_id, *, holder_id=None, decision=None, set_holder=False):
+def choose(batch, space, event, item_id, *, holder_id=None, decision=None, set_holder=False, actor=None):
     """Pick the holder for an ambiguous or unmatched file, and/or replace / keep / skip. `set_holder` False = unchanged."""
     with transaction.atomic():
         # Re-read batch and item FOR UPDATE: the batch must still be open and the full-row item save must not
         # overwrite a concurrent choice made since the view loaded them.
         batch = CardPhotoBatch.objects.select_for_update().get(pk=batch.pk)
-        if batch.state != CardPhotoBatch.State.DRAFT:
+        if batch.state != CardPhotoBatch.State.DRAFT or batch.expires_at <= timezone.now():
             raise ValidationError({"detail": gettext("This batch is no longer open.")})
         item = CardPhotoBatchItem.objects.select_for_update().filter(batch=batch, pk=item_id).first()
         if item is None:
@@ -212,6 +219,9 @@ def choose(batch, space, event, item_id, *, holder_id=None, decision=None, set_h
                 decision = "replace" if item.has_photo else "apply"
             item.decision = decision
         item.save()
+        audit.record(actor or batch.created_by, "card_photo_batch.item_chosen", makerspace=space, target=batch,
+                     meta={"batch_id": batch.pk, "item_id": item.pk, "holder_id": item.holder_id,
+                           "decision": item.decision})
     return item
 
 
@@ -221,7 +231,7 @@ def apply(actor, batch, space, remove_backgrounds=None):
     assert_write_allowed(space.pk)
     with transaction.atomic():
         batch = CardPhotoBatch.objects.select_for_update().get(pk=batch.pk)
-        if batch.state != CardPhotoBatch.State.DRAFT:
+        if batch.state != CardPhotoBatch.State.DRAFT or batch.expires_at <= timezone.now():
             raise ValidationError({"detail": gettext("This batch is no longer open.")})
         count = batch.items.filter(state="pending", decision__in=ATTACH).exclude(holder_id=None).count()
         if not count:

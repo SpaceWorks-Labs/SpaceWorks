@@ -7,6 +7,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.audit import services as audit
@@ -16,7 +17,7 @@ from .serializers_openapi import CheckLinkSerializer, QueuedSerializer
 from . import extras, tokens
 from .holder_access import my_cards, own_card
 from .lifecycle import public_verify_on
-from .models import CardPhotoRequest
+from .render_memo import render_scope
 
 TAGS = ["My cards"]
 KIND_CHOICES = ("member_card", "programme_card", "event_card", "staff_card")
@@ -84,7 +85,7 @@ def _row(kind, spec, card, standing):
             "valid_until": values.get("valid_until", ""), "status": standing,
             "has_back": bool(document.get("back_enabled")),
             "check_url": tokens.url(token.token) if token and public_verify_on(kind, card) else "",
-            "photo_request_open": CardPhotoRequest.objects.filter(**{kind: card}, resolved_at__isnull=True).exists(),
+            "photo_request_open": bool(card._render_photo_request),
             "wallet_platforms": list(configured_platforms(card.makerspace_id)) if standing == "valid" and wallet_on(kind, card.makerspace)
             else [], "email_available": kind != "staff_card" and not blocked(card.makerspace), "qr_image": _qr_image(kind, spec, card, token,
                                                                                           standing),
@@ -116,6 +117,7 @@ class MyCardsView(APIView):
 
     @extend_schema(tags=TAGS, summary="My cards across every space, programme and event", request=None,
                    responses={200: MyCardSerializer(many=True), **errors(401)})
+    @render_scope()
     def get(self, request):
         response = Response([_row(*row) for row in my_cards(request.user)])
         response["Cache-Control"] = "no-store"
@@ -124,12 +126,14 @@ class MyCardsView(APIView):
 
 class MyCardDownloadView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "card_render"
 
     @extend_schema(tags=TAGS, summary="Download my card (PDF, or one side as PNG)", request=None,
                    parameters=[OpenApiParameter("format", str, enum=["pdf", "png"]),
                                OpenApiParameter("side", str, enum=["front", "back"])],
                    responses={(200, "application/pdf"): OpenApiTypes.BINARY, (200, "image/png"): OpenApiTypes.BINARY,
-                              **errors(400, 401, 403, 404)})
+                              **errors(400, 401, 403, 404, 429)})
     def get(self, request, kind, card_id):
         from .cards import render
         from .downloads import record_download

@@ -6,6 +6,7 @@ from apps.accounts import rbac
 from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
 from apps.admin_api.import_sources import ImportSourceSerializer
 
+from .imports import MAX_BYTES, csv_size_error
 from .models import IdProgramme, IdProgrammeCard
 from apps.core.input_bounds import MaxItemsValidator
 
@@ -98,8 +99,21 @@ class DecisionSerializer(serializers.Serializer):
 
 class ImportPreviewSerializer(ImportSourceSerializer):
     upload_field = "content"
-    content = serializers.CharField(required=False, max_length=2 * 1024 * 1024, help_text="With source `file` (the default): the CSV file's "
-                                                              "text (UTF-8, up to 2 MB).")
+    content = serializers.CharField(
+        required=False, max_length=MAX_BYTES,
+        help_text="With source `file` (the default): the CSV file's text (UTF-8, up to 2 MB).",
+    )
+
+    def to_internal_value(self, data):
+        try:
+            return super().to_internal_value(data)
+        except serializers.ValidationError as exc:
+            if "max_length" not in exc.get_codes().get("content", ()):
+                raise
+            details = dict(exc.detail)
+            del details["content"]
+            details.update(csv_size_error().detail)
+            raise serializers.ValidationError(details) from exc
 
 
 class ImportCommitSerializer(ImportPreviewSerializer):

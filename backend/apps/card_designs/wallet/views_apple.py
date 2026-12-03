@@ -6,13 +6,16 @@ is no account and no session: `authentication_classes = []`. Each pass names its
 space, so no request crosses tenants.
 """
 import hmac
+import logging
 from datetime import datetime, timezone as dt_timezone
 
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.http import http_date
+from django.utils.translation import gettext
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -24,6 +27,7 @@ from .credentials import apple_for, digest
 from .devices import register_device, unregister_device
 
 TAGS = ["Wallet passes"]
+logger = logging.getLogger(__name__)
 
 
 def _pass(request, pass_type, serial):
@@ -47,12 +51,16 @@ class _Base(APIView):
 
 class ApplePassRegistrationView(_Base):
     @extend_schema(tags=TAGS, summary="Register a device for pass updates", request=OpenApiTypes.OBJECT,
-                   responses={201: None, 200: None, **errors(401)})
+                   responses={201: None, 200: None, **errors(400, 401)})
     def post(self, request, device, pass_type, serial):
         row = _pass(request, pass_type, serial)
         if row is None:
             return Response(status=401)
-        created = register_device(row, device, (request.data or {}).get("pushToken", ""))
+        from .devices import PUSH_TOKEN_MAX
+        push = request.data.get("pushToken") if isinstance(request.data, dict) else None
+        if not isinstance(push, str) or not push.strip() or len(push) > PUSH_TOKEN_MAX:
+            raise ValidationError({"detail": gettext("Send a valid push token.")})
+        created = register_device(row, device, push)
         return Response(status=201 if created else 200)
 
     @extend_schema(tags=TAGS, summary="Unregister a device", request=None, responses={200: None, **errors(401)})
@@ -66,13 +74,19 @@ class ApplePassRegistrationView(_Base):
 
 class ApplePassSerialsView(_Base):
     @extend_schema(tags=TAGS, summary="Serial numbers of this device's passes updated since a tag", request=None,
-                   responses={200: OpenApiTypes.OBJECT, 204: None})
+                   responses={200: OpenApiTypes.OBJECT, 204: None, **errors(400)})
     def get(self, request, device, pass_type):
         rows = WalletPass.objects.filter(devices__device_digest=digest(device), platform="apple",
                                          pass_type_id=pass_type)
         since = request.query_params.get("passesUpdatedSince", "")
-        if since.isdigit():
-            rows = rows.filter(last_updated_at__gt=datetime.fromtimestamp(int(since), tz=dt_timezone.utc))
+        if since:
+            try:
+                if not since.isascii() or not since.isdecimal() or len(since) > 14:
+                    raise ValueError
+                after = datetime.fromtimestamp(int(since), tz=dt_timezone.utc)
+            except (ValueError, OverflowError, OSError):
+                raise ValidationError({"detail": gettext("Send a valid pass update tag.")}) from None
+            rows = rows.filter(last_updated_at__gt=after)
         serials = list(rows.values_list("serial", flat=True))
         if not serials:
             return Response(status=204)
@@ -81,7 +95,7 @@ class ApplePassSerialsView(_Base):
 
 class ApplePassLatestView(_Base):
     @extend_schema(tags=TAGS, summary="The latest version of a pass", request=None,
-                   responses={(200, "application/vnd.apple.pkpass"): OpenApiTypes.BINARY, 304: None, **errors(401)})
+                   responses={(200, "application/vnd.apple.pkpass"): OpenApiTypes.BINARY, 304: None, **errors(401, 503)})
     def get(self, request, pass_type, serial):
         from ..holders import registered
         from .apple import build_pkpass
@@ -98,7 +112,13 @@ class ApplePassLatestView(_Base):
         if not update_allowed(kind, card, row, content):
             # Decision 329: wallet switched off, so the device keeps the pass it has unless it ended.
             return Response(status=304)
-        response = HttpResponse(build_pkpass(row, content), content_type="application/vnd.apple.pkpass")
+        try:
+            data = build_pkpass(row, content)
+        except Exception:
+            logger.warning("wallet_pass_build_failed", extra={"pass_id": row.pk})
+            return Response({"code": "wallet_pass_build_failed", "detail": gettext("The pass is temporarily unavailable.")},
+                            status=503)
+        response = HttpResponse(data, content_type="application/vnd.apple.pkpass")
         response["Last-Modified"] = http_date(row.last_updated_at.timestamp())
         return response
 

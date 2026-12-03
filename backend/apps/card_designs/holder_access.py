@@ -6,6 +6,7 @@ row names it, and its switch must be on.
 """
 from rest_framework.exceptions import NotFound
 
+from . import batch_cards
 from .holders import registered
 
 MAX_CARDS = 50
@@ -27,7 +28,7 @@ def own_card(user, kind, card_id, *, staff_ok=False):
 def _member_cards(user):
     from apps.makerspaces.models import MemberCard
     return MemberCard.objects.filter(membership__user=user).select_related(
-        "makerspace", "membership__assigned_role").order_by("-issued_at")
+        *batch_cards.RELATIONS["member_card"]).order_by("-issued_at")
 
 
 def _programme_cards(user):
@@ -36,18 +37,18 @@ def _programme_cards(user):
     except Exception:
         return []
     return IdProgrammeCard.objects.filter(user=user, status__in=("approved", "revoked")).select_related(
-        "programme__organization", "makerspace").order_by("-issued_at")
+        *batch_cards.RELATIONS["programme_card"]).order_by("-issued_at")
 
 
 def _event_cards(user):
     from apps.events.models import EventIdCard
-    return EventIdCard.objects.filter(person=user).select_related("event", "makerspace").order_by("-issued_at")
+    return EventIdCard.objects.filter(person=user).select_related(*batch_cards.RELATIONS["event_card"]).order_by("-issued_at")
 
 
 def _staff_cards(user):
     from .models_staff_cards import StaffCard
     return StaffCard.objects.filter(membership__user=user, revoked_at__isnull=True).select_related(
-        "makerspace", "membership__user").order_by("-issued_at")
+        *batch_cards.RELATIONS["staff_card"]).order_by("-issued_at")
 
 
 def my_cards(user):
@@ -58,7 +59,9 @@ def my_cards(user):
         spec = registered().get(kind)
         if spec is None:
             continue
-        for card in source(user):
+        cards = list(source(user))
+        batch_cards.prepare(kind, cards, for_list=True)
+        for card in cards:
             if kind == "member_card" and card.revoked_at is not None and card.membership is None:
                 continue
             standing = spec.standing(card) if spec.switched_on(card) else None

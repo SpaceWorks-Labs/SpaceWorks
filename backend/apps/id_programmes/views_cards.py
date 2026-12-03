@@ -10,9 +10,11 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.admin_api.import_sources import SHEET_ERRORS, source_of
+from apps.accounts.pii_presentation import require_pii_access
 from apps.openapi_errors import errors
 from apps.card_designs.serializers import CardJobCreateSerializer, CardJobSerializer
 from apps.card_designs.serializers_openapi import CreatedIdSerializer, QueuedSerializer, ReasonSerializer
@@ -52,17 +54,17 @@ class ProgrammeCardListView(APIView):
         return page.get_paginated_response(IdProgrammeCardSerializer(items, many=True,
                                                                      context={"request": request}).data)
 
-    @extend_schema(tags=TAGS, summary="Add a person (they get an emailed invite; nothing links until they accept)",
+    @extend_schema(tags=TAGS, summary="Add a person and queue an invitation",
+                   description="The programme daily cap applies. The card links to an account only on verified acceptance.",
                    request=IdProgrammeCardCreateSerializer,
                    responses={201: IdProgrammeCardSerializer, **errors(400, 401, 403, 404)})
     def post(self, request, pk):
-        from django.db import transaction
-        from .invites import send_invites
+        from .invites import queue_invites
         programme = programme_for(request.user, pk, MANAGE)
         data = IdProgrammeCardCreateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         card = cards.add(request.user, programme, **data.validated_data)
-        transaction.on_commit(lambda: send_invites([card.pk]), robust=True)
+        queue_invites(request.user, programme, [card.pk])
         return Response(IdProgrammeCardSerializer(card, context={"request": request}).data,
                         status=status.HTTP_201_CREATED)
 
@@ -130,6 +132,8 @@ class ProgrammeImportView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=TAGS, summary="Import with the confirmed mapping (dry run available)",
+                   description="Invalid rows are skipped. Import queues a card job for invitations. "
+                               "Its progress and audit record show invitations refused by the daily cap.",
                    request=ImportCommitSerializer,
                    responses={200: ImportCommitResultSerializer, **errors(400, 401, 403, 404), **SHEET_ERRORS})
     def post(self, request, pk):
@@ -144,21 +148,26 @@ class ProgrammeImportView(APIView):
 
 class ProgrammeCardDownloadView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "card_render"
 
     @extend_schema(tags=TAGS, summary="Download one programme card (PDF or PNG side)", request=None,
                    parameters=[OpenApiParameter("format", str), OpenApiParameter("side", str)],
-                   responses={(200, "application/pdf"): OpenApiTypes.BINARY, **errors(400, 401, 403, 404)})
+                   responses={(200, "application/pdf"): OpenApiTypes.BINARY, (200, "image/png"): OpenApiTypes.BINARY,
+                              **errors(400, 401, 403, 404, 429)})
     def get(self, request, pk):
         from apps.card_designs.cards import render
         from apps.card_designs.downloads import record_download
         card = card_for(request.user, pk, MANAGE)
         if card.status != "approved":
             raise PermissionDenied(gettext("Only an approved card can be downloaded."))
+        require_pii_access(request.user, card.makerspace_id)
         fmt, side = request.query_params.get("format", "pdf"), request.query_params.get("side", "front")
         data, content_type, filename = render("programme_card", card, fmt=fmt, side=side)
         record_download(request.user, "programme_card", card, fmt, side)
         response = HttpResponse(data, content_type=content_type)
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        response["Cache-Control"] = "private, no-store"
         return response
 
 

@@ -77,7 +77,7 @@ class CardDesignHolderListView(APIView):
                    responses={200: CardHolderSampleSerializer(many=True), **errors(401, 403, 404)})
     def get(self, request, pk):
         design = require_edit(request.user, design_for(request.user, pk))
-        kind, cards = holder_samples.holders(design)
+        kind, cards = holder_samples.holders(design, request.user)
         rows = [holder_samples.row(kind, card) for card in cards]
         serializer = CardHolderSampleSerializer(rows, many=True, context={"request": request,
                                                                           "makerspace_id": design.makerspace_id})

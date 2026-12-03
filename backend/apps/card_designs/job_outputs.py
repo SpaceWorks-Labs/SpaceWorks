@@ -1,12 +1,15 @@
 """Build one chunk's output object and assemble the final result of a bulk job.
 
-Parts live under `card-jobs/<ms>/<job>/part-<n>`; the result replaces them. Sheet and
+Parts live under `card-jobs/<ms>/<job>/part-<n>-<uuid>`; the result replaces them. Sheet and
 per-person PDFs are merged with pypdf; the ZIP is rebuilt from the parts' entries.
 """
 import io
 import zipfile
+from uuid import uuid4
 
+from . import batch_cards
 from .cards import context_for, document_for
+from .render_memo import render_scope
 from .holders import spec_for
 from .rendering import render_pdf
 from .sheets import grid, render_sheets
@@ -25,11 +28,14 @@ def chunk_size(job, first_document):
 
 
 def part_key(job, index):
-    return f"card-jobs/{job.makerspace_id}/{job.pk}/part-{index:05d}"
+    # Workers rendering the same chunk after a lease takeover own separate objects.
+    return f"card-jobs/{job.makerspace_id}/{job.pk}/part-{index:05d}-{uuid4().hex}"
 
 
+@render_scope()
 def render_chunk(job, kind, cards):
     """-> (bytes, content_type, failed_ids). One unreadable card never fails the chunk."""
+    batch_cards.prepare(kind, cards)
     rendered, failed = [], []
     for card in cards:
         try:
@@ -103,11 +109,15 @@ def assemble(job):
     return final, len(data), content_type
 
 
+def discard_part(key):
+    delete_quietly(key)
+
+
 def discard_parts(job_id):
     from .models import CardJob
     job = CardJob.objects.filter(pk=job_id).first()
     if job is None:
         return
     for key in job.parts or ():
-        delete_quietly(key)
+        discard_part(key)
     CardJob.objects.filter(pk=job_id).update(parts=[])

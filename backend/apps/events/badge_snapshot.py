@@ -31,6 +31,11 @@ def printed_tags(document):
 
 def allowed_keys(event):
     """-> (set of printable question keys, True when a form exists). Sensitive and file questions are excluded."""
+    from apps.card_designs.render_memo import memoized
+    return memoized("badge_registration_form", event.pk, lambda: _load_allowed_keys(event))
+
+
+def _load_allowed_keys(event):
     from .models import EventFormRevision
     row = EventFormRevision.objects.filter(event=event, form_key="registration").order_by("-revision").first()
     schema = row.schema if row else None
@@ -111,6 +116,11 @@ def projection(event, registration, tags, *, crew=None, form=None):
 
 def sponsor_logos(event, limit=6):
     """Active sponsors' logos in order (public image bucket), as PNG bytes keyed sponsor_1..sponsor_N."""
+    from apps.card_designs.render_memo import memoized
+    return memoized("badge_sponsor_logos", (event.pk, limit), lambda: _load_sponsor_logos(event, limit))
+
+
+def _load_sponsor_logos(event, limit):
     from apps.card_designs.images import read_public_image
     from .contributions.models_roles import EventSponsor
     rows = EventSponsor.objects.filter(event=event, active=True).exclude(logo_reference="").order_by("pk")

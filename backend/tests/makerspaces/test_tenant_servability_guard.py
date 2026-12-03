@@ -122,7 +122,6 @@ EXEMPTIONS = {
     # module gate, the quota counters under a loaded space, the public offers over the servable public list).
     ("admin_api/bulk_import_members_units.py", "resolve_import_unit"),
     ("card_designs/resolution_roles.py", "get_or_create_variant"),
-    ("card_designs/resolution_roles.py", "resolve_event_card"),
     ("card_designs/resolution_roles.py", "variant"),
     ("card_designs/title_cards.py", "status_of"),
     ("card_designs/title_cards.py", "title_rows"),

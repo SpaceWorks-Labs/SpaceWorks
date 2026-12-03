@@ -28,6 +28,9 @@ ENTRIES = (
     P("card.photo_eraser_opted_in", gettext_noop("Card photo opted back into background removal")),  # metadata is denied: the emitter picks the action at runtime
     P("card_photo_batch.created", gettext_noop("Bulk card photo upload started"),
       ("batch_id", "holder_kind", "event_id", "holders_consented", "remove_backgrounds")),
+    P("card_photo_batch.files_added", gettext_noop("Files added to bulk card photo upload"), ("batch_id", "count")),
+    P("card_photo_batch.item_chosen", gettext_noop("Bulk card photo choice saved"),
+      ("batch_id", "item_id", "holder_id", "decision")),
     P("card_photo_batch.applied", gettext_noop("Bulk card photo upload applied"),
       ("batch_id", "holder_kind", "count")),
     P("card_photo_batch.item_applied", gettext_noop("Bulk upload photo attached to a card"),

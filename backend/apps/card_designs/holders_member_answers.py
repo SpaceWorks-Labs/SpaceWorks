@@ -42,9 +42,12 @@ def printable_values(membership):
     from apps.makerspaces.models import MembershipRequest
     if membership is None:
         return {}
-    row = (MembershipRequest.objects.filter(makerspace_id=membership.makerspace_id, user_id=membership.user_id,
-                                            state="active").exclude(application_schema__isnull=True)
-           .order_by("-decided_at", "-pk").first())
+    if hasattr(membership, "_render_request"):
+        row = membership._render_request
+    else:
+        row = (MembershipRequest.objects.filter(makerspace_id=membership.makerspace_id, user_id=membership.user_id,
+                                                state="active").exclude(application_schema__isnull=True)
+               .order_by("-decided_at", "-pk").first())
     schema = row.application_schema if row else None
     if not isinstance(schema, dict):
         return {}

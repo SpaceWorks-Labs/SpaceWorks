@@ -10,10 +10,13 @@ import hashlib
 import json
 from datetime import timedelta
 
+from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.accounts import rbac
+from apps.accounts.pii_presentation import is_platform_superadmin, require_pii_access
 from apps.audit import services as audit
 
 from .models import CardJob
@@ -31,10 +34,12 @@ def holder_kind(job):
     return SCOPE_KINDS[job.scope]
 
 
-def _key(kind, scope, scope_id, targets, params, revision):
+def _key(kind, scope, scope_id, targets, params, revision, requester_id=None):
     if kind in BULK_KINDS:
         revision = {"designs": revision, "templates": TEMPLATE_REVISION}
     raw = json.dumps([kind, scope, scope_id, sorted(targets), params, revision], sort_keys=True, default=str)
+    if requester_id is not None:
+        raw = f"{requester_id}:{raw}"
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
@@ -48,6 +53,8 @@ def clean_params(kind, params):
                 "crop_marks": bool(params.get("crop_marks", True))}
     if kind == "email":
         return {"explicit": bool(params.get("explicit", False))}
+    if kind == CardJob.Kind.PROGRAMME_INVITES:
+        return {"import_id": params.get("import_id")}
     return {}
 
 
@@ -55,6 +62,8 @@ def clean_params(kind, params):
 def enqueue(actor, makerspace, kind, *, scope, scope_id=None, targets, params=None, revision=None):
     if kind not in CardJob.Kind.values or scope not in SCOPE_KINDS:
         raise ValidationError({"kind": gettext("Unknown card job.")})
+    if kind in STAFF_KINDS:
+        require_pii_access(actor, makerspace.pk)
     targets = sorted({int(value) for value in targets})
     if not targets:
         raise ValidationError({"targets": gettext("No cards match this selection.")})
@@ -62,13 +71,18 @@ def enqueue(actor, makerspace, kind, *, scope, scope_id=None, targets, params=No
     if cap and len(targets) > cap:
         raise ValidationError({"targets": gettext('One job holds at most {cap} cards; this selection has {value}. Narrow the filter or split it.').format(cap=cap, value=len(targets))})
     params = clean_params(kind, params)
-    key = _key(kind, scope, scope_id, targets, params, revision)
-    existing = CardJob.objects.filter(makerspace=makerspace, kind=kind, idempotency_key=key).first()
+    requester_id = actor.pk if actor else None
+    key = _key(kind, scope, scope_id, targets, params, revision, requester_id)
+    own_jobs = CardJob.objects.filter(makerspace=makerspace, kind=kind, requested_by_id=requester_id)
+    existing = own_jobs.filter(idempotency_key=key).first()
+    if existing is None and requester_id is not None:
+        legacy_key = _key(kind, scope, scope_id, targets, params, revision)
+        existing = own_jobs.filter(idempotency_key=legacy_key).first()
     if existing is not None and (not existing.finished or existing.state == CardJob.State.SUCCEEDED
                                  and existing.result_expires_at and existing.result_expires_at > timezone.now()):
         return existing, False
     if existing is not None:
-        key = _key(kind, scope, scope_id, targets, params, f"{revision}:{timezone.now().isoformat()}")
+        key = _key(kind, scope, scope_id, targets, params, f"{revision}:{timezone.now().isoformat()}", requester_id)
     if kind in BULK_KINDS and CardJob.objects.filter(makerspace=makerspace, kind__in=BULK_KINDS,
                                                      state__in=("queued", "running")).exists():
         raise ValidationError({"detail": gettext("Another print job is running for this space. Wait for it or cancel it.")})
@@ -82,21 +96,64 @@ def enqueue(actor, makerspace, kind, *, scope, scope_id=None, targets, params=No
     audit.record(actor, "card_job.queued", makerspace=makerspace, target=job,
                  meta={"job_id": job.pk, "kind": kind, "count": len(targets), "scope": scope})
     from .tasks import dispatch
-    transaction.on_commit(lambda: dispatch(job.pk), robust=True)
+    # Eager Celery would send invitations inside the web request. The existing sweep picks up the durable row.
+    if kind != CardJob.Kind.PROGRAMME_INVITES or not settings.CELERY_TASK_ALWAYS_EAGER:
+        transaction.on_commit(lambda: dispatch(job.pk), robust=True)
     return job, True
+
+
+def requester_can_manage(job):
+    """Re-check staff exports against their original tenant and subject."""
+    from apps.accounts.models import User
+    actor = User.objects.filter(pk=job.requested_by_id).first()
+    if (actor is None or not actor.is_active or actor.access_status != "active"
+            or actor.retired_at is not None or actor.must_change_password):
+        return False
+    if job.scope == "member_cards":
+        if not rbac.can(actor, rbac.Action.MANAGE_MEMBER_CARDS, job.makerspace_id):
+            return False
+        from apps.makerspaces.models import MemberCard
+        from .job_targets_filter import narrow_cards
+        rows = MemberCard.objects.filter(makerspace_id=job.makerspace_id, pk__in=job.targets)
+        scoped = narrow_cards(rows, actor, job.makerspace_id)
+        return scoped is rows or scoped.count() == len(set(job.targets))
+    if job.scope == "staff_cards":
+        from .staff_card_services import can_manage
+        return can_manage(actor, job.makerspace_id)
+    if job.scope == "id_programme":
+        from apps.id_programmes.access import can_manage
+        from apps.id_programmes.models import IdProgramme
+        programme = IdProgramme.objects.filter(pk=job.scope_id, makerspace_id=job.makerspace_id).first()
+        return programme is not None and can_manage(actor, programme)
+    if job.scope == "event":
+        from apps.events import event_authority
+        from apps.events.event_permissions import EDIT_DETAILS
+        from apps.events.models import Event
+        event = Event.objects.select_related("makerspace").filter(pk=job.scope_id, makerspace_id=job.makerspace_id).first()
+        return event is not None and event_authority.can(actor, event, EDIT_DETAILS)
+    return False
+
+
+def needs_staff_authority(job):
+    return job.kind in (*STAFF_KINDS, CardJob.Kind.PROGRAMME_INVITES)
 
 
 def visible_to(actor, job):
     """The requester only, plus the platform superadmin (Lane D surface)."""
-    from apps.accounts.pii_presentation import is_platform_superadmin
-    return bool(actor and (job.requested_by_id == actor.pk or is_platform_superadmin(actor)))
+    if not actor or (job.requested_by_id != actor.pk and not is_platform_superadmin(actor)):
+        return False
+    if not needs_staff_authority(job):
+        return True
+    from .holders import registered
+    from .switches import scope_enabled
+    return holder_kind(job) in registered() and scope_enabled(job) and requester_can_manage(job)
 
 
 def my_jobs(actor, scope, scope_id, limit=20):
     """The actor's own latest jobs for one programme or event (the list the page polls)."""
     from .serializers import CardJobSerializer
-    rows = CardJob.objects.filter(scope=scope, scope_id=scope_id, requested_by=actor).order_by("-created_at")[:limit]
-    return CardJobSerializer(rows, many=True).data
+    rows = CardJob.objects.filter(scope=scope, scope_id=scope_id, requested_by=actor).select_related("makerspace").order_by("-created_at")[:limit]
+    return CardJobSerializer([job for job in rows if visible_to(actor, job)], many=True).data
 
 
 def get_any(actor, job_id):
@@ -128,15 +185,13 @@ def cancel(actor, job):
 
 def result_link(actor, job):
     from .storage import signed_url
+    job = get_any(actor, job.pk if isinstance(job, CardJob) else job)
     if job.state != CardJob.State.SUCCEEDED or not job.result_key:
         raise ValidationError({"detail": gettext("This job has no file to download.")})
     if job.result_expires_at and job.result_expires_at <= timezone.now():
         raise ValidationError({"detail": gettext("This file has expired. Run the job again.")})
-    from apps.accounts.pii_presentation import is_platform_superadmin, require_pii_access
-    if job.requested_by_id != actor.pk:
-        if not is_platform_superadmin(actor):
-            raise PermissionDenied()
-        require_pii_access(actor, job.makerspace_id)
-    audit.record(actor, "card_job.result_downloaded", makerspace=job.makerspace, target=job, meta={"job_id": job.pk})
+    require_pii_access(actor, job.makerspace_id)
     extension = {"application/zip": "zip", "application/pdf": "pdf"}.get(job.result_content_type, "bin")
-    return signed_url(job.result_key, filename=f"cards-{job.pk}.{extension}")
+    url = signed_url(job.result_key, filename=f"cards-{job.pk}.{extension}")
+    audit.record(actor, "card_job.result_downloaded", makerspace=job.makerspace, target=job, meta={"job_id": job.pk})
+    return url

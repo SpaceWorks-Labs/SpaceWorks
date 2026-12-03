@@ -20,6 +20,12 @@ def clean_filter(raw):
     return clean_params(raw)
 
 
+def narrow_cards(rows, actor, makerspace_id):
+    from apps.makerspaces.member_unit_scope import narrow_by_unit_lookup
+    return narrow_by_unit_lookup(rows, actor, makerspace_id, "membership__unit_assignment__unit__path",
+                                 rbac.Action.MANAGE_MEMBER_CARDS)
+
+
 def resolve(actor, space, raw_filter):
     """-> card ids (live cards of the members the register filter selects, inside the actor's scope)."""
     from apps.admin_api.member_register_filters import apply_member_filters

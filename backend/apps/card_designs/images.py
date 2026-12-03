@@ -53,6 +53,11 @@ def read_public_image(key):
     """A space/organisation/event logo from the public image bucket, as PNG, or None."""
     if not key:
         return None
+    from .render_memo import memoized
+    return memoized("public_image", key, lambda: _read_public_image(key))
+
+
+def _read_public_image(key):
     from botocore.exceptions import BotoCoreError, ClientError
     from django.conf import settings
     from apps.evidence.storage import _s3_client

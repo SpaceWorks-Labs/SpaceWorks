@@ -12,9 +12,11 @@ from rest_framework import status
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.makerspaces.platform import feature_enabled
+from apps.accounts.pii_presentation import require_pii_access
 from apps.openapi_errors import errors
 
 from . import jobs, resolution, staff_card_numbering
@@ -86,7 +88,7 @@ class StaffCardJobListView(APIView):
 
     @extend_schema(tags=TAGS, summary="Queue a bulk staff-card job: print sheets, one PDF per person, or a ZIP",
                    request=StaffCardJobCreateSerializer,
-                   responses={201: CardJobSerializer, 200: CardJobSerializer, **errors(400, 401, 404)})
+                   responses={201: CardJobSerializer, 200: CardJobSerializer, **errors(400, 401, 403, 404)})
     def post(self, request, makerspace_id):
         space = space_for(request.user, makerspace_id)
         data = StaffCardJobCreateSerializer(data=request.data)
@@ -105,13 +107,15 @@ class StaffCardJobListView(APIView):
 
 class StaffCardPrintFaceView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "card_render"
 
     @extend_schema(tags=TAGS, summary="One staff card face for desk printing (PNG, 300 dpi)",
                    description="Same contract as the member-card print face; audited once per card as "
                                "`staff_card.printed` (front face request). Off unless `membership.card_desk_print`.",
                    parameters=[OpenApiParameter("side", str, enum=["front", "back"]),
                                OpenApiParameter("stock", str, enum=sorted(STOCKS), required=False)],
-                   request=None, responses={(200, "image/png"): OpenApiTypes.BINARY, **errors(400, 401, 403, 404)})
+                   request=None, responses={(200, "image/png"): OpenApiTypes.BINARY, **errors(400, 401, 403, 404, 429)})
     def get(self, request, pk):
         from . import staff_card_services as services
         from .cards import render
@@ -121,6 +125,7 @@ class StaffCardPrintFaceView(APIView):
             raise NotFound()
         if not card.is_active:
             raise PermissionDenied(gettext("A revoked card cannot be printed."))
+        require_pii_access(request.user, card.makerspace_id)
         side, stock = request.query_params.get("side", "front"), request.query_params.get("stock")
         if side not in ("front", "back") or (stock and stock not in STOCKS):
             raise ValidationError({"detail": gettext("Choose the front or back, and a known stock.")})
@@ -137,6 +142,8 @@ class StaffCardPrintFaceView(APIView):
 
 class StaffCardDownloadView(APIView):
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "card_render"
 
     @extend_schema(tags=TAGS, summary="Download a staff card (PDF, or one side as PNG)",
                    parameters=[OpenApiParameter("format", str, enum=["pdf", "png"]),
@@ -144,13 +151,14 @@ class StaffCardDownloadView(APIView):
                                OpenApiParameter("bleed_mm", float, description="Print-ready: 0-5 mm mirror bleed."),
                                OpenApiParameter("crop_marks", bool, description="Print-ready PDF: crop marks.")],
                    request=None, responses={(200, "application/pdf"): OpenApiTypes.BINARY,
-                                            (200, "image/png"): OpenApiTypes.BINARY, **errors(400, 401, 403, 404)})
+                                            (200, "image/png"): OpenApiTypes.BINARY, **errors(400, 401, 403, 404, 429)})
     def get(self, request, pk):
         from .cards import render
         from .downloads import record_download
         card = card_for(request.user, pk)
         if not card.is_active:
             raise PermissionDenied(gettext("This card was revoked."))
+        require_pii_access(request.user, card.makerspace_id)
         from .print_export import options_from_query
         fmt, side = request.query_params.get("format", "pdf"), request.query_params.get("side", "front")
         data, content_type, filename = render("staff_card", card, fmt=fmt, side=side, **options_from_query(request.query_params))

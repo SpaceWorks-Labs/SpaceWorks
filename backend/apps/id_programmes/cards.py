@@ -7,6 +7,8 @@ reason), reinstate (keeps number and old expiry, Q8), renew (expiry from now). A
 from django.utils.translation import gettext, gettext_lazy
 import json
 
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
@@ -33,11 +35,24 @@ def _store_answers(programme, raw):
     return json.dumps(validate_answers(programme.form_schema, raw), separators=(",", ":"))
 
 
+def validate_entry(programme, name, email, answers, *, email_required=True):
+    name, email = (name or "").strip(), (email or "").strip().lower()
+    if not name or len(name) > 120:
+        code = "no_name" if not name else "name_too_long"
+        raise ValidationError({"name": gettext("Give a name of up to 120 characters.")}, code=code)
+    if email or email_required:
+        try:
+            validate_email(email)
+            if len(email) > 254:
+                raise DjangoValidationError("invalid")
+        except DjangoValidationError:
+            raise ValidationError({"email": gettext("Enter a valid email address.")}, code="bad_email") from None
+    return name, email, validate_answers(programme.form_schema, answers)
+
+
 @transaction.atomic
 def add(actor, programme, *, name, email, answers=None, source=IdProgrammeCard.Source.MANUAL, user=None):
-    name, email = (name or "").strip(), (email or "").strip().lower()
-    if not 1 <= len(name) <= 120:
-        raise ValidationError({"name": gettext("Give a name of up to 120 characters.")})
+    name, email, answers = validate_entry(programme, name, email, answers, email_required=source != IdProgrammeCard.Source.FORM)
     digest = email_digest(email)
     if digest and IdProgrammeCard.objects.filter(programme=programme, email_digest=digest).exists():
         raise ValidationError({"email": gettext("This person is already in the programme.")})
@@ -45,7 +60,7 @@ def add(actor, programme, *, name, email, answers=None, source=IdProgrammeCard.S
         raise ValidationError({"detail": gettext("You already asked to join this programme.")})
     card = IdProgrammeCard.objects.create(programme=programme, makerspace=programme.makerspace, user=user, name=name,
                                           email=email, email_digest=digest, source=source,
-                                          answers=_store_answers(programme, answers or {}),
+                                          answers=json.dumps(answers, separators=(",", ":")),
                                           verify_show_name=_show_name_default(programme.makerspace_id))
     if source == IdProgrammeCard.Source.FORM:
         audit.record(actor, "id_programme.card_requested", makerspace=programme.makerspace, target=card,

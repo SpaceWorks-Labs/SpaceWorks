@@ -13,6 +13,7 @@ from django.utils.text import slugify
 from apps.makerspaces.local_time import to_local
 
 from .holders import HolderKind, register as register_kind
+from .render_memo import memoized
 
 
 def fmt_date(value, *, month_only=False, makerspace=None):
@@ -39,6 +40,8 @@ def live_terms(membership, now=None):
 
 def term_state(membership):
     """('open'|'current'|'ended', live term or None)."""
+    if hasattr(membership, "_render_term_state"):
+        return membership._render_term_state
     from apps.makerspaces.models_membership_terms import MembershipTerm
     current = live_terms(membership)
     if current:
@@ -61,8 +64,12 @@ def _space_name(space):
 
 
 def owner_organization(space):
+    return memoized("owner_organization", space.pk, lambda: _owner_organization(space.pk))
+
+
+def _owner_organization(makerspace_id):
     from apps.organizations.models import OrganizationMakerspace
-    link = OrganizationMakerspace.objects.filter(makerspace=space, relationship="owner").select_related(
+    link = OrganizationMakerspace.objects.filter(makerspace_id=makerspace_id, relationship="owner").select_related(
         "organization").first()
     return link.organization if link else None
 
@@ -74,8 +81,7 @@ def unit_values(membership):
 
 
 def snapshot(card):
-    from apps.makerspaces.membership_number import display_number
-    from apps.makerspaces.membership_titles import primary_title
+    from apps.makerspaces.membership_number import display_number, pattern_for
     membership = card.membership
     space = card.makerspace
     values = {"space": _space_name(space), "issued_on": fmt_date(card.issued_at, makerspace=space)}
@@ -86,12 +92,13 @@ def snapshot(card):
     user = membership.user
     values["name"] = card.printed_name or user.display_name or user.get_full_name() or user.username
     values["number"] = card.number_text or (
-        display_number(membership) if membership.member_number else str(card.card_number))
+        display_number(membership, memoized("member_number_pattern", space.pk, lambda: pattern_for(space.pk)))
+        if membership.member_number else str(card.card_number))
     state, term = term_state(membership)
     values["plan"] = term.plan.name if term else ""
     values["valid_until"] = fmt_date(term.ends_at, makerspace=space) if term else ("No end date" if state == "open" else "Expired")
     values["member_since"] = fmt_date(membership.activated_at, month_only=True, makerspace=space)
-    title = primary_title(membership)
+    title = _primary_title(membership)
     role = membership.assigned_role.name if membership.assigned_role_id else ""
     values["title"] = title.name if title else ""
     values["role"] = values["title"] or role
@@ -106,11 +113,15 @@ def snapshot(card):
     return values
 
 
-def design(card):
+def _primary_title(membership):
     from apps.makerspaces.membership_titles import primary_title
+    return membership._render_title if hasattr(membership, "_render_title") else primary_title(membership)
+
+
+def design(card):
     from .resolution import resolve
     membership = card.membership
-    title = primary_title(membership) if membership else None
+    title = _primary_title(membership) if membership else None
     _state, term = term_state(membership) if membership else (None, None)
     return resolve(card.makerspace_id, "member_cards", title_id=title.pk if title else None,
                    plan_id=term.plan_id if term else None)
@@ -152,6 +163,8 @@ def filename(card):
 
 
 def desk_payload(card):
+    if hasattr(card, "_render_desk_payload"):
+        return card._render_desk_payload
     from apps.makerspaces.member_card_services import active_qr
     qr = active_qr(card)
     return qr.payload if qr else None

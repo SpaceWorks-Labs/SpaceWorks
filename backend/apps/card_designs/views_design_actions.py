@@ -4,6 +4,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.audit import services as audit
@@ -123,13 +124,15 @@ class CardDesignImportView(APIView):
 class CardDesignPreviewView(APIView):
     """A watermarked render of an UNSAVED document with sample people (short or long names)."""
     permission_classes = [IsAuthenticated]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "card_render"
 
     @extend_schema(tags=TAGS, summary="Preview an unsaved design (watermarked PNG or PDF)",
                    description="Sample people (short or long names), or `holder_id`: one real person this design "
                                "prints (from the holders list), without their opt-in extras. Audited for a holder.",
                    request=CardPreviewSerializer,
                    responses={(200, "image/png"): OpenApiTypes.BINARY, (200, "application/pdf"): OpenApiTypes.BINARY,
-                              **errors(400, 401, 403, 404)})
+                              **errors(400, 401, 403, 404, 429)})
     def post(self, request, pk):
         from .cards import sample_context
         from .rendering import render_pdf, render_png

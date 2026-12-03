@@ -77,7 +77,7 @@ class PhotoBatchFilesView(APIView):
         batch, space, event = service.get_batch(request.user, makerspace_id, batch_id)
         uploads = request.FILES.getlist("files")
         try:
-            service.add_files(batch, space, event, uploads)
+            service.add_files(batch, space, event, uploads, actor=request.user)
         except StorageUnavailable:
             return storage_unavailable_response()
         return _detail(batch, space, event)
@@ -95,7 +95,7 @@ class PhotoBatchItemView(APIView):
         data.is_valid(raise_exception=True)
         values = data.validated_data
         service.choose(batch, space, event, item_id, holder_id=values.get("holder_id"),
-                       decision=values.get("decision"), set_holder="holder_id" in values)
+                       decision=values.get("decision"), set_holder="holder_id" in values, actor=request.user)
         return _detail(batch, space, event)
 
 

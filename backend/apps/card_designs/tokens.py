@@ -15,6 +15,8 @@ SHAPE = re.compile(r"^[A-Za-z0-9_-]{43}$")
 
 
 def live(kind, card):
+    if hasattr(card, "_render_token"):
+        return card._render_token
     return CardVerifyToken.objects.filter(**{kind: card}, retired_at__isnull=True).first()
 
 

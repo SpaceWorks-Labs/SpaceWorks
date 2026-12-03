@@ -116,7 +116,8 @@ class MyCardPhotoDecisionView(APIView):
         data = JobRefSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         job = jobs.get_any(request.user, data.validated_data["job_id"])
-        if job.kind != CardJob.Kind.PHOTO_CLEANUP or job.targets != [card.pk]:
+        if (job.kind != CardJob.Kind.PHOTO_CLEANUP or jobs.holder_kind(job) != kind
+                or job.makerspace_id != card.makerspace_id or job.targets != [card.pk]):
             raise NotFound()
         if self.accept:
             photo_cleanup.accept(request.user, kind, card, job)
@@ -162,10 +163,11 @@ class MyCardJobResultView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=TAGS, summary="A short-lived link to my job's file (cleaned photo or pass)", request=None,
-                   responses={200: CardJobLinkSerializer, **errors(401, 404, 503), **UPLOAD_ERRORS})
+                   responses={200: CardJobLinkSerializer, **errors(400, 401, 403, 404, 503), **UPLOAD_ERRORS})
     def get(self, request, pk):
-        job = jobs.get_any(request.user, pk)
         try:
-            return Response({"url": jobs.result_link(request.user, job)})
+            response = Response({"url": jobs.result_link(request.user, pk)})
+            response["Cache-Control"] = "no-store"
+            return response
         except StorageUnavailable:
             return storage_unavailable_response()

@@ -35,5 +35,5 @@ class MemberCardSheetPreviewView(APIView):
         data = SheetPreviewRequestSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = data.validated_data
-        return Response(sheet_preview.preview(request.user, space, "member_card", member_card_targets(space, values),
+        return Response(sheet_preview.preview(request.user, space, "member_card", member_card_targets(space, values, actor=request.user),
                                               job_params(values), scope="member_cards"))

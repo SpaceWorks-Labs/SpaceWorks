@@ -24,8 +24,10 @@ def authorise(actor, kind, makerspace_id, event_id=None):
         from apps.accounts import rbac
         from apps.admin_api.views_member_memberships import _makerspace
         from apps.makerspaces.guards import require_module
+        from apps.makerspaces.member_unit_scope import require_space_wide
         space = _makerspace(actor, makerspace_id, rbac.Action.MANAGE_MEMBER_CARDS)
         require_module(space, "membership")
+        require_space_wide(actor, space.pk, rbac.Action.MANAGE_MEMBER_CARDS)
         return space, None
     if kind == "staff_card":
         from .staff_card_access import space_for

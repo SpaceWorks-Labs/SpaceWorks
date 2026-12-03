@@ -94,10 +94,10 @@ class ClosureApprovalSerializer(serializers.ModelSerializer):
             "approved_at", "revoked_at",
         )
 
-    def get_identity_count(self, obj):
+    def get_identity_count(self, obj) -> int:
         return len(obj.identity_ids)
 
-    def get_approved_count(self, obj):
+    def get_approved_count(self, obj) -> int:
         return len(obj.approved_identity_ids)
 
 
@@ -121,7 +121,7 @@ class MigrationExportJobSerializer(serializers.ModelSerializer):
             "created_at", "started_at", "completed_at", "expires_at",
         )
 
-    def get_source_retention_notice(self, obj):
+    def get_source_retention_notice(self, obj) -> str:
         return (
             "Migration does not delete the source tenant. Cutover archives it through "
             "the two-key receipt flow, and archives are outside the purge guarantee."
@@ -158,7 +158,7 @@ class ImportJobSerializer(serializers.ModelSerializer):
         )
         read_only_fields = ("upload_total_bytes", "upload_received_bytes")
 
-    def get_identity_count(self, obj):
+    def get_identity_count(self, obj) -> int:
         return obj.identity_decisions.count()
 
     @extend_schema_field(serializers.CharField(allow_null=True))
@@ -166,7 +166,7 @@ class ImportJobSerializer(serializers.ModelSerializer):
         target = obj.target_makerspace
         return target.lifecycle_state if target is not None else None
 
-    def get_source_retention_notice(self, obj):
+    def get_source_retention_notice(self, obj) -> str:
         return (
             "Migration does not delete the source tenant. Cutover archives it, and "
             "archives are outside the purge guarantee."

@@ -6,12 +6,21 @@ from apps.core.input_bounds import MaxItemsValidator
 
 
 @extend_schema_field({"type": "object", "additionalProperties": False, "properties": {
-    **{key: {"type": "object", "additionalProperties": False, "properties": {"offsets": {
-        "type": "array", "maxItems": 4, "uniqueItems": True, "items": {"type": "integer",
-        "minimum": 3600 if key == "event_payout.details_reminder" else -2592000,
-        "maximum": 2592000 if key == "event_payout.details_reminder" else -3600}}}} for key in DEFAULTS},
-    **{key: {"type": "object", "additionalProperties": False, "properties": {"digest": {"type": "boolean"}}}
-       for key in QUEUES}}})
+    key: {
+        "type": "object", "additionalProperties": False,
+        "properties": {"digest": {"type": "boolean"}} if key in QUEUES else {
+            "offsets": {
+                "type": "array", "maxItems": 4, "uniqueItems": True,
+                "items": {
+                    "type": "integer",
+                    "minimum": 3600 if key == "event_payout.details_reminder" else -2592000,
+                    "maximum": 2592000 if key == "event_payout.details_reminder" else -3600,
+                },
+            },
+        },
+    }
+    for key in sorted(DEFAULTS.keys() | QUEUES)
+}})
 class MoneyTimingOptionsField(serializers.JSONField):
     default_validators = [MaxItemsValidator(100)]  # one key per money event and queue
 

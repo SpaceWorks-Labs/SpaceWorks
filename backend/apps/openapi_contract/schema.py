@@ -12,6 +12,7 @@ from rest_framework import permissions
 from apps.openapi_errors import _DESCRIPTIONS
 
 from .component_names import COMPONENT_NAMES
+from .operation_ids import OPERATION_IDS
 from .registry import contract_marks
 from .tags import fallback_tag
 
@@ -32,6 +33,9 @@ def protected_path(path):
 
 
 class SpaceWorksAutoSchema(AutoSchema):
+    def get_operation_id(self):
+        return OPERATION_IDS.get((self.method, self.path)) or super().get_operation_id()
+
     def get_serializer_name(self, serializer, direction):
         cls = type(serializer)
         return COMPONENT_NAMES.get(f"{cls.__module__}.{cls.__qualname__}") or super().get_serializer_name(

@@ -1,6 +1,7 @@
 """Request and response shapes for the space notice board."""
 from datetime import datetime
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.notifications.models_notices import SpaceNotice
@@ -12,6 +13,8 @@ def _web_link(value):
     return value
 
 
+# The standard date-time format requires an offset, which this field rejects.
+@extend_schema_field({"type": "string", "format": "local-date-time", "example": "2026-12-03T09:30"})
 class WallClockField(serializers.Field):
     """`YYYY-MM-DDTHH:MM` read as the SPACE's own wall clock (never the browser's); `null` clears."""
 

@@ -5,6 +5,7 @@ import { kioskPwa } from "./scripts/kiosk-pwa";
 import { memberPwa } from "./scripts/member-pwa";
 import { docsContent } from "./scripts/docs-plugin";
 import { apiReference } from "./scripts/api-reference-plugin";
+import { previewNodeBuiltins } from "./scripts/preview-node-builtins";
 import { existsSync, readFileSync } from "node:fs";
 
 /**
@@ -23,7 +24,9 @@ export default defineConfig({
   define: { __SPACEWORKS_VERSION__: JSON.stringify(productVersion()) },
   // Lingui compiles imported .po catalogues and transforms its macros natively (phase 8 i18n).
   // "message" keeps each source message beside its id, so English needs no catalogue chunk.
-  plugins: [react(), lingui({ macroTransform: { macro: { descriptorFields: "message" } } }), memberPwa(), kioskPwa(), docsContent(), apiReference()],
+  plugins: [react(), lingui({ macroTransform: { macro: { descriptorFields: "message" } } }), memberPwa(), kioskPwa(), docsContent(), apiReference(), previewNodeBuiltins()],
+  // Production worker bundles use their own plugin instances.
+  worker: { plugins: () => [previewNodeBuiltins()] },
   server: {
     port: 5000,
     // Inside the dev container the backend is another service on the compose

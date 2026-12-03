@@ -81,11 +81,11 @@ class CertificationGrantSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
-    def get_member_name(self, obj):
+    def get_member_name(self, obj) -> str:
         user = obj.membership.user
         return user.display_name or user.get_full_name() or user.username
 
-    def get_is_live(self, obj):
+    def get_is_live(self, obj) -> bool:
         return obj.certification_type.is_active and obj.is_active()
 
 

@@ -8,6 +8,7 @@ from django.utils.translation import gettext
 import math
 import re
 
+from drf_spectacular.extensions import OpenApiSerializerFieldExtension
 from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
@@ -37,6 +38,19 @@ class ClampedNumber(serializers.Field):
 
     def to_representation(self, value):
         return value
+
+
+class ClampedNumberSchema(OpenApiSerializerFieldExtension):
+    target_class = ClampedNumber
+
+    def map_serializer_field(self, auto_schema, direction):
+        field = self.target
+        return {
+            "type": "integer" if field.integer else "number",
+            "minimum": field.low,
+            "maximum": field.high,
+            "description": "Values outside the range are clamped to the nearest bound.",
+        }
 
 
 class TemperaturesSerializer(StrictSerializer):

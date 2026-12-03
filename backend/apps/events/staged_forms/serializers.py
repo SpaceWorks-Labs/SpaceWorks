@@ -1,8 +1,10 @@
 """Closed staged command envelopes and explicit revision-detail response types."""
 from django.utils.translation import gettext
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from apps.events.programme.serializers import ClosedSerializer, ErrorSerializer
 from apps.core.input_bounds import MaxItemsValidator
+from apps.forms_schema.openapi import FORM_V2_EDITOR_SCHEMA, QUESTION
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404, 409, 410, 423, 429, 503)}
 
@@ -159,9 +161,26 @@ class StageDefinitionSerializer(serializers.ModelSerializer):
                   "reminder_offsets", "lock_on_next_stage")
 
 
+_STAGE_FORM_PROPERTIES = FORM_V2_EDITOR_SCHEMA["properties"]
+
+
 class StageDefinitionDetailSerializer(StageDefinitionSerializer):
     schema = serializers.SerializerMethodField()
 
+    @extend_schema_field({
+        **FORM_V2_EDITOR_SCHEMA,
+        "nullable": True,
+        "properties": {
+            **_STAGE_FORM_PROPERTIES,
+            "questions": {
+                **_STAGE_FORM_PROPERTIES["questions"],
+                "items": {
+                    **QUESTION,
+                    "properties": {**QUESTION["properties"], "printable": {"type": "boolean"}},
+                },
+            },
+        },
+    })
     def get_schema(self, obj):
         return obj.current_revision.schema if obj.current_revision_id else None
 

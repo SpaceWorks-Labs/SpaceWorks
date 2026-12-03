@@ -7,7 +7,7 @@ summary: What the product page at your site's front page shows, how the Features
 
 # The SpaceWorks front page and the Features page
 
-The **product landing page** is at `/about` while the landing switch is on. The front page (`/`) shows it when there are no public spaces or the backend is unreachable; one public space opens that space, and several open the directory. [Features](/features) lists every module, and [Docs](/docs) serves the product documentation on the same domain (`<domain>/docs`). The README links to these product pages for the full catalogue; `docs/MODULES.md` remains the developer reference.
+The **product landing page** is at `/about` while the landing switch is on. The front page (`/`) shows it when there are no public spaces or the backend is unreachable; one public space opens that space, and several open the directory. The Features page (`/features`) lists every module, and the Docs page (`/docs`) serves the product documentation on the same domain (`<domain>/docs`). The README links to these product pages for the full catalogue; `docs/MODULES.md` remains the developer reference.
 
 ## What visitors see
 
@@ -35,7 +35,7 @@ The apps section shows the native Android and iOS apps as released, each with a 
 
 ## The Features page
 
-[Features](/features) groups every module like the module settings screen. Each card links to `/features/<module>` with:
+The Features page (`/features`) groups every module like the module settings screen. Each card links to `/features/<module>` with:
 
 - what the module adds, whether it is always on or optional, and what happens without it;
 - its feature switches from the existing feature definitions, including ID cards and wallet passes;

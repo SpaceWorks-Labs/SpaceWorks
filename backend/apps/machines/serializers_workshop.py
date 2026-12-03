@@ -85,7 +85,7 @@ class SupervisedParticipantSerializer(serializers.ModelSerializer):
         fields = ["user", "name", "added_at", "removed_at"]
         read_only_fields = fields
 
-    def get_name(self, obj):
+    def get_name(self, obj) -> str:
         return _name(obj.user)
 
 
@@ -109,7 +109,7 @@ class SupervisedSessionSerializer(serializers.ModelSerializer):
                   "opened_at", "closed_at", "is_open", "participants", "uses"]
         read_only_fields = fields
 
-    def get_instructor_name(self, obj):
+    def get_instructor_name(self, obj) -> str:
         return _name(obj.instructor)
 
 

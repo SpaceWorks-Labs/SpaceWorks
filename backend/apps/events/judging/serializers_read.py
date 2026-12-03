@@ -1,5 +1,7 @@
 """Closed response serializers shared by schema generation and actual HTTP reads."""
 
+from typing import Literal
+
 from rest_framework import serializers
 
 from .models_definitions import HackathonPrize, HackathonTrack
@@ -9,7 +11,7 @@ from .serializers import ClosedSerializer, CommandInput, CriterionInput, IdList,
 class TrackRead(serializers.ModelSerializer):
     allowed_actions = serializers.SerializerMethodField()
 
-    def get_allowed_actions(self, obj):
+    def get_allowed_actions(self, obj) -> list[Literal["edit"]]:
         return ["edit"]
 
     class Meta:

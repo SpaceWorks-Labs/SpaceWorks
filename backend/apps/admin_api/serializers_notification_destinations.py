@@ -1,3 +1,6 @@
+from datetime import datetime
+from typing import TypedDict
+
 from django.utils.translation import gettext
 from django.db import IntegrityError, transaction
 from rest_framework import serializers
@@ -30,6 +33,12 @@ class DestinationScopeSerializer(serializers.Serializer):
     category_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), required=False, max_length=1000)
 
 
+class _DestinationScope(TypedDict):
+    machine_type_ids: list[int]
+    machine_ids: list[int]
+    category_ids: list[int]
+
+
 class NotificationDestinationSerializer(serializers.ModelSerializer):
     # The credential is NEVER echoed. A webhook URL is a bearer secret: anyone who reads
     # it can post into the room. `credential_set` is what the console renders instead, the
@@ -57,18 +66,18 @@ class NotificationDestinationSerializer(serializers.ModelSerializer):
         )
         read_only_fields = fields
 
-    def get_credential_set(self, obj):
+    def get_credential_set(self, obj) -> bool:
         return bool(obj.webhook_url or obj.telegram_chat_id)
 
-    def get_signing_secret_set(self, obj):
+    def get_signing_secret_set(self, obj) -> bool:
         return bool(obj.signing_secret)
 
-    def get_signing_secret_grace_until(self, obj):
+    def get_signing_secret_grace_until(self, obj) -> datetime | None:
         """While a rotation's grace window is open, when the retiring secret stops verifying; else null."""
         from apps.integrations.webhook_secrets import live_previous_secret
         return obj.previous_secret_valid_until if live_previous_secret(obj) else None
 
-    def get_scope(self, obj):
+    def get_scope(self, obj) -> _DestinationScope:
         return {
             "machine_type_ids": [row.machine_type_id for row in obj.machine_type_scopes.all()],
             "machine_ids": [row.machine_id for row in obj.machine_scopes.all()],

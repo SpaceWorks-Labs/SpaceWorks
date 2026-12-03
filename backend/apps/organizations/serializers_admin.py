@@ -119,12 +119,12 @@ class OrganizationInvitationSerializer(serializers.ModelSerializer):
         )
         read_only_fields = fields
 
-    @extend_schema_field(
-        serializers.ChoiceField(choices=("active", "expired", "revoked", "redeemed"))
-    )
     def get_sent_to_email(self, obj) -> bool:
         return bool(obj.invitee_email_digest)
 
+    @extend_schema_field(
+        serializers.ChoiceField(choices=("active", "expired", "revoked", "redeemed"))
+    )
     def get_state(self, obj):
         from django.utils import timezone
 

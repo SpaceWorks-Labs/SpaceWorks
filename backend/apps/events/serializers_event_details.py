@@ -226,7 +226,7 @@ class EventAdminSerializer(EventPublicSurfaceFields, OrganizationAudienceFields,
             cache[obj.makerspace_id] = obj.makerspace.slug
         return cache[obj.makerspace_id]
 
-    def get_currency(self, obj):
+    def get_currency(self, obj) -> str:
         from apps.payments.models import MakerspacePaymentSettings
         cache = self.context.setdefault("event_currency", {})
         if obj.makerspace_id not in cache:

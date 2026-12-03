@@ -36,7 +36,7 @@ function GrafanaConnectionEditor({ scope }: { scope: AnalyticsScope }) {
 
   if (connection.isLoading) return <LogoLoader size={48} className="min-h-40 py-3" />;
   if (!connection.data || (connection.error instanceof StructuredApiError && connection.error.status < 500)) {
-    return <Callout size="inline" tone="danger" lead="Grafana settings could not load." body={message(connection.error)} />;
+    return <Callout size="inline" tone="danger" lead={t`Grafana settings could not load.`} body={message(connection.error)} />;
   }
   const data = connection.data;
   const error = update.error;

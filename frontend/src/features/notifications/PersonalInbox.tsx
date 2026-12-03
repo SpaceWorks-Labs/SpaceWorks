@@ -92,8 +92,8 @@ export function PersonalInbox({ makerspaceId, makerspaceSlug, member = false, an
   return <section aria-label={t`Personal notifications`} onClickCapture={tabs.onClickCapture}>
     <ListLayout header={{ title: member ? t`Your inbox` : t`Notifications`, subtitle: t`Activity from your Space Works community.`,
       meta: <span aria-live="polite">({unreadCount} unread)</span>,
-      primary: { label: t`Mark all read`, onClick: () => readAll.mutate(), pending: readAll.isPending, pendingLabel: "Marking read…",
-        disabled: !unreadCount || writesPending, disabledReason: !unreadCount ? "You're all caught up." : undefined }, secondary: announcement, overflow }}
+      primary: { label: t`Mark all read`, onClick: () => readAll.mutate(), pending: readAll.isPending, pendingLabel: t`Marking read…`,
+        disabled: !unreadCount || writesPending, disabledReason: !unreadCount ? t`You're all caught up.` : undefined }, secondary: announcement, overflow }}
       tabs={tabs.tabs.map(tab => tab.key === "unread" ? { ...tab, count: unreadCount } : tab)} activeTab={tabs.active}
       filters={{ controls: familyKeys.length > 1 || feature ? <div role="group" aria-label={t`Family`} className="flex flex-wrap gap-2">
         {["", ...familyKeys].map(key => <button key={key || "all"} type="button" aria-pressed={feature === key}

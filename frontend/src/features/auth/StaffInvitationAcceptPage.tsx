@@ -58,9 +58,9 @@ export function StaffInvitationAcceptPage() {
     primary={done ? { label: t`Open the staff console`, href: consoleHref }
       : mismatch ? { label: t`Sign out and use another account`, onClick: signOut }
       : !send.data ? { label: t`Email me a code`, pending: send.isPending, disabled: !link.get("token") || !link.get("space"),
-        disabledReason: "Open the complete invitation link from your email.", onClick: () => send.mutate() }
+        disabledReason: t`Open the complete invitation link from your email.`, onClick: () => send.mutate() }
       : { label: t`Accept invitation`, pending: confirm.isPending, disabled: send.isPending || !/^\d{6}$/.test(code),
-        disabledReason: "Enter the 6-digit code from the email.", onClick: () => confirm.mutate() }}
+        disabledReason: t`Enter the 6-digit code from the email.`, onClick: () => confirm.mutate() }}
     escape={send.data && !done ? { label: t`Send a new code`, disabled: send.isPending || confirm.isPending, onClick: () => { confirm.reset(); send.mutate(); } } : undefined}
     content={<div className="grid gap-3">
       {send.data && !done ? <label className="grid gap-2 text-sm font-semibold" htmlFor="invite-code">6-digit code

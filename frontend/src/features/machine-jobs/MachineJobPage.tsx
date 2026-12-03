@@ -26,8 +26,8 @@ const day = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00` : is
 
 function outcomeBanner(job: MemberJob): CalloutProps | undefined {
   if (job.label === "failed") return { size: "banner", tone: "danger", lead: failureText(job), body: job.reason || undefined };
-  if (job.label === "rejected") return { size: "banner", tone: "danger", lead: "This job wasn't approved.", body: job.reason || t`Contact the space if you have questions.` };
-  if (job.label === "not_collected") return { size: "banner", tone: "warn", lead: "Not collected in time.", body: t`It wasn't picked up within 14 days, so it now belongs to the space.` };
+  if (job.label === "rejected") return { size: "banner", tone: "danger", lead: t`This job wasn't approved.`, body: job.reason || t`Contact the space if you have questions.` };
+  if (job.label === "not_collected") return { size: "banner", tone: "warn", lead: t`Not collected in time.`, body: t`It wasn't picked up within 14 days, so it now belongs to the space.` };
   // A failed run that was re-queued is back in line; the member still sees what happened.
   if (job.fail_code && job.failure_outcome && !["collected", "cancelled"].includes(job.label)) return { size: "banner", tone: "warn", lead: failureText(job) };
   return undefined;

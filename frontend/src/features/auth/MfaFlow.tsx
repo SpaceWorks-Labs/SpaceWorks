@@ -64,7 +64,7 @@ export function MfaFlow({ challenge, onComplete, onCancel, embedded = false, eye
   return <AuthStepCard embedded={embedded} eyebrow={eyebrow} state={{ status: "ready" }}
     media={{ icon: challenge.purpose === "risk" ? "ShieldAlert" : "ShieldCheck", tone: "accent" }}
     title={copyText.title} body={copyText.body}
-    primary={usingPasskey ? { label: t`Use your passkey`, pending: passkey.isPending, pendingLabel: "Waiting for your passkey…", onClick: () => passkey.mutate() }
+    primary={usingPasskey ? { label: t`Use your passkey`, pending: passkey.isPending, pendingLabel: t`Waiting for your passkey…`, onClick: () => passkey.mutate() }
       : canVerify ? { label: t`Verify`, pending: verify.isPending,
         onClick: () => (document.getElementById("mfa-verify-form") as HTMLFormElement)?.requestSubmit() }
       : { label: t`Show enrollment QR and key`, pending: enroll.isPending, onClick: () => enroll.mutate() }}

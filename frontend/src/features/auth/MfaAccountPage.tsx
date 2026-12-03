@@ -91,8 +91,8 @@ export function MfaAccountPage() {
       { id: "sessions", title: t`Sessions`, rows: <div className="grid gap-4">
         <SignOutEverywhere signInHref={person ? "/member/account" : signInHref} onSignedOut={() => setReady(false)} />{links}</div> },
     ]}
-    danger={data?.enabled && (!data.required || hasPasskey) ? [{ title: t`Disable MFA`, consequence: "Your account will use password sign-in without an authenticator.",
-      action: { label: t`Disable MFA`, disabled: !password || busy, disabledReason: "Confirm your current password to continue.",
+    danger={data?.enabled && (!data.required || hasPasskey) ? [{ title: t`Disable MFA`, consequence: t`Your account will use password sign-in without an authenticator.`,
+      action: { label: t`Disable MFA`, disabled: !password || busy, disabledReason: t`Confirm your current password to continue.`,
         confirm: { title: t`Disable MFA?`, message: t`Your account will no longer require an authenticator.`, confirmLabel: t`Disable MFA` },
         onClick: () => change.mutate("disable") } }] : []} />;
 }

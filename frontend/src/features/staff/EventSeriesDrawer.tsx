@@ -89,9 +89,9 @@ export function EventSeriesDrawer({ seriesId, makerspaceId, onClose, onSelectOcc
       actions={{ primary: !access.publish ? undefined : query.data?.status === "draft" ? { label: t`Publish series`, confirms: true, onClick: () => setConfirm("publish") } : query.data?.status === "published" ? { label: t`Extend now`, onClick: () => setConfirm("extend") } : undefined,
         overflow: query.data?.status === "published" && access.publish ? [{ label: t`Complete series`, confirms: true, onClick: () => setConfirm("complete") },
           { label: t`Cancel series`, confirms: true, tone: "danger", onClick: () => setConfirm("cancel") }] : undefined }}
-      banner={query.data?.last_generation_error_code ? { size: "banner", tone: "danger", lead: `Automatic extension needs attention (${query.data.last_generation_error_code}).`,
+      banner={query.data?.last_generation_error_code ? { size: "banner", tone: "danger", lead: t`Automatic extension needs attention (${query.data.last_generation_error_code}).`,
         body: t`Correct the schedule in Settings, then use Extend now.`, action: query.data.status === "published" && access.publish ? { label: t`Extend now`, onClick: () => setConfirm("extend") } : undefined } : undefined}
-      danger={tabs.active === "settings" && query.data?.status === "published" && access.publish ? [{ title: t`Cancel series`, consequence: "Future occurrences close and registrants are notified.", action: { label: t`Cancel series`, onClick: () => setConfirm("cancel") } }] : []}
+      danger={tabs.active === "settings" && query.data?.status === "published" && access.publish ? [{ title: t`Cancel series`, consequence: t`Future occurrences close and registrants are notified.`, action: { label: t`Cancel series`, onClick: () => setConfirm("cancel") } }] : []}
       main={query.data ? <div className="grid gap-5">
         {access.registrations && tabs.active === "guests" ? <SeriesGuestList seriesId={seriesId} /> : null}
         {showPasses && tabs.active === "passes" ? <SeriesPassTypes seriesId={seriesId} disabled={terminal} /> : null}

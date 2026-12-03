@@ -37,7 +37,7 @@ export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
 
   if (connection.isLoading) return <LogoLoader size={48} className="min-h-40 py-3" />;
   if (connection.error || !connection.data) {
-    return <Callout size="inline" tone="danger" lead="Connection settings could not load."
+    return <Callout size="inline" tone="danger" lead={t`Connection settings could not load.`}
       body={connection.error instanceof StructuredApiError ? connection.error.message : t`Try again.`} />;
   }
   const data = connection.data;

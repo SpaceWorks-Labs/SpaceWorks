@@ -87,7 +87,7 @@ export function BookingsPanel({ makerspaceId, recurringEnabled = false, publicSi
     })}
     state={unavailable || queueBody ? { status: "ready" } : opsQueryState(spaces, "bookable spaces")}
     stats={[{ label: t`Spaces`, value: spaces.data?.count ?? 0 }]}
-    filters={unavailable || queueBody ? undefined : { toolbar: <ListViewControls state={list} makerspaceId={makerspaceId} entity="bookings" searchLabel="Search spaces"
+    filters={unavailable || queueBody ? undefined : { toolbar: <ListViewControls state={list} makerspaceId={makerspaceId} entity="bookings" searchLabel={t`Search spaces`}
       sorts={[["name", "Name"], ["-name", "Name descending"], ["kind", "Type"]]} /> }}
     filtered={!queueBody && Boolean(list.values.q)} isEmpty={Boolean(unavailable) || (!queueBody && spaces.data?.results.length === 0)}
     empty={{ message: unavailable ?? t`No bookable spaces yet. Create one to start taking bookings.`,

@@ -26,6 +26,6 @@ export function ReauthenticationReturn({ confirmation }: { confirmation: boolean
     title={t`Confirm authenticator enrollment`}
     body={confirm.isSuccess ? t`Confirmed. Continue to enroll your authenticator.` : t`This link works once, in the same browser session that requested it.`}
     content={confirm.error ? <ErrorText message={authErrorMessage(confirm.error)} /> : undefined}
-    primary={confirm.isSuccess ? { label: t`Enroll authenticator`, href: "/mfa" } : { label: t`Confirm enrollment`, pending: confirm.isPending, pendingLabel: "Confirming...",
-      disabled: !token, disabledReason: "This confirmation link is missing its token. Request a new one.", onClick: () => confirm.mutate() }} />;
+    primary={confirm.isSuccess ? { label: t`Enroll authenticator`, href: "/mfa" } : { label: t`Confirm enrollment`, pending: confirm.isPending, pendingLabel: t`Confirming...`,
+      disabled: !token, disabledReason: t`This confirmation link is missing its token. Request a new one.`, onClick: () => confirm.mutate() }} />;
 }

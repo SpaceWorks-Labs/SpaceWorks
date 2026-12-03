@@ -22,7 +22,7 @@ export function PresenceNowPage() {
     return <CenteredCardLayout state={failed ? (isRetryable(failure)
       ? { status: "error", error: t`Couldn't load this makerspace. Try again.`, onRetry: () => void bootstrapQuery.refetch() }
       : { status: "error", error: failure instanceof Error ? failure.message : t`This makerspace isn't available.` }) : { status: "loading" }}
-      title={t`Opening the display…`} body="" primary={{ label: t`Loading…`, disabled: true, disabledReason: "The display is opening." }} />;
+      title={t`Opening the display…`} body="" primary={{ label: t`Loading…`, disabled: true, disabledReason: t`The display is opening.` }} />;
   }
   const spaceName = bootstrap.branding.display_name || bootstrap.makerspace.name;
   return <div style={brandStyle}><PresenceNowBoard slug={slug} spaceName={spaceName} enabled={bootstrap.modules.includes("presence")} /></div>;

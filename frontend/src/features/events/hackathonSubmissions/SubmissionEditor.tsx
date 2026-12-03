@@ -51,7 +51,7 @@ export function SubmissionEditor({ scope, uploadOrigins, formats, tracks = [], p
     } catch { /* Mutation error stays visible and the operation ID survives retry. */ }
   }
   if (query.isLoading) return <LogoLoader label={t`Loading project…`} size={48} className="min-h-16 py-3" />;
-  if (query.isError) return <Callout size="panel" tone="danger" lead="Could not load your project."
+  if (query.isError) return <Callout size="panel" tone="danger" lead={t`Could not load your project.`}
     action={isRetryable(query.error) ? { label: t`Retry`, onClick: () => void query.refetch() } : undefined} />;
   const requirements = query.data?.requirements;
   const stages = requirements?.stages ?? [];
@@ -66,7 +66,7 @@ export function SubmissionEditor({ scope, uploadOrigins, formats, tracks = [], p
     {requirements ? <p className="text-sm text-muted">{stages.length ? "" : <>{t`Submit by ${formatDateTime(requirements.deadline)}.`}{" "}</>}{requirements.budget.remaining_bytes === null ? t`Storage is metered by your host.` : t`${Math.floor(requirements.budget.remaining_bytes / 1024 / 1024)} MiB remaining; ${Math.ceil(requirements.budget.reserved_bytes / 1024 / 1024)} MiB reserved.`}</p> : null}
     {query.data?.id ? <ProgrammeCharges scope={scope} isLeader={Boolean(query.data.allowed_actions.includes("submit"))} /> : null}
     {dirty ? <p role="status" className="text-sm font-semibold text-ink">{t`You have unsaved changes.`}</p> : null}
-    {mutation.isError ? <Callout size="panel" tone="danger" lead="Your changes were not saved."
+    {mutation.isError ? <Callout size="panel" tone="danger" lead={t`Your changes were not saved.`}
       body={submissionErrorMessage(mutation.error, active)} action={{ label: t`Reload server version`, onClick: () => { setDirty(false); void query.refetch(); } }} /> : null}
     <fieldset disabled={locked || mutation.isPending} className="grid gap-4">
       <Field label={t`Project title`}><input className="desk-input min-h-11" maxLength={200} value={project.title} onChange={e => change({ title: e.target.value })} /></Field>

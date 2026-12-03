@@ -55,7 +55,7 @@ export function GrafanaToolsCard({ scope, connection }: { scope: AnalyticsScope;
         <div><button className="desk-button" type="button" disabled={downloading} onClick={() => void download()}>
           {t`Download provisioning bundle`}</button></div>
         <p className="text-sm text-muted">{t`A Grafana data source and starter dashboards for the areas switched on. The database password is never included: paste the one shown when the login is created or rotated.`}</p>
-        {downloadError ? <Callout size="inline" tone="danger" lead="Download failed." body={message(downloadError)} /> : null}
+        {downloadError ? <Callout size="inline" tone="danger" lead={t`Download failed.`} body={message(downloadError)} /> : null}
       </div>
     </div>
   );

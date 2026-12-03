@@ -21,7 +21,7 @@ const Counts = ({ rows }: { rows: [string, number][] }) => <dl className="grid g
   <div key={label} className="rounded-control border border-line p-3"><dt className="text-sm text-muted">{label}</dt>
     <dd className="text-lg font-semibold tabular-nums text-ink">{value}</dd></div>)}</dl>;
 
-export const GraceCallout = () => <Callout size="panel" tone="warn" lead="Two-step sign-in needed." body={GRACE_COPY}
+export const GraceCallout = () => <Callout size="panel" tone="warn" lead={t`Two-step sign-in needed.`} body={GRACE_COPY}
   action={{ label: t`Set up two-step sign-in now`, href: "/mfa" }} />;
 
 /** What the link would do, exactly as the server computed it; the confirm sends this preview's hash back. */

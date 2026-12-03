@@ -79,6 +79,6 @@ export function MemberRow({ makerspaceId, member, roles, onAuthRefresh, canManag
         {open ? <MemberActivitySection makerspaceId={makerspaceId} userId={member.user.id} showPerson={false} /> : null}
         {open && active ? <MemberMachineAccessSection makerspaceId={makerspaceId} userId={member.user.id} name={displayName} /> : null}
       </div>}
-      danger={active && manageable ? [{ title: t`Revoke membership`, consequence: "Remove this member's access to the space. A reason is required.", action: { label: t`Revoke`, onClick: () => { setOpen(false); onRevoke(); } } }] : []} />
+      danger={active && manageable ? [{ title: t`Revoke membership`, consequence: t`Remove this member's access to the space. A reason is required.`, action: { label: t`Revoke`, onClick: () => { setOpen(false); onRevoke(); } } }] : []} />
   </>;
 }

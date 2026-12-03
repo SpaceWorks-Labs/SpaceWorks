@@ -69,6 +69,6 @@ export function NotMePage() {
         <li>{t`turn off your current password and email you a code to choose a new one.`}</li></ul>
       <p>{t`Your passkeys and authenticator app stay as they are.`}</p></div>}
     content={error ? <p role="alert" className="text-sm text-danger">{error}</p> : undefined}
-    primary={{ label: t`Secure my account`, pending: state === "sending", pendingLabel: "Securing your account…", onClick: () => void send() }}
+    primary={{ label: t`Secure my account`, pending: state === "sending", pendingLabel: t`Securing your account…`, onClick: () => void send() }}
     escape={{ label: t`It was me`, href: "/" }} footer={help} />;
 }

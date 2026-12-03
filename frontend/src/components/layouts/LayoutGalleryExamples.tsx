@@ -21,7 +21,7 @@ export function LayoutGalleryExample({ example, state = { status: "ready" }, isE
   const base = { state, isEmpty, empty: { message: t`Nothing here yet. Add your first item.` }, standalone: true };
   const header = { title: example, subtitle: t`Everything your community needs to make.` };
   const form = <Field label={t`Name`}><input className="desk-input" defaultValue="Community workshop" required /></Field>;
-  const publicDetail = <PublicDetailLayout {...base} standalone={false} title={t`Community workshop`} tagline="Find it. Use it. Make something."
+  const publicDetail = <PublicDetailLayout {...base} standalone={false} title={t`Community workshop`} tagline={t`Find it. Use it. Make something.`}
     cover={{ src: "/brand/og-1200x630.png", alt: "" }} chips={[{ label: t`In person`, tone: "accent" }]}
     facts={[{ identity: { kind: "date", date: "2026-10-16" }, primary: "Friday, 16 October", secondary: "9:30 AM" }]}
     sections={[{ id: "gallery-about", label: t`About`, content: sample }]} actionCard={actionCard}
@@ -41,20 +41,20 @@ export function LayoutGalleryExample({ example, state = { status: "ready" }, isE
       const detail = { ...base, identity, title: t`Request #1042`, main: sample, aside: <Card>{t`At a glance`}</Card>,
         tabs: [{ key: "overview", label: t`Overview`, href: "#overview" }, { key: "history", label: t`History`, href: "#history" }],
         status: <StatusPill label={t`Accepted`} tone="accent" />, meta: ["Meera Nair", "5 tools"],
-        danger: [{ title: t`Archive request`, consequence: "This request will leave the active list.", action: { label: t`Archive`, onClick: noop } }] };
+        danger: [{ title: t`Archive request`, consequence: t`This request will leave the active list.`, action: { label: t`Archive`, onClick: noop } }] };
       return example === "Detail drawer" ? <DetailLayout {...detail} presentation="drawer" open onClose={onDismiss} drawerWidth={720}
         footer={{ primary: { label: t`Issue tools`, onClick: noop } }} /> : <DetailLayout {...detail} back={{ label: t`All requests`, href: "#requests" }} />;
     }
     case "Settings": return <SettingsLayout {...base} header={header} sections={["General", "Public page", "Loans", "Notifications", "Evidence"].map((title, index) => ({
       id: `gallery-settings-${index}`, title, description: index === 0 ? t`Sample content` : undefined, rows: [{ label: `${title} name`, htmlFor: `gallery-field-${index}`, children: <input id={`gallery-field-${index}`} className="desk-input w-full" defaultValue={title} /> }],
     }))} actions={{ dirty: true, onSave: noop, onDiscard: noop }}
-      danger={[{ title: t`Archive makerspace`, consequence: "New requests will stop. Existing records remain.", action: { label: t`Archive makerspace`, onClick: noop } }]} />;
+      danger={[{ title: t`Archive makerspace`, consequence: t`New requests will stop. Existing records remain.`, action: { label: t`Archive makerspace`, onClick: noop } }]} />;
     case "Form": return <FormPageLayout {...base} header={header} form={<>{sample}{form}</>}
       preview={{ label: t`Public page preview`, content: <Card>{t`Live preview`}</Card> }} submit={{ label: t`Create workshop`, onClick: noop }} cancel={{ label: t`Cancel`, href: "#cancel" }} />;
     case "Flow": case "Flow dialog": {
       const flow = { ...base, title: t`Issue request #1042`, subject: "Meera Nair", work: sample, current: "photo", onStepSelect: noop,
         steps: [{ key: "scan", label: t`Scan box`, state: "done", summary: t`BOX-0042` }, { key: "photo", label: t`Issue photo`, state: "current", required: true }],
-        footer: { back: { label: t`Back`, onClick: noop }, next: { label: t`Issue tools`, disabled: true, disabledReason: "Upload an issue photo first." } }, onCancel: onDismiss,
+        footer: { back: { label: t`Back`, onClick: noop }, next: { label: t`Issue tools`, disabled: true, disabledReason: t`Upload an issue photo first.` } }, onCancel: onDismiss,
         leaveGuard: "Your captured evidence will be left unfinished." } as const;
       return example === "Flow dialog" ? <FlowLayout {...flow} steps={[...flow.steps]} presentation="dialog" open /> : <FlowLayout {...flow} steps={[...flow.steps]} />;
     }

@@ -25,7 +25,7 @@ export function ScanCardBox({ makerspaceId }: { makerspaceId: number }) {
     ].slice(0, 5)) });
   };
   return <div aria-label={t`Scan card`}>
-    <ScanWorkbench onFind={lookup} onScan={lookup} searchLabel="Card payload"
+    <ScanWorkbench onFind={lookup} onScan={lookup} searchLabel={t`Card payload`}
       helper={t`Scan or paste a card payload to check whether it is still valid.`} findPending={resolve.isPending}
       state={resolve.error ? { status: "error", error: resolve.error instanceof Error ? resolve.error.message : t`Couldn't check that card. Try again.`,
         onRetry: () => resolve.reset() } : { status: "ready" }}

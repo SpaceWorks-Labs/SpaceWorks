@@ -3,7 +3,6 @@ from uuid import uuid4
 
 import pytest
 from django.http import Http404
-from rest_framework.exceptions import PermissionDenied
 from rest_framework.views import exception_handler
 
 from apps.events.certificates.batches import run_chunk
@@ -56,22 +55,21 @@ def test_shared_preparing_entrypoints_refuse_before_any_key_call(submission_worl
                 kwargs["triage"] = "eligible"
             getattr(moderation, entry)(**kwargs)
 
-    expected = {"shared": SurfaceOff, "website": PermissionDenied,
+    # 1204: the website outsider is a plain member with no standing, so it gets the missing-id 404.
+    expected = {"shared": SurfaceOff, "website": Http404,
         "triage": SubmissionError, "reinstate": SubmissionError, "certificate_batch": Http404}[entry]
     no_custody(space)
     with no_writes(), pytest.raises(expected) as caught:
         invoke()
-    if entry == "certificate_batch":
+    if entry in {"certificate_batch", "website"}:
         response = exception_handler(caught.value, {})
         assert (response.status_code, response.data["detail"].code) == (404, "not_found")
     else:
-        assert caught.value.status_code == (403 if entry == "website" else 404)
+        assert caught.value.status_code == 404
     if entry == "shared":
         assert (str(caught.value.detail["code"]), str(caught.value.detail["module"])) == ("module_disabled", "events")
     elif entry in {"triage", "reinstate"}:
         assert str(caught.value.detail["code"]) == "not_found"
-    elif entry == "website":
-        assert caught.value.get_codes() == "permission_denied"
     assert calls == []
     assert retained(space) == before
     no_custody(space)

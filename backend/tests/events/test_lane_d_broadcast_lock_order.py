@@ -14,6 +14,7 @@ from apps.integrations.dispatch_delivery import _deliver
 from apps.integrations.models import EmailLog
 from apps.integrations.services import retry_email_log
 from apps.makerspaces.models import Makerspace
+from tests.events.admitted_setup_r41_cx11a import admitted_preparation
 from tests.events.lane_d_helpers import fixture, queued, smtp
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -51,15 +52,19 @@ def test_cancellation_and_worker_use_tenant_before_campaign(monkeypatch, worker)
         finally:
             connections.close_all()
 
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        with transaction.atomic():
-            with connection.cursor() as cursor:
-                cursor.execute("SET LOCAL lock_timeout = '5s'")
-            Makerspace.objects.select_for_update().get(pk=space.pk)
-            future = pool.submit(run_worker)
-            assert lock_reached.wait(timeout=10), "Worker did not reach its row lock"
-            change(campaign, actor, "cancel")
-        future.result(timeout=10)
+    # The command runs while this transaction already holds the tenant lock, and the write boundary refuses to
+    # prepare credential material inside a domain transaction (credentials/preparation.py). So preparation is held
+    # BEFORE the locks under a live admission (test helper, decision 591(g)); the cancel still admits for itself.
+    with admitted_preparation(event, actor, tenants=[space.pk]):
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            with transaction.atomic():
+                with connection.cursor() as cursor:
+                    cursor.execute("SET LOCAL lock_timeout = '5s'")
+                Makerspace.objects.select_for_update().get(pk=space.pk)
+                future = pool.submit(run_worker)
+                assert lock_reached.wait(timeout=10), "Worker did not reach its row lock"
+                change(campaign, actor, "cancel")
+            future.result(timeout=10)
 
     campaign.refresh_from_db()
     assert campaign.status == "cancelled"

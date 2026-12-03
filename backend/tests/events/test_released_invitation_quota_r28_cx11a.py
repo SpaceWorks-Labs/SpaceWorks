@@ -14,7 +14,6 @@ from apps.events.orders_claims import find_claim
 from apps.integrations.dispatch import dispatch_email
 from apps.integrations.dispatch_delivery import _deliver
 from apps.integrations.mail_providers.outbox import drain
-from apps.integrations.mail_providers.budget import settle
 from apps.integrations.models import DailyEmailCounter, EmailLog, PlatformEmailSettings
 from apps.integrations.services import EmailRetryError, retry_email_log
 from apps.integrations.tasks import _claim_log, deliver_email_task
@@ -23,7 +22,7 @@ from apps.managed_hosting.enforcement import monthly_used
 from apps.managed_hosting.platform_limits import platform_used
 from apps.operations.models import CloudEmailReservation
 from apps.space_controls.write_policy import _permits
-from tests.events.invitation_recovery_support_r26 import frozen, original_intent
+from tests.events.invitation_recovery_support_r26 import confirm_not_accepted, frozen, original_intent
 from tests.events.orders_helpers import settle_offline
 from tests.events.test_settlement_invitation_delivery_r25_cx11a import named_order
 
@@ -135,7 +134,7 @@ def test_released_platform_slot_requires_fresh_admission_at_every_invitation_rec
         assert usage() == (2, 2, 1) and len(calls) == 2
         # Explicit provider reconciliation proves nonacceptance before a new attempt.
         receipt = CloudEmailReservation.objects.get(log_id=world.log.pk)
-        settle(receipt, "released", log=world.log)
+        confirm_not_accepted(receipt, monkeypatch)
     assert retry_email_log(None, world.log).pk == world.log.pk
     world.log.refresh_from_db()
     assert (world.log.status, world.log.attempts, world.log.source_metadata["quota_admission"],

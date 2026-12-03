@@ -76,6 +76,15 @@ def test_settled_named_seat_has_one_recoverable_redacted_invitation(kind, paused
     # Only the external mail transport is substituted. Admission, callbacks,
     # durable dispatch, source rendering, retry and delivery claims remain real.
     monkeypatch.setattr(EmailMultiAlternatives, "send", transport)
+    # Eager Celery would run the worker task inside the settling write boundary's on_commit, i.e. inside its strict
+    # events admission scope. Production never does that: the full profile delivers from a worker, the free profile's
+    # _enqueue defers to the tick. Queue the real task and run it as the worker would, outside any caller scope.
+    queued = []
+    monkeypatch.setattr(deliver_email_task, "delay", queued.append)
+
+    def worker():
+        while queued:
+            deliver_email_task.apply(args=[queued.pop(0)])
     world = named_order(kind)
     seat = world.order.seats.order_by("pk").first()
     address = "named-attendee@example.org"
@@ -100,6 +109,7 @@ def test_settled_named_seat_has_one_recoverable_redacted_invitation(kind, paused
         world.ledger = type(world.payment).objects.filter(pk=world.payment.pk).values().get()
         world.receipt = ManualSettlement.objects.filter(pk=receipt.pk).values().get()
         assert missed_settlements(1) == [world.order.pk]
+    worker()
     assert_terminal(world, paused=True)
     assert _permits.get() == frozenset()
     log = EmailLog.objects.get(makerspace=world.space, event="ticket_claim_invite")
@@ -121,6 +131,7 @@ def test_settled_named_seat_has_one_recoverable_redacted_invitation(kind, paused
     assert world.direct(world.target, actor=world.buyer, order_id=world.order.pk).pk == world.order.pk
     assert settle_paid_order(world.order.pk) is None
     assert sweep_order_checkouts_task(limit=1) == 0 and missed_settlements(1) == []
+    worker()
     if paused:
         world.space.lifecycle_state = "active"
         world.space.save(update_fields=["lifecycle_state"])
@@ -128,6 +139,7 @@ def test_settled_named_seat_has_one_recoverable_redacted_invitation(kind, paused
         settings.SECRET_KEY_FALLBACKS = [settings.SECRET_KEY, *settings.SECRET_KEY_FALLBACKS]
         settings.SECRET_KEY = "r25-rotated-deployment-secret"
         assert retry_email_log(None, log).pk == log.pk
+        worker()
     log.refresh_from_db()
     assert (log.status, log.error, log.attempts) == ("sent", "", 1)
     assert len(sent) == 1 and sent[0][0] == [address]

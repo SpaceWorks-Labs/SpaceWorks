@@ -5,7 +5,6 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
-from apps.events.services_bulk_invites import bulk_invites
 from apps.integrations.dispatch_delivery import _deliver
 from apps.integrations.dispatch_outbox import dispatch_email
 from apps.integrations.email_preferences import address_hash
@@ -14,7 +13,7 @@ from apps.integrations.models_suppression import EmailSuppression
 from apps.integrations.reminders_deferred import dispatch
 from apps.notifications.models_inbox import MemberNotificationPreference
 from apps.operations.models_reminders import ReminderSchedule
-from tests.events.lane_d_helpers import fixture, smtp
+from tests.events.lane_d_helpers import fixture, invite as admitted_invite, smtp
 
 pytestmark = pytest.mark.django_db
 
@@ -52,7 +51,7 @@ def test_explicit_invitation_delivery_does_not_depend_on_matrix_or_timing(
         )
     due = configure_timing(monkeypatch, deferred)
     address = user.email if known_account else "new-invitee@example.test"
-    bulk_invites(event, actor, [address])
+    admitted_invite(event, actor, [address])
     log = EmailLog.objects.get(source_kind="event_invitation")
     assert log.recipient_id == (user.pk if known_account else None)
     send = smtp(monkeypatch)
@@ -71,7 +70,7 @@ def test_explicit_invitation_delivery_does_not_depend_on_matrix_or_timing(
 def test_invitation_policy_rechecks_blocks_at_actual_delivery(monkeypatch, deferred, block):
     space, actor, user, event, _registration = fixture(monkeypatch)
     due = configure_timing(monkeypatch, deferred)
-    bulk_invites(event, actor, [user.email])
+    admitted_invite(event, actor, [user.email])
     log = EmailLog.objects.get(source_kind="event_invitation")
     if block == "email_module":
         space.enabled_modules.remove("email")

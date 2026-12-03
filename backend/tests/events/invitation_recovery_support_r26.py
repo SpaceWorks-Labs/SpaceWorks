@@ -40,3 +40,19 @@ def original_intent(world, before):
     assert (world.log.text_body, world.log.html_body) == ("", "")
     assert frozen(world) == before
     assert EmailLog.objects.filter(makerspace=world.space, event="ticket_claim_invite").count() == 1
+
+
+def confirm_not_accepted(receipt, monkeypatch):
+    """Release an UNCERTAIN allowance the only way the product allows: supervised provider evidence.
+
+    ``budget.settle`` is monotonic (only a *reserved* row changes), and ``reconciliation.reconcile`` is the one door
+    that turns an uncertain send into ``released``; it needs an operator and an exact-attempt provider receipt.
+    """
+    from django.utils import timezone
+    from apps.accounts.models import User
+    from apps.integrations.mail_providers import reconciliation
+    operator = User.objects.create_superuser(username=f"reconciler-{receipt.pk}", password=None)
+    monkeypatch.setattr(reconciliation, "require_operator", lambda actor: actor)
+    return reconciliation.reconcile(reservation_id=receipt.pk, actor=operator, evidence={
+        "version": 1, "reservation_id": receipt.pk, "outcome": "confirmed_not_accepted", "source": "provider_support",
+        "reference": "case-r30", "observed_at": timezone.now().isoformat(), "attempt_key": receipt.attempt_key})

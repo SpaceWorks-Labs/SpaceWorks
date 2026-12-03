@@ -15,7 +15,6 @@ from apps.events.orders_claims import find_claim
 from apps.integrations import email
 from apps.integrations.dispatch import dispatch_email
 from apps.integrations.dispatch_delivery import _deliver
-from apps.integrations.mail_providers.budget import settle
 from apps.integrations.mail_providers.outbox import drain
 from apps.integrations.models import DailyEmailCounter, EmailLog, PlatformEmailSettings
 from apps.integrations.services import EmailRetryError, retry_email_log
@@ -25,7 +24,7 @@ from apps.managed_hosting.models import HostingPlan, SpacePlanAssignment, SpaceH
 from apps.managed_hosting.platform_limits import platform_used
 from apps.operations.models import CloudEmailReservation
 from apps.space_controls.write_policy import _permits
-from tests.events.invitation_recovery_support_r26 import frozen, original_intent
+from tests.events.invitation_recovery_support_r26 import confirm_not_accepted, frozen, original_intent
 from tests.events.orders_helpers import settle_offline
 from tests.events.test_released_invitation_quota_r28_cx11a import Rejected
 from tests.events.test_settlement_invitation_delivery_r25_cx11a import named_order
@@ -56,7 +55,14 @@ def invitation(kind, settings, monkeypatch, *, outcome="rejected"):
     cfg.save()
     settings.SPACEWORKS_DEPLOYMENT_PROFILE = "free"
     settings.FREE_EMAIL_ACCOUNT_KEY, settings.FREE_EMAIL_PROVIDER = "r30-account", "resend"
-    settings.FREE_EMAIL_ACCOUNTS = {}
+    # A free-profile account only funds credentials it lists (budget_config.account_budget): the tenant's OWN key is
+    # listed beside the platform's so the first own-provider attempt is a real send, not a credential-scope refusal.
+    from apps.integrations.mail_providers.budget_config import credential_fingerprint
+    from apps.integrations.mail_providers.selection import stored_config
+    settings.FREE_EMAIL_ACCOUNTS = {"r30-account": {
+        "provider": "resend", "daily_cap": 1000, "monthly_cap": 1000,
+        "credential_fingerprints": [credential_fingerprint(stored_config(cfg)),
+                                    credential_fingerprint(stored_config(world.space, tenant=True))]}}
     settings.FREE_EMAIL_DAILY_CAP = settings.FREE_EMAIL_MONTHLY_CAP = 1000
     world.calls, world.accepted = [], []
 
@@ -148,9 +154,11 @@ def test_own_invitation_failure_cannot_recover_on_platform_without_one_fresh_slo
         refuse_every_entry(world)
         receipt = CloudEmailReservation.objects.get(log_id=world.log.pk)
         assert receipt.state == "uncertain"
-        settle(receipt, "released", log=world.log)
+        confirm_not_accepted(receipt, monkeypatch)
     # Neither operator retry nor a worker may bring a future attempt forward.
-    EmailLog.objects.filter(pk=world.log.pk).update(email_retry_at=timezone.now() + timedelta(hours=1))
+    # The global drain can advance past a deferred invitation. Defer later fixture
+    # mail too, so it stays queued and any filler still consumes its quota slot.
+    EmailLog.objects.filter(pk__gte=world.log.pk).update(email_retry_at=timezone.now() + timedelta(hours=1))
     world.log.refresh_from_db()
     refuse_every_entry(world)
     EmailLog.objects.filter(pk=world.log.pk).update(email_retry_at=timezone.now() - timedelta(seconds=1))

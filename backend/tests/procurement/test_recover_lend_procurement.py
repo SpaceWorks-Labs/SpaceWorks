@@ -114,7 +114,8 @@ def test_a_foreign_printing_purchase_answers_exactly_like_a_missing_one_and_home
     foreign_reply = client.post(move(foreign.pk), body, format="json")
     missing_reply = client.post(move(foreign.pk + 100000), body, format="json")
     assert foreign_reply.status_code == missing_reply.status_code == 404
-    assert foreign_reply.data == missing_reply.data
+    assert foreign_reply.json() == {"detail": "Not found.", "code": "not_found"}
+    assert foreign_reply.content == missing_reply.content
     assert snapshot() == before
     foreign.refresh_from_db()
     assert (foreign.moved_to_inventory_at, foreign.resulting_machine_id) == (None, None)
@@ -227,18 +228,41 @@ def test_a_foreign_hardware_purchase_answers_a_move_to_inventory_exactly_like_a_
     assert client.post(move(home.pk), body, format="json").status_code == 200  # the home control
 
 
-def test_the_old_stock_404_text_is_the_stubbed_twin_that_tells_a_foreign_row_from_a_missing_one(monkeypatch):
-    """Product break (rule 1215): Django's "No ToBuyItem matches" text answered a missing id while ``deny_local``
-    answered a foreign one with a bare 404, so the body told the caller which ids exist in another space. The fix is
-    ``views_move._item_or_bare_404``; this stubs the old lookup back in (no revert) and shows the bodies differ."""
+@pytest.mark.parametrize(
+    ("stock_lookup", "bypass_normalizer"),
+    [
+        pytest.param(True, False, id="normalizer-alone"),
+        pytest.param(False, True, id="bare-lookup-alone"),
+        pytest.param(True, True, id="both-defences-stubbed"),
+    ],
+)
+def test_printing_move_404_defences_hide_the_stock_lookup_miss(monkeypatch, stock_lookup, bypass_normalizer):
+    """Either the bare lookup (1225) or the DRF normalizer (1236) conceals the missing ID.
+
+    With both stubbed, the missing reply names ToBuyItem while the foreign reply stays bare.
+    The unpatched test above includes the successful home move required by rule 1215.
+    """
     from django.shortcuts import get_object_or_404
-    monkeypatch.setattr("apps.procurement.views_move._item_or_bare_404",
-                        lambda queryset, pk: get_object_or_404(queryset, pk=pk))
+
+    if stock_lookup:
+        monkeypatch.setattr("apps.procurement.views_move._item_or_bare_404",
+                            lambda queryset, pk: get_object_or_404(queryset, pk=pk))
+    if bypass_normalizer:
+        monkeypatch.setattr("apps.hardware_requests.exceptions.bare_lookup_miss", lambda response: response)
+
     space, other = live_space("rcl-twin-home", MODULE_KEYS), live_space("rcl-twin-away", MODULE_KEYS)
     foreign = _printing_item(other)
     client = client_for(staff_account(space, "rcl-twin-sm", "space_manager"), space, False)
-    url = lambda pk: reverse("procurement:to-buy-move-to-printing", args=[pk])  # noqa: E731
-    foreign_reply = client.post(url(foreign.pk), {}, format="json")
-    missing_reply = client.post(url(foreign.pk + 100000), {}, format="json")
+
+    def move(pk):
+        return client.post(reverse("procurement:to-buy-move-to-printing", args=[pk]), {}, format="json")
+
+    foreign_reply = move(foreign.pk)
+    missing_reply = move(foreign.pk + 100000)
     assert foreign_reply.status_code == missing_reply.status_code == 404
-    assert foreign_reply.data != missing_reply.data
+    assert foreign_reply.json() == {"detail": "Not found.", "code": "not_found"}
+    if stock_lookup and bypass_normalizer:
+        assert missing_reply.json() == {"detail": "No ToBuyItem matches the given query.", "code": "not_found"}
+        assert foreign_reply.content != missing_reply.content
+    else:
+        assert foreign_reply.content == missing_reply.content

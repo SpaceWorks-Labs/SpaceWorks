@@ -5,6 +5,7 @@ from django.conf import settings
 
 from apps.backup import storage
 from apps.data_export.datasets import DATASET_SPECS
+from .archive_object_keys import EXTRA_NON_OBJECT_KEY_FIELDS
 from .capture_managers import every_row
 
 
@@ -128,7 +129,7 @@ NON_OBJECT_KEY_FIELDS = frozenset({
     # deliberately NOT archived (a restored pointer would dangle once the clip expires); the row keeps the key
     # only until the purge clears it.
     ("devices.AdapterWatch", "recording_key"),
-})
+}) | EXTRA_NON_OBJECT_KEY_FIELDS
 
 
 def object_closure():

@@ -140,7 +140,7 @@ def test_legacy_cutover_is_explicit_and_new_entries_default_to_excluded():
         ('public-organization-page-asset', ('GET', 'HEAD')),
         ('public-page-handle', ('GET', 'HEAD')),
         ('whatsapp-template-catalog', ('GET', 'HEAD')),
-        ('whatsapp-template-detail', ('PATCH', 'DELETE')),
+        # Decision 1129(c): whatsapp-template-detail declares no method (PATCH/DELETE answer 405), so it has no deny key.
         ('whatsapp-template-list', ('GET', 'HEAD', 'POST')),
         # Release 2 L6: the public ticket shop and the orders:read server reads.
         ('public-event-ticket-shop', ('GET', 'HEAD', 'POST')),

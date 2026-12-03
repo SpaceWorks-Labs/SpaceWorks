@@ -9,7 +9,7 @@ ROUTE_METHODS = {
     "reminder-messaging": ("GET", "HEAD", "PATCH"),
     "reminder-messaging-preview": ("POST",),
     "whatsapp-template-list": ("GET", "HEAD", "POST"),
-    "whatsapp-template-detail": ("PATCH", "DELETE"),
+    # Decision 1129(c): whatsapp-template-detail declares no method any more (PATCH/DELETE answer 405), so it has no key.
     "whatsapp-template-catalog": ("GET", "HEAD"),
     "messaging-twilio-platform-status": ("POST",),
     "messaging-twilio-platform-inbound": ("POST",),

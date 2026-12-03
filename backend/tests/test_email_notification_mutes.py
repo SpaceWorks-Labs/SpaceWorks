@@ -1,12 +1,8 @@
 import pytest
+from django.db import transaction
 from django.test import override_settings
 
-from apps.integrations.email_templates_registry import (
-    HARDWARE_REQUESTER_KEYS,
-    HARDWARE_STAFF_KEYS,
-    PRINTING_REQUESTER_KEYS,
-    PRINTING_STAFF_KEYS,
-)
+from apps.integrations.email_templates_registry import REGISTRY
 from apps.integrations.models import EmailLog, EmailNotificationMute
 from apps.integrations.notification_rules import (
     ALWAYS_ON,
@@ -23,7 +19,7 @@ from apps.makerspaces.models import MakerspaceMembership
 from tests.test_issue import make_accepted_request, make_product, make_space
 from tests.test_staff_notifications import make_staff_user
 
-from tests.p3_fixbe_helpers import prove_owner_mailbox, drain_outbox, wire_outbox_worker
+from tests.p3_fixbe_helpers import prove_owner_mailbox, wire_outbox_worker
 
 pytestmark = pytest.mark.django_db
 
@@ -45,16 +41,17 @@ def create_mute(makerspace, *, target, stream, event, audience):
     )
 
 
-def mutable_keys(keys):
-    return tuple(key for key in keys if key != "return_reminder")
-
-
 def test_event_catalog_matches_template_registry_minus_always_on_keys():
-    assert EVENT_CATALOG[("hardware", "requester")] == mutable_keys(HARDWARE_REQUESTER_KEYS)
-    assert EVENT_CATALOG[("hardware", "staff")] == mutable_keys(HARDWARE_STAFF_KEYS)
-    assert EVENT_CATALOG[("printing", "requester")] == mutable_keys(PRINTING_REQUESTER_KEYS)
-    assert EVENT_CATALOG[("printing", "staff")] == mutable_keys(PRINTING_STAFF_KEYS)
+    # Decision 985's integration commit d3b959f94 registered loan outcome templates separately.
     assert ALWAYS_ON == frozenset({"return_reminder"})
+    for stream in ("hardware", "printing"):
+        for audience in ("requester", "staff"):
+            keys = tuple(
+                event for registered_stream, registered_audience, event in REGISTRY
+                if (registered_stream, registered_audience) == (stream, audience)
+                and event not in ALWAYS_ON
+            )
+            assert EVENT_CATALOG[(stream, audience)] == keys
     assert all("return_reminder" not in events for events in EVENT_CATALOG.values())
 
 
@@ -238,36 +235,41 @@ def test_staff_role_mute_excludes_printing_role_only_when_event_is_supplied():
     ]
 
 
+@pytest.mark.django_db(transaction=True)
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-def test_hardware_requester_mute_skips_email_log_and_unmuted_send_logs_email(
-    django_capture_on_commit_callbacks,
-):
+def test_hardware_requester_mute_skips_email_log_and_unmuted_send_logs_email(mailoutbox):
     makerspace = make_space("mute-hardware-requester")
     product = make_product(makerspace)
     hardware_request = make_accepted_request(makerspace, product, 1)
     hardware_request.requester_contact_email = "hardware-requester@example.com"
     hardware_request.save(update_fields=["requester_contact_email", "updated_at"])
     prove_owner_mailbox(hardware_request)
-    create_mute(makerspace, target="requester", stream="hardware", event="request_accepted", audience="requester")
+    mute = create_mute(makerspace, target="requester", stream="hardware", event="request_accepted", audience="requester")
 
-    with django_capture_on_commit_callbacks(execute=True):
+    # Decision 1259. The outbox worker runs after the real commit.
+    with transaction.atomic():
         hardware_notifications.notify_request_accepted(hardware_request)
     assert EmailLog.objects.count() == 0
+    assert mailoutbox == []
 
-    EmailNotificationMute.objects.all().delete()
+    mute.delete()
     hardware_request.save(update_fields=["updated_at"])
-    with django_capture_on_commit_callbacks(execute=True):
+    with transaction.atomic():
         hardware_notifications.notify_request_accepted(hardware_request)
+        assert EmailLog.objects.count() == 0
     log = EmailLog.objects.get()
     assert log.to_email == "hardware-requester@example.com"
     assert log.stream == "hardware"
     assert log.event == "accepted"
     assert log.audience == "requester"
-    assert log.status == EmailLog.Status.SENT
+    assert log.status == EmailLog.Status.SENT, log.error
+    assert log.error == ""
+    assert [message.to for message in mailoutbox] == [[log.to_email]]
 
 
+@pytest.mark.django_db(transaction=True)
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-def test_return_reminder_requester_email_ignores_bogus_mute_row():
+def test_return_reminder_requester_email_ignores_bogus_mute_row(mailoutbox):
     makerspace = make_space("mute-return-reminder")
     product = make_product(makerspace)
     hardware_request = make_accepted_request(makerspace, product, 1)
@@ -280,9 +282,15 @@ def test_return_reminder_requester_email_ignores_bogus_mute_row():
     hardware_request.return_due_at = timezone.now()
     hardware_request.save(update_fields=["status", "return_due_at", "updated_at"])
     prove_owner_mailbox(hardware_request)
-    assert hardware_notifications.notify_return_due(hardware_request) is True
-    drain_outbox()
+    # Decision 1259. The outbox worker runs after the real commit.
+    with transaction.atomic():
+        assert hardware_notifications.notify_return_due(hardware_request) is True
+        assert EmailLog.objects.count() == 0
     log = EmailLog.objects.get()
     assert log.to_email == "return-reminder@example.com"
+    assert log.stream == "hardware"
     assert log.event == "return_reminder"
-    assert log.status == EmailLog.Status.SENT
+    assert log.audience == "requester"
+    assert log.status == EmailLog.Status.SENT, log.error
+    assert log.error == ""
+    assert [message.to for message in mailoutbox] == [[log.to_email]]

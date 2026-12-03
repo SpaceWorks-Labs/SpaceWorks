@@ -82,3 +82,48 @@ describe("desk print of several selected cards", () => {
     expect(printNodes.mock.calls[0][2]).toMatchObject({ layout: "per_card" });
   });
 });
+
+it("reacts to offline and online events while desk print is open", () => {
+  let online = true;
+  const network = vi.spyOn(window.navigator, "onLine", "get").mockImplementation(() => online);
+  function Harness() {
+    const queue = useDeskPrintQueue();
+    return <DeskPrintDialog target={{ id: "member:5", label: "Priya", facePath: "/admin/member-cards/5/print-face" }}
+      queue={queue} onClose={() => undefined} />;
+  }
+  try {
+    render(<Harness />);
+    const print = screen.getByRole("button", { name: "Print" });
+    expect(print).toBeEnabled();
+    online = false;
+    fireEvent(window, new Event("offline"));
+    expect(screen.getByRole("status")).toHaveTextContent(/^You are offline. Cards already fetched can still be printed again below.$/);
+    expect(print).toBeDisabled();
+    online = true;
+    fireEvent(window, new Event("online"));
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(print).toBeEnabled();
+  } finally {
+    network.mockRestore();
+  }
+});
+
+it("keeps desk print open while it fetches the card faces", async () => {
+  let finish!: (value: Blob) => void;
+  staffRequestBlob.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const close = vi.fn();
+  function Harness() {
+    const queue = useDeskPrintQueue();
+    return <DeskPrintDialog target={{ id: "member:5", label: "Priya", facePath: "/admin/member-cards/5/print-face" }}
+      queue={queue} onClose={close} />;
+  }
+  render(<Harness />);
+  fireEvent.click(screen.getByRole("button", { name: "Print" }));
+  expect(screen.getByRole("button", { name: "Preparing…" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Close" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Close dialog" })).toBeDisabled();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(close).not.toHaveBeenCalled();
+  finish(new Blob(["PNG"]));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Close" })).toBeEnabled());
+});

@@ -84,3 +84,15 @@ describe("walletSettingsSections (ID-11)", () => {
     expect(walletSettingsSections({ id: 3, enabled_modules: ["membership"], enabled_features: ["events.wallet_passes"] }, true)).toEqual([]);
   });
 });
+
+it("shows a retry for a credential-read outage and preserves the following refusal", async () => {
+  const { StructuredApiError } = await import("../../lib/api");
+  vi.mocked(staffRequest).mockReset()
+    .mockRejectedValueOnce(new StructuredApiError(503, { code: "service_unavailable", detail: "The wallet settings service is unavailable." }))
+    .mockRejectedValueOnce(new StructuredApiError(403, { code: "permission_denied", detail: "You cannot manage wallet credentials." }));
+  show({ kind: "space", makerspaceId: 3 });
+  expect(await screen.findByText("The wallet settings service is unavailable.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByText("You cannot manage wallet credentials.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+});

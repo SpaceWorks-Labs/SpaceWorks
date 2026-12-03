@@ -70,9 +70,20 @@ describe("PhotoBatchDialog", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /agreed to them being stored privately/ }));
     upload();
     fireEvent.click(await screen.findByRole("checkbox", { name: "Remove backgrounds after upload" }));
-    fireEvent.click(screen.getByRole("button", { name: "Apply 1 photos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Apply 1 photo" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/card-photo-batches/5/apply",
       { method: "POST", body: JSON.stringify({ remove_backgrounds: true }) }));
+  });
+
+  it("labels the apply button for two photos ready to attach", async () => {
+    const twoPhotos = batch({ file_count: 2, items: [
+      item({}), item({ id: 2, filename: "TNK-0002", status: "has_photo", holder_id: 12, holder_name: "Sam Lee", decision: "replace" }),
+    ] });
+    vi.mocked(staffRequest).mockResolvedValueOnce(batch({ items: [], file_count: 0 })).mockResolvedValue(twoPhotos);
+    show();
+    fireEvent.click(screen.getByRole("checkbox", { name: /agreed to them being stored privately/ }));
+    upload(2);
+    expect(await screen.findByRole("button", { name: "Apply 2 photos" })).toBeEnabled();
   });
 
   it("shows progress while applying and the totals when done", async () => {

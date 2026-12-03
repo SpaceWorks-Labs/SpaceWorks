@@ -92,3 +92,4 @@
 
 /* One checkbox/radio size and accent everywhere (44px row targets come from the label). */
 input[type="checkbox"], input[type="radio"] { width: 1.25rem; height: 1.25rem; accent-color: rgb(var(--color-accent)); }
+input[type="checkbox"]:focus-visible, input[type="radio"]:focus-visible { outline: 2px solid rgb(var(--color-focus)); outline-offset: 2px; }

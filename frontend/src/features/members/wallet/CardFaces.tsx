@@ -1,6 +1,7 @@
 // The printed-card view (SPEC §8): the published design drawn in the browser from the design
 // document, as SVG, with the same layer maths as the designer (CardLayerView). The server PDF
 // stays the source of truth for printing; this is what the holder sees in My cards.
+import { t } from "@lingui/core/macro";
 import { useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -39,10 +40,10 @@ export function describeFace(face: CardFace, side: SideName) {
   const layers = face.document[side].layers.filter((layer) => !layer.hidden);
   const text = layers.filter((layer) => layer.kind === "text" || layer.kind === "data_field")
     .map((layer) => merge(layer.text ?? "", face.values).replace(/\s+/g, " ").trim()).filter(Boolean);
-  const codes = layers.flatMap((layer) => layer.kind === "desk_qr" ? ["a desk QR code"] : layer.kind === "verify_qr"
-    ? ["a QR code that opens the public check page"] : layer.kind === "barcode" ? ["a barcode"] : []);
-  const photo = layers.some((layer) => layer.kind === "photo") ? (face.photo ? "Your photo." : "Your initials in place of a photo.") : "";
-  return [text.join(". "), photo, codes.length ? `It carries ${codes.join(" and ")}.` : ""].filter(Boolean).join(" ");
+  const codes = layers.flatMap((layer) => layer.kind === "desk_qr" ? [t`It carries a desk QR code.`] : layer.kind === "verify_qr"
+    ? [t`It carries a QR code that opens the public check page.`] : layer.kind === "barcode" ? [t`It carries a barcode.`] : []);
+  const photo = layers.some((layer) => layer.kind === "photo") ? (face.photo ? t`Your photo.` : t`Your initials in place of a photo.`) : "";
+  return [text.join(". "), photo, ...codes].filter(Boolean).join(" ");
 }
 
 export function faceAspect(face: CardFace | undefined) {

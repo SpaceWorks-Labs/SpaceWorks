@@ -80,3 +80,31 @@ describe("wallet credentials api", () => {
     expect(decoded[0x8000 + 3]).toBe(bytes[0x8000 + 3]);
   });
 });
+
+it("clears the previous Google key when its replacement cannot be read", async () => {
+  const submit = vi.fn();
+  render(<GoogleCredentialForm pending={false} onSubmit={submit} />);
+  fireEvent.change(screen.getByLabelText("Issuer ID"), { target: { value: "3388" } });
+  const fileInput = screen.getByLabelText("Service-account key file (JSON)");
+  const first = new File(["{}"], "first.json");
+  Object.defineProperty(first, "text", { value: () => Promise.resolve("{}") });
+  fireEvent.change(fileInput, { target: { files: [first] } });
+  expect(await screen.findByText("Key file loaded. It is sent once and never shown again.")).toBeVisible();
+  const failed = new File([], "failed.json");
+  let rejectFile!: (error: Error) => void;
+  Object.defineProperty(failed, "text", { value: () => new Promise((_resolve, reject) => { rejectFile = reject; }) });
+  fireEvent.change(fileInput, { target: { files: [failed] } });
+  expect(screen.getByText("Reading the credential file…")).toHaveAttribute("role", "status");
+  const save = screen.getByRole("button", { name: "Save Google credentials" });
+  expect(save).toBeDisabled();
+  rejectFile(new Error("Unreadable"));
+  expect(await screen.findByText("The credential file couldn't be read.")).toBeVisible();
+  fireEvent.submit(screen.getByRole("form", { name: "Google Wallet credentials" }));
+  expect(submit).not.toHaveBeenCalled();
+});
+
+it("uses the design system code class for pasted certificates", () => {
+  render(<AppleCredentialForm pending={false} onSubmit={vi.fn()} />);
+  fireEvent.click(screen.getByRole("radio", { name: "PEM text" }));
+  expect(screen.getByRole("textbox", { name: "Certificate (PEM)" })).toHaveClass("code-text");
+});

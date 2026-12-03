@@ -2,13 +2,23 @@
 // print them at true size through the shared print shell. Printed cards stay in an in-memory queue, so
 // "Print again" works with the network down. Nothing is stored on the device.
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 
 import { ErrorBlock, Field, Modal, SegmentedControl } from "../../../components/ui";
 import { deskStock, stockFamilies, type Orientation, type StockFamily } from "./deskStocks";
 import { fetchFaces, printFaces } from "./printFaces";
 import type { QueuedPrint, useDeskPrintQueue } from "./useDeskPrintQueue";
 import { BoxArt } from "../../../components/BoxSpinner";
+
+function subscribeToNetwork(onChange: () => void) {
+  window.addEventListener("online", onChange);
+  window.addEventListener("offline", onChange);
+  return () => {
+    window.removeEventListener("online", onChange);
+    window.removeEventListener("offline", onChange);
+  };
+}
+const isOffline = () => !navigator.onLine;
 
 /** One card (`facePath`) or several (`facePaths`, one card per page). Each path is a `.../print-face` route. */
 export type DeskPrintTarget = { id: string; label: string; facePath?: string; facePaths?: string[] };
@@ -24,14 +34,16 @@ export function DeskPrintDialog({ target, queue, onClose, onPrinted }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [blocked, setBlocked] = useState(false);
-  const offline = typeof navigator !== "undefined" && !navigator.onLine;
+  const offline = useSyncExternalStore(subscribeToNetwork, isOffline, () => false);
+  const printing = useRef(false);
 
   async function run(entry: QueuedPrint) {
     setBlocked((await printFaces(entry)) === "blocked");
   }
 
   async function print() {
-    if (!target) return;
+    if (!target || offline || printing.current) return;
+    printing.current = true;
     setBusy(true); setError(null); setBlocked(false);
     const stock = deskStock(family, orientation);
     const faces: string[] = [];
@@ -48,13 +60,29 @@ export function DeskPrintDialog({ target, queue, onClose, onPrinted }: {
       faces.forEach((url) => URL.revokeObjectURL(url));
       setError(caught);
     } finally {
+      printing.current = false;
       setBusy(false);
     }
   }
 
-  return <Modal open={Boolean(target)} onClose={onClose} title={t`Print at the desk`}
+  async function reprint(entry: QueuedPrint) {
+    if (printing.current) return;
+    printing.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await run(entry);
+    } catch (caught) {
+      setError(caught);
+    } finally {
+      printing.current = false;
+      setBusy(false);
+    }
+  }
+
+  return <Modal open={Boolean(target)} busy={busy} onClose={onClose} title={t`Print at the desk`}
     footer={<div className="desk-actions flex flex-wrap justify-end gap-2">
-      <button type="button" className="desk-button" onClick={onClose}>{t`Close`}</button>
+      <button type="button" className="desk-button" disabled={busy} onClick={onClose}>{t`Close`}</button>
       <button type="button" className="desk-button-primary" disabled={busy || offline} onClick={() => void print()}>
         {busy ? <><BoxArt size={16} mono />{t`Preparing…`}</> : t`Print`}</button>
     </div>}>
@@ -76,8 +104,8 @@ export function DeskPrintDialog({ target, queue, onClose, onPrinted }: {
       {queue.queue.length ? <section aria-label={t`Print again`} className="grid gap-2 border-t border-line pt-3">
         <h3 className="text-sm font-semibold text-ink">{t`Print again`}</h3>
         <ul className="grid gap-2">{queue.queue.map((entry) => <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span>{entry.label} <span className="text-xs text-muted">{entry.stockKey}</span></span>
-          <button type="button" className="desk-button-ghost min-h-11" onClick={() => void run(entry)}>{t`Print again`}</button>
+          <span className="min-w-0 break-words">{entry.label} <span className="text-xs text-muted">{entry.stockKey}</span></span>
+          <button type="button" className="desk-button-ghost min-h-11" disabled={busy} onClick={() => void reprint(entry)}>{t`Print again`}</button>
         </li>)}</ul>
       </section> : null}
     </div>

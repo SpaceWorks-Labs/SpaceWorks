@@ -47,3 +47,30 @@ describe("staff panel on the card check page", () => {
       { method: "POST", body: JSON.stringify({ note: "Lost at the market" }) }, "person"));
   });
 });
+
+it("keeps the revoke dialog open while its request is still pending", async () => {
+  const { StructuredApiError } = await import("../../lib/api");
+  let rejectRevoke!: (error: unknown) => void;
+  staffRequest.mockResolvedValueOnce(panel).mockImplementationOnce(() => new Promise((_resolve, reject) => { rejectRevoke = reject; }));
+  mount();
+  fireEvent.click(await screen.findByRole("button", { name: "Revoke card" }));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Lost at the market" } });
+  fireEvent.click(screen.getAllByRole("button", { name: "Revoke card" }).at(-1)!);
+  expect(await screen.findByRole("button", { name: "Revoking…" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Close dialog" })).toBeDisabled();
+  fireEvent.keyDown(document, { key: "Escape" });
+  expect(screen.getByRole("dialog", { name: "Revoke this card?" })).toBeVisible();
+  rejectRevoke(new StructuredApiError(403, { code: "permission_denied", detail: "You cannot revoke this card." }));
+  expect(await screen.findByText("You cannot revoke this card.")).toBeVisible();
+});
+
+it("offers a retry for an outage after the staff session is restored", async () => {
+  const { StructuredApiError } = await import("../../lib/api");
+  staffRequest.mockRejectedValueOnce(new StructuredApiError(503, { code: "service_unavailable", detail: "Offline" }))
+    .mockResolvedValueOnce(panel);
+  mount();
+  expect(await screen.findByText("Couldn't load staff card details. Try again.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+  expect(await screen.findByText("Priya Raman")).toBeVisible();
+});

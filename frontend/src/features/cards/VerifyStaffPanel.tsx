@@ -8,6 +8,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { ErrorBlock, Field, Modal } from "../../components/ui";
 import { getAccessToken, refreshAccessToken, staffRequest } from "../../lib/api";
+import { isRetryable, NetworkError, StructuredApiError } from "../../lib/api/errors";
 import { BoxArt } from "../../components/BoxSpinner";
 
 type StaffPanel = {
@@ -29,7 +30,14 @@ export function VerifyStaffPanel({ token, onChanged }: { token: string; onChange
     onSuccess: () => { setRevoking(false); setNote(""); void panel.refetch(); onChanged(); },
   });
   const data = panel.data;
-  if (!data) return null;
+  if (!data) {
+    const error = panel.error;
+    // This optional staff surface must never disclose a refusal on the public check page.
+    if ((error instanceof StructuredApiError || error instanceof NetworkError) && isRetryable(error)) {
+      return <ErrorBlock error={error} resource={t`staff card details`} onRetry={() => void panel.refetch()} />;
+    }
+    return null;
+  }
   const has = (key: StaffPanel["actions"][number]["key"]) => data.actions.find((action) => action.key === key);
   const revokeAction = has("revoke_card");
   const facts = [[t`Name`, data.member.name], [t`Number`, data.member.number], [t`Plan`, data.member.plan], [t`Valid until`, data.member.valid_until]]
@@ -45,7 +53,7 @@ export function VerifyStaffPanel({ token, onChanged }: { token: string; onChange
         {has("renew") || has("record_payment") ? t`Open member to renew or record a payment` : t`Open member`}</a>
       {revokeAction && data.card_state !== "revoked" ? <button type="button" className="desk-button-danger min-h-11" onClick={() => setRevoking(true)}>{t`Revoke card`}</button> : null}
     </div>
-    <Modal open={revoking} onClose={() => setRevoking(false)} title={t`Revoke this card?`}
+    <Modal open={revoking} onClose={() => setRevoking(false)} title={t`Revoke this card?`} busy={revoke.isPending}
       footer={<div className="desk-actions flex flex-wrap justify-end gap-2">
         <button type="button" className="desk-button" disabled={revoke.isPending} onClick={() => setRevoking(false)}>{t`Cancel`}</button>
         <button type="button" className="desk-button-danger" disabled={revoke.isPending || note.trim().length < 3}

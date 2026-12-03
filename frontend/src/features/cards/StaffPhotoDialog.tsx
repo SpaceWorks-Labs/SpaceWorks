@@ -2,7 +2,7 @@
 // staff too: the photo is only attached once staff confirm the holder agreed to it being
 // stored and printed. The photo is cropped to the card's frame before upload.
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { PhotoPicker } from "../../components/photo-crop/PhotoPicker";
 import { ErrorText, Modal } from "../../components/ui";
@@ -31,10 +31,13 @@ export async function uploadStaffCardPhoto(photoPath: string, photo: Blob) {
 export function StaffPhotoDialog({ holderName, photoPath, aspect = 18 / 22, onClose, onSaved }: {
   holderName: string | null; photoPath: string; aspect?: number; onClose: () => void; onSaved: () => void;
 }) {
+  const uploading = useRef(false);
   const [consent, setConsent] = useState(false);
   const [state, setState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
-  const close = () => { setConsent(false); setState({ busy: false, error: null }); onClose(); };
+  const close = () => { if (uploading.current) return; setConsent(false); setState({ busy: false, error: null }); onClose(); };
   async function upload(photo: Blob) {
+    if (uploading.current || !consent) return;
+    uploading.current = true;
     setState({ busy: true, error: null });
     try {
       await uploadStaffCardPhoto(photoPath, photo);
@@ -43,15 +46,17 @@ export function StaffPhotoDialog({ holderName, photoPath, aspect = 18 / 22, onCl
       onSaved();
     } catch (error) {
       setState({ busy: false, error: error instanceof Error ? error.message : t`The photo couldn't be saved.` });
+    } finally {
+      uploading.current = false;
     }
   }
-  return <Modal open={holderName !== null} onClose={close} title={t`Card photo for ${holderName ?? ""}`}
-    footer={<div className="flex justify-end"><button type="button" className="desk-button min-h-11" onClick={close}>{t`Close`}</button></div>}>
+  return <Modal open={holderName !== null} onClose={close} title={t`Card photo for ${holderName ?? ""}`} busy={state.busy}
+    footer={<div className="flex justify-end"><button type="button" className="desk-button min-h-11" disabled={state.busy} onClick={close}>{t`Close`}</button></div>}>
     <div className="grid gap-3">
       <p className="text-sm text-muted">{t`Take the photo at the desk or choose one they sent you. It replaces any photo on the card and answers an open photo request.`}</p>
       <label className="flex min-h-11 items-start gap-2 text-sm text-ink"><input type="checkbox" className="mt-0.5 h-5 w-5"
         checked={consent} onChange={(event) => setConsent(event.target.checked)} />
-        <span>{holderName} {t` agreed to this photo being stored privately and printed on their card.`}</span></label>
+        <span>{holderName !== null && t`${holderName} agreed to this photo being stored privately and printed on their card.`}</span></label>
       <PhotoPicker aspect={aspect} disabled={!consent} busy={state.busy} onPhoto={(photo) => void upload(photo)} />
       {state.error ? <ErrorText message={state.error} /> : null}
       {holderName !== null ? <CutoutPanel target={{ scope: "staff", photoPath }} /> : null}

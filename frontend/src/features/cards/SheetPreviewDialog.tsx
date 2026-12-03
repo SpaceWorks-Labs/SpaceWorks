@@ -49,11 +49,11 @@ export function SheetPreviewDialog({ open, onClose, previewPath, jobsPath, filte
   const data = preview.data;
   const close = () => { start.reset(); onClose(); };
   const backAlt = order === "duplex"
-    ? "The same sheet's backs, mirrored so each back lands behind its front when printed on both sides along the long edge."
-    : "The backs for the same cards, printed after all the fronts.";
-  return <Modal open={open} onClose={close} title={title} size="xl" footer={<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-    <button type="button" className="desk-button min-h-11" onClick={close}>{t`Cancel`}</button>
-    <button type="button" className="desk-button-primary min-h-11" disabled={!data?.total || preview.isFetching || start.isPending}
+    ? t`The same sheet's backs, mirrored so each back lands behind its front when printed on both sides along the long edge.`
+    : t`The backs for the same cards, printed after all the fronts.`;
+  return <Modal open={open} onClose={close} title={title} size="xl" busy={start.isPending} footer={<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <button type="button" className="desk-button min-h-11" disabled={start.isPending} onClick={close}>{t`Cancel`}</button>
+    <button type="button" className="desk-button-primary min-h-11" disabled={!data?.total || preview.isFetching || preview.isError || start.isPending}
       onClick={() => start.mutate({ kind: "bulk_sheet", ...settings }, { onSuccess: close })}>
       {start.isPending ? <><BoxArt size={16} mono />{t`Starting…`}</> : t`Start print job`}</button>
   </div>}>

@@ -104,7 +104,7 @@ export function CardVerifyPage() {
           : holderName ? <span aria-hidden="true" className="grid h-14 w-14 place-items-center rounded-full bg-surface text-lg font-semibold">{initials(holderName)}</span>
             : data.issuer.logo_url ? <img src={data.issuer.logo_url} alt="" className="h-14 w-14 rounded-control border border-line bg-white object-contain p-1" />
               : null}
-        <div className="grid">
+        <div className="grid min-w-0 break-words">
           {holderName ? <p className="text-lg font-semibold">{holderName}</p> : null}
           <p className={holderName ? "text-sm text-muted" : "text-lg font-semibold"}>{data.issuer.name}</p>
           {data.issuer.kind === "space" && data.issuer.space_noun ? <p className="text-xs text-muted">{spaceNounTitle(data.issuer.space_noun)}</p> : null}
@@ -113,9 +113,12 @@ export function CardVerifyPage() {
       {data.note ? <p className="text-sm text-muted">{data.note}</p> : null}
       {facts.length ? <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
         {facts.map(([label, value]) => <div key={label} className="grid gap-0.5"><dt className="text-xs font-semibold uppercase tracking-[0.08em] text-muted">{label}</dt>
-          <dd className="font-medium tabular-nums">{value}</dd></div>)}
+          <dd className="break-words font-medium tabular-nums">{value}</dd></div>)}
       </dl> : null}
-      <p className="border-t border-line pt-4 text-xs text-muted">{t`Space Works checks this card against ${data.issuer.name}'s records and shows only what is needed to confirm it. ${checkedLine(data)}`}</p>
+      <p className="border-t border-line pt-4 text-xs text-muted">
+        {t`Space Works checks this card against ${data.issuer.name}'s records and shows only what is needed to confirm it.`}{" "}
+        <span>{checkedLine(data)}</span>
+      </p>
     </div>
   </section>
     <VerifyStaffPanel token={token} onChanged={() => void check.refetch()} />

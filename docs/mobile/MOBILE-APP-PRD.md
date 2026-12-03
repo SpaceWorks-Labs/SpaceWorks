@@ -1345,7 +1345,7 @@ For later phases, reuse the same prompt with the phase name, e.g. "Implement **p
 Superadmin/control-plane features, organization-derived native staff authority (staff use a
 staff step-up grant of their own person account, fixed to one makerspace where they hold a staff role), kiosk and printer device protocols, offline mode beyond showing cached data read-only,
 tablets-specific layouts, GitHub sign-in. A member's own attendance reply
-(`/events/{id}/attendance/`) and crew sign-up (`/events/{id}/crew-signup/`) work natively.
+(`/events/{id}/attendance/`) works natively. Crew sign-up (`/events/{id}/crew-signup/` and `/crew-signup/withdraw/`) is web-only for 0.12.0 (decision 1188(b)): a native session is refused the same 403 `permission_denied` for a foreign and a missing event.
 
 **Event-role desks natively (#173, L21b).** A person with an active event role (judge, mentor,
 volunteer or crew lead: a live event staff grant) steps a device session up with

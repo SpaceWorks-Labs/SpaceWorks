@@ -30,7 +30,10 @@ def test_feed_is_per_space_filtered_and_labelled():
     assert row["action_label"] == "Grouping dimension created" and row["meta"]["dimension_id"] == dim.pk
     assert feed(client, space, f"?actor={admin.pk}").data["count"] >= 1
     assert feed(client, space, "?area=zzz").status_code == 400
-    assert feed(client, other).data["count"] == 0  # another space's feed is empty for this reader
+    # 733: another space's feed answers this reader exactly like a space that does not exist.
+    foreign, missing = feed(client, other), client.get(reverse("admin-activity", kwargs={"makerspace_id": 2147483647}))
+    assert (foreign.status_code, foreign.content) == (missing.status_code, missing.content)
+    assert foreign.status_code == 404 and foreign.data["code"] == "not_found"
 
 
 def test_scoped_viewer_only_sees_entries_about_members_in_scope():

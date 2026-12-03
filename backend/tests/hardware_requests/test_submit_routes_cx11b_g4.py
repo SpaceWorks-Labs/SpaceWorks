@@ -65,15 +65,14 @@ def test_request_creation_has_a_real_pending_row_items_and_receipt(native, name,
         if name == "hardware_requests:request-submit" and key == "loans.enabled" and disabled:
             return (404, "feature_disabled")
         return pair
-    # 254: the inventory master makes its modules unavailable before their
-    # child gates. Staff contextual lookup also conceals an unavailable event (520).
+    # 254: the inventory master makes its modules unavailable before their child gates. Staff with standing
+    # get the typed events switch (183B/221e, equipment_context_bridge.preauthorize_staff); an outsider still
+    # gets the concealed 404 through the foreign probe (520).
     refusal_key = key
     off = (404, "feature_disabled" if key == "loans.enabled" else "module_disabled")
     if name != "hardware_requests:request-submit" and key == "loans.enabled":
         refusal_key = "request_workflow" if name.endswith("staff") else "public_inventory"
         off = (404, "module_disabled")
-    elif name.endswith("staff") and key == "events":
-        off = (404, "not_found")
     cycle(space, key, lambda: send(client, "POST", url, body), check, on=(201, None),
           off=off, refusal_key=refusal_key,
           foreign=lambda: send(foreign, "POST", url, body), foreign_pair=foreign_pair,

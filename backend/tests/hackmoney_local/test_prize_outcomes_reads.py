@@ -155,6 +155,7 @@ def test_prize_pool_counts_earmarked_sponsorship_and_payouts(world):
     from apps.payments.donations.models_sponsors import Sponsor
     from apps.payments.models import Payment
     enable(world, "charges.donations")  # sponsor money is recorded only while the donations charge family is on
+    enable(world, "finance.donations", "finance.sponsors")  # CX14 (cb0fc4e88): both switches are off by default
     award, _members = winning_award(world, second_member=False)
     sponsor = Sponsor.objects.create(makerspace=world.space, name="Acme")
     charge, payment = sponsors.raise_charge(sponsor, actor=world.manager, amount=Decimal("5000.00"),
@@ -171,6 +172,7 @@ def test_a_prize_pool_earmark_needs_an_event_in_this_space(world):
     from apps.payments.donations.gates import DonationRefused
     from apps.payments.donations.models_sponsors import Sponsor
     enable(world, "charges.donations")  # so the refusal below is the earmark rule, not "charges_off"
+    enable(world, "finance.donations", "finance.sponsors")  # nor a SurfaceOff for the CX14 default-off switches
     sponsor = Sponsor.objects.create(makerspace=world.space, name="Acme")
     with pytest.raises(DonationRefused) as refused:
         sponsors.raise_charge(sponsor, actor=world.manager, amount=Decimal("10.00"), event_id=999999,

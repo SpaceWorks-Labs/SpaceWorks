@@ -37,14 +37,22 @@ POLICY_OVERRIDE_ALLOWLIST = {
     # deliberately: this guard exists so that a NEW method on a configured policy class is a
     # decision rather than an accident, and the claim authenticator is exactly such a decision.
     "apps.accounts.authentication.SpaceWorksJWTAuthentication": {
-        "authenticate",
-        "_authenticate_claim",
+        "authenticate",  # Uses the reviewed claim hook first with record=True.
+        "_authenticate",  # Reaches the claim hook only from the reviewed authenticate() path.
+        "_authenticate_claim",  # Admits claims through the reviewed route, tenant and source gates.
+        "_enforce_surface",  # Applies route policy to an ordinary session.
+        "_validate_session",  # Checks ordinary session proofs and authority after claim handling.
+        "validate",  # Refuses claim principals (claim=False).
     },
     # Decision 549: verified sessions identify abuse budgets; failed sessions fall back
     # to the same anonymous card. Inherits the central claim hook, granting no tenant authority.
     "apps.makerspaces.public_profile_views.OptionalCardAuthentication": {
-        "authenticate",
-        "_authenticate_claim",
+        "authenticate",  # Delegates to the reviewed JWT path and falls back to anonymous on API errors.
+        "_authenticate",  # Reaches the claim hook only from the reviewed authenticate() path.
+        "_authenticate_claim",  # Inherits the JWT claim hook and its route, tenant and source gates.
+        "_enforce_surface",  # Applies route policy to an ordinary session.
+        "_validate_session",  # Checks ordinary session proofs and authority after claim handling.
+        "validate",  # Refuses claim principals (claim=False).
     },
     "apps.accounts.throttles.DeviceLoginThrottle": {"get_cache_key"},
     "apps.accounts.throttles.DeviceLoginUserThrottle": {"get_cache_key"},
@@ -64,8 +72,17 @@ POLICY_OVERRIDE_ALLOWLIST = {
     # JWT always falls through to SpaceWorksJWTAuthentication; a matched token goes through
     # admit_person, which refuses every /api/v1/auth/ and credential route. The header hook
     # only names the WWW-Authenticate realm. Neither ever authenticates a claim session.
-    "apps.apiclients.person_auth.PersonalAccessTokenAuthentication": {"authenticate", "authenticate_header"},
-    "apps.apiclients.person_auth.OAuthPersonAuthentication": {"authenticate", "authenticate_header"},
+    "apps.apiclients.person_auth.PersonalAccessTokenAuthentication": {
+        "resolve_credential",  # Requires a swpat_ bearer.
+        "authenticate",  # Admits only a resolved PAT and otherwise falls through.
+        "authenticate_header",  # Formats the Bearer challenge only.
+        "_record_activity",  # Updates only the PAT's last_used_at.
+    },
+    "apps.apiclients.person_auth.OAuthPersonAuthentication": {
+        "resolve_credential",  # Requires a swoa_ bearer.
+        "authenticate",  # Admits only a resolved OAuth credential and otherwise falls through.
+        "authenticate_header",  # Formats the Bearer challenge only.
+    },
     # Deployment-wide per-device budget (decision 336c): overrides the rate lookup and the wait hint.
     "config.throttles.DeploymentDeviceRateThrottle": {"allow_request", "get_cache_key", "get_rate", "wait"},
     "config.throttles.DeploymentUserRateThrottle": {"allow_request", "get_cache_key", "get_rate", "wait"},

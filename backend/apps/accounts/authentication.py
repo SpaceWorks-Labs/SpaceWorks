@@ -42,17 +42,21 @@ class SpaceWorksJWTAuthentication(JWTAuthentication):
         return self._authenticate(request, record=True)
 
     def validate(self, request):
-        """Admit a principal for a response-only probe without recording activity."""
-        return self._authenticate(request, record=False)
+        """Admit an ordinary principal for a response-only probe without recording activity."""
+        return self._authenticate(request, record=False, claim=False)
 
     paused_targets = ()
 
-    def _authenticate(self, request, *, record):
+    def _authenticate(self, request, *, record, claim=True):
         from apps.tenant_migration.gate_runtime import late_http_admission
 
-        claim_authenticated = self._authenticate_claim(request, record=record)
-        if claim_authenticated is not False:
-            return claim_authenticated
+        if claim:
+            claim_authenticated = self._authenticate_claim(request, record=record)
+            if claim_authenticated is not False:
+                return claim_authenticated
+        elif _claim_token(self, request) is not None:
+            # SimpleJWT also accepts this token type, so stop before ordinary admission.
+            return None
         authenticated = super().authenticate(request)
         if authenticated is None:
             return None
@@ -137,15 +141,8 @@ class SpaceWorksJWTAuthentication(JWTAuthentication):
         enforce_request(user, token, request, **kwargs)
 
     def _authenticate_claim(self, request, *, record):
-        header = self.get_header(request)
-        if header is None:
-            return False
-        raw_token = self.get_raw_token(header)
-        if raw_token is None:
-            return False
-        try:
-            token = ClaimAccessToken(raw_token)
-        except TokenError:
+        token = _claim_token(self, request)
+        if token is None:
             return False
         validate_auth_generation(token)
 
@@ -190,6 +187,19 @@ class SpaceWorksJWTAuthentication(JWTAuthentication):
         if record:
             _assert_source_gate(request, user)
         return user, token
+
+
+def _claim_token(authenticator, request):
+    header = authenticator.get_header(request)
+    if header is None:
+        return None
+    raw_token = authenticator.get_raw_token(header)
+    if raw_token is None:
+        return None
+    try:
+        return ClaimAccessToken(raw_token)
+    except TokenError:
+        return None
 
 
 # Preserve SimpleJWT's documented Bearer security scheme after replacing its

@@ -1,13 +1,14 @@
 """Parity E-B4 (D6): the judging scores CSV, one row per project per round.
 
-Reads only the frozen round calculation and the scored assignments. It never touches a judge's notes,
-the feedback written for a team or an email address; a judge's name is shown only to a reader who may
-see personal data, and is otherwise a stable "Judge n".
+Reads the frozen calculation once a round's results are published and the live calculation before then.
+Judge names come from scored assignments and are shown only to readers with personal-data access.
+Other readers see a stable "Judge n". The CSV excludes notes, team feedback and email addresses.
 """
 
 from django.http import Http404
 
 from .models_definitions import JudgingRound
+from .models_results import EventResultRound
 from .models_scoring import JudgeAssignment
 from .ports import runtime
 from .projections import round_calculation
@@ -46,21 +47,33 @@ def scores_columns(event, round_id=None):
     return [*BASE_COLUMNS[:-1], *(f"average {label}" for label in labels.values()), BASE_COLUMNS[-1]]
 
 
+def frozen_calculation(round):
+    """Return the latest announced calculation for this round, if any."""
+    return (
+        EventResultRound.objects.filter(round=round, result__announcement__isnull=False)
+        .order_by("-result__version")
+        .values_list("calculation", flat=True)
+        .first()
+    )
+
+
 def scores_rows(event, *, round_id=None, names_visible=False):
     """Yield one dict per (round, project), best rank first. Columns match `scores_columns`."""
     rounds = _rounds(event, round_id)
     labels = _criteria(rounds)
     for round in rounds:
-        calculation = round_calculation(round)
+        calculation = frozen_calculation(round)
+        if calculation is None:
+            calculation = round_calculation(round)
         scored = {}
         for assignment in JudgeAssignment.objects.filter(round=round, state="scored").order_by("pk"):
             judge = runtime().judge(assignment.judge_role_assignment_id)
             scored.setdefault(assignment.submission_snapshot_id, set()).add(judge.member_id)
         names = _judge_names({m for ids in scored.values() for m in ids}, names_visible=names_visible)
-        for row in sorted(calculation["rows"], key=lambda r: (r["rank"], r["snapshot_id"])):
+        for row in sorted(calculation.get("rows", []), key=lambda r: (r["rank"], r["snapshot_id"])):
             averages = row.get("criterion_averages") or {}
             values = {"round": round.key, "mode": round.mode, "rank": row["rank"],
-                      "project": runtime().snapshot(row["snapshot_id"]).title, "reviews": row["n"],
+                      "project": runtime().snapshot(row["snapshot_id"]).title, "reviews": row.get("n"),
                       "raw_score": row.get("raw_score"), "adjusted_score": row.get("zscore"),
                       "score": row.get("score"),
                       "judges": "; ".join(sorted(names[m] for m in scored.get(row["snapshot_id"], ())))}

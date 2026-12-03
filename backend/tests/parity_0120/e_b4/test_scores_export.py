@@ -18,6 +18,7 @@ def install(monkeypatch, *, names):
     rounds = Mock()
     rounds.exclude.return_value.order_by.return_value = [round]
     monkeypatch.setattr(exports, "JudgingRound", SimpleNamespace(objects=Mock(filter=Mock(return_value=rounds))))
+    monkeypatch.setattr(exports, "frozen_calculation", lambda r: None)
     monkeypatch.setattr(exports, "round_calculation", lambda r: CALCULATION)
     assignments = [SimpleNamespace(submission_snapshot_id=1, judge_role_assignment_id=90),
                    SimpleNamespace(submission_snapshot_id=1, judge_role_assignment_id=91)]

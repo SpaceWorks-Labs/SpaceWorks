@@ -30,6 +30,7 @@ export function StaffUnitScopeField({ makerspaceId, membershipId, name }: { make
   if (scope.isPending || hidden(scope.error)) return null;
   const current = scope.data?.unit?.id ?? null;
   const value = choice === undefined ? current : choice;
+  const submit = () => { if (!save.isPending && value !== current) save.mutate(value); };
   return <section aria-labelledby={`unit-scope-${membershipId}`} className="grid gap-3 border-t border-line pt-4">
     <div className="grid gap-1">
       <h3 id={`unit-scope-${membershipId}`} className="title-section">{t`Unit limit`}</h3>
@@ -39,12 +40,12 @@ export function StaffUnitScopeField({ makerspaceId, membershipId, name }: { make
       <UnitPicker makerspaceId={makerspaceId} value={value} label={t`Limited to`} noneLabel={t`The whole space (no limit)`}
         disabled={save.isPending} onChange={next => { save.reset(); setChoice(next); }} />
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="desk-button min-h-11" disabled={save.isPending || value === current} onClick={() => save.mutate(value)}>
+        <button type="button" className="desk-button min-h-11" disabled={save.isPending || value === current} onClick={submit}>
           {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save unit limit`}</button>
         {save.isSuccess ? <span role="status" className="text-sm text-muted">
           {save.data.unit ? t`${name} now works only with ${save.data.unit.name}.` : t`${name} works with the whole space again.`}</span> : null}
       </div>
-      {save.error ? <ErrorText message={unitErrorText(save.error)} /> : null}
+      {save.error ? <ErrorText message={unitErrorText(save.error)} onRetry={isRetryable(save.error) ? submit : undefined} /> : null}
     </>}
   </section>;
 }

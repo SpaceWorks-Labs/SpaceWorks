@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getAccessToken, memberRequest, memberRequestBlob, refreshAccessToken } from "../../../lib/api";
+import { apiError } from "../../../lib/api/errors";
 import { uploadCardPhoto as uploadMemberPhoto } from "../memberCard/api";
 
 // A staff card has no photo, e-mail or extras (those routes answer 404), so the page hides those actions.
@@ -72,7 +73,13 @@ export function useRotateCheckLink(card: MyCard) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: () => memberRequest<{ check_url: string }>(`${cardPath(card)}/rotate-link`, { method: "POST" }),
-    onSuccess: () => client.invalidateQueries({ queryKey: myCardsKey }),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: myCardsKey }),
+        client.invalidateQueries({ queryKey: ["member", "card-image", card.kind, card.id] }),
+        client.invalidateQueries({ queryKey: ["member", "card-face", card.kind, card.id] }),
+      ]);
+    },
   });
 }
 
@@ -93,7 +100,7 @@ export async function uploadCardPhoto(card: MyCard, file: Blob) {
       form.append("file", file);
       return form;
     })() });
-  if (!upload.ok) throw new Error(t`Upload failed (${upload.status})`);
+  if (!upload.ok) throw apiError(upload.status, { detail: t`Upload failed (${upload.status})` });
   return memberRequest(`${cardPath(card)}/photo`, { method: "PUT",
     body: JSON.stringify({ object_key: presign.object_key, consent: true }) });
 }

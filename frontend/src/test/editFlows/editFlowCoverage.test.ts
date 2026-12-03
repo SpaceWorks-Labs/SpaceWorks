@@ -49,6 +49,10 @@ describe("edit-flow coverage guard (decision 1123)", () => {
     expect(mutationFiles.length).toBeGreaterThan(100);
   });
 
+  it("gives every mutation file an owning area", () => {
+    expect(mutationFiles.filter(file => !registries.some(registry => owns(registry, file)))).toEqual([]);
+  });
+
   it("gives every owned file exactly one owning area", () => {
     const clashes = mutationFiles.map(file => [file, registries.filter(registry => owns(registry, file)).map(registry => registry.area)] as const)
       .filter(([, areas]) => areas.length > 1).map(([file, areas]) => `${file}: ${areas.join(" + ")}`);

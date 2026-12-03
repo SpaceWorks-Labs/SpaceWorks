@@ -1,17 +1,19 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { t } from "@lingui/core/macro";
-import { useContext, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { EmptyState, Field, Modal, OverflowMenu, PagePager } from "../../components/ui";
+import { ConfirmDialog, EmptyState, ErrorBlock, ErrorText, Field, Modal, OverflowMenu, PagePager } from "../../components/ui";
 import { toast } from "../../components/ui/toastStore";
 import { staffRequest } from "../../lib/api";
+import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import type { Paginated } from "../../lib/usePaginatedQuery";
 import type { ListState } from "../../lib/useUrlListState";
 import { StaffListContext } from "./StaffListContext";
 import { SavedViewRow } from "./SavedViewRow";
 
 export type SavedView = { id: number; owner_username: string; name: string; state: ListState; shared: boolean };
+type ViewChange = { id: number; body?: Partial<Pick<SavedView, "shared" | "name">> };
 /** A ready-made filter with its server-side count (parity E-B5, B25). */
 export type ListPreset = { key: string; label: string; filters: Record<string, string>; count: number };
 
@@ -40,6 +42,8 @@ export function SavedViewsMenu({ makerspaceId, entity, state, onRestore, eventId
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(false);
   const [manage, setManage] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<SavedView | null>(null);
+  const changing = useRef(false);
   const [name, setName] = useState("");
   const [shared, setShared] = useState(false);
   const key = ["saved-views", ownerName, makerspaceId, entity, eventId ?? null];
@@ -53,12 +57,22 @@ export function SavedViewsMenu({ makerspaceId, entity, state, onRestore, eventId
     onSuccess: () => { setOpen(false); setName(""); setShared(false); void refresh(); },
   });
   const change = useMutation({
-    mutationFn: ({ id, body }: { id: number; body?: Partial<Pick<SavedView, "shared" | "name">> }) => staffRequest(`${base}/${id}`, body === undefined
+    mutationFn: ({ id, body }: ViewChange) => staffRequest(`${base}/${id}`, body === undefined
       ? { method: "DELETE" } : { method: "PATCH", body: JSON.stringify(body) }),
     onSuccess: () => { setPage(1); void refresh(); },
+    onSettled: () => { changing.current = false; setDeleteTarget(null); },
   });
+  const submitChange = (input: ViewChange) => {
+    if (changing.current || change.isPending) return;
+    changing.current = true;
+    change.mutate(input);
+  };
   const paging = <PagePager page={page} setPage={setPage} next={views.data?.next} />;
   const mine = (views.data?.results ?? []).filter(view => view.owner_username === ownerName);
+  const deleteName = deleteTarget?.name ?? "";
+  const canSave = !save.isPending && Boolean(name.trim());
+  const submit = () => { if (canSave) save.mutate(); };
+  const errors = placeFieldErrors(save.error, ["name"]);
   return <div className="flex items-center gap-2">
     <QueryErrors queries={[views]} />
     <OverflowMenu label={t`Views`} showLabel actions={[
@@ -71,23 +85,31 @@ export function SavedViewsMenu({ makerspaceId, entity, state, onRestore, eventId
       { label: t`Manage views…`, onClick: () => setManage(true) },
     ]} />
     
-    <Modal title={t`Manage saved views`} open={manage} onClose={() => { setManage(false); change.reset(); }}>
+    <Modal title={t`Manage saved views`} open={manage} busy={change.isPending} onClose={() => { setManage(false); change.reset(); }}>
       <div className="grid gap-3">
         {mine.map(view => <SavedViewRow key={view.id} view={view} canShare={canShare} pending={change.isPending}
-          onRename={name => change.mutate({ id: view.id, body: { name } })} onShare={() => change.mutate({ id: view.id, body: { shared: !view.shared } })}
-          onDelete={() => change.mutate({ id: view.id })} onCopy={() => { void copyViewLink(view.state, linkPrefix); }} />)}
+          onRename={name => submitChange({ id: view.id, body: { name } })} onShare={() => submitChange({ id: view.id, body: { shared: !view.shared } })}
+          onDelete={() => setDeleteTarget(view)} onCopy={() => { void copyViewLink(view.state, linkPrefix); }} />)}
         {!views.isLoading && !mine.length ? <EmptyState message={t`No personal views on this page. Save the current view to come back to it.`} /> : null}
         {paging}
-        {change.error ? <p role="alert" className="text-sm text-danger">{change.error.message}</p> : null}
+        <ErrorBlock error={change.error} onRetry={() => { if (change.variables) submitChange(change.variables); }} />
       </div>
     </Modal>
+    <ConfirmDialog open={Boolean(deleteTarget)} tone="danger" pending={change.isPending}
+      title={t`Delete saved view?`} confirmLabel={t`Delete view`}
+      message={t`This permanently removes the saved view ${deleteName}. This cannot be undone.`}
+      onCancel={() => setDeleteTarget(null)}
+      onConfirm={() => {
+        if (deleteTarget && mine.some(view => view.id === deleteTarget.id)) submitChange({ id: deleteTarget.id });
+        else setDeleteTarget(null);
+      }} />
     {open ? <Modal title={t`Save current view`} open onClose={() => { setOpen(false); save.reset(); }}>
-      <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
-        <Field label={t`View name`}><input className="desk-input" maxLength={80} required value={name} onChange={(event) => setName(event.target.value)} /></Field>
+      <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+        <Field label={t`View name`} error={errors.on("name")}><input className="desk-input" maxLength={80} required value={name} onChange={(event) => setName(event.target.value)} /></Field>
         {canShare ? <label><input type="checkbox" checked={shared} onChange={(event) => setShared(event.target.checked)} /> {t` Share to this makerspace`}</label> : null}
         {eventId ? <p className="text-sm text-muted">{t`This view is kept with this event's list only.`}</p> : null}
-        {save.error ? <p role="alert" className="text-danger">{save.error.message}</p> : null}
-        <button className="desk-button-primary" disabled={save.isPending || !name.trim()}>{t`Save view`}</button>
+        {errors.general ? <ErrorText message={errors.general} onRetry={canSave && isRetryable(save.error) ? submit : undefined} /> : null}
+        <button className="desk-button-primary" disabled={!canSave}>{t`Save view`}</button>
       </form>
     </Modal> : null}
   </div>;

@@ -70,7 +70,8 @@ export function EmailLogPanel({ makerspace }: { makerspace: Makerspace }) {
       meta={<span className="grid gap-1"><span className="[overflow-wrap:anywhere]">{log.to_email} · {log.event || "email"} · {log.stream || "general"}</span>
         <RelativeTime date={log.created_at} />{log.status === "failed" || log.status === "skipped" ? <span>{truncate(log.error)}</span> : null}</span>}
       right={<div className="flex flex-wrap items-center gap-3"><StatusPill label={emailLogStatusLabel(log.status)} tone={log.status === "failed" ? "danger" : log.status === "sent" ? "success" : "neutral"} />
-        {log.status === "failed" || log.status === "sending" ? <button className="desk-button" disabled={retry.isPending} onClick={() => retry.mutate(log.id)}>{t`Retry`}</button> : null}</div>} />)}</> }}
+        {(log.status === "failed" || log.status === "sending") && !(retry.variables === log.id && retry.error && !isRetryable(retry.error))
+          ? <button className="desk-button" disabled={retry.isPending} onClick={() => retry.mutate(log.id)}>{t`Retry`}</button> : null}</div>} />)}</> }}
     pagination={{ page, pageSize: 24, count: logs.data?.count ?? 0, onChange: setPage }} />;
 }
 

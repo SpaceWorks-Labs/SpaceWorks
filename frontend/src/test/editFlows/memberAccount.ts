@@ -24,6 +24,7 @@ export const registry: AreaRegistry = {
     "features/members/MemberVerifierPanel.tsx",
     "features/members/wallet/api.ts",
     "features/members/wallet/PhotoCleanup.tsx",
+    "features/members/wallet/WalletPage.tsx",
   ],
   pendingCeiling: 0,
   flows: { ...part1Flows, ...part2Flows },

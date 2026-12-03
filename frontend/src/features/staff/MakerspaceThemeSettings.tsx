@@ -1,4 +1,6 @@
 import { t } from "@lingui/core/macro";
+import { ErrorText } from "../../components/ui";
+import { isRetryable, StructuredApiError } from "../../lib/api/errors";
 import { SettingsEditorActions } from "./SettingsEditorActions";
 import { colourPresets } from "../../lib/colourPresets";
 import { AudienceTabs } from "./colours/AudienceTabs";
@@ -11,8 +13,10 @@ import type { Makerspace } from "./StaffPanels";
 type Props = { makerspace: Makerspace; settings?: Makerspace; loading: boolean };
 
 export function MakerspaceThemeSettings({ makerspace, settings, loading }: Props) {
-  const { draft, setDraft, theme, report, blocked, dirty, mutation, save, undoSave, canUndo, discard } = useColourDraft(makerspace, settings);
+  const { draft, setDraft, theme, report, blocked, dirty, mutation, save, undoSave, retry, canUndo, discard } = useColourDraft(makerspace, settings);
   const busy = loading || mutation.isPending;
+  const error = mutation.error;
+  const retryable = isRetryable(error) && !(error instanceof StructuredApiError && error.status === 429);
   const isDefault = !draft.primary && !draft.accent;
   return <section aria-labelledby="space-colours" className="@container py-5">
     <h3 id="space-colours" className="title-section">{t`Colours`}</h3>
@@ -33,7 +37,7 @@ export function MakerspaceThemeSettings({ makerspace, settings, loading }: Props
         <ModeField value={draft.mode} disabled={busy} onChange={(mode) => setDraft({ ...draft, mode })} />
         <ContrastPanel theme={theme} pairs={report.pairs} errors={report.errors} valid={report.valid} onFix={(key, value) => setDraft({ ...draft, [key === "primary_color" ? "primary" : "accent"]: value })} />
         <div aria-live="polite">
-          {mutation.error ? <p className="text-sm text-danger">{mutation.error.message}</p> : null}
+          {error ? <ErrorText message={error.message} onRetry={!busy && retryable ? retry : undefined} /> : null}
           {mutation.isSuccess && !dirty ? <p className="text-sm text-success-ink">{t`Colours saved.`}</p> : null}
           {canUndo ? <button type="button" className="desk-button-ghost" disabled={mutation.isPending} onClick={undoSave}>{t`Undo last save`}</button> : null}
         </div>

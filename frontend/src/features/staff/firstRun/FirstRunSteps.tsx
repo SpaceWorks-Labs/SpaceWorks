@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ErrorText, Field } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
+import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { ImageUploader } from "../ImageUploader";
 import { MakerspaceHoursEditor } from "../MakerspaceHoursEditor";
 import { hoursDraft, serializeHours, validateHours, type MakerspaceProfile } from "../makerspaceProfileForm";
@@ -48,15 +49,17 @@ export function NameStep({ makerspace, onSaved, onStatus }: StepProps) {
     onSettled: once.done,
   });
   useReportStatus(onStatus, save.isPending, false);
-  return <form id="first-run-step" className="grid gap-3" onSubmit={event => {
-    event.preventDefault();
+  const errors = placeFieldErrors(save.error, ["name"]);
+  const submit = () => {
+    if (save.isPending) return;
     if (name.trim() === makerspace.name.trim()) onSaved();
     else if (name.trim() && once.start()) save.mutate();
-  }}>
-    <Field label={t`Space name`} hint={t`You can change it later in Settings › Profile & location.`}>
+  };
+  return <form id="first-run-step" className="grid gap-3" onSubmit={event => { event.preventDefault(); submit(); }}>
+    <Field label={t`Space name`} hint={t`You can change it later in Settings › Profile & location.`} error={errors.on("name")}>
       <input className="desk-input w-full" required maxLength={200} value={name} disabled={save.isPending} onChange={event => setName(event.target.value)} />
     </Field>
-    {save.error ? <ErrorText message={message(save.error)} /> : null}
+    {errors.general ? <ErrorText message={errors.general} onRetry={name.trim() && isRetryable(save.error) ? submit : undefined} /> : null}
   </form>;
 }
 
@@ -94,16 +97,16 @@ export function HoursStep({ makerspace, onSaved, onStatus }: StepProps) {
   useReportStatus(onStatus, save.isPending, !profile.isSuccess);
   if (profile.isPending) return <LogoLoader label={t`Loading your hours…`} />;
   if (profile.error) return <ErrorText message={t`Couldn't load your hours. Skip this step and set them later in Settings.`} />;
-  return <form id="first-run-step" className="grid gap-3" onSubmit={event => {
-    event.preventDefault();
+  const submit = () => {
     const problem = validateHours(hours);
     setInvalid(problem);
     if (!problem && once.start()) save.mutate();
-  }}>
+  };
+  return <form id="first-run-step" className="grid gap-3" onSubmit={event => { event.preventDefault(); submit(); }}>
     <p className="text-sm text-muted">{t`Times use ${profile.data.timezone}. Change the timezone in Settings › Profile & location.`}</p>
     <MakerspaceHoursEditor value={hours} onChange={value => { setHours(value); setInvalid(null); }} />
     {invalid ? <ErrorText message={invalid} /> : null}
-    {save.error ? <ErrorText message={message(save.error)} /> : null}
+    {save.error ? <ErrorText message={message(save.error)} onRetry={isRetryable(save.error) ? submit : undefined} /> : null}
   </form>;
 }
 
@@ -128,16 +131,18 @@ export function StaffStep({ makerspace }: StepProps) {
     return <p className="text-sm text-muted">{t`Email is not set up on this server yet, so invitations can't be sent. Skip this step; you can invite staff later from People › Staff & roles.`}</p>;
   }
   const ready = email.trim().length > 0 && validRoleSet(policy, draft.roles);
-  return <form id="first-run-invite" className="grid gap-3" onSubmit={event => { event.preventDefault(); if (ready && !invite.isPending) invite.mutate(); }}>
+  const submit = () => { if (ready && !invite.isPending) invite.mutate(); };
+  const errors = placeFieldErrors(invite.error, ["email"], invite.error ? staffRoleErrorText(invite.error) : "");
+  return <form id="first-run-invite" className="grid gap-3" onSubmit={event => { event.preventDefault(); submit(); }}>
     <fieldset disabled={invite.isPending} className="grid min-w-0 gap-3">
       <legend className="sr-only">{t`Invite a staff member`}</legend>
-      <Field label={t`Their email`} hint={t`They accept while signed in, or create an account with this address.`}>
+      <Field label={t`Their email`} hint={t`They accept while signed in, or create an account with this address.`} error={errors.on("email")}>
         <input className="desk-input w-full" type="email" maxLength={254} autoComplete="off" value={email} onChange={event => setEmail(event.target.value)} />
       </Field>
       <StaffRoleFields policy={policy} draft={draft} onChange={setDraft} />
     </fieldset>
     <button type="submit" className="desk-button w-fit" disabled={!ready || invite.isPending}>{invite.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send invitation`}</button>
-    {invite.error ? <ErrorText message={staffRoleErrorText(invite.error)} /> : null}
+    {errors.general ? <ErrorText message={errors.general} onRetry={ready && isRetryable(invite.error) ? submit : undefined} /> : null}
     {email.trim() && !invite.isPending ? <p className="text-sm text-warn-ink">{t`This invitation isn't sent yet. Press Send invitation before you finish, or it won't be sent.`}</p> : null}
     {notice ? <p role="status" className="text-sm">{notice}</p> : null}
     {sent.length ? <p className="text-sm text-muted">{t`Invited so far: ${sent.join(", ")}`}</p> : null}

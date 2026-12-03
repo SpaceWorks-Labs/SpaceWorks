@@ -4,7 +4,9 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 
 import { CenteredCardLayout } from "../../components/layouts";
+import { ErrorText } from "../../components/ui";
 import { fetchMe, refreshAccessToken, staffRequest, type StaffAuthUser } from "../../lib/api";
+import { isRetryable } from "../../lib/api/errors";
 import { MemberAuthPanel } from "../members/MemberAuthPanel";
 import { bookingStaffGrantKeys, type BookingStaffGrant } from "./bookingStaffGrantsApi";
 import { eventErrorText } from "./eventUi";
@@ -39,6 +41,7 @@ export function BookingStaffInvitePage() {
     window.history.replaceState(null, "", window.location.pathname);
     await client.invalidateQueries({ queryKey: bookingStaffGrantKeys.accessible });
   } });
+  const accept = () => { if (user && token && !redeem.isPending) redeem.mutate(); };
   useEffect(() => {
     let active = true;
     // Keep the invitation in this tab across OIDC's full-page redirect. Only the
@@ -73,10 +76,10 @@ export function BookingStaffInvitePage() {
     content={<div className="grid gap-3 empty:hidden">
       {!token ? <p className="text-sm text-danger" role="alert">{t`The invitation link is missing its token. Open the original invitation link again.`}</p> : null}
       {user && !redeem.isSuccess ? <p className="text-sm text-ink">{t`Signed in as ${user.username}.`}</p> : null}
-      {redeem.error ? <p className="text-sm text-danger" role="alert">{eventErrorText(redeem.error)}</p> : null}
+      {redeem.error ? <ErrorText message={eventErrorText(redeem.error)} onRetry={isRetryable(redeem.error) ? accept : undefined} /> : null}
     </div>}
     primary={redeem.isSuccess ? { label: t`Open helper workspace`, onClick: openStaff }
-      : user ? { label: t`Accept staff invitation`, pending: redeem.isPending, pendingLabel: t`Accepting...`, onClick: () => redeem.mutate(),
+      : user ? { label: t`Accept staff invitation`, pending: redeem.isPending, pendingLabel: t`Accepting...`, onClick: accept,
         disabled: !token, disabledReason: !token ? t`Open the original invitation link again.` : undefined }
       : cancelAction}
     escape={!redeem.isSuccess && user ? cancelAction : undefined} />;

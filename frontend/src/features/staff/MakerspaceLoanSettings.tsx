@@ -1,12 +1,12 @@
 import { t } from "@lingui/core/macro";
 import { SettingsQueryState } from "./SettingsQueryState";
 import { SettingsEditorActions } from "./SettingsEditorActions";
-import { SettingsRow } from "../../components/ui";
+import { ErrorText, Field, SettingsRow } from "../../components/ui";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { Field } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
+import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { useStaffGet } from "./panels/shared";
 
 // The six loan fields of `MakerspacePaymentSettings` (backend `models_settings.py`), exposed
@@ -113,12 +113,15 @@ function LoanSettingsEditor({ makerspaceId }: { makerspaceId: number }) {
     setProblems((current) => ({ ...current, [key]: undefined }));
   };
   const submit = () => {
+    if (!settings.data || save.isPending) return;
     const next = validateLoanForm(form);
     setProblems(next);
     if (!Object.keys(next).length) save.mutate();
   };
   const busy = settings.isLoading || save.isPending;
   const depositOn = form.loan_deposit_mode !== "none";
+  const errors = placeFieldErrors(save.error, Object.keys(EMPTY));
+  const issueError = errors.on("loan_deposit_blocks_issue");
 
   return (
     <SettingsQueryState query={settings} resource={t`loan`}><SettingsRow label={t`Loans`} helper={t`Deposits are raised when a request is issued; late fees accrue per day after the grace period once a loan is overdue.`}><form
@@ -132,7 +135,7 @@ function LoanSettingsEditor({ makerspaceId }: { makerspaceId: number }) {
 
 
       <div className="mt-3 grid gap-2 @md:grid-cols-2">
-        <Field label={t`Deposit mode`} error={problems.loan_deposit_mode}>
+        <Field label={t`Deposit mode`} error={problems.loan_deposit_mode ?? errors.on("loan_deposit_mode")}>
           <select
             className="desk-input"
             value={form.loan_deposit_mode}
@@ -145,7 +148,7 @@ function LoanSettingsEditor({ makerspaceId }: { makerspaceId: number }) {
         <Field
           label={t`Deposit amount`}
           hint={form.loan_deposit_mode === "per_product" ? t`Ignored: each product's own deposit is summed.` : undefined}
-          error={problems.loan_deposit_amount}
+          error={problems.loan_deposit_amount ?? errors.on("loan_deposit_amount")}
         >
           <input
             className="desk-input"
@@ -155,7 +158,7 @@ function LoanSettingsEditor({ makerspaceId }: { makerspaceId: number }) {
             onChange={(event) => set("loan_deposit_amount", event.target.value)}
           />
         </Field>
-        <Field label={t`Late fee per day`} error={problems.loan_late_fee_per_day}>
+        <Field label={t`Late fee per day`} error={problems.loan_late_fee_per_day ?? errors.on("loan_late_fee_per_day")}>
           <input
             className="desk-input"
             inputMode="decimal"
@@ -164,7 +167,7 @@ function LoanSettingsEditor({ makerspaceId }: { makerspaceId: number }) {
             onChange={(event) => set("loan_late_fee_per_day", event.target.value)}
           />
         </Field>
-        <Field label={t`Late fee cap`} hint={t`0 means no cap.`} error={problems.loan_late_fee_cap}>
+        <Field label={t`Late fee cap`} hint={t`0 means no cap.`} error={problems.loan_late_fee_cap ?? errors.on("loan_late_fee_cap")}>
           <input
             className="desk-input"
             inputMode="decimal"
@@ -173,7 +176,7 @@ function LoanSettingsEditor({ makerspaceId }: { makerspaceId: number }) {
             onChange={(event) => set("loan_late_fee_cap", event.target.value)}
           />
         </Field>
-        <Field label={t`Grace days`} hint={t`Days past the due date before late fees start.`} error={problems.loan_grace_days}>
+        <Field label={t`Grace days`} hint={t`Days past the due date before late fees start.`} error={problems.loan_grace_days ?? errors.on("loan_grace_days")}>
           <input
             className="desk-input"
             inputMode="numeric"
@@ -187,12 +190,15 @@ function LoanSettingsEditor({ makerspaceId }: { makerspaceId: number }) {
             className="mt-1 h-4 w-4"
             type="checkbox"
             checked={form.loan_deposit_blocks_issue}
+            aria-invalid={Boolean(issueError)}
+            aria-describedby={issueError ? "loan-deposit-blocks-issue-error" : undefined}
             disabled={busy || !depositOn}
             onChange={(event) => set("loan_deposit_blocks_issue", event.target.checked)}
           />
           <span>
             <span className="font-semibold">{t`Deposit blocks issue`}</span>
             <span className="block text-xs text-muted">{t`When on, staff cannot issue a loan until its deposit is paid; the handover is refused with a deposit-required message.`}</span>
+            {issueError ? <span className="block text-xs text-danger" id="loan-deposit-blocks-issue-error">{issueError}</span> : null}
           </span>
         </label>
       </div>
@@ -200,9 +206,7 @@ function LoanSettingsEditor({ makerspaceId }: { makerspaceId: number }) {
         <SettingsEditorActions dirty={JSON.stringify(form) !== JSON.stringify(settings.data ? toForm(settings.data) : EMPTY)} onDiscard={() => { setForm(settings.data ? toForm(settings.data) : EMPTY); setProblems({}); }} pending={save.isPending} disabled={busy} />
         {save.isSuccess && !save.isPending ? <span className="text-xs text-muted" role="status">{t`Saved.`}</span> : null}
       </div>
-      {settings.error || save.error ? (
-        <p className="mt-2 text-sm text-danger" role="alert">{(settings.error || save.error)?.message}</p>
-      ) : null}
+      {errors.general ? <ErrorText message={errors.general} onRetry={isRetryable(save.error) ? submit : undefined} /> : null}
     </form></SettingsRow></SettingsQueryState>
   );
 }

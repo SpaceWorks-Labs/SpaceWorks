@@ -1,12 +1,15 @@
 import { t } from "@lingui/core/macro";
 import { useId, useState, type ReactNode } from "react";
 
-import { SettingsRow } from "../../components/ui";
+import { ErrorText, SettingsRow } from "../../components/ui";
 import { SettingsEditorActions } from "./SettingsEditorActions";
 import type { DomainSettingValues } from "./domainSettingsApi";
+import { wireFieldErrors } from "./fieldErrorWiring";
 
 type Field = keyof DomainSettingValues;
 type Draft = Partial<Record<Field, string | boolean>>;
+type Audience = NonNullable<DomainSettingValues["event_default_registration_audience"]>;
+type FieldProblem = { field: Field; message: string };
 
 const copy = (): Record<Field, { label: string; helper: string }> => ({
   event_default_registration_audience: {
@@ -31,10 +34,10 @@ const copy = (): Record<Field, { label: string; helper: string }> => ({
   },
 });
 
-const audiences = () => [
+const audiences = (): [Audience, string][] => [
   ["members", t`Members`], ["accounts", t`Authenticated accounts`], ["invite", t`Invited accounts`],
   ["participating_organizations", t`Participating organizations`],
-] as const;
+];
 const hoursError = () => t`Enter unique whole hours from 1 to 8760, separated by commas, or leave blank to disable.`;
 
 function toDraft(values: DomainSettingValues): Draft {
@@ -51,31 +54,37 @@ function parseHours(text: string): number[] | null {
 }
 
 /** The changed fields, parsed back to the API's types, or the first client-side error. */
-function changes(values: DomainSettingValues, initial: Draft, draft: Draft): { patch?: DomainSettingValues; error?: string } {
-  const patch: Record<string, unknown> = {};
-  for (const field of Object.keys(draft) as Field[]) {
+function changes(fields: Field[], initial: Draft, draft: Draft): { patch: DomainSettingValues } | { error: FieldProblem } {
+  const patch: DomainSettingValues = {};
+  for (const field of fields) {
     const value = draft[field];
     if (value === initial[field]) continue;
-    if (Array.isArray(values[field])) {
+    if (field === "event_reminder_lead_hours" || field === "booking_reminder_lead_hours") {
       const hours = parseHours(String(value));
-      if (!hours) return { error: hoursError() };
+      if (!hours) return { error: { field, message: hoursError() } };
       patch[field] = hours;
     } else if (field === "filament_low_stock_threshold_grams") {
-      if (!/^\d+(\.\d{1,2})?$/.test(String(value).trim())) return { error: t`Enter a weight of 0 or more grams.` };
-      patch[field] = String(value).trim();
-    } else {
+      const weight = String(value).trim();
+      if (!/^\d+(\.\d{1,2})?$/.test(weight)) return { error: { field, message: t`Enter a weight of 0 or more grams.` } };
+      patch[field] = weight;
+    } else if (field === "booking_requester_notifications_enabled" && typeof value === "boolean") {
       patch[field] = value;
+    } else if (field === "event_default_registration_audience") {
+      const audience = audiences().find(([key]) => key === value);
+      if (audience) patch[field] = audience[0];
     }
   }
-  return { patch: patch as DomainSettingValues };
+  return { patch };
 }
 
-export function DomainSettingsFields({ values, disabled, pending, error, onSave, lockedFields, renderLock }: {
+export function DomainSettingsFields({ values, disabled, pending, error, errorOn, onSave, onRetry, lockedFields, renderLock }: {
   values: DomainSettingValues;
   disabled: boolean;
   pending: boolean;
   error?: string;
+  errorOn?: (field: string) => string | undefined;
   onSave: (patch: DomainSettingValues) => void;
+  onRetry?: () => void;
   /** Fields this caller may not change because the Space Manager locked them (#101). */
   lockedFields?: ReadonlySet<string>;
   /** The lock control or lock notice shown under a field. */
@@ -84,46 +93,57 @@ export function DomainSettingsFields({ values, disabled, pending, error, onSave,
   const id = useId();
   const [initial] = useState(() => toDraft(values));
   const [draft, setDraft] = useState(initial);
-  const [problem, setProblem] = useState("");
-  const dirty = (Object.keys(initial) as Field[]).some((field) => initial[field] !== draft[field]);
-  const set = (field: Field, value: string | boolean) => { setDraft((current) => ({ ...current, [field]: value })); setProblem(""); };
+  const [problem, setProblem] = useState<FieldProblem | null>(null);
+  const labels = copy();
+  const fields = Object.keys(initial).filter((key): key is Field => Object.prototype.hasOwnProperty.call(labels, key));
+  const dirty = fields.some(field => initial[field] !== draft[field]);
+  const wire = wireFieldErrors(field => problem?.field === field ? problem.message : errorOn?.(field), id);
+  const set = (field: Field, value: string | boolean) => {
+    if (disabled || lockedFields?.has(field)) return;
+    setDraft((current) => ({ ...current, [field]: value }));
+    setProblem(null);
+  };
 
   function submit(event: React.FormEvent) {
     event.preventDefault();
-    const result = changes(values, initial, draft);
-    if (result.error) { setProblem(result.error); return; }
-    onSave(result.patch ?? {});
+    if (disabled || pending || !dirty) return;
+    const result = changes(fields, initial, draft);
+    if ("error" in result) { setProblem(result.error); return; }
+    setProblem(null);
+    onSave(result.patch);
   }
 
   return <form className="grid min-w-0" onSubmit={submit}>
-    {(Object.keys(initial) as Field[]).map((field) => {
+    {fields.map((field) => {
       const inputId = `${id}-${field}`;
       const value = draft[field];
       const fieldDisabled = disabled || (lockedFields?.has(field) ?? false);
-      return <SettingsRow key={field} label={copy()[field].label} helper={copy()[field].helper} htmlFor={inputId}>
+      const fieldError = wire(field);
+      return <SettingsRow key={field} label={labels[field].label} helper={labels[field].helper} htmlFor={inputId}>
         <div className="grid min-w-0 gap-2">
-        {typeof value === "boolean" ? (
-          <label className="min-h-11 flex items-start gap-3 text-sm text-ink">
-            <input id={inputId} className="mt-1 h-4 w-4" type="checkbox" checked={value} disabled={fieldDisabled}
-              onChange={(event) => set(field, event.target.checked)} />
-            <span>{value ? t`On` : t`Off`}</span>
-          </label>
-        ) : field === "event_default_registration_audience" ? (
-          <select id={inputId} className="desk-input w-full min-w-0" value={String(value)} disabled={fieldDisabled}
-            onChange={(event) => set(field, event.target.value)}>
-            {audiences().map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-          </select>
-        ) : (
-          <input id={inputId} className="desk-input w-full min-w-0" value={String(value ?? "")} disabled={fieldDisabled}
-            inputMode={field === "filament_low_stock_threshold_grams" ? "decimal" : "numeric"}
-            onChange={(event) => set(field, event.target.value)} />
-        )}
-        {renderLock?.(field)}
+          {typeof value === "boolean" ? (
+            <label className="min-h-11 flex items-start gap-3 text-sm text-ink">
+              <input id={inputId} className="mt-1 h-4 w-4" type="checkbox" checked={value} disabled={fieldDisabled}
+                {...fieldError.control} onChange={(event) => set(field, event.target.checked)} />
+              <span>{value ? t`On` : t`Off`}</span>
+            </label>
+          ) : field === "event_default_registration_audience" ? (
+            <select id={inputId} className="desk-input w-full min-w-0" value={String(value)} disabled={fieldDisabled}
+              {...fieldError.control} onChange={(event) => set(field, event.target.value)}>
+              {audiences().map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+          ) : (
+            <input id={inputId} className="desk-input w-full min-w-0" value={String(value ?? "")} disabled={fieldDisabled}
+              inputMode={field === "filament_low_stock_threshold_grams" ? "decimal" : "numeric"}
+              {...fieldError.control} onChange={(event) => set(field, event.target.value)} />
+          )}
+          {problem?.field === field ? <div role="alert">{fieldError.message}</div> : fieldError.message}
+          {renderLock?.(field)}
         </div>
       </SettingsRow>;
     })}
-    {problem || error ? <p role="alert" className="text-sm text-danger">{problem || error}</p> : null}
+    <ErrorText message={error} onRetry={onRetry} />
     <SettingsEditorActions dirty={dirty} pending={pending} disabled={disabled || !dirty}
-      onDiscard={() => { setDraft(initial); setProblem(""); }} />
+      onDiscard={() => { setDraft(initial); setProblem(null); }} />
   </form>;
 }

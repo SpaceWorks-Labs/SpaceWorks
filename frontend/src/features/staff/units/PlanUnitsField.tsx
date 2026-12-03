@@ -42,6 +42,7 @@ export function PlanUnitsField({ makerspaceId, planId, planName }: { makerspaceI
     setDraft(on ? [...chosen, unitId] : [...chosen].filter(id => id !== unitId));
   };
   const dirty = draft !== null && [...chosen].sort().join() !== [...current].sort().join();
+  const submit = () => { if (dirty && !save.isPending) save.mutate([...chosen].filter(id => !coveredBy(id))); };
   return <fieldset className="grid gap-3 rounded-xl border border-line p-4">
     <legend className="px-1 text-sm font-semibold text-ink">{t`Units offering ${planName}`}</legend>
     <p className="text-sm text-muted">{chosen.size
@@ -65,10 +66,10 @@ export function PlanUnitsField({ makerspaceId, planId, planName }: { makerspaceI
     })}</ul>
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="desk-button min-h-11" disabled={!dirty || save.isPending}
-        onClick={() => save.mutate([...chosen].filter(id => !coveredBy(id)))}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save units`}</button>
+        onClick={submit}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save units`}</button>
       {chosen.size ? <button type="button" className="desk-button min-h-11" disabled={save.isPending} onClick={() => { save.reset(); setDraft([]); }}>{t`Offer in every unit`}</button> : null}
       {save.isSuccess && !dirty ? <span role="status" className="text-sm text-muted">{t`Plan units saved.`}</span> : null}
     </div>
-    {save.error ? <ErrorText message={unitErrorText(save.error)} /> : null}
+    {save.error ? <ErrorText message={unitErrorText(save.error)} onRetry={isRetryable(save.error) ? submit : undefined} /> : null}
   </fieldset>;
 }

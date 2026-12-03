@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useMutation } from "@tanstack/react-query";
 
 import { downloadStaffFile } from "../../../lib/api";
+import { ErrorBlock } from "../../../components/ui";
 import { ReportSchedules } from "./ReportSchedules";
 import { reportFormats, reportGrain, type ReportCatalog, type ReportKey } from "./operationsReportsConfig";
 
@@ -73,11 +74,8 @@ export function OperationsReportExports({
             </div>
           ))}
         </div>
-        {exportReport.error ? (
-          <p role="alert" className="mt-3 rounded-md border border-danger-line bg-panel px-3 py-2 text-sm text-danger">
-            {exportReport.error instanceof Error ? exportReport.error.message : t`Could not export report.`}
-          </p>
-        ) : null}
+        <ErrorBlock className="mt-3" error={exportReport.error}
+          onRetry={() => { if (exportReport.variables) exportReport.mutate(exportReport.variables); }} />
       {/* Only schedulable definitions reach schedules: email/chat delivery of e.g. the
           audit trail would broaden custody of accountability data. */}
       {makerspaceId !== undefined && !aggregate && reportsEnabled ? (

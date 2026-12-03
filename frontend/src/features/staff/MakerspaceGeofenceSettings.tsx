@@ -1,11 +1,12 @@
 import { t } from "@lingui/core/macro";
 import { SettingsEditorActions } from "./SettingsEditorActions";
-import { SettingsRow } from "../../components/ui";
+import { ErrorText, Field, SettingsRow } from "../../components/ui";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { StatusPill as Badge } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
+import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import type { Makerspace } from "./StaffPanels";
 
 type Props = { makerspace: Makerspace; settings?: Makerspace; loading: boolean };
@@ -39,10 +40,23 @@ export function MakerspaceGeofenceSettings({ makerspace, settings, loading }: Pr
     },
   });
   const changed = enabled !== (current.geofence_enabled ?? false) || latitude !== String(current.geofence_latitude ?? "") || longitude !== String(current.geofence_longitude ?? "") || radius !== String(current.geofence_radius_m ?? 25);
+  const disabled = loading || save.isPending;
+  const submit = () => { if (changed && !disabled) save.mutate(); };
+  const errors = placeFieldErrors(save.error, ["geofence_enabled", "geofence_latitude", "geofence_longitude", "geofence_radius_m"]);
 
-  return <SettingsRow label={t`Presence geofence`} helper={t`Self check-in requires a location inside the configured radius. Without a configured geofence, self check-in is unavailable. GPS can be spoofed. Staff or kiosk check-in is the alternative. Browsers require HTTPS or localhost for location access.`}><div className="@container grid min-w-0 gap-4"><form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); if (changed) save.mutate(); }}>
-    <div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2"><Badge label="" tone={enabled ? "success" : "neutral"}>{enabled ? t`On` : t`Off`}</Badge></div></div><label className="min-h-11 flex items-center gap-2 text-sm font-semibold text-ink"><input type="checkbox" checked={enabled} disabled={loading || save.isPending} onChange={(event) => setEnabled(event.target.checked)} /> {t` Enable geofence`}</label></div>
-    <div className="grid gap-3 @lg:grid-cols-3"><label className="grid gap-1 text-sm font-semibold text-ink">{t`Latitude`}<input className="desk-input" inputMode="decimal" value={latitude} onChange={(event) => setLatitude(event.target.value)} placeholder="12.971599" /></label><label className="grid gap-1 text-sm font-semibold text-ink">{t`Longitude`}<input className="desk-input" inputMode="decimal" value={longitude} onChange={(event) => setLongitude(event.target.value)} placeholder="77.594566" /></label><label className="grid gap-1 text-sm font-semibold text-ink">{t`Radius (metres)`}<input className="desk-input" type="number" min="1" value={radius} onChange={(event) => setRadius(event.target.value)} /></label></div>
-    {save.error ? <p className="text-sm text-danger" role="alert">{save.error.message}</p> : null}<SettingsEditorActions dirty={changed} onDiscard={() => { setEnabled(current.geofence_enabled ?? false); setLatitude(String(current.geofence_latitude ?? "")); setLongitude(String(current.geofence_longitude ?? "")); setRadius(String(current.geofence_radius_m ?? 25)); }} pending={save.isPending} disabled={loading || save.isPending || !changed} />
+  return <SettingsRow label={t`Presence geofence`} helper={t`Self check-in requires a location inside the configured radius. Without a configured geofence, self check-in is unavailable. GPS can be spoofed. Staff or kiosk check-in is the alternative. Browsers require HTTPS or localhost for location access.`}><div className="@container grid min-w-0 gap-4"><form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <Badge label="" tone={enabled ? "success" : "neutral"}>{enabled ? t`On` : t`Off`}</Badge>
+      <Field label={t`Enable geofence`} error={errors.on("geofence_enabled")}>
+        <input type="checkbox" checked={enabled} disabled={disabled} onChange={(event) => setEnabled(event.target.checked)} />
+      </Field>
+    </div>
+    <div className="grid gap-3 @lg:grid-cols-3">
+      <Field label={t`Latitude`} error={errors.on("geofence_latitude")}><input className="desk-input" inputMode="decimal" disabled={disabled} value={latitude} onChange={(event) => setLatitude(event.target.value)} placeholder="12.971599" /></Field>
+      <Field label={t`Longitude`} error={errors.on("geofence_longitude")}><input className="desk-input" inputMode="decimal" disabled={disabled} value={longitude} onChange={(event) => setLongitude(event.target.value)} placeholder="77.594566" /></Field>
+      <Field label={t`Radius (metres)`} error={errors.on("geofence_radius_m")}><input className="desk-input" type="number" min="1" disabled={disabled} value={radius} onChange={(event) => setRadius(event.target.value)} /></Field>
+    </div>
+    {errors.general ? <ErrorText message={errors.general} onRetry={isRetryable(save.error) && changed && !disabled ? submit : undefined} /> : null}
+    <SettingsEditorActions dirty={changed} onDiscard={() => { setEnabled(current.geofence_enabled ?? false); setLatitude(String(current.geofence_latitude ?? "")); setLongitude(String(current.geofence_longitude ?? "")); setRadius(String(current.geofence_radius_m ?? 25)); }} pending={save.isPending} disabled={disabled || !changed} />
   </form></div></SettingsRow>;
 }

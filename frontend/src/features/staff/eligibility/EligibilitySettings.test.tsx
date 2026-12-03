@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { staffRequest } from "../../../lib/api";
 import { EligibilitySettings } from "./EligibilitySettings";
 
-vi.mock("../../../lib/api", () => ({ staffRequest: vi.fn() }));
+vi.mock("../../../lib/api", () => ({ staffRequest: vi.fn<typeof staffRequest>() }));
 
 const area = (name: string, extra = {}) => ({ area: name, legacy_audience: "members", default: null,
   item_prefix: null, overrides: [], ...extra });
@@ -31,7 +31,7 @@ it("shows every area with its built-in behaviour and saves a rule", async () => 
   expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/7/eligibility");
   expect(screen.getByRole("region", { name: "Shop" })).toBeInTheDocument();
   expect(bookings).toHaveTextContent("room:4: Staff only");
-  const select = bookings.querySelector("select") as HTMLSelectElement;
+  const select = within(bookings).getByRole("combobox", { name: "Who can use this" });
   fireEvent.change(select, { target: { value: "members" } });
   fireEvent.click(bookings.querySelectorAll("input[type=checkbox]")[0]);
   fireEvent.click(screen.getAllByRole("button", { name: "Save" })[0]);
@@ -42,6 +42,7 @@ it("shows every area with its built-in behaviour and saves a rule", async () => 
 it("removes one item override", async () => {
   mount();
   fireEvent.click(await screen.findByRole("button", { name: "Remove the override for room:4" }));
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Remove eligibility override?" })).getByRole("button", { name: "Remove override" }));
   await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/7/eligibility/booking", {
     method: "PUT", body: JSON.stringify({ item_key: "room:4", rule: null }) }));
 });
@@ -49,14 +50,14 @@ it("removes one item override", async () => {
 it("will not save a plan rule until a plan is chosen", async () => {
   mount();
   const shop = await screen.findByRole("region", { name: "Shop" });
-  fireEvent.change(shop.querySelector("select") as HTMLSelectElement, { target: { value: "plans" } });
+  fireEvent.change(within(shop).getByRole("combobox", { name: "Who can use this" }), { target: { value: "plans" } });
   expect(await screen.findByRole("button", { name: "Save" })).toBeDisabled();
 });
 
 it("offers a picker for every audience that needs one and sends the chosen id", async () => {
   mount();
   const shop = await screen.findByRole("region", { name: "Shop" });
-  const audience = shop.querySelector("select") as HTMLSelectElement;
+  const audience = within(shop).getByRole("combobox", { name: "Who can use this" });
   const cases: [string, string, string, Record<string, unknown>][] = [
     ["plans", "Plan", "3", { plan_ids: [3] }], ["units", "Unit", "8", { unit_ids: [8] }],
     ["smart_group", "Smart group", "5", { smart_group_id: 5 }], ["organisation", "Organisation", "2", { organisation_ids: [2] }],

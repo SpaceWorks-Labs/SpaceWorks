@@ -1,10 +1,10 @@
 import { t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { LogoLoader } from "../../../components/LogoLoader";
-import { placeFieldErrors } from "../../../lib/api/errors";
-import { EmptyState, ErrorText } from "../../../components/ui";
+import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
+import { ConfirmDialog, EmptyState, ErrorBlock, ErrorText } from "../../../components/ui";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import { useCrossLink } from "../crossLinks/staffHref";
 import { eligibilityApi, eligibilityKeys, useEligibility, type EligibilityArea, type EligibilityChoices, type EligibilityRule } from "./eligibilityApi";
@@ -20,24 +20,42 @@ const AREA_LABELS: Record<string, () => string> = {
 function AreaCard({ makerspaceId, area, choices }: { makerspaceId: number; area: EligibilityArea; choices?: EligibilityChoices }) {
   const client = useQueryClient();
   const [rule, setRule] = useState<EligibilityRule | null>(area.default);
+  const [removeTarget, setRemoveTarget] = useState<string | null>(null);
+  const removing = useRef(false);
   const refresh = () => void client.invalidateQueries({ queryKey: eligibilityKeys.all(makerspaceId) });
   const save = useMutation({ mutationFn: (next: EligibilityRule | null) => eligibilityApi.set(makerspaceId, area.area, next), onSuccess: refresh });
-  const clearOverride = useMutation({ mutationFn: (key: string) => eligibilityApi.set(makerspaceId, area.area, null, key), onSuccess: refresh });
+  const clearOverride = useMutation({
+    mutationFn: (key: string) => eligibilityApi.set(makerspaceId, area.area, null, key),
+    onSuccess: refresh,
+    onSettled: () => { removing.current = false; setRemoveTarget(null); },
+  });
+  const remove = (key: string) => {
+    if (removing.current || clearOverride.isPending) return;
+    removing.current = true;
+    clearOverride.mutate(key);
+  };
+  const itemKey = removeTarget ?? "";
   const label = AREA_LABELS[area.area]?.() ?? area.area;
   const builtIn = AUDIENCE_LABELS[area.legacy_audience]?.() ?? area.legacy_audience;
   // UX-B: a Save 400 sits on the rule field it names; anything else (and a failed override removal) stays in the alert.
   const placed = placeFieldErrors(save.error, ruleFieldNames(rule));
-  const error = placed.general || (clearOverride.error instanceof Error ? clearOverride.error.message : "");
+  const canSave = !save.isPending && !isIncomplete(rule);
+  const submit = () => { if (canSave) save.mutate(rule); };
   return <section aria-label={label} className="grid gap-3 rounded-lg border border-line p-4">
     <h3 className="title-section">{label}</h3>
     <RuleEditor rule={rule} onChange={setRule} choices={choices} builtIn={builtIn} errorOn={placed.on} />
     {area.overrides.length ? <ul className="grid gap-1 text-sm">{area.overrides.map(item => <li key={item.item_key} className="flex items-center justify-between gap-3">
       <span>{item.item_key}: {AUDIENCE_LABELS[item.rule.audience]?.() ?? item.rule.audience}</span>
       <button type="button" className="desk-button" disabled={clearOverride.isPending} aria-label={t`Remove the override for ${item.item_key}`}
-        onClick={() => clearOverride.mutate(item.item_key)}>{t`Remove override`}</button></li>)}</ul> : null}
-    <div><button type="button" className="desk-button-primary min-h-11" disabled={save.isPending || isIncomplete(rule)}
-      onClick={() => save.mutate(rule)}>{rule ? t`Save` : t`Use the built-in behaviour`}</button></div>
-    {error ? <ErrorText message={error} /> : null}
+        onClick={() => setRemoveTarget(item.item_key)}>{t`Remove override`}</button></li>)}</ul> : null}
+    <div><button type="button" className="desk-button-primary min-h-11" disabled={!canSave}
+      onClick={submit}>{rule ? t`Save` : t`Use the built-in behaviour`}</button></div>
+    {placed.general ? <ErrorText message={placed.general} onRetry={canSave && isRetryable(save.error) ? submit : undefined} /> : null}
+    <ErrorBlock error={clearOverride.error} onRetry={() => { if (clearOverride.variables) remove(clearOverride.variables); }} />
+    <ConfirmDialog open={removeTarget !== null} tone="danger" pending={clearOverride.isPending}
+      title={t`Remove eligibility override?`} confirmLabel={t`Remove override`}
+      message={t`This removes any eligibility override for ${itemKey}. The item will use the space default. This cannot be undone.`}
+      onCancel={() => setRemoveTarget(null)} onConfirm={() => { if (removeTarget !== null) remove(removeTarget); }} />
   </section>;
 }
 
@@ -46,7 +64,7 @@ export function EligibilitySettings({ makerspaceId }: { makerspaceId: number }) 
   const query = useEligibility(makerspaceId);
   const plansHref = useCrossLink()("members", { section: "plans" });
   if (query.isLoading) return <LogoLoader />;
-  if (query.error || !query.data) return <ErrorText message={query.error instanceof Error ? query.error.message : t`Could not load these settings.`} />;
+  if (query.error || !query.data) return <ErrorBlock error={query.error ?? new Error(t`Could not load these settings.`)} onRetry={() => { void query.refetch(); }} />;
   if (!query.data.areas.length) return <EmptyState title={t`Nothing to set yet.`} />;
   return <div className="grid gap-4">
     <p className="text-sm text-muted">{t`Choose who may use each part of your space. Where you set nothing, each part keeps the way it works today.`}

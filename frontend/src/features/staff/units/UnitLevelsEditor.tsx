@@ -6,6 +6,7 @@ import { ErrorText, Field } from "../../../components/ui";
 import { MAX_LEVELS } from "./unitHierarchy";
 import { unitErrorText, unitKeys, unitsApi, type LevelTemplate } from "./unitsApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { isRetryable } from "../../../lib/api/errors";
 
 /** The three ready-made templates, named in the viewer's language; the server's copy is the fallback. */
 const TEMPLATE_COPY = (): Record<string, { label: string; levels: string[] }> => ({
@@ -29,6 +30,7 @@ export function UnitLevelsEditor({ makerspaceId, levels, templates }: { makerspa
   const copy = TEMPLATE_COPY();
   const dirty = draft.join("\u0000") !== levels.join("\u0000");
   const invalid = draft.some(name => !name.trim() || name.trim().length > 40);
+  const submit = () => { if (dirty && !invalid && !save.isPending) save.mutate(); };
   const set = (index: number, value: string) => { save.reset(); setDraft(draft.map((name, at) => (at === index ? value : name))); };
   return <section aria-labelledby="unit-levels-title" className="grid gap-3 rounded-xl border border-line p-4">
     <div className="grid gap-1">
@@ -52,10 +54,10 @@ export function UnitLevelsEditor({ makerspaceId, levels, templates }: { makerspa
     {!draft.length ? <p className="text-sm text-muted">{t`No level names yet. Units can still nest up to four deep; naming levels makes the join page clearer.`}</p> : null}
     <div className="flex flex-wrap items-center gap-2">
       {draft.length < MAX_LEVELS ? <button type="button" className="desk-button min-h-11" onClick={() => { save.reset(); setDraft([...draft, ""]); }}>{t`Add a level`}</button> : null}
-      <button type="button" className="desk-button-primary min-h-11" disabled={!dirty || invalid || save.isPending} onClick={() => save.mutate()}>
+      <button type="button" className="desk-button-primary min-h-11" disabled={!dirty || invalid || save.isPending} onClick={submit}>
         {save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save level names`}</button>
       {dirty && invalid ? <span className="text-sm text-muted">{t`Give every level a name of up to 40 characters.`}</span> : null}
     </div>
-    {save.error ? <ErrorText message={unitErrorText(save.error)} /> : null}
+    {save.error ? <ErrorText message={unitErrorText(save.error)} onRetry={dirty && !invalid && isRetryable(save.error) ? submit : undefined} /> : null}
   </section>;
 }

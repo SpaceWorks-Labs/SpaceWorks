@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { SettingsQueryState } from "./SettingsQueryState";
-import { ErrorBlock, Pagination } from "../../components/ui";
+import { ErrorBlock, ErrorText, Pagination } from "../../components/ui";
 import { SettingsEditorActions } from "./SettingsEditorActions";
 import { SettingsRow } from "../../components/ui";
 import { useEffect, useState } from "react";
@@ -138,13 +138,15 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
       queryClient.invalidateQueries({ queryKey: bookingKeys.detail(space.id) });
     },
   });
+  const dirty = JSON.stringify(draft) !== JSON.stringify(draftFromSpace(space));
+  const submit = () => { if (dirty && !updateRules.isPending) updateRules.mutate(); };
 
   return (
     <form
       className="grid min-w-0 gap-3 rounded-md border border-line p-4"
       onSubmit={(event) => {
         event.preventDefault();
-        updateRules.mutate();
+        submit();
       }}
     >
       <h4 className="text-sm font-semibold text-ink">{space.name}</h4>
@@ -185,9 +187,9 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
         </label>
       </div>
       <div>
-        <SettingsEditorActions dirty={JSON.stringify(draft) !== JSON.stringify(draftFromSpace(space))} onDiscard={() => { setDraft(draftFromSpace(space)); setFieldErrors({}); setRowError(""); }} pending={updateRules.isPending} disabled={updateRules.isPending} />
+        <SettingsEditorActions dirty={dirty} onDiscard={() => { setDraft(draftFromSpace(space)); setFieldErrors({}); setRowError(""); }} pending={updateRules.isPending} disabled={updateRules.isPending} />
       </div>
-      {rowError ? <p className="text-sm text-danger">{rowError}</p> : null}
+      {rowError ? <ErrorText message={rowError} onRetry={isRetryable(updateRules.error) && dirty ? submit : undefined} /> : null}
     </form>
   );
 }

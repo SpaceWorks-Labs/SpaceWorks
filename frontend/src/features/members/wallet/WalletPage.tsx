@@ -1,17 +1,18 @@
 // "My cards" (/member/cards): every live card of this account. Each shows the ticket view
 // (the QR to show at the desk) or the printed card, plus downloads, email and settings.
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { useMutation } from "@tanstack/react-query";
 
 import { CenteredCardLayout } from "../../../components/layouts";
-import { Badge, EmptyState, ErrorText, SegmentedControl } from "../../../components/ui";
+import { Badge, EmptyState, ErrorBlock, SegmentedControl } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
 import { PageHelp } from "../../help/PageHelp";
 import { MemberAuthPanel } from "../MemberAuthPanel";
 import { CardHolderSettings } from "./CardHolderSettings";
 import { HolographicCard } from "./HolographicCard";
 import { downloadMyCard, useEmailMyCard, useMemberIdentity, useMyCards, useWalletPass, type MyCard } from "./api";
-import { isRetryable } from "../../../lib/api/errors";
+
 
 const STATUS = { valid: { label: t`Valid`, tone: "success" }, expired: { label: t`Expired`, tone: "warn" },
   revoked: { label: t`Revoked`, tone: "danger" } } as const;
@@ -19,7 +20,7 @@ const WALLET_LABELS: Record<string, string> = { apple: t`Add to Apple Wallet`, g
 
 export function WalletPage() {
   const { restoring, identity } = useMemberIdentity();
-  const cards = useMyCards(!restoring && Boolean(identity.data?.id));
+  const cards = useMyCards(!restoring && !identity.error && Boolean(identity.data?.id));
   const status = identity.error instanceof StructuredApiError ? identity.error.status : undefined;
   if (status === 401) return <MemberAuthPanel onAuthenticated={() => { void identity.refetch(); }} />;
   const rows = cards.data ?? [];
@@ -28,9 +29,10 @@ export function WalletPage() {
     primary={{ label: t`Back to my account`, href: "/member/account" }}
     footer={<PageHelp article="member/member-card" topic="your cards" className="flex justify-center" />}
     content={<div className="grid gap-6">
-      {cards.error ? <ErrorText message={cards.error.message} onRetry={isRetryable(cards.error) ? () => void cards.refetch() : undefined} /> : null}
-      {cards.data && !rows.length ? <EmptyState message={t`No cards yet. A card appears here once a space, programme or event issues one to you.`} /> : null}
-      {rows.map((card) => <CardEntry key={`${card.kind}-${card.id}`} card={card} />)}
+      {identity.error ? <ErrorBlock error={identity.error} onRetry={() => void identity.refetch()} /> : null}
+      {cards.error && !identity.error ? <ErrorBlock error={cards.error} onRetry={() => void cards.refetch()} /> : null}
+      {!identity.error && cards.data && !rows.length ? <EmptyState message={t`No cards yet. A card appears here once a space, programme or event issues one to you.`} /> : null}
+      {!identity.error && rows.map((card) => <CardEntry key={`${card.kind}-${card.id}`} card={card} />)}
     </div>} />;
 }
 
@@ -39,6 +41,14 @@ function CardEntry({ card }: { card: MyCard }) {
   const [settings, setSettings] = useState(false);
   const email = useEmailMyCard();
   const wallet = useWalletPass(card);
+  const downloading = useRef(false);
+  const download = useMutation({ mutationFn: (format: "pdf" | "png") => downloadMyCard(card, format),
+    onSettled: () => { downloading.current = false; } });
+  const requestDownload = (format: "pdf" | "png") => {
+    if (downloading.current) return;
+    downloading.current = true;
+    download.mutate(format);
+  };
   const live = card.status !== "revoked";
   return <section className="grid gap-3 rounded-card border border-line bg-panel p-4" aria-label={`${card.title}, ${card.issuer}`}>
     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -56,8 +66,8 @@ function CardEntry({ card }: { card: MyCard }) {
     {live && view === "ticket" ? <TicketView card={card} /> : null}
     {live && view === "printed" ? <HolographicCard card={card} /> : null}
     {live ? <div className="flex flex-wrap gap-2">
-      <button type="button" className="desk-button min-h-11" onClick={() => void downloadMyCard(card, "pdf")}>{t`Download PDF`}</button>
-      <button type="button" className="desk-button-ghost min-h-11" onClick={() => void downloadMyCard(card, "png")}>{t`Download PNG`}</button>
+      <button type="button" className="desk-button min-h-11" disabled={download.isPending} onClick={() => requestDownload("pdf")}>{t`Download PDF`}</button>
+      <button type="button" className="desk-button-ghost min-h-11" disabled={download.isPending} onClick={() => requestDownload("png")}>{t`Download PNG`}</button>
       {card.check_url ? <a className="desk-button-ghost min-h-11" href={card.check_url} target="_blank" rel="noreferrer">{t`Check page`}</a> : null}
       {card.email_available ? <button type="button" className="desk-button-ghost min-h-11" disabled={email.isPending || email.isSuccess}
         onClick={() => email.mutate({ card })}>{email.isSuccess ? t`Emailed` : t`Email me my card`}</button> : null}
@@ -66,19 +76,21 @@ function CardEntry({ card }: { card: MyCard }) {
       {card.kind !== "staff_card" ? <button type="button" className="desk-button-ghost min-h-11" aria-expanded={settings} onClick={() => setSettings((value) => !value)}>
         {t`Card settings`}</button> : null}
     </div> : null}
-    {email.error || wallet.error ? <ErrorText message={(email.error ?? wallet.error)?.message} /> : null}
+    <ErrorBlock error={download.error} onRetry={() => { if (download.variables) requestDownload(download.variables); }} />
+    <ErrorBlock error={email.error} onRetry={() => email.mutate({ card })} />
+    <ErrorBlock error={wallet.error} onRetry={() => { if (wallet.variables) wallet.mutate(wallet.variables); }} />
     {settings && live && card.kind !== "staff_card" ? <CardHolderSettings card={card} /> : null}
   </section>;
 }
 
 function TicketView({ card }: { card: MyCard }) {
-  const facts = [["Number", card.number], ["Valid until", card.valid_until || "No end date"], ["Type", card.label]].filter(([, value]) => value);
+  const facts = [[t`Number`, card.number], [t`Valid until`, card.valid_until || t`No end date`], [t`Type`, card.label]].filter(([, value]) => value);
   return <div className="grid gap-3 rounded-control border border-line sm:grid-cols-[1fr_auto]">
     <div className="grid gap-3 p-4">
       <p className="text-xl font-semibold text-ink">{card.name}</p>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
         {facts.map(([label, value]) => <div key={label}><dt className="text-xs uppercase text-muted">{label}</dt>
-          <dd className="font-semibold tabular-nums text-ink">{value}</dd></div>)}
+          <dd className="break-words font-semibold tabular-nums text-ink">{value}</dd></div>)}
       </dl>
     </div>
     {card.qr_image ? <div className="grid justify-items-center gap-2 border-t border-dashed border-line p-4 sm:border-l sm:border-t-0">

@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { toast, invalidateToastUndo } from "../../components/ui/toastStore";
-import { SettingsRow } from "../../components/ui";
+import { ErrorBlock, SettingsRow } from "../../components/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { StatusPill as Badge } from "../../components/ui";
@@ -55,7 +55,7 @@ export function MakerspaceBookingSettings({ makerspace, settings, loading }: {
             <Badge label="" tone={enabled ? "success" : "neutral"}>{enabled ? t`On` : t`Off`}</Badge>
           </div>
 
-          {update.error ? <p className="text-sm text-danger" role="alert">{update.error.message}</p> : null}
+          <ErrorBlock error={update.error} onRetry={!loading ? () => { if (update.variables !== undefined) update.mutate(update.variables); } : undefined} />
         </div>
         <label className="min-h-11 flex min-w-0 items-start gap-3 text-sm text-ink md:justify-self-end">
           <input className="mt-1 h-4 w-4" type="checkbox" checked={enabled} disabled={loading || update.isPending} onChange={(event) => update.mutate(event.target.checked)} />

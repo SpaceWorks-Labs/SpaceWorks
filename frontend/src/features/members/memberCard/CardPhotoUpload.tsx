@@ -6,6 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { PhotoCropDialog } from "../../../components/photo-crop/PhotoCropDialog";
 import { MEMBER_PHOTO_MAX_BYTES, memberCardKey, uploadCardPhoto, useDeleteCardPhoto } from "./api";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { ConfirmDialog } from "../../../components/ui";
 
 // The Classic member card's photo frame (18 x 22 mm); My cards uses the live design's frame.
 const PHOTO_ASPECT = 18 / 22;
@@ -36,6 +37,7 @@ export function CardPhotoUpload({
   const [consent, setConsent] = useState(false);
   const [status, setStatus] = useState<"idle" | "uploading" | "done" | "error">("idle");
   const [error, setError] = useState("");
+  const [confirmRemoval, setConfirmRemoval] = useState(false);
   const remove = useDeleteCardPhoto(makerspaceId);
 
   async function upload() {
@@ -131,7 +133,7 @@ export function CardPhotoUpload({
             className="desk-button-ghost text-danger"
             type="button"
             disabled={remove.isPending}
-            onClick={() => remove.mutate()}
+            onClick={() => { remove.reset(); setConfirmRemoval(true); }}
           >
             {remove.isPending ? <><BoxArt size={16} mono />{t`Removing…`}</> : t`Remove photo`}
           </button>
@@ -153,11 +155,11 @@ export function CardPhotoUpload({
               ? error
               : ""}
       </p>
-      {remove.error ? (
-        <p className="mt-1 text-xs text-danger" role="alert">
-          {remove.error instanceof Error ? remove.error.message : t`Could not remove the photo.`}
-        </p>
-      ) : null}
+      <ConfirmDialog open={confirmRemoval} tone="danger" title={t`Remove card photo?`}
+        message={t`This removes the photo from your member card. You can upload a new one at any time.`}
+        confirmLabel={t`Remove photo`} pending={remove.isPending} error={remove.error}
+        onCancel={() => setConfirmRemoval(false)}
+        onConfirm={() => remove.mutate(undefined, { onSuccess: () => setConfirmRemoval(false) })} />
     </div>
   );
 }

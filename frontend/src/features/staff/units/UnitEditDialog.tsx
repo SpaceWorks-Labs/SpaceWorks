@@ -51,6 +51,7 @@ function UnitForm({ makerspaceId, target, detail, units, levels, onClose, onSave
   const codeProblem = code && !CODE.test(code) ? t`Use 1 to 6 capital letters or digits.` : undefined;
   const orderProblem = !/^\d{1,6}$/.test(order) ? t`Use a whole number from 0.` : undefined;
   const ready = name.trim().length > 0 && !codeProblem && !orderProblem;
+  const submit = () => { if (ready && !save.isPending) save.mutate(); };
   // UX-B: a 400 sits on the field it names; anything else (and every other refusal, in plain words) stays in the alert.
   // `code` is not placed: a DRF body's `code` key is the refusal code, so `fieldErrors` never reports it as a field;
   // a malformed code is caught above (codeProblem) and a typed code refusal reads in the alert.
@@ -59,7 +60,7 @@ function UnitForm({ makerspaceId, target, detail, units, levels, onClose, onSave
     ? units.find(unit => unit.id === detail.effective_instructions_unit_id) : null;
   const title = detail ? t`Edit ${detail.name}` : parent ? t`New ${kind} in ${parent.name}` : t`New ${kind}`;
   return <Modal open size="xl" title={title} onClose={() => { if (!save.isPending) onClose(); }}>
-    <form className="grid gap-4 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); if (ready && !save.isPending) save.mutate(); }}>
+    <form className="grid gap-4 sm:grid-cols-2" onSubmit={event => { event.preventDefault(); submit(); }}>
       <Field label={t`Name`} className="sm:col-span-2" error={placed.on("name")}>
         <input className="desk-input" required maxLength={120} value={name} onChange={event => setName(event.target.value)} />
       </Field>
@@ -81,7 +82,7 @@ function UnitForm({ makerspaceId, target, detail, units, levels, onClose, onSave
             <span className="whitespace-pre-line text-muted">{detail.effective_payment_instructions}</span></>
           : <span className="text-muted">{t`No unit above this one sets instructions, so members see the space's own.`}</span>}
       </div> : null}
-      {placed.general ? <div className="sm:col-span-2"><ErrorText message={placed.general} /></div> : null}
+      {placed.general ? <div className="sm:col-span-2"><ErrorText message={placed.general} onRetry={ready && isRetryable(save.error) ? submit : undefined} /></div> : null}
       <div className="flex flex-wrap justify-end gap-2 sm:col-span-2">
         <button type="button" className="desk-button min-h-11" disabled={save.isPending} onClick={onClose}>{t`Cancel`}</button>
         <button className="desk-button-primary min-h-11" disabled={!ready || save.isPending}>

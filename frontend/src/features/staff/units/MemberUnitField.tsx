@@ -8,6 +8,7 @@ import { isSurfaceOff, StructuredApiError } from "../../../lib/api";
 import { UnitPicker } from "./UnitPicker";
 import { unitErrorText, unitKeys, unitsApi } from "./unitsApi";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { isRetryable } from "../../../lib/api/errors";
 
 /**
  * Which unit one member belongs to (`PUT memberships/<mid>/unit`). A unit-scoped staff member is
@@ -33,16 +34,17 @@ export function MemberUnitField({ makerspaceId, membershipId }: { makerspaceId: 
   const known = current.isSuccess;
   const saved = current.data?.unit?.id ?? null;
   const value = choice === undefined ? saved : choice;
+  const submit = () => { if (!save.isPending && choice !== undefined && (!known || value !== saved)) save.mutate(value); };
   return <div className="grid gap-2">
     <UnitPicker makerspaceId={makerspaceId} value={value} label={t`Unit`} noneLabel={t`No unit`} disabled={save.isPending}
       hint={known ? undefined : t`The current unit could not be read. Choosing one here replaces it.`}
       onChange={next => { save.reset(); setChoice(next); }} />
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" className="desk-button min-h-11" disabled={save.isPending || (known && value === saved) || choice === undefined}
-        onClick={() => save.mutate(value)}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save unit`}</button>
+        onClick={submit}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save unit`}</button>
       {save.isSuccess ? <span role="status" className="text-sm text-muted">
         {save.data.unit ? t`Now in ${save.data.unit.name}.` : t`No longer in a unit.`}</span> : null}
     </div>
-    {save.error ? <ErrorText message={unitErrorText(save.error)} /> : null}
+    {save.error ? <ErrorText message={unitErrorText(save.error)} onRetry={isRetryable(save.error) ? submit : undefined} /> : null}
   </div>;
 }

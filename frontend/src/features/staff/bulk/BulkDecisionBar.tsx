@@ -1,20 +1,23 @@
 import { t } from "@lingui/core/macro";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { ConfirmDialog, Field } from "../../../components/ui";
+import { ConfirmDialog, ErrorText, Field } from "../../../components/ui";
 import { StructuredApiError, staffRequest } from "../../../lib/api";
+import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 
 export const BULK_LIMIT = 50;
 export type BulkRow = { id: number; label: string };
 export type BulkDecision = { key: string; label: string; needsReason?: boolean; danger?: boolean };
 type Result = { decided: number; ids: number[] };
+type Batch = { path: string; ids: number[]; reason: string };
 
 function causeText(cause: unknown): string {
+  if (cause === "not_found") return new StructuredApiError(404, { code: "not_found" }).message;
   if (typeof cause === "string") return cause;
   if (Array.isArray(cause)) return cause.map(causeText).filter(Boolean).join(" ");
   if (cause && typeof cause === "object") {
-    const record = cause as Record<string, unknown>;
-    return typeof record.detail === "string" ? record.detail : Object.values(record).map(causeText).filter(Boolean).join(" ");
+    return "detail" in cause ? causeText(cause.detail) : Object.entries(cause)
+      .filter(([key]) => key !== "code").map(([, value]) => causeText(value)).filter(Boolean).join(" ");
   }
   return "";
 }
@@ -51,17 +54,33 @@ function BulkDecisionPanel({ title, rows, decisions, path, onDone }: BarProps) {
   const [reason, setReason] = useState("");
   // UX-8.7: a danger decision (reject, decline) for many people asks first, naming the count.
   const [confirming, setConfirming] = useState<BulkDecision | null>(null);
+  const sending = useRef(false);
   const decisionLabel = confirming?.label ?? "";
   const count = selected.length;
   const decide = useMutation({
-    mutationFn: (decision: string) => staffRequest<Result>(path(decision), { method: "POST", body: JSON.stringify({ ids: selected, reason: reason.trim() }) }),
+    mutationFn: ({ path, ids, reason }: Batch) => staffRequest<Result>(path, { method: "POST", body: JSON.stringify({ ids, reason }) }),
     onSuccess: () => { setSelected([]); setReason(""); onDone(); },
+    onSettled: () => { sending.current = false; setConfirming(null); },
   });
+  const send = (batch: Batch) => {
+    if (sending.current || decide.isPending) return;
+    sending.current = true;
+    decide.mutate(batch);
+  };
+  const submit = (decision: BulkDecision) => {
+    if (!selected.length || (decision.needsReason && !reason.trim())) return;
+    send({ path: path(decision.key), ids: selected, reason: reason.trim() });
+  };
   const visible = rows;
   const toggle = (rowId: number) => setSelected(current => current.includes(rowId) ? current.filter(value => value !== rowId)
     : current.length >= BULK_LIMIT ? current : [...current, rowId]);
   const allPicked = visible.length > 0 && visible.slice(0, BULK_LIMIT).every(row => selected.includes(row.id));
   const needsReason = decisions.some(decision => decision.needsReason);
+  const errors = placeFieldErrors(decide.error, needsReason ? ["reason"] : [], decide.error ? bulkErrorText(decide.error, rows) : "");
+  const last = decide.variables;
+  const retry = last && isRetryable(decide.error) && last.reason === reason.trim()
+    && last.ids.length === selected.length && last.ids.every(id => selected.includes(id))
+    && decisions.some(decision => path(decision.key) === last.path) ? () => send(last) : undefined;
   return <div className="mb-4 grid gap-2">
     <button type="button" className="desk-button min-h-11 w-fit" aria-expanded={open} aria-controls={`${id}-panel`}
       onClick={() => setOpen(value => !value)}>{open ? t`Close bulk decisions` : t`Decide several at once`}</button>
@@ -79,23 +98,23 @@ function BulkDecisionPanel({ title, rows, decisions, path, onDone }: BarProps) {
           disabled={!selected.includes(row.id) && selected.length >= BULK_LIMIT} />
         <span className="min-w-0 [overflow-wrap:anywhere]">{row.label}</span>
       </label></li>)}</ul>
-      {needsReason ? <Field label={t`Reason (shown to the person; needed to decline)`}>
+      {needsReason ? <Field label={t`Reason (shown to the person; needed to decline)`} error={errors.on("reason")}>
         <input className="desk-input" maxLength={500} value={reason} onChange={event => setReason(event.target.value)} />
       </Field> : null}
       <div className="flex flex-wrap gap-2">{decisions.map(decision => {
         const blocked = !selected.length || decide.isPending || Boolean(decision.needsReason && !reason.trim());
         return <button key={decision.key} type="button" className={decision.danger ? "desk-button-danger min-h-11" : "desk-button-primary min-h-11"}
-          disabled={blocked} onClick={() => decision.danger ? setConfirming(decision) : decide.mutate(decision.key)}>
+          disabled={blocked} onClick={() => decision.danger ? setConfirming(decision) : submit(decision)}>
           {`${decision.label}${decision.danger ? "…" : ""} (${selected.length})`}</button>;
       })}</div>
       <p role="status" className="text-sm text-muted">{decide.isPending ? t`Deciding ${selected.length}…` : decide.isSuccess ? t`Done: ${decide.data.decided} decided.` : t`${selected.length} selected`}</p>
-      {decide.error ? <p role="alert" className="text-sm text-danger">{bulkErrorText(decide.error, rows)}</p> : null}
+      {errors.general ? <ErrorText message={errors.general} onRetry={retry} /> : null}
     </fieldset> : null}
     <ConfirmDialog open={Boolean(confirming)} tone="danger" pending={decide.isPending}
       title={t`${decisionLabel} ${count} selected?`}
       message={t`All ${count} selected are decided together, and this cannot be undone from here.`}
       confirmLabel={`${decisionLabel} (${count})`}
       onCancel={() => setConfirming(null)}
-      onConfirm={() => { const decision = confirming; setConfirming(null); if (decision) decide.mutate(decision.key); }} />
+      onConfirm={() => { if (confirming) submit(confirming); }} />
   </div>;
 }

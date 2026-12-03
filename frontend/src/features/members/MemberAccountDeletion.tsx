@@ -2,13 +2,13 @@ import { formatDate } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Field } from "../../components/ui/Field";
-import { StructuredApiError } from "../../lib/api/errors";
+import { ErrorBlock } from "../../components/ui";
+import { isRetryable, StructuredApiError } from "../../lib/api/errors";
 import { AccountDeletionReauthentication } from "./AccountDeletionReauthentication";
 import { AccountDeletionBlockers } from "./AccountDeletionBlockers";
 import { useDeleteAccount, useDeletionPreview, type DeletionBlocker, type DeletionResult } from "./accountDeletionApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
-import { isRetryable } from "../../lib/api/errors";
 
 export function AccountDeletionReceipt({ result }: { result: DeletionResult }) {
   return <section aria-labelledby="deletion-result-heading" className="grid gap-3">
@@ -26,6 +26,8 @@ export function MemberAccountDeletion({ slug, onDeleted }: { slug: string; onDel
   const blockers = refusal || preview.data?.blockers || [];
   const ready = preview.data?.deletable && !blockers.length;
   const needsReauth = Boolean(preview.data?.reauth.required);
+  const canDelete = ready && confirmation === "DELETE" && !needsReauth && !deletion.isPending;
+  const submit = () => { if (canDelete) deletion.mutate(); };
   return <section aria-labelledby="account-deletion-heading" className="grid min-w-0 gap-4">
     <h3 id="account-deletion-heading" className="title-section">{t`Delete account`}</h3>
     <p>{t`This deletes your account across every makerspace. Sign-in ends immediately. Identity copies are archived before removal (90 days by default). Eligible accounts can be restored only before the purge deadline and before identity removal begins.`}</p>
@@ -40,12 +42,12 @@ export function MemberAccountDeletion({ slug, onDeleted }: { slug: string; onDel
     {ready && preview.data ? <>
       <p role="status" className="text-sm text-muted">{preview.data.restorable ? t`Recovery during the archive window: ${preview.data.restore_reason}` : t`This account cannot be restored: ${preview.data.restore_reason}`}</p>
       {needsReauth ? <AccountDeletionReauthentication methods={preview.data.reauth.methods} onVerified={() => { void preview.refetch(); }} /> : <p role="status">{t`Your recent sign-in is confirmed.`}</p>}
-      <form className="grid gap-3" onSubmit={event => { event.preventDefault(); if (confirmation === "DELETE" && !needsReauth) deletion.mutate(); }}>
+      <form className="grid gap-3" onSubmit={event => { event.preventDefault(); submit(); }}>
         <Field label={t`Type DELETE to confirm`} hint={t`This affects your whole account and all makerspace memberships.`}><input className="desk-input" value={confirmation} autoComplete="off" spellCheck={false} onChange={event => setConfirmation(event.target.value)} /></Field>
-        <button className="desk-button-danger" disabled={confirmation !== "DELETE" || needsReauth || deletion.isPending}>{deletion.isPending ? <><BoxArt size={16} mono />{t`Deleting account…`}</> : t`Delete account permanently`}</button>
+        <button className="desk-button-danger" disabled={!canDelete}>{deletion.isPending ? <><BoxArt size={16} mono />{t`Deleting account…`}</> : t`Delete account permanently`}</button>
       </form>
     </> : null}
-    {deletion.error ? <p role="alert" className="text-danger">{deletion.error.message}</p> : null}
+    <ErrorBlock error={deletion.error} onRetry={canDelete ? submit : undefined} />
     {preview.data ? <button type="button" className="desk-button" disabled={preview.isFetching || deletion.isPending} onClick={() => { void preview.refetch(); }}>{t`Refresh deletion check`}</button> : null}
   </section>;
 }

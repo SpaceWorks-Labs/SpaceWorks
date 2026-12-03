@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { ErrorText, SettingsRow } from "../../../components/ui";
+import { ErrorBlock, SettingsRow } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
 
 export const UNITS_SWITCH = "membership.units";
@@ -20,7 +20,10 @@ export function UnitSwitchesSettings({ space }: { space: Space }) {
   const unitsOn = features.includes(UNITS_SWITCH);
   const scopedOn = features.includes(UNIT_SCOPED_STAFF_SWITCH);
   const update = useMutation({
-    mutationFn: (next: string[]) => staffRequest(`/admin/makerspaces/${space.id}`, { method: "PATCH", body: JSON.stringify({ enabled_features: next }) }),
+    mutationFn: ({ key, on }: { key: string; on: boolean }) => {
+      const without = features.filter(feature => feature !== key && (key !== UNITS_SWITCH || on || feature !== UNIT_SCOPED_STAFF_SWITCH));
+      return staffRequest(`/admin/makerspaces/${space.id}`, { method: "PATCH", body: JSON.stringify({ enabled_features: on ? [...without, key] : without }) });
+    },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: ["makerspace-settings", space.id] });
       void client.invalidateQueries({ queryKey: ["makerspaces"] });
@@ -29,8 +32,8 @@ export function UnitSwitchesSettings({ space }: { space: Space }) {
     },
   });
   const toggle = (key: string, on: boolean) => {
-    const without = features.filter(feature => feature !== key && (key !== UNITS_SWITCH || on || feature !== UNIT_SCOPED_STAFF_SWITCH));
-    update.mutate(on ? [...without, key] : without);
+    if (update.isPending) return;
+    update.mutate({ key, on });
   };
   const box = (key: string, checked: boolean, label: string, disabled = false) => <label className="flex min-h-11 items-start gap-3 text-sm text-ink">
     <input type="checkbox" className="mt-0.5 h-5 w-5 accent-accent" checked={checked} disabled={disabled || update.isPending}
@@ -42,6 +45,6 @@ export function UnitSwitchesSettings({ space }: { space: Space }) {
     {unitsOn ? <SettingsRow label={t`Unit-scoped staff`} helper={t`Limit a staff member to the members of one unit and the units beneath it. Set the limit on each person under Staff & roles.`}>
       {box(UNIT_SCOPED_STAFF_SWITCH, scopedOn, t`Allow unit limits on staff`)}
     </SettingsRow> : null}
-    {update.error ? <ErrorText message={update.error.message} /> : null}
+    <ErrorBlock error={update.error} onRetry={() => { if (update.variables) update.mutate(update.variables); }} />
   </>;
 }

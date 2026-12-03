@@ -1,10 +1,12 @@
 import { QueryErrors } from "../../../components/ui/QueryErrors";
 import { ConfirmDialog } from "../../../components/ui/ConfirmDialog";
+import { ErrorText, Field } from "../../../components/ui";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { staffRequest, StructuredApiError } from "../../../lib/api";
+import { apiError, isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { TELEMETRY_DOCS_URL } from "./TelemetryProviderHelp";
 
 type FirebasePublic = { api_key: string; auth_domain: string; project_id: string; app_id: string; messaging_sender_id: string; measurement_id: string; vapid_public_key: string };
@@ -32,21 +34,26 @@ export function PublicFirebaseSettings() {
     { key: "vapid_public_key", label: t`VAPID public key`, required: true },
   ];
   const incomplete = fields.some(field => field.required && !draft[field.key].trim());
+  const configError = save.error instanceof StructuredApiError && save.error.status === 400 ? save.error.body.config : undefined;
+  const fieldError = configError && typeof configError === "object" && !Array.isArray(configError) ? apiError(400, configError) : save.error;
+  const errors = placeFieldErrors(fieldError, fields.map(field => field.key));
+  const submit = () => { if (!save.isPending && !incomplete) save.mutate(draft); };
+  const clear = () => { if (!save.isPending) save.mutate(null, { onSuccess: () => setConfirmClear(false) }); };
   return <section className="grid gap-3 rounded-xl border border-line p-4" aria-labelledby="firebase-web-title">
     <h2 id="firebase-web-title" className="title-section">{t`Firebase web notifications`}</h2>
     <p>{t`These public web identifiers must match the platform push project. Service-account credentials are managed separately.`}</p>
     <p className="text-sm text-muted">{t`Firebase Analytics and Performance also read this configuration; Firebase's origins must be in the operator's allow-list (WEB_TELEMETRY_ALLOWED_ORIGINS).`}{" "}
       <a className="desk-link" href={TELEMETRY_DOCS_URL} target="_blank" rel="noreferrer">{t`Provider guide ↗`}</a></p>
     <p>{query.data?.configured ? t`Configured` : t`Not configured`}</p>
-    {fields.map(field => <label key={field.key} className="grid gap-1 text-sm font-semibold">{field.label}
+    {fields.map(field => <Field key={field.key} label={field.label} error={errors.on(field.key)}>
       <input className="desk-input" value={draft[field.key]} required={field.required} onChange={event => setDraft({ ...draft, [field.key]: event.target.value })} />
-    </label>)}
-    <div className="flex flex-wrap gap-2"><button type="button" className="desk-button-primary" disabled={save.isPending || incomplete} onClick={() => save.mutate(draft)}>{t`Save Firebase web settings`}</button>
-      <button type="button" className="desk-button" disabled={save.isPending || !query.data?.configured} onClick={() => setConfirmClear(true)}>{t`Clear Firebase web settings`}</button></div>
-    <ConfirmDialog open={confirmClear} tone="danger" title={t`Clear Firebase web settings?`} confirmLabel={t`Clear`} pending={save.isPending} error={save.error}
+    </Field>)}
+    <div className="flex flex-wrap gap-2"><button type="button" className="desk-button-primary" disabled={save.isPending || incomplete} onClick={submit}>{t`Save Firebase web settings`}</button>
+      <button type="button" className="desk-button" disabled={save.isPending || !query.data?.configured} onClick={() => { save.reset(); setConfirmClear(true); }}>{t`Clear Firebase web settings`}</button></div>
+    <ConfirmDialog open={confirmClear} tone="danger" title={t`Clear Firebase web settings?`} confirmLabel={save.error && isRetryable(save.error) ? t`Retry` : t`Clear`} pending={save.isPending} error={save.error}
       message={t`Browser notifications, Firebase Analytics and Performance stop for every space on this platform until the settings are entered again.`}
-      onCancel={() => { setConfirmClear(false); save.reset(); }} onConfirm={() => save.mutate(null, { onSuccess: () => setConfirmClear(false) })} />
-    {save.error ? <p role="alert">{save.error instanceof StructuredApiError ? save.error.message : t`Could not save Firebase web settings.`}</p> : null}
+      onCancel={() => { setConfirmClear(false); save.reset(); }} onConfirm={clear} />
+    {!confirmClear && errors.general ? <ErrorText message={errors.general} onRetry={!incomplete && isRetryable(save.error) ? submit : undefined} /> : null}
     {save.isSuccess ? <p role="status">{t`Firebase web settings saved.`}</p> : null}
   </section>;
 }

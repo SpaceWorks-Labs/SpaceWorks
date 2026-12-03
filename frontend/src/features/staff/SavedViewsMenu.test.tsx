@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SavedViewsMenu } from "./SavedViewsMenu";
 import { StaffListContext } from "./StaffListContext";
 
-const { request } = vi.hoisted(() => ({ request: vi.fn() }));
+type WriteOptions = { method: "POST" | "PATCH"; body: string } | { method: "DELETE" };
+const { request } = vi.hoisted(() => ({ request: vi.fn<(path: string, init?: WriteOptions) => Promise<unknown>>() }));
 vi.mock("../../lib/api", () => ({ staffRequest: request }));
 const saved = { id: 3, owner_username: "manager", name: "Drills", entity: "inventory", state: { q: "drill", ordering: "name", page: "2" }, shared: false };
 beforeEach(() => { request.mockReset(); request.mockResolvedValue({ count: 1, next: null, previous: null, results: [saved] }); });
@@ -14,7 +15,7 @@ const pick = async (name: string, loaded = "Drills") => {
   openMenu(); await screen.findByRole("menuitem", { name: loaded }); fireEvent.click(screen.getByRole("menuitem", { name }));
 };
 function mount(canShare = false) {
-  const restore = vi.fn();
+  const restore = vi.fn<(state: Record<string, string>) => void>();
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   render(<QueryClientProvider client={client}><StaffListContext.Provider value={{ ownerName: "manager", canShare }}><SavedViewsMenu makerspaceId={7} entity="inventory" state={{ q: "laser", ordering: "-name", page: "1" }} onRestore={restore} /></StaffListContext.Provider></QueryClientProvider>);
   return restore;
@@ -30,7 +31,8 @@ describe("SavedViewsMenu", () => {
     expect(screen.queryByLabelText("Share to this makerspace")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Save view" }));
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/makerspaces/7/saved-views", expect.objectContaining({ method: "POST" })));
-    const call = request.mock.calls.find(([_url, options]) => options?.method === "POST")!;
+    const call = request.mock.calls.find(([_url, options]) => options?.method === "POST");
+    if (call?.[1]?.method !== "POST") throw new Error("The saved view POST is missing");
     expect(JSON.parse(call[1].body)).toEqual({ name: "Lasers", entity: "inventory", state: { q: "laser", ordering: "-name", page: "1" }, shared: false });
   });
 
@@ -58,6 +60,7 @@ describe("SavedViewsMenu", () => {
     await pick("More views");
     await pick("Manage views…", "Last");
     fireEvent.click(await screen.findByRole("button", { name: "Delete Last" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Delete saved view?" })).getByRole("button", { name: "Delete view" }));
     await waitFor(() => expect(removed).toBe(true));
     await pick("Drills");
     expect(removed).toBe(true);

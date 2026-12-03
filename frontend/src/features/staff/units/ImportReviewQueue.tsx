@@ -47,13 +47,14 @@ export function ImportReviewQueue({ makerspaceId }: { makerspaceId: number }) {
             onClick={() => { decide.reset(); setRejecting(row); }}>{t`Reject`}</button>
         </div>} />;
     })}</div>
-    {decide.error && !rejecting ? <div className="mt-2"><ErrorText message={unitErrorText(decide.error)} /></div> : null}
+    {decide.error && !rejecting ? <div className="mt-2"><ErrorText message={unitErrorText(decide.error)}
+      onRetry={isRetryable(decide.error) ? () => { if (decide.variables) decide.mutate(decide.variables); } : undefined} /></div> : null}
     {/* UX-B P2: a reject cancels the row for good, so it is confirmed; a refusal shows inside the dialog. */}
     <ConfirmDialog open={rejecting !== null} tone="danger" title={t`Reject this imported row?`}
       message={t`The row for ${rejecting?.name ?? ""} is cancelled and no invitation is sent. To add this person later, import them again.`}
-      confirmLabel={decide.isPending ? t`Rejecting…` : t`Reject`} pending={decide.isPending}
+      confirmLabel={decide.isPending ? t`Rejecting…` : decide.error && isRetryable(decide.error) ? t`Retry` : t`Reject`} pending={decide.isPending}
       error={decide.error ? new Error(unitErrorText(decide.error)) : undefined}
       onCancel={() => { setRejecting(null); decide.reset(); }}
-      onConfirm={() => { if (rejecting) decide.mutate({ id: rejecting.id, decision: "reject" }); }} />
+      onConfirm={() => { if (rejecting && !decide.isPending) decide.mutate({ id: rejecting.id, decision: "reject" }); }} />
   </Panel>;
 }

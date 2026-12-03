@@ -1,8 +1,9 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
 
-import { Callout } from "../../../components/ui";
-import { StructuredApiError } from "../../../lib/api";
+import { Callout, ErrorText } from "../../../components/ui";
+import { isRetryable, placeFieldErrors, StructuredApiError } from "../../../lib/api/errors";
+import { wireFieldErrors } from "../fieldErrorWiring";
 import type { AnalyticsScope } from "./analyticsApi";
 import { GrafanaDashboardsEditor } from "./GrafanaDashboardsEditor";
 import { GrafanaTokenCard } from "./GrafanaTokenCard";
@@ -15,11 +16,17 @@ const message = (error: unknown) => error instanceof StructuredApiError ? error.
 /** Space Manager (or the superadmin for the platform): the Grafana URL, organization,
  *  write-only token, dashboards to show, connection test and the provisioning bundle. */
 export function GrafanaSettings({ scope }: { scope: AnalyticsScope }) {
+  return <GrafanaConnectionEditor key={scope.kind === "space" ? scope.makerspaceId : scope.kind} scope={scope} />;
+}
+
+function GrafanaConnectionEditor({ scope }: { scope: AnalyticsScope }) {
   const connection = useGrafanaConnection(scope);
   const { update } = useGrafanaMutations(scope);
+  const errorIds = useId();
   const [url, setUrl] = useState("");
   const [orgId, setOrgId] = useState("1");
   const [dashboards, setDashboards] = useState<GrafanaDashboardEntry[]>([]);
+  const [submittedRows, setSubmittedRows] = useState<number[]>([]);
   useEffect(() => {
     if (!connection.data) return;
     setUrl(connection.data.grafana_url);
@@ -28,16 +35,26 @@ export function GrafanaSettings({ scope }: { scope: AnalyticsScope }) {
   }, [connection.data]);
 
   if (connection.isLoading) return <LogoLoader size={48} className="min-h-40 py-3" />;
-  if (connection.error || !connection.data) {
+  if (!connection.data || (connection.error instanceof StructuredApiError && connection.error.status < 500)) {
     return <Callout size="inline" tone="danger" lead="Grafana settings could not load." body={message(connection.error)} />;
   }
   const data = connection.data;
+  const error = update.error;
+  const failedPatch = update.variables;
+  const retryable = error instanceof StructuredApiError ? error.status >= 500 : isRetryable(error);
+  const placed = placeFieldErrors(error, ["grafana_url", "org_id", "dashboards"], message(error));
+  const wire = wireFieldErrors(placed.on, errorIds);
+  const urlError = wire("grafana_url");
+  const orgError = wire("org_id");
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (update.isPending) return;
+    const submitted = dashboards.flatMap((row, index) => row.uid.trim() ? [{ row, index }] : []);
+    setSubmittedRows(submitted.map(({ index }) => index));
     update.mutate({
       grafana_url: url.trim(),
       org_id: Number(orgId) || 1,
-      dashboards: dashboards.filter((row) => row.uid.trim()).map((row) => ({
+      dashboards: submitted.map(({ row }) => ({
         uid: row.uid.trim(), title: row.title.trim(), mode: row.mode,
         public_token: row.mode === "public" ? row.public_token.trim() : "",
       })),
@@ -52,8 +69,9 @@ export function GrafanaSettings({ scope }: { scope: AnalyticsScope }) {
           {t`Grafana URL`}
           <span className="font-normal text-muted">{t`The address of your Grafana, for example https://grafana.example.org.`}</span>
           <input className="desk-input" type="url" placeholder="https://grafana.example.org" value={url}
-            onChange={(event) => setUrl(event.target.value)} />
+            {...urlError.control} onChange={(event) => setUrl(event.target.value)} />
         </label>
+        {urlError.message}
         {scope.kind === "space" && !data.private_hosts_allowed ? (
           <p className="text-sm text-muted">{t`A Grafana on a private or local address works only after the operator allows it.`}</p>
         ) : null}
@@ -61,10 +79,15 @@ export function GrafanaSettings({ scope }: { scope: AnalyticsScope }) {
           {t`Organization ID`}
           <span className="font-normal text-muted">{t`The Grafana organization that holds these dashboards. Usually 1.`}</span>
           <input className="desk-input w-28" inputMode="numeric" value={orgId}
-            onChange={(event) => setOrgId(event.target.value.replace(/\D/g, ""))} />
+            {...orgError.control} onChange={(event) => setOrgId(event.target.value.replace(/\D/g, ""))} />
         </label>
-        <GrafanaDashboardsEditor rows={dashboards} onChange={setDashboards} />
-        {update.error ? <Callout size="inline" tone="danger" lead="Not saved." body={message(update.error)} /> : null}
+        {orgError.message}
+        <GrafanaDashboardsEditor rows={dashboards} disabled={update.isPending}
+          error={error instanceof StructuredApiError && error.status === 400 ? error.body.dashboards : undefined}
+          message={placed.on("dashboards")} submittedRows={submittedRows} onChange={setDashboards}
+          onRowsChanged={() => { if (placed.on("dashboards")) update.reset(); }} />
+        <ErrorText message={placed.general}
+          onRetry={error && retryable && failedPatch ? () => update.mutate(failedPatch) : undefined} />
         <div><button className="desk-button-primary" type="submit" disabled={update.isPending}>{t`Save Grafana connection`}</button></div>
       </form>
       <GrafanaTokenCard scope={scope} connection={data} />

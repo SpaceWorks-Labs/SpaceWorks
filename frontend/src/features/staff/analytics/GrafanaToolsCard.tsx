@@ -1,8 +1,8 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 
-import { Callout } from "../../../components/ui";
-import { StructuredApiError } from "../../../lib/api";
+import { Callout, ErrorText } from "../../../components/ui";
+import { isRetryable, StructuredApiError } from "../../../lib/api/errors";
 import type { AnalyticsScope } from "./analyticsApi";
 import { downloadGrafanaBundle, type GrafanaConnection, useGrafanaMutations } from "./grafanaApi";
 import { BoxArt } from "../../../components/BoxSpinner";
@@ -26,13 +26,15 @@ export function GrafanaToolsCard({ scope, connection }: { scope: AnalyticsScope;
     }
   };
   const result = test.data;
+  const error = test.error;
+  const retryable = error instanceof StructuredApiError ? error.status >= 500 : isRetryable(error);
   return (
     <div className="grid gap-3">
       <div className="grid gap-2">
         <div><button className="desk-button" type="button" disabled={test.isPending || !connection.grafana_url}
           onClick={() => test.mutate()}>{test.isPending ? <><BoxArt size={16} mono />{t`Testing…`}</> : t`Test connection`}</button></div>
         <p className="text-sm text-muted">{t`Checks that Grafana answers and that the saved token can list dashboards.`}</p>
-        {test.error ? <Callout size="inline" tone="danger" lead="Test failed." body={message(test.error)} /> : null}
+        {error ? <ErrorText message={message(error)} onRetry={retryable ? () => test.mutate() : undefined} /> : null}
         {result ? (
           <div role="status" className="grid gap-1 text-sm">
             <p className="font-semibold text-ink">{result.ok ? t`Grafana is reachable.` : t`Grafana is not working yet.`}

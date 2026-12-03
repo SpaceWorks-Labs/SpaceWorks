@@ -2,8 +2,9 @@ import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { Field, SettingsRow } from "../../components/ui";
+import { ErrorText, Field, SettingsRow } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
+import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { useStaffGet } from "./panels/shared";
 import { SettingsEditorActions } from "./SettingsEditorActions";
 import { SettingsQueryState } from "./SettingsQueryState";
@@ -30,17 +31,19 @@ export function LoanReservationPolicySettings({ makerspaceId }: { makerspaceId: 
     onSuccess: data => { client.setQueryData(reservationPolicyKey(makerspaceId), data); setForm(data); },
   });
   const dirty = Boolean(form && query.data && JSON.stringify(form) !== JSON.stringify(query.data));
+  const submit = () => { if (form && dirty && !save.isPending) save.mutate(form); };
+  const errors = placeFieldErrors(save.error, FIELDS.map(([field]) => field));
   return <SettingsQueryState query={query} resource={t`pickup and waitlist timing`}>{form ? <SettingsRow label={t`Pickup and waitlist timing`}
     helper={t`Applies when Pickup windows, Loan reservations or the Loan waitlist are switched on in Features.`}>
-    <form className="@container grid gap-3 rounded-md border border-line p-4" onSubmit={event => { event.preventDefault(); save.mutate(form); }}>
+    <form className="@container grid gap-3 rounded-md border border-line p-4" onSubmit={event => { event.preventDefault(); submit(); }}>
       <div className="grid gap-3 @md:grid-cols-3">
-        {FIELDS.map(([field, label, hint]) => <Field key={field} label={label} hint={hint}>
+        {FIELDS.map(([field, label, hint]) => <Field key={field} label={label} hint={hint} error={errors.on(field)}>
           <input className="desk-input" type="number" required min={0} step={1} value={form[field]} disabled={save.isPending}
             onChange={event => setForm({ ...form, [field]: Number(event.target.value) })} />
         </Field>)}
       </div>
       <div><SettingsEditorActions dirty={dirty} onDiscard={() => setForm(query.data ?? null)} pending={save.isPending} disabled={save.isPending} /></div>
-      {save.error ? <p className="text-sm text-danger" role="alert">{save.error.message}</p> : null}
+      {errors.general ? <ErrorText message={errors.general} onRetry={dirty && isRetryable(save.error) ? submit : undefined} /> : null}
       {save.isSuccess && !dirty ? <p className="text-sm text-muted" role="status">{t`Pickup and waitlist timing saved.`}</p> : null}
     </form></SettingsRow> : null}</SettingsQueryState>;
 }

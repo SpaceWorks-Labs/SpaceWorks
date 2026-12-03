@@ -4,8 +4,9 @@ import { SettingsRow } from "../../components/ui";
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { StatusPill as Badge, ConfirmDialog, ListRow, OverflowMenu, EmptyState } from "../../components/ui";
+import { StatusPill as Badge, ConfirmDialog, ListRow, OverflowMenu, EmptyState, ErrorBlock, ErrorText, Field } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
+import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { type Makerspace, useStaffGet } from "./StaffPanels";
 
 type KioskStation = {
@@ -55,53 +56,61 @@ export function KioskStationSettings({ makerspace }: { makerspace: Makerspace })
     onSuccess: (data, station) => { setSecret({ ...station, pin: data.pin }); setRevealFor(null); setPassword(""); },
   });
 
+  const canCreate = !stations.error && !create.isPending && Boolean(name.trim());
+  const createStation = () => { if (canCreate) create.mutate(); };
+  const revealPin = () => { if (revealFor && password && !reveal.isPending) reveal.mutate(revealFor); };
+  const createErrors = placeFieldErrors(create.error, ["name", "kind"]);
+  const revealErrors = placeFieldErrors(reveal.error, ["current_password"]);
+
   function submit(event: FormEvent) {
     event.preventDefault();
-    create.mutate();
+    createStation();
   }
 
   return <SettingsRow label={t`Kiosk stations`} helper={t`A Station PIN only unlocks the kiosk. Every handover still needs a signed-in staff operator, and is recorded against that person.`}><div className="@container grid min-w-0 gap-4">
     <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={submit}>
-      <label className="grid gap-1 text-sm">{t`Name`}<input id="kiosk-station-name" className="desk-input" required maxLength={160} value={name} onChange={(event) => setName(event.target.value)} /></label>
-      <label className="grid gap-1 text-sm">{t`Kind`}<select className="desk-input max-w-full" value={kind} onChange={(event) => setKind(event.target.value as KioskStation["kind"])}>
+      <Field label={t`Name`} error={createErrors.on("name")}><input id="kiosk-station-name" className="desk-input" required maxLength={160} value={name} onChange={(event) => setName(event.target.value)} /></Field>
+      <Field label={t`Kind`} error={createErrors.on("kind")}><select className="desk-input max-w-full" value={kind} onChange={(event) => setKind(event.target.value === "scanner" ? "scanner" : "handover")}>
         <option value="handover">{t`Handover`}</option>
         <option value="scanner">{t`Scanner`}</option>
-      </select></label>
-      <button className="desk-button-primary" type="submit" disabled={create.isPending || !name.trim()}>{t`Create station`}</button>
+      </select></Field>
+      <button className="desk-button-primary" type="submit" disabled={!canCreate}>{t`Create station`}</button>
     </form>
-    {create.isError ? <p className="mt-2 text-sm text-danger" role="alert">{t`The station could not be created.`}</p> : null}
+    {createErrors.general ? <ErrorText message={createErrors.general} onRetry={canCreate && isRetryable(create.error) ? createStation : undefined} /> : null}
     {secret?.pin ? <div className="mt-4 rounded-md border border-line p-3" role="status">
       <p className="text-sm">{t`PIN for `}<strong>{secret.name}</strong> {t` (shown once): `}<span className="tabular-nums text-lg tracking-widest">{secret.pin}</span></p>
       {secret.station_url ? <p className="mt-1 break-all code-text text-xs text-muted">{secret.station_url}</p> : null}
     </div> : null}
 
     {!stations.isLoading && !stations.error && !stations.data?.length ? <EmptyState message={t`No stations yet. Create your first station.`} /> : null}
-    {rotate.error || disable.error ? <p role="alert" className="text-sm text-danger">{(rotate.error ?? disable.error)?.message}</p> : null}
+    <ErrorBlock error={rotateFor ? null : rotate.error} onRetry={() => { if (rotate.variables !== undefined) rotate.mutate(rotate.variables); }} />
+    <ErrorBlock error={disable.error} onRetry={() => { if (disable.variables !== undefined) disable.mutate(disable.variables); }} />
     <SettingsQueryState query={stations} resource={t`kiosk stations`} />
     <ul className="mt-4 grid gap-2">
       {(stations.data ?? []).map(station => <li key={station.id}>
         <ListRow title={station.name} meta={<span className="flex flex-wrap items-center gap-2">
           <Badge label={station.kind === "scanner" ? t`Scanner` : t`Handover`} /><Badge label={station.enabled ? t`Enabled` : t`Disabled`} tone={station.enabled ? "success" : "warn"} />
         </span>} right={<div className="flex flex-wrap items-center gap-2">
-          <button className="desk-button" type="button" disabled={rotate.isPending} onClick={() => station.enabled ? setRotateFor(station) : rotate.mutate(station.id)}>{station.enabled ? t`Rotate PIN` : t`Re-enable with new PIN`}</button>
+          <button className="desk-button" type="button" disabled={rotate.isPending} onClick={() => { rotate.reset(); if (station.enabled) setRotateFor(station); else rotate.mutate(station.id); }}>{station.enabled ? t`Rotate PIN` : t`Re-enable with new PIN`}</button>
           {station.enabled ? <OverflowMenu label={t`Actions for ${station.name}`} actions={[
-            { label: t`Reveal PIN`, onClick: () => { setRevealFor(station); setPassword(""); } },
+            { label: t`Reveal PIN`, onClick: () => { reveal.reset(); setRevealFor(station); setPassword(""); } },
             { label: t`Disable`, tone: "danger", onClick: () => disable.mutate(station.id), pending: disable.isPending,
               confirm: { title: t`Disable station?`, message: t`${station.name} is locked out until it is re-enabled with a new PIN.`, confirmLabel: t`Disable station` } },
           ]} /> : null}
         </div>} />
       </li>)}
     </ul>
-    {revealFor ? <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); reveal.mutate(revealFor); }}>
-      <label className="grid gap-1 text-sm">{t`Your current password to reveal ${revealFor.name}`}<input className="desk-input" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+    {revealFor ? <form className="mt-4 flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); revealPin(); }}>
+      <Field label={t`Your current password to reveal ${revealFor.name}`} error={revealErrors.on("current_password")}><input className="desk-input" type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} /></Field>
       <button className="desk-button-primary" type="submit" disabled={reveal.isPending || !password}>{t`Reveal`}</button>
       <button className="desk-button" type="button" onClick={() => setRevealFor(null)}>{t`Cancel`}</button>
-      {reveal.isError ? <p className="text-sm text-danger" role="alert">{t`The PIN could not be revealed. Check your password, or rotate the PIN instead.`}</p> : null}
+      {revealErrors.general ? <ErrorText message={revealErrors.general} onRetry={password && isRetryable(reveal.error) ? revealPin : undefined} /> : null}
     </form> : null}
-    <ConfirmDialog open={rotateFor !== null} tone="danger" pending={rotate.isPending} confirmLabel={t`Rotate PIN`}
+    <ConfirmDialog open={rotateFor !== null} tone="danger" pending={rotate.isPending} error={rotate.error}
+      confirmLabel={rotate.error && isRetryable(rotate.error) ? t`Retry` : t`Rotate PIN`}
       title={t`Rotate the PIN for ${rotateFor?.name ?? ""}?`}
       message={t`The current PIN stops working at once. Anyone using this station must enter the new PIN, which is shown once.`}
-      onCancel={() => setRotateFor(null)}
-      onConfirm={() => rotateFor && rotate.mutate(rotateFor.id, { onSettled: () => setRotateFor(null) })} />
+      onCancel={() => { setRotateFor(null); rotate.reset(); }}
+      onConfirm={() => { if (rotateFor && !rotate.isPending) rotate.mutate(rotateFor.id, { onSuccess: () => setRotateFor(null) }); }} />
   </div></SettingsRow>;
 }

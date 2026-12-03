@@ -1,11 +1,12 @@
 import { t } from "@lingui/core/macro";
 import { SettingsEditorActions } from "./SettingsEditorActions";
-import { SettingsRow } from "../../components/ui";
+import { ErrorText, Field, SettingsRow } from "../../components/ui";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { StatusPill as Badge } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
+import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import type { Makerspace } from "./StaffPanels";
 
 type Props = {
@@ -45,6 +46,8 @@ export function MakerspaceFilamentSettings({ makerspace, settings, loading }: Pr
   const invalid = Number.isNaN(nextNumber) || nextNumber < 0;
   const saveDisabled =
     loading || updateThreshold.isPending || invalid || nextNumber === currentNumber;
+  const errors = placeFieldErrors(updateThreshold.error, ["filament_low_stock_threshold_grams"]);
+  const submit = () => { if (!saveDisabled) updateThreshold.mutate(normalizedThreshold); };
 
   return (
     <SettingsRow label={t`Filament low-stock threshold`} helper={t`Auto-add a printing to-buy item when an active spool reaches this remaining weight. Set 0 to turn it off.`}><div className="@container grid min-w-0 gap-4">
@@ -52,9 +55,7 @@ export function MakerspaceFilamentSettings({ makerspace, settings, loading }: Pr
         className="grid min-w-0 gap-3  md:items-end"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!saveDisabled) {
-            updateThreshold.mutate(normalizedThreshold);
-          }
+          submit();
         }}
       >
         <div className="grid min-w-0 max-w-2xl gap-2 md:items-start">
@@ -65,13 +66,9 @@ export function MakerspaceFilamentSettings({ makerspace, settings, loading }: Pr
             </Badge>
           </div>
 
-          {updateThreshold.error ? (
-            <p className="text-sm text-danger">{updateThreshold.error.message}</p>
-          ) : null}
-          {invalid ? <p className="text-sm text-danger">{t`Enter zero or a positive gram value.`}</p> : null}
+          {errors.general ? <ErrorText message={errors.general} onRetry={isRetryable(updateThreshold.error) && !saveDisabled ? submit : undefined} /> : null}
         </div>
-        <label className="grid gap-1 text-sm font-semibold text-ink">
-          {t`Threshold (g)`}<input
+        <Field label={t`Threshold (g)`} error={invalid ? t`Enter zero or a positive gram value.` : errors.on("filament_low_stock_threshold_grams")}><input
             className="desk-input"
             type="number"
             min={0}
@@ -80,7 +77,7 @@ export function MakerspaceFilamentSettings({ makerspace, settings, loading }: Pr
             disabled={loading || updateThreshold.isPending}
             onChange={(event) => setThresholdInput(event.target.value)}
           />
-        </label>
+        </Field>
         <SettingsEditorActions dirty={nextNumber !== currentNumber} onDiscard={() => setThresholdInput(String(currentThreshold))} pending={updateThreshold.isPending} disabled={saveDisabled} />
       </form>
     </div></SettingsRow>

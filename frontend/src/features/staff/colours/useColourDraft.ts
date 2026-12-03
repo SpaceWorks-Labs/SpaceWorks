@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
 import { brandContrastReport } from "../../../lib/brandColours";
@@ -6,7 +6,7 @@ import type { Makerspace } from "../StaffPanels";
 
 export type Look = "light" | "dark" | "system";
 type Colours = { primary: string; accent: string; mode: Look };
-const LOOKS: readonly string[] = ["light", "dark", "system"];
+type ColourWrite = { id: number; slug: string; theme: Record<string, string>; undoOnSuccess: Colours | null };
 const SHARED_KEYS = ["makerspaces", "member", "runtime-tenant", "runtime-tenant-origin", "public-makerspaces"];
 
 /** Draft colours, the same contrast verdict the API applies, save, and a one-step undo of the last save. */
@@ -15,9 +15,10 @@ export function useColourDraft(makerspace: Makerspace, settings: Makerspace | un
   const saved = settings?.theme_config ?? {};
   const savedPrimary = typeof saved.primary_color === "string" ? saved.primary_color : "";
   const savedAccent = typeof saved.accent_color === "string" ? saved.accent_color : "";
-  const savedMode = (LOOKS.includes(saved.mode) ? saved.mode : "light") as Look;
+  const savedMode = saved.mode === "dark" || saved.mode === "system" ? saved.mode : "light";
   const [draft, setDraft] = useState<Colours>({ primary: savedPrimary, accent: savedAccent, mode: savedMode });
   const [undo, setUndo] = useState<Colours | null>(null);
+  const writesInFlight = useRef(new Set<number>());
   useEffect(() => { setDraft({ primary: savedPrimary, accent: savedAccent, mode: savedMode }); }, [makerspace.id, savedPrimary, savedAccent, savedMode]);
   useEffect(() => { setUndo(null); }, [makerspace.id]);
   const theme = { ...saved, mode: draft.mode, primary_color: draft.primary.trim(), accent_color: draft.accent.trim() };
@@ -25,8 +26,8 @@ export function useColourDraft(makerspace: Makerspace, settings: Makerspace | un
   const blocked = !report.valid || report.failures.length > 0;
   const dirty = theme.primary_color !== savedPrimary || theme.accent_color !== savedAccent || draft.mode !== savedMode;
   const mutation = useMutation({
-    mutationFn: (input: { id: number; slug: string; colours: Colours }) => staffRequest<Makerspace>(`/admin/makerspaces/${input.id}`, {
-      method: "PATCH", body: JSON.stringify({ theme_config: { ...saved, mode: input.colours.mode, primary_color: input.colours.primary, accent_color: input.colours.accent } }),
+    mutationFn: (input: ColourWrite) => staffRequest<Makerspace>(`/admin/makerspaces/${input.id}`, {
+      method: "PATCH", body: JSON.stringify({ theme_config: input.theme }),
     }),
     onSuccess: (_result, input) => {
       queryClient.invalidateQueries({ queryKey: ["makerspace-settings", input.id] });
@@ -34,19 +35,27 @@ export function useColourDraft(makerspace: Makerspace, settings: Makerspace | un
       queryClient.invalidateQueries({ queryKey: ["tenant-bootstrap", input.slug] });
       for (const key of SHARED_KEYS) void queryClient.invalidateQueries({ queryKey: [key] });
     },
+    onSettled: (_result, _error, input) => { writesInFlight.current.delete(input.id); },
   });
   const { reset } = mutation;
   useEffect(() => { reset(); }, [makerspace.id, reset]);
+  const write = (input: ColourWrite) => {
+    if (input.id !== makerspace.id || mutation.isPending || writesInFlight.current.has(input.id)) return;
+    writesInFlight.current.add(input.id);
+    mutation.mutate(input, { onSuccess: () => setUndo(input.undoOnSuccess) });
+  };
+  const submit = (nextTheme: Record<string, string>, undoOnSuccess: Colours | null) =>
+    write({ id: makerspace.id, slug: makerspace.slug, theme: nextTheme, undoOnSuccess });
   const save = () => {
-    if (!settings || blocked || !dirty || mutation.isPending) return;
-    const before = { primary: savedPrimary, accent: savedAccent, mode: savedMode };
-    mutation.mutate({ id: makerspace.id, slug: makerspace.slug, colours: { primary: theme.primary_color, accent: theme.accent_color, mode: draft.mode } },
-      { onSuccess: () => setUndo(before) });
+    if (!settings || blocked || !dirty) return;
+    submit(theme, { primary: savedPrimary, accent: savedAccent, mode: savedMode });
   };
   const undoSave = () => {
-    if (!undo || mutation.isPending) return;
-    mutation.mutate({ id: makerspace.id, slug: makerspace.slug, colours: undo }, { onSuccess: () => setUndo(null) });
+    if (!undo) return;
+    submit({ ...saved, mode: undo.mode, primary_color: undo.primary, accent_color: undo.accent }, null);
   };
-  return { draft, setDraft, theme, report, blocked, dirty, mutation, save, undoSave, canUndo: Boolean(undo) && !dirty,
+  const failedWrite = mutation.variables;
+  const retry = failedWrite && failedWrite.id === makerspace.id ? () => write(failedWrite) : undefined;
+  return { draft, setDraft, theme, report, blocked, dirty, mutation, save, undoSave, retry, canUndo: Boolean(undo) && !dirty,
     discard: () => setDraft({ primary: savedPrimary, accent: savedAccent, mode: savedMode }) };
 }

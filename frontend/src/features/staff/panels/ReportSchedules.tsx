@@ -2,7 +2,8 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ConfirmDialog, EmptyState, OverflowMenu, RelativeTime, StatusPill } from "../../../components/ui";
+import { ConfirmDialog, EmptyState, ErrorText, OverflowMenu, RelativeTime, StatusPill } from "../../../components/ui";
+import { isRetryable } from "../../../lib/api/errors";
 import type { ReportCatalogItem } from "./operationsReportsConfig";
 import { emptyScheduleForm, ReportScheduleForm, scheduleToForm } from "./ReportScheduleForm";
 import {
@@ -37,7 +38,8 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
   const [runResult, setRunResult] = useState<{ id: number; delivery: ReportDelivery } | null>(null);
   const refresh = () => client.invalidateQueries({ queryKey: reportScheduleKeys.list(makerspaceId) });
   const save = useMutation({
-    mutationFn: (input: ReportScheduleInput) => (editing ? updateSchedule(editing.id, input) : createSchedule(makerspaceId, input)),
+    mutationFn: ({ id, input }: { id: number | null; input: ReportScheduleInput }) =>
+      id === null ? createSchedule(makerspaceId, input) : updateSchedule(id, input),
     onSuccess: () => {
       setEditing(null);
       setCreating(false);
@@ -65,7 +67,13 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
   const title = (key: string) => reports.find((report) => report.key === key)?.title ?? key;
   const destinationLabel = (id: number | null) =>
     id == null ? null : destinations.data?.find((destination) => destination.id === id)?.label ?? t`destination #${id}`;
-  const error = save.error ?? toggle.error ?? remove.error ?? run.error;
+  const error = save.error ?? toggle.error ?? run.error;
+  const canRetrySave = (creating || editing) && save.variables?.id === (editing?.id ?? null);
+  const retry = () => {
+    if (save.error && save.variables && canRetrySave) save.mutate(save.variables);
+    else if (toggle.error && toggle.variables) toggle.mutate(toggle.variables);
+    else if (run.error && run.variables !== undefined) run.mutate(run.variables);
+  };
   const chatDestinations = (destinations.data ?? []).filter((destination) => destination.is_active);
 
   return (
@@ -73,7 +81,8 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
       <p className="mb-3 text-sm text-muted">
         {t`Generate an export on a cadence and deliver it to a chat destination, by email, or both. Files expire after the retention window.`}</p>
       {schedules.isLoading ? <LogoLoader size={48} className="min-h-24 py-3" /> : null}
-      {schedules.isError ? <p className="text-sm text-danger" role="alert">{scheduleErrorText(schedules.error, "Could not load schedules.")}</p> : null}
+      {schedules.isError ? <ErrorText message={scheduleErrorText(schedules.error, t`Could not load schedules.`)}
+        onRetry={isRetryable(schedules.error) ? () => void schedules.refetch() : undefined} /> : null}
       {schedules.data?.length === 0 ? <EmptyState message={t`No schedules yet. Create your first scheduled report.`} /> : null}
       {schedules.data?.map((schedule) => (
         <div key={schedule.id} className="border-t border-line py-3">
@@ -100,10 +109,10 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
               <StatusPill tone={schedule.is_active ? "success" : "neutral"} label={schedule.is_active ? t`Active` : t`Paused`} />
               <button className="desk-button" type="button" disabled={run.isPending && run.variables === schedule.id} onClick={() => run.mutate(schedule.id)}>{run.isPending && run.variables === schedule.id ? t`Running…` : t`Run now`}</button>
               <OverflowMenu label={t`Actions for ${title(schedule.report_key)}`} actions={[
-                { label: t`Edit`, onClick: () => { setCreating(false); setEditing(schedule); } },
+                { label: t`Edit`, disabled: save.isPending, onClick: () => { save.reset(); setCreating(false); setEditing(schedule); } },
                 { label: schedule.is_active ? t`Pause` : t`Resume`, disabled: toggle.isPending && toggle.variables?.id === schedule.id,
                   disabledReason: toggle.isPending && toggle.variables?.id === schedule.id ? t`Updating this schedule.` : undefined, onClick: () => toggle.mutate(schedule) },
-                { label: t`Delete`, tone: "danger", onClick: () => setDeleting(schedule) },
+                { label: t`Delete`, tone: "danger", onClick: () => { remove.reset(); setDeleting(schedule); } },
               ]} />
             </div>
           </div>
@@ -124,7 +133,7 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
                 initial={scheduleToForm(schedule)}
                 editing
                 pending={save.isPending}
-                onSubmit={(input) => save.mutate(input)}
+                onSubmit={(input) => { if (!save.isPending) save.mutate({ id: schedule.id, input }); }}
                 onCancel={() => setEditing(null)}
               />
             </div>
@@ -139,23 +148,25 @@ export function ReportSchedules({ makerspaceId, reports }: { makerspaceId: numbe
             initial={emptyScheduleForm(reports)}
             editing={false}
             pending={save.isPending}
-            onSubmit={(input) => save.mutate(input)}
+            onSubmit={(input) => { if (!save.isPending) save.mutate({ id: null, input }); }}
             onCancel={() => setCreating(false)}
           />
         ) : (
-          <button className="desk-button-primary" type="button" disabled={!reports.length} title={!reports.length ? t`Choose an available schedulable report.` : undefined} onClick={() => { setEditing(null); setCreating(true); }}>
+          <button className="desk-button-primary" type="button" disabled={!reports.length || save.isPending} title={!reports.length ? t`Choose an available schedulable report.` : undefined} onClick={() => { save.reset(); setEditing(null); setCreating(true); }}>
             {t`New schedule`}</button>
         )}
       </div>
-      {error ? <p className="mt-2 text-sm text-danger" role="alert">{scheduleErrorText(error, "Could not update the schedule.")}</p> : null}
+      {error ? <ErrorText message={scheduleErrorText(error, t`Could not update the schedule.`)}
+        onRetry={isRetryable(error) && (!save.error || canRetrySave) ? retry : undefined} /> : null}
       <ConfirmDialog
         open={Boolean(deleting)}
         title={t`Delete schedule`}
         message={deleting ? t`Delete the ${title(deleting.report_key)} schedule? Its stored deliveries are removed too.` : ""}
-        confirmLabel={t`Delete schedule`}
+        confirmLabel={remove.error && isRetryable(remove.error) ? t`Retry` : t`Delete schedule`}
         tone="danger"
         pending={remove.isPending}
-        onConfirm={() => deleting && remove.mutate(deleting.id)}
+        error={remove.error}
+        onConfirm={() => { if (deleting && !remove.isPending) remove.mutate(deleting.id); }}
         onCancel={() => setDeleting(null)}
       />
     </Panel>

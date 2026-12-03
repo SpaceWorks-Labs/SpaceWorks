@@ -1,12 +1,12 @@
 import { t } from "@lingui/core/macro";
 import { SettingsQueryState } from "./SettingsQueryState";
 import { SettingsEditorActions } from "./SettingsEditorActions";
-import { SettingsRow } from "../../components/ui";
+import { ErrorText, Field, SettingsRow } from "../../components/ui";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { Field } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
+import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { useStaffGet } from "./panels/shared";
 
 export type LoanPolicy = {
@@ -56,8 +56,11 @@ export function MakerspaceLoanPolicySettings({ makerspaceId, enabledFeatures, en
     && enabledModules.includes("member_accounts") && !enabledModules.includes("membership");
   if (query.error) return <SettingsQueryState query={query} resource={t`loan policy`} />;
   if (!form) return <SettingsQueryState query={query} resource={t`loan policy`} />;
-  return <SettingsQueryState query={query} resource={t`loan policy`}><SettingsRow label={t`Loan policy`} helper={t`Set loan periods and borrower reminders.`}><form className="@container mt-5 grid gap-3 rounded-md border border-line p-4" onSubmit={(event) => {
-    event.preventDefault();
+  const visibleNumbers = NUMBERS.filter(([, , , , feature]) => !feature || enabledFeatures.includes(feature));
+  const errors = placeFieldErrors(save.error, ["loan_reminder_offsets_hours", ...visibleNumbers.map(([field]) => field),
+    ...(enabledFeatures.includes("loans.renewals") ? ["loan_renewal_mode"] : [])]);
+  const submit = () => {
+    if (save.isPending) return;
     const parts = offsets.trim() ? offsets.split(",").map((part) => part.trim()) : [];
     const numbers = parts.map(Number);
     if (parts.some((part) => !/^-?\d+$/.test(part)) || numbers.length > 100 || new Set(numbers).size !== numbers.length || numbers.some((n) => n < -8760 || n > 8760)) {
@@ -66,14 +69,15 @@ export function MakerspaceLoanPolicySettings({ makerspaceId, enabledFeatures, en
     }
     setProblem("");
     save.mutate({ ...form, loan_reminder_offsets_hours: numbers });
-  }}>
+  };
+  return <SettingsQueryState query={query} resource={t`loan policy`}><SettingsRow label={t`Loan policy`} helper={t`Set loan periods and borrower reminders.`}><form className="@container mt-5 grid gap-3 rounded-md border border-line p-4" onSubmit={event => { event.preventDefault(); submit(); }}>
 
 
     <div className="grid gap-3 @md:grid-cols-2">
-      {NUMBERS.filter(([, , , , feature]) => !feature || enabledFeatures.includes(feature)).map(([field, label, min, max]) => <Field key={field} label={label}>
+      {visibleNumbers.map(([field, label, min, max]) => <Field key={field} label={label} error={errors.on(field)}>
         <input className="desk-input" type="number" required min={min} max={max} step="1" value={form[field]} disabled={save.isPending} onChange={(event) => setForm({ ...form, [field]: Number(event.target.value) })} />
       </Field>)}
-      {enabledFeatures.includes("loans.renewals") ? <Field label={t`Renewal mode`}><select className="desk-input max-w-full" value={form.loan_renewal_mode} disabled={save.isPending} onChange={(event) => setForm({ ...form, loan_renewal_mode: event.target.value as LoanPolicy["loan_renewal_mode"] })}>
+      {enabledFeatures.includes("loans.renewals") ? <Field label={t`Renewal mode`} error={errors.on("loan_renewal_mode")}><select className="desk-input max-w-full" value={form.loan_renewal_mode} disabled={save.isPending} onChange={(event) => setForm({ ...form, loan_renewal_mode: event.target.value as LoanPolicy["loan_renewal_mode"] })}>
         <option value="off">{t`Off`}</option><option value="auto">{t`Automatic within policy`}</option>
       </select></Field> : null}
       {selfRenewal && form.account_self_renewal !== undefined ? <label className="flex min-h-11 items-center gap-3 text-sm @md:col-span-2">
@@ -82,12 +86,13 @@ export function MakerspaceLoanPolicySettings({ makerspaceId, enabledFeatures, en
         <span className="grid gap-0.5"><span className="font-semibold text-ink">{t`Borrowers renew their own loans`}</span>
           <span className="text-muted">{t`People with an account (no membership) can renew from their borrowing page, within the renewal rules above. Restricted accounts still cannot.`}</span></span>
       </label> : null}
-      <Field label={t`Reminder offsets in hours`} hint={t`Negative = before due; 0 = due; positive = overdue. Leave empty to disable borrower reminders.`}>
+      <Field label={t`Reminder offsets in hours`} hint={t`Negative = before due; 0 = due; positive = overdue. Leave empty to disable borrower reminders.`} error={errors.on("loan_reminder_offsets_hours")}>
         <input className="desk-input" value={offsets} disabled={save.isPending} onChange={(event) => setOffsets(event.target.value)} />
       </Field>
     </div>
     <div><SettingsEditorActions dirty={JSON.stringify(form) !== JSON.stringify(query.data) || offsets !== (query.data?.loan_reminder_offsets_hours.join(", ") ?? "0")} onDiscard={() => { setForm(query.data ?? null); setOffsets(query.data?.loan_reminder_offsets_hours.join(", ") ?? "0"); setProblem(""); }} pending={save.isPending} disabled={save.isPending} /></div>
-    {problem || save.error ? <p className="text-sm text-danger" role="alert">{problem || save.error?.message}</p> : null}
+    {problem ? <ErrorText message={problem} /> : null}
+    {errors.general ? <ErrorText message={errors.general} onRetry={isRetryable(save.error) ? submit : undefined} /> : null}
     {save.isSuccess ? <p className="text-sm text-muted" role="status">{t`Loan policy saved.`}</p> : null}
   </form></SettingsRow></SettingsQueryState>;
 }

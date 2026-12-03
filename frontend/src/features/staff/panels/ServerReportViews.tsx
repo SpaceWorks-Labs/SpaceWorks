@@ -2,7 +2,8 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ConfirmDialog, PagePager } from "../../../components/ui";
+import { ConfirmDialog, ErrorBlock, ErrorText, Field, PagePager } from "../../../components/ui";
+import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { deleteReportView, getReportView, listReportViews, saveReportView, type ReportViewState } from "./reportViewsApi";
 import { reportFieldLabel } from "./reportFieldLabels";
 import { LogoLoader } from "../../../components/LogoLoader";
@@ -27,12 +28,14 @@ export function ServerReportViews({ makerspaceId, state, fields, onColumns, onAp
   // Fetch at open time: a cached shared view cannot bypass owner reauthorization.
   const open = useMutation({ mutationFn: (pk: number) => getReportView(makerspaceId, pk), onSuccess: (view) => onApply(view.state) });
   const remove = useMutation({ mutationFn: (pk: number) => deleteReportView(makerspaceId, pk), onSuccess: () => { setDeleting(null); refresh(); } });
-  const error = save.error ?? open.error ?? remove.error ?? views.error;
+  const canSave = Boolean(name.trim()) && !save.isPending;
+  const submit = () => { if (canSave) save.mutate(); };
+  const errors = placeFieldErrors(save.error, ["name"]);
   return <div className="mt-4 space-y-3 border-t border-line pt-3">
-    <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
-      <label className="eyebrow grid gap-1">{t`View name`}<input className="desk-input" value={name} maxLength={80} onChange={(event) => setName(event.target.value)} required /></label>
+    <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+      <Field className="eyebrow" label={t`View name`} error={errors.on("name")}><input className="desk-input" value={name} maxLength={80} onChange={(event) => setName(event.target.value)} required /></Field>
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={shared} onChange={(event) => setShared(event.target.checked)} />{t`Share with makerspace (managers)`}</label>
-      <button className="desk-button-primary" disabled={!name.trim() || save.isPending}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save view`}</button>
+      <button className="desk-button-primary" disabled={!canSave}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save view`}</button>
     </form>
     <fieldset className="flex flex-wrap gap-2"><legend className="eyebrow">{t`Visible columns (none selected shows all)`}</legend>
       {fields.map((field) => <label className="flex min-h-11 items-center gap-2 text-sm" key={field}><input type="checkbox" checked={state.columns.includes(field)} onChange={(event) => onColumns(event.target.checked ? [...state.columns, field] : state.columns.filter((value) => value !== field))} /> {reportFieldLabel(field)}</label>)}
@@ -40,11 +43,14 @@ export function ServerReportViews({ makerspaceId, state, fields, onColumns, onAp
     {views.isLoading ? <LogoLoader label={t`Loading saved views...`} size={48} className="min-h-16 py-3" /> : null}
     <div className="flex flex-wrap gap-2">{views.data?.results?.map((view) => <div key={view.id} className="flex min-w-0 max-w-full flex-wrap items-center gap-2 rounded border border-line p-2">
       <button className="desk-button-ghost min-w-0 break-words text-left" disabled={open.isPending} onClick={() => open.mutate(view.id)}>{view.name}{view.shared ? " (shared)" : ""}</button>
-      <button className="desk-button-ghost" disabled={remove.isPending} aria-label={t`Delete ${view.name}`} onClick={() => setDeleting({ id: view.id, name: view.name })}>{t`Delete`}</button>
+      <button className="desk-button-ghost" disabled={remove.isPending} aria-label={t`Delete ${view.name}`} onClick={() => { remove.reset(); setDeleting({ id: view.id, name: view.name }); }}>{t`Delete`}</button>
     </div>)}</div>
     <PagePager page={page} setPage={setPage} next={views.data?.next} />
-    {error ? <p role="alert" className="text-sm text-danger">{error instanceof Error ? error.message : t`Could not update saved views.`}</p> : null}
+    {errors.general ? <ErrorText message={errors.general} onRetry={canSave && isRetryable(save.error) ? submit : undefined} /> : null}
+    <ErrorBlock error={open.error} onRetry={() => { if (open.variables !== undefined) open.mutate(open.variables); }} />
+    <ErrorBlock error={views.error} onRetry={() => void views.refetch()} />
     <ConfirmDialog open={Boolean(deleting)} title={t`Delete saved view`} message={deleting ? t`Delete ${deleting.name}? The saved filters and columns will be removed.` : ""}
-      confirmLabel={t`Delete saved view`} tone="danger" pending={remove.isPending} onConfirm={() => deleting && remove.mutate(deleting.id)} onCancel={() => setDeleting(null)} />
+      confirmLabel={remove.error && isRetryable(remove.error) ? t`Retry` : t`Delete saved view`} tone="danger" pending={remove.isPending} error={remove.error}
+      onConfirm={() => { if (deleting && !remove.isPending) remove.mutate(deleting.id); }} onCancel={() => setDeleting(null)} />
   </div>;
 }

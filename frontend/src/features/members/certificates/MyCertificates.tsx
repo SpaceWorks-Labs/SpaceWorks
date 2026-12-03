@@ -2,7 +2,7 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { formatLocale } from "../../../lib/format";
 import { t } from "@lingui/core/macro";
 import { Award, BadgeCheck, Download, FileText, Image as ImageIcon, Share2 } from "lucide-react";
-import { EmptyState, StatusPill } from "../../../components/ui";
+import { EmptyState, ErrorBlock, StatusPill } from "../../../components/ui";
 import { linkedInUrl, useCertificateImage, useCertificatePdf, useHolderName, useMyCertificates, type HolderCertificate } from "./certificateApi";
 import { isRetryable } from "../../../lib/api/errors";
 
@@ -16,7 +16,6 @@ function CertificateCard({ row, makerspaceId }: { row: HolderCertificate; makers
   const image = useCertificateImage(makerspaceId);
   const name = useHolderName(makerspaceId);
   const ready = row.status === "active";
-  const error = pdf.error || image.error || name.error;
   return <li className="grid gap-3 rounded-control border border-line bg-surface p-4">
     <div className="flex flex-wrap items-start justify-between gap-2">
       <div className="min-w-0">
@@ -43,7 +42,9 @@ function CertificateCard({ row, makerspaceId }: { row: HolderCertificate; makers
         onChange={(event) => name.mutate({ id: row.id, show: event.target.checked })} />
       <span>{t`Show my name on the public verification page and share image. Off by default; anyone with the link or QR code can see it while on.`}</span></label>
       : ready ? <p className="text-xs text-muted">{t`Public verification is off for this certificate, so it cannot be shared or added to LinkedIn.`}</p> : null}
-    {error ? <p role="alert" className="text-sm text-danger">{error.message}</p> : null}
+    <ErrorBlock error={pdf.error} onRetry={() => pdf.mutate(row.id)} />
+    <ErrorBlock error={image.error} onRetry={() => { if (image.variables) image.mutate(image.variables); }} />
+    <ErrorBlock error={name.error} onRetry={() => { if (name.variables) name.mutate(name.variables); }} />
   </li>;
 }
 

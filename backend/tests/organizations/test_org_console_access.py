@@ -88,8 +88,22 @@ def test_org_staff_login_rejects_inactive_authority(blocked_by):
     assert response.status_code == 200
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
-    assert client.get(reverse("admin-event-list-create", kwargs={"makerspace_id": makerspace.pk}),
-                      HTTP_ORIGIN=f"https://{makerspace.frontend_domain}").status_code == 403
+    origin = f"https://{makerspace.frontend_domain}"
+    missing_id = 2147483647
+    assert not Makerspace.objects.filter(pk=missing_id).exists()
+    denied = client.get(
+        reverse("admin-event-list-create", kwargs={"makerspace_id": makerspace.pk}),
+        HTTP_ORIGIN=origin,
+    )
+    missing = client.get(
+        reverse("admin-event-list-create", kwargs={"makerspace_id": missing_id}),
+        HTTP_ORIGIN=origin,
+    )
+
+    assert denied.status_code == 404
+    assert denied.json()["code"] == "not_found"
+    assert missing.status_code == 404
+    assert denied.content == missing.content
 
 
 def test_org_only_space_is_projected_into_user_payload():

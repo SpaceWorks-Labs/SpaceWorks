@@ -12,6 +12,9 @@ from tests.modules.switch_matrix_object_helpers import response_pair
 from tests.modules.test_switch_matrix_objects_ev_support import disable, no_domain_writes
 from tests.modules.test_switch_matrix_objects_ev_world import domain_snapshot, world
 
+# 506/625 (decision 1224): event-ID routes give a browser outsider the uniform surface_policy 403, identical for a missing id.
+DENIED = (403, "permission_denied")
+
 pytestmark = pytest.mark.django_db
 
 
@@ -42,9 +45,11 @@ def test_submission_stage_commands_gate_replays_and_restore_retained_shortlist(k
     writes = [("submission-stages", event_kwargs, edit, "put"),
               ("submission-stage-extensions", stage_kwargs, extension, "post"),
               ("submission-stage-triage", stage_kwargs, triage, "post")]
+    answers = {}
     for name, kwargs, body, method in writes:
         result = request(client, name, kwargs, body, method)
         assert response_pair(result) == (200, None)
+        answers[name] = result.data
     stage.refresh_from_db()
     entry.refresh_from_db()
     project.refresh_from_db()
@@ -81,8 +86,11 @@ def test_submission_stage_commands_gate_replays_and_restore_retained_shortlist(k
         (str(project.pk), {"triage": "eligible", "version": 2, "stage_id": stage.pk})]
     # Submission receipts deliberately persist stable references, not full read projections.
     extension_id = apps.get_model("events", "StageExtension").objects.get(stage=stage).pk
-    expected_replays = [{"event_id": event.pk}, {"id": extension_id}, {"triage": "eligible"},
-                        {"allowed_actions": ["apply", "publish"]}, {"allowed_actions": []}]
+    # The receipt allow-list also keeps the stable stage_id/updated references (boundary_adapter.py, 9bcdea0fb).
+    expected_replays = [{"event_id": event.pk}, {"id": extension_id, "stage_id": stage.pk},
+                        {"stage_id": stage.pk, "updated": 1, "triage": "eligible"},
+                        {"stage_id": stage.pk, "allowed_actions": ["apply", "publish"]},
+                        {"stage_id": stage.pk, "allowed_actions": []}]
     for (_, _, body, _), expected in zip(writes, expected_replays, strict=True):
         receipt = apps.get_model("events", "EventCommandReceipt").objects.get(event=event, actor=actor,
             operation_uuid=body["operation_id"])
@@ -92,7 +100,7 @@ def test_submission_stage_commands_gate_replays_and_restore_retained_shortlist(k
               ("submission-stage-shortlist", stage_kwargs, {}, "get"),
               ("submission-stages", event_kwargs, {}, "get")]
     for name, kwargs, body, method in probes:
-        outsiders(foreign, native, name, kwargs, body, method)
+        outsiders(foreign, native, name, kwargs, body, method, browser=DENIED)
     assert domain_snapshot() == before
     field, original = disable(space, key)
     assert "events.applications" in space.enabled_features
@@ -101,13 +109,19 @@ def test_submission_stage_commands_gate_replays_and_restore_retained_shortlist(k
             with no_domain_writes():
                 result = request(client, name, kwargs, attempt, method)
             assert response_pair(result) == (404, "not_found")
-        outsiders(foreign, native, name, kwargs, body, method)
+        outsiders(foreign, native, name, kwargs, body, method, browser=DENIED)
     assert domain_snapshot() == before
     restore(space, field, original)
+    # Replays rebuild their answer: plan and shortlist from the live rows (stage_service.py:43, stage_shortlists.py:95/127),
+    # the extension from its row (stage_staff.py:31); triage answers with its stored references (stage_staff.py:56).
+    live_list = request(client, "submission-stage-shortlist", stage_kwargs, method="get").data
+    rebuilt = {"submission-stages": request(client, "submission-stages", event_kwargs, method="get").data,
+               "submission-stage-extensions": answers["submission-stage-extensions"],
+               "submission-stage-shortlist-apply": live_list, "submission-stage-shortlist-publish": live_list}
     for (name, kwargs, body, method), expected in zip(writes, expected_replays, strict=True):
         result = request(client, name, kwargs, body, method)
         assert response_pair(result) == (200, None)
-        assert result.data == expected
+        assert result.data == rebuilt.get(name, expected)
     result = request(client, "submission-stage-shortlist", stage_kwargs, method="get")
     assert response_pair(result) == (200, None)
     assert result.data["current"]["id"] == shortlist_id

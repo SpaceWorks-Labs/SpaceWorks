@@ -5,6 +5,7 @@ from django.http import Http404
 from django.urls import reverse
 
 from apps.accounts import rbac
+from apps.accounts.models_staff_invitations import StaffInvitation
 from apps.audit.models import AuditLog
 from apps.integrations.models import EmailLog
 from apps.makerspaces.lookup import get_makerspace_by_public_code, get_public_makerspace
@@ -95,14 +96,28 @@ def test_every_write_boundary_refuses_it(world):
         pass  # other spaces are untouched
 
 
-def test_unsafe_http_to_the_space_answers_423_for_everyone_but_the_superadmin(world):
-    url = reverse("admin-staff-invitations", kwargs={"makerspace_id": world.lab.pk})
-    body = {"email": "new@example.test", "roles": ["inventory_manager"]}
-    for actor in (world.boss, world.person):
-        response = api(actor).post(url, body, format="json")
-        assert response.status_code == 423 and response.json()["code"] == "space_suspended"
-    # #195: the superadmin is never switched off; the write is let through the gate and audited.
+def test_staff_invitation_post_discloses_suspension_only_to_admitted_staff(world):
     from tests.stage4.helpers import bearer_client
+
+    url = reverse("admin-staff-roles", kwargs={"makerspace_id": world.lab.pk})
+    body = {"email": "new@example.test", "roles": ["inventory_manager"]}
+    invitations = StaffInvitation.objects.filter(makerspace=world.lab)
+
+    response = api(world.boss).post(url, body, format="json")
+    assert (response.status_code, response.json()["code"]) == (423, "space_suspended"), response.content
+    assert not invitations.exists()
+
+    # A real JWT runs staff-surface admission for the community member.
+    client = bearer_client(world.person)
+    missing_url = reverse("admin-staff-roles", kwargs={"makerspace_id": 2**31 - 1})
+    response = client.post(url, body, format="json")
+    missing = client.post(missing_url, body, format="json")
+    assert (response.status_code, response.json()["code"]) == (404, "not_found"), response.content
+    assert (missing.status_code, missing.json()["code"]) == (404, "not_found"), missing.content
+    assert response.content == missing.content
+    assert not invitations.exists()
+
+    # #195: the superadmin is never switched off; the write is let through the gate and audited.
     response = bearer_client(world.root, recent=True).post(url, body, format="json")
     assert response.status_code != 423
     entry = AuditLog.objects.get(action="space_control.superadmin_bypass", makerspace=world.lab)

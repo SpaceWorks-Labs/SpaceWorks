@@ -12,7 +12,7 @@ function mount(element: React.ReactNode, client = new QueryClient({ defaultOptio
 beforeEach(() => { vi.mocked(memberRequest).mockReset(); vi.mocked(staffRequest).mockReset(); });
 it("shows only own allowlisted activity projection", async () => {
   vi.mocked(memberRequest).mockResolvedValue({ count: 1, results: [{ id: 1, action: "auth.password_changed", created_at: "2026-10-18T10:00:00Z" }] });
-  mount(<SecurityActivityPage />); expect(await screen.findByText("auth password changed")).toBeVisible(); expect(memberRequest).toHaveBeenCalledWith("/member/security-activity/?page=1");
+  mount(<SecurityActivityPage />); expect(await screen.findByText("Password changed")).toBeVisible(); expect(memberRequest).toHaveBeenCalledWith("/member/security-activity/?page=1");
 });
 it("requires leave acknowledgement and retains sole-owner refusal", async () => {
   vi.mocked(memberRequest).mockRejectedValue(new Error("The last active owner cannot leave.")); mount(<OrganizationLeaveCard organizationId={3} name="Maker group" version={4} />);

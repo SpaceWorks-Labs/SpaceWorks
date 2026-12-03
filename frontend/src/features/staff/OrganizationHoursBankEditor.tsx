@@ -83,9 +83,10 @@ export function OrganizationHoursBankEditor({ makerspaceId, organizationId }: { 
       <div className="flex items-end">
         <button type="submit" className="desk-button w-full sm:w-fit" disabled={!adjustReady || adjust.isPending}>
           {adjust.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Add to ledger`}</button></div>
-      {adjust.error ? <p role="alert" className="text-sm text-danger sm:col-span-3">{adjust.error.message}</p> : null}
+      {adjust.error ? <p role="alert" className="text-sm text-danger sm:col-span-3">{organizationHoursRefusalText(adjust.error)}</p> : null}
     </form> : null}
     <h5 className="text-sm font-semibold">{t`Ledger`}</h5>
+    {ledger.isLoading ? <LogoLoader label={t`Loading the hours ledger…`} size={48} className="min-h-16 py-3" /> : null}
     {ledger.isError ? <p role="alert" className="text-sm text-danger">{t`The ledger could not be loaded.`}</p> : null}
     {ledger.data ? <OrganizationHoursLedgerTable rows={ledger.data.results} showActor /> : null}
     {ledger.data ? <PagePager page={page} setPage={setPage} next={ledger.data.next} /> : null}

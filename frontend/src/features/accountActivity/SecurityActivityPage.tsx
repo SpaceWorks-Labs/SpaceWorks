@@ -8,8 +8,51 @@ import { browserSessionIdentity } from "../../lib/api/reauthentication";
 import { eventErrorText } from "../staff/eventUi";
 import { isRetryable } from "../../lib/api/errors";
 type Activity = { id: number; action: string; created_at: string };
+
+// Keep in step with SECURITY_ACTIONS in accounts/security_activity.py.
+const activityLabels = () => new Map([
+  ["auth.login_succeeded", t`Signed in`],
+  ["auth.login_failed", t`Sign-in failed`],
+  ["auth.logout", t`Signed out`],
+  ["auth.password_changed", t`Password changed`],
+  ["auth.password_reset_confirmed", t`Password reset confirmed`],
+  ["auth.password_reset_requested", t`Password reset requested`],
+  ["auth.device_login_succeeded", t`Signed in on a device`],
+  ["auth.device_revoked", t`Device access revoked`],
+  ["auth.session_revoked", t`Session revoked`],
+  ["auth.sessions_revoked", t`Sessions revoked`],
+  ["auth.refresh_rejected", t`Session refresh refused`],
+  ["auth.mfa_enabled", t`Two-step verification enabled`],
+  ["auth.mfa_disabled", t`Two-step verification disabled`],
+  ["auth.mfa_failed", t`Two-step verification failed`],
+  ["auth.mfa_verified", t`Two-step verification completed`],
+  ["auth.mfa_recovery_used", t`Recovery code used`],
+  ["auth.mfa_recovery_regenerated", t`Recovery codes regenerated`],
+  ["auth.mfa_host_recovered", t`Two-step verification recovered`],
+  ["auth.reauthenticated", t`Identity verified again`],
+  ["auth.reauthentication_failed", t`Identity verification failed`],
+  ["auth.social_identity_linked", t`Sign-in provider linked`],
+  ["auth.social_identity_unlinked", t`Sign-in provider unlinked`],
+  ["auth.phone_verified", t`Phone number verified`],
+  ["auth.email_verified", t`Email address verified`],
+  ["auth.social_login_succeeded", t`Signed in with a provider`],
+  ["auth.social_login_failed", t`Provider sign-in failed`],
+  ["auth.social_identity_link_failed", t`Could not link sign-in provider`],
+  ["auth.phone_login_succeeded", t`Signed in by phone`],
+  ["auth.phone_login_failed", t`Phone sign-in failed`],
+  ["auth.device_login_failed", t`Device sign-in failed`],
+  ["auth.device_grant_revoked", t`Device grant revoked`],
+  ["auth.device_logout", t`Signed out on a device`],
+  ["auth.hosted_idp_login", t`Signed in with a hosted identity provider`],
+  ["auth.hosted_idp_linked", t`Hosted identity provider linked`],
+  ["user.password_changed", t`Password changed`],
+  ["user.password_reset_via_email", t`Password reset by email`],
+  ["user.password_reset", t`Password reset`],
+]);
+
 export function SecurityActivityPage() {
   const [page, setPage] = useState(1);
   const query = useQuery({ queryKey: ["member-security-activity", browserSessionIdentity(getAccessToken("person")), page], queryFn: () => memberRequest<{ count: number; results: Activity[] }>(`/member/security-activity/?page=${page}`), staleTime: 0 });
-  return <ListLayout header={{ title: t`Security activity`, subtitle: t`Recent sign-in and security changes for your account.` }} state={{ status: query.isLoading ? "loading" : query.error ? "error" : "ready", error: query.error ? eventErrorText(query.error) : undefined, onRetry: isRetryable(query.error) ? () => { void query.refetch(); } : undefined }} isEmpty={query.data?.count === 0} empty={{ message: t`No recent security activity.` }} body={{ kind: "rows", rows: query.data?.results.map(row => <article key={row.id} className="flex flex-wrap justify-between gap-2 rounded-2xl border border-line bg-panel p-4"><h2 className="font-semibold">{row.action.replace(/[._]/g, " ")}</h2><time className="text-sm text-muted" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(formatLocale())}</time></article>) }} pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }} />;
+  const labels = activityLabels();
+  return <ListLayout header={{ title: t`Security activity`, subtitle: t`Recent sign-in and security changes for your account.` }} state={{ status: query.isLoading ? "loading" : query.error ? "error" : "ready", error: query.error ? eventErrorText(query.error) : undefined, onRetry: isRetryable(query.error) ? () => { void query.refetch(); } : undefined }} isEmpty={query.data?.count === 0} empty={{ message: t`No recent security activity.` }} body={{ kind: "rows", rows: query.data?.results.map(row => <article key={row.id} className="flex flex-wrap justify-between gap-2 rounded-2xl border border-line bg-panel p-4"><h2 className="font-semibold">{labels.get(row.action) ?? t`Account security event`}</h2><time className="text-sm text-muted" dateTime={row.created_at}>{new Date(row.created_at).toLocaleString(formatLocale())}</time></article>) }} pagination={{ page, pageSize: 24, count: query.data?.count ?? 0, onChange: setPage }} />;
 }

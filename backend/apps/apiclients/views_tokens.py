@@ -138,9 +138,10 @@ class AccessTokenRevokeView(APIView):
     @extend_schema(tags=TAGS, summary="Revoke one of my access tokens", request=None,
                    responses={204: None, **errors(401, 403, 404, 429)})
     def delete(self, request, pk):
-        row = get_object_or_404(PersonalAccessToken, pk=pk, user=request.user)
-        if row.revoked_at is None:
-            row.revoked_at = timezone.now()
-            row.save(update_fields=["revoked_at"])
-            audit.record(request.user, "access_token.revoked", makerspace=row.makerspace, target=row)
+        with transaction.atomic():
+            row = get_object_or_404(PersonalAccessToken.objects.select_for_update(), pk=pk, user=request.user)
+            if row.revoked_at is None:
+                row.revoked_at = timezone.now()
+                row.save(update_fields=["revoked_at"])
+                audit.record(request.user, "access_token.revoked", makerspace=row.makerspace, target=row)
         return Response(status=status.HTTP_204_NO_CONTENT)

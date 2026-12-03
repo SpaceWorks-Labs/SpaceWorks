@@ -58,9 +58,14 @@ def _check_visit_cap(holder, makerspace, policy):
         raise GuestPassError("visit_cap_reached", gettext("This guest has reached the visit limit; membership is required."))
 
 
+def _check_guest(holder, makerspace, policy):
+    check_holder(holder, makerspace)
+    _check_visit_cap(holder, makerspace, policy)
+
+
 def issuing_intent(actor, holder, operation, *, day=None, sponsor=None, product=None):
     """Freeze caller intent rather than mutable prices, caps or the current clock."""
-    return {"actor_id": actor.pk if actor else None, "holder_id": holder.pk,
+    return {"actor_id": actor.pk if actor else None, "holder_id": getattr(holder, "pk", None),
             "operation": operation, "day": day.isoformat() if day else None,
             "sponsor_id": sponsor.pk if sponsor else None, "product_id": product.pk if product else None}
 
@@ -77,7 +82,7 @@ def replay_pass(makerspace, holder, operation_id, *, intent):
     existing = GuestPass.objects.filter(makerspace=makerspace, operation_id=operation_id).first()
     if existing is None:
         return None
-    if existing.holder_id != holder.pk or existing.issuing_intent != intent:
+    if existing.holder_id != getattr(holder, "pk", None) or existing.issuing_intent != intent:
         raise GuestPassError("operation_id_reused", gettext("That operation id belongs to a different record."),
                              status_code=409)
     return existing
@@ -94,9 +99,17 @@ def create_pass(makerspace, holder, kind, valid_from, valid_until, pass_date, *,
     existing = replay_pass(makerspace, holder, operation_id, intent=intent)
     if existing is not None:
         return existing, False
-    check_holder(holder, makerspace)
-    _check_visit_cap(holder, makerspace, policy)
+    sponsored = intent["operation"] == "sponsored"
+    if not sponsored:
+        _check_guest(holder, makerspace, policy)
+    # Member sponsors must see the space's quota refusal regardless of who is invited.
     check_quota(makerspace, "guest_passes", adding=1)  # managed fair-use; a no-op on self-host
+    if sponsored:
+        if holder is None:
+            return None, False
+        if sponsor.pk == holder.pk:
+            raise GuestPassError("guest_not_eligible", gettext("You cannot sponsor yourself."))
+        _check_guest(holder, makerspace, policy)
     try:
         with transaction.atomic():
             row = GuestPass.objects.create(
@@ -140,7 +153,7 @@ def _concurrent_guests(sponsor, makerspace, now):
 
 
 def issue_sponsored_pass(sponsor, makerspace, guest, *, operation_id=None, now=None):
-    """A member brings a guest for the rest of today. Sponsor checks run BEFORE the guest is looked at."""
+    """Issue for today, or check sponsor admission alone when no guest account resolved."""
     now = now or timezone.now()
     with transaction.atomic():
         makerspace = require_membership_feature_locked(makerspace, "guest_passes")
@@ -150,8 +163,6 @@ def issue_sponsored_pass(sponsor, makerspace, guest, *, operation_id=None, now=N
         if replay is not None:
             return replay, False
         membership = _sponsor_membership(sponsor, makerspace, policy, now)
-        if sponsor.pk == guest.pk:
-            raise GuestPassError("guest_not_eligible", gettext("You cannot sponsor yourself."))
         if policy.sponsor_must_be_present and not _sponsor_present(sponsor, makerspace):
             raise GuestPassError("sponsor_presence_required", gettext("Check in at the space before bringing a guest."))
         if _concurrent_guests(sponsor, makerspace, now) >= policy.max_concurrent_guests_per_sponsor:

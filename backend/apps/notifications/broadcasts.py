@@ -1,5 +1,7 @@
 """Member communication passes current RBAC, segment, channel and personal gates."""
 
+from datetime import timedelta
+
 from django.utils.translation import gettext
 from django.db import transaction
 from django.db.models import Q, Exists, OuterRef
@@ -8,6 +10,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts import rbac
 from apps.audit import services as audit
+from apps.audit.models import AuditLog
 from apps.makerspaces.models import MakerspaceMembership, MembershipPlan, MembershipTerm
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.notifications.models_broadcasts import MemberBroadcast
@@ -52,7 +55,7 @@ def segment_members(space, segment):
 
 
 @transaction.atomic
-def send_broadcast(space, *, actor, title, body, **segment):
+def send_broadcast(space, *, actor, title, body, include_replay=False, **segment):
     from apps.makerspaces.guards import require_module_locked
     space = require_module_locked(space, 'membership')
     space = require_module_locked(space, 'notifications')
@@ -60,9 +63,23 @@ def send_broadcast(space, *, actor, title, body, **segment):
         raise PermissionDenied()
     if not feature_enabled(space, 'membership.broadcasts'):
         from apps.makerspaces.guards import feature_off
-        raise feature_off('membership.broadcasts', 'Member broadcasts are turned off.')
+        raise feature_off('membership.broadcasts', gettext('Member broadcasts are turned off.'))
+    members = segment_members(space, segment)
+    # The module guard's makerspace lock serializes concurrent sends. Compare through
+    # model attributes because title and body may be encrypted in storage.
+    recent = MemberBroadcast.objects.filter(
+        makerspace=space, created_by=actor, created_at__gt=timezone.now() - timedelta(minutes=10),
+    )
+    for broadcast in recent:
+        if broadcast.title == title and broadcast.body == body:
+            entry = AuditLog.objects.only('meta').get(
+                makerspace=space, actor=actor, action='notification.broadcast_created',
+                target_type=MemberBroadcast._meta.label_lower, target_id=str(broadcast.pk),
+            )
+            count = entry.meta['recipient_count']
+            return (broadcast, count, True) if include_replay else (broadcast, count)
     # Explicit cap prevents one HTTP transaction from enqueueing an unbounded roster.
-    ids = list(segment_members(space, segment).values_list('user_id', flat=True)[:2001])
+    ids = list(members.values_list('user_id', flat=True)[:2001])
     if len(ids) > 2000:
         raise ValidationError({'segment': gettext('Choose a segment of at most 2000 members.')})
     broadcast = MemberBroadcast.objects.create(makerspace=space, created_by=actor, title=title, body=body)
@@ -71,4 +88,4 @@ def send_broadcast(space, *, actor, title, body, **segment):
     from apps.makerspaces.notifications_p2_broadcasts import notify_broadcast
     for user_id in ids:
         notify_broadcast(broadcast, user_id=user_id, segment=segment)
-    return broadcast, len(ids)
+    return (broadcast, len(ids), False) if include_replay else (broadcast, len(ids))

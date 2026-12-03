@@ -13,7 +13,13 @@ export function PresencePrivacySettings({ makerspaceId, slug }: { makerspaceId: 
   const privacy = useQuery({ queryKey: key, queryFn: () => presenceApi.privacy(makerspaceId) });
   const save = useMutation({
     mutationFn: (next: Partial<PresencePrivacy>) => presenceApi.savePrivacy(makerspaceId, next),
-    onSuccess: (data) => client.setQueryData(key, data),
+    onSuccess: (data) => {
+      client.setQueryData(key, data);
+      if (slug) {
+        void client.invalidateQueries({ queryKey: presenceKeys.tv(slug) });
+        void client.invalidateQueries({ queryKey: presenceKeys.member(slug), exact: true });
+      }
+    },
   });
   const value = privacy.data;
   const toggle = (field: keyof PresencePrivacy, label: string) => <label className="flex min-h-11 items-center gap-3 text-sm">
@@ -26,10 +32,10 @@ export function PresencePrivacySettings({ makerspaceId, slug }: { makerspaceId: 
     {privacy.isLoading ? <LogoLoader label={t`Loading presence settings…`} size={48} className="min-h-16 py-3" /> : null}
     {privacy.isError ? <p role="alert" className="py-4 text-sm text-danger">{presenceErrorText(privacy.error).text}</p> : null}
     {value ? <>
-      <SettingsRow label={t`Show names`} helper={t`Off: everyone appears as “A member” or “A guest”, with no project or event titles.`}>{toggle("show_names", "Show names on the display")}</SettingsRow>
+      <SettingsRow label={t`Show names`} helper={t`Off: everyone appears as “A member” or “A guest”, with no project or event titles.`}>{toggle("show_names", t`Show names on the display`)}</SettingsRow>
       <SettingsRow label={t`Let people hide their name`} helper={value.show_names
         ? t`On: anyone can choose to appear anonymously. Off: names are always shown, and people are told so when they check in.`
-        : t`Only applies while names are shown.`}>{toggle("allow_personal_opt_out", "Let people hide their name")}</SettingsRow>
+        : t`Only applies while names are shown.`}>{toggle("allow_personal_opt_out", t`Let people hide their name`)}</SettingsRow>
     </> : null}
     {save.error ? <p role="alert" className="py-3 text-sm text-danger">{presenceErrorText(save.error).text}</p> : null}
   </SettingsSection>;

@@ -8,7 +8,7 @@ Every route answers 404 when `membership` or the relevant `membership.*` switch 
 (#95). The sponsor route deliberately answers the SAME 202 whether or not the e-mail has an
 account, so it cannot be used to discover who has one; the outcome shows in "my guests".
 """
-from django.utils.translation import gettext, gettext_lazy
+from django.utils.translation import gettext_lazy
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
@@ -22,6 +22,7 @@ from apps.accounts.account_kind_guards import require_member_account
 from apps.accounts.models import User
 from apps.accounts.schemas_self_service import ACCOUNT_ERRORS as ERRORS, AccountFailureSerializer
 from apps.makerspaces import guest_pass_day, guest_pass_issue, guest_pass_lifecycle
+from apps.makerspaces.community_policy import CommunityError
 from apps.makerspaces.guest_pass_policy import GuestPassError
 from apps.makerspaces.guest_pass_queries import visit_summary
 from apps.makerspaces.membership_features import require_membership_feature
@@ -97,9 +98,9 @@ class SponsoredGuestsView(APIView):
 
     @extend_schema(tags=[MEMBER_TAG], summary="Bring a guest",
                    description="You must be an active member of the required tenure, checked in on site when "
-                               "the space asks for it, and within the space's guest limit. The guest needs an "
-                               "account. Always answers 202 with the same text whether or not the e-mail has "
-                               "an account.",
+                               "the space asks for it, eligible to sponsor, and within the guest limits. "
+                               "Once sponsor admission passes, guest-side refusals and unknown e-mails "
+                               "receive the same 202 response as a successful issue.",
                    request=SponsorInputSerializer, responses={202: SponsorResultSerializer, **ERRORS,
                        409: OpenApiResponse(response=AccountFailureSerializer,
                            description="operation_id_reused: the operation ID names different issuing details.")})
@@ -109,35 +110,19 @@ class SponsoredGuestsView(APIView):
         data.is_valid(raise_exception=True)
         guest = User.objects.filter(email__iexact=data.validated_data["email"], account_kind="member",
                                     is_active=True, retired_at__isnull=True, merged_into__isnull=True).first()
-        if guest is None:
-            # Sponsor-side refusals (tenure, presence, limit) still surface first, so a member learns
-            # why they cannot bring anyone; only the guest's existence stays hidden.
-            _probe_sponsor(request.user, space)
-        else:
-            try:
-                guest_pass_issue.issue_sponsored_pass(
-                    request.user, space, guest, operation_id=data.validated_data.get("operation_id"))
-            except GuestPassError as error:
-                if error.error_code not in _GUEST_SIDE:
-                    raise
+        try:
+            guest_pass_issue.issue_sponsored_pass(
+                request.user, space, guest, operation_id=data.validated_data.get("operation_id"))
+        except CommunityError:
+            # Minor clearance concerns the guest. Keep it as private as a missing account.
+            pass
+        except GuestPassError as error:
+            if error.error_code not in _GUEST_SIDE:
+                raise
         return Response({"detail": _GENERIC}, status=status.HTTP_202_ACCEPTED)
 
 
 _GUEST_SIDE = {"guest_not_eligible", "already_member", "pass_exists_today", "visit_cap_reached"}
-
-
-def _probe_sponsor(sponsor, space):
-    """Run the sponsor-only checks without a guest, so an unknown e-mail refuses exactly as a known one would."""
-    from django.utils import timezone
-
-    from apps.makerspaces.guest_pass_issue import _concurrent_guests, _sponsor_membership, _sponsor_present
-    from apps.makerspaces.guest_pass_policy import policy_for
-    policy = policy_for(space)
-    _sponsor_membership(sponsor, space, policy, timezone.now())
-    if policy.sponsor_must_be_present and not _sponsor_present(sponsor, space):
-        raise GuestPassError("sponsor_presence_required", gettext("Check in at the space before bringing a guest."))
-    if _concurrent_guests(sponsor, space, timezone.now()) >= policy.max_concurrent_guests_per_sponsor:
-        raise GuestPassError("sponsor_limit", gettext("You already have the maximum number of guests."))
 
 
 class SponsoredGuestRevokeView(APIView):

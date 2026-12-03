@@ -72,15 +72,15 @@ export function ChannelSetupForm({ makerspaceId, spec, row, moduleInstalled }: P
       <span className="grid gap-0.5"><span className="font-semibold text-ink">{label}</span><span className="text-muted">{helper}</span></span>
     </label>;
 
-  return <form className="grid min-w-0 gap-4" aria-label={`${spec.label} settings`} onSubmit={event => { event.preventDefault(); submit(); }}>
-    {!moduleInstalled ? <Callout size="inline" tone="warn" lead={`The ${spec.label} module is not installed here.`}
+  return <form className="grid min-w-0 gap-4" aria-label={t`${spec.label} settings`} onSubmit={event => { event.preventDefault(); submit(); }}>
+    {!moduleInstalled ? <Callout size="inline" tone="warn" lead={t`The ${spec.label} module is not installed here.`}
       body={t`You can prepare these settings, but nothing is sent until the platform administrator installs it.`} /> : null}
     {!row ? <p role="note" className="text-sm text-muted">{t`Not set up yet. Until you save, existing rooms and email keep working exactly as today.`}</p> : null}
-    <fieldset className="grid gap-1"><legend className="sr-only">{spec.label} delivery</legend>
-      {toggle("enabled", `Use ${spec.label}`, "Turn the whole channel on or off for this space.")}
-      {spec.rooms ? toggle("room_enabled", "Staff rooms", "Post alerts into the group rooms listed under Rooms.") : null}
-      {toggle("personal_enabled", "Personal messages", spec.key === "email" ? "Send people their own messages by email." : `Let staff and members receive their own messages on ${spec.label}.`)}
-      {spec.key === "email" ? toggle("email_fallback", "Email fallback", "Email a person when none of the channels they chose could deliver.") : null}
+    <fieldset className="grid gap-1"><legend className="sr-only">{t`${spec.label} delivery`}</legend>
+      {toggle("enabled", t`Use ${spec.label}`, t`Turn the whole channel on or off for this space.`)}
+      {spec.rooms ? toggle("room_enabled", t`Staff rooms`, t`Post alerts into the group rooms listed under Rooms.`) : null}
+      {toggle("personal_enabled", t`Personal messages`, spec.key === "email" ? t`Send people their own messages by email.` : t`Let staff and members receive their own messages on ${spec.label}.`)}
+      {spec.key === "email" ? toggle("email_fallback", t`Email fallback`, t`Email a person when none of the channels they chose could deliver.`) : null}
     </fieldset>
     {addressed ? <fieldset className="grid gap-2 rounded-lg border border-line p-3"><legend className="px-1 text-sm font-semibold">{t`Sender`}</legend>
       <p className="text-sm text-muted">{t`This space's own credentials always come first and are never limited. Incomplete own settings refuse delivery; they never fall back to the platform's.`}</p>
@@ -103,7 +103,7 @@ export function ChannelSetupForm({ makerspaceId, spec, row, moduleInstalled }: P
       <p className="text-sm text-muted">{draft.credentials_set && draft.provider === initial.provider
         ? t`Credentials are saved and never shown again. Fill in every field below only to replace them.`
         : t`Stored encrypted. They are never shown again after you save.`}</p>
-      {provider.credentials.map(field => <Field key={field.key} label={`${field.label}${field.optional ? " (optional)" : ""}`} hint={field.hint}>
+      {provider.credentials.map(field => <Field key={field.key} label={field.optional ? t`${field.label} (optional)` : field.label} hint={field.hint}>
         <input className="desk-input" type={field.secret ? "password" : "text"} autoComplete="off" value={secrets[field.key] ?? ""}
           disabled={save.isPending} onChange={event => { setSecrets(current => ({ ...current, [field.key]: event.target.value })); setProblem(""); }} />
       </Field>)}
@@ -120,7 +120,7 @@ export function ChannelSetupForm({ makerspaceId, spec, row, moduleInstalled }: P
     {spec.key === "whatsapp" && draft.provider === "twilio" ? <WhatsAppApprovalRefresh makerspaceId={makerspaceId}
       disabled={save.isPending || !row?.credentials_set || rotates || !sameTemplates(draft.templates, initial.templates)}
       onRefresh={templates => set({ templates })} /> : null}
-    {rotates && row ? <Callout size="inline" tone="warn" lead="Saving reconnects this channel."
+    {rotates && row ? <Callout size="inline" tone="warn" lead={t`Saving reconnects this channel.`}
       body={provider.identityLabel ? t`Changing the provider, ${provider.identityLabel.toLowerCase()} or credentials disconnects everyone's personal ${channelLabel(spec.key)} connection. They will need to connect again.` : t`Changing the provider, identity or credentials disconnects everyone's personal ${channelLabel(spec.key)} connection. They will need to connect again.`} /> : null}
     {problem ? <p role="alert" className="text-sm text-danger">{problem}</p> : null}
     {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}

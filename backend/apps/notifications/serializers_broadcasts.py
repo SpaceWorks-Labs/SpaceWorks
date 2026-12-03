@@ -21,6 +21,7 @@ class BroadcastSerializer(serializers.ModelSerializer):
 class BroadcastResultSerializer(serializers.Serializer):
     broadcast = BroadcastSerializer()
     recipients = serializers.IntegerField()
+    replayed = serializers.BooleanField()
 
 
 class SegmentChoiceSerializer(serializers.Serializer):

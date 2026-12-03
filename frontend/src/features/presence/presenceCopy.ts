@@ -1,5 +1,5 @@
 import { formatTime } from "../../lib/format";
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { StructuredApiError } from "../../lib/api";
 import { guestRefusalMessage } from "../../lib/guestRefusalCopy";
 import type { PresenceSession, PresenceStatus } from "./api";
@@ -11,16 +11,23 @@ export const STATUS_LABELS: Record<PresenceStatus, string> = {
   guest: t`Guest`,
 };
 
-export const STAFF_ALTERNATIVE = "Ask staff at the desk or use the check-in kiosk instead.";
+export const staffAlternative = () => t`Ask staff at the desk or use the check-in kiosk instead.`;
 
 export function presetLabel(minutes: number) {
-  if (minutes % 60 === 0) return `${minutes / 60} h`;
-  return minutes > 60 ? t`${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (rest === 0) return t`${hours} h`;
+  return hours > 0 ? t`${hours} h ${rest} min` : t`${minutes} min`;
 }
 
 export function presetLongLabel(minutes: number) {
-  if (minutes % 60 === 0) return minutes === 60 ? t`1 hour` : `${minutes / 60} hours`;
-  return presetLabel(minutes);
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return plural(minutes, { one: "# minute", other: "# minutes" });
+  const hourLabel = plural(hours, { one: "# hour", other: "# hours" });
+  if (!rest) return hourLabel;
+  const minuteLabel = plural(rest, { one: "# minute", other: "# minutes" });
+  return t`${hourLabel} ${minuteLabel}`;
 }
 
 export function minutesLeft(session: Pick<PresenceSession, "expires_at">, now: number) {
@@ -60,8 +67,8 @@ export function presenceErrorText(error: unknown): { text: string; staffRoute: b
 
 /** What the person will look like on the public display, in plain words. */
 export function displayDisclosure(session: Pick<PresenceSession, "names_displayed" | "personal_opt_out_allowed" | "hide_on_display">) {
-  if (session.names_displayed && !session.personal_opt_out_allowed) return "Your name is shown on this space's “who's in” display. This space shows everyone's name and doesn't offer hiding.";
-  if (session.names_displayed) return "Your name is shown on this space's “who's in” display.";
-  if (session.hide_on_display) return "You appear as an anonymous visitor on this space's display.";
-  return "This space's display doesn't show names, so you appear anonymously.";
+  if (session.names_displayed && !session.personal_opt_out_allowed) return t`Your name is shown on this space's “who's in” display. This space shows everyone's name and doesn't offer hiding.`;
+  if (session.names_displayed) return t`Your name is shown on this space's “who's in” display.`;
+  if (session.hide_on_display) return t`You appear as an anonymous visitor on this space's display.`;
+  return t`This space's display doesn't show names, so you appear anonymously.`;
 }

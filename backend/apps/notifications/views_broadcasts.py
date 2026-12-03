@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema, OpenApiParameter
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
@@ -13,7 +14,7 @@ from apps.notifications.access import personal_space
 from apps.notifications.broadcasts import send_broadcast
 from apps.notifications.models_inbox import NotificationInboxRow
 from apps.notifications.serializers_inbox import InboxSerializer, InboxPageSerializer
-from apps.notifications.serializers_broadcasts import BroadcastInputSerializer, BroadcastResultSerializer, BroadcastSerializer, BroadcastOptionsSerializer
+from apps.notifications.serializers_broadcasts import BroadcastInputSerializer, BroadcastResultSerializer, BroadcastOptionsSerializer
 from apps.openapi_errors import errors
 from apps.tenant_migration.gate_runtime import tenant_write
 
@@ -23,7 +24,7 @@ def require_broadcasts(space):
     require_module(space, 'notifications')
     if not feature_enabled(space, 'membership.broadcasts'):
         from apps.makerspaces.guards import feature_off
-        raise feature_off('membership.broadcasts', 'Member broadcasts are turned off.')
+        raise feature_off('membership.broadcasts', gettext('Member broadcasts are turned off.'))
 
 
 class BroadcastCreateView(APIView):
@@ -46,6 +47,8 @@ class BroadcastCreateView(APIView):
         return Response(BroadcastOptionsSerializer({'plans': list(plans), 'machine_types': list(machine_types)}).data)
 
     @extend_schema(tags=['Member communication'], request=BroadcastInputSerializer,
+                   description='Identical title and message from the same sender in this space within '
+                               '10 minutes return the existing broadcast and original recipient count.',
                    responses={201: BroadcastResultSerializer, **errors(400, 401, 403, 404, 423, 503)})
     def post(self, request, makerspace_id):
         space = gate_local_action(request.user, rbac.Action.MANAGE_MEMBERS, Makerspace.objects.all(), field='pk',
@@ -55,8 +58,11 @@ class BroadcastCreateView(APIView):
         serializer = BroadcastInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         with tenant_write(space.pk):
-            broadcast, count = send_broadcast(space, actor=request.user, **serializer.validated_data)
-        return Response({'broadcast': BroadcastSerializer(broadcast).data, 'recipients': count}, status=201)
+            broadcast, count, replayed = send_broadcast(
+                space, actor=request.user, include_replay=True, **serializer.validated_data,
+            )
+        result = BroadcastResultSerializer({'broadcast': broadcast, 'recipients': count, 'replayed': replayed})
+        return Response(result.data, status=201)
 
 
 class AnnouncementFeedView(APIView):

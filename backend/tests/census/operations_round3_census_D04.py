@@ -7,7 +7,7 @@ OPERATIONS = {
     "apps/events/judging/deposits.py::summary":
         "fb71213f06a5c204eec839f038181ad351d7018c1b2fc81b35770d8e5ec52477",
     "apps/events/judging/peoples_choice_payouts.py::payable":
-        "5cec8719530785a112b68c08b2e10c22becfded110a9f5c824b7c13700192c53",
+        "12ff3fcc12359305597e5451f99546149533275bd1fccf3db55fab50f46624e9",
     "apps/events/judging/peoples_choice_payouts.py::record_payout":
-        "19fa0943d8fba91965bf2f12155c91479f2cad9eeb1964b165a7ba8761377c71",
+        "a96317ce2e220c174c1bf7bcaf3eeb5bdae7ae8d11478bfaf6d94bca69508bd5",
 }

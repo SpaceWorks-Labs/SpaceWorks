@@ -13,7 +13,7 @@ EXEMPTIONS = {
         'Only call:ZoneInfo; returns the home space zone object (UTC for an account with no home space); reads no clock and does no day arithmetic (round 32 lane B).'),
     'apps/forms_schema/schema_v2.py::validate_schema': ('5c3d572c625d5bd7ddceed16168ff1195f8255406b0501fc7df7eb1fe00c395b',
         'Only call:ZoneInfo; the descriptive event_context block is checked for a valid ISO date and IANA zone name, current values are bound by domain providers; no clock or window (round 32 lane B).'),
-    'apps/makerspaces/membership_admission_settings.py::update_settings': ('a9cdfa37bf2380d9de75c30ce5179470cdb06cc7291f698466b955c6ba614c29',
+    'apps/makerspaces/membership_admission_settings.py::update_settings': ('7838738c3e3770d47b002de3cc0157bcf55d430399450bd505b12ae7e732638f',
         'Only temporal-comparison is configuration-name comparison (rejoin_dues_rule != after_lapse, stored day-count settings); the body reads no clock, date or window (round 32 lane B).'),
     'apps/makerspaces/limits_check.py::check_quota': ('a77956f467f991e8d545a18399b67b7820c1dff60318444560291a1a6df9a41e',
         'Only name matches on the quota keys (events_monthly, bookings_monthly); no clock is read here, the monthly window lives in check_space_quota / check_monthly (month_start is proven in quota_cases_census_D04) (round 32 lane B).'),
@@ -28,11 +28,11 @@ EXEMPTIONS = {
     'apps/admin_api/tasks.py::process_bulk_import_job':('10fc67050f6f8aa60903a7b13b012cfd1da931bf1e459a4d86867d990273f3c3',
         'Only call:now stamps completed_at on the failure path (plus the shared_task decorator); no comparison, window or boundary decision (round 32 lane B).'),
     "apps/events/judging/peoples_choice_payouts.py::payable": (
-        "5cec8719530785a112b68c08b2e10c22becfded110a9f5c824b7c13700192c53",
-        "Only call:require_live; peoples_choice.py:54 checks programme/gallery capabilities, not time."),
+        "12ff3fcc12359305597e5451f99546149533275bd1fccf3db55fab50f46624e9",
+        "Only call:require_live; peoples_choice.require_live checks programme/gallery capabilities, not time (pinned in DEPENDENCIES); the added admit_finance_read is a money-authority admission, not a clock or window."),
     "apps/events/judging/peoples_choice_payouts.py::record_payout": (
-        "19fa0943d8fba91965bf2f12155c91479f2cad9eeb1964b165a7ba8761377c71",
-        "Only call:require_live; peoples_choice.py:54 checks capabilities; paid_on is explicit caller input."),
+        "a96317ce2e220c174c1bf7bcaf3eeb5bdae7ae8d11478bfaf6d94bca69508bd5",
+        "Only call:require_live; peoples_choice.require_live checks capabilities (pinned in DEPENDENCIES); paid_on is explicit caller input."),
     "apps/events/judging/pairwise_projection.py::valid_comparisons": (
         "1e2244c047437a2c43e67b619349825ed25ede6d8f13a942bab42907e69e6c5a",
         "Only temporal-comparison is the local name now (a comparison's current snapshot row, not a clock); replay order is sequence, no calendar work."),
@@ -107,8 +107,25 @@ EXEMPTIONS = {
     "apps/operations/cloud_quotas/bucket_migration.py::_assert_no_application_references": (
         "1ecfc65eec4ec8ec4a126d8059bddc3966b473391fe69e7cf51d5c96605974cb",
         "Only temporal-looking signal is the byte column expired_size_bytes (>= 0) of an already expired asset row (line 131); no clock, date or window is read anywhere in the body."),
+    "apps/accounts/admin_axes.py::SpaceWorksAccessAttemptAdmin.cleanup_expired_attempts": (
+        "d771bc88530e676385fdad18d855d87a7075879b0ca7572008a361db777934e0",
+        "Only a name match on cleanup_expired; the admin action sets request.axes_attempt_time = None and delegates to django-axes' AccessAttemptAdmin.cleanup_expired_attempts, which owns the expiry window; no clock, comparison or date arithmetic in this body."),
+    "apps/events/ticketing_edit.py::_promote_waitlist": (
+        "ec91f8175e7a827617ae707f909cc2253faeeffa8d8d90fb621061c2f2ddb8a1",
+        "Only call:now, read to hand timezone.now() to services_core._may_promote (pinned in DEPENDENCIES; its registration-window boundary is proven in round11_el_02_census_D04); the rest of the body is a confirmed-seat count against capacity and the approval flag, with no clock comparison of its own."),
+    "apps/groupings/smart_services.py::_refuse_if_a_plan_renews_by_it": (
+        "851c268387eb608c21a2a7d19e7e699060314bc09d59c463905dceda8bdc729f",
+        "Only a name match on archived_at__isnull; the body lists live (unarchived) plans naming the group and raises SmartGroupInUse; no clock, window or date is read."),
+    "apps/makerspaces/membership_renewals.py::renewal_prepaid": (
+        "f1ba61b867931d6c5c863fe5587e2f59288478b055f11e8a4de392762f6eb41b",
+        "Only a name match on renewal_covered_at; the body tests that the stored coverage stamp is set or that the renewal payment status is paid/waived; no clock is read and no instant is compared."),
+    "apps/makerspaces/minors.py::_revoke_for_new_guardian": (
+        "601351c7ee1c60c0db2519f65c2c8b7b637f9b8e7b94e49d3a0a94df999e72f6",
+        "Only call:now stamps revoked_at on the live consents; which consents are revoked is decided by guardian identity (user id or name), not by any comparison, window or boundary on time."),
 }
 DEPENDENCIES = {
     "apps/events/judging/peoples_choice.py::require_live":
         "d9ff28e8a9af10a2b98f025714e941ef19d22081c6131857a27fa6571af7776e",
+    "apps/events/services_core.py::_may_promote":
+        "2573c38576d1bedc063d744429d23819c3fc74e11749b5ed91b0d9c4a390cff7",
 }

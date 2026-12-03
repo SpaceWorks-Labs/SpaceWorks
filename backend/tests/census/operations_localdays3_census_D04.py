@@ -14,5 +14,5 @@ OPERATIONS = {
     'apps/machines/service_workflow_review.py::promote_prepaid': '6267c928d6391ac14083ddbac5f11a2cc708108c5d12bb74d312526a76e5ad61',
     'apps/machines/service_workflow_review.py::decline_quote': '1a6743ad2f69caa1a8a216dd4e1f11e9beacbb174e3e7a6818c30d1a4b28fba0',
     'apps/bookings/services_rules.py::enforce_booking_rules': '92256fb030493f9a70623987fc1f45b1fd1cdf1bfd09d8665298069d02dc76a7',
-    'apps/bookings/services_rules.py::update_booking_rules': '99a9f63c301d4accd8874f8308962e73ca2807128b475377205b11477cb6d6cb',
+    'apps/bookings/services_rules.py::update_booking_rules': '42ec0f0440c5709c990c78aac438bac85fe0ffb93f9b837f8a6a93682304eaa6',
 }

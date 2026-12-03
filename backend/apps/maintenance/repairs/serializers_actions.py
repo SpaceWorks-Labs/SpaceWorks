@@ -2,6 +2,7 @@
 
 from django.utils.translation import gettext
 from rest_framework import serializers
+from apps.machines.serializers_actions import EXPECTED_BACK_HELP, validate_expected_back_at
 from apps.payments.money_fields import MoneyField
 
 from apps.payments.models_ledger_entries import LedgerEntry
@@ -145,7 +146,11 @@ class ServiceStateChangeSerializer(serializers.Serializer):
     subject_id = serializers.IntegerField(min_value=1)
     in_service = serializers.BooleanField()
     reason = serializers.CharField(required=False, allow_blank=True, max_length=300, default="")
-    expected_back_at = serializers.DateTimeField(required=False, allow_null=True, default=None)
+    expected_back_at = serializers.DateTimeField(
+        required=False, allow_null=True, default=None, help_text=EXPECTED_BACK_HELP)
     quantity = serializers.IntegerField(required=False, allow_null=True, min_value=1, default=None)
     mode = serializers.ChoiceField(choices=["block", "warn"], default="block")
     issue_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, default=None)
+
+    class Meta:
+        validators = [validate_expected_back_at]

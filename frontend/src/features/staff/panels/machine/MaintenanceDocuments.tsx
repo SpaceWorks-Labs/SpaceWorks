@@ -22,6 +22,7 @@ export function MaintenanceDocuments({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
   const [pendingKey, setPendingKey] = useState("");
   const [uploadError, setUploadError] = useState<Error | null>(null);
   const [deleteDocumentId, setDeleteDocumentId] = useState<number | null>(null);
@@ -37,7 +38,8 @@ export function MaintenanceDocuments({
     if (input.current) input.current.value = "";
   };
   const upload = async () => {
-    if (!file) return;
+    if (!file || uploading || finalize.isPending) return;
+    setUploading(true);
     setUploadError(null);
     try {
       const contract = await presign.mutateAsync(file);
@@ -46,9 +48,12 @@ export function MaintenanceDocuments({
       await finish(contract.object_key);
     } catch (caught) {
       setUploadError(caught instanceof Error ? caught : new Error(t`Unable to upload document.`));
+    } finally {
+      setUploading(false);
     }
   };
   const retryFinalize = async () => {
+    if (uploading || finalize.isPending) return;
     setUploadError(null);
     try {
       await finish(pendingKey);
@@ -66,7 +71,7 @@ export function MaintenanceDocuments({
           <span className="min-w-0 flex-1 text-muted">
             {t`Attachment #${document.id} · ${formatBytes(document.size_bytes)}`}
           </span>
-          <button className="desk-button-ghost" type="button" onClick={() => view.mutate(document.id)}>
+          <button className="desk-button-ghost" type="button" disabled={view.isPending} onClick={() => view.mutate(document.id)}>
             {t`Download`}</button>
           {canDelete && !retired ? (
             <button
@@ -86,6 +91,7 @@ export function MaintenanceDocuments({
               ref={input}
               className="desk-input"
               type="file"
+              disabled={uploading || finalize.isPending}
               accept=".pdf,.jpg,.jpeg,.png,.webp,.stl,.3mf,.step,.stp,.obj,.amf,.ply,.gcode,.gco,.iges,.igs,.dxf"
               onChange={(event) => {
                 setFile(event.target.files?.[0] ?? null);
@@ -96,13 +102,13 @@ export function MaintenanceDocuments({
           <button
             className="desk-button-primary"
             type="button"
-            disabled={!file || presign.isPending || finalize.isPending}
+            disabled={!file || uploading || finalize.isPending}
             onClick={() => void upload()}
           >
-            {presign.isPending || finalize.isPending ? t`Uploading...` : t`Upload`}
+            {uploading || finalize.isPending ? t`Uploading...` : t`Upload`}
           </button>
           {pendingKey && finalize.isError ? (
-            <button className="desk-button-primary" type="button" onClick={() => void retryFinalize()}>
+            <button className="desk-button-primary" type="button" disabled={uploading} onClick={() => void retryFinalize()}>
               {t`Retry finalize`}</button>
           ) : null}
         </div>

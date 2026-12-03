@@ -4,6 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useContext, useState } from "react";
 
 import { StructuredApiError } from "../../lib/api";
+import { isRetryable } from "../../lib/api/errors";
+import { ErrorText } from "../../components/ui";
 import { StaffListContext } from "./StaffListContext";
 import { certificationKeys, getCertificationTypes } from "./certificationsApi";
 import { inductionErrorText, inductionResultText, useInduction, useInductionActions, type InductionResult } from "./eventInductionApi";
@@ -45,7 +47,12 @@ function Induction({ makerspaceId, event, active = true, canLinkEvent = false }:
   const [chosen, setChosen] = useState<number[]>([]);
   const [results, setResults] = useState<InductionResult[]>([]);
   if (overview.isPending) return <LogoLoader label={t`Loading induction…`} />;
-  if (overview.isError) return null; // 404: switched off or not a machine manager for this space.
+  if (overview.isError) {
+    if (overview.error instanceof StructuredApiError &&
+      (overview.error.status === 404 || (overview.error.status === 410 && overview.error.code === "certifications_retired"))) return null;
+    return <ErrorText message={t`Couldn't load induction events.`}
+      onRetry={isRetryable(overview.error) && !overview.isFetching ? () => { void overview.refetch(); } : undefined} />;
+  }
   const data = overview.data;
   const linkedIds = new Set(data.links.map(row => row.certification_type));
   const choices = (types.data ?? []).filter(row => row.is_active && !linkedIds.has(row.id));
@@ -72,7 +79,9 @@ function Induction({ makerspaceId, event, active = true, canLinkEvent = false }:
           <option value={0}>{types.isPending ? t`Loading certifications…` : t`Choose a certification`}</option>
           {choices.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}
         </select></label>
-      <button type="button" className="desk-button" disabled={!typeId || link.isPending} onClick={() => link.mutate(typeId, { onSuccess: () => setTypeId(0) })}>{t`Mark as induction`}</button>
+      <button type="button" className="desk-button" disabled={!typeId || types.isError || link.isPending} onClick={() => link.mutate(typeId, { onSuccess: () => setTypeId(0) })}>{t`Mark as induction`}</button>
+      {types.isError ? <ErrorText message={t`Couldn't load certifications.`}
+        onRetry={isRetryable(types.error) && !types.isFetching ? () => { void types.refetch(); } : undefined} /> : null}
     </div> : null}
     {data.links.length ? <fieldset className="grid gap-2" disabled={grant.isPending}>
       <legend className="font-semibold text-ink">{t`Checked-in attendees`}</legend>
@@ -86,7 +95,7 @@ function Induction({ makerspaceId, event, active = true, canLinkEvent = false }:
           <span>{person.name}{person.is_member ? "" : ` · ${t`guest`}`}{done ? ` · ${t`already certified`}` : ""}</span>
         </label>;
       })}
-      {data.attendees.length ? <button type="button" className="desk-button-primary w-full sm:w-fit" disabled={!chosen.length || !data.can_grant || !started}
+      {data.attendees.length ? <button type="button" className="desk-button-primary w-full sm:w-fit" disabled={!chosen.length || !data.can_grant || !started || grant.isPending}
         onClick={() => grant.mutate({ user_ids: chosen }, { onSuccess: response => { setResults(response.results); setChosen([]); } })}>
         {grant.isPending ? <><BoxArt size={16} mono />{t`Granting…`}</> : t`Grant certification to ${chosen.length} selected`}</button> : null}
     </fieldset> : null}

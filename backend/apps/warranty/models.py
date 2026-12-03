@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils.translation import gettext
 
 
 class Warranty(models.Model):
@@ -51,23 +52,23 @@ class Warranty(models.Model):
     def clean(self):
         errors = {}
         if self.asset_id and self.asset.makerspace_id != self.makerspace_id:
-            errors["asset"] = "Asset must belong to the same makerspace."
+            errors["asset"] = gettext("Asset must belong to the same makerspace.")
 
         if self.machine_id and self.machine.makerspace_id != self.makerspace_id:
-            errors["machine"] = "Machine must belong to the same makerspace."
+            errors["machine"] = gettext("Machine must belong to the same makerspace.")
         if self.purchased_on and self.warranty_expires_on and self.warranty_expires_on < self.purchased_on:
             # Flow audit (MACH): cover that ends before the purchase is a typo, not a warranty.
-            errors["warranty_expires_on"] = "Warranty cannot expire before the purchase date."
+            errors["warranty_expires_on"] = gettext("Warranty cannot expire before the purchase date.")
         if errors:
             raise ValidationError(errors)
 
     def __str__(self):
         if self.machine_id:
-            return f"Warranty for machine {self.machine}"
+            return gettext("Warranty for machine {machine}").format(machine=self.machine)
         if self.asset_id:
-            return f"Warranty for asset {self.asset}"
+            return gettext("Warranty for asset {asset}").format(asset=self.asset)
 
-        return f"Warranty {self.pk}"
+        return gettext("Warranty {id}").format(id=self.pk)
 
 
 class WarrantyDocument(models.Model):

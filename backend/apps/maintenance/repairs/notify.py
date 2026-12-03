@@ -14,10 +14,13 @@ contractor's contact details.
 
 import logging
 
+from django.utils.translation import gettext
+
 from apps.accounts import rbac
 from apps.hardware_requests.notifications_p2 import fanout, revision, safe_adapter
 from apps.integrations.destinations import NotificationScope
 from apps.integrations.notification_sources import NotificationSource, register_source
+from config.locale_resolution import override_for
 
 from . import areas
 
@@ -53,13 +56,16 @@ def eligible(envelope):
 @safe_adapter
 def staff(issue, event):
     feature, stream = FAMILY[issue.area]
-    label = subject_label(issue)
-    if event == "issue_reported":
-        text = f"Issue #{issue.pk} reported on {label}: {issue.title}. Review it in the staff console."
-        title = "Issue reported"
-    else:
-        text = f"A repair quote on issue #{issue.pk} ({label}) is waiting for your approval."
-        title = "Repair quote awaiting approval"
+    with override_for(makerspace=issue.makerspace):
+        label = subject_label(issue)
+        if event == "issue_reported":
+            text = gettext("Issue #{id} reported on {name}: {title}. Review it in the staff console.").format(
+                id=issue.pk, name=label, title=issue.title)
+            title = gettext("Issue reported")
+        else:
+            text = gettext("A repair quote on issue #{id} ({name}) is waiting for your approval.").format(
+                id=issue.pk, name=label)
+            title = gettext("Repair quote awaiting approval")
     scope = NotificationScope(machine=issue.machine) if issue.machine_id else None
     return fanout(space=issue.makerspace, feature=feature, stream=stream, event=event, kind=KIND,
                   source=issue.pk, version=version(issue, event), subject=issue, scope=scope,
@@ -101,6 +107,20 @@ def loan_borrower_repair(issue, outcome):
     return result is not None
 
 
+def _booker_email(space, booking, name, expected_back_at, *, event):
+    with override_for(makerspace=space):
+        subject = gettext("{name} is out of service").format(name=name)[:200]
+        intro = (gettext("{name} at {space} is out of service for repair.") if event == "machine_repair"
+                 else gettext("{name} at {space} is out of service.")).format(name=name, space=space.name)
+        if expected_back_at is not None:
+            intro += " " + gettext("It is expected back {time}.").format(time=f"{expected_back_at:%Y-%m-%d %H:%M}")
+        booking_text = gettext(
+            "Your booking #{id} falls in this time. The space will contact you about it."
+        ).format(id=booking.pk)
+    return _email(space, booking.email, subject, f"{intro}\n\n{booking_text}",
+                  event=event, feature="bookings", recipient_id=booking.member_id)
+
+
 def bookers_outage(outage, bookings):
     """Each affected booker hears the room is out of service; staff decide on each booking.
 
@@ -120,11 +140,7 @@ def bookers_outage(outage, bookings):
             continue
         if not booking.email:
             continue
-        back = f" It is expected back {outage.expected_back_at:%Y-%m-%d %H:%M}." if outage.expected_back_at else ""
-        body = (f"{room.name} at {outage.makerspace.name} is out of service.{back}\n\n"
-                f"Your booking #{booking.pk} falls in this time. The space will contact you about it.")
-        sent += _email(outage.makerspace, booking.email, f"{room.name} is out of service"[:200], body,
-                       event="room_outage", feature="bookings", recipient_id=booking.member_id)
+        sent += _booker_email(outage.makerspace, booking, room.name, outage.expected_back_at, event="room_outage")
     return sent
 
 
@@ -134,11 +150,7 @@ def bookers_machine_repair(machine, bookings, expected_back_at=None):
     for booking in bookings:
         if not booking.email:
             continue
-        back = f" It is expected back {expected_back_at:%Y-%m-%d %H:%M}." if expected_back_at else ""
-        body = (f"{machine.name} at {machine.makerspace.name} is out of service for repair.{back}\n\n"
-                f"Your booking #{booking.pk} falls in this time. The space will contact you about it.")
-        sent += _email(machine.makerspace, booking.email, f"{machine.name} is out of service"[:200], body,
-                       event="machine_repair", feature="bookings", recipient_id=booking.member_id)
+        sent += _booker_email(machine.makerspace, booking, machine.name, expected_back_at, event="machine_repair")
     return sent
 
 

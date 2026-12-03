@@ -22,7 +22,7 @@ export function PrintRequestAlias() {
   const token = search.get("token")?.trim();
   if (token) return <Navigate replace to={path(`machine-service/requests/${encodeURIComponent(token)}`)} />;
   if (!bootstrap && !bootstrapQuery.isError) return <div role="status"><CenteredCardLayout state={{ status: "loading" }} title={t`Opening the print form…`} body=""
-    primary={{ label: t`Loading…`, disabled: true, disabledReason: "The page is opening." }} /></div>;
+    primary={{ label: t`Loading…`, disabled: true, disabledReason: t`The page is opening.` }} /></div>;
   if (bootstrap?.features.includes("machines.job_requests")) return <Navigate replace to={path("machine-jobs/new?type=printer")} />;
   return <PublicPrintRequestPage />;
 }

@@ -2,7 +2,7 @@ import { plural, t } from "@lingui/core/macro";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import { FlowLayout, type FlowStep } from "../../components/layouts";
-import { ErrorBlock, type Action, type CalloutProps } from "../../components/ui";
+import { ErrorBlock, ErrorText, type Action, type CalloutProps } from "../../components/ui";
 import { SiteFooter } from "../../components/SiteFooter";
 import { StructuredApiError } from "../../lib/api";
 import { useTenant, useTenantPath } from "../../lib/tenant";
@@ -25,8 +25,6 @@ import { machineIntakeAvailable } from "../inventory/machineIntakeAvailability";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 
-const STEP_LABELS: Record<JobStep, string> = { type: t`Machine type`, files: t`Files`, details: t`Details`, confirm: t`Confirm and send` };
-
 /** Where to send a member a refusal names; the member area holds check-in, the waiver and joining. */
 function refusalAction(error: unknown, memberPath: string): Action | undefined {
   if (!(error instanceof StructuredApiError)) return undefined;
@@ -48,7 +46,7 @@ export function JobRequestPage() {
   const bootstrap = tenant.mode === "single" ? tenant.bootstrap : bootstrapQuery.data;
   const brandStyle = useTenantBranding(bootstrap);
   const showPrice = chargesOn(bootstrap, "machines"); // #184: no quote, prepay or price copy when machines are free
-  const displayName = bootstrap?.branding.display_name || bootstrap?.makerspace.name || formatSlug(makerspaceSlug) || "Makerspace";
+  const displayName = bootstrap?.branding.display_name || bootstrap?.makerspace.name || formatSlug(makerspaceSlug) || t`Makerspace`;
   const member = useMemberIdentity();
   const available = machineIntakeAvailable(bootstrap, makerspaceSlug) && !!bootstrap?.features.includes("machines.job_requests");
   const printingAvailable = bootstrap?.makerspace.slug === makerspaceSlug && Boolean(bootstrap?.modules.includes("machine_service"));
@@ -72,25 +70,30 @@ export function JobRequestPage() {
   const state = bootstrapQuery.isLoading || member.loading || types.isPending ? { status: "loading" as const }
     : types.isError && !closed ? { status: "error" as const, error: isRetryable(types.error) ? (t`Couldn't load the machines taking jobs. Try again.`) : (types.error instanceof Error ? types.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(types.error) ? () => { void types.refetch(); } : undefined }
       : { status: "ready" as const };
-  const steps: FlowStep[] = JOB_STEPS.map((key, position) => ({ key, label: STEP_LABELS[key], required: true,
+  const stepLabels: Record<JobStep, string> = { type: t`Machine type`, files: t`Files`, details: t`Details`, confirm: t`Confirm and send` };
+  const steps: FlowStep[] = JOB_STEPS.map((key, position) => ({ key, label: stepLabels[key], required: true,
     state: position < index ? "done" : position === index ? "current" : "todo",
     summary: key === "type" ? type?.name : key === "files" && flow.models.length ? plural(flow.models.length, { one: "# design file", other: "# design files" })
       : key === "details" && position < index ? draft.title.trim() : undefined }));
   const go = (next: JobStep) => { if (!busy) flow.setStep(next); };
-  const nextAction: Action = step === "type" ? { label: t`Next: files`, disabled: !type, disabledReason: "Choose a machine type.", onClick: () => go("files") }
-    : step === "files" ? { label: t`Next: details`, disabled: !filesReady(flow.models, accepted), disabledReason: "Add at least one design file this machine accepts.", onClick: () => go("details") }
+  const nextAction: Action = step === "type" ? { label: t`Next: files`, disabled: !type, disabledReason: t`Choose a machine type.`, onClick: () => go("files") }
+    : step === "files" ? { label: t`Next: details`, disabled: !filesReady(flow.models, accepted), disabledReason: t`Add at least one design file this machine accepts.`, onClick: () => go("details") }
       : step === "details" ? { label: t`Next: confirm`, disabled: Boolean(problem), disabledReason: problem || undefined, onClick: () => go("confirm") }
-        : { label: t`Send request`, pending: busy, pendingLabel: flow.progress || "Sending…", disabled: !acked,
-          disabledReason: "Tick all three to send your request.", onClick: () => submit.mutate() };
+        : { label: t`Send request`, pending: busy, pendingLabel: flow.progress || t`Sending…`, disabled: !acked,
+          disabledReason: t`Tick all three to send your request.`, onClick: () => submit.mutate() };
   const error: CalloutProps | undefined = submit.isError && !(submit.error instanceof JobUploadError) ? { size: "panel", tone: "danger",
-    lead: "Couldn't send your request.", body: jobErrorMessage(submit.error), action: refusalAction(submit.error, tenantPath("member")) } : undefined;
+    lead: t`Couldn't send your request.`, body: jobErrorMessage(submit.error), action: refusalAction(submit.error, tenantPath("member")) } : undefined;
 
   const work = !type || step === "type" ? <JobTypeStep types={types.data ?? []} value={type?.queue_id ?? null} onChange={flow.chooseType} showPrice={showPrice} makerspaceId={bootstrap?.makerspace.id} />
     : step === "files" ? <div className="grid gap-4">
       {submit.error instanceof JobUploadError ? <p className="text-sm text-danger" role="alert">{submit.error.message}</p> : null}
       <JobFilesStep accepted={accepted} typeName={type.name} models={flow.models} screenshots={flow.screenshots} errors={flow.fileErrors} onChange={flow.changeFiles} disabled={busy} /></div>
-      : step === "details" ? <JobDetailsStep draft={draft} update={flow.update} type={type} intake={flow.intake.data} pools={flow.pools.data}
-        poolsError={flow.pools.error} disabled={busy} makerspaceId={bootstrap?.makerspace.id} />
+      : step === "details" ? <div className="grid gap-4">
+        {flow.intake.isLoading ? <LogoLoader label={t`Loading machine information…`} size={32} className="min-h-11" /> : null}
+        {flow.intake.isError ? <ErrorText message={t`Couldn't load the machine's materials and request fields.`}
+          onRetry={isRetryable(flow.intake.error) && !flow.intake.isFetching ? () => { void flow.intake.refetch(); } : undefined} /> : null}
+        <JobDetailsStep draft={draft} update={flow.update} type={type} intake={flow.intake.data} pools={flow.pools.data}
+          poolsError={flow.pools.error} disabled={busy} makerspaceId={bootstrap?.makerspace.id} /></div>
         : <div className="grid gap-5">
           <JobConfirmStep type={type} draft={draft} fileCount={flow.models.length} screenshotCount={flow.screenshots.length} disabled={busy} showPrice={showPrice}
             makerspaceId={bootstrap?.makerspace.id} onEvent={eventId => flow.update({ eventId })}
@@ -105,8 +108,8 @@ export function JobRequestPage() {
       isEmpty={closed || (types.isSuccess && !types.data.length)}
       empty={{ message: t`${displayName} isn't taking job requests right now.`, action: { label: t`See the machines`, href: tenantPath("machines") } }}
       onStepSelect={key => go(key as JobStep)} onCancel={() => navigate(tenantPath("machines"))}
-      leaveGuard={flow.models.length || draft.title.trim() ? "Your files and details will be lost." : undefined}
-      footer={{ back: index > 0 ? { label: t`Back`, disabled: busy, disabledReason: "Wait until your request is sent.", onClick: () => go(JOB_STEPS[index - 1]) } : undefined, next: nextAction }}
+      leaveGuard={flow.models.length || draft.title.trim() ? t`Your files and details will be lost.` : undefined}
+      footer={{ back: index > 0 ? { label: t`Back`, disabled: busy, disabledReason: t`Wait until your request is sent.`, onClick: () => go(JOB_STEPS[index - 1]) } : undefined, next: nextAction }}
       error={error} pending={busy} work={work} />
     <SiteFooter branding={bootstrap?.branding} />
   </div>;

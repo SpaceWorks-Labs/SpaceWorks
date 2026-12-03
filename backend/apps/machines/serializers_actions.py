@@ -1,8 +1,21 @@
 from decimal import Decimal
 
+from django.utils import timezone
+from django.utils.translation import gettext
 from rest_framework import serializers
 
 from apps.machines.serializers_machines import MachineSerializer
+
+EXPECTED_BACK_HELP = "When supplied, this must be in the future (400 expected_back_not_future)."
+
+
+def validate_expected_back_at(attrs):
+    expected_back_at = attrs.get("expected_back_at")
+    if expected_back_at is not None and expected_back_at <= timezone.now():
+        raise serializers.ValidationError({
+            "code": "expected_back_not_future",
+            "expected_back_at": gettext("Expected back time must be in the future."),
+        })
 
 
 class MachineListResponseSerializer(serializers.Serializer):
@@ -14,7 +27,11 @@ class SetStatusSerializer(serializers.Serializer):
     status = serializers.CharField(max_length=20)
     # The downtime ledger (machines.maintenance): why it is down and when it should be back.
     reason = serializers.CharField(required=False, allow_blank=True, max_length=300, default="")
-    expected_back_at = serializers.DateTimeField(required=False, allow_null=True, default=None)
+    expected_back_at = serializers.DateTimeField(
+        required=False, allow_null=True, default=None, help_text=EXPECTED_BACK_HELP)
+
+    class Meta:
+        validators = [validate_expected_back_at]
 
 
 class MachinePublicitySerializer(serializers.Serializer):

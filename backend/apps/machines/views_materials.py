@@ -2,7 +2,7 @@ from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from django.core.exceptions import ValidationError as ModelValidationError
 from django.db import transaction, IntegrityError
-from drf_spectacular.utils import extend_schema, OpenApiParameter
+from drf_spectacular.utils import extend_schema, OpenApiParameter, OpenApiResponse
 from rest_framework import generics, serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError, NotFound
 from rest_framework.permissions import AllowAny
@@ -27,6 +27,10 @@ from apps.core.input_bounds import MaxItemsValidator
 
 ERRORS = {code: ErrorSerializer for code in (401, 403, 404, 423, 429, 503)}
 ERRORS[400] = {"type": "object", "additionalProperties": True}
+MATERIAL_WRITE_ERRORS = {
+    **ERRORS,
+    400: OpenApiResponse(response=ERRORS[400], description="Invalid material fields, including unexpected_field."),
+}
 
 
 def type_for(space, pk):
@@ -44,7 +48,7 @@ def managed_space(actor, pk, feature="machines.material_catalogue"):
     require_module(space, "machines")
     if not feature_enabled(space, feature):
         from apps.makerspaces.guards import feature_off
-        raise feature_off(feature, "This machine feature is turned off.")
+        raise feature_off(feature, gettext("This machine feature is turned off."))
     if not rbac.is_space_manager_identity(actor, space.pk):
         raise PermissionDenied()
     return space
@@ -70,7 +74,9 @@ class MaterialSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"non_field_errors": [gettext("Expected an object.")]})
         unknown = set(data) - {name for name, field in self.fields.items() if not field.read_only}
         if unknown:
-            raise serializers.ValidationError({name: "Unexpected field." for name in sorted(unknown)})
+            errors = {"non_field_errors" if name == "code" else name: gettext("Unexpected field.")
+                      for name in sorted(unknown)}
+            raise serializers.ValidationError({**errors, "code": "unexpected_field"})
         return super().to_internal_value(data)
 
     class Meta:
@@ -182,7 +188,7 @@ class MaterialListView(generics.ListCreateAPIView):
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)
 
-    @extend_schema(request=MaterialSerializer, responses={201: MaterialSerializer, **ERRORS})
+    @extend_schema(request=MaterialSerializer, responses={201: MaterialSerializer, **MATERIAL_WRITE_ERRORS})
     def post(self, request, *args, **kwargs):
         return super().post(request, *args, **kwargs)
 
@@ -207,7 +213,7 @@ class MaterialDetailView(MaterialListView, generics.RetrieveUpdateDestroyAPIView
     def get(self, request, *args, **kwargs):
         return self.retrieve(request, *args, **kwargs)
 
-    @extend_schema(request=MaterialSerializer, responses={200: MaterialSerializer, **ERRORS})
+    @extend_schema(request=MaterialSerializer, responses={200: MaterialSerializer, **MATERIAL_WRITE_ERRORS})
     def patch(self, request, *args, **kwargs):
         return self.partial_update(request, *args, **kwargs)
 

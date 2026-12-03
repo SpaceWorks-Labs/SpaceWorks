@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
 import { useId } from "react";
+import { formatNumber } from "../../../../lib/format";
 
 type Props = {
   value: string;
@@ -22,11 +23,16 @@ function rgbFromHex(value: string) {
   };
 }
 
-export function PoolColourSwatchControl({ value, onChange, legend = "Display swatch (optional)" }: Props) {
+export function PoolColourSwatchControl({ value, onChange, legend = t`Display swatch (optional)` }: Props) {
   const id = useId();
   const activeHex = /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : "";
   const pickerHex = activeHex || "#000000";
   const rgb = rgbFromHex(pickerHex);
+  const labels = {
+    red: { short: t`R`, accessible: t`red channel` },
+    green: { short: t`G`, accessible: t`green channel` },
+    blue: { short: t`B`, accessible: t`blue channel` },
+  };
   const updateChannel = (channel: keyof typeof rgb, next: number) => {
     const updated = { ...rgb, [channel]: next };
     onChange(`#${channelHex(updated.red)}${channelHex(updated.green)}${channelHex(updated.blue)}`);
@@ -56,9 +62,9 @@ export function PoolColourSwatchControl({ value, onChange, legend = "Display swa
       <div className="grid gap-2 sm:grid-cols-3">
         {(["red", "green", "blue"] as const).map((channel) => (
           <label className="eyebrow grid gap-1" htmlFor={`${id}-${channel}`} key={channel}>
-            {channel.slice(0, 1).toUpperCase()} ({rgb[channel]})
+            {labels[channel].short} ({formatNumber(rgb[channel])})
             <input
-              aria-label={`${channel} channel`}
+              aria-label={labels[channel].accessible}
               className={`min-h-11 w-full cursor-pointer accent-accent ${focusRing}`}
               id={`${id}-${channel}`}
               max="255"

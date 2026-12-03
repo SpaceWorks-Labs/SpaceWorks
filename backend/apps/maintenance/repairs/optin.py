@@ -7,16 +7,17 @@ private chat to use. Each consent is timestamped on the contact and audited. Ema
 no opt-in: it is always the first channel.
 """
 
-from django.utils.translation import gettext
 import hashlib
 import secrets
 from datetime import timedelta
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.audit import services as audit
+from config.locale_resolution import override_for
 
 LIFETIME = timedelta(days=7)
 
@@ -47,11 +48,15 @@ def _email_link(contact, url, token):
     from .notify import _email
     if not contact.email:
         return False
-    body = (f"{contact.makerspace.name} would like to send you repair requests.\n\n"
-            f"Open this link to choose WhatsApp or SMS: {url}\n"
-            f"For Telegram, send this message to the space's Telegram bot: /start {token}\n\n"
-            "The link works for 7 days. You can always be reached by email.")
-    return bool(_email(contact.makerspace, contact.email, "Get repair requests by chat", body,
+    with override_for(user=contact.person, makerspace=contact.makerspace):
+        subject = gettext("Get repair requests by chat")
+        body = gettext(
+            "{space} would like to send you repair requests.\n\n"
+            "Open this link to choose WhatsApp or SMS: {url}\n"
+            "For Telegram, send this message to the space's Telegram bot: {command}\n\n"
+            "The link works for 7 days. You can always be reached by email."
+        ).format(space=contact.makerspace.name, url=url, command=f"/start {token}")
+    return bool(_email(contact.makerspace, contact.email, subject, body,
                        event="technician_opt_in", feature="maintenance"))
 
 

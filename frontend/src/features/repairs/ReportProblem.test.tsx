@@ -43,7 +43,7 @@ describe("TechnicianOptInPage", () => {
     wrap(<Routes><Route path="/technician-opt-in/:token" element={<TechnicianOptInPage />} /></Routes>, "/technician-opt-in/abc");
     expect(await screen.findByText("Repair requests for Ravi")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "I agree" }));
-    await waitFor(() => expect(screen.getByText(/you agreed to whatsapp/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Thanks, you agreed to WhatsApp.")).toBeInTheDocument());
     expect(api.publicV1Request).toHaveBeenCalledWith("/public/technician-opt-in/abc",
       expect.objectContaining({ method: "POST", body: JSON.stringify({ channels: ["whatsapp"] }) }));
   });

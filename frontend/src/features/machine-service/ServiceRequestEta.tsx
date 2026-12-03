@@ -6,7 +6,7 @@ import { normalizeServiceStatus } from "./types";
 
 // Server values only: the browser never sums a queue, decrements a countdown or derives a
 // finish time. A stale snapshot is labelled with when it was calculated, never "corrected".
-const REASON_TEXT: Record<EtaReason, string> = {
+const reasonText = (): Record<EtaReason, string> => ({
   awaiting_approval: t`Staff still need to approve this job.`,
   missing_estimate: t`A job in line (or this one) has no time estimate yet.`,
   no_active_machine: t`No compatible machine is available right now.`,
@@ -14,10 +14,10 @@ const REASON_TEXT: Record<EtaReason, string> = {
   unknown_running_job: t`A machine's current job has no reliable end time.`,
   inactive_scope: t`This queue is paused.`,
   competing_scopes: t`These machines are shared with other queues.`,
-};
+});
 
 export function minutesLabel(minutes: number): string {
-  if (minutes <= 0) return "now";
+  if (minutes <= 0) return t`now`;
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
   if (!hours) return t`about ${rest} min`;
@@ -45,10 +45,11 @@ function headline(eta: Eta, status: string, reference: Date) {
   const finish = eta.estimated_finish_at;
   if (eta.confidence === "unavailable" || !finish || eta.start_in_minutes == null) return null;
   if (status === "in_progress") {
-    return <>{t`Done around `}<Clock iso={finish} reference={reference} /> <span className="text-muted">(estimate)</span></>;
+    return <>{t`Done around `}<Clock iso={finish} reference={reference} /> <span className="text-muted">{t`(estimate)`}</span></>;
   }
-  const start = eta.start_in_minutes <= 0 ? "Could start now" : `Starts in ${minutesLabel(eta.start_in_minutes)}`;
-  return <>{t`${start} · done around `}<Clock iso={finish} reference={reference} /> <span className="text-muted">(estimate)</span></>;
+  const duration = minutesLabel(eta.start_in_minutes);
+  const start = eta.start_in_minutes <= 0 ? t`Could start now` : t`Starts in ${duration}`;
+  return <>{t`${start} · done around `}<Clock iso={finish} reference={reference} /> <span className="text-muted">{t`(estimate)`}</span></>;
 }
 
 function lineCopy(eta: Eta, status: string): string | null {
@@ -80,6 +81,7 @@ export function ServiceRequestEta({ eta, status, compact = false, showLine = tru
     : normalized === "pending"
       ? <StatusPill label={t`If approved`} tone="warn" />
       : eta.confidence === "rough" ? <StatusPill label={t`Rough estimate`} tone="warn" /> : null;
+  const reasonsByCode = reasonText();
   const reasons = eta.reasons.filter(reason => reason !== "awaiting_approval" || normalized !== "pending");
   if (compact) {
     return <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink">
@@ -94,7 +96,7 @@ export function ServiceRequestEta({ eta, status, compact = false, showLine = tru
       {pill}
     </div>
     {line ? <p className="text-muted">{line}</p> : null}
-    {reasons.length ? <ul className="grid gap-1 text-muted">{reasons.map(reason => <li key={reason}>{REASON_TEXT[reason]}</li>)}</ul> : null}
+    {reasons.length ? <ul className="grid gap-1 text-muted">{reasons.map(reason => <li key={reason}>{reasonsByCode[reason]}</li>)}</ul> : null}
     <p className="text-xs text-muted">
       {t`Estimates assume continuous machine time and depend on staff availability. Updated `}<Clock iso={eta.calculated_at} reference={reference} />.
     </p>

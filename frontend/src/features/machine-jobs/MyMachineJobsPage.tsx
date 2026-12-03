@@ -8,17 +8,22 @@ import { fetchMyJobs, jobKeys } from "./api";
 import { MemberJobsShell, type MemberJobsContext } from "./MemberJobsShell";
 import { etaWhen, FINISHED_LABELS, jobLabel, type MemberJob } from "./types";
 import { isRetryable } from "../../lib/api/errors";
+import { formatNumber } from "../../lib/format";
 
 /** One line under the title: where the job stands in words, server values only. */
 export function jobSummary(job: MemberJob, now = new Date()) {
   const parts = [job.machine_type_name];
-  if (job.label === "in_queue" && job.position != null) parts.push(job.position <= 1 ? "You're next" : `#${job.position} in queue`);
-  if ((job.label === "in_queue" || job.label === "in_progress") && job.eta?.estimated_finish_at && job.eta.confidence !== "unavailable") {
-    parts.push(`ready ${etaWhen(job.eta.estimated_finish_at, now, minutesLabel)}`);
+  if (job.label === "in_queue" && job.position != null) {
+    const position = formatNumber(job.position);
+    parts.push(job.position <= 1 ? t`You're next` : t`#${position} in queue`);
   }
-  if (job.label === "needs_changes") parts.push("Staff need something from you");
-  if (job.label === "quote_sent") parts.push("Quote waiting for your answer");
-  if (job.label === "ready_to_collect" && job.pickup_location) parts.push(`Pick up at ${job.pickup_location}`);
+  if ((job.label === "in_queue" || job.label === "in_progress") && job.eta?.estimated_finish_at && job.eta.confidence !== "unavailable") {
+    const estimate = etaWhen(job.eta.estimated_finish_at, now, minutesLabel);
+    parts.push(t`ready ${estimate}`);
+  }
+  if (job.label === "needs_changes") parts.push(t`Staff need something from you`);
+  if (job.label === "quote_sent") parts.push(t`Quote waiting for your answer`);
+  if (job.label === "ready_to_collect" && job.pickup_location) parts.push(t`Pick up at ${job.pickup_location}`);
   return parts.join(" · ");
 }
 

@@ -20,6 +20,7 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.audit import services as audit
+from apps.payments.money import quantize_money
 from apps.procurement import access
 from apps.procurement.models import ToBuyItem, Vendor
 
@@ -93,7 +94,7 @@ def mark_bought(actor, item, *, amount, currency, method, reference="", receipt_
     locked.status, locked.received_at, locked.purchaser = ToBuyItem.Status.RECEIVED, now, actor
     locked.ordered_at = locked.ordered_at or now
     locked.vendor, locked.vendor_name = vendor, supplier
-    locked.actual_unit_cost = (amount / Decimal(max(locked.quantity, 1))).quantize(Decimal("0.001"))
+    locked.actual_unit_cost = quantize_money(amount / max(locked.quantity, 1), currency)
     locked.save(update_fields=["status", "received_at", "ordered_at", "purchaser", "vendor", "vendor_name",
                                "actual_unit_cost", "updated_at"])
     credited, credited_id = _restock(actor, locked, refill_amount)

@@ -1,5 +1,9 @@
 """Serializers for the incident register (staff and the member's own reports)."""
 
+from datetime import timedelta
+
+from django.utils import timezone
+from django.utils.translation import gettext
 from rest_framework import serializers
 
 from .models import Incident, IncidentAction
@@ -17,7 +21,7 @@ class IncidentActionSerializer(serializers.ModelSerializer):
         fields = ["id", "description", "assignee", "assignee_name", "due_date", "done_at", "created_at"]
         read_only_fields = fields
 
-    def get_assignee_name(self, obj):
+    def get_assignee_name(self, obj) -> str:
         return _name(obj.assignee)
 
 
@@ -36,10 +40,10 @@ class IncidentSerializer(serializers.ModelSerializer):
                   "triaged_by", "resolution_note", "closed_at", "created_at", "updated_at", "actions"]
         read_only_fields = fields
 
-    def get_reporter_name(self, obj):
+    def get_reporter_name(self, obj) -> str:
         return _name(obj.reporter)
 
-    def get_involved_name(self, obj):
+    def get_involved_name(self, obj) -> str:
         return _name(obj.involved_user) or obj.involved_note
 
 
@@ -81,7 +85,17 @@ class MemberIncidentReportSerializer(_LinkFields):
     title = serializers.CharField(max_length=200)
     description = serializers.CharField(required=False, allow_blank=True, default="", max_length=5000)
     location = serializers.CharField(required=False, allow_blank=True, default="", max_length=200)
-    occurred_at = serializers.DateTimeField(required=False)
+    occurred_at = serializers.DateTimeField(
+        required=False, help_text="At most five minutes in the future (400 occurred_at_in_future).")
+
+    def validate(self, attrs):
+        occurred_at = attrs.get("occurred_at")
+        if occurred_at is not None and occurred_at > timezone.now() + timedelta(minutes=5):
+            raise serializers.ValidationError({
+                "code": "occurred_at_in_future",
+                "occurred_at": gettext("The incident time cannot be more than five minutes in the future."),
+            })
+        return attrs
 
 
 class StaffIncidentCreateSerializer(MemberIncidentReportSerializer):

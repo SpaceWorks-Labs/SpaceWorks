@@ -2,7 +2,7 @@
 `machines.maintenance`."""
 
 from django.db import transaction
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
@@ -14,6 +14,7 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.machines import access, downtime
 from apps.machines.lockout import blocking_schedules
 from apps.machines.models import MachineDowntime
+from apps.machines.serializers_actions import EXPECTED_BACK_HELP, validate_expected_back_at
 from apps.makerspaces.folded_capabilities import require_capability
 
 ERRORS = {code: ErrorSerializer for code in (400, 401, 403, 404)}
@@ -39,7 +40,10 @@ class DowntimeSerializer(serializers.Serializer):
 
 class DowntimeUpdateSerializer(serializers.Serializer):
     reason = serializers.CharField(required=False, max_length=300, allow_blank=True)
-    expected_back_at = serializers.DateTimeField(required=False, allow_null=True)
+    expected_back_at = serializers.DateTimeField(required=False, allow_null=True, help_text=EXPECTED_BACK_HELP)
+
+    class Meta:
+        validators = [validate_expected_back_at]
 
 
 class LockoutScheduleSerializer(serializers.Serializer):
@@ -75,7 +79,10 @@ class MachineDowntimeView(APIView):
 
     @extend_schema(tags=["Admin machines"], summary="Update the open downtime's reason or expected-back time",
                    request=DowntimeUpdateSerializer,
-                   responses={200: DowntimeSerializer, **ERRORS, 409: ErrorSerializer})
+                   responses={200: DowntimeSerializer, **ERRORS, 409: ErrorSerializer,
+                              400: OpenApiResponse(
+                                  response={"type": "object", "additionalProperties": True},
+                                  description="Invalid downtime fields, including expected_back_not_future.")})
     @transaction.atomic
     def patch(self, request, pk):
         machine = _machine(request, pk, manage=True)

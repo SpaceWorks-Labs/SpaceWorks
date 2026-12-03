@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -14,6 +14,10 @@ type Kind = "commands" | "events" | "access" | "usage";
 
 const commandTone = (status: AdapterCommand["status"]) => status === "succeeded" ? "success" as const : status === "failed" || status === "expired" ? "danger" as const : "warn" as const;
 
+function commandStatusLabels(): Record<AdapterCommand["status"], string> {
+  return { queued: t`Queued`, leased: t`Leased`, succeeded: t`Succeeded`, failed: t`Failed`, expired: t`Expired` };
+}
+
 /** Commands sent, events received, access decisions and usage for one bridge: newest first, up to 50 each, staff only. */
 export function AdapterLogs({ makerspaceId, adapter }: { makerspaceId: number; adapter: AdapterSummary }) {
   const [kind, setKind] = useState<Kind>("commands");
@@ -24,8 +28,12 @@ export function AdapterLogs({ makerspaceId, adapter }: { makerspaceId: number; a
   const commands = useQuery({ queryKey: adapterKeys.commands(makerspaceId, adapter.id), queryFn: () => adaptersApi.commands(adapter.id), enabled: kind === "commands" });
   const events = useQuery({ queryKey: adapterKeys.events(makerspaceId, adapter.id), queryFn: () => adaptersApi.events(adapter.id), enabled: kind === "events" });
   const needle = text.trim().toLowerCase();
+  const statusLabels = commandStatusLabels();
+  const statusLabel = (status: AdapterCommand["status"]) =>
+    Object.prototype.hasOwnProperty.call(statusLabels, status) ? statusLabels[status] : t`Unknown status`;
   const sameBinding = (row: { binding: string | null }) => !binding || row.binding === binding;
-  const commandRows = (commands.data ?? []).filter(row => sameBinding(row) && (!needle || `${row.capability} ${row.command} ${row.status} ${row.result_code}`.toLowerCase().includes(needle)));
+  const commandRows = (commands.data ?? []).filter(row => sameBinding(row)
+    && (!needle || `${row.capability} ${row.command} ${row.status} ${statusLabel(row.status)} ${row.result_code}`.toLowerCase().includes(needle)));
   const eventRows = (events.data ?? []).filter(row => sameBinding(row)
     && (!needle || `${row.event_type} ${row.capability} ${JSON.stringify(row.data)}`.toLowerCase().includes(needle)));
   const query = kind === "commands" ? commands : events;
@@ -45,12 +53,12 @@ export function AdapterLogs({ makerspaceId, adapter }: { makerspaceId: number; a
     {!lists && query.isLoading ? <LogoLoader label={t`Loading…`} size={48} className="min-h-16 py-3" /> : null}
     {lists ? null : kind === "commands" ? <ul className="grid gap-2" aria-label={t`Commands`}>{commandRows.map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-panel p-3">
       <div className="min-w-0 flex-1"><p className="font-semibold break-words">{row.command} <span className="font-normal text-muted">· {row.capability}</span></p>
-        <p className="text-sm text-muted">{nameOf(row.binding)} · <RelativeTime date={row.created_at} />{row.result_code ? ` · ${row.result_code}` : ""}{row.attempts > 1 ? ` · ${t`${row.attempts} attempts`}` : ""}</p></div>
-      <StatusPill label={row.status} tone={commandTone(row.status)} /></li>)}</ul>
+        <p className="text-sm text-muted">{nameOf(row.binding)} · <RelativeTime date={row.created_at} />{row.result_code ? ` · ${row.result_code}` : ""}{row.attempts > 1 ? ` · ${plural(row.attempts, { one: "# attempt", other: "# attempts" })}` : ""}</p></div>
+      <StatusPill label={statusLabel(row.status)} tone={commandTone(row.status)} /></li>)}</ul>
       : <ul className="grid gap-2" aria-label={kinds.find(row => row.key === kind)?.label}>{eventRows.map((row: AdapterEvent) => <li key={row.id} className="grid gap-1 rounded-2xl border border-line bg-panel p-3">
         <p className="font-semibold break-words">{row.event_type} <span className="font-normal text-muted">· {row.capability}</span></p>
         <p className="text-sm text-muted">{nameOf(row.binding)} · <RelativeTime date={row.observed_at} /></p>
         {Object.keys(row.data).length ? <p className="text-xs text-muted [overflow-wrap:anywhere]">{JSON.stringify(row.data)}</p> : null}</li>)}</ul>}
-    {!lists && !query.isLoading && (kind === "commands" ? !commandRows.length : !eventRows.length) ? <p className="text-sm text-muted">{t`Nothing matches.`}</p> : null}
+    {!lists && query.isSuccess && (kind === "commands" ? !commandRows.length : !eventRows.length) ? <p className="text-sm text-muted">{t`Nothing matches.`}</p> : null}
   </div>;
 }

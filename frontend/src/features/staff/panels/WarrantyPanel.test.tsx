@@ -1,13 +1,13 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { WarrantySection } from "../WarrantySection";
 import { WarrantyPanel } from "./WarrantyPanel";
 import type { Makerspace } from "./shared";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../lib/api", async original => ({ ...await original<typeof import("../../../lib/api")>(), staffRequest: request }));
-vi.mock("../WarrantySection", () => ({ WarrantySection: ({ hostKind, hostId }: { hostKind: string; hostId: number }) => <div>section {hostKind} {hostId}</div> }));
 
 const row = (over = {}) => ({ host_kind: "machine", host_id: 1, host_label: "Laser cutter", serial_number: "SN-1", vendor_name: "Acme",
   purchased_on: "2025-01-02", warranty_expires_on: null, status: "active", document_count: 2, ...over });
@@ -30,12 +30,13 @@ describe("WarrantyPanel (IN-14)", () => {
   });
 
   it("offers Manage on machines, only to inventory editors on assets, and never on printers", async () => {
-    request.mockResolvedValue({ count: 3, next: null, previous: null, results: rows });
+    request.mockResolvedValueOnce({ count: 3, next: null, previous: null, results: rows }).mockResolvedValueOnce(null);
     setup(false);
     await screen.findByText("Laser cutter");
     expect(screen.getAllByRole("button", { name: "Manage" })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Manage" }));
-    expect(await screen.findByText("section machine 1")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Warranty" })).toBeInTheDocument();
+    await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/machines/1/warranty"));
   });
 
   it("lets an inventory editor manage the asset row too", async () => {
@@ -60,6 +61,33 @@ describe("WarrantyPanel (IN-14)", () => {
     request.mockResolvedValueOnce({ count: 0, next: null, previous: null, results: [] });
     setup();
     expect(await screen.findByText(/No warranties recorded yet/)).toBeInTheDocument();
+  });
+
+  it("shows loading before reporting an empty warranty list", async () => {
+    let finish!: (value: unknown) => void;
+    request.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    setup();
+    expect(screen.getByRole("status", { name: /loading/i })).toBeInTheDocument();
+    expect(screen.queryByText(/No warranties recorded yet/)).toBeNull();
+    finish({ count: 0, next: null, previous: null, results: [] });
+    expect(await screen.findByText(/No warranties recorded yet/)).toBeInTheDocument();
+  });
+
+  it("creates the first warranty from the machine's warranty section", async () => {
+    const path = "/admin/machines/1/warranty";
+    request.mockResolvedValueOnce(null).mockResolvedValueOnce({
+      ...row({ vendor_name: "Acme", purchased_on: null, warranty_expires_on: null }),
+      id: 8, vendor_contact: "", documents: [],
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><WarrantySection hostKind="machine" hostId={1} /></QueryClientProvider>);
+    await waitFor(() => expect(client.getQueryData(["warranty", "machine", 1])).toBeNull());
+    fireEvent.change(within(screen.getByRole("group", { name: "Vendor" })).getByRole("textbox"), { target: { value: " Acme " } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByLabelText("Add warranty documents")).toBeInTheDocument();
+    expect(request.mock.calls).toEqual([[path], [path, { method: "PUT", body: JSON.stringify({
+      purchased_on: null, warranty_expires_on: null, vendor_name: "Acme", vendor_contact: "",
+    }) }]]);
   });
 
   it("shows an error state when the warranties cannot load", async () => {

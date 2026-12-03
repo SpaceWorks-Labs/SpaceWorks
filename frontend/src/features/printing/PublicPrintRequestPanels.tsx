@@ -13,8 +13,8 @@ type StatusProps = { submitted: boolean; tokenStatus?: PrintStatus; tokenStatusP
 export function PrintStatusPanel({ submitted, tokenStatus, tokenStatusPending, tokenStatusError, trackingHref, onRetry, publicToken, makerspaceSlug = "" }: StatusProps) {
   const [copyState, setCopyState] = useState("");
   async function copyLink() {
-    try { await navigator.clipboard.writeText(trackingHref!); setCopyState("Tracking link copied. Keep it private."); }
-    catch { setCopyState("Couldn't copy the link. You can copy it from your browser's address bar."); }
+    try { await navigator.clipboard.writeText(trackingHref!); setCopyState(t`Tracking link copied. Keep it private.`); }
+    catch { setCopyState(t`Couldn't copy the link. You can copy it from your browser's address bar.`); }
   }
   return <div className="grid gap-4">
     {submitted ? <p className="text-sm" role="status">{t`Request submitted. This browser keeps its private token; do not share the link.`}</p> : null}

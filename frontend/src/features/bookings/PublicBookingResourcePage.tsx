@@ -12,6 +12,7 @@ import { formatSlug } from "../inventory/PublicInventoryParts";
 import { useTenantBootstrap } from "../inventory/usePublicInventory";
 import { chargesOn } from "../../lib/charges";
 import { formatMoney } from "../../lib/money";
+import { formatNumber } from "../../lib/format";
 import { MemberAuthPanel } from "../members/MemberAuthPanel";
 import { AvailabilityCalendar } from "./AvailabilityCalendar";
 import { PublicBookingForm } from "./PublicBookingForm";
@@ -31,7 +32,7 @@ export function PublicBookingResourcePage() {
   const bootstrap = tenant.mode === "single" ? tenant.bootstrap : bootstrapQuery.data;
   const brandStyle = useTenantBranding(bootstrap);
   const showPrice = chargesOn(bootstrap, "bookings"); // #184: free bookings show no price
-  const displayName = bootstrap?.branding.display_name || bootstrap?.makerspace.name || formatSlug(tenantSlug) || "Makerspace";
+  const displayName = bootstrap?.branding.display_name || bootstrap?.makerspace.name || formatSlug(tenantSlug) || t`Makerspace`;
   const [session, setSession] = useState<"restoring" | "authenticated" | "anonymous">(() => getAccessToken() ? "authenticated" : "restoring");
   useEffect(() => {
     let active = true;
@@ -51,6 +52,7 @@ export function PublicBookingResourcePage() {
     : !valid || query.error ? { status: "error", error: t`Resource unavailable. This resource may be private or no longer available.`,
       onRetry: valid && isRetryable(query.error) ? () => { void query.refetch(); } : undefined }
     : { status: "ready" };
+  const capacity = resource?.capacity ? formatNumber(resource.capacity) : undefined;
   const approval = resource?.approval_mode === "approve";
   return <div style={brandStyle}>
     {resource ? <PageMetadata title={resource.name} description={resource.description} image={resource.image_url} path={path(`bookings/${resourceToken}`)} /> : null}
@@ -60,7 +62,7 @@ export function PublicBookingResourcePage() {
         cover={resource?.image_url ? { src: resource.image_url, alt: "" } : undefined}
         chips={resource ? [{ label: approval ? t`Needs approval` : t`Instant when available`, tone: approval ? "warn" : "success" }] : []}
         facts={resource?.location ? [{ identity: { kind: "icon", icon: "Info", tone: "neutral" }, primary: resource.location,
-          secondary: resource.capacity ? `Capacity ${resource.capacity}` : "Capacity not specified" }] : []}
+          secondary: capacity ? t`Capacity ${capacity}` : t`Capacity not specified` }] : []}
         sections={resource ? [
           ...photosSection(resource),
           { id: "about", label: t`About this resource`, content: <p className="whitespace-pre-wrap leading-7">{resource.description}</p> },
@@ -73,7 +75,7 @@ export function PublicBookingResourcePage() {
         ] : []}
         actionCard={{ title: t`Choose a time`, state: "open",
           summary: resource ? <div className="flex flex-wrap items-end gap-6">
-            <dl><dt className="eyebrow">{t`Capacity`}</dt><dd className="font-semibold tabular-nums text-ink">{resource.capacity || t`Not specified`}</dd></dl>
+            <dl><dt className="eyebrow">{t`Capacity`}</dt><dd className="font-semibold tabular-nums text-ink">{capacity || t`Not specified`}</dd></dl>
             {/* The flat per-booking price only; hourly rate cards and member discounts show in the quote once a time is chosen. */}
             {showPrice && Number(resource.payment_amount) > 0 ? <dl><dt className="eyebrow">{t`Price per booking`}</dt><dd className="font-semibold tabular-nums text-ink">{formatMoney(resource.payment_amount, resource.currency)}</dd></dl> : null}
           </div> : null,

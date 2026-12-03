@@ -142,7 +142,7 @@ describe("deletion reauthentication methods", () => {
     mocks.social.mockResolvedValue({ verified: false, factor_required: "email_code", factor_token: "bound-factor", expires_in: 600 });
     const verified = vi.fn();
     const { container } = mount(<AccountDeletionReauthentication methods={["github"]} onVerified={verified} />);
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Confirm with github" })); });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Confirm with GitHub" })); });
     fireEvent.change(await screen.findByLabelText("Verification code"), { target: { value: "234567" } });
     fireEvent.click(screen.getByRole("button", { name: "Verify identity for deletion" }));
     await waitFor(() => expect(verified).toHaveBeenCalledOnce());

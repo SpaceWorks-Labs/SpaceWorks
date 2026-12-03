@@ -59,11 +59,15 @@ def test_exact_payload_and_no_pii_for_every_viewer(person):
     AccountProject.objects.create(profile=profile, title="Public robot", description="Built it",
                                    links=[{"label": "Code", "url": "https://example.test/code"}], tags=["robot"])
     AccountProject.objects.create(profile=profile, title="Secret project", public_visible=False)
+    # Decisions 1355, 981/982, 549 and 336(b): the public project uses the exact public projection.
+    # The fixture keeps the legacy visibility flag off, concealing the nested owner card.
     expected = {
         "display_name": "Maker 名", "avatar_url": None, "handle": "cx13.maker",
         "bio": "Builds useful things",
         "projects": [{"title": "Public robot", "subtitle": "", "description": "Built it", "tags": ["robot"],
-                      "image_url": None, "links": [{"kind": "Code", "url": "https://example.test/code"}]}],
+                      "image_url": None, "links": [{"label": "Code", "url": "https://example.test/code"}],
+                      "status": "in_progress", "started_on": None, "finished_on": None, "gallery": [],
+                      "owner": None, "teammates": []}],
         "memberships": [{"slug": "cx13-lab", "name": "cx13-lab", "role_title": "Member", "started_on": "2025-01-02"}],
     }
     other = User.objects.create_user(username="cx13-other", email="other@example.test")
@@ -268,9 +272,12 @@ def test_public_project_links_drop_unsafe_schemes_and_credentials(person):
         {"label": "Credentials", "url": "https://user:secret@example.test"},
         {"label": "Code", "url": "https://example.test/code"},
     ])
+    # Decisions 1355 and 981/982: pin the public project shape and the filtered links.
     assert card().data["projects"] == [{
         "title": "Safe text <script>", "subtitle": "", "description": "", "tags": [], "image_url": None,
-        "links": [{"kind": "Code", "url": "https://example.test/code"}],
+        "links": [{"label": "Code", "url": "https://example.test/code"}],
+        "status": "in_progress", "started_on": None, "finished_on": None, "gallery": [],
+        "owner": None, "teammates": [],
     }]
 
 

@@ -172,8 +172,8 @@ def test_shop_event_offers_hide_with_events_off_and_return_on_re_enable():
     assert client.get(url).status_code == 200
 
     disable_module(space, "events")
-    hidden = client.get(url)
-    assert hidden.status_code == 404 and hidden.json()["feature"] == "events"
+    # Decisions 673/448: disabling Events returns the typed module gate response.
+    _assert_off(client.get(url), "events")
 
     # Uninstalling Events uninstalls its dependents first (module_helpers), so the shop is switched back on too.
     install_module(space, "events")

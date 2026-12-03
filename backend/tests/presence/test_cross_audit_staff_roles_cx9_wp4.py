@@ -62,9 +62,8 @@ def test_each_builtin_role_has_exact_presence_authority_without_gps(role, native
         with no_domain_writes():
             response = getattr(client, method)(url, body, format="json")
         # The account/surface gate refuses a Member before the staff view.
-        # Other staff pass that gate; staff_space scopes out this forbidden action.
-        expected = (403, "permission_denied") if role == "member" else (404, "not_found")
-        assert (response.status_code, response.data["code"]) == expected, response.data
+        # Local staff reach the action check and get 403 under decisions 593 and 1069.
+        assert (response.status_code, response.data["code"]) == (403, "permission_denied"), response.data
         assert snapshot() == before
         return
     audits = list(AuditLog.objects.values_list("pk", flat=True))

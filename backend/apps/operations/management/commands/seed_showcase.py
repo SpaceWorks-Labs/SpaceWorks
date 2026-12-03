@@ -17,6 +17,7 @@ from django.core.management.base import BaseCommand, CommandError
 
 from apps.accounts.models import User
 from apps.makerspaces import lifecycle
+from apps.makerspaces.lifecycle_purge_money import require_money_settled
 from apps.makerspaces.models import Makerspace
 
 from . import _showcase_data as data
@@ -67,8 +68,12 @@ class Command(BaseCommand):
         if not password and not credentials:
             raise CommandError("Pass --password, or --credentials-file to receive a generated one.")
         existing = Makerspace.objects.filter(slug=data.SLUG).first()
-        if existing is not None and not options["reset"]:
-            raise CommandError(f"{data.NAME} already exists; pass --reset to rebuild it.")
+        if existing is not None:
+            if not options["reset"]:
+                raise CommandError(f"{data.NAME} already exists; pass --reset to rebuild it.")
+            # Decision 1132(a): check before changing credentials or archiving the space.
+            # Purge checks again under its own lock before it deletes any rows.
+            require_money_settled(existing)
         if not password:
             password = secrets.token_urlsafe(18)
             self._write_credentials(Path(credentials), password)

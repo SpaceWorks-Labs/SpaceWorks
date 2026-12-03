@@ -16,6 +16,7 @@ from apps.evidence.models import EvidencePhoto
 from apps.hardware_requests.models import HardwareRequest
 from apps.inventory.models import InventoryAsset, InventoryProduct
 from apps.machines.models import Machine, MachineServiceRequest
+from apps.makerspaces.lifecycle_purge_money import PurgeRefusedUnsettledMoney
 from apps.makerspaces.models import Makerspace, MemberCard
 from apps.boxes.models import QrCode
 from apps.operations.management.commands import _showcase_data as data
@@ -23,6 +24,7 @@ from apps.operations.management.commands._showcase_l3 import seed_member_cards
 from apps.organizations.models import OrganizationMakerspace
 from apps.payments.models import Payment
 from apps.payments.models_settlement import ManualSettlement
+from apps.payments.reconciliation import cancel_pending
 
 
 def _assert_showcase(space):
@@ -137,12 +139,42 @@ def test_seed_showcase_builds_every_state_and_rebuilds_with_reset(settings, tmp_
         assert User.objects.get(username=username).check_password(password)
     assert AuditLog.objects.filter(makerspace=space, action="request.issued").exists()
 
-    with pytest.raises(CommandError, match="--reset"):
+    with pytest.raises(CommandError) as no_reset:
         call_command("seed_showcase", password="another-pass-123")
+    assert str(no_reset.value) == "Tinkerspace already exists; pass --reset to rebuild it."
+
+    payments = Payment.objects.filter(makerspace=space).order_by("pk")
+    original_payments = list(payments.values_list("pk", "status"))
+    reset_credentials = tmp_path / "reset" / "credentials.txt"
+    with pytest.raises(PurgeRefusedUnsettledMoney) as unsettled:
+        call_command("seed_showcase", credentials_file=str(reset_credentials), reset=True, stdout=StringIO())
+    assert (unsettled.value.status_code, unsettled.value.code) == (409, "purge_refused_unsettled_money")
+    assert unsettled.value.messages == [
+        "Unsettled money blocks the purge (pending_payments: 102204.00 USD). Settle or cancel it first."
+    ]
+    assert unsettled.value.amounts == {"pending_payments": {"usd": "102204.00"}, "open_event_payouts_minor": {}}
+    space.refresh_from_db()
+    assert space.archived_at is None
+    assert list(payments.values_list("pk", "status")) == original_payments
+    assert list(MemberCard.objects.filter(makerspace=space).order_by("pk").values_list("pk", flat=True)) == original_cards
+    assert not AuditLog.objects.filter(action="makerspace.purge_started", meta__makerspace_id=space.pk).exists()
+    assert not reset_credentials.exists()
+    root = User.objects.get(username="tinker_root")
+    assert root.check_password(password)
+
+    pending = list(payments.filter(status=Payment.Status.PENDING))
+    for payment in pending:
+        canceled = cancel_pending(
+            makerspace=space, subject_type=payment.subject_type, subject_id=payment.subject_id, actor=root,
+        )
+        assert (canceled.pk, canceled.status) == (payment.pk, Payment.Status.CANCELED)
+    assert set(AuditLog.objects.filter(makerspace=space, action="payment.canceled", actor=root)
+               .values_list("target_id", flat=True)) == {str(payment.pk) for payment in pending}
 
     call_command("seed_showcase", password="another-pass-123", reset=True, stdout=StringIO())
     rebuilt = Makerspace.objects.get(slug="tinkerspace")
     assert rebuilt.pk != space.pk
+    assert not Makerspace.objects.filter(pk=space.pk).exists()
     _assert_showcase(rebuilt)
     assert User.objects.get(username="tinker_manager").check_password("another-pass-123")
 

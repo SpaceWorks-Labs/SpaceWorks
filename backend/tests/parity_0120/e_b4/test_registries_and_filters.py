@@ -1,6 +1,6 @@
 """E-B4: the switch, the route catalogue, the audit catalogue and the D13 filters."""
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, call
 
 import pytest
 from django.urls import resolve, reverse
@@ -78,20 +78,35 @@ def test_staff_results_list_accepts_a_search_filter():
 
 
 def test_public_results_search_matches_project_or_prize(monkeypatch):
+    event = SimpleNamespace(pk=42)
     awards = [SimpleNamespace(prize_name="Best hardware", rank=1, submission_snapshot_id=1, prize=None),
               SimpleNamespace(prize_name="Best software", rank=1, submission_snapshot_id=2, prize=None)]
-    announcement = SimpleNamespace(published_at="t", result=SimpleNamespace(version=3, awards=Mock()))
+    announcement = SimpleNamespace(pk=27, published_at="t", result=SimpleNamespace(version=3, awards=Mock()))
     announcement.result.awards.select_related.return_value.filter.return_value.order_by.return_value = awards
-    state = SimpleNamespace(current_announcement_id=1, current_announcement=announcement)
+    state = SimpleNamespace(current_announcement_id=announcement.pk, current_announcement=announcement)
     monkeypatch.setattr(gallery_projection, "ResultPublicationState", SimpleNamespace(objects=Mock(filter=Mock(
         return_value=Mock(select_related=Mock(return_value=Mock(first=Mock(return_value=state))))))))
     monkeypatch.setattr(gallery_projection, "public_finalists", lambda event: None)
-    titles = {1: "Robot arm", 2: "Compost bin"}
-    monkeypatch.setattr(gallery_projection, "runtime", lambda: SimpleNamespace(
-        snapshot=lambda pk: SimpleNamespace(id=pk, current=True, eligible=True, event_id=42, title=titles[pk])))
     monkeypatch.setattr(gallery_projection, "GalleryConsent", SimpleNamespace(objects=Mock(filter=Mock(
-        return_value=Mock(first=Mock(return_value=object()))))))
-    event = SimpleNamespace(pk=42)
+        return_value=Mock(exists=Mock(return_value=True))))))
+
+    snapshots = {
+        1: SimpleNamespace(current=True, eligible=True, event_id=event.pk, title="Robot arm"),
+        2: SimpleNamespace(current=True, eligible=True, event_id=event.pk, title="Compost bin"),
+    }
+
+    def fake_result_snapshot(_event, snapshot_id, _announcement_id):
+        return snapshots[snapshot_id]
+
+    result_snapshot = Mock(side_effect=fake_result_snapshot)
+    monkeypatch.setattr(gallery_projection, "result_snapshot", result_snapshot)
+
     assert [a["title"] for a in gallery_projection.public_results(event, "compost")["awards"]] == ["Compost bin"]
     assert [a["title"] for a in gallery_projection.public_results(event, "HARDWARE")["awards"]] == ["Robot arm"]
     assert len(gallery_projection.public_results(event)["awards"]) == 2
+
+    snapshots[1].eligible = False
+    assert gallery_projection.public_results(event, "HARDWARE")["awards"] == []
+
+    expected_calls = [call(event, award.submission_snapshot_id, announcement.pk) for award in awards]
+    assert result_snapshot.call_args_list == expected_calls * 4

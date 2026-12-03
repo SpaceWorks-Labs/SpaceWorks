@@ -1,5 +1,6 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { StructuredApiError } from "../../lib/api/errors";
 import { ErrorText, ListRow, OverflowMenu, RelativeTime, StatusPill } from "../../components/ui";
 import { toast } from "../../components/ui/toastStore";
 import { formatDate } from "../../lib/format";
@@ -20,10 +21,18 @@ export function RequestsHubRow({ row, makerspaceId, routing, onOnlyRequester }: 
   const decide = useQuickDecision(makerspaceId);
   const href = attentionHref(row.link, routing);
   const title = row.title || typeLabel(row.type);
-  const run = (decision: string, reason = "") => decide.mutate({ row, decision, reason }, {
-    // Polite, non-focus-stealing confirmation; the row leaves the list when the hub refetches.
-    onSuccess: () => { setAsking(null); toast(t`${decisionLabel(decision)}: ${title}. Done.`, { tone: "success" }); },
-  });
+  const submitting = useRef(false);
+  const run = (decision: string, reason = "") => {
+    if (submitting.current) return;
+    submitting.current = true;
+    decide.mutate({ row, decision, reason }, {
+      onSuccess: () => { setAsking(null); toast(t`${decisionLabel(decision)}: ${title}. Done.`, { tone: "success" }); },
+      onSettled: () => { submitting.current = false; },
+    });
+  };
+  const previous = decide.variables;
+  const retry = decide.error && previous && (!(decide.error instanceof StructuredApiError) || decide.error.status >= 500)
+    ? () => run(previous.decision, previous.reason) : undefined;
   // The bulk route's 409 names the refused row and why; reuse its plain-words copy.
   const failure = decide.error ? bulkErrorText(decide.error, [{ id: Number(row.id), label: title }]) : "";
   const due = row.due_at ? (row.overdue ? t`Overdue since ${formatDate(row.due_at)}` : t`Due ${formatDate(row.due_at)}`) : "";
@@ -50,14 +59,14 @@ export function RequestsHubRow({ row, makerspaceId, routing, onOnlyRequester }: 
           return <button key={decision} type="button" disabled={decide.isPending}
             className={`${reject ? "desk-button" : "desk-button-primary"} min-h-11`}
             aria-label={`${decisionLabel(decision)}: ${title}`}
-            onClick={() => reject ? setAsking(decision) : run(decision)}>
+            onClick={() => { if (reject) { decide.reset(); setAsking(decision); } else run(decision); }}>
             {busy ? t`Saving…` : decisionLabel(decision)}
           </button>;
         })}
         {menu.length ? <OverflowMenu actions={menu} label={t`More for ${title}`} /> : null}
       </span>} />
-    {failure && !asking ? <ErrorText message={failure} /> : null}
-    {asking ? <DecisionDialog decision={asking} title={title} pending={decide.isPending} error={failure}
+    {failure && !asking ? <ErrorText message={failure} onRetry={retry} /> : null}
+    {asking ? <DecisionDialog decision={asking} title={title} pending={decide.isPending} error={failure} onRetry={retry}
       onCancel={() => { setAsking(null); decide.reset(); }} onConfirm={reason => run(asking, reason)} /> : null}
   </div>;
 }

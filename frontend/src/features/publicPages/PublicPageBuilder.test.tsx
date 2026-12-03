@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../lib/api";
 import { PublicPageBuilder } from "./PublicPageBuilder";
@@ -102,7 +102,7 @@ describe("status pill and publish gates", () => {
     expect(await screen.findByRole("button", { name: "Publish saved draft" })).toBeDisabled();
   });
   it("disables publish without a handle, with a claim-a-handle hint, and without a saved draft", async () => {
-    remote = editorFixture({ handle: null, draft_revision_id: null, published_revision_id: null } as Partial<EditorState>);
+    remote = editorFixture({ handle: null, draft_revision_id: null, published_revision_id: null });
     mount();
     expect(await screen.findByText("Claim a handle before publishing.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Publish saved draft" })).toBeDisabled();
@@ -154,6 +154,8 @@ describe("saving, previewing and publishing", () => {
   it("unpublishes and keeps the draft", async () => {
     mount();
     fireEvent.click(await screen.findByRole("button", { name: "Unpublish page" }));
+    const dialog = screen.getByRole("dialog", { name: "Unpublish this page?" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Unpublish page" }));
     expect(await screen.findByText("Page unpublished. Your draft and history are retained.")).toBeInTheDocument();
     expect(writes[0]).toMatchObject({ path: `${base}unpublish/`, method: "POST", body: { version: 2 } });
   });

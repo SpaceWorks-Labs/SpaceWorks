@@ -3,10 +3,10 @@ import { useState } from "react";
 import { ErrorText, Field, Modal } from "../../components/ui";
 import { decisionLabel } from "./requestsHubLabels";
 
-type Props = { decision: string; title: string; pending: boolean; error: string; onCancel: () => void; onConfirm: (reason: string) => void };
+type Props = { decision: string; title: string; pending: boolean; error: string; onRetry?: () => void; onCancel: () => void; onConfirm: (reason: string) => void };
 
 /** A refusal is the one inline decision that cannot be taken back, so it asks for the reason the person will read. */
-export function DecisionDialog({ decision, title, pending, error, onCancel, onConfirm }: Props) {
+export function DecisionDialog({ decision, title, pending, error, onRetry, onCancel, onConfirm }: Props) {
   const [reason, setReason] = useState("");
   const [touched, setTouched] = useState(false);
   const missing = touched && !reason.trim();
@@ -26,7 +26,7 @@ export function DecisionDialog({ decision, title, pending, error, onCancel, onCo
         <textarea className="desk-input min-h-24" maxLength={500} value={reason} required autoFocus
           onBlur={() => setTouched(true)} onChange={event => setReason(event.target.value)} />
       </Field>
-      {error ? <ErrorText message={error} /> : null}
+      {error ? <ErrorText message={error} onRetry={onRetry} /> : null}
     </form>
   </Modal>;
 }

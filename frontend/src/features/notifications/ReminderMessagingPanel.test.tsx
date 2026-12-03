@@ -34,6 +34,6 @@ describe("ReminderMessagingPanel", () => {
     expect(h.save).toHaveBeenCalledWith({ wording: { lapsed: { email_subject: "Hello {first_name}", email_body: "", short_text: "" } } });
     fireEvent.click(screen.getByRole("button", { name: "Move WhatsApp down" }));
     fireEvent.click(screen.getByRole("button", { name: "Save fallback order" }));
-    expect(h.save).toHaveBeenCalledWith({ routing: { fallback_order: ["sms", "whatsapp"] } });
+    expect(h.save).toHaveBeenCalledWith({ routing: { fallback_order: ["sms", "whatsapp"] } }, { onSuccess: expect.any(Function) });
   });
 });

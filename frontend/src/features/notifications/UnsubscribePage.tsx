@@ -4,7 +4,7 @@ import { useParams } from "react-router-dom";
 
 import { CenteredCardLayout } from "../../components/layouts";
 import { publicV1Request } from "../../lib/api";
-import { isRetryable } from "../../lib/api/errors";
+import { isRetryable, StructuredApiError } from "../../lib/api/errors";
 
 /**
  * Landing page for an email unsubscribe link (`/unsubscribe/:token`). The signed token is the
@@ -24,11 +24,12 @@ export function UnsubscribePage() {
   const error = unsubscribe.error;
   const retryable = unsubscribe.isError && isRetryable(error);
   const invalid = unsubscribe.isError && !retryable;
+  const missing = error instanceof StructuredApiError && error.status === 404;
   return <CenteredCardLayout width={480} state={{ status: "ready" }}
     media={{ banner: done ? "success" : unsubscribe.isError ? "danger" : "accent" }} eyebrow={t`Email preferences`}
     title={done ? t`You're unsubscribed` : unsubscribe.isError ? invalid ? t`This link didn't work` : t`Email preferences could not be updated` : t`Stop these emails?`}
     body={done ? unsubscribe.data.detail || t`Optional emails of this kind are off. Safety and account emails still arrive.`
-      : unsubscribe.isError ? retryable ? unsubscribe.error.message : t`The link may have expired or this space no longer offers email choices. You can change email settings from your account instead.`
+      : unsubscribe.isError ? retryable || missing ? unsubscribe.error.message : t`The link may have expired or this space no longer offers email choices. You can change email settings from your account instead.`
         : t`You'll stop getting optional emails of this kind from this makerspace. Safety and account emails still arrive.`}
     primary={done ? { label: t`Go to Space Works`, href: "/" }
       : invalid ? { label: t`Go to Space Works`, href: "/" }

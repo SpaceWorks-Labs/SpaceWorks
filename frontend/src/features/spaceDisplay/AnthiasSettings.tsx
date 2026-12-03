@@ -1,11 +1,12 @@
 import { t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ActionControl, Field } from "../../components/ui";
-import { presenceErrorText } from "../presence/presenceCopy";
+import { ActionControl, ErrorBlock, ErrorText, Field } from "../../components/ui";
+import { isRetryable, placeFieldErrors, StructuredApiError } from "../../lib/api/errors";
 import { anthiasApi, anthiasKeys, type AnthiasPlayer, type AnthiasTest } from "./anthiasApi";
 
 const REASONS = (): Record<string, string> => ({
+  invalid_host: t`Use http:// or https:// and a host, for example http://192.168.1.20.`,
   auth_failed: t`The player refused the username or password.`, unreachable: t`The player could not be reached.`,
   timeout: t`The player took too long to answer.`, dns_failed: t`That host name could not be found.`,
   blocked_address: t`That address is not allowed (loopback, link-local or cloud metadata).`,
@@ -20,7 +21,8 @@ function PlayerRow({ makerspaceId, player, onChanged }: { makerspaceId: number; 
   const test = useMutation({ mutationFn: () => anthiasApi.test(makerspaceId, player.id), onSuccess: (r) => { setTested(r); onChanged(); } });
   const sync = useMutation({ mutationFn: () => anthiasApi.sync(makerspaceId, player.id), onSuccess: onChanged });
   const remove = useMutation({ mutationFn: () => anthiasApi.remove(makerspaceId, player.id), onSuccess: onChanged });
-  const error = test.error ?? sync.error ?? remove.error;
+  const failed = [test, sync, remove].find(action => action.error);
+  const busy = test.isPending || sync.isPending || remove.isPending;
   const status = player.status === "ok" ? t`In sync` : player.status === "error" ? t`Error: ${reasonText(player.last_error)}` : t`Not synced yet`;
   return <li className="grid gap-2 rounded-xl border border-line bg-panel p-4">
     <p className="flex flex-wrap items-baseline justify-between gap-2"><span className="font-semibold">{player.name}</span>
@@ -30,11 +32,11 @@ function PlayerRow({ makerspaceId, player, onChanged }: { makerspaceId: number; 
     {player.api_version ? <p className="text-xs text-muted">{t`Anthias ${player.anthias_version || "?"}, API ${player.api_version}`}</p> : null}
     {tested ? <p role="status" className={`text-sm ${tested.ok ? "text-success-ink" : "text-danger"}`}>
       {tested.ok ? t`Connected. Anthias ${tested.anthias_version || "?"}, API ${tested.api_version}.` : reasonText(tested.reason)}</p> : null}
-    {error ? <p role="alert" className="text-sm text-danger">{presenceErrorText(error).text}</p> : null}
+    {failed ? <ErrorBlock error={failed.error} onRetry={busy ? undefined : () => failed.mutate()} /> : null}
     <div className="flex flex-wrap gap-2">
-      <ActionControl action={{ label: t`Test connection`, pending: test.isPending, onClick: () => test.mutate() }} />
-      <ActionControl action={{ label: t`Sync now`, pending: sync.isPending, onClick: () => sync.mutate() }} />
-      <ActionControl action={{ label: t`Remove`, tone: "danger", pending: remove.isPending, onClick: () => remove.mutate(),
+      <ActionControl action={{ label: t`Test connection`, pending: test.isPending, disabled: busy, onClick: () => test.mutate() }} />
+      <ActionControl action={{ label: t`Sync now`, pending: sync.isPending, disabled: busy, onClick: () => sync.mutate() }} />
+      <ActionControl action={{ label: t`Remove`, tone: "danger", pending: remove.isPending, disabled: busy, onClick: () => remove.mutate(),
         confirm: { title: t`Remove this player?`, message: t`SpaceWorks deletes the web assets it made on the player, then forgets it.`, confirmLabel: t`Remove` } }} />
     </div>
   </li>;
@@ -46,18 +48,20 @@ export function AnthiasSettings({ makerspaceId, players, allowPrivate }: { maker
   const refresh = () => void client.invalidateQueries({ queryKey: anthiasKeys.players(makerspaceId) });
   const [form, setForm] = useState({ name: "", host_url: "", username: "", password: "" });
   const add = useMutation({ mutationFn: () => anthiasApi.create(makerspaceId, form), onSuccess: () => { setForm({ name: "", host_url: "", username: "", password: "" }); refresh(); } });
+  const errors = placeFieldErrors(add.error, ["name", "host_url", "username", "password"]);
+  const invalidHost = add.error instanceof StructuredApiError && add.error.code === "invalid_host";
   return <div className="grid gap-3">
     <h3 className="text-base font-semibold">{t`Anthias players`}</h3>
     <p className="text-sm text-muted">{allowPrivate ? t`Players usually sit on your local network, for example http://192.168.1.20.` : t`This deployment only allows players on public addresses.`}
       {" "}{t`SpaceWorks keeps one web asset per screen on each player you choose.`}</p>
     <ul className="grid gap-3" aria-label={t`Anthias players`}>{players.map((p) => <PlayerRow key={`${p.id}-${p.status}-${p.last_synced_at}`} makerspaceId={makerspaceId} player={p} onChanged={refresh} />)}</ul>
     <div className="grid gap-3 sm:grid-cols-2">
-      <Field label={t`Player name`}><input className="desk-input" maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
-      <Field label={t`Player address`} hint={t`Starts with http:// or https://, no path.`}><input className="desk-input" inputMode="url" value={form.host_url} onChange={(e) => setForm({ ...form, host_url: e.target.value })} /></Field>
-      <Field label={t`Username (optional)`}><input className="desk-input" autoComplete="off" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} /></Field>
-      <Field label={t`Password (optional)`} hint={t`Stored encrypted. It is never shown again.`}><input className="desk-input" type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></Field>
+      <Field label={t`Player name`} error={errors.on("name")}><input className="desk-input" maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+      <Field label={t`Player address`} error={invalidHost ? add.error?.message : errors.on("host_url")} hint={t`Starts with http:// or https://, no path.`}><input className="desk-input" inputMode="url" value={form.host_url} onChange={(e) => setForm({ ...form, host_url: e.target.value })} /></Field>
+      <Field label={t`Username (optional)`} error={errors.on("username")}><input className="desk-input" autoComplete="off" value={form.username} onChange={(e) => setForm({ ...form, username: e.target.value })} /></Field>
+      <Field label={t`Password (optional)`} error={errors.on("password")} hint={t`Stored encrypted. It is never shown again.`}><input className="desk-input" type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} /></Field>
     </div>
-    {add.error ? <p role="alert" className="text-sm text-danger">{presenceErrorText(add.error).text}</p> : null}
+    {errors.general && !invalidHost ? <ErrorText message={errors.general} onRetry={isRetryable(add.error) ? () => add.mutate() : undefined} /> : null}
     <div><ActionControl primary action={{ label: t`Add player`, pending: add.isPending, disabled: !form.name.trim() || !form.host_url.trim(),
       disabledReason: t`Enter a name and an address.`, onClick: () => add.mutate() }} /></div>
   </div>;

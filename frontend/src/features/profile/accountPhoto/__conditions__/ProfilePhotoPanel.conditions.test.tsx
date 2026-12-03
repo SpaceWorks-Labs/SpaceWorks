@@ -7,7 +7,7 @@ import { UseProfilePhoto } from "../../../members/memberCard/UseProfilePhoto";
 import { ProfilePhotoPanel } from "../ProfilePhotoPanel";
 import { profilePhotoKey } from "../profilePhotoApi";
 
-const { request } = vi.hoisted(() => ({ request: vi.fn() }));
+const { request } = vi.hoisted(() => ({ request: vi.fn<(path: string, init?: RequestInit) => Promise<unknown>>() }));
 vi.mock("../../../../lib/api", async original => ({ ...await original<object>(), memberRequest: request }));
 beforeEach(() => { request.mockReset(); });
 
@@ -45,9 +45,9 @@ it("retries loading the private photo after an outage", async () => {
 });
 
 it.each([
-  ["not_found", "Not found.", "This item doesn't exist or you can't access it.", false],
-  ["feature_disabled", "Copying is off.", "This makerspace does not copy profile photos onto cards.", true],
-] as const)("distinguishes a 404 %s on the card copy", async (code, detail, copy, off) => {
+  ["not_found", "Not found."],
+  ["feature_disabled", "Copying is off."],
+] as const)("shows the copy-unavailable message for a 404 %s on the card copy", async (code, detail) => {
   request.mockImplementation(async (_path, init) => {
     if (init?.method === "POST") throw apiError(404, { code, detail });
     return photo;
@@ -57,11 +57,11 @@ it.each([
   const button = await screen.findByRole("button", { name: "Use my profile photo for my card" });
   fireEvent.click(screen.getByRole("checkbox", { name: /I agree to this photo/ }));
   fireEvent.click(button);
-  expect(await screen.findByText(copy)).toBeVisible();
+  expect(await screen.findByText("This makerspace does not copy profile photos onto cards.")).toBeVisible();
   expect(cache.getMutationCache().getAll()[0].state.error).toMatchObject({ status: 404, code });
+  expect(screen.queryByText(detail)).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
-  if (off) expect(button).not.toBeInTheDocument();
-  else expect(button).toBeVisible();
+  expect(button).not.toBeInTheDocument();
   expect(request.mock.calls).toEqual([[path], ["/member/makerspaces/5/member-card/photo/from-profile", {
     method: "POST", body: '{"consent":true}',
   }]]);

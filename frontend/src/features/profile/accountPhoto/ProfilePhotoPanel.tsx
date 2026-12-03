@@ -4,7 +4,8 @@ import { useId, useState } from "react";
 
 import { BoxArt } from "../../../components/BoxSpinner";
 import { PhotoPicker } from "../../../components/photo-crop/PhotoPicker";
-import { SettingsSection } from "../../../components/ui";
+import { ConfirmDialog, ErrorText, SettingsSection } from "../../../components/ui";
+import { isRetryable } from "../../../lib/api/errors";
 import { PROFILE_PHOTO_ASPECT, useProfilePhoto, useRemoveProfilePhoto, useUploadProfilePhoto } from "./profilePhotoApi";
 
 /**
@@ -20,8 +21,9 @@ export function ProfilePhotoPanel() {
   const remove = useRemoveProfilePhoto();
   const consentId = useId();
   const [consent, setConsent] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(false);
   const has = Boolean(photo.data?.has_photo);
-  const failure = [upload.error, remove.error, photo.error].find((error) => error instanceof Error) as Error | undefined;
+  const failure = upload.error ?? (confirmRemove ? null : remove.error);
   return <SettingsSection title={t`Profile photo`}>
     <div className="grid gap-3 py-4">
       <p className="text-sm text-muted">{t`Only you can see this photo. It is not your public avatar. Member cards and join forms get a copy only when you choose to use it.`}</p>
@@ -36,13 +38,18 @@ export function ProfilePhotoPanel() {
         <input id={consentId} type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={consent} onChange={(event) => setConsent(event.target.checked)} />
         <span>{t`I agree to keep this photo privately on my account. I can replace or remove it at any time.`}</span>
       </label>
-      <PhotoPicker aspect={PROFILE_PHOTO_ASPECT} disabled={!consent} busy={upload.isPending}
+      <PhotoPicker aspect={PROFILE_PHOTO_ASPECT} disabled={!consent || remove.isPending} busy={upload.isPending}
         chooseLabel={has ? t`Replace photo` : t`Choose a photo`}
         onPhoto={(blob, box) => upload.mutate({ file: new File([blob], "profile-photo.jpg", { type: blob.type || "image/jpeg" }), box })} />
-      {has ? <div><button type="button" className="desk-button-ghost min-h-11 text-danger" disabled={remove.isPending} onClick={() => remove.mutate()}>
+      {has ? <div><button type="button" className="desk-button-ghost min-h-11 text-danger" disabled={remove.isPending || upload.isPending} onClick={() => { remove.reset(); setConfirmRemove(true); }}>
         {remove.isPending ? <><BoxArt size={16} mono />{t`Removing…`}</> : t`Remove photo`}</button></div> : null}
       <p role="status" aria-live="polite" className="text-xs text-muted">{upload.isSuccess && !upload.isPending ? t`Photo saved.` : ""}</p>
-      {failure ? <p role="alert" className="text-sm text-danger">{failure.message}</p> : null}
+      {photo.error ? <ErrorText message={photo.error.message} onRetry={isRetryable(photo.error) ? () => { void photo.refetch(); } : undefined} /> : null}
+      {failure ? <ErrorText message={failure.message} /> : null}
+      <ConfirmDialog open={confirmRemove} title={t`Remove profile photo?`} tone="danger" confirmLabel={t`Remove photo`}
+        message={t`This removes the private photo from your account. You can upload a new one at any time.`}
+        pending={remove.isPending} error={remove.error} onCancel={() => { remove.reset(); setConfirmRemove(false); }}
+        onConfirm={() => remove.mutate(undefined, { onSuccess: () => setConfirmRemove(false) })} />
     </div>
   </SettingsSection>;
 }

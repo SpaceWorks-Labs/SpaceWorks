@@ -26,7 +26,7 @@ function mount(modules = ["email", "sms", "whatsapp", "mobile"], walletOn = true
     if (path.endsWith("/wallet-credentials")) return { apple: { configured: false }, google: { configured: false }, effective: { apple: "platform", google: null } };
     return {};
   });
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
     <MemoryRouter initialEntries={["/m/lab/admin/settings/channels"]}>
       <PlatformCredentialsPanel makerspaceId={5} enabledModules={modules} walletOn={walletOn} />
     </MemoryRouter></QueryClientProvider>);
@@ -89,7 +89,25 @@ describe("platform credentials switches (decision 281)", () => {
   it("shows only the integrations whose module or capability is on", async () => {
     mount(["email"], false);
     await waitFor(() => rowOf("Email"));
-    expect(screen.queryByText("Text messages", { selector: "p" })).toBeNull();
     expect(screen.queryByText("Wallet passes", { selector: "p" })).toBeNull();
+  });
+
+  it.each([
+    ["mobile", "App push", true],
+    ["sms", "Text messages", false],
+    ["whatsapp", "WhatsApp", true],
+  ] as const)("shows the %s platform credential row only with that module in the catalogue", async (module, label, checked) => {
+    const off = mount(["email"], false);
+    await waitFor(() => expect(within(rowOf("Email")).getByRole("switch")).toBeEnabled());
+    expect(screen.queryByText(label, { selector: "p" })).toBeNull();
+    off.unmount();
+
+    mount(["email", module], false);
+    const toggle = await waitFor(() => {
+      const control = within(rowOf(label)).getByRole("switch");
+      expect(control).toBeEnabled();
+      return control;
+    });
+    expect((toggle as HTMLInputElement).checked).toBe(checked);
   });
 });

@@ -1,8 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { ActionControl, RelativeTime } from "../../components/ui";
-import { presenceErrorText } from "../presence/presenceCopy";
+import { ActionControl, ErrorBlock, RelativeTime } from "../../components/ui";
 import { adminDisplayApi, type AdminDisplay } from "./api";
 import { anthiasApi, type AnthiasPlayer } from "./anthiasApi";
 import { DisplayConfigFields, draftOf, toInput } from "./DisplayConfigFields";
@@ -30,6 +29,7 @@ export function DisplayRow({ makerspaceId, spaceName, row, players, onChanged, i
     onSuccess: (next) => { onIssued?.(next.url); onChanged(); } });
   const choose = useMutation({ mutationFn: (ids: number[]) => anthiasApi.setPlayers(makerspaceId, row.id, ids), onSuccess: onChanged });
   const error = save.error ?? unpair.error ?? rotate.error ?? choose.error;
+  const busy = save.isPending || unpair.isPending || rotate.isPending || choose.isPending;
   return <li className="grid gap-3 rounded-xl border border-line bg-panel p-4">
     <p className="flex items-center justify-between gap-3"><span className="font-semibold">{row.name || t`Unnamed screen`}</span>
       {/* DEEP-UX-4: an offline screen says when it was last seen, so staff know whether to go and check it. */}
@@ -38,12 +38,17 @@ export function DisplayRow({ makerspaceId, spaceName, row, players, onChanged, i
     <DisplayConfigFields draft={draft} setDraft={setDraft} />
     <DisplayPreview draft={draft} spaceName={spaceName} />
     {row.has_link ? <ScreenLinkBlock row={row} url={issuedUrl} busy={rotate.isPending} onRotate={() => rotate.mutate()} /> : null}
-    {row.has_link ? <PlayerChoice players={players} chosen={row.player_ids} busy={choose.isPending} onChange={(ids) => choose.mutate(ids)} /> : null}
-    {error ? <p role="alert" className="text-sm text-danger">{presenceErrorText(error).text}</p> : null}
+    {row.has_link ? <PlayerChoice players={players} chosen={row.player_ids} busy={busy} onChange={(ids) => choose.mutate(ids)} /> : null}
+    {error ? <ErrorBlock error={error} onRetry={busy ? undefined : () => {
+      if (save.error) save.mutate();
+      else if (unpair.error) unpair.mutate();
+      else if (rotate.error) rotate.mutate();
+      else if (choose.variables) choose.mutate(choose.variables);
+    }} /> : null}
     <div className="flex flex-wrap gap-2">
-      <ActionControl primary action={{ label: t`Save changes`, pending: save.isPending, disabled: draft.panels.length === 0,
+      <ActionControl primary action={{ label: t`Save changes`, pending: save.isPending, disabled: busy || draft.panels.length === 0,
         disabledReason: t`Choose at least one section.`, onClick: () => save.mutate() }} />
-      <ActionControl action={{ label: t`Unpair`, tone: "danger", pending: unpair.isPending, onClick: () => unpair.mutate(),
+      <ActionControl action={{ label: t`Unpair`, tone: "danger", pending: unpair.isPending, disabled: busy, onClick: () => unpair.mutate(),
         confirm: { title: t`Unpair this screen?`, message: t`The screen stops showing this space at once and shows a new pairing code.`, confirmLabel: t`Unpair` } }} />
     </div>
   </li>;

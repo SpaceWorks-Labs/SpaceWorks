@@ -5,7 +5,7 @@ import { ErrorBlock } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 import { previewReminder, useReminderSettings, useSaveReminderSettings, type ReminderKind, type ReminderPreview,
-  type ReminderRouting, type ReminderWording } from "./reminderMessagingApi";
+  type ReminderSettingsWrite, type ReminderWording } from "./reminderMessagingApi";
 import { countSms } from "./smsSegments";
 
 const CHANNEL_LABELS: Record<string, string> = { whatsapp: t`WhatsApp`, sms: t`SMS`, telegram: t`Telegram`,
@@ -76,12 +76,21 @@ export function ReminderMessagingPanel({ makerspaceId }: { makerspaceId: number 
   const move = (index: number, by: number) => {
     const next = [...current]; const [item] = next.splice(index, 1); next.splice(index + by, 0, item); setOrder(next);
   };
-  const patchRouting = (routing: Partial<ReminderRouting>) => save.mutate({ routing });
+  const submit = (input: ReminderSettingsWrite) => {
+    if (save.isPending) return;
+    const fallback = input.routing?.fallback_order;
+    if (fallback) {
+      save.mutate(input, { onSuccess: () => setOrder(draft => draft === fallback ? null : draft) });
+    } else {
+      save.mutate(input);
+    }
+  };
+  const attempted = save.variables;
   const name = (channel: string) => CHANNEL_LABELS[channel] ?? channel;
   return <div className="grid min-w-0 gap-4 py-4">
     <p className="text-sm text-muted">{t`Each reminder is sent once per member: on the channel they prefer, then the order below, then email. Quiet hours delay a reminder, never drop it, and a member who replies STOP is skipped on that channel.`}</p>
     <p className="text-sm text-muted">{data.whatsapp_note}</p>
-    <fieldset className="grid gap-2 rounded-lg border border-line p-3">
+    <fieldset disabled={save.isPending} className="grid gap-2 rounded-lg border border-line p-3">
       <legend className="px-1 text-sm font-semibold text-ink">{t`Fallback order`}</legend>
       <ol className="grid gap-1">{current.map((channel, index) => <li key={channel} className="flex items-center gap-2 text-sm">
         <span className="w-28">{name(channel)}</span>
@@ -90,19 +99,25 @@ export function ReminderMessagingPanel({ makerspaceId }: { makerspaceId: number 
       </li>)}</ol>
       <p className="text-sm text-muted">{t`Email is always tried last.`}</p>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={data.routing.grace_ending_enabled}
-        onChange={event => patchRouting({ grace_ending_enabled: event.target.checked })} />{t`Remind members the day before their grace period ends`}</label>
+        onChange={event => submit({ routing: { grace_ending_enabled: event.target.checked } })} />{t`Remind members the day before their grace period ends`}</label>
       <label className="grid gap-1 text-sm">{t`Remind about a pending payment after (hours, 0 = never)`}
         <input className="desk-input" type="number" min={0} max={720} defaultValue={data.routing.payment_pending_after_hours}
-          onBlur={event => patchRouting({ payment_pending_after_hours: Number(event.target.value) })} /></label>
+          onBlur={event => {
+            const hours = Number(event.target.value);
+            if (hours !== data.routing.payment_pending_after_hours) submit({ routing: { payment_pending_after_hours: hours } });
+          }} /></label>
       <label className="grid gap-1 text-sm">{t`Remind applicants their application is waiting after (days, 0 = never)`}
         <input className="desk-input" type="number" min={0} max={60} defaultValue={data.routing.application_waiting_after_days}
-          onBlur={event => patchRouting({ application_waiting_after_days: Number(event.target.value) })} /></label>
-      <div><button type="button" className="desk-button" disabled={save.isPending || order === null}
-        onClick={() => { patchRouting({ fallback_order: current }); setOrder(null); }}>{t`Save fallback order`}</button></div>
+          onBlur={event => {
+            const days = Number(event.target.value);
+            if (days !== data.routing.application_waiting_after_days) submit({ routing: { application_waiting_after_days: days } });
+          }} /></label>
+      <div><button type="button" className="desk-button" disabled={order === null}
+        onClick={() => submit({ routing: { fallback_order: current } })}>{t`Save fallback order`}</button></div>
     </fieldset>
-    {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
+    <ErrorBlock error={save.error} onRetry={attempted && !save.isPending ? () => submit(attempted) : undefined} />
     {data.kinds.map(kind => <WordingEditor key={kind.key} makerspaceId={makerspaceId} kind={kind}
       placeholders={data.placeholders} saving={save.isPending}
-      onSave={(key, value) => save.mutate({ wording: { [key]: value } })} />)}
+      onSave={(key, value) => submit({ wording: { [key]: value } })} />)}
   </div>;
 }

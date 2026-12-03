@@ -70,14 +70,18 @@ export function PlatformCredentialsPanel({ makerspaceId, enabledModules, walletO
   ];
   if (!all.length) return null;
   const switches = usage.data?.platform_switches ?? {};
-  const toggle = (key: PlatformSwitch, value: boolean) => (key === "sms" || key === "whatsapp") && rows.get(key)?.personal_enabled
-    ? setConfirm({ key, value }) : save.mutate({ key, value });
+  const toggle = (key: PlatformSwitch, value: boolean) => {
+    if ((key === "sms" || key === "whatsapp") && rows.get(key)?.personal_enabled) {
+      save.reset();
+      setConfirm({ key, value });
+    } else save.mutate({ key, value });
+  };
   return <section aria-labelledby={`platform-credentials-${makerspaceId}`} className="grid gap-3 py-4">
     <div className="grid gap-1">
       <h3 id={`platform-credentials-${makerspaceId}`} className="title-section">{t`Platform credentials`}</h3>
       <p className="max-w-prose text-sm text-muted">{t`This space's own credentials always come first and are never limited. When it has none, the platform's can send for it, counted against the monthly allowance the platform operator sets. Turn that off and the channel is simply skipped; the inbox still delivers.`}</p>
     </div>
-    {usage.isError ? <ErrorText resource={t`platform credential settings`} onRetry={isRetryable(usage.error) ? () => { void usage.refetch(); } : undefined} /> : null}
+    {usage.isError ? <ErrorText message={usage.error.message} resource={t`platform credential settings`} onRetry={isRetryable(usage.error) ? () => { void usage.refetch(); } : undefined} /> : null}
     <ul className="grid gap-2">{all.map(row => {
       const usageRow = usage.data?.platform_resources?.find(item => item.key === row.usageKey);
       const on = switches[row.key] ?? true;
@@ -100,10 +104,11 @@ export function PlatformCredentialsPanel({ makerspaceId, enabledModules, walletO
         </label>
       </li>;
     })}</ul>
-    {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
-    <ConfirmDialog open={confirm !== null} title={t`Change the sender?`} pending={save.isPending}
+    {save.error && !confirm ? <ErrorText message={save.error.message} onRetry={isRetryable(save.error) && save.variables
+      ? () => { if (save.variables) save.mutate(save.variables); } : undefined} /> : null}
+    <ConfirmDialog open={confirm !== null} title={t`Change the sender?`} pending={save.isPending} error={save.error}
       message={t`Switching the platform sender for this channel reconnects it: people who connected their number for personal messages will need to connect again.`}
-      confirmLabel={t`Change sender`} onCancel={() => setConfirm(null)}
-      onConfirm={() => { if (confirm) save.mutate(confirm, { onSettled: () => setConfirm(null) }); }} />
+      confirmLabel={t`Change sender`} onCancel={() => { save.reset(); setConfirm(null); }}
+      onConfirm={() => { if (confirm) save.mutate(confirm, { onSuccess: () => setConfirm(null) }); }} />
   </section>;
 }

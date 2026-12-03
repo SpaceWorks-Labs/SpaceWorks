@@ -1,8 +1,9 @@
 import { t } from "@lingui/core/macro";
 import { useEffect, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ConfirmDialog, SegmentedControl, SettingsRow, StatusPill } from "../../components/ui";
+import { ConfirmDialog, ErrorBlock, ErrorText, SegmentedControl, SettingsRow, StatusPill } from "../../components/ui";
 import { staffRequest } from "../../lib/api";
+import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { formatDateTime } from "../../lib/format";
 import { LegalMarkdown } from "./LegalMarkdown";
 import { LEGAL_SLUGS, legalTitle, type LegalPageBody, type LegalSlug } from "./legalApi";
@@ -45,31 +46,41 @@ function LegalPageForm({ slug, scope }: { slug: LegalSlug; scope: Parameters<typ
   const reset = useMutation({ mutationFn: () => staffRequest<void>(path, { method: "DELETE" }), onSuccess: () => { setConfirmReset(false); void refresh(); } });
   const dirty = draft !== initial;
   const blankPlatform = scope.kind === "platform" && !draft.trim();
+  const canSave = Boolean(page.data) && dirty && !save.isPending && !reset.isPending && !blankPlatform;
+  const clearing = scope.kind === "space" && own && !draft.trim();
+  const submit = () => { if (clearing) setConfirmReset(true); else save.mutate(); };
+  const errors = placeFieldErrors(save.error, ["markdown"]);
   return <SettingsRow label={legalTitle(slug)} htmlFor={fieldId}
     helper={scope.kind === "platform" ? t`Shown on every space that has not written its own. Markdown: # headings, lists, **bold** and links.`
       : t`Leave blank to show the platform's text. Markdown: # headings, lists, **bold** and links.`}>
-    <form className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
+    <form className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); if (canSave) submit(); }}>
       {page.data ? <div className="flex flex-wrap items-center gap-2">
         <StatusPill label={SOURCE_LABEL()[page.data.source]} tone={own ? "success" : "neutral"} />
         {page.data.updated_at && own ? <span className="text-sm text-muted">{t`Saved ${formatDateTime(page.data.updated_at)}`}</span> : null}
       </div> : null}
-      {page.error ? <p role="alert" className="text-sm text-danger">{t`Couldn't load this page. Own pages may be switched off for this space.`}</p> : null}
+      {page.error ? <ErrorBlock error={page.error} onRetry={() => { void page.refetch(); }} /> : null}
       <SegmentedControl label={t`Editor view`} value={preview ? "preview" : "write"} onChange={value => setPreview(value === "preview")}
         options={[{ value: "write", label: t`Write` }, { value: "preview", label: t`Preview` }]} />
       {preview ? <div className="rounded-control border border-line bg-panel p-4">{draft.trim() ? <LegalMarkdown body={draft} />
         : <p className="text-sm text-muted">{scope.kind === "space" ? t`Visitors see the platform's text.` : t`Nothing to preview yet.`}</p>}</div>
-        : <textarea id={fieldId} className="desk-input code-text min-h-72 text-sm" value={draft} maxLength={50000} disabled={!page.data || save.isPending}
+        : <textarea id={fieldId} className="desk-input code-text min-h-72 text-sm" value={draft} maxLength={50000} disabled={!page.data || save.isPending || reset.isPending}
+          aria-invalid={Boolean(errors.on("markdown")) || undefined} aria-describedby={errors.on("markdown") ? `${fieldId}-error` : undefined}
           placeholder={scope.kind === "space" ? page.data?.markdown : undefined} onChange={event => { setDraft(event.target.value); save.reset(); }} />}
       {blankPlatform ? <p className="text-sm text-muted">{t`Write the page, or return it to the shipped default.`}</p> : null}
-      {save.error || reset.error ? <p role="alert" className="text-sm text-danger">{(save.error ?? reset.error)?.message}</p> : null}
+      {errors.on("markdown") ? <p id={`${fieldId}-error`} className="text-sm text-danger">{errors.on("markdown")}</p> : null}
+      {errors.general && !confirmReset ? <ErrorText message={errors.general} onRetry={canSave && isRetryable(save.error) ? submit : undefined} /> : null}
       {save.isSuccess && !dirty ? <p role="status" className="text-sm text-muted">{t`Saved. Visitors see the new text now.`}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className="desk-button-primary" disabled={!dirty || save.isPending || blankPlatform}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save page`}</button>
+        <button type="submit" className="desk-button-primary" disabled={!canSave}>{save.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save page`}</button>
         {dirty ? <button type="button" className="desk-button" onClick={() => { setDraft(initial); save.reset(); }}>{t`Discard`}</button> : null}
-        {scope.kind === "platform" && own ? <button type="button" className="desk-button" onClick={() => setConfirmReset(true)}>{t`Return to the shipped default`}</button> : null}
+        {scope.kind === "platform" && own ? <button type="button" className="desk-button" disabled={save.isPending || reset.isPending} onClick={() => { reset.reset(); setConfirmReset(true); }}>{t`Return to the shipped default`}</button> : null}
       </div>
     </form>
-    <ConfirmDialog open={confirmReset} title={t`Return to the shipped default?`} message={t`Your text for this page is removed. Spaces without their own text show the default again.`}
-      confirmLabel={t`Use the default`} tone="danger" pending={reset.isPending} onCancel={() => setConfirmReset(false)} onConfirm={() => reset.mutate()} />
+    <ConfirmDialog open={confirmReset} title={clearing ? t`Use the platform's text?` : t`Return to the shipped default?`}
+      message={clearing ? t`This removes the space's saved text. Visitors will see the platform's text.`
+        : t`Your text for this page is removed. Spaces without their own text show the default again.`}
+      confirmLabel={clearing ? t`Use platform text` : t`Use the default`} tone="danger"
+      pending={clearing ? save.isPending : reset.isPending} error={clearing ? save.error : reset.error} onCancel={() => setConfirmReset(false)}
+      onConfirm={() => { if (clearing) save.mutate(undefined, { onSuccess: () => setConfirmReset(false) }); else reset.mutate(); }} />
   </SettingsRow>;
 }

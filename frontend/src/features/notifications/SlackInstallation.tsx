@@ -3,6 +3,7 @@ import { currentSessionContext } from "../../lib/api/sessionContext";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
+import { ErrorBlock } from "../../components/ui";
 
 export const slackInstallKey = (id: number) => `notification-slack-install:${currentSessionContext()}:${id}`;
 
@@ -31,6 +32,6 @@ export function SlackInstallation({ makerspaceId, configured }: { makerspaceId: 
     <p className="text-sm text-muted">{t`Save the app credentials, then install it in Slack to verify its workspace and receive its bot token.`}</p>
     <button className="desk-button" type="button" disabled={!configured || start.isPending} onClick={() => start.mutate()}>{t`Install Slack app`}</button>
     {start.data ? <a className="desk-button" href={start.data.connect_url}>{t`Continue to Slack`}</a> : null}
-    {start.error ? <p role="alert">{start.error.message}</p> : null}
+    {start.error ? <ErrorBlock error={start.error} onRetry={configured ? () => start.mutate() : undefined} /> : null}
   </div>;
 }

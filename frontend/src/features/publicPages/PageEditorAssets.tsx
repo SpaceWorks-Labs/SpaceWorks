@@ -1,6 +1,7 @@
 import { formatLocale } from "../../lib/format";
 import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
+import { ConfirmDialog } from "../../components/ui";
 import { pageInput, pageLabel } from "./documentDefaults";
 import { PageImage } from "./PageImage";
 import type { PageOperation } from "./pageApi";
@@ -13,6 +14,7 @@ export function PageEditorAssets({ state, pending, dirty, run }: {
   const [alt, setAlt] = useState("");
   const [error, setError] = useState("");
   const [inputKey, setInputKey] = useState(0);
+  const [deletion, setDeletion] = useState<{ id: number; version: number } | null>(null);
   useEffect(() => { setFile(null); setAlt(""); setInputKey(key => key + 1); }, [state.version]);
   const disabled = pending || dirty || !state.capabilities.can_edit_details;
   const maxBytes = state.limits.upload_bytes;
@@ -36,7 +38,16 @@ export function PageEditorAssets({ state, pending, dirty, run }: {
     <ul className="grid gap-3 sm:grid-cols-2">{state.assets.map(asset => <li key={asset.id} className="grid content-start gap-3 rounded-xl border border-line p-3">
       <PageImage url={asset.preview_url} alt={asset.alt_text} token={String(state.version)} privatePreview />
       <p className="text-sm">{asset.alt_text}{asset.pinned ? t` · Retained by a revision` : ""}</p>
-      <button className="desk-button-danger-outline justify-self-start" type="button" disabled={disabled || asset.pinned} onClick={() => run({ action: "delete_asset", version: state.version, id: asset.id })}>{t`Delete ${asset.alt_text}`}</button>
+      <button className="desk-button-danger-outline justify-self-start" type="button" disabled={disabled || asset.pinned}
+        onClick={() => setDeletion({ id: asset.id, version: state.version })}>{t`Delete ${asset.alt_text}`}</button>
     </li>)}</ul>
+    <ConfirmDialog open={deletion !== null} title={t`Delete this image?`} tone="danger"
+      message={t`This image will be removed from the page's image library. This cannot be undone.`}
+      confirmLabel={t`Delete image`} onCancel={() => setDeletion(null)}
+      onConfirm={() => {
+        if (!deletion || disabled || !state.assets.some(asset => asset.id === deletion.id && !asset.pinned)) return;
+        setDeletion(null);
+        run({ action: "delete_asset", version: deletion.version, id: deletion.id });
+      }} />
   </section>;
 }

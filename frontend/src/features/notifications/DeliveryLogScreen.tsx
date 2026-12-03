@@ -118,15 +118,20 @@ function DeliveryLogContent({ makerspaceId, search, dialogs }: { makerspaceId: n
         meta={<span className="grid gap-1"><span>{words(row.channel)} · {row.destination_label || t`Personal devices`} {t` · ${row.attempts} attempts · `}<RelativeTime date={row.created_at} /></span>
           {row.error ? <span className="break-words text-danger">{row.error}</span> : null}</span>}
         right={<div className="flex items-center gap-3"><StatusPill label={statusLabel(row.status)} tone={row.status === "failed" ? "danger" : row.status === "sent" ? "success" : "neutral"} />
-          {row.status === "failed" ? <button className="desk-button" aria-label={t`Retry failed delivery`} disabled={retry.isPending} onClick={() => retry.mutate(row)}>{t`Retry`}</button> : null}</div>} />)}
+          {row.status === "failed" && !(retry.error && !isRetryable(retry.error) && retry.variables?.id === row.id
+            && retry.variables.kind === row.kind && retry.variables.retry_generation === row.retry_generation)
+            ? <button className="desk-button" aria-label={t`Retry failed delivery`} disabled={retry.isPending} onClick={() => retry.mutate(row)}>{t`Retry`}</button> : null}</div>} />)}
     </> }} pagination={suppressed ? undefined : { page, pageSize: 24, count: logs.data?.count ?? 0, onChange: setPage }}
     detail={<><div className="mt-4 grid gap-3">
       {test.data ? <p className="text-sm text-muted" role="status">{t`Test ${test.data.kind} #${test.data.id}: ${dialogs ? statusLabel(test.data.status) : test.data.status}. `}<a className="rounded-control font-semibold text-accent-ink underline underline-offset-4 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" href={viewHref("deliveries")}>{t`View in log`}</a></p> : null}
-      {retry.error || (!testOpen && test.error) ? <ErrorBlock error={(retry.error ?? test.error)!} /> : null}
+      {retry.error || (!testOpen && test.error) ? <ErrorBlock error={(retry.error ?? test.error)!} onRetry={() => {
+        if (retry.error && retry.variables) retry.mutate(retry.variables);
+        else test.mutate();
+      }} /> : null}
     </div>
     <Modal open={testOpen} title={t`Send a test to…`} onClose={() => { if (!test.isPending) setTestOpen(false); }}>
-      <form className="grid gap-4" onSubmit={event => { event.preventDefault(); test.mutate(); }}>
-        {target}{destinationState}{test.error ? <ErrorBlock error={test.error} /> : null}
+      <form className="grid gap-4" onSubmit={event => { event.preventDefault(); if (!test.isPending) test.mutate(); }}>
+        {target}{destinationState}{test.error ? <ErrorBlock error={test.error} onRetry={() => test.mutate()} /> : null}
         <div className="flex flex-wrap justify-end gap-3"><button className="desk-button" type="button" disabled={test.isPending} onClick={() => setTestOpen(false)}>{t`Cancel`}</button>
           <button className="desk-button-primary" disabled={test.isPending}>{test.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send test`}</button></div>
       </form>

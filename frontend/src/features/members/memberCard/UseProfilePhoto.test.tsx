@@ -16,8 +16,9 @@ const photo = { has_photo: true, url: "https://signed.test/p.png", consent_at: "
 const COPY = "/member/makerspaces/5/member-card/photo/from-profile";
 
 function mount() {
-  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}>
-    <UseProfilePhoto makerspaceId={5} /></QueryClientProvider>);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(<QueryClientProvider client={client}><UseProfilePhoto makerspaceId={5} /></QueryClientProvider>);
+  return client;
 }
 
 beforeEach(() => { memberRequest.mockReset(); });
@@ -43,12 +44,19 @@ describe("UseProfilePhoto", () => {
   });
 
   it("says so when the space has turned the copy off (404) instead of showing a raw error", async () => {
-    memberRequest.mockResolvedValueOnce(photo).mockRejectedValueOnce(new StructuredApiError(404, { detail: "Not found" }));
-    mount();
+    memberRequest.mockImplementation(async (path: string, options?: RequestInit) => {
+      if (path === COPY && options?.method === "POST") {
+        throw new StructuredApiError(404, { detail: "Not found.", code: "not_found" });
+      }
+      return photo;
+    });
+    const client = mount();
     fireEvent.click(await screen.findByLabelText(/stored privately on my member card/));
     fireEvent.click(screen.getByRole("button", { name: "Use my profile photo for my card" }));
     await waitFor(() => expect(memberRequest).toHaveBeenCalledWith(COPY, { method: "POST", body: JSON.stringify({ consent: true }) }));
     expect(await screen.findByText("This makerspace does not copy profile photos onto cards.")).toBeVisible();
+    expect(client.getMutationCache().getAll()[0]?.state.error).toMatchObject({ status: 404, code: "not_found" });
+    expect(screen.queryByRole("button", { name: /Use my profile photo for my card|Retry/ })).toBeNull();
   });
 });
 

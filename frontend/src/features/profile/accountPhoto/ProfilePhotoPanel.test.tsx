@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { expectNoA11yViolations } from "../../../test/axe";
@@ -19,14 +19,14 @@ function mount() {
     <ProfilePhotoPanel /></QueryClientProvider>);
 }
 
-beforeEach(() => { memberRequest.mockReset(); vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200 }) as unknown as Response)); });
+beforeEach(() => { memberRequest.mockReset(); vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 200 }))); });
 
 describe("ProfilePhotoPanel", () => {
   it("keeps the picker off until consent is ticked, and presigns nothing before then", async () => {
     memberRequest.mockResolvedValue(empty);
     const { container } = mount();
     expect(await screen.findByText("No profile photo yet.")).toBeVisible();
-    const choose = screen.getByLabelText("Choose a photo") as HTMLInputElement;
+    const choose = screen.getByLabelText("Choose a photo");
     expect(choose).toBeDisabled();
     expect(screen.getByRole("button", { name: "Take a photo" })).toBeDisabled();
     fireEvent.click(screen.getByLabelText(/I agree to keep this photo privately/));
@@ -43,6 +43,9 @@ describe("ProfilePhotoPanel", () => {
     expect(screen.getByText(/On file since/)).toBeVisible();
     expect(screen.getByLabelText("Replace photo")).toBeDisabled(); // replacing needs a fresh consent tick too
     fireEvent.click(screen.getByRole("button", { name: "Remove photo" }));
+    const dialog = screen.getByRole("dialog", { name: "Remove profile photo?" });
+    expect(memberRequest).not.toHaveBeenCalledWith("/member/profile-photo", { method: "DELETE" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove photo" }));
     await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/member/profile-photo", { method: "DELETE" }));
     expect(await screen.findByText("No profile photo yet.")).toBeVisible();
   });

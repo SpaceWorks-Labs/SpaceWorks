@@ -36,7 +36,7 @@ export function KioskReplayResolution({ row }: { row: RecoveryReplay }) {
       <button type="button" className="desk-button-primary" disabled={mutation.isPending} onClick={() => {
         setError(null);
         mutation.mutate({ id: row.id, resolution_code: "acknowledged_no_change" }, {
-          onSuccess: () => setConfirm(false), onError: () => setError(t`Review was refused. Reload current permissions and failure details.`),
+          onSuccess: () => setConfirm(false), onError: (failure) => setError(failure.message),
         });
       }}>{mutation.isPending ? <><BoxArt size={16} mono />{t`Recording review…`}</> : t`Confirm acknowledgement`}</button>
       <button type="button" className="desk-button" disabled={mutation.isPending} onClick={() => setConfirm(false)}>{t`Cancel`}</button>

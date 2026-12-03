@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { memberRequest } from "../../lib/api";
+import { ErrorBlock } from "../../components/ui";
 import { personalRecipientKey } from "./personalQueryKeys";
 import { channelLabel } from "./channelCatalog";
 import { familyLabel } from "./notificationFamilies";
@@ -27,7 +28,10 @@ export function PreferenceCentre({ makerspaceId, digests = false }: { makerspace
     <h2 className="title-panel">{t`Communication preferences`}</h2>
     <p className="mt-2 text-sm text-muted">{t`Choose optional messages for each family and personal channel. Safety and account recovery emails always remain enabled. Makerspace channel switches still apply.`}</p>
     {preferences.isLoading ? <LogoLoader label={t`Loading preferences...`} size={48} className="min-h-16 py-3" /> : null}
-    {error ? <p className="mt-3 text-sm text-danger" role="alert">{error.message}</p> : null}
+    {error ? <ErrorBlock error={error} onRetry={() => {
+      if (preferences.error) void preferences.refetch();
+      else if (save.variables) save.mutate(save.variables);
+    }} /> : null}
     {/* Each card stacks its title over its switches at every width: a side-by-side
         label/control row inside a half-width card squeezed both to a sliver on tablets. */}
     <div className="mt-3 grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">{preferences.data?.cells.map((cell) => <fieldset key={`${cell.feature}:${cell.channel}`}

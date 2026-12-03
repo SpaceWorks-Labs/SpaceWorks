@@ -2,10 +2,12 @@ import { t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
+import { isRetryable } from "../../lib/api/errors";
+import { ErrorText } from "../../components/ui";
 import type { Channel, WhatsAppTemplate } from "./channelsApi";
 import { BoxArt } from "../../components/BoxSpinner";
 
-/** Approval is provider-owned. Refresh saved bindings without rotating credentials. */
+/** Approval is provider-owned. Read the staff channel projection after refresh; the template detail route has no methods. */
 export function WhatsAppApprovalRefresh({ makerspaceId, disabled, onRefresh }: {
   makerspaceId: number; disabled: boolean; onRefresh: (templates: WhatsAppTemplate[]) => void;
 }) {
@@ -26,6 +28,7 @@ export function WhatsAppApprovalRefresh({ makerspaceId, disabled, onRefresh }: {
     <button className="desk-button" type="button" disabled={disabled || refresh.isPending} onClick={() => refresh.mutate()}>
       {refresh.isPending ? <><BoxArt size={16} mono />{t`Refreshing approval…`}</> : t`Refresh approval`}</button>
     {refresh.data ? <p role="status">{t`${refresh.data.approved} of ${refresh.data.checked} templates approved.`}{refresh.data.unavailable ? t` Some approvals could not be checked. Try refreshing again.` : ""}</p> : null}
-    {refresh.error ? <p role="alert">{t`Couldn't refresh approval: ${refresh.error.message}`}</p> : null}
+    {refresh.error ? <ErrorText message={refresh.error.message}
+      onRetry={!disabled && isRetryable(refresh.error) ? () => refresh.mutate() : undefined} /> : null}
   </div>;
 }

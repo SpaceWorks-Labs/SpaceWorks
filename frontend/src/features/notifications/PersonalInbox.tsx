@@ -83,6 +83,8 @@ export function PersonalInbox({ makerspaceId, makerspaceSlug, member = false, an
   };
   const read = useMutation({ mutationFn: (id: number) => send(`${path}/${id}/read`, { method: "POST" }), onSuccess: refresh });
   const readAll = useMutation({ mutationFn: () => send(`${path}/read-all`, { method: "POST" }), onSuccess: refresh });
+  const writesPending = read.isPending || readAll.isPending;
+  const markRead = (id: number) => { if (!writesPending) read.mutate(id); };
   const unreadCount = count.data?.count ?? 0;
   const state = opsQueryState({ isLoading: rows.isLoading || count.isLoading || present.isLoading, error: rows.error ?? count.error ?? present.error,
     refetch: () => Promise.all([rows, count, present].filter(query => query.error).map(query => query.refetch())) }, "notifications");
@@ -91,7 +93,7 @@ export function PersonalInbox({ makerspaceId, makerspaceSlug, member = false, an
     <ListLayout header={{ title: member ? t`Your inbox` : t`Notifications`, subtitle: t`Activity from your Space Works community.`,
       meta: <span aria-live="polite">({unreadCount} unread)</span>,
       primary: { label: t`Mark all read`, onClick: () => readAll.mutate(), pending: readAll.isPending, pendingLabel: "Marking read…",
-        disabled: !unreadCount, disabledReason: !unreadCount ? "You're all caught up." : undefined }, secondary: announcement, overflow }}
+        disabled: !unreadCount || writesPending, disabledReason: !unreadCount ? "You're all caught up." : undefined }, secondary: announcement, overflow }}
       tabs={tabs.tabs.map(tab => tab.key === "unread" ? { ...tab, count: unreadCount } : tab)} activeTab={tabs.active}
       filters={{ controls: familyKeys.length > 1 || feature ? <div role="group" aria-label={t`Family`} className="flex flex-wrap gap-2">
         {["", ...familyKeys].map(key => <button key={key || "all"} type="button" aria-pressed={feature === key}
@@ -108,23 +110,26 @@ export function PersonalInbox({ makerspaceId, makerspaceSlug, member = false, an
         return <div key={row.id} className="grid min-w-0 gap-3">{showGroup ? <h2 className="eyebrow mt-3">{group}</h2> : null}
           <div className={row.read_at ? "min-w-0" : "min-w-0 rounded-xl border-l-4 border-accent"}>
             <ListRow title={row.title} identity={{ kind: "icon", icon: familyIcons[row.feature] ?? "Info", tone: "neutral" }}
-              onClick={!row.read_at ? () => read.mutate(row.id) : undefined}
+              onClick={!row.read_at && !writesPending ? () => markRead(row.id) : undefined}
               meta={<><span>{families[row.feature] ?? row.feature.replace(/_/g, " ")} · <RelativeTime date={row.created_at} /></span>
                 <span className="mt-1 block line-clamp-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{row.summary}</span></>}
               right={<div className="flex flex-wrap items-center gap-2">{!row.read_at ? <StatusPill label={t`Unread`} tone="accent" /> : null}
-                {isInboxLink(link) ? <RouteLink className="desk-button" href={link} onClick={() => { if (!row.read_at) read.mutate(row.id); }}>{t`Open`}</RouteLink> : null}
-                {!row.read_at ? <button className="desk-button" disabled={read.isPending} onClick={() => read.mutate(row.id)}>{t`Mark read`}</button> : null}
+                {isInboxLink(link) ? <RouteLink className="desk-button" href={link} onClick={() => { if (!row.read_at) markRead(row.id); }}>{t`Open`}</RouteLink> : null}
+                {!row.read_at ? <button className="desk-button" disabled={writesPending} onClick={() => markRead(row.id)}>{t`Mark read`}</button> : null}
                 {snooze ? <InboxRowActions path={path} id={row.id} member={member} archived={archived} onChanged={refresh} /> : null}</div>} />
             {row.summary ? <div className="mx-4 mb-4">
               <button className="desk-button-ghost" aria-expanded={Boolean(expanded[row.id])}
                 onClick={() => { setExpanded(current => ({ ...current, [row.id]: !current[row.id] }));
-                  if (!row.read_at && !read.isPending) read.mutate(row.id); }}>
+                  if (!row.read_at) markRead(row.id); }}>
                 {expanded[row.id] ? t`Show less` : t`Read message`}</button>
               {expanded[row.id] ? <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{row.summary}</p> : null}
             </div> : null}
           </div></div>;
       }) }} pagination={rows.data ? { page, pageSize: serverPageSize(rows.data, page), count: rows.data.count,
         onChange: next => setPage({ page: next, tab: tabs.active }) } : undefined}
-      detail={read.error || readAll.error ? <ErrorBlock error={read.error ?? readAll.error} /> : undefined} />
+      detail={read.error || readAll.error ? <ErrorBlock error={read.error ?? readAll.error} onRetry={writesPending ? undefined : () => {
+        if (read.error && read.variables !== undefined) markRead(read.variables);
+        else readAll.mutate();
+      }} /> : undefined} />
   </section>;
 }

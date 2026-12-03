@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
-import { ConfirmDialog, ErrorBlock, IconButton, Modal, SettingsRow, SettingsSection } from "../../../components/ui";
+import { ConfirmDialog, ErrorBlock, Field, IconButton, Modal, SettingsRow, SettingsSection } from "../../../components/ui";
 import type { AccountProfile, SelfReportedAchievement } from "../accountProfileTypes";
 import { verifiedSentence } from "../view/profileCopy";
 import { useAchievementMutations, useAchievements, type AchievementDraft } from "./achievementsApi";
@@ -9,7 +9,7 @@ import { fieldError } from "./profileEditApi";
 import { SectionToggle } from "./SectionToggle";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
-import { isRetryable } from "../../../lib/api/errors";
+import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 
 const blank: AchievementDraft = { title: "", issuer: "", achieved_on: null, url: "", description: "", order: 0 };
 const today = () => new Date().toISOString().slice(0, 10);
@@ -21,25 +21,30 @@ function AchievementForm({ entry, pending, error, onCancel, onSave }: {
   const set = (changes: Partial<AchievementDraft>) => setDraft(current => ({ ...current, ...changes }));
   const badUrl = draft.url.trim() !== "" && !/^https:\/\//i.test(draft.url.trim());
   const ready = draft.title.trim() !== "" && !badUrl;
+  const errors = placeFieldErrors(error, ["title", "issuer", "achieved_on", "url", "description"]);
   return <Modal open onClose={onCancel} title={entry ? t`Edit achievement` : t`Add an achievement`} footer={
     <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
       <button type="button" className="desk-button w-full sm:w-auto" disabled={pending} onClick={onCancel}>{t`Cancel`}</button>
       <button type="submit" form="achievement-form" className="desk-button-primary w-full sm:w-auto" disabled={!ready || pending}>{pending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save`}</button>
     </div>}>
-    <form id="achievement-form" className="grid gap-4" onSubmit={event => { event.preventDefault(); if (ready) onSave({ ...draft, title: draft.title.trim(), url: draft.url.trim(), achieved_on: draft.achieved_on || null }); }}>
-      <label className="grid gap-1 text-sm font-semibold text-ink" htmlFor="achievement-title">{t`Title`}
-        <input id="achievement-title" className="desk-input font-normal" required maxLength={160} value={draft.title} onChange={event => set({ title: event.target.value })} /></label>
-      <label className="grid gap-1 text-sm font-semibold text-ink" htmlFor="achievement-issuer">{t`Issued by`}
-        <input id="achievement-issuer" className="desk-input font-normal" maxLength={160} value={draft.issuer} onChange={event => set({ issuer: event.target.value })} /></label>
-      <label className="grid gap-1 text-sm font-semibold text-ink" htmlFor="achievement-date">{t`Date`}
-        <input id="achievement-date" type="date" className="desk-input font-normal" max={today()} value={draft.achieved_on ?? ""} onChange={event => set({ achieved_on: event.target.value || null })} /></label>
-      <label className="grid gap-1 text-sm font-semibold text-ink" htmlFor="achievement-url">{t`Link`}
-        <input id="achievement-url" type="url" inputMode="url" className="desk-input font-normal" placeholder="https://…" value={draft.url} aria-invalid={badUrl || undefined}
+    <form id="achievement-form" className="grid gap-4" onSubmit={event => { event.preventDefault(); if (ready && !pending) onSave({ ...draft, title: draft.title.trim(), url: draft.url.trim(), achieved_on: draft.achieved_on || null }); }}>
+      <Field label={t`Title`} error={errors.on("title")}>
+        <input id="achievement-title" className="desk-input font-normal" required maxLength={160} value={draft.title} onChange={event => set({ title: event.target.value })} />
+      </Field>
+      <Field label={t`Issued by`} error={errors.on("issuer")}>
+        <input id="achievement-issuer" className="desk-input font-normal" maxLength={160} value={draft.issuer} onChange={event => set({ issuer: event.target.value })} />
+      </Field>
+      <Field label={t`Date`} error={errors.on("achieved_on")}>
+        <input id="achievement-date" type="date" className="desk-input font-normal" max={today()} value={draft.achieved_on ?? ""} onChange={event => set({ achieved_on: event.target.value || null })} />
+      </Field>
+      <Field label={t`Link`} error={badUrl ? t`Use a link that starts with https://.` : errors.on("url")}>
+        <input id="achievement-url" type="url" inputMode="url" className="desk-input font-normal" placeholder="https://…" value={draft.url}
           onChange={event => set({ url: event.target.value })} />
-        {badUrl ? <span className="text-xs font-normal text-danger">{t`Use a link that starts with https://.`}</span> : null}</label>
-      <label className="grid gap-1 text-sm font-semibold text-ink" htmlFor="achievement-description">{t`Description`}
-        <textarea id="achievement-description" className="desk-input font-normal" rows={3} maxLength={2000} value={draft.description} onChange={event => set({ description: event.target.value })} /></label>
-      {error ? <p role="alert" className="text-sm text-danger">{fieldError(error, "achievements")}</p> : null}
+      </Field>
+      <Field label={t`Description`} error={errors.on("description")}>
+        <textarea id="achievement-description" className="desk-input font-normal" rows={3} maxLength={2000} value={draft.description} onChange={event => set({ description: event.target.value })} />
+      </Field>
+      {errors.general ? <p role="alert" className="text-sm text-danger">{errors.general}</p> : null}
     </form>
   </Modal>;
 }

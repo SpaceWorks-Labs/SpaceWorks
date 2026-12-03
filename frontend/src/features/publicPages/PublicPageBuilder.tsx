@@ -2,7 +2,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { PageMetadata } from "../../components/PageMetadata";
-import { ErrorBlock, StatusPill } from "../../components/ui";
+import { ConfirmDialog, ErrorBlock, StatusPill } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
 import { PageEditorAssets } from "./PageEditorAssets";
 import { PageHandleForm } from "./PageHandleForm";
@@ -25,6 +25,7 @@ function Builder({ owner }: { owner: PageOwner }) {
   const [preview, setPreview] = useState<PreviewProjection | null>(null);
   const [message, setMessage] = useState("");
   const [stale, setStale] = useState(false);
+  const [unpublishVersion, setUnpublishVersion] = useState<number | null>(null);
   useEffect(() => {
     if (query.data) setLocal(current => current && JSON.stringify(current.document) !== JSON.stringify(current.base.document)
       ? current : { base: query.data!, document: query.data!.document });
@@ -38,8 +39,8 @@ function Builder({ owner }: { owner: PageOwner }) {
   const change = (document: PageDocument) => { setLocal(current => current ? { ...current, document } : current); setPreview(null); setMessage(""); };
   const run = (input: PageOperation) => operation.mutate(input, {
     onSuccess: result => {
-      if (input.action === "preview") { setPreview(result as PreviewProjection); setMessage(t`Preview validated. This is still a draft.`); return; }
-      const saved = result as EditorState; setLocal({ base: saved, document: saved.document }); setStale(false); setPreview(null);
+      if (!("document" in result)) { setPreview(result); setMessage(t`Preview validated. This is still a draft.`); return; }
+      setLocal({ base: result, document: result.document }); setStale(false); setPreview(null);
       setMessage(input.action === "save" ? t`Draft saved. Your published page stays unchanged until you publish.`
         : input.action === "publish" ? t`Latest saved draft published.` : input.action === "unpublish" || input.action === "release_handle" ? t`Page unpublished. Your draft and history are retained.` : t`Page settings updated.`);
     },
@@ -56,6 +57,7 @@ function Builder({ owner }: { owner: PageOwner }) {
   const caps = state.capabilities;
   const saved = Boolean(state.draft_revision_id);
   const currentPublished = saved && state.draft_revision_id === state.published_revision_id;
+  const canUnpublish = caps.can_publish && Boolean(state.published_revision_id) && !pending && !dirty && !conflict;
   return <section className="grid min-w-0 gap-6 py-4" aria-label={t`Public page builder`}>
     <PageMetadata title={t`Public page builder · Space Works`} description={t`Private draft editor`} path={window.location.pathname} noindex />
     <div className="flex flex-wrap items-center gap-3"><h2 className="title-panel">{t`Public page builder`}</h2><StatusPill label={state.published_revision_id ? currentPublished ? t`Published` : t`Draft changes pending` : t`Unpublished`} tone={currentPublished ? "success" : "neutral"} /></div>
@@ -76,11 +78,19 @@ function Builder({ owner }: { owner: PageOwner }) {
         <button type="submit" className="desk-button-primary" disabled={disabled || conflict}>{operation.isPending && operation.variables?.action === "save" ? t`Saving draft…` : t`Save draft`}</button>
         <button type="button" className="desk-button" disabled={pending || conflict || !caps.can_edit_details} onClick={() => run({ action: "preview", version: local.base.version, document })}>{t`Validate and preview draft`}</button>
         <button type="button" className="desk-button" disabled={pending || dirty || conflict || !caps.can_publish || !state.handle || !saved || currentPublished} onClick={() => { if (state.draft_revision_id) run({ action: "publish", version: state.version, draft_revision_id: state.draft_revision_id }); }}>{t`Publish saved draft`}</button>
-        {state.published_revision_id ? <button type="button" className="desk-button" disabled={pending || dirty || conflict || !caps.can_publish} onClick={() => run({ action: "unpublish", version: state.version })}>{t`Unpublish page`}</button> : null}
+        {state.published_revision_id ? <button type="button" className="desk-button" disabled={!canUnpublish} onClick={() => setUnpublishVersion(state.version)}>{t`Unpublish page`}</button> : null}
       </div>
       {dirty ? <p className="text-sm text-muted">{t`Save changes before publishing, claiming a handle or uploading images.`}</p> : null}
       {!state.handle ? <p className="text-sm text-muted">{t`Claim a handle before publishing.`}</p> : null}
     </form>
+    <ConfirmDialog open={unpublishVersion !== null} title={t`Unpublish this page?`} tone="danger"
+      message={t`The public page will be hidden. Your draft and history are kept, and you can publish the page again.`}
+      confirmLabel={t`Unpublish page`} onCancel={() => setUnpublishVersion(null)}
+      onConfirm={() => {
+        if (!canUnpublish || unpublishVersion === null) return;
+        setUnpublishVersion(null);
+        run({ action: "unpublish", version: unpublishVersion });
+      }} />
     {preview ? <PagePreview page={preview} /> : null}
     <PageEditorAssets state={state} pending={pending || conflict} dirty={dirty} run={run} />
     <PageRevisionHistory owner={owner} />

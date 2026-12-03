@@ -87,8 +87,8 @@ def test_personal_route_effect_and_standing_survive_each_independent_switch(op, 
             assert len(cells) == 1
             assert cells[0]["enabled"] is (name == "preferences-get")
             assert preference.enabled is (name == "preferences-get")
-    off = "module_disabled" if key == "notifications" else (
-        "not_found" if key == "notifications.inbox_snooze" else "feature_disabled")
+    # Decision 525: an owner gets the typed switch refusal after row lookup.
+    off = "module_disabled" if key == "notifications" else "feature_disabled"
     cycle(space, key, lambda: send(client, method, url, body), check,
           off=(404, off), probes=probes, actions=actions)
 

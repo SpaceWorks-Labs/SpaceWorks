@@ -119,7 +119,15 @@ def for_operation(operation, world):
         event.refresh_from_db()
         return
     _SEEDED.add(marker)
-    if owner.startswith("apps.events.staged_forms."):
+    if owner == "apps.shop.views_staff_pos.ShopPosSaleView":
+        from apps.shop.services_catalogue import move_stock
+        # Restock the real retained variant so the first desk sale can consume it.
+        move_stock(world.objects["shop_variant"], actor=actor, kind="restock", quantity=1, reason="D02 POS sale")
+    elif owner == "apps.events.views_ticketing_orders.MemberEventOrderCreateView":
+        from apps.events.ticketing import create_ticket
+        # A public ticket supports either quantity without the one-seat restriction on member tickets.
+        world.objects["d02_order_ticket"] = create_ticket(event, actor=actor, name="D02 order ticket", amount=0)
+    elif owner.startswith("apps.events.staged_forms."):
         # The create-upload route needs a file question on the pinned revision (upload_commands.py:71-73).
         staged(world, file_question=operation.path.endswith("/files/"))
     elif owner.startswith("apps.events.submissions."):
@@ -135,7 +143,8 @@ def for_operation(operation, world):
                  "PairwiseNext": "open", "PairwiseCompare": "open", "PairwiseSkip": "open",
                  "PairwiseRecuse": "open"}.get(label, "finalized")  # round 14 lane D: the judge's own routes
         judging(world, finalized=state == "finalized" and label != "ResultsFinalize",
-                published=label != "ResultsPublish", round_state=state,
+                published=label not in {"ResultsPublish", "ResultsCorrect"} and not label.startswith("Finalist"),
+                round_state=state,
                 as_judge=label in {"NextProject", "AssignmentScore", "AssignmentRank", "AssignmentDetail", "PairwiseNext",
                                    "PairwiseCompare", "PairwiseSkip", "PairwiseRecuse"},
                 mode="top3" if label == "AssignmentRank" else (

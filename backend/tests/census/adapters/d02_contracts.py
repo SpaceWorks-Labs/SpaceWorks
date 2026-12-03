@@ -4,6 +4,7 @@ Recognize a stored-result replay branch and its explicit typed conflict. Other
 protocols remain named gaps; a serializer alone cannot establish replay semantics.
 """
 import ast
+import re
 from collections import deque
 from dataclasses import dataclass
 from functools import lru_cache
@@ -28,6 +29,51 @@ class ReceiptContract:
 
     def assert_result(self, receipt, data, status, world):
         assert receipt.result == data
+
+
+@dataclass(frozen=True)
+class PosSaleContract:
+    source: str
+    conflict_status: int = 409
+    conflict_code: str = "idempotency_key_reused"
+    changed_field: str = "reference"
+
+    def receipts(self, operation_id):
+        from apps.shop.models import ShopOrder
+        return ShopOrder.objects.filter(idempotency_key=operation_id)
+
+    def assert_result(self, receipt, data, status, world):
+        # orders_core.py:47-53 persists the cashier, channel, key and fingerprint on the sale.
+        # views_staff_pos.py:83 serializes that same row, including its ID and collected status.
+        assert (receipt.makerspace_id, receipt.created_by_id, receipt.channel) == (world.space.pk, world.actor.pk, "pos")
+        assert re.fullmatch(r"[0-9a-f]{64}", receipt.request_fingerprint)
+        assert (status, data["id"], data["channel"], data["status"], receipt.status) == (
+            201, receipt.pk, "pos", "collected", "collected")
+
+
+def _pos_sale_receipt(source, module, function):
+    if (module, function.name) != ("apps.shop.services_pos", "pos_sale"):
+        return None
+    # services_pos.py:87-99 hashes the intent and reuses the keyed order before selling stock.
+    # checkout.py:106-126 checks the tenant, cashier, channel and fingerprint. errors.py:21 maps the refusal to 409.
+    checkout = "apps.shop.checkout"
+    lookup = source.symbols.get(checkout + "._prior_order")
+    statuses = source.symbols.get("apps.shop.errors.STATUS")
+    if lookup is None or not isinstance(statuses, ast.Dict):
+        return None
+    writer = ast.unparse(function)
+    writer_facts = ("hashlib.sha256(json.dumps(intent).encode())", "pos_actor=actor, pos_fingerprint=fingerprint",
+                    "return prior[0]", "idempotency_key=key, request_fingerprint=fingerprint")
+    if not all(fact in writer for fact in writer_facts):
+        return None
+    prior = ast.unparse(lookup)
+    lookup_facts = ("ShopOrder.objects.filter(makerspace=space, idempotency_key=key)",
+                    "prior.channel == ShopOrder.Channel.POS", "prior.created_by_id == pos_actor.pk",
+                    "prior.request_fingerprint == pos_fingerprint", "raise ShopRefused('idempotency_key_reused'",
+                    "return (prior, order_payment(prior))")
+    if not all(fact in prior for fact in lookup_facts) or ast.literal_eval(statuses).get("idempotency_key_reused") != 409:
+        return None
+    return PosSaleContract(f"{source.paths[module]}:{function.lineno}; {source.paths[checkout]}:{lookup.lineno}")
 
 
 def _status(source, exception):
@@ -146,7 +192,7 @@ def receipt_contract(owner, method):
         from tests.census.adapters.d02_references import reference_contract
         from tests.census.adapters.d02_event_receipts import event_response_contract
         contract = (_receipt(source, module, function) or reference_contract(source, module, function)
-                    or event_response_contract(source, module, function))
+                    or event_response_contract(source, module, function) or _pos_sale_receipt(source, module, function))
         if contract:
             found.add(contract)
             continue

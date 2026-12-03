@@ -61,6 +61,10 @@ def changed_intent(request, contract):
 # refused as a plain 400 or replays before the receipt is consulted). Each value is another VALID body fact; the
 # route's full serializer still runs on it (ReplayRequest.changed) and the operation identity never changes.
 INTENTS = {
+    # services_pos.py:87-91 hashes the payment reference into the keyed sale intent.
+    "apps.shop.views_staff_pos.ShopPosSaleView": {"reference": "D02 changed POS reference"},
+    # orders_checkout.py:110-116 fingerprints the ticket selection, including the nested quantity.
+    "apps.events.views_ticketing_orders.MemberEventOrderCreateView": {("tickets", 0, "quantity"): 2},
     # seed_installation.install_to_event digests [event, kind, seed_id, seed_version, theme, stock] (expected_version is
     # a precondition only): the same seed under the other theme is another command under the same key.
     "apps.events.certificates.seed_views.SeedInstallView": {"theme": "dark"},

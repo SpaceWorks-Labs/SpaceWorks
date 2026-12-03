@@ -1,6 +1,6 @@
 """Reviewed stored-result projections of ``events.EventCommandReceipt`` (round 8).
 
-The generic oracle requires every stored key to reappear in the response. Four reviewed
+The generic oracle requires every stored key to reappear in the response. The reviewed
 writer protocols store a REFERENCE to the result instead of the result itself:
 
 * asset commands (``ctx.finish(row, asset_id=...)``): the receipt keeps the asset identity and
@@ -9,6 +9,7 @@ writer protocols store a REFERENCE to the result instead of the result itself:
   row the command ran against and the remaining stored keys ARE the response;
 * ``ProgrammeReceipts.store_receipt`` (submission stages): only stable references are stored and
   the replay is rebuilt from them, so every stored key must equal the response's;
+* ``place_order`` stores the order ID, which the HTTP response projects inside ``order``;
 * nothing else: an unknown shape stays an explicit gap.
 
 Each handler still proves the stored identity is non-empty and that every key present on both
@@ -19,6 +20,11 @@ ASSET_KEYS = {"asset_id", "event_id", "generation", "state", "version", "status_
 INTERNAL = {"kind", "status", "input_sha256"}
 STALE_GENERATION_VIEWS = {"apps.events.submissions.views_uploads.AssetResumeView",
                           "apps.events.submissions.views_uploads.AssetPartsView"}
+SAME_REPLAY_REFUSALS = {
+    # team_lifecycle.py:158 transfers leadership. admission_transactions.py:218-230 still requires live
+    # leadership for matching handover receipts, and team_workflow.py:26-28 refuses the former leader.
+    "apps.events.hackathons.views_team_commands.HandoverView": (403, "leader_required"),
+}
 
 
 def _equal_overlap(stored, data):
@@ -29,6 +35,14 @@ def _equal_overlap(stored, data):
 
 def assert_projection(stored, data):
     """Return True when a reviewed reference protocol matched and held; False otherwise."""
+    if "order_id" in stored:
+        # orders_checkout.py:119-121,146-148 stores and reopens the order by ID.
+        # views_ticketing_orders.py:141-143 puts the order projection inside the response envelope.
+        assert set(data) == {"order", "checkout_url"}, data
+        assert type(stored["order_id"]) is int and stored["order_id"] > 0, stored
+        assert stored == {"order_id": data["order"]["id"]}, (stored, data)
+        assert data["checkout_url"] == data["order"]["checkout_url"], data
+        return True
     if "campaign_id" in stored:  # broadcast commands (execute_command): the receipt keeps the campaign identity, the answer is the campaign
         assert data.get("id") == stored["campaign_id"], (stored, data)
         for key, field in (("state", "status"), ("version", "version")):

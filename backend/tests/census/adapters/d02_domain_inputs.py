@@ -19,6 +19,14 @@ def _default_values(operation, serializer, world, bindings):
     )
     fields = getattr(serializer, "fields", {})
     facts = {}
+    if operation.view_key == "apps.shop.views_staff_pos.ShopPosSaleView":
+        # services_pos.py:35-37 requires a drawer for cash. This sale uses UPI.
+        facts.update(lines=[{"variant_id": world.objects["shop_variant"].pk, "quantity": 1}],
+                     method="upi", reference="D02 POS reference")
+    if operation.view_key == "apps.events.views_ticketing_orders.MemberEventOrderCreateView":
+        # The shared actor already has a registration and can buy seats for others (orders_attendees.py:40-49).
+        facts.update(tickets=[{"ticket_type_id": world.objects["d02_order_ticket"].pk, "quantity": 1}],
+                     buyer_attends=False)
     from apps.events.contributions.serializers import RoleInputSerializer, ShiftApplySerializer
     if isinstance(serializer, RoleInputSerializer):
         role = world.objects.get("role")

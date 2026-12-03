@@ -4,10 +4,34 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
+from apps.integrations.models_endpoints import WhatsAppTemplate
+from apps.integrations.notification_projection import addressed_context
 from apps.integrations.notification_proofs import start
 from apps.integrations.notification_providers import provider_for
+from apps.integrations.notification_wa_twilio_templates import refresh_approvals
+from tests.p2_wa_twilio.conftest import CONTENT
 
 pytestmark = pytest.mark.django_db
+
+
+def reviewed_binding(wa):
+    envelope = wa.envelope
+    envelope.context = {
+        "locale": "en",
+        **addressed_context(wa.space, envelope.feature, envelope.event, envelope.audience, {"request": {"id": 42}}),
+    }
+    envelope.save(update_fields=["context"])
+    return WhatsAppTemplate.objects.create(
+        configuration=wa.config, feature=envelope.feature, event=envelope.event, audience=envelope.audience,
+        locale="en", template_name=CONTENT, variables=["request.id"], needs_review=True,
+    )
+
+
+def approve_binding(wa, binding):
+    result = refresh_approvals(wa.config, wa.provider.credentials(), wa.user, content_sids=[binding.template_name])
+    assert result == {"checked": 1, "approved": 1, "unavailable": 0}
+    binding.refresh_from_db()
+    assert (binding.approved, binding.needs_review) == (True, False)
 
 
 def test_registered_and_credentials_are_encrypted(wa):
@@ -17,30 +41,49 @@ def test_registered_and_credentials_are_encrypted(wa):
 
 
 def test_outside_window_requires_approved_binding(wa):
-    assert wa.provider.send(wa.delivery, {"text": "Private body"}).error_code == "template_required"
-    binding = wa.template(approved=False)
-    assert wa.provider.send(wa.delivery, {"text": "Private body"}).error_code == "template_required"
-    assert not wa.http.calls
-    binding.approved = True
-    binding.save()
-    result = wa.provider.send(wa.delivery, {"text": "Private body", "tool": "Not safe context"})
-    assert result.accepted
+    rendered = {"text": "Private body", "request.id": "Not safe context"}
+    result = wa.provider.send(wa.delivery, rendered)
+    assert (result.accepted, result.error_code, wa.http.calls) == (False, "template_required", [])
+    binding = reviewed_binding(wa)
+    result = wa.provider.send(wa.delivery, rendered)
+    assert (result.accepted, result.error_code, wa.http.calls) == (False, "template_required", [])
+    approve_binding(wa, binding)
+    result = wa.provider.send(wa.delivery, rendered)
+    assert (result.accepted, result.error_code) == (True, "")
+    assert [request.get_method() for request, _ in wa.http.calls] == ["GET", "GET", "POST"]
     req, payload = wa.http.calls[-1]
-    assert "Body" not in payload and json.loads(payload["ContentVariables"][0]) == {"1": "Drill"}
+    assert "Body" not in payload
+    assert json.loads(payload["ContentVariables"][0]) == {"1": "42"}
     assert payload["ContentSid"] == [binding.template_name]
     assert payload["StatusCallback"][0].endswith(f"/{wa.config.generation}/status/{wa.delivery.pk}")
     assert req.full_url.startswith("https://api.twilio.com/2010-04-01/Accounts/")
+    wa.endpoint.refresh_from_db()
+    assert wa.endpoint.last_inbound_at is None
 
 
 @pytest.mark.parametrize("hours,freeform", [(1, True), (24, False), (25, False), (-1, False)])
-def test_window_is_strict_and_never_opened_by_sends(wa, hours, freeform):
-    wa.template()
-    wa.endpoint.last_inbound_at = timezone.now() - timedelta(hours=hours)
+def test_window_is_strict_and_never_opened_by_sends(wa, monkeypatch, hours, freeform):
+    now = wa.endpoint.consented_at
+    monkeypatch.setattr(timezone, "now", lambda: now)
+    inbound_at = now - timedelta(hours=hours)
+    wa.endpoint.last_inbound_at = inbound_at
     wa.endpoint.save(update_fields=["last_inbound_at"])
-    assert wa.provider.send(wa.delivery, {"text": "Private body"}).accepted
-    assert ("Body" in wa.http.calls[-1][1]) is freeform
+    binding = reviewed_binding(wa)
+    rendered = {"text": "Private body"}
+    if not freeform:
+        result = wa.provider.send(wa.delivery, rendered)
+        assert (result.accepted, result.error_code, wa.http.calls) == (False, "template_required", [])
+    approve_binding(wa, binding)
+    result = wa.provider.send(wa.delivery, rendered)
+    assert (result.accepted, result.error_code) == (True, "")
+    assert [request.get_method() for request, _ in wa.http.calls] == ["GET", "GET", "POST"]
+    payload = wa.http.calls[-1][1]
+    if freeform:
+        assert "Body" in payload and "ContentSid" not in payload and "ContentVariables" not in payload
+    else:
+        assert "Body" not in payload and payload["ContentSid"] == [binding.template_name]
     wa.endpoint.refresh_from_db()
-    assert wa.endpoint.last_inbound_at < timezone.now() if hours >= 0 else wa.endpoint.last_inbound_at > timezone.now()
+    assert wa.endpoint.last_inbound_at == inbound_at
 
 
 @pytest.mark.parametrize("variable", ["missing", "nested"])

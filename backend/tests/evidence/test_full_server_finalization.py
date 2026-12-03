@@ -8,6 +8,7 @@ from django.urls import reverse
 from apps.evidence import storage
 from apps.evidence.models import EvidencePhoto, EvidenceUploadFinalization
 from apps.hardware_requests.models import HardwareRequest
+from apps.makerspaces.models_storage_reservations import StorageQuotaReservation
 from tests.test_issue import (
     assign_scanned_box, authenticated_client, issue_payload, issue_url,
     make_accepted_request, make_box, make_member, make_product, make_space,
@@ -38,7 +39,8 @@ def test_no_cloud_post_upload_can_be_finalized_and_issued(settings, monkeypatch)
     }, format="json")
     assert response.status_code == 201, response.data
     photo = EvidencePhoto.objects.get(pk=response.data["evidence_id"])
-    presign.assert_called_once_with(photo.object_key, "image/jpeg")
+    # CX7: the presign binds the upload's size ceiling (no declared size: the deployment maximum).
+    presign.assert_called_once_with(photo.object_key, "image/jpeg", max_bytes=settings.EVIDENCE_MAX_BYTES)
     staged = storage.staging_key(photo.object_key)
     objects, copies = {staged: 123}, []
 
@@ -54,7 +56,9 @@ def test_no_cloud_post_upload_can_be_finalized_and_issued(settings, monkeypatch)
     monkeypatch.setattr(storage, "validate_evidence_object", validate)
     monkeypatch.setattr(storage, "copy_object", copy)
     monkeypatch.setattr(storage, "delete_object", lambda key: objects.pop(key, None))
-    charge = Mock(side_effect=AssertionError("POST must retain presign-time accounting"))
+    # CX7 (e0081c667): the presign only RESERVES; either transport charges usage once at the workflow boundary,
+    # converting that reservation (finalization.charge_storage_once).
+    charge = Mock()
     monkeypatch.setattr("apps.makerspaces.limits.add_storage", charge)
     response = client.post(issue_url(request), issue_payload(photo), format="json")
     assert response.status_code == 200, response.data
@@ -64,8 +68,9 @@ def test_no_cloud_post_upload_can_be_finalized_and_issued(settings, monkeypatch)
     assert objects == {photo.object_key: 123}
     state = EvidenceUploadFinalization.objects.get(evidence=photo)
     assert state.status == "finalized" and state.size_bytes == 123
-    assert not state.quota_charged
-    charge.assert_not_called()
+    assert state.quota_charged
+    charge.assert_called_once_with(space, 123)
+    assert StorageQuotaReservation.objects.get(object_key=photo.object_key).converted is True
 
 
 @pytest.mark.django_db

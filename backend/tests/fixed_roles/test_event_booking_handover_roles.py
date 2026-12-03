@@ -43,7 +43,8 @@ def test_duty_reports_and_dashboard_are_accessible(slug, report):
     for definition in REPORT_DEFINITIONS:
         if definition.key in keys and definition.required_action == rbac.Action.VIEW_AUDIT:
             assert definition.alternate_actions, definition.key
-    assert client.get(reverse("analytics-most-lent", args=[space.pk])).status_code == 404
+    # Staff without the report's base action: 403 (decisions 593/1069), not the out-of-area 404.
+    assert client.get(reverse("analytics-most-lent", args=[space.pk])).status_code == 403
     assert not rbac.can(actor, rbac.Action.VIEW_AUDIT, space.pk)
 
 
@@ -110,7 +111,7 @@ def test_handover_cannot_issue_pending_review_or_make_review_decisions(handover)
     assert product.issued_quantity == 0
     assert not rbac.can(actor, rbac.Action.EDIT_INVENTORY, space.pk)
     response = client.patch(f"/api/v1/admin/inventory/{product.pk}", {"name": "Changed"}, format="json")
-    assert response.status_code == 404
+    assert response.status_code == 403  # staff without EDIT_INVENTORY (593/1069)
     product.refresh_from_db()
     assert product.name != "Changed"
 

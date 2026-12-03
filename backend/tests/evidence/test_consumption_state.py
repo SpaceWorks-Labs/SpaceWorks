@@ -145,12 +145,17 @@ def test_all_seven_consumers_mark_inside_their_attachment_transaction(path, name
 
 def _creates_unconsumed(path):
     tree = ast.parse(path.read_text(encoding="utf-8"))
+    # A caller may import the shared service under another name (self_checkout_contact.py defines its own
+    # issue_upload and imports the service `as reserve_upload`); the alias is the same creator.
+    creators = {"create", "issue_upload"} | {
+        alias.asname for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
+        for alias in node.names if alias.name == "issue_upload" and alias.asname}
     return any(
         isinstance(node, ast.Call)
         # The staff presign reaches the row through the shared issue_upload service,
         # whose own default is legacy_unknown; only the caller's opt-in counts.
         and (getattr(node.func, "attr", None) or getattr(node.func, "id", None))
-        in {"create", "issue_upload"}
+        in creators
         and any(
             item.arg == "consumption_state" and "UNCONSUMED" in ast.unparse(item.value)
             for item in node.keywords

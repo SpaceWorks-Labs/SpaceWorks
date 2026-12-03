@@ -19,6 +19,7 @@ ENTRIES = (
     P("machine_access.renewed", gettext_noop("Machine access renewed")),  # metadata is denied: the emitter builds meta at runtime
     P("machine_access.revoked", gettext_noop("Machine access revoked"), ("member_id",)),
     P("machine.open_access_changed", gettext_noop("Machine open to all members changed")),  # metadata is denied: the emitter builds meta at runtime
+    P("machine_consumable_pool.reconcile_clamped", gettext_noop("Consumable pool reconcile clamped")),  # metadata is denied: the namespace is a reviewed wrapper prefix
     P("machine.created", gettext_noop("Machine created")),
     P("machine.publicity_changed", gettext_noop("Machine publicity changed")),
     P("machine.status_changed", gettext_noop("Machine status changed")),

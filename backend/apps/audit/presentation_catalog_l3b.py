@@ -9,7 +9,7 @@ from .presentation_catalog_types import P
 
 ENTRIES = (
     P("makerspace.community_policy_updated", gettext_noop("Community policy changed"), ("fields",)),
-    P("membership.minor_recorded", gettext_noop("Minor recorded"), ("created", "has_guardian_account")),
+    P("membership.minor_recorded", gettext_noop("Minor recorded")),  # metadata is denied: the emitter spreads a conditional key into meta
     P("membership.minor_cleared", gettext_noop("Minor record cleared")),
     P("membership.guardian_terms_published", gettext_noop("Guardian consent text published"), ("version",)),
     P("membership.guardian_consent_signed", gettext_noop("Guardian consent signed"), ("terms_version", "method")),

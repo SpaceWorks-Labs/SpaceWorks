@@ -28,8 +28,7 @@ function pool(id: number, material: string, remaining: string, threshold: string
   };
 }
 
-function renderList(pools: PrinterPool[]) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderList(pools: PrinterPool[], client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={client}>
       <ConsumablePoolList makerspaceId={1} pools={pools} />
@@ -43,6 +42,28 @@ beforeEach(() => {
 });
 
 describe("ConsumablePoolList", () => {
+  it("offers the consumable pool price override only while charges.pricing is on", async () => {
+    const path = "/admin/makerspace/1/pricing/overrides/consumable_pool/4";
+    staffRequest.mockResolvedValue({ currency: "inr", editable: false, components: [
+      { component: "material", label: "Material fee", mode: "inherit", effective_amount: "2.00", effective_source: "default", unit: "material_unit" },
+    ] });
+    const showPricing = (on: boolean) => {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      client.setQueryData(["staff", "makerspaces"], [{ id: 1, enabled_modules: ["machines", "machine_service"],
+        enabled_features: ["charges.enabled", "charges.machines", ...(on ? ["charges.pricing"] : [])] }]);
+      return renderList([pool(4, "Private PLA", "50", "10", false)], client);
+    };
+    const off = showPricing(false);
+    expect(screen.getByRole("button", { name: "Adjust stock" })).toBeVisible();
+    expect(screen.queryByText("Price", { selector: "summary" })).toBeNull();
+    expect(staffRequest).not.toHaveBeenCalledWith(path);
+    off.unmount();
+
+    showPricing(true);
+    expect(await screen.findByText("Price", { selector: "summary" })).toBeVisible();
+    expect(staffRequest).toHaveBeenCalledWith(path);
+  });
+
   it("shows danger, warning and success stock bands with proportions and labelled colours", () => {
     renderList([
       pool(1, "Empty PLA", "0", "10"),

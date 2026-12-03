@@ -13,15 +13,33 @@ const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../../../lib/api", () => ({ staffRequest }));
 vi.mock("../../ImageUploader", () => ({ ImageUploader: () => <p>photo uploader</p> }));
 vi.mock("../MachinePublicSettings", () => ({ MachinePublicSettings: () => null }));
-vi.mock("../../pricing/PriceOverrideCard", () => ({ PriceOverrideCard: () => null }));
 
 const machine = { id: 4, name: "Laser A", location: "", notes: "", firmware_version: "", camera_feed_url: "", status: "idle",
   usage_hours: "3", is_active: true, image_url: null, machine_type: { id: 7, name: "Laser cutters" } } as unknown as Machine;
-function mount(row: Machine, props: Partial<{ canRetire: boolean; canUnretire: boolean }> = {}) {
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { mutations: { retry: false } } })}><OverviewTab machine={row} makerspaceId={1}
+function mount(row: Machine, props: Partial<{ canRetire: boolean; canUnretire: boolean; pricing: boolean }> = {}) {
+  const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
+  client.setQueryData(["staff", "makerspaces"], [{ id: 1, enabled_modules: ["machines"],
+    enabled_features: ["charges.enabled", "charges.machines", ...(props.pricing ? ["charges.pricing"] : [])] }]);
+  return render(<QueryClientProvider client={client}><OverviewTab machine={row} makerspaceId={1}
     canManageMachines canEdit canOperate canRetire={props.canRetire ?? false} canUnretire={props.canUnretire ?? false} /></QueryClientProvider>);
 }
 beforeEach(() => { staffRequest.mockReset(); });
+
+it("offers the machine overview price override only while charges.pricing is on", async () => {
+  const path = "/admin/makerspace/1/pricing/overrides/machine/4";
+  staffRequest.mockResolvedValue({ currency: "inr", editable: false, components: [
+    { component: "per_hour", label: "Hourly fee", mode: "inherit", effective_amount: "100.00", effective_source: "default", unit: "hour" },
+  ] });
+  const off = mount(machine);
+  expect(screen.getByRole("textbox", { name: "Name" })).toBeEnabled();
+  expect(screen.queryByRole("heading", { name: "Price" })).toBeNull();
+  expect(staffRequest).not.toHaveBeenCalledWith(path);
+  off.unmount();
+
+  mount(machine, { pricing: true });
+  expect(await screen.findByRole("heading", { name: "Price" })).toBeVisible();
+  expect(staffRequest).toHaveBeenCalledWith(path);
+});
 
 describe("machine edits by lifecycle state", () => {
   it("an active machine's details, photo and status are editable", () => {

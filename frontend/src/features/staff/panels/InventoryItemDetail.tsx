@@ -33,6 +33,9 @@ export function InventoryItemDetail({ product, makerspace, canViewAudit, kitEnab
   const original = { ...formFromProduct(product), ...(kitEnabled ? { kit_components: product.kit_components ?? [] } : {}) };
   const dirty = JSON.stringify(form) !== JSON.stringify(original);
   const [converting, setConverting] = useState(false);
+  const assetUnitsOn = makerspace.enabled_modules?.includes("asset_units") ?? true;
+  const individual = product.tracking_mode === "individual";
+  const canConvert = canEdit && (individual || assetUnitsOn);
   return <InventoryDetailNavigation><DetailLayout presentation="drawer" open onClose={onClose} drawerWidth={720} title={product.name}
     identity={product.image_url ? { kind: "image", src: product.image_url } : { kind: "icon", icon: "Circle", tone: "accent" }}
     status={<InventoryAvailability product={product} />} state={{ status: "ready" }}
@@ -42,7 +45,7 @@ export function InventoryItemDetail({ product, makerspace, canViewAudit, kitEnab
     main={<>
       {active === "details" ? <ShowOnShelf makerspaceId={makerspace.id} targetType="item" targetId={product.id} /> : null}
       {active === "details" ? <><InventoryItemFields form={form} setForm={setForm} categories={categories} error={error} makerspace={makerspace} readOnly={!canEdit} fieldErrors={fieldErrors}
-        onConvert={canEdit && onConverted ? () => setConverting(true) : undefined}>
+        onConvert={canConvert && onConverted ? () => setConverting(true) : undefined}>
         {canEdit ? <>{kitEnabled ? <KitDefinitionEditor value={form.kit_components ?? []} onChange={value => setForm(current => ({ ...current, kit_components: value }))} /> : null}
         <ImageUploader endpoint={`/admin/inventory/${product.id}/image`} currentUrl={product.image_url} label={t`Item photo`} onChanged={invalidate} />
         <PriceOverrideCard makerspaceId={makerspace.id} targetType="inventory_product" targetId={product.id} /></> : null}
@@ -52,16 +55,16 @@ export function InventoryItemDetail({ product, makerspace, canViewAudit, kitEnab
       ].map(([label, value]) => <StatCard key={label} label={String(label)} value={value} />)}</div>
         {/* INV-FLOWS: an individual item's stock is owned by its units (adjust-quantity answers 409 individual_stock_is_unit_owned). */}
         {canEdit && product.tracking_mode !== "individual" ? <QuantityAdjust product={product} form={adjustForm} setForm={setAdjustForm} pending={adjustPending} error={adjustError} onSubmit={onAdjust} /> : null}
-        {canEdit && product.tracking_mode === "individual" ? <p className="text-sm text-muted">{t`This item's stock follows its units. Change a unit's status below, or move it to the repair shelf, instead of adjusting counts.`}</p> : null}
-        {product.tracking_mode === "individual" ? <IndividualAssets productId={product.id} makerspaceId={makerspace.id} refreshInventory={invalidate} canEdit={canEdit} /> : null}
+        {canEdit && individual && assetUnitsOn ? <p className="text-sm text-muted">{t`This item's stock follows its units. Change a unit's status below, or move it to the repair shelf, instead of adjusting counts.`}</p> : null}
+        {individual && assetUnitsOn ? <IndividualAssets productId={product.id} makerspaceId={makerspace.id} refreshInventory={invalidate} canEdit={canEdit} /> : null}
         {capabilityOn(makerspace, "loans.waitlist") ? <ItemWaitlist makerspaceId={makerspace.id} productId={product.id} /> : null}</div> : null}
-      {active === "qr" ? <><QrHistory defaultOpen title={t`Product QR history`} queryKey={["product-qr-history", product.id]} path={`/admin/inventory/${product.id}/qr-history`} />{product.tracking_mode === "individual" ? <IndividualAssets productId={product.id} makerspaceId={makerspace.id} refreshInventory={invalidate} canEdit={canEdit} /> : null}</> : null}
+      {active === "qr" ? <><QrHistory defaultOpen title={t`Product QR history`} queryKey={["product-qr-history", product.id]} path={`/admin/inventory/${product.id}/qr-history`} />{individual && assetUnitsOn ? <IndividualAssets productId={product.id} makerspaceId={makerspace.id} refreshInventory={invalidate} canEdit={canEdit} /> : null}</> : null}
       {active === "history" && canViewAudit ? <LendingHistory productId={product.id} /> : null}
       {active === "custody" && canViewAudit ? <ChainOfCustodyBlock productId={product.id} /> : null}
       {active === "details" ? <ItemEligibility makerspaceId={makerspace.id} area="public_inventory" itemKey={`product:${product.id}`} /> : null}
       {active === "related" ? <InventoryItemRelated product={product} makerspaceId={makerspace.id} /> : null}
       {active !== "details" ? <ErrorText message={error} /> : null}
-      {converting && onConverted ? <TrackingConversionDialog open product={product} makerspaceId={makerspace.id} slug={makerspace.slug} onClose={() => setConverting(false)}
+      {converting && canConvert && onConverted ? <TrackingConversionDialog open product={product} makerspaceId={makerspace.id} slug={makerspace.slug} onClose={() => setConverting(false)}
         onConverted={converted => { setConverting(false); onConverted(converted); }} /> : null}
     </>}
     danger={canEdit && !product.is_archived ? [{ title: t`Archive item`, consequence: t`Hides this item from active inventory and the public catalogue. You can undo this change.`, action: { label: t`Archive`, onClick: onArchive, confirm: { title: t`Archive ${product.name}?`, message: t`It leaves the catalogue and can no longer be requested. You can bring it back from the Archived tab.` } } }] : undefined} /></InventoryDetailNavigation>;

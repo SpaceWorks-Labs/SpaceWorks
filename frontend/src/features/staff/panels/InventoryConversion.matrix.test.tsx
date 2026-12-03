@@ -18,18 +18,20 @@ import type { Makerspace } from "./shared";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../../lib/api", () => ({ staffRequest: request, downloadStaffFile: vi.fn() }));
-const space = { id: 7, slug: "forge", name: "Forge", enabled_features: [], enabled_modules: [] } as unknown as Makerspace;
+const space = { id: 7, slug: "forge", name: "Forge", enabled_features: [], enabled_modules: ["staff_admin", "asset_units"] } as unknown as Makerspace;
 const product = { id: 27, name: "Drill", description: "", tracking_mode: "quantity", category: null, total_quantity: 20, available_quantity: 20,
   issued_quantity: 0, damaged_quantity: 0, lost_quantity: 0, reserved_quantity: 0, needs_fix_quantity: 0, storage_location: "", is_public: true,
   show_public_count: false, public_availability_mode: "status_only", public_self_checkout_enabled: false, is_archived: false } as AdminProduct;
 const preview = (over = {}) => ({ current: "quantity", target: "individual", units_to_create: 20, units_to_retire: 0, blockers: [], allowed: true, ...over });
-const wrap = (node: React.ReactNode) => render(<MemoryRouter initialEntries={["/admin/inventory?item=27"]}>
-  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{node}</QueryClientProvider></MemoryRouter>);
+const wrap = (node: React.ReactNode, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) =>
+  render(<MemoryRouter initialEntries={["/admin/inventory?item=27"]}><QueryClientProvider client={client}>{node}</QueryClientProvider></MemoryRouter>);
 
-function Detail({ canEdit = true, onConverted = vi.fn(), item = product }: { canEdit?: boolean; onConverted?: (p: AdminProduct) => void; item?: AdminProduct }) {
+function Detail({ canEdit = true, onConverted = vi.fn(), item = product, makerspace = space }: {
+  canEdit?: boolean; onConverted?: (p: AdminProduct) => void; item?: AdminProduct; makerspace?: Makerspace;
+}) {
   const [form, setForm] = useState(formFromProduct(item));
   const [adjustForm, setAdjustForm] = useState(emptyAdjust);
-  return <InventoryItemDetail product={item} makerspace={space} canViewAudit={false} kitEnabled={false} form={form} setForm={setForm} categories={[]}
+  return <InventoryItemDetail product={item} makerspace={makerspace} canViewAudit={false} kitEnabled={false} form={form} setForm={setForm} categories={[]}
     onClose={() => {}} pending={false} onSave={() => {}} onArchive={() => {}} adjustForm={adjustForm} setAdjustForm={setAdjustForm}
     adjustPending={false} onAdjust={() => {}} invalidate={() => {}} canEdit={canEdit} onConverted={onConverted} />;
 }
@@ -195,5 +197,53 @@ describe("INV-FLOWS contract conditions", () => {
     fireEvent.click(screen.getByRole("button", { name: "Change to individual units…" }));
     fireEvent.click(await screen.findByRole("button", { name: "Convert to individual units" }));
     expect(await screen.findByText("This item is already tracked that way. The page has been refreshed.")).toBeInTheDocument();
+  });
+});
+
+it("offers the inventory item price override only while charges.pricing is on", async () => {
+  const path = "/admin/makerspace/7/pricing/overrides/inventory_product/27";
+  request.mockImplementation(async (url: string) => url === path
+    ? { currency: "inr", editable: false, components: [{ component: "deposit", label: "Refundable deposit", mode: "inherit", effective_amount: "200.00", effective_source: "default", unit: "item" }] }
+    : { count: 0, results: [] });
+  const showPricing = (on: boolean) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const makerspace = { ...space, enabled_modules: [...space.enabled_modules!, "request_workflow"],
+      enabled_features: ["charges.enabled", "charges.loans", ...(on ? ["charges.pricing"] : [])] };
+    client.setQueryData(["staff", "makerspaces"], [makerspace]);
+    return wrap(<Detail makerspace={makerspace} />, client);
+  };
+  const off = showPricing(false);
+  expect(screen.getByRole("dialog", { name: "Drill" })).toBeVisible();
+  expect(screen.queryByRole("heading", { name: "Price" })).toBeNull();
+  expect(request).not.toHaveBeenCalledWith(path);
+  off.unmount();
+  showPricing(true);
+  expect(await screen.findByRole("heading", { name: "Price" })).toBeVisible();
+  expect(request).toHaveBeenCalledWith(path);
+});
+
+describe("asset_units gates on inventory detail", () => {
+  const off = { ...space, enabled_modules: ["staff_admin"] };
+
+  it("hides conversion to individual with asset_units off", () => {
+    const view = wrap(<Detail makerspace={off} />);
+    expect(screen.getByRole("dialog", { name: "Drill" })).toBeVisible();
+    expect(screen.queryAllByRole("button", { name: /^Change to individual units/ })).toHaveLength(0);
+    view.unmount();
+    wrap(<Detail />);
+    expect(screen.getByRole("button", { name: /^Change to individual units/ })).toBeVisible();
+  });
+
+  it.each(["Stock", "QR & assets"])("hides the unit list on %s with asset_units off", (name) => {
+    const item = { ...product, tracking_mode: "individual" };
+    const view = wrap(<Detail item={item} makerspace={off} />);
+    expect(screen.getByRole("button", { name: /^Change to a count/ })).toBeVisible();
+    fireEvent.click(screen.getByRole("link", { name }));
+    expect(screen.queryAllByRole("heading", { name: "Individual assets" })).toHaveLength(0);
+    expect(request.mock.calls.some(([path]) => String(path).includes("/assets?"))).toBe(false);
+    view.unmount();
+    wrap(<Detail item={item} />);
+    fireEvent.click(screen.getByRole("link", { name }));
+    expect(screen.getByRole("heading", { name: "Individual assets" })).toBeVisible();
   });
 });

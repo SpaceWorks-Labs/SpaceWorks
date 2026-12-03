@@ -12,12 +12,30 @@ vi.mock("../panels/machine/MaintenanceFeedControl", () => ({ MaintenanceFeedCont
 
 const schedule = (patch = {}) => ({ id: 5, subject_type: "inventory_product", subject_id: 3, subject_label: "Drill press",
   description: "Oil the column", interval_days: 30, next_due: "2099-01-10", is_active: true, ...patch });
-const show = (manager: boolean) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-  <MaintenanceView makerspace={{ id: 4 } as Makerspace} manager={manager} /></QueryClientProvider>);
+const itemFeatures = ["loans.enabled", "inventory.maintenance"];
+const tree = (client: QueryClient, manager: boolean, features: string[]) => <QueryClientProvider client={client}>
+  <MaintenanceView makerspace={{ id: 4, enabled_features: features } as Makerspace} manager={manager} /></QueryClientProvider>;
+const show = (manager: boolean, features = itemFeatures) =>
+  render(tree(new QueryClient({ defaultOptions: { queries: { retry: false } } }), manager, features));
 
 beforeEach(() => { staffRequest.mockReset(); });
 
 describe("MaintenanceView schedule edit", () => {
+  it("shows cached item schedules only while inventory.maintenance is on", () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    const roomFeatures = ["bookings.room_maintenance"];
+    const room = schedule({ id: 6, subject_type: "bookable_space", subject_label: "Meeting room", description: "Check room lights" });
+    client.setQueryData(["repairs", "maintenance", 4], { machine_schedules: [], schedules: [schedule(), room] });
+    const view = render(tree(client, true, roomFeatures));
+    expect(screen.getByText("Check room lights")).toBeVisible();
+    expect(screen.queryByText("Oil the column")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit schedule: Oil the column" })).toBeNull();
+
+    view.rerender(tree(client, true, [...roomFeatures, ...itemFeatures]));
+    expect(screen.getByText("Oil the column")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Edit schedule: Oil the column" })).toBeVisible();
+  });
+
   it("edits an item schedule with PATCH subject-maintenance", async () => {
     staffRequest.mockImplementation((_path: string, init?: RequestInit) => Promise.resolve(init?.method
       ? schedule({ interval_days: 14 }) : { machine_schedules: [], schedules: [schedule()] }));
@@ -46,23 +64,21 @@ describe("MaintenanceView schedule edit", () => {
 
 describe("MaintenanceView calendar feed (decision 220(d)3)", () => {
   const due = { id: 8, machine_id: 2, machine_name: "Laser A", description: "Align mirrors", next_due: "2099-01-10" };
-  const render220 = (features: string[]) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <MaintenanceView makerspace={{ id: 4, enabled_features: features } as Makerspace} manager={false} /></QueryClientProvider>);
 
   it("offers a covering technician the feed for the machines they cover", async () => {
     staffRequest.mockResolvedValue({ machine_schedules: [due], schedules: [] });
-    render220(["maintenance.calendar_feed"]);
+    show(false, ["maintenance.calendar_feed"]);
     expect(await screen.findByText("Maintenance calendar control")).toBeInTheDocument();
   });
 
   it("hides it with the feed switched off or no covered machines", async () => {
     staffRequest.mockResolvedValue({ machine_schedules: [due], schedules: [] });
-    const { unmount } = render220([]);
+    const { unmount } = show(false, []);
     expect(await screen.findByText("Align mirrors")).toBeInTheDocument();
     expect(screen.queryByText("Maintenance calendar control")).toBeNull();
     unmount();
     staffRequest.mockResolvedValue({ machine_schedules: [], schedules: [schedule()] });
-    render220(["maintenance.calendar_feed"]);
+    show(false, ["maintenance.calendar_feed", ...itemFeatures]);
     expect(await screen.findByText("Oil the column")).toBeInTheDocument();
     expect(screen.queryByText("Maintenance calendar control")).toBeNull();
   });

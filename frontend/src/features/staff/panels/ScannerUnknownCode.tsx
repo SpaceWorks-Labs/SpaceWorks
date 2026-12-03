@@ -47,7 +47,9 @@ export function ScannerUnknownCode({ makerspace, value, canCreate, onLinked, onC
     `/admin/makerspace/${makerspace.id}/inventory?page_size=20&archived=false${query ? `&q=${encodeURIComponent(query)}` : ""}`,
     mode === "link",
   );
-  const product = rows(products.data).find((row) => String(row.id) === productId);
+  const assetUnitsOn = makerspace.enabled_modules?.includes("asset_units") ?? true;
+  const linkableProducts = rows(products.data).filter(row => assetUnitsOn || row.tracking_mode !== "individual");
+  const product = linkableProducts.find(row => String(row.id) === productId);
   const individual = product?.tracking_mode === "individual";
   // UX-PRO-FIX-2 R3: units are searched on the server (`q`), like items above, not loaded 1000 at a time.
   const units = useStaffGet<ListResponse<Unit>>(["inventory-assets", Number(productId), "search", unitQuery],
@@ -100,7 +102,7 @@ export function ScannerUnknownCode({ makerspace, value, canCreate, onLinked, onC
       <label className="grid gap-1"><span className="eyebrow">{t`Item`}</span>
         <select className="desk-input" value={productId} disabled={products.isLoading} onChange={(event) => { setProductId(event.target.value); setUnitId(""); setUnitSearch(""); setConfirming(false); }}>
           <option value="">{products.isLoading ? t`Loading…` : t`Choose an item`}</option>
-          {rows(products.data).map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
+          {linkableProducts.map((row) => <option key={row.id} value={row.id}>{row.name}</option>)}
         </select></label>
       {individual ? <label className="grid gap-1"><span className="eyebrow">{t`Find unit`}</span>
         <SearchField className="desk-input" value={unitSearch} placeholder={t`Asset tag or serial number`} onChange={(event) => { setUnitSearch(event.target.value); setUnitId(""); setConfirming(false); }} /></label> : null}

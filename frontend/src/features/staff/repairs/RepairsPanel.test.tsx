@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { expectNoA11yViolations } from "../../../test/axe";
 import { RepairsPanel } from "./RepairsPanel";
 import type { IssueDetail } from "./repairsApi";
+import type { Makerspace } from "../panels/shared";
 
 const api = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../../lib/api", async original => ({ ...(await original<object>()), staffRequest: api.staffRequest }));
@@ -21,13 +22,28 @@ const issue = (overrides: Partial<IssueDetail> = {}): IssueDetail => ({
   dispatches: [], parts: [], viewer_role: "technician", default_contact_ids: [], ...overrides,
 });
 
-function show(actions: string[], path = "/") {
+function show(actions: string[], path = "/", makerspace: Makerspace = space) {
   return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <MemoryRouter initialEntries={[path]}><RepairsPanel makerspace={space} actions={actions} /></MemoryRouter></QueryClientProvider>);
+    <MemoryRouter initialEntries={[path]}><RepairsPanel makerspace={makerspace} actions={actions} /></MemoryRouter></QueryClientProvider>);
 }
 
 describe("RepairsPanel", () => {
   beforeEach(() => { api.staffRequest.mockReset(); });
+
+  it("offers Item schedule in the nested Maintenance view only while inventory.maintenance is on", async () => {
+    api.staffRequest.mockResolvedValue({ machine_schedules: [], schedules: [] });
+    const showMaintenance = (inventoryOn: boolean) => show(["edit_inventory", "manage_bookings"], "/?rp_view=upkeep", {
+      id: 4, enabled_modules: ["bookings"], enabled_features: ["loans.enabled", "bookings.room_maintenance", ...(inventoryOn ? ["inventory.maintenance"] : [])],
+    } as Makerspace);
+    const off = showMaintenance(false);
+    expect(await screen.findByRole("heading", { name: "Maintenance" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Room schedule" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Item schedule" })).toBeNull();
+    off.unmount();
+
+    showMaintenance(true);
+    expect(await screen.findByRole("button", { name: "Item schedule" })).toBeVisible();
+  });
 
   it("gives a Technician My jobs and the maintenance due, never the queue or the directory", async () => {
     api.staffRequest.mockImplementation((path: string) => Promise.resolve(String(path).includes("my-maintenance")

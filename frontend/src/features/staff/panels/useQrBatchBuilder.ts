@@ -19,7 +19,9 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
   const [params, setParams] = useSearchParams();
   const batchId = params.get("batch") ?? "";
   const setBatchId = (id: string, replace = false) => setParams(current => { if (id) current.set("batch", id); else current.delete("batch"); return current; }, { replace });
-  const [labelMode, setLabelMode] = useState("item");
+  const [requestedLabelMode, setLabelMode] = useState("item");
+  const assetUnitsEnabled = makerspace.enabled_modules?.includes("asset_units") ?? true;
+  const labelMode = assetUnitsEnabled ? requestedLabelMode : "item";
   const [batchTitle, setBatchTitle] = useState("QR labels");
   const [productId, setProductId] = useState("");
   const [assetId, setAssetId] = useState("");
@@ -44,15 +46,16 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
 
   const productOptions = useMemo(() => products.data?.results?.filter((product) => !product.is_archived) ?? [], [products.data]);
   const selectedProduct = useMemo(
-    () => productOptions.find((product) => product.id === selectedProductId),
-    [selectedProductId, productOptions],
+    () => productOptions.find(product => product.id === selectedProductId
+      && (assetUnitsEnabled || product.tracking_mode !== "individual")),
+    [selectedProductId, productOptions, assetUnitsEnabled],
   );
   const selectedIsIndividual = selectedProduct?.tracking_mode === "individual";
   const assets = useStaffGet<ListResponse<AssetRow>>(
     ["inventory-assets", selectedProductId],
     // The reprint picker needs every unit, not the first 24-row page (InventoryPagination accepts page_size).
     `/admin/inventory/${selectedProductId}/assets?page_size=1000`,
-    Boolean(selectedIsIndividual && selectedProductId),
+    Boolean(assetUnitsEnabled && selectedIsIndividual && selectedProductId),
   );
 
   const refreshBatch = () => {
@@ -133,11 +136,6 @@ export function useQrBatchBuilder({ makerspace }: { makerspace: Makerspace }) {
       ),
   });
   const hasBatch = Boolean(activeBatchId);
-  // Both unit-QR endpoints (`assets/generate` and the per-asset reprint) are guarded by
-  // `asset_units` on the backend, so offering the controls without it produces a form
-  // whose only outcome is a 404. An empty list means "not loaded", never "none enabled".
-  const modules = makerspace.enabled_modules ?? [];
-  const assetUnitsEnabled = modules.length === 0 || modules.includes("asset_units");
   const batchItems = batch.data?.items ?? [];
   const count = Number(assetCount);
   const assetOptions = assets.data?.results ?? [];

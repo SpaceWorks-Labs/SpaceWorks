@@ -106,10 +106,15 @@ describe("asset QR rows and warranty", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: "Hide warranty" }));
     expect(screen.queryByText(/warranty asset 9/)).toBeNull();
   });
-  it("hides the warranty menu when the warranty module is off", async () => {
-    mount({ warrantyEnabled: false });
+  it("offers the container unit Warranty action only while inventory.warranty is on", async () => {
+    const off = mount({ warrantyEnabled: false });
     await screen.findByText("AS-9");
     expect(screen.queryByRole("button", { name: "Actions for AS-9" })).toBeNull();
+    off.unmount();
+
+    mount({ warrantyEnabled: true });
+    fireEvent.click(await screen.findByRole("button", { name: "Actions for AS-9" }));
+    expect(await screen.findByRole("menuitem", { name: "Warranty" })).toBeVisible();
   });
 });
 

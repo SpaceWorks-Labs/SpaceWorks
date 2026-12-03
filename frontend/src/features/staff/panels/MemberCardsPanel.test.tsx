@@ -77,13 +77,13 @@ function route(path: string) {
   return Promise.resolve(card);
 }
 
-function renderPanel() {
+function renderPanel(enabledFeatures: string[] = []) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}><MemoryRouter>
-      <MemberCardsPanel makerspaceId={7} />
+      <MemberCardsPanel makerspaceId={7} enabledFeatures={enabledFeatures} />
     </MemoryRouter></QueryClientProvider>,
   );
 }
@@ -199,4 +199,13 @@ it("keeps the Active/Revoked status visible beside the filters and reflects the 
   fireEvent.click(screen.getByRole("radio", { name: "Revoked" }));
   expect(screen.getByRole("radio", { name: "Revoked" })).toHaveAttribute("aria-checked", "true");
   expect(await screen.findByText("No revoked cards.")).toBeVisible();
+});
+
+it("hides ID programmes with membership.id_programmes off", async () => {
+  const off = renderPanel();
+  expect(await screen.findByRole("heading", { name: "Member cards" })).toBeVisible();
+  expect(screen.queryAllByRole("link", { name: "ID programmes" })).toHaveLength(0);
+  off.unmount();
+  renderPanel(["membership.id_programmes"]);
+  expect(await screen.findByRole("link", { name: "ID programmes" })).toBeVisible();
 });

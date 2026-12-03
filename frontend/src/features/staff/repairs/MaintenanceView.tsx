@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ListLayout } from "../../../components/layouts";
 import { ListRow, StatusPill } from "../../../components/ui";
 import { staffRequest } from "../../../lib/api";
+import { capabilityOn } from "../../../lib/features";
 import type { Makerspace } from "../panels/shared";
 import { opsQueryState } from "../opsPresentation";
 import { StepDialog } from "./StepDialog";
@@ -33,6 +34,8 @@ export function MaintenanceView({ makerspace, manager }: { makerspace: Makerspac
   const [running, setRunning] = useState<Due | null>(null);
   const [adding, setAdding] = useState<"inventory_product" | "bookable_space" | null>(null);
   const [editing, setEditing] = useState<Schedule | null>(null);
+  const itemMaintenanceOn = capabilityOn(makerspace, "inventory.maintenance");
+  const subjectVisible = (subjectType: string) => subjectType === "bookable_space" || itemMaintenanceOn;
   const run = useMutation({
     mutationFn: ({ due, body }: { due: Due; body: Record<string, unknown> }) => staffRequest(due.kind === "machine"
       ? `/admin/maintenance/schedules/${due.id}/run` : `/admin/subject-maintenance/${due.id}/run`, { method: "POST", body: JSON.stringify(body) }),
@@ -41,7 +44,8 @@ export function MaintenanceView({ makerspace, manager }: { makerspace: Makerspac
   const rows: Due[] = [
     ...(query.data?.machine_schedules ?? []).map(row => ({ kind: "machine" as const, id: row.id, label: row.machine_name, description: row.description, next_due: row.next_due })),
     // Managers also see paused schedules, so they can edit and resume them.
-    ...(query.data?.schedules ?? []).filter(row => row.is_active || manager).map(row => ({ kind: "item" as const, id: row.id, label: row.subject_label, description: row.description, next_due: row.next_due, schedule: row })),
+    ...(query.data?.schedules ?? []).filter(row => subjectVisible(row.subject_type) && (row.is_active || manager))
+      .map(row => ({ kind: "item" as const, id: row.id, label: row.subject_label, description: row.description, next_due: row.next_due, schedule: row })),
   ].sort((a, b) => a.next_due.localeCompare(b.next_due));
   // Decision 220(d)3: a covering Technician subscribes to the machines they cover (the
   // server returns machine rows only to them, and the feed rechecks coverage on every read).
@@ -49,7 +53,7 @@ export function MaintenanceView({ makerspace, manager }: { makerspace: Makerspac
     && (query.data?.machine_schedules ?? []).length > 0;
   return <>
     <ListLayout header={{ title: t`Maintenance`, subtitle: t`Scheduled maintenance on items, units and rooms, and what is due in your coverage.`,
-      primary: manager ? { label: t`Item schedule`, icon: "Plus", onClick: () => setAdding("inventory_product") } : undefined,
+      primary: manager && itemMaintenanceOn ? { label: t`Item schedule`, icon: "Plus", onClick: () => setAdding("inventory_product") } : undefined,
       secondary: manager ? { label: t`Room schedule`, onClick: () => setAdding("bookable_space") } : undefined }}
       state={opsQueryState(query, "maintenance")} isEmpty={!rows.length} empty={{ message: t`Nothing is scheduled here yet.` }}
       body={{ kind: "rows", rows: rows.map(row => <ListRow key={`${row.kind}-${row.id}`} title={row.description}
@@ -61,14 +65,14 @@ export function MaintenanceView({ makerspace, manager }: { makerspace: Makerspac
           {manager && row.schedule ? <button type="button" className="desk-button-ghost min-h-11" aria-label={t`Edit schedule: ${row.description}`}
             onClick={() => setEditing(row.schedule ?? null)}>{t`Edit`}</button> : null}
         </span>} />) }} />
-    {running ? <StepDialog title={t`Log: ${running.description}`} submitLabel={t`Log maintenance`} makerspaceId={makerspace.id}
+    {running && (!running.schedule || subjectVisible(running.schedule.subject_type)) ? <StepDialog title={t`Log: ${running.description}`} submitLabel={t`Log maintenance`} makerspaceId={makerspace.id}
       fields={[{ name: "summary", label: t`What was done`, kind: "textarea", required: true }, { name: "parts_note", label: t`Parts and notes (optional)`, kind: "textarea" },
         { name: "cost", label: t`Cost (optional)`, kind: "number" }, { name: "cost_method", label: t`Paid by`, kind: "select", options: COST_METHODS }]}
       note="A cost is recorded as maintenance spending in the finance ledger."
       pending={run.isPending} error={run.error?.message} onClose={() => setRunning(null)} onSubmit={body => run.mutate({ due: running, body })} /> : null}
-    {editing ? <EditSchedule key={editing.id} schedule={editing} makerspaceId={makerspace.id} onClose={() => setEditing(null)}
+    {editing && subjectVisible(editing.subject_type) ? <EditSchedule key={editing.id} schedule={editing} makerspaceId={makerspace.id} onClose={() => setEditing(null)}
       onSaved={() => { setEditing(null); void client.invalidateQueries({ queryKey: key }); }} /> : null}
-    {adding ? <NewSchedule kind={adding} makerspaceId={makerspace.id} timeZone={makerspace.timezone} onClose={() => setAdding(null)}
+    {adding && subjectVisible(adding) ? <NewSchedule kind={adding} makerspaceId={makerspace.id} timeZone={makerspace.timezone} onClose={() => setAdding(null)}
       onSaved={() => { setAdding(null); void client.invalidateQueries({ queryKey: key }); }} /> : null}
     {coveredFeed ? <div className="mt-4"><MaintenanceFeedControl makerspaceId={makerspace.id} /></div> : null}
   </>;

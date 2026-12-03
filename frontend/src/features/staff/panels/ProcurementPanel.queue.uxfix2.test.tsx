@@ -26,3 +26,15 @@ it("counts each stage, says when the list is capped and searches on the server",
   await waitFor(() => expect(request).toHaveBeenCalledWith("/procurement/makerspace/7/to-buy?limit=200&status=requested&q=drill"));
   expect(request).toHaveBeenCalledWith("/procurement/makerspace/7/to-buy/counts?q=drill");
 });
+
+it("hides the Vendors action with inventory.vendors off", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const show = (enabled_features: string[]) => <MemoryRouter><QueryClientProvider client={client}>
+    <ProcurementPanel makerspace={{ ...space, enabled_features }} />
+  </QueryClientProvider></MemoryRouter>;
+  const view = render(show(["loans.enabled", "inventory.tobuy"]));
+  expect(screen.getByRole("heading", { name: "To buy" })).toBeVisible();
+  expect(screen.queryAllByRole("button", { name: "Vendors" })).toHaveLength(0);
+  view.rerender(show(["loans.enabled", "inventory.tobuy", "inventory.vendors"]));
+  expect(screen.getByRole("button", { name: "Vendors" })).toBeVisible();
+});

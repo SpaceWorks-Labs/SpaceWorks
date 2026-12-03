@@ -49,6 +49,8 @@ class Card:
     def __init__(self, currency, component, amount):
         self.currency, self.component, self.amount = currency, component, Decimal(amount)
         self.payment_settings = NS(loan_deposit_mode="fixed")
+        # late_lines counts grace and late days in the space zone (build_loans.late_lines -> local_time); UTC keeps the census clock.
+        self.makerspace = NS(timezone="UTC")
 
     def resolve(self, key, *args, **kwargs):
         return Rate(amount=self.amount if key == self.component else Decimal(0), source="default")

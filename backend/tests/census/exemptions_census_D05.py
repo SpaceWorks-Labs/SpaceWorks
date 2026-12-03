@@ -72,6 +72,7 @@ FIELD_EXEMPTIONS = {
 
 QUANTIZER_EXEMPTIONS = {
     "bookings/included_hours.py:summarize": "Included-hours summary divides minutes into hours, not money.",
+    "card_designs/brand_palette.py:_ranked": "Pillow Image.quantize reduces a logo to an 8-colour palette; image colours, not money.",
     "devices/services_adapter_jobs.py:_money": "Despite its name this formats measured printer quantities only.",
     "event_reimbursements/calculations.py:convert_minor": "FX boundary rounds integer minor units, not a major-unit charge.",
     "event_reimbursements/policy.py:validate_policy": "Quantizes kilometre thresholds only.",
@@ -100,6 +101,7 @@ QUANTIZER_EXEMPTIONS = {
     "operations/reports_membership_l4_terms.py:_rate": "Renewal count percentage, not money.",
     "operations/reports_retention.py:build_member_retention": "Retention percentage, not money.",
     "operations/reports_tax_gst_json.py:_amount": "GSTN INR-only JSON export requires two-decimal numeric rupees.",
+    "payments/accounting_export.py:build_journal": "Journal projection of stored ledger amounts: rounds half-up to the ISO minor-unit exponent (minor_unit_exponent, so KWD keeps its fils), not the provider charge grid; it records accounting lines and prices nothing.",
     "payments/checkout_provider.py:_application_fee_amount": "Stripe fee is rounded in integer minor units, with KWD multiple-of-ten constraint.",
     "payments/document_pdf_assets.py:normalize_logo": "Image scale uses Decimal.quantize; no monetary calculation.",
     "payments/donations/reports.py:_per_month": "Analytical pledge equivalent uses ISO precision, not the provider charge grid.",

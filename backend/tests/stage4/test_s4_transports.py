@@ -1,4 +1,6 @@
 """Real JWTs reach staff transports without losing tenant/owner/capability checks."""
+from uuid import uuid4
+
 import pytest
 from django.urls import resolve, reverse
 from rest_framework.request import Request
@@ -6,6 +8,7 @@ from rest_framework.test import APIClient, APIRequestFactory
 
 from apps.accounts.models import User
 from apps.boxes.models import QrCode
+from apps.makerspaces.models_storage_reservations import StorageQuotaReservation
 from apps.makerspaces.origin_scope_routes import request_route_targets
 from apps.payments.documents import issue_bill
 from tests.account_split.p1_helpers import staff
@@ -54,7 +57,7 @@ def test_staff_and_member_downloads_recheck_grant_owner_and_tenant(monkeypatch):
     assert bearer_client(User.objects.create_superuser("s4-root")).get(path).status_code == 400
 
 
-def test_kiosk_lease_package_evidence_and_command_use_station_tenant(monkeypatch):
+def test_kiosk_lease_package_evidence_and_command_use_station_tenant(monkeypatch, settings):
     space = kiosk_space("s4-station")
     operator = make_staff(space)
     api = bearer_client(operator)
@@ -75,8 +78,19 @@ def test_kiosk_lease_package_evidence_and_command_use_station_tenant(monkeypatch
     package = api.post(reverse("kiosk-station-work-package", args=[token]),
         {"kind": "reviewed_request", "id": request.pk}, format="json", **headers)
     assert package.status_code == 200, package.data
-    monkeypatch.setattr("apps.evidence.services_upload.presigned_upload", lambda key, content_type:
-        {"url": "https://storage.test/upload", "fields": {"key": f"staging/{key}"}})
+
+    # CX7 (decision 1260): reserve the staging upload's byte bound before signing.
+    def presign(key, content_type, **options):
+        assert content_type == "image/jpeg"
+        assert options == {"max_bytes": settings.EVIDENCE_MAX_BYTES}
+        staged = f"staging/{key}"
+        reservation = StorageQuotaReservation.objects.get(object_key=key)
+        assert (reservation.makerspace_id, reservation.staging_key, reservation.size_bytes) == (
+            space.pk, staged, options["max_bytes"],
+        )
+        return {"url": "https://storage.test/upload", "fields": {"key": staged}}
+
+    monkeypatch.setattr("apps.evidence.services_upload.presigned_upload", presign)
     photo = api.post(reverse("kiosk-station-evidence-prepare", args=[token]),
         {"evidence_type": "issue", "content_type": "image/jpeg"}, format="json", **headers)
     assert photo.status_code == 201, photo.data
@@ -86,11 +100,18 @@ def test_kiosk_lease_package_evidence_and_command_use_station_tenant(monkeypatch
     assert command.status_code == 200, command.data
     foreign = make_staff(kiosk_space("s4-station-other"))
     api.credentials(**bearer_client(foreign)._credentials)
+    missing_token = uuid4()
+    # Decisions 593/625/733/1204/1236: station tokens outside the actor's standing
+    # get the same bare 404 as missing tokens.
     for name in ("kiosk-station-operator-lease", "kiosk-station-work-package",
                  "kiosk-station-evidence-prepare", "kiosk-station-command-online"):
         path = reverse(name, args=[token])
         assert resolved_targets(path) == (name, {space.pk}, False, True)
-        assert api.post(path, {}, format="json", **headers).status_code == 403
+        response = api.post(path, {}, format="json", **headers)
+        missing = api.post(reverse(name, args=[missing_token]), {}, format="json", **headers)
+        assert response.status_code == missing.status_code == 404, name
+        assert response.json() == {"detail": "Not found.", "code": "not_found"}, name
+        assert response.content == missing.content, name
     api.credentials(**bearer_client(operator)._credentials)
     assert api.post(reverse("kiosk-station-command-online", args=[token]),
         {"version": 1, "kind": "resolve_qr", "payload": {"payload": qr.payload}}, format="json", **HEADERS).status_code == 403

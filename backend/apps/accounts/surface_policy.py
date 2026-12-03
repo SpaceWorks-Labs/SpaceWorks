@@ -11,6 +11,13 @@ from apps.accounts.delegated_route_catalog import PLATFORM_ONLY_ROUTES
 from apps.accounts.staff_identity import has_staff_role, is_person, is_platform, require_staff_mfa
 
 
+# These superadmin reports retain the existing scope-hint checks and PII masking
+# of platform requests admitted through the tenant surface.
+_PLATFORM_AGGREGATE_ROUTES = frozenset({
+    "admin-machine-service-report", "ledger-export-aggregate", "ledger-aggregate",
+    "analytics-aggregate", "report-catalog-aggregate", "report-export-aggregate",
+})
+
 PLATFORM_ROUTES = frozenset("""
 backup-recovery-state
 admin-module-groups admin-module-install admin-module-uninstall admin-space-pack-profiles
@@ -38,7 +45,7 @@ tenant-migration-import-detail tenant-migration-import-decisions tenant-migratio
 tenant-migration-import-verification tenant-migration-target-activate tenant-migration-target-abort
 admin-backup-download-url admin-makerspace-backups
 """.split())
-PLATFORM_ROUTES |= PLATFORM_ONLY_ROUTES
+PLATFORM_ROUTES |= PLATFORM_ONLY_ROUTES | _PLATFORM_AGGREGATE_ROUTES
 from apps.accounts.security_route_catalog import ROUTES as SECURITY_ROUTES  # noqa: E402
 PLATFORM_ROUTES |= SECURITY_ROUTES
 
@@ -229,12 +236,13 @@ def enforce_request(user, token, request, *, grant=None, restricted_ok=False):
     if is_platform(user):
         # Owner decision #115: the superadmin also enters every Space-Manager route.
         from apps.accounts.platform_tenant_surface import admits, unresolved_target
-        if (classification != SHARED_ACCOUNT_UTILITY and not _platform_route(name)
-                and unresolved_target(user, request, classification, invalid, native=native)):
-            raise NotFound()
-        if (classification != SHARED_ACCOUNT_UTILITY and not _platform_route(name)
-                and not admits(user, request, classification, targets, invalid, native=native)):
-            raise PermissionDenied(gettext("Platform account context is required."))
+        if classification != SHARED_ACCOUNT_UTILITY and (
+            not _platform_route(name) or name in _PLATFORM_AGGREGATE_ROUTES
+        ):
+            if unresolved_target(user, request, classification, invalid, native=native):
+                raise NotFound()
+            if not admits(user, request, classification, targets, invalid, native=native):
+                raise PermissionDenied(gettext("Platform account context is required."))
         return
     from apps.accounts.native_event_grants import admits_event_route
     if native and admits_event_route(user, token, request, name, grant):

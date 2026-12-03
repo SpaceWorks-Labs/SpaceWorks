@@ -1,4 +1,5 @@
 """Lost live hints cannot roll back a successful category or its immutable audit."""
+import json
 from unittest.mock import Mock
 
 import pytest
@@ -30,6 +31,9 @@ def test_live_redis_failure_preserves_committed_category_and_audit(
     request = prepare(reverse("admin-categories", kwargs={"makerspace_id": world.space.pk}), "POST", world)
     before_ids = set(AuditLog.objects.values_list("pk", flat=True))
     before_count = Category.objects.filter(makerspace=world.space).count()
+    # Seeding the staff actor already publishes its own hints (auth.staff_mfa_grace_started); only the request is under test.
+    sdk.publish.reset_mock()
+    caplog.clear()
     with django_capture_on_commit_callbacks(execute=True):
         response = request.send()
     assert (response.status_code, response.data.get("code")) == (201, None)
@@ -38,8 +42,11 @@ def test_live_redis_failure_preserves_committed_category_and_audit(
     assert Category.objects.filter(makerspace=world.space).count() == before_count + 1
     assert list(AuditLog.objects.exclude(pk__in=before_ids).values("action", "makerspace_id", "actor_id")) == [{
         "action": "category.created", "makerspace_id": world.space.pk, "actor_id": world.actor.pk}]
-    assert sdk.publish.call_count == 2
+    sent = [(call.args[0], json.loads(call.args[1])["kind"]) for call in sdk.publish.call_args_list]
+    # The audit row publishes one hint to the space and one to its actor; nothing else is published by the request.
+    assert sorted(sent) == sorted([
+        (live.makerspace_channel(world.space.pk), "category.created"),
+        (live.user_channel(world.actor.pk), "category.created")])
     assert [(r.getMessage(), r.__dict__.get("channel")) for r in caplog.records if r.name == live.__name__] == [
-        ("live_publish_failed", live.makerspace_channel(world.space.pk)),
-        ("live_publish_failed", live.user_channel(world.actor.pk))]
+        ("live_publish_failed", channel) for channel, _kind in sent]
     assert_sanitized(caplog.records)

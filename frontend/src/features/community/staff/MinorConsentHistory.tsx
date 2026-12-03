@@ -2,7 +2,8 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ConfirmDialog, StatusPill } from "../../../components/ui";
+import { ConfirmDialog, ErrorText, StatusPill } from "../../../components/ui";
+import { isRetryable } from "../../../lib/api/errors";
 import { formatDate, formatDateTime } from "../../../lib/format";
 import { guestErrorText } from "../../guestPasses/api";
 import { communityKeys, communityStaffApi, type ConsentHistoryRow } from "../api";
@@ -30,10 +31,11 @@ export function MinorConsentHistory({ makerspaceId, profileId }: { makerspaceId:
     mutationFn: (consentId: number) => communityStaffApi.revokeConsent(makerspaceId, consentId),
     onSuccess: () => { setConfirming(null); void client.invalidateQueries({ queryKey: communityKeys.all(makerspaceId) }); },
   });
-  const rows = [...(history.data ?? [])].sort((a, b) => b.signed_at.localeCompare(a.signed_at) || b.id - a.id);
+  const rows = [...(history.isError ? [] : history.data ?? [])].sort((a, b) => b.signed_at.localeCompare(a.signed_at) || b.id - a.id);
   return <section aria-label={t`Consent history`} className="grid w-full gap-2 border-t border-line pt-3">
     {history.isLoading ? <LogoLoader label={t`Loading consent history…`} size={48} className="min-h-16 py-3" /> : null}
-    {history.isError ? <p role="alert" className="text-sm text-danger">{guestErrorText(history.error)}</p> : null}
+    {history.isError ? <ErrorText message={guestErrorText(history.error)}
+      onRetry={isRetryable(history.error) ? () => void history.refetch() : undefined} /> : null}
     {history.isSuccess && !rows.length ? <p className="text-sm text-muted">{t`No consent has been signed yet.`}</p> : null}
     <ul className="grid gap-2">
       {rows.map((row) => <li key={row.id} className="flex flex-wrap items-start gap-3 rounded-xl border border-line p-3">
@@ -50,9 +52,8 @@ export function MinorConsentHistory({ makerspaceId, profileId }: { makerspaceId:
         </div>
       </li>)}
     </ul>
-    {revoke.error ? <p role="alert" className="text-sm text-danger">{guestErrorText(revoke.error)}</p> : null}
-    <ConfirmDialog open={Boolean(confirming)} tone="danger" title={t`Revoke this consent?`} confirmLabel={t`Revoke consent`} pending={revoke.isPending}
+    <ConfirmDialog open={history.isSuccess && Boolean(confirming)} tone="danger" title={t`Revoke this consent?`} confirmLabel={revoke.error && isRetryable(revoke.error) ? t`Retry` : t`Revoke consent`} pending={revoke.isPending} error={revoke.error}
       message={t`The minor is refused again until a guardian signs a new consent. The revoked consent stays in the history.`}
-      onCancel={() => setConfirming(null)} onConfirm={() => { if (confirming) revoke.mutate(confirming.id); }} />
+      onCancel={() => { revoke.reset(); setConfirming(null); }} onConfirm={() => { if (confirming) revoke.mutate(confirming.id); }} />
   </section>;
 }

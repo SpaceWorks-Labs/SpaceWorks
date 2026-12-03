@@ -2,7 +2,8 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { EmptyState, Field, StatusPill } from "../../../components/ui";
+import { ConfirmDialog, EmptyState, ErrorText, Field, StatusPill } from "../../../components/ui";
+import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { formatDate } from "../../../lib/format";
 import { guestErrorText } from "../../guestPasses/api";
 import { MembershipPagination } from "../../staff/MembershipPagination";
@@ -16,18 +17,21 @@ import { BoxArt } from "../../../components/BoxSpinner";
 export function VolunteerQueue({ makerspaceId }: { makerspaceId: number }) {
   const client = useQueryClient();
   const [status, setStatus] = useState("pending");
+  const [rejecting, setRejecting] = useState<number | null>(null);
   const [page, setPage] = useState(1);
   const [log, setLog] = useState({ member: "", minutes: "", day: "", description: "" });
   const hours = useQuery({ queryKey: communityKeys.hours(makerspaceId, status, page), queryFn: () => communityStaffApi.hours(makerspaceId, status, page) });
   const refresh = () => client.invalidateQueries({ queryKey: communityKeys.all(makerspaceId) });
-  const decide = useMutation({ mutationFn: ({ id, approve }: { id: number; approve: boolean }) => communityStaffApi.decide(makerspaceId, id, approve), onSuccess: refresh });
+  const decide = useMutation({ mutationFn: ({ id, approve }: { id: number; approve: boolean }) => communityStaffApi.decide(makerspaceId, id, approve),
+    onSuccess: () => { setRejecting(null); return refresh(); } });
   const importShifts = useMutation({ mutationFn: () => communityStaffApi.importShifts(makerspaceId), onSuccess: refresh });
   const add = useMutation({
     mutationFn: () => communityStaffApi.logHours(makerspaceId, { member_id: Number(log.member), minutes: Number(log.minutes), worked_on: log.day, description: log.description.trim() }),
     onSuccess: () => { setLog({ member: "", minutes: "", day: "", description: "" }); void refresh(); },
   });
-  const rows = hours.data?.results ?? [];
-  const error = decide.error ?? importShifts.error ?? add.error;
+  const rows = hours.isError ? [] : hours.data?.results ?? [];
+  const errors = placeFieldErrors(add.error, ["member_id", "minutes", "worked_on", "description"], add.error ? guestErrorText(add.error) : "");
+  const ready = Boolean(log.member && Number(log.minutes) && log.day && !add.isPending);
   return <div className="grid gap-5">
     <section aria-label={t`Volunteer hours`} className="grid gap-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -35,11 +39,12 @@ export function VolunteerQueue({ makerspaceId }: { makerspaceId: number }) {
           <select className="desk-input min-h-11" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
             <option value="pending">{entryStatusLabel("pending")}</option><option value="approved">{entryStatusLabel("approved")}</option>
             <option value="rejected">{entryStatusLabel("rejected")}</option><option value="">{t`All`}</option></select></label>
-        <button type="button" className="desk-button min-h-11" disabled={importShifts.isPending} onClick={() => importShifts.mutate()}>{importShifts.isPending ? <><BoxArt size={16} mono />{t`Importing…`}</> : t`Offer verified event shifts`}</button>
+        <button type="button" className="desk-button min-h-11" disabled={!hours.isSuccess || importShifts.isPending} onClick={() => importShifts.mutate()}>{importShifts.isPending ? <><BoxArt size={16} mono />{t`Importing…`}</> : t`Offer verified event shifts`}</button>
       </div>
       {importShifts.data ? <p role="status" className="text-sm text-muted">{t`${importShifts.data.created} shift entries added for approval.`}</p> : null}
       {hours.isLoading ? <LogoLoader label={t`Loading volunteer hours…`} size={48} className="min-h-16 py-3" /> : null}
-      {hours.isError ? <p role="alert" className="text-sm text-danger">{guestErrorText(hours.error)}</p> : null}
+      {hours.isError ? <ErrorText message={guestErrorText(hours.error)}
+        onRetry={isRetryable(hours.error) ? () => void hours.refetch() : undefined} /> : null}
       {hours.isSuccess && !rows.length ? <EmptyState message={status === "pending" ? t`Nothing waiting for approval.` : t`No volunteer hours here.`} /> : null}
       <ul className="grid gap-3">
         {rows.map((row) => <li key={row.id} className="flex flex-wrap items-start gap-3 rounded-2xl border border-line bg-panel p-4">
@@ -52,25 +57,33 @@ export function VolunteerQueue({ makerspaceId }: { makerspaceId: number }) {
             <StatusPill tone={row.status === "approved" ? "success" : row.status === "rejected" ? "danger" : "warn"} label={entryStatusLabel(row.status)} />
             {row.status === "pending" ? <>
               <button type="button" className="desk-button-primary min-h-11" disabled={decide.isPending} onClick={() => decide.mutate({ id: row.id, approve: true })}>{t`Approve`}</button>
-              <button type="button" className="desk-button-ghost min-h-11" disabled={decide.isPending} onClick={() => decide.mutate({ id: row.id, approve: false })}>{t`Reject`}</button>
+              <button type="button" className="desk-button-ghost min-h-11" disabled={decide.isPending} onClick={() => { decide.reset(); setRejecting(row.id); }}>{t`Reject`}</button>
             </> : null}
           </div>
         </li>)}
       </ul>
       <MembershipPagination label={t`volunteer hours`} page={page} next={hours.data?.next} previous={hours.data?.previous} fetching={hours.isFetching} onPage={setPage} />
     </section>
-    <form aria-label={t`Log hours for a member`} className="grid gap-3 rounded-2xl border border-line p-4" onSubmit={(event) => { event.preventDefault(); add.mutate(); }}>
+    {hours.isSuccess ? <form aria-label={t`Log hours for a member`} className="grid gap-3 rounded-2xl border border-line p-4" onSubmit={(event) => { event.preventDefault(); if (ready) add.mutate(); }}>
       <h3 className="title-section">{t`Log hours for a member`}</h3>
       <p className="text-sm text-muted">{t`Hours you log are approved at once and may convert into a credit.`}</p>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Field label={t`Member's account number`}><input className="desk-input" inputMode="numeric" value={log.member} onChange={(event) => setLog({ ...log, member: event.target.value.replace(/\D/g, "") })} /></Field>
-        <Field label={t`Minutes`}><input className="desk-input" type="number" min={1} max={1440} value={log.minutes} onChange={(event) => setLog({ ...log, minutes: event.target.value })} /></Field>
-        <Field label={t`Day`}><input className="desk-input" type="date" value={log.day} onChange={(event) => setLog({ ...log, day: event.target.value })} /></Field>
+        <Field label={t`Member's account number`} error={errors.on("member_id")}><input className="desk-input" inputMode="numeric" value={log.member} onChange={(event) => setLog({ ...log, member: event.target.value.replace(/\D/g, "") })} /></Field>
+        <Field label={t`Minutes`} error={errors.on("minutes")}><input className="desk-input" type="number" min={1} max={1440} value={log.minutes} onChange={(event) => setLog({ ...log, minutes: event.target.value })} /></Field>
+        <Field label={t`Day`} error={errors.on("worked_on")}><input className="desk-input" type="date" value={log.day} onChange={(event) => setLog({ ...log, day: event.target.value })} /></Field>
       </div>
-      <Field label={t`What they did (optional)`}><input className="desk-input" maxLength={200} value={log.description} onChange={(event) => setLog({ ...log, description: event.target.value })} /></Field>
-      <div><button type="submit" className="desk-button min-h-11" disabled={!log.member || !Number(log.minutes) || !log.day || add.isPending}>{add.isPending ? t`Saving…` : t`Log hours`}</button></div>
-    </form>
-    {error ? <p role="alert" className="text-sm text-danger">{guestErrorText(error)}</p> : null}
+      <Field label={t`What they did (optional)`} error={errors.on("description")}><input className="desk-input" maxLength={200} value={log.description} onChange={(event) => setLog({ ...log, description: event.target.value })} /></Field>
+      <div><button type="submit" className="desk-button min-h-11" disabled={!ready}>{add.isPending ? t`Saving…` : t`Log hours`}</button></div>
+      {errors.general ? <ErrorText message={errors.general}
+        onRetry={add.error && isRetryable(add.error) && ready ? () => add.mutate() : undefined} /> : null}
+    </form> : null}
+    {rejecting !== null && hours.isSuccess ? <ConfirmDialog open tone="danger" title={t`Reject`} confirmLabel={decide.error && isRetryable(decide.error) ? t`Retry` : t`Reject`}
+      message={t`Rejected hours stay in the history and do not earn credit.`} error={decide.error} pending={decide.isPending}
+      onCancel={() => { decide.reset(); setRejecting(null); }} onConfirm={() => decide.mutate({ id: rejecting, approve: false })} /> : null}
+    {rejecting === null && decide.error ? <ErrorText message={guestErrorText(decide.error)}
+      onRetry={isRetryable(decide.error) && decide.variables ? () => decide.mutate(decide.variables!) : undefined} /> : null}
+    {importShifts.error ? <ErrorText message={guestErrorText(importShifts.error)}
+      onRetry={isRetryable(importShifts.error) ? () => importShifts.mutate() : undefined} /> : null}
     <VolunteerCredits makerspaceId={makerspaceId} />
   </div>;
 }

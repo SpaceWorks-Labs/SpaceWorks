@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -120,6 +120,7 @@ describe("NoticeDesk (staff)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(vi.mocked(staffRequest)).toHaveBeenCalledWith("/admin/makerspaces/3/space-notices/1", expect.objectContaining({ method: "PATCH" })));
     fireEvent.click(await screen.findByRole("button", { name: "Remove notice: Laser down" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Laser down" })).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(vi.mocked(staffRequest)).toHaveBeenCalledWith("/admin/makerspaces/3/space-notices/1", expect.objectContaining({ method: "DELETE" })));
   });
 

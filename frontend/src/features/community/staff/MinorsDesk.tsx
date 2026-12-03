@@ -2,7 +2,8 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ConfirmDialog, EmptyState, StatusPill } from "../../../components/ui";
+import { ConfirmDialog, EmptyState, ErrorText, StatusPill } from "../../../components/ui";
+import { isRetryable } from "../../../lib/api/errors";
 import { formatDate } from "../../../lib/format";
 import { guestErrorText } from "../../guestPasses/api";
 import { MembershipPagination } from "../../staff/MembershipPagination";
@@ -20,26 +21,29 @@ import { LogoLoader } from "../../../components/LogoLoader";
 export function MinorsDesk({ makerspaceId, canManageMakerspace }: { makerspaceId: number; canManageMakerspace: boolean }) {
   const client = useQueryClient();
   const [page, setPage] = useState(1);
+  const [clearing, setClearing] = useState<MinorProfile | null>(null);
   const [recording, setRecording] = useState(false);
   const [consentFor, setConsentFor] = useState<MinorProfile | null>(null);
   const [historyFor, setHistoryFor] = useState<number | null>(null);
   const [lastConsent, setLastConsent] = useState<{ profile: number; consent: Consent } | null>(null);
   // Revoking the current consent refuses the minor again, so it is confirmed like the history list.
-  const [revoking, setRevoking] = useState<MinorProfile | null>(null);
+  const [revoking, setRevoking] = useState<{ minor: MinorProfile; consentId: number } | null>(null);
   const minors = useQuery({ queryKey: communityKeys.minors(makerspaceId, page), queryFn: () => communityStaffApi.minors(makerspaceId, page) });
   const refresh = () => client.invalidateQueries({ queryKey: communityKeys.all(makerspaceId) });
-  const clear = useMutation({ mutationFn: (profileId: number) => communityStaffApi.clearMinor(makerspaceId, profileId), onSuccess: refresh });
+  const clear = useMutation({ mutationFn: (profileId: number) => communityStaffApi.clearMinor(makerspaceId, profileId), onSuccess: () => { setClearing(null); return refresh(); } });
   const revoke = useMutation({ mutationFn: (consentId: number) => communityStaffApi.revokeConsent(makerspaceId, consentId),
     onSuccess: () => { setLastConsent(null); setRevoking(null); void refresh(); } });
-  const rows = minors.data?.results ?? [];
+  const confirmRevoke = (minor: MinorProfile, consentId: number) => { revoke.reset(); setRevoking({ minor, consentId }); };
+  const rows = minors.isError ? [] : minors.data?.results ?? [];
   return <div className="grid gap-5">
     <section aria-label={t`Minors`} className="grid gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="max-w-prose text-sm text-muted">{t`People under the adult age need a current guardian consent. Staff see an age or an "under age" declaration, never a birth date.`}</p>
-        <button type="button" className="desk-button-primary min-h-11" onClick={() => setRecording(true)}>{t`Record a minor`}</button>
+        {minors.isSuccess ? <button type="button" className="desk-button-primary min-h-11" onClick={() => setRecording(true)}>{t`Record a minor`}</button> : null}
       </div>
       {minors.isLoading ? <LogoLoader label={t`Loading minors…`} size={48} className="min-h-16 py-3" /> : null}
-      {minors.isError ? <p role="alert" className="text-sm text-danger">{guestErrorText(minors.error)}</p> : null}
+      {minors.isError ? <ErrorText message={guestErrorText(minors.error)}
+        onRetry={isRetryable(minors.error) ? () => void minors.refetch() : undefined} /> : null}
       {minors.isSuccess && !rows.length ? <EmptyState message={t`No minors recorded.`} /> : null}
       <ul className="grid gap-3">
         {rows.map((row) => <li key={row.id} className="flex flex-wrap items-start gap-3 rounded-2xl border border-line bg-panel p-4">
@@ -58,29 +62,32 @@ export function MinorsDesk({ makerspaceId, canManageMakerspace }: { makerspaceId
             {!row.cleared_at ? <>
               <button type="button" className="desk-button min-h-11" onClick={() => setConsentFor(row)}>{t`Record desk signature`}</button>
               {row.current_consent_id !== null && lastConsent?.profile !== row.id ? <button type="button" className="desk-button-ghost min-h-11" disabled={revoke.isPending}
-                onClick={() => setRevoking(row)}>{t`Revoke consent`}</button> : null}
-              <button type="button" className="desk-button-ghost min-h-11" disabled={clear.isPending} onClick={() => clear.mutate(row.id)}>{t`No longer a minor`}</button>
+                onClick={() => { if (row.current_consent_id !== null) confirmRevoke(row, row.current_consent_id); }}>{t`Revoke consent`}</button> : null}
+              <button type="button" className="desk-button-ghost min-h-11" disabled={clear.isPending} onClick={() => { clear.reset(); setClearing(row); }}>{t`No longer a minor`}</button>
             </> : null}
             <button type="button" className="desk-button-ghost min-h-11" aria-expanded={historyFor === row.id}
               onClick={() => setHistoryFor(historyFor === row.id ? null : row.id)}>{historyFor === row.id ? t`Hide consent history` : t`Consent history`}</button>
           </div>
           {lastConsent?.profile === row.id ? <div role="status" className="flex w-full flex-wrap items-center gap-3 text-sm text-success-ink">
             {t`Consent recorded on version ${lastConsent.consent.terms_version}.`}
-            <button type="button" className="desk-button-ghost min-h-11" disabled={revoke.isPending} onClick={() => revoke.mutate(lastConsent.consent.id)}>{t`Undo: revoke this consent`}</button>
+            <button type="button" className="desk-button-ghost min-h-11" disabled={revoke.isPending} onClick={() => confirmRevoke(row, lastConsent.consent.id)}>{t`Undo: revoke this consent`}</button>
           </div> : null}
           {historyFor === row.id ? <MinorConsentHistory makerspaceId={makerspaceId} profileId={row.id} /> : null}
         </li>)}
       </ul>
-      {clear.error || revoke.error ? <p role="alert" className="text-sm text-danger">{guestErrorText(clear.error ?? revoke.error)}</p> : null}
       <MembershipPagination label="minors" page={page} next={minors.data?.next} previous={minors.data?.previous} fetching={minors.isFetching} onPage={setPage} />
     </section>
-    <GuardianTermsPanel makerspaceId={makerspaceId} canPublish={canManageMakerspace} />
-    <ConfirmDialog open={Boolean(revoking)} tone="danger" title={revoking ? t`Revoke ${revoking.user_name}'s consent?` : t`Revoke this consent?`}
-      confirmLabel={t`Revoke consent`} pending={revoke.isPending}
+    {minors.isSuccess ? <GuardianTermsPanel makerspaceId={makerspaceId} canPublish={canManageMakerspace} /> : null}
+    <ConfirmDialog open={minors.isSuccess && Boolean(clearing)} tone="danger" title={t`No longer a minor`}
+      confirmLabel={clear.error && isRetryable(clear.error) ? t`Retry` : t`No longer a minor`} pending={clear.isPending} error={clear.error}
+      message={t`This person will no longer be subject to the minor rules. Their consent history will stay on record.`}
+      onCancel={() => setClearing(null)} onConfirm={() => { if (clearing) clear.mutate(clearing.id); }} />
+    <ConfirmDialog open={minors.isSuccess && Boolean(revoking)} tone="danger" title={revoking ? t`Revoke ${revoking.minor.user_name}'s consent?` : t`Revoke this consent?`}
+      confirmLabel={revoke.error && isRetryable(revoke.error) ? t`Retry` : t`Revoke consent`} pending={revoke.isPending} error={revoke.error}
       message={t`The minor is refused again until a guardian signs a new consent. The revoked consent stays in the history.`}
-      onCancel={() => setRevoking(null)} onConfirm={() => { if (revoking?.current_consent_id != null) revoke.mutate(revoking.current_consent_id); }} />
-    {recording ? <RecordMinorDialog makerspaceId={makerspaceId} onClose={() => setRecording(false)} onSaved={() => { setRecording(false); void refresh(); }} /> : null}
-    {consentFor ? <DeskConsentDialog makerspaceId={makerspaceId} minor={consentFor} onClose={() => setConsentFor(null)}
+      onCancel={() => { revoke.reset(); setRevoking(null); }} onConfirm={() => { if (revoking) revoke.mutate(revoking.consentId); }} />
+    {minors.isSuccess && recording ? <RecordMinorDialog makerspaceId={makerspaceId} onClose={() => setRecording(false)} onSaved={() => { setRecording(false); void refresh(); }} /> : null}
+    {minors.isSuccess && consentFor ? <DeskConsentDialog makerspaceId={makerspaceId} minor={consentFor} onClose={() => setConsentFor(null)}
       onSaved={(consent) => { setLastConsent({ profile: consentFor.id, consent }); setConsentFor(null); void refresh(); }} /> : null}
   </div>;
 }

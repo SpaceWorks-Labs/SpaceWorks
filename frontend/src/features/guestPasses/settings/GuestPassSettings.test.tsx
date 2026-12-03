@@ -64,7 +64,10 @@ describe("DayPassProductsSettings", () => {
     expect(await screen.findByText("Weekend pass")).toBeVisible();
     expect(screen.getByText(/10 per day/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    const archive = await screen.findByRole("dialog", { name: "Weekend pass" });
+    fireEvent.click(within(archive).getByRole("button", { name: "Archive" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/day-pass-products/4/archive", { method: "POST", body: "{}" }));
+    await waitFor(() => expect(archive).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Add a day pass" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Open day" } });

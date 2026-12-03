@@ -2,7 +2,8 @@ import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { SettingsActions, SettingsRow, SettingsSection } from "../../../components/ui";
+import { ErrorText, Field, SettingsActions, SettingsRow, SettingsSection } from "../../../components/ui";
+import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { guestErrorText } from "../../guestPasses/api";
 import { communityKeys, communityStaffApi, type CommunityPolicy } from "../api";
 import { LogoLoader } from "../../../components/LogoLoader";
@@ -26,15 +27,18 @@ export function CommunityPolicySettings({ makerspaceId, flags }: { makerspaceId:
   const changed = draft && policy.data
     ? (Object.keys(draft) as (keyof CommunityPolicy)[]).filter((field) => draft[field] !== policy.data[field]) : [];
   const set = <K extends keyof CommunityPolicy>(field: K, value: CommunityPolicy[K]) => draft && setDraft({ ...draft, [field]: value });
-  const check = (field: keyof CommunityPolicy, label: string) => <label className="flex min-h-11 items-center gap-3 text-sm">
-    <input type="checkbox" role="switch" className="h-5 w-5 accent-accent" checked={Boolean(draft?.[field])} onChange={(event) => set(field, event.target.checked as never)} />{label}</label>;
-  const num = (field: keyof CommunityPolicy, label: string, suffix: string, max?: number) => <label className="flex flex-wrap items-center gap-3 text-sm">
-    <input className="desk-input w-28" type="number" min={0} max={max} aria-label={label} value={String(draft?.[field] ?? "")}
-      onChange={(event) => set(field, Math.max(0, Math.floor(Number(event.target.value) || 0)) as never)} />{suffix}</label>;
+  const errors = placeFieldErrors(save.error, changed, save.error ? guestErrorText(save.error) : "");
+  const submit = () => { if (draft && changed.length && !save.isPending) save.mutate(Object.fromEntries(changed.map((field) => [field, draft[field]]))); };
+  const check = (field: keyof CommunityPolicy, label: string) => <Field label={label} error={errors.on(field)}>
+    <input type="checkbox" role="switch" className="h-5 w-5 accent-accent" checked={Boolean(draft?.[field])} onChange={(event) => set(field, event.target.checked as never)} /></Field>;
+  const num = (field: keyof CommunityPolicy, label: string, suffix: string, max?: number) => <Field label={label} hint={suffix} error={errors.on(field)}>
+    <input className="desk-input w-28" type="number" min={0} max={max} value={String(draft?.[field] ?? "")}
+      onChange={(event) => set(field, Math.max(0, Math.floor(Number(event.target.value) || 0)) as never)} /></Field>;
   return <SettingsSection title={t`Community`} description={t`Minors and guardian consent, volunteer credit and the join follow-up.`}>
     {policy.isLoading ? <LogoLoader label={t`Loading community settings…`} size={48} className="min-h-16 py-3" /> : null}
-    {policy.isError ? <p role="alert" className="py-4 text-sm text-danger">{guestErrorText(policy.error)}</p> : null}
-    {draft ? <form onSubmit={(event) => { event.preventDefault(); save.mutate(Object.fromEntries(changed.map((field) => [field, draft[field]]))); }}>
+    {policy.isError ? <ErrorText message={guestErrorText(policy.error)}
+      onRetry={isRetryable(policy.error) ? () => void policy.refetch() : undefined} /> : null}
+    {draft && !policy.isError ? <form onSubmit={(event) => { event.preventDefault(); submit(); }}>
       {flags.minors ? <>
         <SettingsRow label={t`Minors`} helper={t`People under the adult age need a guardian's signed consent before they join, register, visit, borrow or use machines.`}>
           <div className="grid gap-3">
@@ -55,12 +59,12 @@ export function CommunityPolicySettings({ makerspaceId, flags }: { makerspaceId:
       {flags.volunteer ? <SettingsRow label={t`Volunteer credit`} helper={t`Approved volunteer minutes turn into a credit on the member's next membership charge. 0 minutes turns conversion off.`}>
         <div className="grid gap-3">
           {num("volunteer_minutes_per_credit", t`Minutes per credit`, t`volunteer minutes earn one credit`)}
-          <label className="grid gap-1 text-sm">{t`Each credit is`}
+          <Field label={t`Each credit is`} error={errors.on("volunteer_credit_kind")}>
             <select className="desk-input w-full" value={draft.volunteer_credit_kind} onChange={(event) => set("volunteer_credit_kind", event.target.value as CommunityPolicy["volunteer_credit_kind"])}>
-              <option value="discount">{t`A discount amount`}</option><option value="free_days">{t`Free days on the next term`}</option></select></label>
+              <option value="discount">{t`A discount amount`}</option><option value="free_days">{t`Free days on the next term`}</option></select></Field>
           {draft.volunteer_credit_kind === "discount"
-            ? <label className="grid gap-1 text-sm">{t`Discount per credit (in the space's currency)`}
-              <input className="desk-input w-32" inputMode="decimal" value={draft.volunteer_credit_amount} onChange={(event) => set("volunteer_credit_amount", event.target.value.replace(/[^\d.]/g, ""))} /></label>
+            ? <Field label={t`Discount per credit (in the space's currency)`} error={errors.on("volunteer_credit_amount")}>
+              <input className="desk-input w-32" inputMode="decimal" value={draft.volunteer_credit_amount} onChange={(event) => set("volunteer_credit_amount", event.target.value.replace(/[^\d.]/g, ""))} /></Field>
             : num("volunteer_credit_days", t`Free days per credit`, t`free days per credit`, 366)}
         </div>
       </SettingsRow> : null}
@@ -70,8 +74,9 @@ export function CommunityPolicySettings({ makerspaceId, flags }: { makerspaceId:
           {num("join_followup_delay_hours", t`Hours after the event`, t`hours after the event ends`)}
         </div>
       </SettingsRow> : null}
-      {save.error ? <p role="alert" className="py-3 text-sm text-danger">{guestErrorText(save.error)}</p> : null}
-      {changed.length ? <SettingsActions pending={save.isPending} onDiscard={() => setDraft(policy.data ?? null)} /> : null}
+      {errors.general ? <ErrorText message={errors.general}
+        onRetry={save.error && isRetryable(save.error) ? submit : undefined} /> : null}
+      {changed.length ? <SettingsActions pending={save.isPending} onDiscard={() => { save.reset(); setDraft(policy.data ?? null); }} /> : null}
     </form> : null}
   </SettingsSection>;
 }

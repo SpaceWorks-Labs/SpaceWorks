@@ -1,6 +1,8 @@
 import { t } from "@lingui/core/macro";
 import { useMutation } from "@tanstack/react-query";
 
+import { ErrorText } from "../../../components/ui";
+import { isRetryable } from "../../../lib/api/errors";
 import { guestErrorText } from "../../guestPasses/api";
 import { prefersReducedMotion } from "../../../lib/motion";
 import { communityMemberApi } from "../api";
@@ -31,6 +33,7 @@ export function JoinButton({ makerspaceId, source, memberHref }: {
       {onPage ? <p className="text-muted">{t`Fill in the membership request on this page to finish.`}</p>
         : <div><a className="desk-button-brand inline-flex min-h-11 items-center" href={`${memberHref}#${JOIN_ANCHOR}`}>{t`Continue to the membership request`}</a></div>}
     </div>}
-    {prefill.error ? <p role="alert" className="text-sm text-danger">{guestErrorText(prefill.error)}</p> : null}
+    {prefill.error ? <ErrorText message={guestErrorText(prefill.error)}
+      onRetry={isRetryable(prefill.error) ? () => prefill.mutate() : undefined} /> : null}
   </div>;
 }

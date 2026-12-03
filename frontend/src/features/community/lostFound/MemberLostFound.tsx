@@ -2,9 +2,9 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Field, PagePager, StatusPill } from "../../../components/ui";
+import { ErrorText, Field, PagePager, StatusPill } from "../../../components/ui";
 import { QueryErrors } from "../../../components/ui/QueryErrors";
-import { isRetryable } from "../../../lib/api/errors";
+import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { formatDate } from "../../../lib/format";
 import { guestErrorText } from "../../guestPasses/api";
 import { lostFoundKeys, lostFoundMemberApi, type MemberItem } from "./api";
@@ -23,6 +23,7 @@ export function MemberLostFound({ makerspaceId }: { makerspaceId: number }) {
     mutationFn: (item: MemberItem) => lostFoundMemberApi.claim(makerspaceId, item.id, note.trim()),
     onSuccess: () => { setAsking(null); setNote(""); return client.invalidateQueries({ queryKey: ["member", "lost-found", makerspaceId] }); },
   });
+  const errors = placeFieldErrors(claim.error, ["note"], claim.error ? guestErrorText(claim.error) : "");
   if (query.error && isRetryable(query.error)) return <QueryErrors queries={[query]} />;
   if (query.isError || !query.data?.results.length) return null;
   return <section aria-labelledby="lost-found-title" className="desk-panel grid gap-3 p-5">
@@ -38,16 +39,17 @@ export function MemberLostFound({ makerspaceId }: { makerspaceId: number }) {
           </div>
           {item.my_claim_pending ? <StatusPill tone="success" label={t`You asked for this`} />
             : item.claim_pending ? <StatusPill tone="neutral" label={t`Someone has asked for this`} />
-            : <button type="button" className="desk-button min-h-11" aria-label={t`This is mine: ${item.description}`} onClick={() => { setAsking(item.id); setNote(""); }}>{t`This is mine`}</button>}
+            : <button type="button" className="desk-button min-h-11" aria-label={t`This is mine: ${item.description}`} disabled={claim.isPending} onClick={() => { claim.reset(); setAsking(item.id); setNote(""); }}>{t`This is mine`}</button>}
         </div>
         {asking === item.id ? <form className="grid gap-2" aria-label={t`Claim ${item.description}`}
-          onSubmit={(event) => { event.preventDefault(); claim.mutate(item); }}>
-          <Field label={t`How can staff tell it is yours?`} optional><input className="desk-input" maxLength={200} value={note} onChange={(event) => setNote(event.target.value)} /></Field>
+          onSubmit={(event) => { event.preventDefault(); if (!claim.isPending) claim.mutate(item); }}>
+          <Field label={t`How can staff tell it is yours?`} error={errors.on("note")} optional><input className="desk-input" maxLength={200} value={note} onChange={(event) => setNote(event.target.value)} /></Field>
           <div className="flex flex-wrap gap-2">
             <button type="submit" className="desk-button-primary min-h-11" disabled={claim.isPending}>{claim.isPending ? t`Sending…` : t`Send request`}</button>
-            <button type="button" className="desk-button-ghost min-h-11" onClick={() => setAsking(null)}>{t`Cancel`}</button>
+            <button type="button" className="desk-button-ghost min-h-11" disabled={claim.isPending} onClick={() => { claim.reset(); setAsking(null); }}>{t`Cancel`}</button>
           </div>
-          {claim.error ? <p role="alert" className="text-sm text-danger">{guestErrorText(claim.error)}</p> : null}
+          {errors.general ? <ErrorText message={errors.general}
+            onRetry={claim.error && isRetryable(claim.error) ? () => claim.mutate(item) : undefined} /> : null}
         </form> : null}
       </li>)}
     </ul>

@@ -1,6 +1,9 @@
 import { t } from "@lingui/core/macro";
+import { useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
 
+import { ErrorText } from "../../../components/ui";
+import { isRetryable } from "../../../lib/api/errors";
 import { capabilityOn } from "../../../lib/features";
 import { guestErrorText, guestStaffApi } from "../api";
 import { GuestPassScanResult, isGuestPassToken } from "./GuestPassScan";
@@ -15,16 +18,24 @@ type Space = { id: number; enabled_modules?: string[]; enabled_features?: string
  */
 export function useGuestPassScanIntercept(space: Space) {
   const enabled = capabilityOn(space, "membership.guest_passes");
-  const scan = useMutation({ mutationFn: (token: string) => guestStaffApi.scan(space.id, token.trim()) });
+  const checking = useRef(false);
+  const scan = useMutation({ mutationFn: ({ spaceId, token }: { spaceId: number; token: string }) => guestStaffApi.scan(spaceId, token) });
+  const check = (value: string) => {
+    if (checking.current) return;
+    checking.current = true;
+    scan.mutate({ spaceId: space.id, token: value.trim() }, { onSettled: () => { checking.current = false; } });
+  };
   const intercept = (value: string) => {
     if (!enabled || !isGuestPassToken(value)) { if (scan.data || scan.error) scan.reset(); return false; }
-    scan.mutate(value);
+    check(value);
     return true;
   };
-  const panel = enabled && (scan.isPending || scan.data || scan.error) ? <div className="grid gap-2">
+  const current = scan.variables?.spaceId === space.id ? scan.variables : null;
+  const panel = enabled && current && (scan.isPending || scan.data || scan.error) ? <div className="grid gap-2">
     {scan.isPending ? <LogoLoader label={t`Checking guest pass…`} size={48} className="min-h-16 py-3" /> : null}
     {scan.data ? <GuestPassScanResult result={scan.data} /> : null}
-    {scan.error ? <p role="alert" className="text-sm text-danger">{guestErrorText(scan.error)}</p> : null}
+    {scan.error ? <ErrorText message={guestErrorText(scan.error)}
+      onRetry={isRetryable(scan.error) ? () => check(current.token) : undefined} /> : null}
   </div> : null;
   return { intercept, panel };
 }

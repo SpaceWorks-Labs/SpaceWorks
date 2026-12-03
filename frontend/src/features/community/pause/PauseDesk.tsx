@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { LogoLoader } from "../../../components/LogoLoader";
-import { EmptyState, PagePager, StatusPill } from "../../../components/ui";
+import { EmptyState, ErrorText, PagePager, StatusPill } from "../../../components/ui";
 import { QueryErrors } from "../../../components/ui/QueryErrors";
+import { isRetryable } from "../../../lib/api/errors";
 import { formatDate } from "../../../lib/format";
 import { guestErrorText } from "../../guestPasses/api";
 import { pauseKeys, pauseStaffApi, type MembershipPause } from "./api";
@@ -17,11 +18,11 @@ export function PauseDesk({ makerspaceId }: { makerspaceId: number }) {
   const resume = useMutation({
     mutationFn: (row: MembershipPause) => pauseStaffApi.resume(makerspaceId, row.membership),
     onSuccess: () => Promise.all([
-      client.invalidateQueries({ queryKey: pauseKeys.staff(makerspaceId) }),
+      client.invalidateQueries({ queryKey: pauseKeys.staff(makerspaceId).slice(0, 3) }),
       client.invalidateQueries({ queryKey: ["members", makerspaceId] }),
     ]),
   });
-  const rows = list.data?.results ?? [];
+  const rows = list.isError ? [] : list.data?.results ?? [];
   return <section aria-label={t`Membership pauses`} className="grid gap-3">
     <p className="text-sm text-muted">{t`To pause a member, open their terms from the member list.`}</p>
     {list.isLoading ? <LogoLoader label={t`Loading pauses…`} size={48} className="min-h-16 py-3" /> : null}
@@ -43,6 +44,7 @@ export function PauseDesk({ makerspaceId }: { makerspaceId: number }) {
       </li>)}
     </ul>
     <PagePager page={page} setPage={setPage} count={list.data?.count} next={list.data?.next} disabled={list.isFetching} />
-    {resume.error ? <p role="alert" className="text-sm text-danger">{guestErrorText(resume.error)}</p> : null}
+    {resume.error ? <ErrorText message={guestErrorText(resume.error)}
+      onRetry={isRetryable(resume.error) && resume.variables ? () => resume.mutate(resume.variables!) : undefined} /> : null}
   </section>;
 }

@@ -49,6 +49,8 @@ describe("MinorsDesk", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Record signature" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/minors/6/consents", expect.objectContaining({ method: "POST" })));
     fireEvent.click(await screen.findByRole("button", { name: "Undo: revoke this consent" }));
+    const undo = await screen.findByRole("dialog", { name: "Revoke Sam Young's consent?" });
+    fireEvent.click(within(undo).getByRole("button", { name: "Revoke consent" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/guardian-consents/31/revoke", { method: "POST", body: "{}" }));
   });
 
@@ -129,6 +131,7 @@ describe("VolunteerQueue", () => {
     expect(await screen.findByText(/3 shift entries added/)).toBeVisible();
     expect(await screen.findByText(/Ada Lovelace/)).toBeVisible();
     fireEvent.click(await screen.findByRole("button", { name: "Void" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Void" })).getByRole("button", { name: "Void" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/volunteer-credits/5/void", { method: "POST", body: JSON.stringify({ reason: "" }) }));
   });
 });

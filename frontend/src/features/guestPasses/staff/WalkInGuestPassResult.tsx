@@ -1,6 +1,8 @@
 import { t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { ErrorText } from "../../../components/ui";
+import { isRetryable } from "../../../lib/api/errors";
 import { formatDateTime } from "../../../lib/format";
 import { StructuredApiError } from "../../../lib/api";
 import { guestErrorText, guestKeys, guestStaffApi } from "../api";
@@ -30,6 +32,7 @@ export function WalkInGuestPassResult({ makerspaceId, result }: { makerspaceId: 
         {stamp.isPending ? <><BoxArt size={16} mono />{t`Recording…`}</> : t`Waiver accepted at the desk`}</button>
       <span className="text-xs text-muted">{t`Tick only after the guest has read and accepted the current waiver.`}</span>
     </div>}
-    {stamp.error ? <p role="alert" className="text-sm text-danger">{forbidden ? t`Ask a member manager to record the waiver under Members › Guests.` : guestErrorText(stamp.error)}</p> : null}
+    {stamp.error ? <ErrorText message={forbidden ? t`Ask a member manager to record the waiver under Members › Guests.` : guestErrorText(stamp.error)}
+      onRetry={isRetryable(stamp.error) && !accepted ? () => stamp.mutate() : undefined} /> : null}
   </div>;
 }

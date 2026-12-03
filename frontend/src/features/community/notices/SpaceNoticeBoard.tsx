@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { ErrorText } from "../../../components/ui";
 import { QueryErrors } from "../../../components/ui/QueryErrors";
 import { isRetryable } from "../../../lib/api/errors";
 import { guestErrorText } from "../../guestPasses/api";
@@ -21,6 +22,7 @@ export function SpaceNoticeBoard({ makerspaceId }: { makerspaceId: number }) {
     <h2 id="space-notices-title" className="title-panel">{t`Notices from the space`}</h2>
     <SpaceNoticeList label={t`Space notices`} notices={query.data} imageKey={`member-${makerspaceId}`}
       loadImage={(notice) => noticeMemberApi.image(makerspaceId, notice.id)} dismissing={dismiss.isPending} onDismiss={(notice) => dismiss.mutate(notice.id)} />
-    {dismiss.error ? <p role="alert" className="text-sm text-danger">{guestErrorText(dismiss.error)}</p> : null}
+    {dismiss.error ? <ErrorText message={guestErrorText(dismiss.error)}
+      onRetry={isRetryable(dismiss.error) && dismiss.variables !== undefined ? () => dismiss.mutate(dismiss.variables!) : undefined} /> : null}
   </section>;
 }

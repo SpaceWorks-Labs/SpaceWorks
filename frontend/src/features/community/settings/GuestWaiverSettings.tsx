@@ -2,10 +2,10 @@ import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { SettingsActions, SettingsRow, SettingsSection } from "../../../components/ui";
+import { ErrorText, Field, SettingsActions, SettingsRow, SettingsSection } from "../../../components/ui";
 import { guestErrorText, guestKeys, guestStaffApi, type GuestPassPolicy } from "../../guestPasses/api";
 import { LogoLoader } from "../../../components/LogoLoader";
-import { isRetryable } from "../../../lib/api/errors";
+import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 
 type Waiver = Pick<GuestPassPolicy, "waiver_required_on_site" | "waiver_gate_without_passes">;
 const pick = (policy: GuestPassPolicy): Waiver =>
@@ -27,16 +27,19 @@ export function GuestWaiverSettings({ makerspaceId, passesOn }: { makerspaceId: 
     onSuccess: (data) => { client.setQueryData(key, data); setDraft(pick(data)); },
   });
   const dirty = Boolean(draft && policy.data && JSON.stringify(draft) !== JSON.stringify(pick(policy.data)));
+  const submit = () => { if (draft && dirty && !save.isPending) save.mutate(draft); };
+  const errors = placeFieldErrors(save.error, ["waiver_required_on_site", ...(draft?.waiver_required_on_site ? ["waiver_gate_without_passes"] : [])],
+    save.error ? guestErrorText(save.error) : "");
   const toggle = (field: keyof Waiver, label: string) =>
-    <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" role="switch" className="h-5 w-5 accent-accent"
-      checked={Boolean(draft?.[field])} onChange={(event) => draft && setDraft({ ...draft, [field]: event.target.checked })} />{label}</label>;
+    <Field label={label} error={errors.on(field)}><input type="checkbox" role="switch" className="h-5 w-5 accent-accent"
+      checked={Boolean(draft?.[field])} onChange={(event) => draft && setDraft({ ...draft, [field]: event.target.checked })} /></Field>;
 
   return <SettingsSection title={t`Visitor waiver`} description={t`Whether a non-member must accept the current waiver before checking in.`}>
     {policy.isLoading ? <LogoLoader label={t`Loading the waiver rule…`} size={48} className="min-h-16 py-3" /> : null}
     {policy.isError ? <div role="alert" className="flex flex-wrap items-center gap-3 py-4 text-sm text-danger">
       {guestErrorText(policy.error)}
       {isRetryable(policy.error) ? <button type="button" className="desk-button" onClick={() => void policy.refetch()}>{t`Try again`}</button> : null}</div> : null}
-    {draft ? <form onSubmit={(event) => { event.preventDefault(); save.mutate(draft); }}>
+    {draft && !policy.isError ? <form onSubmit={(event) => { event.preventDefault(); submit(); }}>
       <SettingsRow label={t`Waiver before a guest is on site`} helper={t`Guests accept the current waiver on their phone or at the desk before checking in.`}>
         <div className="grid gap-3">
           {toggle("waiver_required_on_site", t`Require the waiver`)}
@@ -45,8 +48,9 @@ export function GuestWaiverSettings({ makerspaceId, passesOn }: { makerspaceId: 
             : t`Ask for the waiver while guest passes are off`) : null}
         </div>
       </SettingsRow>
-      {save.error ? <p role="alert" className="py-3 text-sm text-danger">{guestErrorText(save.error)}</p> : null}
-      {dirty ? <SettingsActions pending={save.isPending} onDiscard={() => setDraft(policy.data ? pick(policy.data) : null)} /> : null}
+      {errors.general ? <ErrorText message={errors.general}
+        onRetry={save.error && isRetryable(save.error) ? submit : undefined} /> : null}
+      {dirty ? <SettingsActions pending={save.isPending} onDiscard={() => { save.reset(); setDraft(policy.data ? pick(policy.data) : null); }} /> : null}
     </form> : null}
   </SettingsSection>;
 }

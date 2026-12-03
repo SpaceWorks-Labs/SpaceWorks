@@ -5,7 +5,7 @@ import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 
-import { StatusPill } from "../../../components/ui";
+import { ErrorText, StatusPill } from "../../../components/ui";
 import { memberRequest } from "../../../lib/api";
 import { PayNextStep } from "../../payments/PayNextStep";
 import { guestErrorText, guestKeys, guestMemberApi, type HolderPass } from "../api";
@@ -43,10 +43,13 @@ export function MyGuestPasses({ makerspaceId, paymentsHref, joinSlot }: {
       <p className="mt-1 text-sm text-muted">{t`${mine.data?.visits_30d ?? 0} visits in the last 30 days.`}</p></div>
     <ul className="grid gap-3">
       {passes.map((pass) => <PassCard key={pass.id} pass={{ ...pass, makerspaceId }} paymentsHref={paymentsHref}
-        accepting={accept.isPending && accept.variables === pass.id} onAccept={() => accept.mutate(pass.id)}
+        accepting={accept.isPending} onAccept={() => accept.mutate(pass.id)}
         walletPending={wallet.isPending} onWallet={(platform) => wallet.mutate({ passId: pass.id, platform })} />)}
     </ul>
-    {accept.error || wallet.error ? <p role="alert" className="text-sm text-danger">{guestErrorText(accept.error ?? wallet.error)}</p> : null}
+    {accept.error ? <ErrorText message={guestErrorText(accept.error)}
+      onRetry={isRetryable(accept.error) && accept.variables !== undefined ? () => accept.mutate(accept.variables!) : undefined} /> : null}
+    {wallet.error ? <ErrorText message={guestErrorText(wallet.error)}
+      onRetry={isRetryable(wallet.error) && wallet.variables ? () => wallet.mutate(wallet.variables!) : undefined} /> : null}
     {mine.data?.should_prompt_join ? <div className="grid gap-2 rounded-2xl border border-accent p-4">
       <p className="title-section">{t`Enjoying your visits?`}</p>
       <p className="text-sm text-muted">{t`You've visited ${mine.data.visits_30d} times recently. Become a member to keep coming without a pass.`}</p>
@@ -84,9 +87,10 @@ function WaiverStep({ makerspaceId, accepting, onAccept }: { makerspaceId: numbe
   return <div className="grid gap-3">
     <p className="text-sm text-muted">{t`Accept the space's waiver before you arrive.`}</p>
     {waiver.isLoading ? <LogoLoader label={t`Loading the waiver…`} size={48} className="min-h-16 py-3" /> : null}
-    {waiver.data?.has_waiver ? <div tabIndex={0} role="region" aria-label={waiver.data.version ? t`Waiver, version ${waiver.data.version}` : t`Waiver`}
+    {waiver.isSuccess && waiver.data.has_waiver ? <div tabIndex={0} role="region" aria-label={waiver.data.version ? t`Waiver, version ${waiver.data.version}` : t`Waiver`}
       className="max-h-64 max-w-prose overflow-y-auto whitespace-pre-wrap break-words rounded-control border border-line p-3 text-sm text-muted">{waiver.data.body}</div> : null}
+    {waiver.error ? <QueryErrors queries={[waiver]} /> : null}
     {waiver.isError ? <p className="text-sm text-muted">{t`Ask staff at the desk to show you the waiver text, or accept it there.`}</p> : null}
-    <button type="button" className="desk-button-brand min-h-11" disabled={accepting || waiver.isLoading} onClick={onAccept}>{accepting ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Accept waiver`}</button>
+    <button type="button" className="desk-button-brand min-h-11" disabled={accepting || !waiver.isSuccess || !waiver.data.has_waiver} onClick={onAccept}>{accepting ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Accept waiver`}</button>
   </div>;
 }

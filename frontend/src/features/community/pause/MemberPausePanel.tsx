@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { ErrorText } from "../../../components/ui";
 import { QueryErrors } from "../../../components/ui/QueryErrors";
 import { isRetryable } from "../../../lib/api/errors";
 import { formatDate } from "../../../lib/format";
@@ -27,10 +28,13 @@ export function MemberPausePanel({ makerspaceId }: { makerspaceId: number }) {
     {pause ? <>
       <p className="text-sm text-ink" role="status">{t`Your membership is paused until ${formatDate(pause.resume_at)}. Nothing is charged and borrowing is suspended; your term moves later by the time you were away.`}</p>
       <div><button type="button" className="desk-button-brand min-h-11" disabled={resume.isPending} onClick={() => resume.mutate()}>{resume.isPending ? t`Resuming…` : t`Resume now`}</button></div>
-      {resume.error ? <p role="alert" className="text-sm text-danger">{guestErrorText(resume.error)}</p> : null}
+      {resume.error ? <ErrorText message={guestErrorText(resume.error)}
+        onRetry={isRetryable(resume.error) ? () => resume.mutate() : undefined} /> : null}
     </> : <>
       <p className="text-sm text-muted">{t`Going away? Pause your membership and pick the day it starts again.`}</p>
-      <PauseForm busy={start.isPending} error={start.error ? guestErrorText(start.error) : null} submitLabel={t`Pause my membership`} onSubmit={(input) => start.mutate(input)} />
+      <PauseForm busy={start.isPending} error={null} submitLabel={t`Pause my membership`} onSubmit={(input) => { if (!start.isPending) start.mutate(input); }} />
+      {start.error ? <ErrorText message={guestErrorText(start.error)}
+        onRetry={isRetryable(start.error) && start.variables ? () => start.mutate(start.variables!) : undefined} /> : null}
     </>}
   </section>;
 }

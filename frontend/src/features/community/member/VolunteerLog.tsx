@@ -1,10 +1,10 @@
-import { isRetryable } from "../../../lib/api/errors";
+import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { QueryErrors } from "../../../components/ui/QueryErrors";
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Field, StatusPill } from "../../../components/ui";
+import { ErrorText, Field, StatusPill } from "../../../components/ui";
 import { formatDate } from "../../../lib/format";
 import { guestErrorText } from "../../guestPasses/api";
 import { communityKeys, communityMemberApi } from "../api";
@@ -21,6 +21,8 @@ export function VolunteerLog({ makerspaceId }: { makerspaceId: number }) {
     mutationFn: () => communityMemberApi.logHours(makerspaceId, { minutes: Number(form.minutes), worked_on: form.day, description: form.description.trim() }),
     onSuccess: () => { setForm({ minutes: "", day: "", description: "" }); void client.invalidateQueries({ queryKey: communityKeys.myHours(makerspaceId) }); },
   });
+  const ready = Boolean(Number(form.minutes) && form.day);
+  const errors = placeFieldErrors(log.error, ["minutes", "worked_on", "description"], log.error ? guestErrorText(log.error) : "");
   if (hours.error && isRetryable(hours.error)) return <QueryErrors queries={[hours, credits]} />;
   if (hours.isError) return null;
   const entries = hours.data ?? [];
@@ -30,14 +32,15 @@ export function VolunteerLog({ makerspaceId }: { makerspaceId: number }) {
       <p className="mt-1 text-sm text-muted">{t`Log the time you gave. Once staff approve it, hours can earn a credit on your next membership charge.`}</p></div>
     {credits.error && isRetryable(credits.error) ? <QueryErrors queries={[credits]} /> : null}
     {available.length ? <p className="text-sm text-success-ink">{t`Credits waiting for your next charge: ${available.map(creditLabel).join(", ")}`}</p> : null}
-    <form className="grid gap-3" aria-label={t`Log volunteer hours`} onSubmit={(event) => { event.preventDefault(); log.mutate(); }}>
+    <form className="grid gap-3" aria-label={t`Log volunteer hours`} onSubmit={(event) => { event.preventDefault(); if (ready && !log.isPending) log.mutate(); }}>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t`Minutes`}><input className="desk-input" type="number" min={1} max={1440} value={form.minutes} onChange={(event) => setForm({ ...form, minutes: event.target.value })} /></Field>
-        <Field label={t`Day`}><input className="desk-input" type="date" value={form.day} onChange={(event) => setForm({ ...form, day: event.target.value })} /></Field>
+        <Field label={t`Minutes`} error={errors.on("minutes")}><input className="desk-input" type="number" min={1} max={1440} value={form.minutes} onChange={(event) => setForm({ ...form, minutes: event.target.value })} /></Field>
+        <Field label={t`Day`} error={errors.on("worked_on")}><input className="desk-input" type="date" value={form.day} onChange={(event) => setForm({ ...form, day: event.target.value })} /></Field>
       </div>
-      <Field label={t`What you did (optional)`}><input className="desk-input" maxLength={200} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
-      <div><button type="submit" className="desk-button-brand min-h-11" disabled={!Number(form.minutes) || !form.day || log.isPending}>{log.isPending ? t`Sending…` : t`Send for approval`}</button></div>
-      {log.error ? <p role="alert" className="text-sm text-danger">{guestErrorText(log.error)}</p> : null}
+      <Field label={t`What you did (optional)`} error={errors.on("description")}><input className="desk-input" maxLength={200} value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></Field>
+      <div><button type="submit" className="desk-button-brand min-h-11" disabled={!ready || log.isPending}>{log.isPending ? t`Sending…` : t`Send for approval`}</button></div>
+      {errors.general ? <ErrorText message={errors.general}
+        onRetry={log.error && isRetryable(log.error) && ready ? () => log.mutate() : undefined} /> : null}
     </form>
     {hours.isLoading ? <LogoLoader label={t`Loading your hours…`} size={48} className="min-h-16 py-3" /> : null}
     {entries.length ? <ul className="grid gap-2" aria-label={t`Your volunteer hours`}>

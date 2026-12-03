@@ -10,7 +10,10 @@ import { MyGuestPasses } from "./MyGuestPasses";
 
 vi.mock("../../../lib/api", async (original) => ({ ...(await original<typeof import("../../../lib/api")>()), memberRequest: vi.fn() }));
 
-const wrap = (node: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{node}</QueryClientProvider>);
+const wrap = (node: ReactNode) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return { ...render(<QueryClientProvider client={client}>{node}</QueryClientProvider>), client };
+};
 const livePass = { id: 21, kind: "day", status: "active", valid_from: "2026-11-10T09:00:00Z", valid_until: "2026-11-10T21:00:00Z",
   entitlements: { borrow: "none", machines: "supervised" }, sponsor_name: "", waiver_accepted: false, waiver_required: true,
   payment_status: "pending", wallet_platforms: ["apple", "google"] };
@@ -47,12 +50,20 @@ describe("MyGuestPasses", () => {
   it("points to the desk only when the waiver text cannot be read", async () => {
     vi.mocked(memberRequest).mockImplementation(async (path: string) => {
       if (path.endsWith("/guest-passes")) return { passes: [{ ...livePass, payment_status: null }], visits_30d: 1, join_threshold: 3, should_prompt_join: false };
-      if (path.endsWith("/waiver")) throw new StructuredApiError(403, { code: "permission_denied" });
+      if (path.endsWith("/waiver")) throw new StructuredApiError(403, {
+        code: "permission_denied", detail: "You do not have permission to perform this action.",
+      });
       return {};
     });
-    wrap(<MyGuestPasses makerspaceId={3} paymentsHref="/p" />);
-    expect(await screen.findByText(/Ask staff at the desk/)).toBeVisible();
-    expect(screen.getByRole("button", { name: "Accept waiver" })).toBeEnabled();
+    const { client } = wrap(<MyGuestPasses makerspaceId={3} paymentsHref="/p" />);
+    expect(await screen.findByText("Ask staff at the desk to show you the waiver text, or accept it there.")).toBeVisible();
+    expect(screen.getByText("You do not have permission to perform this action.")).toBeVisible();
+    expect(client.getQueryState(["member", "guest-waiver", 3])?.error).toMatchObject({ status: 403, code: "permission_denied" });
+    const accept = screen.getByRole("button", { name: "Accept waiver" });
+    expect(accept).toBeDisabled();
+    fireEvent.click(accept);
+    expect(vi.mocked(memberRequest).mock.calls.filter(([, options]) => options?.method === "POST")).toEqual([]);
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 
   it("renders nothing when the feature is off", async () => {

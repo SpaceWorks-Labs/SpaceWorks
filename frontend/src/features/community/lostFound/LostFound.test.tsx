@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,7 +12,10 @@ vi.mock("../../../lib/api", async (original) => ({
   ...(await original<typeof import("../../../lib/api")>()), memberRequest: vi.fn(), staffRequest: vi.fn(),
 }));
 
-const wrap = (node: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{node}</QueryClientProvider>);
+const wrap = (node: ReactNode) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return { ...render(<QueryClientProvider client={client}>{node}</QueryClientProvider>), client };
+};
 const memberItem = (over: Partial<MemberItem> = {}): MemberItem => ({ id: 1, description: "Blue hoodie", details: "Size L", found_on: "2026-11-18",
   found_location: "Workshop bench", claim_pending: false, my_claim_pending: false, ...over });
 const staffItem = (over: Partial<StaffItem> = {}): StaffItem => ({ id: 1, description: "Blue hoodie", details: "", found_on: "2026-11-18",
@@ -75,12 +78,20 @@ describe("LostFoundDesk", () => {
     wrap(<LostFoundDesk makerspaceId={3} />);
     expect(await screen.findByText(/Sam Young asked for this: Has my name/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Hand Blue hoodie to Sam Young" }));
+    const handover = await screen.findByRole("dialog", { name: "Blue hoodie" });
+    fireEvent.click(within(handover).getByRole("button", { name: "Hand over" }));
     await waitFor(() => expect(vi.mocked(staffRequest)).toHaveBeenCalledWith("/admin/makerspaces/3/lost-found/1/claim", expect.objectContaining({ method: "POST", body: "{}" })));
+    await waitFor(() => expect(handover).not.toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: "Hand over to someone else: Odd glove" }));
     fireEvent.change(screen.getByLabelText("Collected by (name)"), { target: { value: "A visitor" } });
     fireEvent.click(screen.getByRole("button", { name: "Hand over" }));
     await waitFor(() => expect(vi.mocked(staffRequest)).toHaveBeenCalledWith("/admin/makerspaces/3/lost-found/2/claim", expect.objectContaining({ body: JSON.stringify({ claimed_by_name: "A visitor" }) })));
-    fireEvent.click(screen.getByRole("button", { name: "Dispose of Odd glove" }));
+    fireEvent.click(await waitFor(() => {
+      const dispose = screen.getByRole("button", { name: "Dispose of Odd glove" });
+      expect(dispose).toBeEnabled();
+      return dispose;
+    }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Odd glove" })).getByRole("button", { name: "Dispose" }));
     await waitFor(() => expect(vi.mocked(staffRequest)).toHaveBeenCalledWith("/admin/makerspaces/3/lost-found/2/dispose", expect.objectContaining({ method: "POST" })));
   });
 
@@ -89,10 +100,19 @@ describe("LostFoundDesk", () => {
       if (init?.method === "POST") throw new StructuredApiError(400, { code: "invalid", detail: "This item has already been claimed." });
       return { count: 2, results: [staffItem({ status: "claimed", claimed_by_label: "A visitor" }), staffItem({ id: 2, description: "Odd glove" })] };
     });
-    wrap(<LostFoundDesk makerspaceId={3} />);
+    const { client } = wrap(<LostFoundDesk makerspaceId={3} />);
     expect(await screen.findByText("Handed to A visitor")).toBeVisible();
     expect(screen.getAllByRole("button", { name: /^Dispose of/ })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: "Dispose of Odd glove" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Odd glove" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Dispose" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("This item has already been claimed.");
+    expect(client.getMutationCache().getAll().map(({ state }) => state.error)).toEqual([
+      expect.objectContaining({ status: 400, code: "invalid" }),
+    ]);
+    expect(vi.mocked(staffRequest).mock.calls.filter(([, init]) => init?.method === "POST")).toEqual([
+      ["/admin/makerspaces/3/lost-found/2/dispose", { method: "POST", body: JSON.stringify({ note: "" }) }],
+    ]);
+    expect(dialog.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 });

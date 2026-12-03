@@ -2,10 +2,9 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { EmptyState, StatusPill } from "../../../components/ui";
+import { EmptyState, ErrorText, Field, Modal, StatusPill } from "../../../components/ui";
 import { MembershipPagination } from "../../staff/MembershipPagination";
 import { useDebouncedValue } from "../../../lib/useDebouncedValue";
-import { MembershipReasonDialog } from "../../staff/MembershipReasonDialog";
 import { guestErrorText, guestKeys, guestStaffApi, type StaffPass } from "../api";
 import {
   entitlementSummary, passKindLabel, passStatusLabel, passStatusTone, passWindow, paymentStatusLabel,
@@ -15,7 +14,7 @@ import { GuestPassScan } from "./GuestPassScan";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { SearchField } from "../../../components/ui/SearchField";
-import { isRetryable } from "../../../lib/api/errors";
+import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { useQueueParams } from "../../staff/useQueueParams";
 
 const STATUSES = ["", "issued", "active", "expired", "revoked", "converted"];
@@ -35,7 +34,7 @@ export function GuestPassDesk({ makerspaceId, dayPassesOn }: { makerspaceId: num
   const page = Math.max(1, Number(queue.pass_page) || 1);
   const setPage = (next: number) => setQueue({ pass_page: String(next) });
   const [dialog, setDialog] = useState<"issue" | "sell" | null>(null);
-  const [revoking, setRevoking] = useState<StaffPass | null>(null);
+  const [revoking, setRevoking] = useState<{ pass: StaffPass; reason: string } | null>(null);
   // PE5: find a pass by its guest's or sponsor's name (the server's `q`).
   const [search, setSearch] = useState("");
   const q = useDebouncedValue(search.trim());
@@ -47,16 +46,17 @@ export function GuestPassDesk({ makerspaceId, dayPassesOn }: { makerspaceId: num
     mutationFn: ({ passId, reason }: { passId: number; reason: string }) => guestStaffApi.revoke(makerspaceId, passId, reason),
     onSuccess: () => { setRevoking(null); void refresh(); void client.invalidateQueries({ queryKey: ["payments", makerspaceId] }); },
   });
-  const rows = roster.data?.results ?? [];
+  const withdrawalErrors = placeFieldErrors(revoke.error, ["reason"], revoke.error ? guestErrorText(revoke.error) : "");
+  const rows = roster.isError ? [] : roster.data?.results ?? [];
   const pick = (key: "pass_status" | "pass_kind") => (value: string) =>
     setQueue({ ...(key === "pass_status" ? { pass_status: value } : { pass_kind: value }), pass_page: "1", pass_id: "" });
   return <section aria-label={t`Guest passes`} className="grid gap-4">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="max-w-prose text-sm text-muted">{t`Guests visit on a dated pass: invited by a member, issued for an event, or bought for a day. Passes are not memberships and are not counted as members.`}</p>
-      <div className="flex flex-wrap gap-2">
+      {roster.isSuccess ? <div className="flex flex-wrap gap-2">
         <button type="button" className="desk-button-primary min-h-11" onClick={() => setDialog("issue")}>{t`Issue a pass`}</button>
         {dayPassesOn ? <button type="button" className="desk-button min-h-11" onClick={() => setDialog("sell")}>{t`Sell a day pass`}</button> : null}
-      </div>
+      </div> : null}
     </div>
     <GuestPassScan makerspaceId={makerspaceId} />
     <div className="flex flex-wrap gap-3">
@@ -76,15 +76,34 @@ export function GuestPassDesk({ makerspaceId, dayPassesOn }: { makerspaceId: num
       {isRetryable(roster.error) ? <button type="button" className="desk-button" onClick={() => void roster.refetch()}>{t`Try again`}</button> : null}</div> : null}
     {roster.isSuccess && !rows.length ? <EmptyState message={status || kind || q ? t`No passes match these filters.` : t`No guest passes yet. Issue one, or let members bring guests.`} /> : null}
     <ul className="grid gap-3">
-      {rows.map((row) => <GuestPassRow key={row.id} row={row} stamping={stamp.isPending && stamp.variables === row.id}
-        onStamp={() => stamp.mutate(row.id)} onRevoke={() => { revoke.reset(); setRevoking(row); }} />)}
+      {rows.map((row) => <GuestPassRow key={row.id} row={row} stamping={stamp.isPending}
+        onStamp={() => stamp.mutate(row.id)} onRevoke={() => { revoke.reset(); setRevoking({ pass: row, reason: "" }); }} />)}
     </ul>
-    {stamp.error ? <p role="alert" className="text-sm text-danger">{guestErrorText(stamp.error)}</p> : null}
+    {stamp.error ? <ErrorText message={guestErrorText(stamp.error)}
+      onRetry={isRetryable(stamp.error) && stamp.variables !== undefined ? () => stamp.mutate(stamp.variables!) : undefined} /> : null}
     <MembershipPagination label={t`guest passes`} page={page} next={roster.data?.next} previous={roster.data?.previous} fetching={roster.isFetching} onPage={setPage} />
-    {dialog ? <GuestPassIssueDialog makerspaceId={makerspaceId} mode={dialog} onClose={() => setDialog(null)} /> : null}
-    {revoking ? <MembershipReasonDialog title={t`Withdraw ${revoking.holder_name || revoking.holder_email}'s pass`} pending={revoke.isPending}
-      error={revoke.error ? guestErrorText(revoke.error) : null} onClose={() => setRevoking(null)}
-      onConfirm={(reason) => revoke.mutate({ passId: revoking.id, reason })} /> : null}
+    {dialog && roster.isSuccess ? <GuestPassIssueDialog makerspaceId={makerspaceId} mode={dialog} onClose={() => setDialog(null)} /> : null}
+    {revoking && roster.isSuccess ? <Modal open title={t`Withdraw ${revoking.pass.holder_name || revoking.pass.holder_email}'s pass`}
+      busy={revoke.isPending} onClose={() => setRevoking(null)}>
+      <form className="grid gap-3" onSubmit={(event) => {
+        event.preventDefault();
+        if (revoking.reason.trim() && !revoke.isPending) revoke.mutate({ passId: revoking.pass.id, reason: revoking.reason.trim() });
+      }}>
+        <p className="text-sm text-muted">{t`The guest can no longer use this pass. Any items they borrowed must still be returned.`}</p>
+        <Field label={t`Decision reason`} error={withdrawalErrors.on("reason")}>
+          <textarea className="desk-input" required maxLength={255} disabled={revoke.isPending} value={revoking.reason}
+            onChange={(event) => setRevoking({ ...revoking, reason: event.target.value })} />
+        </Field>
+        {withdrawalErrors.general ? <ErrorText message={withdrawalErrors.general}
+          onRetry={revoke.error && isRetryable(revoke.error) && revoke.variables ? () => revoke.mutate(revoke.variables!) : undefined} /> : null}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="desk-button" disabled={revoke.isPending} onClick={() => setRevoking(null)}>{t`Cancel`}</button>
+          <button type="submit" className="desk-button-danger" disabled={revoke.isPending || !revoking.reason.trim()}>
+            {revoke.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Confirm decision`}
+          </button>
+        </div>
+      </form>
+    </Modal> : null}
   </section>;
 }
 

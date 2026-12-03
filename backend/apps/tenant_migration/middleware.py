@@ -1,6 +1,6 @@
 from contextlib import ExitStack
 
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.urls import Resolver404, resolve
 
 from apps.makerspaces.models import Makerspace
@@ -22,6 +22,7 @@ from apps.space_controls.superadmin_bypass import mark_dispatched
 
 
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS", "TRACE"})
+DELEGATED_LOCK_CODES = frozenset({"space_read_only", "tenant_migration_quiesced"})
 
 
 class SourceMigrationGateMiddleware:
@@ -75,7 +76,7 @@ class SourceMigrationGateMiddleware:
                 mark_dispatched()
                 return self.get_response(request)
         except SourceMigrationGateClosed as exc:
-            return _concealed_from(request, makerspace_ids) or _locked_response(exc)
+            return _concealed_from(request, makerspace_ids, exc) or _locked_response(exc)
         except SourceMigrationGateUnavailable as exc:
             return _unavailable_response(exc)
 
@@ -146,7 +147,19 @@ def _public_identifier_makerspace_id(identifier):
         return None
 
 
-def _concealed_from(request, makerspace_ids):
+class _DelegatedLockAuthentication:
+    """Use the delegated credential only for the lock response's standing check."""
+
+    def __init__(self, authenticator, makerspace_ids):
+        self.authenticator = authenticator
+        self.makerspace_ids = makerspace_ids
+
+    def authenticate(self, request):
+        actor = self.authenticator.bare_user(request, self.makerspace_ids)
+        return (actor, None) if actor is not None else None
+
+
+def _concealed_from(request, makerspace_ids, refusal):
     """The response that hides a locked space from a caller with no standing in it, or None (CEN-AE defect 2, decision 1081(2)).
 
     The lock is taken before the view authenticates, so a suspended, read-only or frozen pk-addressed space used to answer 423 where a
@@ -160,30 +173,41 @@ def _concealed_from(request, makerspace_ids):
     if not makerspace_ids or "makerspace_id" not in (getattr(match, "kwargs", None) or {}):
         return None
     from rest_framework.exceptions import APIException
+    from rest_framework.renderers import JSONRenderer
     from rest_framework.request import Request
-    from rest_framework.settings import api_settings
-    view_class = getattr(getattr(match, "func", None), "cls", None)
+    from rest_framework.views import APIView
+    from apps.apiclients.person_auth import OAuthPersonAuthentication, PersonalAccessTokenAuthentication
+    callback = match.func
+    view_class = getattr(callback, "cls", APIView)
     try:
-        view = view_class() if view_class else None
-        authenticators = view.get_authenticators() if view else [c() for c in api_settings.DEFAULT_AUTHENTICATION_CLASSES]
+        view = view_class(**getattr(callback, "initkwargs", {}))
+        view.args, view.kwargs = match.args, match.kwargs
+        authenticators = view.get_authenticators()
+        if refusal.code in DELEGATED_LOCK_CODES:
+            authenticators = [
+                _DelegatedLockAuthentication(authenticator, makerspace_ids)
+                if type(authenticator) in (PersonalAccessTokenAuthentication, OAuthPersonAuthentication)
+                else authenticator
+                for authenticator in authenticators
+            ]
         # The view's parsers too: an authenticator may read the body (signed API clients), and a Request with no parsers answers 415.
-        parsers = view.get_parsers() if view else [c() for c in api_settings.DEFAULT_PARSER_CLASSES]
-        drf_request = Request(request, authenticators=authenticators, parsers=parsers)
+        drf_request = Request(request, authenticators=authenticators, parsers=view.get_parsers(),
+                              parser_context=view.get_parser_context(request))
+        view.request = drf_request
         try:
             actor = drf_request.user
         except (SourceMigrationGateClosed, SourceMigrationGateUnavailable):
-            # The authenticator's own source-gate check (and the read-only/suspended write policy) refuses a locked space before
-            # the view runs: the caller is authenticated, so judge standing from the bare token like any other refusal.
-            actor = _bare_token_user(authenticators, drf_request)
+            actor = _bare_jwt_user(authenticators, drf_request)
             if actor is None:
                 return _not_found_response()
         except APIException as failure:
-            # The route policy of a locked space refuses even its own staff (rbac scope is empty under a lock), so a refusal is not
-            # proof the caller is an outsider. Identify the person from the bare token and judge standing from rows; a bad or missing
-            # credential answers exactly as the view would.
-            actor = _bare_token_user(authenticators, drf_request)
+            # The existing JWT standing check also covers refusals from its route policy.
+            actor = _bare_jwt_user(authenticators, drf_request)
             if actor is None:
-                return JsonResponse({"detail": str(failure.detail), "code": failure.get_codes()}, status=failure.status_code)
+                response = view.handle_exception(failure)
+                response.headers["Content-Type"] = "application/json"
+                return HttpResponse(JSONRenderer().render(response.data), status=response.status_code,
+                                    headers=response.headers)
     except Exception:  # noqa: BLE001 -- an unverifiable caller has no standing
         return _not_found_response()
     if actor is None or not getattr(actor, "is_authenticated", False):
@@ -191,8 +215,8 @@ def _concealed_from(request, makerspace_ids):
     return None if all(_has_row_standing(actor, makerspace_id) for makerspace_id in makerspace_ids) else _not_found_response()
 
 
-def _bare_token_user(authenticators, request):
-    """Resolve a valid bearer token's identity through JWT or an authenticator hook, without route policy."""
+def _bare_jwt_user(authenticators, request):
+    """Resolve the JWT identity for the existing lock standing check."""
     from rest_framework_simplejwt.authentication import JWTAuthentication
     for authenticator in authenticators:
         if isinstance(authenticator, JWTAuthentication):
@@ -202,12 +226,6 @@ def _bare_token_user(authenticators, request):
                 return None
             if found:
                 return found[0]
-            continue
-        bare_user = getattr(authenticator, "bare_user", None)
-        if callable(bare_user):
-            user = bare_user(request)
-            if user is not None:
-                return user
     return None
 
 
@@ -228,7 +246,8 @@ def _has_row_standing(actor, makerspace_id):
 
 def _not_found_response():
     from rest_framework.exceptions import NotFound
-    return JsonResponse({"detail": str(NotFound.default_detail), "code": NotFound.default_code}, status=404)
+    return JsonResponse({"detail": str(NotFound.default_detail), "code": NotFound.default_code}, status=404,
+                        json_dumps_params={"separators": (",", ":"), "ensure_ascii": False})
 
 
 def _locked_response(exc):

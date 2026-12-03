@@ -4,7 +4,6 @@ from unittest.mock import Mock
 
 import pytest
 from django.db import connection
-from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 from rest_framework.test import APIClient
@@ -123,19 +122,25 @@ def test_signup_is_unchanged_and_does_not_send_restore_mail(monkeypatch):
 @pytest.mark.parametrize("archived", [False, True])
 def test_phone_active_archived_unknown_uniform_start_one_lookup_one_send(archived, sms_on):
     user = phone_user(archived=archived)
-    with CaptureQueriesContext(connection) as queries:
+    user_selects = []
+
+    def capture_user_selects(execute, sql, params, many, context):
+        if sql.lstrip().startswith("SELECT ") and 'FROM "accounts_user"' in sql:
+            user_selects.append((sql, params))
+        return execute(sql, params, many, context)
+
+    with connection.execute_wrapper(capture_user_selects):
         known = APIClient().post(LOGIN_START, {"phone": NUMBER}, format="json")
-    # Later API requests reset Django's query log; freeze this request's capture.
-    known_queries = list(queries)
     unknown = APIClient().post(LOGIN_START, {"phone": OTHER_NUMBER}, format="json")
     cooled = APIClient().post(LOGIN_START, {"phone": NUMBER}, format="json")
     assert known.status_code == unknown.status_code == cooled.status_code == 200
     assert known.content == unknown.content == cooled.content
     assert len(sms_on) == 1
-    # One identity LOOKUP. `_issue` additionally takes a per-account `SELECT ... FOR UPDATE` by pk so concurrent
-    # requests cannot both pass the cooldown (security hardening, services_phone._issue); that lock is not a lookup.
-    assert sum('FROM "accounts_user"' in query["sql"] and "FOR UPDATE" not in query["sql"]
-               for query in known_queries) == 1
+    # `_issue` locks this exact account before it checks the cooldown. Count every other user SELECT.
+    expected_lock = 'FROM "accounts_user" WHERE "accounts_user"."id" = %s LIMIT 21 FOR UPDATE'
+    account_locks = [sql for sql, params in user_selects if sql.endswith(expected_lock) and params == (user.pk,)]
+    assert len(account_locks) == 1, user_selects
+    assert len(user_selects) - len(account_locks) == 1, user_selects
     row = PhoneVerificationChallenge.objects.get(user=user)
     assert row.purpose == ("restore" if archived else "login")
     assert bool(row.credential_fingerprint) == archived

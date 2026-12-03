@@ -8,11 +8,13 @@ from django.core import signing
 from django.urls import reverse
 from pypdf import PdfReader
 
+from apps.makerspaces.models import Makerspace
 from apps.payments.document_delivery import SALT, download_path
 from apps.payments.documents import issue_bill
 from apps.payments.models import EventMoneySettings, MakerspaceBillingSettings
+from tests.modules.switch_matrix_object_helpers import response_pair
 from tests.payments.ledger_fixtures_cx11b_g5 import seed
-from tests.payments.route_support_cx11b_g5 import cycle, hidden, ids, personal_client, world
+from tests.payments.route_support_cx11b_g5 import cycle, hidden, ids, no_domain_writes, personal_client, world
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_payments_ledger]
 
@@ -99,10 +101,18 @@ def test_document_route_exact_subject_download_binding_and_retained_issued_docum
                 assert response.data["count"] == 0 and response.data["results"] == []
             probes.append((other, (200, None), empty))
     elif name == "staff-payment-documents" and not native:
-        # Staff document discovery is action-scoped: a foreign manager sees no rows.
-        def empty(response):
-            assert response.data == {"count": 0, "next": None, "previous": None, "results": []}
-        probes = [(s.foreign, (200, None), empty)]
+        # An outsider gets the same refusal for an existing or missing space (494, 593, 1063).
+        missing_pk = s.space.pk + 100_000
+        assert not Makerspace.objects.filter(pk=missing_pk).exists()
+        missing_url = reverse(name, kwargs={"makerspace_id": missing_pk})
+
+        def concealed(response):
+            with no_domain_writes():
+                missing = s.foreign.get(missing_url)
+            assert response_pair(missing) == (404, "not_found")
+            assert response.content == missing.content
+
+        probes = [(s.foreign, (404, "not_found"), concealed)]
     else:
         probes = [hidden(s.foreign)]
     cycle(world(s.space, caller, url, check=result, probes=probes), key)

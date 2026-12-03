@@ -1,0 +1,486 @@
+{
+ "description": "Card rendering geometry in millimetres unless a field names pixels or points.",
+ "layer_boxes": [
+  {
+   "center_mm": [
+    20.0,
+    15.0
+   ],
+   "input": {
+    "h_mm": 10,
+    "kind": "shape",
+    "rotation": 30,
+    "shape": "rect",
+    "w_mm": 20,
+    "x_mm": 10,
+    "y_mm": 10
+   },
+   "pdf_rotation": -30,
+   "stock": "cr80-landscape"
+  }
+ ],
+ "print_export": {
+  "bleed_band_px": [
+   458.0,
+   299.9
+  ],
+  "bleed_mm": 3,
+  "crop_marks": true,
+  "margin_mm": 10.0,
+  "page_mm": [
+   105.6,
+   73.98
+  ],
+  "px_per_mm": 5,
+  "stock": "cr80-landscape"
+ },
+ "qr_preview": {
+  "box": [
+   40,
+   25
+  ],
+  "grid": 25,
+  "quiet": 4,
+  "rows": [
+   "0000000000000000000000000",
+   "0000000000000000000000000",
+   "0000000000000000000000000",
+   "0000000000000000000000000",
+   "0000111111100101001010000",
+   "0000100101001010010100000",
+   "0000101010010100101000000",
+   "0000110100101001010010000",
+   "0000101001010010100100000",
+   "0000110010100101001010000",
+   "0000100101001010010100000",
+   "0000101010010100101000000",
+   "0000110100101001010010000",
+   "0000101001010010100100000",
+   "0000110010100101001010000",
+   "0000100101001010010110000",
+   "0000101010010100101010000",
+   "0000110100101001010010000",
+   "0000101001010010100110000",
+   "0000110010100101001010000",
+   "0000111111111111111110000",
+   "0000000000000000000000000",
+   "0000000000000000000000000",
+   "0000000000000000000000000",
+   "0000000000000000000000000"
+  ]
+ },
+ "radial": {
+  "center_mm": [
+   42.8,
+   26.99
+  ],
+  "px_per_mm": 5,
+  "radius_mm": 50.5994081,
+  "radius_pct": 100,
+  "radius_px": 252.9970405,
+  "stock": "cr80-landscape"
+ },
+ "raster": {
+  "4x6": [
+   1200,
+   1800
+  ],
+  "a4-portrait": [
+   2480,
+   3508
+  ],
+  "cr80-landscape": [
+   1011,
+   638
+  ]
+ },
+ "seal": {
+  "inner_ring_radius": 0.62,
+  "keyline_width": 0.5,
+  "label_half_height": 0.4,
+  "label_line_height": 1.1,
+  "label_side": 1.1,
+  "min_ring_text_pt": 5,
+  "ring_baseline_shift": 0.35,
+  "ring_circle_radius": 0.97,
+  "ring_text_max_degrees": 300,
+  "ring_text_radius": 0.74,
+  "ring_text_size_of_ring_radius": 0.22,
+  "ring_text_step_pt": 0.25,
+  "scallop_amplitude": 0.07,
+  "scallop_base": 0.93,
+  "scallop_vertices": 480,
+  "scallops": 24,
+  "star_inner": 0.84,
+  "star_points": 12,
+  "stroke_inset": 0.5
+ },
+ "sheets": {
+  "a4": [
+   2,
+   5,
+   19.4,
+   13.55
+  ],
+  "per_card": [
+   1,
+   1,
+   0.0,
+   0.0
+  ]
+ },
+ "signature": {
+  "gap_mm": 8,
+  "image": 0.56,
+  "line_height": 1.1,
+  "min_title_pt": 6,
+  "name_height": 0.18,
+  "name_top": 0.62,
+  "rule": 0.6,
+  "rule_inset": 0.08,
+  "title_scale": 0.8,
+  "title_top": 0.8,
+  "title_weight": 400
+ },
+ "stocks": {
+  "3x4": {
+   "qr_min": 20,
+   "safe_mm": 3,
+   "size_mm": [
+    76.2,
+    101.6
+   ]
+  },
+  "4x3": {
+   "qr_min": 20,
+   "safe_mm": 3,
+   "size_mm": [
+    101.6,
+    76.2
+   ]
+  },
+  "4x6": {
+   "qr_min": 20,
+   "safe_mm": 3,
+   "size_mm": [
+    101.6,
+    152.4
+   ]
+  },
+  "6x4": {
+   "qr_min": 20,
+   "safe_mm": 3,
+   "size_mm": [
+    152.4,
+    101.6
+   ]
+  },
+  "a4-landscape": {
+   "qr_min": 20,
+   "safe_mm": 3,
+   "size_mm": [
+    297.0,
+    210.0
+   ]
+  },
+  "a4-portrait": {
+   "qr_min": 20,
+   "safe_mm": 3,
+   "size_mm": [
+    210.0,
+    297.0
+   ]
+  },
+  "a5-landscape": {
+   "qr_min": 20,
+   "safe_mm": 3,
+   "size_mm": [
+    210.0,
+    148.0
+   ]
+  },
+  "a5-portrait": {
+   "qr_min": 20,
+   "safe_mm": 3,
+   "size_mm": [
+    148.0,
+    210.0
+   ]
+  },
+  "a6-landscape": {
+   "qr_min": 20,
+   "safe_mm": 3,
+   "size_mm": [
+    148.0,
+    105.0
+   ]
+  },
+  "a6-portrait": {
+   "qr_min": 20,
+   "safe_mm": 3,
+   "size_mm": [
+    105.0,
+    148.0
+   ]
+  },
+  "badge-130x90": {
+   "qr_min": 20,
+   "safe_mm": 3,
+   "size_mm": [
+    130.0,
+    90.0
+   ]
+  },
+  "badge-90x130": {
+   "qr_min": 20,
+   "safe_mm": 3,
+   "size_mm": [
+    90.0,
+    130.0
+   ]
+  },
+  "cr100-landscape": {
+   "qr_min": 18,
+   "safe_mm": 3,
+   "size_mm": [
+    98.5,
+    67.0
+   ]
+  },
+  "cr100-portrait": {
+   "qr_min": 18,
+   "safe_mm": 3,
+   "size_mm": [
+    67.0,
+    98.5
+   ]
+  },
+  "cr79-landscape": {
+   "qr_min": 18,
+   "safe_mm": 3,
+   "size_mm": [
+    83.9,
+    52.1
+   ]
+  },
+  "cr79-portrait": {
+   "qr_min": 18,
+   "safe_mm": 3,
+   "size_mm": [
+    52.1,
+    83.9
+   ]
+  },
+  "cr80-landscape": {
+   "qr_min": 18,
+   "safe_mm": 3,
+   "size_mm": [
+    85.6,
+    53.98
+   ]
+  },
+  "cr80-portrait": {
+   "qr_min": 18,
+   "safe_mm": 3,
+   "size_mm": [
+    53.98,
+    85.6
+   ]
+  },
+  "letter-landscape": {
+   "qr_min": 20,
+   "safe_mm": 3,
+   "size_mm": [
+    279.4,
+    215.9
+   ]
+  },
+  "letter-portrait": {
+   "qr_min": 20,
+   "safe_mm": 3,
+   "size_mm": [
+    215.9,
+    279.4
+   ]
+  }
+ },
+ "text_fit": [
+  {
+   "box_pt": [
+    100,
+    14
+   ],
+   "expected": {
+    "baselines_pt": [
+     9.0
+    ],
+    "lines": [
+     "Alexandra Montgomery"
+    ],
+    "size_pt": 10.0
+   },
+   "id": "single-line",
+   "style": {
+    "align": "left",
+    "font_family": "Outfit",
+    "font_size_pt": 11,
+    "font_weight": 400,
+    "line_height": 1.15,
+    "shrink_to_fit": true,
+    "valign": "top"
+   },
+   "text": "Alexandra Montgomery"
+  },
+  {
+   "box_pt": [
+    100,
+    30
+   ],
+   "expected": {
+    "baselines_pt": [
+     12.25,
+     24.9
+    ],
+    "lines": [
+     "Alexandra",
+     "Montgomery"
+    ],
+    "size_pt": 11
+   },
+   "id": "room-to-wrap",
+   "style": {
+    "align": "left",
+    "font_family": "Outfit",
+    "font_size_pt": 11,
+    "font_weight": 400,
+    "line_height": 1.15,
+    "shrink_to_fit": true,
+    "valign": "middle"
+   },
+   "text": "Alexandra Montgomery"
+  },
+  {
+   "box_pt": [
+    100,
+    14
+   ],
+   "expected": {
+    "baselines_pt": [
+     9.9
+    ],
+    "lines": [
+     "Alexandra\u2026"
+    ],
+    "size_pt": 11
+   },
+   "id": "no-shrink",
+   "style": {
+    "align": "left",
+    "font_family": "Outfit",
+    "font_size_pt": 11,
+    "font_weight": 400,
+    "line_height": 1.15,
+    "shrink_to_fit": false,
+    "valign": "top"
+   },
+   "text": "Alexandra Montgomery"
+  },
+  {
+   "box_pt": [
+    100,
+    30
+   ],
+   "expected": {
+    "baselines_pt": [
+     14.6,
+     27.25
+    ],
+    "lines": [
+     "Alexandra",
+     "Montgomery"
+    ],
+    "size_pt": 11
+   },
+   "id": "paragraphs",
+   "style": {
+    "align": "left",
+    "font_family": "Outfit",
+    "font_size_pt": 11,
+    "font_weight": 400,
+    "line_height": 1.15,
+    "shrink_to_fit": true,
+    "valign": "bottom"
+   },
+   "text": "Alexandra\nMontgomery"
+  },
+  {
+   "box_pt": [
+    30,
+    14
+   ],
+   "expected": {
+    "baselines_pt": [
+     5.4,
+     12.3
+    ],
+    "lines": [
+     "abcdefghij",
+     "klmnopqrs\u2026"
+    ],
+    "size_pt": 6
+   },
+   "id": "minimum-ellipsis",
+   "style": {
+    "align": "left",
+    "font_family": "Outfit",
+    "font_size_pt": 6,
+    "font_weight": 400,
+    "line_height": 1.15,
+    "shrink_to_fit": true,
+    "valign": "top"
+   },
+   "text": "abcdefghij\nklmnopqrst\nuvwxyz"
+  },
+  {
+   "box_pt": [
+    100,
+    5
+   ],
+   "expected": {
+    "baselines_pt": [
+     5.4
+    ],
+    "lines": [
+     "Alexandra\u2026"
+    ],
+    "size_pt": 6
+   },
+   "id": "middle-overflow",
+   "style": {
+    "align": "left",
+    "font_family": "Outfit",
+    "font_size_pt": 6,
+    "font_weight": 400,
+    "line_height": 1.15,
+    "shrink_to_fit": true,
+    "valign": "middle"
+   },
+   "text": "Alexandra\nMontgomery"
+  }
+ ],
+ "watermark": {
+  "baseline_below_center_mm": 4.15030303,
+  "input": {
+   "angle_deg": -30,
+   "asset_id": null,
+   "colour": "#006E63",
+   "kind": "text",
+   "opacity_pct": 10,
+   "text": "SPACE WORKS"
+  },
+  "opacity": 0.1,
+  "pdf_rotation": 30,
+  "size_mm": 12.45090909,
+  "stock": "cr80-landscape"
+ }
+}

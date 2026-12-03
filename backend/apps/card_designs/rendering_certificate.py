@@ -17,10 +17,16 @@ from .data_fields import merge
 from .rendering_background import colour_for
 from .rendering_text import draw, draw_compat, draw_runs, is_compat, runs, string_width, visual
 
-IMAGE, RULE, NAME = 0.56, 0.6, 0.8  # fractions of the signature height: image, rule, name start (= the v2 layout)
+IMAGE, RULE, NAME = 0.56, 0.6, 0.8  # image height, rule position and title position (v2 layout)
 RULE_INSET = 0.08
+NAME_TOP, NAME_HEIGHT = RULE + 0.02, NAME - RULE - 0.02
+SIGNATURE_LEADING, TITLE_WEIGHT, TITLE_SCALE, MIN_TITLE_PT = 1.1, 400, 0.8, 6
 SCALLOPS, STAR_POINTS = 24, 12
+SCALLOP_VERTICES, SCALLOP_BASE, SCALLOP_AMPLITUDE, STAR_INNER = 480, 0.93, 0.07, 0.84
 INNER_RING, RING_TEXT_RADIUS, RING_TEXT_SIZE, RING_SPAN_DEG, OUTER_RING = 0.62, 0.74, 0.22, 300, 0.97  # of the seal radius
+MIN_RING_TEXT_PT, RING_TEXT_STEP_PT, RING_BASELINE_SHIFT = 5.0, 0.25, 0.35
+STROKE_INSET, KEYLINE_WIDTH = 0.5, 0.5
+LABEL_SIDE, LABEL_HALF_HEIGHT, LABEL_LINE_HEIGHT = 1.1, 0.4, 1.1
 
 
 def _text(document, canvas, text, layer, **box):
@@ -37,7 +43,7 @@ def _signatory(document, context, slot):
 def _style(layer, **over):
     return {"font_family": layer["font_family"], "font_weight": layer["font_weight"], "font_size_pt": layer["font_size_pt"],
             "align": layer["align"], "uppercase": layer.get("uppercase", False), "tracking_pt": layer.get("tracking_pt", 0),
-            "line_height": 1.1, "shrink_to_fit": True, "valign": "top", **over}
+            "line_height": SIGNATURE_LEADING, "shrink_to_fit": True, "valign": "top", **over}
 
 
 def _cell(canvas, document, layer, info, x, y, w, h):
@@ -60,10 +66,11 @@ def _cell(canvas, document, layer, info, x, y, w, h):
         return  # placeholder: the rule alone; the name and title are withheld with the image
     top = y + h
     if layer.get("show_name", True):
-        _text(document, canvas, info["name"], _style(layer), colour=colour, x=x, top=top - h * (RULE + 0.02),
-              box_width=w, box_height=h * (NAME - RULE - 0.02))
+        _text(document, canvas, info["name"], _style(layer), colour=colour, x=x, top=top - h * NAME_TOP,
+              box_width=w, box_height=h * NAME_HEIGHT)
     if layer.get("show_title", True) and info.get("title"):
-        _text(document, canvas, info["title"], _style(layer, font_weight=400, font_size_pt=max(6, layer["font_size_pt"] * 0.8)),
+        _text(document, canvas, info["title"],
+              _style(layer, font_weight=TITLE_WEIGHT, font_size_pt=max(MIN_TITLE_PT, layer["font_size_pt"] * TITLE_SCALE)),
               colour=colour, x=x, top=top - h * NAME, box_width=w, box_height=h * (1 - NAME))
 
 
@@ -100,12 +107,12 @@ def _polygon(canvas, points, fill, stroke):
 
 def _points(style, cx, cy, radius):
     if style == "scallop":
-        points = [(cx + radius * (0.93 + 0.07 * math.cos(SCALLOPS * t)) * math.sin(t),
-                   cy + radius * (0.93 + 0.07 * math.cos(SCALLOPS * t)) * math.cos(t))
-                  for t in (math.tau * k / 480 for k in range(480))]
+        points = [(cx + radius * (SCALLOP_BASE + SCALLOP_AMPLITUDE * math.cos(SCALLOPS * t)) * math.sin(t),
+                   cy + radius * (SCALLOP_BASE + SCALLOP_AMPLITUDE * math.cos(SCALLOPS * t)) * math.cos(t))
+                  for t in (math.tau * k / SCALLOP_VERTICES for k in range(SCALLOP_VERTICES))]
     elif style == "star":
-        points = [(cx + radius * (1.0 if k % 2 == 0 else 0.84) * math.sin(math.pi * k / STAR_POINTS),
-                   cy + radius * (1.0 if k % 2 == 0 else 0.84) * math.cos(math.pi * k / STAR_POINTS))
+        points = [(cx + radius * (1.0 if k % 2 == 0 else STAR_INNER) * math.sin(math.pi * k / STAR_POINTS),
+                   cy + radius * (1.0 if k % 2 == 0 else STAR_INNER) * math.cos(math.pi * k / STAR_POINTS))
                   for k in range(2 * STAR_POINTS)]
     else:
         return False
@@ -146,13 +153,13 @@ def draw_seal(canvas, document, side, index, layer, context, box):
         canvas.setStrokeColor(HexColor(colour_for(document, stroke)))
         canvas.setLineWidth(stroke_w)
     flags = {"fill": int(bool(fill)), "stroke": int(bool(stroke) and stroke_w > 0)}
-    points = _points(layer["style"], cx, cy, radius - stroke_w / 2)
+    points = _points(layer["style"], cx, cy, radius - stroke_w * STROKE_INSET)
     if points:
         _polygon(canvas, points, **flags)
     else:
-        canvas.circle(cx, cy, radius * OUTER_RING - stroke_w / 2, **flags)
+        canvas.circle(cx, cy, radius * OUTER_RING - stroke_w * STROKE_INSET, **flags)
     if stroke:  # the inner keyline that bounds the ring text
-        canvas.setLineWidth(stroke_w / 2)
+        canvas.setLineWidth(stroke_w * KEYLINE_WIDTH)
         canvas.circle(cx, cy, radius * INNER_RING, fill=0, stroke=1)
     ring = layer.get("ring_text", "")
     if ring:
@@ -161,8 +168,8 @@ def draw_seal(canvas, document, side, index, layer, context, box):
     if label.strip():
         spec = layer["label_style"]
         style = {"font_family": spec["font_family"], "font_weight": spec["font_weight"], "font_size_pt": spec["font_size_pt"],
-                 "align": "center", "valign": "middle", "uppercase": False, "tracking_pt": 0, "line_height": 1.1,
+                 "align": "center", "valign": "middle", "uppercase": False, "tracking_pt": 0, "line_height": LABEL_LINE_HEIGHT,
                  "shrink_to_fit": True}
-        side_len = radius * 1.1
-        draw(canvas, label, style, colour=colour_for(document, spec["colour"]), x=cx - side_len / 2, top=cy + side_len * 0.4,
-             box_width=side_len, box_height=side_len * 0.8)
+        side_len = radius * LABEL_SIDE
+        draw(canvas, label, style, colour=colour_for(document, spec["colour"]), x=cx - side_len / 2,
+             top=cy + side_len * LABEL_HALF_HEIGHT, box_width=side_len, box_height=side_len * (2 * LABEL_HALF_HEIGHT))

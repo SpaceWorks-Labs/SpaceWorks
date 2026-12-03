@@ -29,6 +29,11 @@ def test_compat_fixture_matches_the_server_code():
         "run: python scripts/export_studio_fixtures.py"
 
 
+def test_render_parity_fixture_matches_the_server_code():
+    actual = (FIXTURES / "render_parity_cases.json").read_text(encoding="utf-8")
+    assert actual == _dump(_script().render_parity_cases()), "run: python scripts/export_studio_fixtures.py"
+
+
 def test_the_plan_fixture_covers_every_case_kind():
     kinds = {case["kind"] for case in json.loads((FIXTURES / "studio_plan_cases.json").read_text(encoding="utf-8"))["cases"]}
     assert kinds == {"barcode", "gradient", "icon", "mask_radius", "photo_pick", "place", "polygon", "rich_plan"}

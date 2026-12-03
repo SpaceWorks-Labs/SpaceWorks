@@ -1,10 +1,10 @@
-"""Write backend/apps/card_designs/fixtures/studio_plan_cases.json and studio_compat_cases.json.
+"""Write the Studio, certificate and physical render parity fixtures.
 
 The golden fixtures the Card Studio TS twin is checked against (decision 314(b)): each case is a document or layer plus
 its expected resolved geometry/attributes, produced by the REAL server code. Regenerate with:
     python scripts/export_studio_fixtures.py
 The guard test backend/tests/parity_0120/card_engine/test_fixtures.py fails if a fixture drifts from the code.
-Needs Django settings only for gettext; stubbed settings are enough (see `_bootstrap`).
+Stubbed Django settings are enough (see `_bootstrap`). Use the backend environment for font and PDFium dependencies.
 """
 import json
 import sys
@@ -13,6 +13,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "backend" / "apps" / "card_designs" / "fixtures"
 sys.path.insert(0, str(ROOT / "backend"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from export_render_parity_cases import render_parity_cases
 
 
 def _bootstrap():
@@ -249,7 +252,8 @@ def main():
     OUT.mkdir(exist_ok=True)
     for name, data in (("studio_plan_cases.json", plan_cases()), ("studio_compat_cases.json", compat_cases()),
                        ("certificate_compat_cases.json", certificate_compat_cases()),
-                       ("certificate_plan_cases.json", certificate_plan_cases())):
+                       ("certificate_plan_cases.json", certificate_plan_cases()),
+                       ("render_parity_cases.json", render_parity_cases())):
         (OUT / name).write_text(json.dumps(data, indent=1, sort_keys=True) + "\n", encoding="utf-8", newline="\n")
         print("wrote", name)
 

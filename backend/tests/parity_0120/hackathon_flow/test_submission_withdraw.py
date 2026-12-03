@@ -6,8 +6,10 @@ import pytest
 from django.db import transaction
 
 from apps.events.models import Event
+from apps.events.services_capabilities import admit_capabilities
 from apps.events.submissions.errors import SubmissionError
 from apps.events.submissions.models_projects import HackathonSubmission
+from apps.events.submissions.pii import prepare_documents
 from apps.events.submissions.ports import SubmissionContext
 from apps.events.submissions.workflow import command
 from tests.events.ticketing_helpers import account
@@ -21,12 +23,19 @@ def w(monkeypatch):
     row = world(monkeypatch, teams=1)
     row.member = account(f"teammate-{uuid4().hex[:8]}")
     boundary, leader = row.boundary, row.teams[0].user
+    members = (leader.pk, row.member.pk)
 
     @contextmanager
-    def locked(*, actor=None, event_id=None, team_id=None, action=None):
-        with transaction.atomic():
-            event = Event.objects.select_for_update().get(pk=row.event.pk)
-            yield SubmissionContext(event=event, team_id=team_id, member_ids=(leader.pk, row.member.pk),
+    def locked(*, actor, event_id, team_id, action):
+        def revalidate(event):
+            assert (event.pk, team_id) == (row.event.pk, row.teams[0].team.pk)
+            assert actor.pk in members
+
+        # Each command starts a fresh strict scope, so the fixture boundary admits it there.
+        admit_capabilities(row.event, "submissions.boundary_runtime.locked", actor=actor, revalidate=revalidate)
+        with prepare_documents(event_id), transaction.atomic():
+            event = Event.objects.select_for_update().get(pk=event_id)
+            yield SubmissionContext(event=event, team_id=team_id, member_ids=members,
                                     leader_id=leader.pk, deadline=event.ends_at, late_policy="reject")
     boundary.locked = locked
     return row
@@ -40,22 +49,27 @@ def withdraw_as(w, actor, version):
 def refused(call):
     with pytest.raises(SubmissionError) as caught:
         call()
-    return caught.value.detail["code"]
+    return caught.value.status_code, caught.value.detail["code"]
 
 
 def test_a_team_member_who_is_not_the_leader_cannot_withdraw(w):
     version = save(w)["version"]
-    assert refused(lambda: withdraw_as(w, w.member, version)) == "leader_required"
-    assert HackathonSubmission.objects.get(team=w.teams[0].team).state == "draft"
+    assert refused(lambda: withdraw_as(w, w.member, version)) == (403, "leader_required")
+    project = HackathonSubmission.objects.get(team=w.teams[0].team)
+    assert (project.state, project.version) == ("draft", version)
 
 
 def test_the_leader_withdraws(w):
     version = save(w)["version"]
     assert run(w, "withdraw", version)["state"] == "withdrawn"
+    project = HackathonSubmission.objects.get(team=w.teams[0].team)
+    assert (project.state, project.version) == ("withdrawn", version + 1)
 
 
 def test_a_disqualified_project_cannot_be_withdrawn_over_the_decision(w):
-    save(w)
-    project = HackathonSubmission.objects.get(team=w.teams[0].team)
-    HackathonSubmission.objects.filter(pk=project.pk).update(state="disqualified")
-    assert refused(lambda: run(w, "withdraw", project.version)) == "invalid_transition"
+    saved = save(w)
+    projects = HackathonSubmission.objects.filter(pk=saved["id"])
+    assert projects.update(state="disqualified") == 1
+    assert refused(lambda: run(w, "withdraw", saved["version"])) == (409, "invalid_transition")
+    project = projects.get()
+    assert (project.state, project.version) == ("disqualified", saved["version"])

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { LogoLoader } from "../../components/LogoLoader";
 import { EmptyState, StatusPill } from "../../components/ui";
 import { QueryErrors } from "../../components/ui/QueryErrors";
-import { formatDate } from "../../lib/format";
+import { formatDate, formatNumber } from "../../lib/format";
 import { guestErrorText } from "../guestPasses/api";
 import { quizKeys, quizStaffApi, type QuizSummary } from "./quizApi";
 import { QuizAttempts } from "./QuizAttempts";
@@ -39,6 +39,7 @@ export function QuizDesk({ makerspaceId }: { makerspaceId: number }) {
     {list.isLoading ? <LogoLoader label={t`Loading tests…`} size={48} className="min-h-16 py-3" /> : null}
     <QueryErrors queries={[list]} />
     {list.isSuccess && !rows.length ? <EmptyState message={archived ? t`No archived tests.` : t`No tests yet. Create one to check what members know.`} /> : null}
+    {list.data?.truncated ? <p className="text-sm text-muted">{t`Showing ${formatNumber(rows.length)} of ${formatNumber(list.data.count)} tests.`}</p> : null}
     <ul className="grid gap-3">{rows.map(row => <li key={row.id} className="flex flex-wrap items-start gap-3 rounded-2xl border border-line bg-panel p-4">
       <div className="min-w-0 flex-1 basis-56"><p className="title-section break-words">{row.title}</p>
         <p className="text-sm text-muted">{t`Questions`}: {row.question_count} · {t`Attempts`}: {row.attempts} · {t`Revision ${row.revision}`} · {formatDate(row.updated_at)}</p></div>

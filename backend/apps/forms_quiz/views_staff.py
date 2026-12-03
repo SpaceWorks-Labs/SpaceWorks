@@ -5,26 +5,28 @@ All under `/api/v1/admin/makerspaces/<id>/quizzes...`. Gate: `manage_members` + 
 Every write goes through `services_quiz` (audited, one immutable `FormVersion` per schema change).
 """
 from django.core.exceptions import ValidationError as SchemaError
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.http import Http404
+from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
-from django.utils.translation import gettext
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_membership_l4_common import staff_space
 from apps.forms_schema import validate_form_schema
 from apps.forms_schema.quiz import strip_for_member
+from apps.makerspaces.member_unit_scope import allowed_member_ids
 from apps.openapi_errors import errors
 from . import services_quiz as services
 from .models import FormVersion, Quiz
-from .serializers import (QuizInputSerializer, QuizListItemSerializer, QuizPatchSerializer, QuizPreviewInputSerializer,
-                          QuizPreviewOutputSerializer, QuizStaffSerializer, QuizVersionDiffSerializer,
-                          QuizVersionListSerializer)
+from .serializers import (QuizInputSerializer, QuizListItemSerializer, QuizListSerializer, QuizPatchSerializer,
+                          QuizPreviewInputSerializer, QuizPreviewOutputSerializer, QuizStaffSerializer,
+                          QuizVersionDiffSerializer, QuizVersionListSerializer)
 
 TAG = "Membership tests"
 NO_STORE = {"Cache-Control": "private, no-store"}
+LIST_CAP = 200
 
 
 def quiz_space(request, makerspace_id):
@@ -42,14 +44,22 @@ class QuizListView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=[TAG], summary="Tests of the space",
+                   description="Attempt totals include only members the staff actor may manage.",
                    parameters=[OpenApiParameter("archived", bool, required=False)],
-                   responses={200: QuizListItemSerializer(many=True), **errors(401, 403, 404)})
+                   responses={200: QuizListSerializer, **errors(401, 403, 404)})
     def get(self, request, makerspace_id):
         space = quiz_space(request, makerspace_id)
         rows = Quiz.objects.filter(makerspace=space, archived_at__isnull=request.query_params.get("archived") != "1")
-        counts = dict(rows.annotate(n=Count("attempts")).values_list("pk", "n"))
-        data = QuizListItemSerializer(rows[:200], many=True, context={"attempt_counts": counts}).data
-        return Response({"count": len(data), "results": data}, headers=NO_STORE)
+        count = rows.count()
+        allowed = allowed_member_ids(request.user, space.pk, services.MANAGE)
+        attempt_scope = Q(attempts__makerspace=space)
+        if allowed is not None:
+            attempt_scope &= Q(attempts__membership_id__in=allowed)
+        page = list(rows.annotate(attempt_count=Count("attempts", filter=attempt_scope))
+                    .order_by("title", "pk")[:LIST_CAP])
+        counts = {row.pk: row.attempt_count for row in page}
+        data = QuizListItemSerializer(page, many=True, context={"attempt_counts": counts}).data
+        return Response({"count": count, "truncated": count > len(data), "results": data}, headers=NO_STORE)
 
     @extend_schema(tags=[TAG], summary="Create a test", request=QuizInputSerializer,
                    description="Validates the schema with the test rules (answer key, points, pass mark). "
@@ -143,7 +153,7 @@ class QuizPreviewView(APIView):
         data.is_valid(raise_exception=True)
         raw = data.validated_data["schema"]
         if not isinstance(raw, dict):
-            raise ValidationError({"schema": "Send the test as a form schema."})
+            raise ValidationError({"schema": gettext("Send the test as a form schema.")})
         try:
             schema = validate_form_schema({**raw, "schema_version": 2, "revision": 1, "form_id": raw.get("form_id", "quiz")},
                                           context="quiz")

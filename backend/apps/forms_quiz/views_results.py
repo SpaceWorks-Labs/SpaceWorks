@@ -14,9 +14,9 @@ from apps.makerspaces.member_unit_scope import allowed_member_ids
 from apps.openapi_errors import errors
 from . import services_attempts as attempts
 from .models import QuizAttempt
-from .serializers import (QuizAttemptDetailSerializer, QuizAttemptStaffSerializer, QuizGradeInputSerializer,
-                          QuizResultsSerializer)
-from .views_staff import NO_STORE, TAG, quiz_row, quiz_space
+from .serializers import (QuizAttemptDetailSerializer, QuizAttemptListSerializer, QuizAttemptStaffSerializer,
+                          QuizGradeInputSerializer, QuizResultsSerializer)
+from .views_staff import LIST_CAP, NO_STORE, TAG, quiz_row, quiz_space
 
 RESULT_CAP = 2000
 CHOICE_KINDS = {"single_choice", "dropdown", "multi_choice", "yes_no"}
@@ -41,7 +41,8 @@ def _chosen(question, value):
 def summarise(schema, rows):
     """Per-question counts from the stored verdicts, plus an option histogram for choice questions."""
     stats = {q["id"]: {"id": q["id"], "label": q["label"], "type": q["type"], "answered": 0, "correct": 0,
-                       "incorrect": 0, "pending": 0, "points": 0, "max_points": 0, "choices": Counter()}
+                       "incorrect": 0, "pending": 0, "points": 0, "max_points": 0, "choices": Counter(),
+                       "option_labels": {option["id"]: option["label"] for option in q.get("options", [])}}
              for q in schema["questions"]}
     types = {q["id"]: q for q in schema["questions"]}
     for attempt in rows:
@@ -68,8 +69,7 @@ class QuizResultsView(APIView):
 
     @extend_schema(tags=[TAG], summary="Results with per-question summaries", responses={
         200: QuizResultsSerializer, **errors(401, 403, 404)},
-        description="Counts every attempt of the revision the test is at now (older revisions are listed in "
-                    "attempts). Capped at 2000 attempts.")
+        description="Summarises up to 2000 attempts of the current revision. Older revisions are listed in attempts.")
     def get(self, request, makerspace_id, pk):
         space = quiz_space(request, makerspace_id)
         quiz = quiz_row(space, pk)
@@ -88,14 +88,15 @@ class QuizAttemptsView(APIView):
 
     @extend_schema(tags=[TAG], summary="Attempts of a test",
                    parameters=[OpenApiParameter("status", str, required=False)],
-                   responses={200: QuizAttemptStaffSerializer(many=True), **errors(401, 403, 404)})
+                   responses={200: QuizAttemptListSerializer, **errors(401, 403, 404)})
     def get(self, request, makerspace_id, pk):
         space = quiz_space(request, makerspace_id)
-        rows = scoped_attempts(request, space, quiz_row(space, pk)).order_by("-submitted_at")
+        rows = scoped_attempts(request, space, quiz_row(space, pk)).order_by("-submitted_at", "-pk")
         if request.query_params.get("status") in {s.value for s in QuizAttempt.Status}:
             rows = rows.filter(status=request.query_params["status"])
-        data = QuizAttemptStaffSerializer(rows[:200], many=True).data
-        return Response({"count": len(data), "results": data}, headers=NO_STORE)
+        count = rows.count()
+        data = QuizAttemptStaffSerializer(rows[:LIST_CAP], many=True).data
+        return Response({"count": count, "truncated": count > len(data), "results": data}, headers=NO_STORE)
 
 
 class AttemptDetailView(APIView):

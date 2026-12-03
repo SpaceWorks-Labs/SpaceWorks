@@ -18,7 +18,7 @@ export function PageSectionForm({ section, assets, kind, onChange }: {
     {section.type === "gallery" || section.type === "team" || section.type === "testimonials" || section.type === "links" ? <SectionEntryForms section={section} assets={assets} onChange={onChange} /> : null}
     {section.type === "stats" ? <div className="grid gap-2">{(["show_public_inventory_units", "show_published_event_count", "publish_public_member_count"] as const).filter(key => kind === "makerspace" || key === "show_published_event_count").map(key => <label key={key} className="flex min-h-11 items-center gap-2 text-sm">
       <input type="checkbox" checked={section.payload[key]} onChange={e => onChange({ ...section, payload: { ...section.payload, [key]: e.target.checked } })} />
-      {{ show_public_inventory_units: "Publish the exact-count inventory subset", show_published_event_count: "Publish public event count", publish_public_member_count: "Consent to publish the active public member aggregate" }[key]}
+      {{ show_public_inventory_units: t`Publish the exact-count inventory subset`, show_published_event_count: t`Publish public event count`, publish_public_member_count: t`Consent to publish the active public member aggregate` }[key]}
     </label>)}<p className="text-sm text-muted">{t`Only metrics supported for this owner are accepted by the server. No private activity or hidden stock totals are published.`}</p></div> : null}
     {section.type === "location" ? <div className="grid gap-3">
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={section.payload.enabled_publicly} onChange={e => onChange({ ...section, payload: { ...section.payload, enabled_publicly: e.target.checked } })} />{t`Publish this location`}</label>

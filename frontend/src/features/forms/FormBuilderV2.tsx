@@ -34,7 +34,8 @@ export function FormBuilderV2({ value, onChange, errors = {}, context, memberCar
   const move = (index: number, direction: number) => {
     const questions = [...value.questions];
     [questions[index], questions[index + direction]] = [questions[index + direction], questions[index]];
-    onChange({ ...value, questions }); setAnnouncement(`Moved question to position ${index + direction + 1}. Validate conditions before saving.`);
+    const position = index + direction + 1;
+    onChange({ ...value, questions }); setAnnouncement(t`Moved question to position ${position}. Validate conditions before saving.`);
   };
   const duplicate = (index: number) => {
     const source = value.questions[index];

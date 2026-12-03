@@ -13,6 +13,7 @@ from apps.inventory.public_stats_cache import cached
 from apps.inventory.public_stats_serializers import PublicStatsPageSerializer
 from apps.makerspaces.lookup import get_public_makerspace
 from apps.openapi import PUBLIC_API_AUTH_PARAMETERS
+from apps.openapi_errors import errors
 
 
 @extend_schema(
@@ -33,7 +34,7 @@ from apps.openapi import PUBLIC_API_AUTH_PARAMETERS
             description="Public makerspace code (for example TSEL) or slug.",
         ),
     ],
-    responses=PublicStatsPageSerializer,
+    responses={200: PublicStatsPageSerializer, **errors(404, 429)},
 )
 class PublicMakerspaceStatsView(APIView):
     permission_classes = [AllowAny]

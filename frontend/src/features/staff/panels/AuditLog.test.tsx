@@ -1,6 +1,6 @@
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuditLog } from "./AuditLog";
@@ -69,6 +69,9 @@ describe("AuditLog", () => {
     renderPanel();
     expect(await screen.findByText("Request issued")).toBeTruthy();
     fireEvent.click(screen.getByText("View details"));
+    const details = document.getElementById(screen.getByRole("button", { name: "Hide details" }).getAttribute("aria-controls")!);
+    expect(within(details!).getByText("Request issued")).toBeInTheDocument();
+    expect(within(details!).getByText("request.issued", { selector: "code" })).toBeInTheDocument();
     expect(screen.getByText(/box_id: 4/)).toBeTruthy();
     expect(screen.getByText(/some details withheld/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Hide details" }));
@@ -127,14 +130,14 @@ describe("AuditLog", () => {
 
 describe("verificationVerdict", () => {
   it("never claims full verification without every dimension", () => {
-    expect(verificationVerdict(run())).toBe("All entries fully verified.");
+    expect(verificationVerdict(run())).toBe("verified");
     expect(verificationVerdict(run({}, { anchor_status: "not_configured", externally_anchored_count: 0 })))
-      .toBe("No invalid entries found; verification coverage is incomplete.");
+      .toBe("partial");
     expect(verificationVerdict(run({}, { unbatched_count: 1, local_batch_verified_count: 1 })))
-      .toBe("No invalid entries found; verification coverage is incomplete.");
-    expect(verificationVerdict(run({}, { mac_invalid_count: 1 }))).toBe("Integrity problems were found in this range.");
-    expect(verificationVerdict(run({ state: "RUNNING", terminal: false }))).toBe("Verification in progress…");
-    expect(verificationVerdict(run({ state: "TIMED_OUT" }))).toBe("Verification did not complete.");
+      .toBe("partial");
+    expect(verificationVerdict(run({}, { mac_invalid_count: 1 }))).toBe("problems");
+    expect(verificationVerdict(run({ state: "RUNNING", terminal: false }))).toBe("in_progress");
+    expect(verificationVerdict(run({ state: "TIMED_OUT" }))).toBe("did_not_complete");
   });
 });
 

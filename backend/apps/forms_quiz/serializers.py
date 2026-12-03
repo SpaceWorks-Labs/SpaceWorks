@@ -63,22 +63,29 @@ class QuizStaffSerializer(QuizListItemSerializer):
         read_only_fields = fields
 
 
-class QuizMemberSerializer(serializers.ModelSerializer):
-    """Never carries the answer key or per-question feedback: `strip_for_member`."""
-    schema = serializers.SerializerMethodField()
+class QuizMemberListItemSerializer(serializers.ModelSerializer):
     attempts_left = serializers.SerializerMethodField()
 
     class Meta:
         model = Quiz
-        fields = ("id", "title", "description", "revision", "schema", "attempts_left")
+        fields = ("id", "title", "description", "revision", "attempts_left")
         read_only_fields = fields
-
-    def get_schema(self, obj) -> dict:
-        return strip_for_member(obj.schema)
 
     def get_attempts_left(self, obj) -> int | None:
         membership = self.context.get("membership")
         return attempts_left(obj, membership) if membership else None
+
+
+class QuizMemberSerializer(QuizMemberListItemSerializer):
+    """Never carries the answer key or per-question feedback: `strip_for_member`."""
+    schema = serializers.SerializerMethodField()
+
+    class Meta(QuizMemberListItemSerializer.Meta):
+        fields = QuizMemberListItemSerializer.Meta.fields + ("schema",)
+        read_only_fields = fields
+
+    def get_schema(self, obj) -> dict:
+        return strip_for_member(obj.schema)
 
 
 class QuizAttemptStaffSerializer(serializers.ModelSerializer):
@@ -96,7 +103,8 @@ class QuizAttemptStaffSerializer(serializers.ModelSerializer):
 
 class QuizAttemptMemberSerializer(serializers.ModelSerializer):
     """What a member may read about their own attempt, per the test's `show_results` setting."""
-    result = serializers.SerializerMethodField()
+    result = serializers.SerializerMethodField(
+        help_text="Full results include question labels from the revision the attempt was graded on.")
 
     class Meta:
         model = QuizAttempt
@@ -104,7 +112,13 @@ class QuizAttemptMemberSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_result(self, obj) -> dict:
-        return member_view(attempt_schema(obj), obj.result)
+        schema = attempt_schema(obj)
+        result = member_view(schema, obj.result)
+        if "questions" in result:
+            labels = {question["id"]: question["label"] for question in schema["questions"]}
+            for question in result["questions"]:
+                question["label"] = labels[question["id"]]
+        return result
 
 
 class QuizAttemptDetailSerializer(QuizAttemptStaffSerializer):
@@ -115,6 +129,28 @@ class QuizAttemptDetailSerializer(QuizAttemptStaffSerializer):
     class Meta(QuizAttemptStaffSerializer.Meta):
         fields = QuizAttemptStaffSerializer.Meta.fields + ("answers", "schema")
         read_only_fields = fields
+
+
+class CountedQuizListSerializer(serializers.Serializer):
+    count = serializers.IntegerField(help_text="Total matching records before the list cap.")
+    truncated = serializers.BooleanField(help_text="True when more matching records exist than were returned.")
+
+
+class QuizListSerializer(CountedQuizListSerializer):
+    results = QuizListItemSerializer(many=True)
+
+
+class QuizAttemptListSerializer(CountedQuizListSerializer):
+    results = QuizAttemptStaffSerializer(many=True)
+
+
+class MemberQuizListSerializer(CountedQuizListSerializer):
+    results = QuizMemberListItemSerializer(many=True)
+
+
+class MemberQuizAttemptListSerializer(serializers.Serializer):
+    attempts_left = serializers.IntegerField(allow_null=True)
+    results = QuizAttemptMemberSerializer(many=True)
 
 
 class QuizPreviewOutputSerializer(serializers.Serializer):
@@ -133,6 +169,7 @@ class QuizQuestionSummarySerializer(serializers.Serializer):
     points = serializers.IntegerField()
     max_points = serializers.IntegerField()
     choices = serializers.DictField(child=serializers.IntegerField(), help_text="Answers per option id (choice questions).")
+    option_labels = serializers.DictField(child=serializers.CharField(), help_text="Option labels from this test revision.")
 
 
 class QuizResultsSerializer(serializers.Serializer):

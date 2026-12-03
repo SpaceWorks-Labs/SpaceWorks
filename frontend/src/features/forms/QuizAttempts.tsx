@@ -5,8 +5,9 @@ import { useState } from "react";
 import { LogoLoader } from "../../components/LogoLoader";
 import { EmptyState, StatusPill } from "../../components/ui";
 import { QueryErrors } from "../../components/ui/QueryErrors";
-import { formatDateTime } from "../../lib/format";
+import { formatDateTime, formatNumber } from "../../lib/format";
 import { guestErrorText } from "../guestPasses/api";
+import { QuestionInput } from "./QuestionInput";
 import { quizKeys, quizStaffApi, type QuizStatus } from "./quizApi";
 
 const tone = (status: QuizStatus) => status === "passed" ? "success" : status === "failed" ? "danger" : "warn";
@@ -38,7 +39,12 @@ function AttemptReview({ makerspaceId, attemptId, onDone }: { makerspaceId: numb
         const answer = answerOf(q.id);
         return <li key={q.id} className="grid gap-1 text-sm">
           <p className="font-semibold">{q.label} <span className="font-normal text-muted">({verdict?.points ?? 0}/{q.quiz?.points})</span></p>
-          <p className="whitespace-pre-wrap break-words text-ink">{typeof answer === "string" ? answer : JSON.stringify(answer ?? "")}</p>
+          {answer != null && typeof answer === "object"
+            ? <fieldset disabled><QuestionInput question={q} value={answer} onChange={() => {}} /></fieldset>
+            : <p className="whitespace-pre-wrap break-words text-ink">
+              {answer == null ? t`No answer submitted.` : typeof answer === "boolean" ? (answer ? t`Yes` : t`No`)
+                : typeof answer === "number" ? formatNumber(answer) : String(answer)}
+            </p>}
           {open ? <label className="grid max-w-xs gap-1">{t`Points awarded for ${q.label}`}<input className="desk-input" type="number" min={0} max={q.quiz?.points} step={1}
             value={scores[q.id] ?? ""} onChange={e => setScores({ ...scores, [q.id]: Math.trunc(Number(e.target.value)) })} /></label> : null}
         </li>;
@@ -63,6 +69,7 @@ export function QuizAttempts({ makerspaceId, quizId }: { makerspaceId: number; q
     {list.isLoading ? <LogoLoader label={t`Loading attempts…`} size={48} className="min-h-16 py-3" /> : null}
     <QueryErrors queries={[list]} />
     {list.isSuccess && !rows.length ? <EmptyState message={t`No attempts yet.`} /> : null}
+    {list.data?.truncated ? <p className="text-sm text-muted">{t`Showing ${formatNumber(rows.length)} of ${formatNumber(list.data.count)} attempts.`}</p> : null}
     <ul className="grid gap-2">{rows.map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-panel p-3">
       <div className="min-w-0 flex-1 basis-56"><p className="title-section break-words">{row.member_name}</p>
         <p className="text-sm text-muted">{t`Attempt ${row.number}`} · {t`Revision ${row.quiz_revision}`} · {formatDateTime(row.submitted_at)}</p></div>

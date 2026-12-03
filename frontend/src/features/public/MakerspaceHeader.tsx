@@ -18,7 +18,7 @@ export function MakerspaceHeader({ name, bootstrap, actions }: Props) {
   return <header className="mb-10 grid gap-5" aria-labelledby="makerspace-title">
     {makerspace.cover_image_url ? <img src={makerspace.cover_image_url} alt="" className="h-40 w-full rounded-2xl border border-line object-cover sm:h-56" /> : null}
     <div className="flex min-w-0 flex-wrap items-center gap-4">
-      {makerspace.logo_url ? <img src={makerspace.logo_url} alt={`${name} logo`} className="h-16 w-16 shrink-0 rounded-xl border border-line bg-panel object-contain" /> : null}
+      {makerspace.logo_url ? <img src={makerspace.logo_url} alt={t`${name} logo`} className="h-16 w-16 shrink-0 rounded-xl border border-line bg-panel object-contain" /> : null}
       <div className="min-w-0 flex-1 basis-56">
         <h1 id="makerspace-title" className="break-words font-accent text-3xl leading-10 font-semibold text-ink sm:text-4xl sm:leading-[48px]">{name}</h1>
         {lede ? <p className="mt-2 max-w-2xl text-base leading-6 text-muted">{lede}</p> : null}

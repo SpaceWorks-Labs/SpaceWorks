@@ -6,17 +6,18 @@ import type { FormSchemaV2 } from "./types";
 export type QuizStatus = "pending_review" | "passed" | "failed";
 export type QuizSummary = { id: number; title: string; description: string; revision: number; archived_at: string | null; created_at: string; updated_at: string; question_count: number; attempts: number };
 export type QuizStaff = QuizSummary & { schema: FormSchemaV2 };
-export type QuestionVerdict = { id: string; max_points: number; points: number; status: "correct" | "incorrect" | "pending"; feedback?: string; correct?: unknown };
+export type QuestionVerdict = { id: string; label?: string; max_points: number; points: number; status: "correct" | "incorrect" | "pending"; feedback?: string; correct?: unknown };
 export type QuizResult = { points?: number; max_points?: number; percent?: number | null; passed: boolean | null; status: QuizStatus; pending_ids?: string[]; questions?: QuestionVerdict[] };
 export type StaffAttempt = { id: number; quiz: number; membership: number; member_name: string; number: number; quiz_revision: number; status: QuizStatus; result: QuizResult; submitted_at: string; graded_at: string | null };
 export type AttemptDetail = StaffAttempt & { answers: { id: string; value?: unknown }[]; schema: FormSchemaV2 };
 export type MemberQuiz = { id: number; title: string; description: string; revision: number; attempts_left: number | null; schema?: FormSchemaV2 };
 export type MemberAttempt = { id: number; number: number; status: QuizStatus; submitted_at: string; result: QuizResult };
-export type QuestionSummary = { id: string; label: string; type: string; answered: number; correct: number; incorrect: number; pending: number; points: number; max_points: number; choices: Record<string, number> };
+export type QuestionSummary = { id: string; label: string; type: string; answered: number; correct: number; incorrect: number; pending: number; points: number; max_points: number; choices: Record<string, number>; option_labels?: Record<string, string> };
 export type QuizResults = { quiz_id: number; revision: number; attempts: number; passed: number; failed: number; pending_review: number; average_percent: number | null; questions: QuestionSummary[] };
 export type VersionRow = { revision: number; created_at: string; created_by: number | null };
 export type SchemaDiff = { from_revision: number; to_revision: number; added: { id: string; label: string }[]; removed: { id: string; label: string }[]; moved: { id: string }[]; changed: { id: string; label: string; fields: Record<string, unknown> }[]; sections: unknown[]; settings: unknown[]; identical?: boolean };
 export type QuizInput = { title: string; description?: string; schema: FormSchemaV2 };
+type CountedList<T> = { count: number; truncated: boolean; results: T[] };
 
 const json = (method: string, body?: unknown): RequestInit => ({ method, body: body === undefined ? undefined : JSON.stringify(body) });
 const base = (id: number) => `/admin/makerspaces/${id}/quizzes`;
@@ -35,7 +36,7 @@ export const quizKeys = {
 };
 
 export const quizStaffApi = {
-  list: (space: number, archived = false) => staffRequest<{ count: number; results: QuizSummary[] }>(`${base(space)}${archived ? "?archived=1" : ""}`),
+  list: (space: number, archived = false) => staffRequest<CountedList<QuizSummary>>(`${base(space)}${archived ? "?archived=1" : ""}`),
   get: (space: number, id: number) => staffRequest<QuizStaff>(`${base(space)}/${id}`),
   create: (space: number, input: QuizInput) => staffRequest<QuizStaff>(base(space), json("POST", input)),
   update: (space: number, id: number, input: Partial<QuizInput>) => staffRequest<QuizStaff>(`${base(space)}/${id}`, json("PATCH", input)),
@@ -44,13 +45,13 @@ export const quizStaffApi = {
   versions: (space: number, id: number) => staffRequest<{ current: number; results: VersionRow[] }>(`${base(space)}/${id}/versions`),
   diff: (space: number, id: number, from: number, to: number) => staffRequest<SchemaDiff>(`${base(space)}/${id}/versions/diff?from=${from}&to=${to}`),
   results: (space: number, id: number) => staffRequest<QuizResults>(`${base(space)}/${id}/results`),
-  attempts: (space: number, id: number, status = "") => staffRequest<{ count: number; results: StaffAttempt[] }>(`${base(space)}/${id}/attempts${status ? `?status=${status}` : ""}`),
+  attempts: (space: number, id: number, status = "") => staffRequest<CountedList<StaffAttempt>>(`${base(space)}/${id}/attempts${status ? `?status=${status}` : ""}`),
   attempt: (space: number, id: number) => staffRequest<AttemptDetail>(`/admin/makerspaces/${space}/quiz-attempts/${id}`),
   grade: (space: number, id: number, scores: Record<string, number>) => staffRequest<StaffAttempt>(`/admin/makerspaces/${space}/quiz-attempts/${id}/grade`, json("POST", { scores })),
 };
 
 export const quizMemberApi = {
-  list: (space: number) => memberRequest<{ count: number; results: MemberQuiz[] }>(`/member/makerspaces/${space}/quizzes`),
+  list: (space: number) => memberRequest<CountedList<MemberQuiz>>(`/member/makerspaces/${space}/quizzes`),
   get: (space: number, id: number) => memberRequest<MemberQuiz>(`/member/makerspaces/${space}/quizzes/${id}`),
   attempts: (space: number, id: number) => memberRequest<{ attempts_left: number | null; results: MemberAttempt[] }>(`/member/makerspaces/${space}/quizzes/${id}/attempts`),
   // `revision` is the one the member read: a test edited since then answers 409 `quiz_changed` and uses no attempt (decision 1133).

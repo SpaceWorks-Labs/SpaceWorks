@@ -18,7 +18,7 @@ export function LandingHero({ search, onSearch, shown, total }: {
         <h1 id="landing-title" className="sw-hero-title"><span className="block">{t`Less searching.`}</span> <span className="block">{t`More making.`}</span></h1>
         <p className="sw-hero-lede max-w-xl min-[1680px]:max-w-3xl">{t`Find shared tools and your next community workshop.`}</p>
         <form role="search" className="mt-2 grid w-full min-w-0 gap-3 md:max-w-[440px] xl:mt-4 xl:max-w-[600px]" onSubmit={event => event.preventDefault()}>
-          <FilterBar variant="hero" searchLabel="Search makerspaces" placeholder={t`Search by name, code or place`} value={search} onChange={onSearch} />
+          <FilterBar variant="hero" searchLabel={t`Search makerspaces`} placeholder={t`Search by name, code or place`} value={search} onChange={onSearch} />
           <div className="flex min-h-11 flex-wrap items-center gap-3">
             <p className="text-sm font-medium tabular-nums" aria-live="polite">{plural(total, { one: `${shown} / # space`, other: `${shown} / # spaces` })}</p>
             {search ? <button className="desk-button" type="button" onClick={() => onSearch("")}>{t`Clear search`}</button> : null}

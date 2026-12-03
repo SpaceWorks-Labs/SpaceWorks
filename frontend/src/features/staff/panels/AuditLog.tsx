@@ -63,7 +63,7 @@ export function AuditLog({ makerspaceId, platform = false, actions }: { makerspa
         { key: "action", header: t`Activity`, sortable: true, render: log => <div><span className="font-semibold">{log.actor_display ?? t`System`}</span><p>{log.action_label}</p></div> },
         { key: "target_type", header: t`Target`, render: log => <span className="break-all">{log.target_type}:{log.target_id}</span> },
         { key: "created_at", header: t`When`, sortable: true, render: log => <div><p className="tabular-nums">{formatDateTime(log.created_at)}</p><p className="text-muted"><RelativeTime date={log.created_at} /></p></div> },
-        { key: "details", header: t`Details`, render: log => <AuditLogDetails action={log.action} meta={log.meta} redacted={log.meta_redacted} /> },
+        { key: "details", header: t`Details`, render: log => <AuditLogDetails action={log.action} actionLabel={log.action_label} meta={log.meta} redacted={log.meta_redacted} /> },
       ]} /> }}
     pagination={{ page: list.page, pageSize: 24, count: logs.data?.count ?? 0, onChange: page => list.setPage(page) }} />;
 }

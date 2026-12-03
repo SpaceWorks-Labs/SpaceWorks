@@ -16,8 +16,9 @@ from apps.makerspaces.membership_features import require_membership_feature
 from apps.openapi_errors import errors
 from . import services_attempts as attempts
 from .models import Quiz, QuizAttempt
-from .serializers import QuizAttemptMemberSerializer, QuizAttemptSubmitSerializer, QuizMemberSerializer
-from .views_staff import NO_STORE, TAG
+from .serializers import (MemberQuizAttemptListSerializer, MemberQuizListSerializer, QuizAttemptMemberSerializer,
+                          QuizAttemptSubmitSerializer, QuizMemberListItemSerializer, QuizMemberSerializer)
+from .views_staff import LIST_CAP, NO_STORE, TAG
 
 
 def _membership(request, makerspace_id):
@@ -39,14 +40,13 @@ class MemberQuizListView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=[TAG], summary="Tests I can take", responses={
-        200: QuizMemberSerializer(many=True), **errors(401, 404)})
+        200: MemberQuizListSerializer, **errors(401, 404)})
     def get(self, request, makerspace_id):
         membership = _membership(request, makerspace_id)
         rows = Quiz.objects.filter(makerspace_id=membership.makerspace_id, archived_at__isnull=True)
-        data = QuizMemberSerializer(rows[:200], many=True, context={"membership": membership}).data
-        for item in data:  # the list needs the title and counts only; the questions load with the test
-            item.pop("schema")
-        return Response({"count": len(data), "results": data}, headers=NO_STORE)
+        count = rows.count()
+        data = QuizMemberListItemSerializer(rows[:LIST_CAP], many=True, context={"membership": membership}).data
+        return Response({"count": count, "truncated": count > len(data), "results": data}, headers=NO_STORE)
 
 
 class MemberQuizView(APIView):
@@ -64,7 +64,7 @@ class MemberAttemptsView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(tags=[TAG], summary="My attempts at a test", responses={
-        200: QuizAttemptMemberSerializer(many=True), **errors(401, 404)})
+        200: MemberQuizAttemptListSerializer, **errors(401, 404)})
     def get(self, request, makerspace_id, pk):
         membership = _membership(request, makerspace_id)
         quiz = _quiz(membership, pk)
@@ -76,7 +76,11 @@ class MemberAttemptsView(APIView):
     @extend_schema(tags=[TAG], summary="Submit an attempt", request=QuizAttemptSubmitSerializer,
                    description="Graded at once against the revision read; open answers wait for staff. Refused with "
                                "`attempts_exhausted` or `already_passed`. Evidence of the attempt is audited.",
-                   responses={201: QuizAttemptMemberSerializer, **errors(400, 401, 404, 409)})
+                   responses={201: QuizAttemptMemberSerializer, **errors(
+                       400, 401, 403, 404, 409,
+                       e400="Validation failed, the member has no attempts left, or the member already passed.",
+                       e403="This operation requires a personal account (`member_account_required`).",
+                       e409="The test changed since the member read it (`quiz_changed`).")})
     def post(self, request, makerspace_id, pk):
         require_member_account(request.user)
         membership = _membership(request, makerspace_id)

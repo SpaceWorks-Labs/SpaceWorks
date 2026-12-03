@@ -43,7 +43,15 @@ function Content({ section, image, functional, organizationCollections, token, s
     case "shop": return <PublicShopCards shop={section.payload} slug={slug} />;
     case "crew": return <div data-replay-block><PublicCrewCards rows={section.payload.results} /></div>;
     case "organization_events": return organizationCollections ?? <div className="grid gap-6"><section><h3 className="title-section mb-3">{t`Upcoming events`}</h3><PublicEventCards rows={section.payload.upcoming.results} /></section><section><h3 className="title-section mb-3">{t`Past event archive`}</h3><PublicEventCards rows={section.payload.past.results} past /></section></div>;
-    case "functional_content": return functional ?? <ul className="flex flex-wrap gap-2">{section.payload.links.map(link => <li key={link.url}><RouteLink className="desk-button" href={safePublicLink(link.url)}>{({ inventory: "Browse inventory", events: "See events", bookings: "Book a space", machines: "Explore machines", membership: "Member area" })[link.family]}</RouteLink></li>)}</ul>;
+    case "functional_content": {
+      if (functional != null) return functional;
+      const labels = { inventory: t`Browse inventory`, events: t`See events`, bookings: t`Book a space`,
+        machines: t`Explore machines`, membership: t`Member area` };
+      return <ul className="flex flex-wrap gap-2">{section.payload.links.map(link => {
+        const href = safePublicLink(link.url);
+        return href ? <li key={link.url}><RouteLink className="desk-button" href={href}>{labels[link.family]}</RouteLink></li> : null;
+      })}</ul>;
+    }
     default: return null;
   }
 }

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AuditVerificationStatus, verificationVerdict, type VerificationRun } from "./AuditVerificationStatus";
+import { AuditVerificationStatus, verificationTones, verificationVerdict, type VerificationRun } from "./AuditVerificationStatus";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../../lib/api", async () => {
@@ -147,11 +147,23 @@ describe("AuditVerificationStatus", () => {
 });
 
 describe("coverage verdict", () => {
+  it.each([
+    [run("RUNNING"), "in_progress", "warn"],
+    [run("FAILED"), "did_not_complete", "warn"],
+    [run("TIMED_OUT"), "did_not_complete", "warn"],
+    [run("SUCCEEDED", { chain_status: "invalid" }), "problems", "danger"],
+    [run("SUCCEEDED"), "verified", "success"],
+    [run("INCOMPLETE"), "partial", "warn"],
+  ] as const)("assigns tone from the verdict enum for %j", (input, expected, tone) => {
+    const verdict = verificationVerdict(input);
+    expect(verdict).toBe(expected);
+    expect(verificationTones[verdict]).toBe(tone);
+  });
+
   it("never upgrades an incomplete, empty, unavailable or invalid run to fully verified", () => {
-    expect(verificationVerdict(run("INCOMPLETE"))).toContain("coverage is incomplete");
-    expect(verificationVerdict(run("SUCCEEDED", { row_count: 0 }))).toContain("coverage is incomplete");
-    expect(verificationVerdict(run("SUCCEEDED", { chain_status: "unavailable" }))).toContain("coverage is incomplete");
-    expect(verificationVerdict(run("SUCCEEDED", { batch_invalid_count: 1 }))).toContain("Integrity problems");
-    expect(verificationVerdict(run("SUCCEEDED", { anchor_status: "invalid" }))).toContain("Integrity problems");
+    expect(verificationVerdict(run("SUCCEEDED", { row_count: 0 }))).toBe("partial");
+    expect(verificationVerdict(run("SUCCEEDED", { chain_status: "unavailable" }))).toBe("partial");
+    expect(verificationVerdict(run("SUCCEEDED", { batch_invalid_count: 1 }))).toBe("problems");
+    expect(verificationVerdict(run("SUCCEEDED", { anchor_status: "invalid" }))).toBe("problems");
   });
 });

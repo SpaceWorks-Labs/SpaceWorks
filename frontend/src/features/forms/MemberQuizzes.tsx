@@ -2,10 +2,12 @@ import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { LogoLoader } from "../../components/LogoLoader";
 import { ErrorText, StatusPill } from "../../components/ui";
+import { QueryErrors } from "../../components/ui/QueryErrors";
 import { isRetryable, StructuredApiError } from "../../lib/api/errors";
 import { isSurfaceOff } from "../../lib/api";
-import { formatDateTime } from "../../lib/format";
+import { formatDateTime, formatNumber } from "../../lib/format";
 import { guestErrorText } from "../guestPasses/api";
 import { memberFormInput } from "./conditions";
 import { FormV2Fields } from "./FormV2Fields";
@@ -23,7 +25,7 @@ export function AttemptSummary({ attempt }: { attempt: MemberAttempt }) {
     <div className="flex flex-wrap items-center gap-2"><span className="font-semibold">{t`Attempt ${attempt.number}`}</span>
       <StatusPill tone={tone(attempt.status)} label={statusText(attempt.status)} /><span className="text-muted">{formatDateTime(attempt.submitted_at)}</span></div>
     {result.points !== undefined ? <p>{t`Score`}: {result.points}/{result.max_points}{result.percent != null ? ` (${result.percent}%)` : ""}</p> : null}
-    {result.questions?.map(row => <p key={row.id} className="text-muted">{row.id}: {row.points}/{row.max_points}{row.feedback ? ` · ${row.feedback}` : ""}</p>)}
+    {result.questions?.map(row => <p key={row.id} className="text-muted">{row.label || t`Question`}: {row.points}/{row.max_points}{row.feedback ? ` · ${row.feedback}` : ""}</p>)}
   </li>;
 }
 
@@ -49,10 +51,12 @@ function TestTaker({ makerspaceId, quizId, onDone }: { makerspaceId: number; qui
   const passed = history.data?.results.some(row => row.status === "passed");
   const locked = left === 0 || passed;
   return <section aria-label={quiz.data?.title ?? t`Test`} className="grid gap-3">
+    {quiz.isLoading || history.isLoading ? <LogoLoader label={t`Loading test…`} size={48} className="min-h-16 py-3" /> : null}
+    <QueryErrors queries={[quiz, history]} />
     {quiz.data ? <><h3 className="title-section">{quiz.data.title}</h3>{quiz.data.description ? <p className="text-sm text-muted">{quiz.data.description}</p> : null}</> : null}
     {left != null ? <p className="text-sm text-muted" role="status">{t`Attempts left`}: {left}</p> : null}
     {locked ? <p className="text-sm" role="status">{passed ? t`You have passed this test.` : t`You have used every attempt.`}</p>
-      : quiz.data?.schema ? <form className="grid gap-4" onSubmit={e => { e.preventDefault(); submit.mutate(); }}>
+      : quiz.data?.schema ? <form className="grid gap-4" onSubmit={e => { e.preventDefault(); if (!submit.isPending) submit.mutate(); }}>
         <FormV2Fields schema={quiz.data.schema} value={state} onChange={setState} allowSavedDetails={false} showDisclosure={false} />
         <button className="desk-button-primary min-h-11 justify-self-start" type="submit" disabled={submit.isPending}>{t`Submit answers`}</button>
       </form> : null}
@@ -76,6 +80,7 @@ export function MemberQuizzes({ makerspaceId }: { makerspaceId: number }) {
   return <section aria-label={t`Tests`} className="grid gap-3 rounded-2xl border border-line bg-panel p-4">
     <h2 className="title-section">{t`Tests`}</h2>
     {list.error ? <ErrorText message={guestErrorText(list.error)} onRetry={isRetryable(list.error) ? () => { void list.refetch(); } : undefined} /> : null}
+    {open === null && list.data?.truncated ? <p className="text-sm text-muted">{t`Showing ${formatNumber(rows.length)} of ${formatNumber(list.data.count)} tests.`}</p> : null}
     {open !== null ? <TestTaker makerspaceId={makerspaceId} quizId={open} onDone={() => setOpen(null)} />
       : <ul className="grid gap-2">{rows.map(row => <li key={row.id} className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1 basis-48"><p className="font-semibold break-words">{row.title}</p>{row.description ? <p className="text-sm text-muted">{row.description}</p> : null}</div>

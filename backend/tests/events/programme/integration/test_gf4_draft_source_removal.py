@@ -54,6 +54,11 @@ def test_form_definition_cleanup_does_not_leave_dangling_draft_answer_reference(
 
 def test_reconstructed_removed_ids_are_dropped_but_explicit_unknown_ids_still_refuse(age_world):
     row, subject = create_subject(age_world, SubjectKind.APPLICATION)
+    # prepared_forms.prepare admits "programme.prepared_forms.prepare", whose @application_subject clause refuses
+    # (404) an application subject unless the programme engine is on for the space (events.applications).
+    space = age_world[2]
+    space.enabled_features += ["events.applications"]
+    space.save(update_fields=["enabled_features"])
     schema = {"schema_version": 2, "form_id": "current", "revision": 2, "questions": []}
     payload = {"form": {"schema_version": 2, "form_id": "current", "revision": 2}, "answers": {}, "operation_id": str(uuid4())}
     previous = json.dumps({"version": 2, "answers": [{"id": "removed", "type": "text", "value": "old"},

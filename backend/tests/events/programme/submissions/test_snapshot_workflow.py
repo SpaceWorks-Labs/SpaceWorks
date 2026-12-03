@@ -37,6 +37,10 @@ def domain(monkeypatch):
     class Boundary:
         @contextmanager
         def locked(self, **kwargs):
+            # The production boundary admits its own entry (boundary_runtime.locked); an event-private row such as
+            # HackathonSubmission may only be saved under that live admission (2e15ee960, never relaxed).
+            from apps.events.services_capabilities import admit_capabilities
+            admit_capabilities(event, "submissions.boundary_runtime.locked", revalidate=lambda fresh: None)
             with transaction.atomic():
                 locked = Event.objects.select_for_update().get(pk=event.pk)
                 yield SubmissionContext(event=locked, team_id=team.pk, member_ids=(user.pk,), leader_id=user.pk,

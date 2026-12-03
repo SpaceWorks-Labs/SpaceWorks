@@ -3,18 +3,26 @@ from contextlib import ExitStack, contextmanager
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from django.utils.translation import gettext
 from apps.events.contracts.providers import LockedContext
 from apps.events.models import Event
 from apps.tenant_migration.gate_runtime import boundary_tenant_write
+from .admission_errors import fail
 from .admission_models import HackathonApplication, HackathonConfig
 from .admission_ports import ports
-from .admission_transactions import CommandContext, lock_accounts, lock_domain_parents, record
+from .admission_transactions import CommandContext, admission_enabled, lock_accounts, lock_domain_parents, record
 from .capacity_admission import occupancy
 
 
 @contextmanager
 def maintenance_boundary(event_id):
     """Internal task only. No client flag or actor can request this authority."""
+    from apps.events.services_capabilities import admit_capabilities
+
+    def revalidate(fresh):
+        if not admission_enabled(fresh.makerspace):
+            fail("not_found", gettext("Not found."), status=404)
+
     integration = ports()
     event = get_object_or_404(Event, pk=event_id)
     tenants, accounts = integration.event_scopes(event_id=event_id, account_ids=())
@@ -26,6 +34,9 @@ def maintenance_boundary(event_id):
         stack.enter_context(transaction.atomic())
         stack.enter_context(integration.fences(tenant_ids=tenants, account_ids=accounts))
         event = integration.lock_event(event_id=event_id, account_ids=accounts)
+        admit_capabilities(
+            event, "hackathons.admission_maintenance.maintenance_boundary", revalidate=revalidate,
+        )
         lock_accounts(integration, event, accounts)
         config = get_object_or_404(HackathonConfig.objects.select_for_update(), event=event)
         lock_domain_parents(event_id)

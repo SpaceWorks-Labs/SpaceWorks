@@ -1,4 +1,5 @@
 import pytest
+from django.http import Http404
 from apps.events.hackathons.admission_errors import ProgrammeError
 from apps.events.hackathons.team_invitations import invite, accept
 from apps.events.hackathons.team_workflow import create
@@ -16,11 +17,12 @@ def make_team(world):
 
 def test_invalid_token_does_not_reveal_team_version_before_refusal(world):
     team = make_team(world)
-    with pytest.raises(ProgrammeError) as exc:
+    # Owner standing (admission_transactions.owner_standing, 9bcdea0fb; decisions 625/648/733) now refuses an unknown
+    # invitation token with the same bare Http404 a missing object raises, before any team version is consulted, so
+    # the refusal carries no body at all (hence no current_version) rather than a typed ProgrammeError.
+    with pytest.raises(Http404):
         accept(event_id=world.event.pk, team_id=team.pk, actor=world.other,
                data=cmd(999, token="0" * 64))
-    assert exc.value.detail["code"] == "not_found"
-    assert "current_version" not in exc.value.detail
 
 
 def test_rotate_revokes_old_invitation_and_no_raw_token_is_stored(world):

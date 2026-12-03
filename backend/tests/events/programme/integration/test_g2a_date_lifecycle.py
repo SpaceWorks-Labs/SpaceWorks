@@ -32,7 +32,8 @@ def test_date_edit_marks_each_unlocked_subject_and_commits_source_notice(age_wor
     # The source remains server-derived; changing a date never stores an age.
     assert source.event_date_revision == 7 and source.locked_at is None
     envelope = NotificationEnvelope.objects.get(source_kind="events.answer_date", recipient=owner)
-    assert envelope.context == {"event_id": event.pk, "subject_kind": kind.value}
+    # Every notification envelope now carries the makerspace.name template variable (chat/email template catalogue).
+    assert envelope.context == {"event_id": event.pk, "subject_kind": kind.value, "makerspace.name": space.name}
     assert eligible(envelope)
     with locked(age_world, subject) as locks:
         review_date_locked(actor_id=owner.pk, subject=subject, revision=8,

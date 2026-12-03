@@ -74,6 +74,7 @@ COMMAND_CAPABILITIES = {
     'hackathons.admission_dates.review_date': ('@authority:complete_source', 'events', '@revalidate', '@programme:events.hackathons|events.applications'),
     'hackathons.admission_decisions.finish_batch': ('@authority:complete_source', 'events', '@revalidate', '@programme:events.hackathons|events.applications'),
     'hackathons.admission_decisions.stage': ('@authority:complete_source', 'events', '@revalidate', '@programme:events.hackathons|events.applications'),
+    'hackathons.admission_maintenance.maintenance_boundary': ('@authority:system', 'events', '@revalidate', '@programme:events.hackathons|events.applications'),
     'hackathons.admission_maintenance.promote_waiters': ('@authority:complete_source', 'events', '@revalidate', '@programme:events.hackathons|events.applications'),
     'hackathons.admission_repair.repair_host_consent': ('@authority:complete_source', 'events', '@revalidate', '@programme:events.hackathons|events.applications'),
     'hackathons.admission_rsvp.extend_rsvp': ('@authority:complete_source', 'events', '@revalidate', '@programme:events.hackathons|events.applications'),

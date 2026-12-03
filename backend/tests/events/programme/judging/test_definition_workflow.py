@@ -33,7 +33,11 @@ class DefinitionsPorts:
 
 @pytest.mark.django_db
 def test_create_retry_stale_and_changed_digest_never_duplicate_a_track(monkeypatch):
-    _, manager, _, event, _ = grant_fixture()
+    space, manager, _, event, _ = grant_fixture()
+    # The command's capability row declares @programme:events.hackathons|events.applications; this test stubs only
+    # the adapter's programme gate, so the space itself must have the hackathon programme switched on.
+    space.enabled_features += ["events.hackathons"]
+    space.save(update_fields=["enabled_features"])
     monkeypatch.setattr(ports, "_installed", DefinitionsPorts())
     operation = str(uuid4())
     data = {"operation_id": operation, "expected_version": 0, "name": "Hardware", "capacity": 20}

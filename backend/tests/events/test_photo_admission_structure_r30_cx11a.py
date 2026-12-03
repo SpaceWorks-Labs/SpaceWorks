@@ -25,7 +25,7 @@ def owner_admission_failures(text):
 
 def test_photo_owner_predicate_is_required_and_forwarded_to_both_shared_admissions():
     declared = _declared_capabilities()
-    assert declared[KEY] == ("events", "@revalidate")
+    assert declared[KEY] == ("@authority:complete_source", "events", "@revalidate")
     assert dependency_failures(declared) == []
     text = (EVENTS / "profile_photos/selection_workflow.py").read_text(encoding="utf-8-sig")
     assert owner_admission_failures(text) == []
@@ -54,7 +54,9 @@ def source_admission_failures(text):
     if requested is None:
         return ["missing fresh source admission"]
     calls = [node for node in ast.walk(requested) if isinstance(node, ast.Call)]
-    matching = [node for node in calls if dotted(node.func).endswith(".filter") and
+    # The freshly selected row is read as MemberProfile.objects.select_related(...).filter(...): a filter on a call
+    # result has no dotted name, so match the method by attribute rather than by a dotted path.
+    matching = [node for node in calls if isinstance(node.func, ast.Attribute) and node.func.attr == "filter" and
                 {item.arg: ast.unparse(item.value) for item in node.keywords} == {
                     "pk": "profile_id", "membership_id": "membership_id", "membership__user_id": "actor.pk"}]
     fresh = any(dotted(node.func) == "MemberProfile.objects.select_related" and

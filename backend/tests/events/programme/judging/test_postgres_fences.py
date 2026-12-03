@@ -27,6 +27,9 @@ from tests.events.staff_grant_helpers import grant_fixture
 @pytest.mark.django_db(transaction=True)
 def test_closed_tenant_fence_wins_before_event_row_is_acquired(monkeypatch):
     space, manager, _, event, _ = grant_fixture()
+    # The save command's capability row requires the hackathon programme on, or it refuses (404) before the fence.
+    space.enabled_features += ["events.hackathons"]
+    space.save(update_fields=["enabled_features"])
     entered = Signal()
     # The judging boundary now enters the shared write boundary, whose real fences
     # block on the tenant advisory lock held below before any Event row lock.

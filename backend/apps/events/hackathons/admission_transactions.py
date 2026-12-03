@@ -185,10 +185,9 @@ def command(*, event_id, actor, data, action, permission=None, owner=False, acco
 
 
 def replay_receipt(event_id, actor, action, data):
-    """CENSUS-D02-9 (decision 590): an owner TEAM command whose operation already has
-    this actor's receipt is answered by the receipt lookup under the event lock (same
-    digest replays, another digest is 409 idempotency_conflict), never by the team
-    standing that the first command itself may have removed (cancel, leave)."""
+    """CENSUS-D02-9 (decision 590): check an owner team command for this actor's receipt.
+    A matching digest is eligible for replay subject to owner standing.
+    A different digest raises 409 idempotency_conflict."""
     if not action.startswith("teams.") or not data.get("operation_id"):
         return False
     receipt = apps.get_model("events", "EventCommandReceipt").objects.filter(
@@ -216,7 +215,8 @@ def owner_standing(event, actor, action, data, *, replay=False):
     verb, _, target = action.partition(":")
     if verb in {"application.date_review", "application.repair_consent", "application.withdraw"}:
         get_object_or_404(HackathonApplication, event=event, member=actor)
-    elif verb.startswith("teams.") and target and replay:
+    elif verb.startswith("teams.") and target and replay and verb != "teams.handover":
+        # Decision 590 covers self-removal. A handover replay cannot restore the authority it transferred.
         pass
     elif verb.startswith("teams.") and target:
         team = get_object_or_404(HackathonTeam, event=event, pk=target)

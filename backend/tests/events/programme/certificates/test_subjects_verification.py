@@ -1,8 +1,9 @@
 from datetime import timedelta
 from uuid import uuid4
 import pytest
+from django.http import Http404
 from django.utils import timezone
-from rest_framework.exceptions import NotFound, PermissionDenied
+from rest_framework.exceptions import NotFound
 
 from apps.events.certificates.issuance import create_for_subject_locked
 from apps.events.certificates.preparation import prepare_issuance
@@ -65,7 +66,8 @@ def test_private_download_requires_exact_owner_or_full_manager():
     event, member, row = certificate()
     require_read(row, member)
     other = make_member(event.makerspace, "other-certificate-member")
-    with pytest.raises(PermissionDenied):
+    # Decisions 733/1204: a plain member has no staff standing on the event, so the certificate is concealed (404), not 403.
+    with pytest.raises(Http404):
         require_read(row, other)
     require_read(row, make_staff(event.makerspace))
 

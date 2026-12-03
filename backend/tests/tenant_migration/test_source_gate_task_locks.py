@@ -2,11 +2,13 @@ from apps.accounts.models import User
 import pytest
 from django.db import connections, transaction
 
-from apps.makerspaces.models import MakerspaceMembership, MemberProfile
+from apps.accounts.models_social import SocialIdentity, SocialProvider
+from apps.makerspaces.models import AccountProfile, MakerspaceMembership
 from apps.tenant_migration import gate_policy
 from apps.tenant_migration.gate_locks import SOURCE_GATE_LOCK_NAMESPACE
 from apps.tenant_migration.task_gate import TenantGateTask
 from config.celery import app as celery_app
+from tests.modules.switch_matrix_helpers import live_space
 from tests.tenant_migration.source_gate_helpers import make_actor, make_space
 
 
@@ -51,14 +53,18 @@ def test_github_fetch_stays_outside_app_transaction_while_lock_is_held(
     from apps.makerspaces.tasks import refresh_github_contributions_task
 
     settings.GITHUB_API_TOKEN = "test-token"
-    space = make_space("github-boundary-lock")
-    membership = MakerspaceMembership.objects.create(
+    space = live_space("github-boundary-lock", {"member_accounts", "membership"}, features=())
+    user = User.objects.create_user(username="github-boundary-lock-member")
+    MakerspaceMembership.objects.create(
         makerspace=space,
-        user=User.objects.create_user(username="github-boundary-lock-member"),
+        user=user,
         role=MakerspaceMembership.Role.CUSTOM,
-    assigned_role=space.roles.get(slug="member"))
-    profile = MemberProfile.objects.create(
-        membership=membership, github_username="octocat"
+        assigned_role=space.roles.get(slug="member"),
+    )
+    # Seed the link before the profile so the link signal cannot fetch its calendar.
+    SocialIdentity.objects.create(user=user, provider=SocialProvider.GITHUB, provider_sub="583231")
+    profile = AccountProfile.objects.create(
+        user=user, github_username="octocat", show_activity_graph=False
     )
     secondary = connections["default"].copy()
     observed = []
@@ -67,6 +73,12 @@ def test_github_fetch_stays_outside_app_transaction_while_lock_is_held(
         assert login == "octocat"
         observed.append(transaction.get_connection().in_atomic_block)
         observed.append(_try_exclusive(secondary, space.pk))
+        with secondary.cursor() as cursor:
+            cursor.execute(
+                "SELECT pg_try_advisory_xact_lock_shared(%s, %s)",
+                [SOURCE_GATE_LOCK_NAMESPACE, space.pk],
+            )
+            assert cursor.fetchone() == (True,)
         return 42
 
     monkeypatch.setattr(github_contributions, "fetch_total", fetch_total)

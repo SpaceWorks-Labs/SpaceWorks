@@ -162,8 +162,15 @@ def test_staff_holder_sees_own_card_in_my_cards():
 
 def test_staff_design_default_template_has_staff_band_and_no_desk_qr():
     space = _space("sc-design")
-    body = client(manager(space)).get(f"/api/v1/admin/makerspaces/{space.pk}/staff-card-design").json()
+    response = client(manager(space)).get(f"/api/v1/admin/makerspaces/{space.pk}/staff-card-design")
+    assert response.status_code == 200
+    body = response.json()
     assert body["domain"] == "staff_cards"
-    layers = body["document"]["front"]["layers"]
-    assert "Staff band" in [layer["name"] for layer in layers]
-    assert not any(layer["kind"] == "desk_qr" for layer in layers)
+    document = body["document"]
+    front = {layer["name"]: layer for layer in document["front"]["layers"]}
+    # Decision 1038 replaced the full-width band with a pill.
+    assert front["Staff pill"]["kind"] == "band"
+    label = front["Staff pill text"]
+    assert (label["kind"], label["text"], label["uppercase"]) == ("text", "Staff", True)
+    for side in ("front", "back"):
+        assert not any(layer["kind"] == "desk_qr" for layer in document[side]["layers"])

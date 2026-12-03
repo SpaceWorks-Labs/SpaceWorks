@@ -138,7 +138,7 @@ export const flows: AreaRegistry["flows"] = {
       "double submit": ["features/staff/__conditions__/SpaceChannelSettingsGaps.conditions.test.tsx > a request in flight is sent once"],
     } },
     "features/staff/MakerspaceWebhookSettings.tsx": { flow: "Chat webhooks", states: {
-      "module off / configured": ["features/staff/__conditions__/SpaceChannelSettingsGaps.conditions.test.tsx > a channel whose module is off shows no card; the others show Configured or Not configured"],
+      "module off / configured": ["features/staff/__conditions__/SpaceChannelSettingsGaps.conditions.test.tsx > shows the %s legacy webhook editor only while its module is on"],
       "save refused": ["features/staff/__conditions__/SpaceChannelSettingsGaps.conditions.test.tsx > a refused save shows the sentence on the card and keeps the pasted URL out of the page text"],
       "clear confirm": ["features/staff/__conditions__/SpaceChannelSettingsGaps.conditions.test.tsx > clearing a saved webhook asks first and names the consequence; Cancel sends nothing"],
       "nothing saved": ["features/staff/__conditions__/SpaceChannelSettingsGaps.conditions.test.tsx > nothing can be cleared while no webhook is saved"],

@@ -1,8 +1,9 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ConfirmDialog } from "../../../components/ui";
+import { ConfirmDialog, ErrorBlock } from "../../../components/ui";
+import { isRetryable } from "../../../lib/api/errors";
 import type { FeedEndpoint } from "./calendarFeedsApi";
 import { OwnerScoped, type FeedScope } from "./ownerScope";
 
@@ -23,30 +24,43 @@ function FeedLinkCard({ title, description, endpoint, scope }: Props & { scope: 
   const [asking, setAsking] = useState<"issue" | "revoke" | null>(null);
   const key = [...endpoint.key, ...scope.key];
   const feed = useQuery({ queryKey: key, queryFn: endpoint.state, retry: false });
+  const submitting = useRef(false);
   const issue = useMutation({
     mutationFn: async () => {
       const result = await endpoint.issue();
       if (scope.admitted()) setIssuedUrl(result.feed_url);
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: key }),
+    onSuccess: () => { setAsking(null); return client.invalidateQueries({ queryKey: key }); },
+    onSettled: () => { submitting.current = false; },
   });
   const revoke = useMutation({
     mutationFn: endpoint.revoke,
-    onSuccess: async () => { if (scope.admitted()) setIssuedUrl(null); await client.invalidateQueries({ queryKey: key }); },
+    onSuccess: async () => { setAsking(null); if (scope.admitted()) setIssuedUrl(null); await client.invalidateQueries({ queryKey: key }); },
+    onSettled: () => { submitting.current = false; },
   });
-  const error = feed.error || issue.error || revoke.error;
+  const action = asking === "issue" ? issue : revoke;
+  const refused = action.error && !isRetryable(action.error);
+  const busy = issue.isPending || revoke.isPending;
+  const close = () => { action.reset(); setAsking(null); };
+  const confirm = () => {
+    if (refused) close();
+    else if (!submitting.current) {
+      submitting.current = true;
+      action.mutate();
+    }
+  };
   const enabled = Boolean(feed.data?.enabled);
   const hint = feed.data?.token_hint ?? "";
   const question = enabled
-    ? t`This will replace your private calendar link. Anyone with the link can see ${description}. Continue?`
+    ? t`This replaces your private calendar link. The old link stops working immediately and cannot be restored. Anyone with the new link can see ${description}.`
     : t`This will create a private calendar link. Anyone with the link can see ${description}. Continue?`;
   return <div className="rounded-md border border-line p-3 text-sm">
     <p className="font-semibold text-ink">{title}</p>
     <p className="text-xs text-muted">{t`Shows ${description}.`}</p>
     <div className="mt-2 flex flex-wrap gap-2">
-      <button className="desk-button" type="button" disabled={issue.isPending || feed.isLoading} onClick={() => setAsking("issue")}>
+      <button className="desk-button" type="button" disabled={busy || !feed.isSuccess} onClick={() => setAsking("issue")}>
         {enabled ? t`Rotate link` : t`Create link`}</button>
-      {enabled ? <button className="desk-button-danger" type="button" disabled={revoke.isPending}
+      {enabled ? <button className="desk-button-danger" type="button" disabled={busy}
         onClick={() => setAsking("revoke")}>{t`Revoke link`}</button> : null}
     </div>
     {enabled && !issuedUrl ? <p className="mt-2 text-xs text-muted">{t`Active private link ending in ${hint}. The full link cannot be shown again.`}</p> : null}
@@ -63,11 +77,12 @@ function FeedLinkCard({ title, description, endpoint, scope }: Props & { scope: 
       <p className="mt-2 text-xs text-danger">{t`Treat this URL like a password. Rotate it if it is shared by mistake.`}</p>
     </div> : null}
     <ConfirmDialog open={asking === "issue"} title={enabled ? t`Replace private link?` : t`Create private link?`} message={question}
-      tone="danger" confirmLabel={enabled ? t`Yes, replace link` : t`Yes, create link`}
-      onCancel={() => setAsking(null)} onConfirm={() => { setAsking(null); issue.mutate(); }} />
-    <ConfirmDialog open={asking === "revoke"} title={t`Revoke private link?`} message={t`Revoke the private link for ${title}?`}
-      tone="danger" confirmLabel={t`Yes, revoke link`}
-      onCancel={() => setAsking(null)} onConfirm={() => { setAsking(null); revoke.mutate(); }} />
-    {error ? <p className="mt-2 text-xs text-danger" role="alert">{error instanceof Error ? error.message : t`Calendar action failed.`}</p> : null}
+      tone="danger" pending={busy} error={issue.error}
+      confirmLabel={refused ? t`Close` : issue.error ? t`Retry` : enabled ? t`Yes, replace link` : t`Yes, create link`}
+      onCancel={close} onConfirm={confirm} />
+    <ConfirmDialog open={asking === "revoke"} title={t`Revoke private link?`} message={t`Anyone using the private link for ${title} loses access immediately. The old link cannot be restored.`}
+      tone="danger" pending={busy} error={revoke.error} confirmLabel={refused ? t`Close` : revoke.error ? t`Retry` : t`Yes, revoke link`}
+      onCancel={close} onConfirm={confirm} />
+    <ErrorBlock error={feed.error} onRetry={() => void feed.refetch()} />
   </div>;
 }

@@ -1,22 +1,37 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { t } from "@lingui/core/macro";
-import { SettingsActions, SettingsRow } from "../../components/ui";
-import { useState } from "react";
+import { ErrorText, SettingsActions, SettingsRow } from "../../components/ui";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { accountKey, editProfile, ownProfile, type AccountProfile } from "./memberAccountApi";
+import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { LogoLoader } from "../../components/LogoLoader";
 
 function ProfileForm({ makerspaceId, profile }: { makerspaceId: number; profile: AccountProfile }) {
   const [draft, setDraft] = useState(profile);
   const client = useQueryClient();
-  const save = useMutation({ mutationFn: () => editProfile(makerspaceId, draft), onSuccess: () => client.invalidateQueries({ queryKey: ["member"] }) });
+  const submitting = useRef(false);
+  const save = useMutation({ mutationFn: () => editProfile(makerspaceId, draft),
+    onSuccess: () => client.invalidateQueries({ queryKey: ["member"] }),
+    onSettled: () => { submitting.current = false; } });
   const limits = { display_name: 200, first_name: 150, last_name: 150, phone: 32 };
   const labels = { display_name: t`Display name`, first_name: t`First name`, last_name: t`Last name`, phone: t`Contact phone` };
-  return <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
-    {(Object.keys(labels) as (keyof AccountProfile)[]).map(name => <SettingsRow key={name} label={labels[name]} htmlFor={`account-${name}`}><input id={`account-${name}`} className="desk-input w-full" maxLength={limits[name]} value={draft[name]} onChange={event => setDraft({ ...draft, [name]: event.target.value })} /></SettingsRow>)}
+  const submit = () => {
+    if (submitting.current || JSON.stringify(draft) === JSON.stringify(profile)) return;
+    submitting.current = true;
+    save.mutate();
+  };
+  const errors = placeFieldErrors(save.error, Object.keys(labels));
+  return <form className="grid gap-3" onSubmit={(event) => { event.preventDefault(); submit(); }}>
+    {(Object.keys(labels) as (keyof AccountProfile)[]).map(name => <SettingsRow key={name} label={labels[name]} htmlFor={`account-${name}`}>
+      <input id={`account-${name}`} className="desk-input w-full" maxLength={limits[name]} value={draft[name]} disabled={save.isPending}
+        aria-invalid={errors.on(name) ? true : undefined} aria-describedby={errors.on(name) ? `account-${name}-error` : undefined}
+        onChange={event => { setDraft({ ...draft, [name]: event.target.value }); save.reset(); }} />
+      {errors.on(name) ? <p id={`account-${name}-error`} className="text-sm text-danger">{errors.on(name)}</p> : null}
+    </SettingsRow>)}
     <p className="text-sm text-muted">{t`These contact fields do not change your verified sign-in methods.`}</p>
-    {JSON.stringify(draft) !== JSON.stringify(profile) || save.isPending ? <SettingsActions pending={save.isPending} onSave={() => save.mutate()} onDiscard={() => { setDraft(profile); save.reset(); }} /> : null}
-    {save.error ? <p role="alert" className="text-sm text-danger">{save.error.message}</p> : null}
+    {JSON.stringify(draft) !== JSON.stringify(profile) || save.isPending ? <SettingsActions pending={save.isPending} onSave={submit} onDiscard={() => { setDraft(profile); save.reset(); }} /> : null}
+    {errors.general ? <ErrorText message={errors.general} onRetry={isRetryable(save.error) ? submit : undefined} /> : null}
     {save.isSuccess ? <p role="status" className="text-sm text-success-ink">{t`Profile saved.`}</p> : null}
   </form>;
 }

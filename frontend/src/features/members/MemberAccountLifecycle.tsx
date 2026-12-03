@@ -3,7 +3,8 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ErrorBlock, Field, StatusPill } from "../../components/ui";
+import { ErrorBlock, ErrorText, Field, StatusPill } from "../../components/ui";
+import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { StructuredApiError, memberRequest } from "../../lib/api";
 import { MembershipTimeline } from "../staff/membershipLifecycle/MembershipTimeline";
 import type { ConsentRow, TimelineEntry } from "../staff/membershipLifecycleApi";
@@ -54,7 +55,7 @@ function Consents({ makerspaceId }: { makerspaceId: number }) {
         onChange={(event) => change.mutate({ purpose: purpose.key, give: event.target.checked })} />
       <span><span className="font-semibold text-ink">{purpose.label}</span>{purpose.description ? <span className="block text-muted">{purpose.description}</span> : null}</span>
     </label>)}
-    {change.error ? <p role="alert" className="text-sm text-danger">{errorText(change.error)}</p> : null}
+    <ErrorBlock error={change.error} onRetry={() => { if (!change.isPending && change.variables) change.mutate(change.variables); }} />
   </div>;
 }
 
@@ -67,6 +68,9 @@ function ErasureRequest({ makerspaceId }: { makerspaceId: number }) {
     onSuccess: () => { setNote(""); void client.invalidateQueries({ queryKey: key }); } });
   const withdraw = useMutation({ mutationFn: (id: number) => memberRequest<Erasure>(`${base(makerspaceId)}/erasure-requests/${id}/withdraw`, { method: "POST", body: "{}" }),
     onSuccess: () => { void client.invalidateQueries({ queryKey: key }); } });
+  const busy = ask.isPending || withdraw.isPending;
+  const fields = placeFieldErrors(ask.error, ["note"]);
+  const send = () => { if (!busy) ask.mutate(); };
   const open = rows.data?.find((row) => row.status === "requested");
   // Until the existing requests are known, offering a new one could duplicate an open request.
   if (rows.isPending) return <LogoLoader label={t`Loading your erasure requests…`} size={48} className="min-h-16 py-3" />;
@@ -76,13 +80,14 @@ function ErasureRequest({ makerspaceId }: { makerspaceId: number }) {
     {rows.data?.map((row) => <p key={row.id} className="flex flex-wrap items-center gap-2 text-sm">
       <StatusPill tone={row.status === "approved" ? "success" : row.status === "rejected" ? "danger" : "warn"} label={erasureStatusLabel(row.status)} />
       {formatDate(row.created_at)}{row.decision_note ? ` · “${row.decision_note}”` : ""}
-      {row.status === "requested" ? <button className="desk-button" type="button" disabled={withdraw.isPending} onClick={() => withdraw.mutate(row.id)}>{t`Withdraw`}</button> : null}
+      {row.status === "requested" ? <button className="desk-button" type="button" disabled={busy} onClick={() => { ask.reset(); withdraw.mutate(row.id); }}>{t`Withdraw`}</button> : null}
     </p>)}
-    {!open ? <form className="grid gap-2" onSubmit={(event) => { event.preventDefault(); ask.mutate(); }}>
-      <Field label={t`Anything staff should know? (optional)`}><textarea className="desk-input min-h-20" maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} /></Field>
-      <div><button className="desk-button" type="submit" disabled={ask.isPending}>{ask.isPending ? t`Sending…` : t`Ask to erase my data`}</button></div>
+    {!open ? <form className="grid gap-2" onSubmit={(event) => { event.preventDefault(); send(); }}>
+      <Field label={t`Anything staff should know? (optional)`} error={fields.on("note")}><textarea className="desk-input min-h-20" maxLength={1000} value={note} disabled={busy} onChange={(event) => { setNote(event.target.value); ask.reset(); }} /></Field>
+      <div><button className="desk-button" type="submit" disabled={busy}>{ask.isPending ? t`Sending…` : t`Ask to erase my data`}</button></div>
     </form> : null}
-    {ask.error ?? withdraw.error ? <p role="alert" className="text-sm text-danger">{errorText(ask.error ?? withdraw.error)}</p> : null}
+    {fields.general ? <ErrorText message={fields.general} onRetry={isRetryable(ask.error) ? send : undefined} /> : null}
+    <ErrorBlock error={withdraw.error} onRetry={() => { if (!busy && withdraw.variables !== undefined) withdraw.mutate(withdraw.variables); }} />
   </div>;
 }
 

@@ -20,6 +20,9 @@ from tests.events.organization_audience_helpers import audience_fixture, direct,
 from tests.events.ticketing_helpers import signup
 
 pytestmark = pytest.mark.django_db
+# The sampled rls.capability_used bookkeeping row (tenant_rls/capabilities.py) lands on whichever test first uses a
+# capability in the process; it is not a change, so domain audit counts exclude it and stay exact.
+AUDITS = AuditLog.objects.exclude(action="rls.capability_used")
 
 FORM = [{"id": "reason", "label": "Reason", "type": "short_text", "options": [], "required": True}]
 
@@ -82,19 +85,19 @@ def test_queued_self_consent_after_cutoff_preserves_state_then_allows_admission(
         with pytest.raises(HostWaiverRequired):
             decide[operation](row, actor=manager)
     payment_count = Payment.objects.count()
-    audit_count = AuditLog.objects.count()
+    audit_count = AUDITS.count()
     path = reverse("member-collaborative-event-register", args=[partner.pk, event.pk]) if partner else None
     # Required form answers are omitted; this is consent only, through the real HTTP path.
     response = client_for(user).post(path, consent(waiver), format="json") if path else signup(event, user, **consent(waiver))
     assert response.status_code == 201, response.data
     row.refresh_from_db()
-    # Consent repair keeps the established status-only registration response.
-    assert response.data == {"status": row.status}
+    # Consent repair keeps the status response, plus the caller's own registration_id (serializers_public.py).
+    assert response.data == {"status": row.status, "registration_id": row.pk}
     assert unchanged_fields(row) == before
     assert row.host_waiver_id == waiver.pk and row.host_waiver_version_accepted == "v2"
     assert row.host_waiver_accepted_at is not None
     assert Payment.objects.count() == payment_count
-    assert AuditLog.objects.count() == audit_count + 1
+    assert AUDITS.count() == audit_count + 1
     acceptance = AuditLog.objects.filter(action="event.host_waiver_accepted", target_id=str(row.pk)).latest("id")
     assert acceptance.actor_id == user.pk
     assert acceptance.meta["host_waiver_id"] == waiver.pk
@@ -104,7 +107,7 @@ def test_queued_self_consent_after_cutoff_preserves_state_then_allows_admission(
     response = client_for(user).post(path, replay, format="json") if path else signup(event, user, **replay)
     assert response.status_code == 201, response.data
     row.refresh_from_db()
-    assert unchanged_fields(row) == before and AuditLog.objects.count() == audit_count + 1
+    assert unchanged_fields(row) == before and AUDITS.count() == audit_count + 1
     assert Payment.objects.count() == payment_count
     if operation != "approve":
         event.capacity = 2
@@ -145,13 +148,13 @@ def test_after_cutoff_repair_cannot_forge_consent_or_bypass_eligibility(failure)
         venue.enabled_features.remove(FEATURE)
         venue.save(update_fields=["enabled_features"])
         expected = OrganizationAudienceRefused
-    audit_count, payment_count = AuditLog.objects.count(), Payment.objects.count()
+    audit_count, payment_count = AUDITS.count(), Payment.objects.count()
     with pytest.raises(expected):
         services.register(event, member=user, actor=actor, staff_registration=staff,
                           repair_duplicate=True, **payload)
     row.refresh_from_db()
     assert unchanged_fields(row) == before and row.host_waiver_id == old_waiver_id
-    assert (AuditLog.objects.count(), Payment.objects.count()) == (audit_count, payment_count)
+    assert (AUDITS.count(), Payment.objects.count()) == (audit_count, payment_count)
 
 
 @pytest.mark.parametrize("state", ["new", "cancelled", "rejected", "attended", "event_cancelled", "ended"])
@@ -174,10 +177,10 @@ def test_consent_repair_does_not_reopen_signup_or_terminal_state(state):
         event.save(update_fields=["starts_at", "ends_at", "registration_cutoff_at"])
         expected = EventInvalidTransition
     before = unchanged_fields(row)
-    audit_count, payment_count = AuditLog.objects.count(), Payment.objects.count()
+    audit_count, payment_count = AUDITS.count(), Payment.objects.count()
     with pytest.raises(expected):
         services.register(event, member=user, actor=user, repair_duplicate=True, **consent(waiver))
     row.refresh_from_db()
     assert unchanged_fields(row) == before and row.host_waiver_version_accepted == "v1"
     assert event.registrations.count() == 1
-    assert (AuditLog.objects.count(), Payment.objects.count()) == (audit_count, payment_count)
+    assert (AUDITS.count(), Payment.objects.count()) == (audit_count, payment_count)

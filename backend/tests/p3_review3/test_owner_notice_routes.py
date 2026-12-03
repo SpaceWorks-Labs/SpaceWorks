@@ -33,7 +33,11 @@ def test_event_booking_and_certificate_emitters_use_route_mode(routes, monkeypat
     assert len(calls) == 1
     events.certificate_envelope(Bag(pk=3, revision=1, registration=row), "certificate_ready")
     # A legacy (schema 1) campaign: delivery_revision reads render_schema_version (the model default).
-    broadcast_channels.emit_channels(Bag(pk=4, makerspace=home, event_id=1, render_schema_version=1), routes.owner)
+    # Decisions 583/1242: campaign_revision takes a read admission for campaign.event (a real row in production, covered by
+    # test_notice_workers_admission_evn). This test is about the rendered links, so the admission is a pass-through here.
+    monkeypatch.setattr("apps.events.notice_admission.run_admitted", lambda _event, function: function())
+    broadcast_channels.emit_channels(
+        Bag(pk=4, makerspace=home, event=event, event_id=1, render_schema_version=1), routes.owner)
     assert len(calls) == 3
     assert_links(routes, [("event reminder", calls[0]["rendered"], "member/events/4/ticket"),
                           ("certificate", calls[1]["rendered"], "member"),

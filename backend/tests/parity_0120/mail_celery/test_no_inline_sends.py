@@ -22,6 +22,7 @@ DIRECT_SEND = re.compile(
 # Modules that call emit()/notify_lifecycle()/dispatch_channel() without a deferral decorator. Every entry must
 # say WHY it never runs in a web request. Convert and REMOVE entries; adding one needs a concrete technical reason.
 _WORKER = "executes only inside a Celery task / batch worker, never from a request: "
+_OUTBOX = "emit() only writes the durable envelope row, delivery is the worker's deliver_envelope: "
 FANOUT_RATCHET = {
     "bookings/broadcasts_personal.py": _WORKER + "per-recipient callback of the booking broadcast batch worker",
     "events/broadcast_channels.py": _WORKER + "reserve_personal callback of the events broadcast batch worker",
@@ -47,6 +48,18 @@ FANOUT_RATCHET = {
     "integrations/notify.py": "notify_lifecycle runs inside a fan-out job; inline only under eager/free/in-worker",
     "integrations/notification_diagnostics.py": "operator 'send a test notification now' (explicit test-send, "
                                                  "returns the delivery row to the admin who asked)",
+    # EVT-NOTIFY / notification-programme notice adapters (decision 1243). Each calls emit(), which only INSERTS the durable
+    # envelope row (integrations/notification_outbox.py); no channel is contacted in the request. Delivery is the worker's
+    # deliver_envelope, so none of these can block a request on a provider.
+    "accounts/authority_summary_notices.py": _OUTBOX + "enqueue() records the access-change summary notice in the command's transaction",
+    "machines/authority_notices.py": _OUTBOX + "changed() records the machine-access change notice in the command's transaction",
+    "managed_hosting/billing_notices.py": _OUTBOX + "notify() records the hosting invoice notice; the rest is the billing sweeper (beat task)",
+    "payments/event_payouts/review_notices.py": _OUTBOX + "enqueue_locked() records the payee-review notice inside the review transaction",
+    "integrations/operation_failure_notifications.py": _OUTBOX + "queue() records the operation-failure attention notice",
+    "integrations/security_purpose.py": _OUTBOX + "queue() records the security-alert and authority notice with its own routing",
+    "integrations/reminder_nudges.py": _WORKER + "_emit is a reminder-sweeper dispatch hook (fanout of notifications_p2)",
+    "integrations/operation_failure_hooks.py": "false match: the only hit is `def fanout(envelope)`, a failure-attention hook that "
+                                                "sends nothing (it files an attention row through safely())",
     "integrations/invite_chat.py": "returns whether a chat DM went out, which organizations/invitation_delivery "
                                     "uses to decide the email fallback in the same request, and takes the invitee "
                                     "address (personal data must not enter a job row)",

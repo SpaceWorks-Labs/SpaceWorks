@@ -10,6 +10,7 @@ from apps.boxes.models import Box, QrCode
 from apps.inventory.models import Category, InventoryProduct, TrackingMode
 from apps.inventory.tracking_conversion import add_units
 from apps.makerspaces import limits
+from apps.makerspaces.models import Makerspace
 from apps.operations.cloud_jobs import bounded
 
 
@@ -23,6 +24,8 @@ def apply_import(actor, makerspace, rows, mapping, progress_callback=None, allow
     # The columns the sheet really carries (the preview resolved the default mapping when none was sent).
     mapped = {field for field, column in (mapping or preview.get("mapping") or {}).items() if column}
     with transaction.atomic():
+        # Serialize imports even when the space has no product limit.
+        Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
         import_names = {
             item["data"]["name"]
             for item in preview["rows"]

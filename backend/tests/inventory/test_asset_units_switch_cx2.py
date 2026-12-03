@@ -3,7 +3,7 @@ import pytest
 from django.urls import reverse
 
 from apps.boxes.models import QrCode
-from apps.inventory.models import InventoryAsset
+from apps.inventory.models import InventoryAsset, TrackingMode
 from tests.return_helpers import authenticated_client, make_member, make_product, make_space
 
 pytestmark = pytest.mark.django_db
@@ -14,7 +14,9 @@ def test_asset_routes_refuse_off_restore_on_and_retain_rows(route):
     space = make_space("cx2-assets")
     actor = make_member("cx2-asset-manager", space)
     client = authenticated_client(actor)
-    product = make_product(space)
+    # Decision 1091: unit generation refuses a quantity-tracked item (convert_first), so generate starts individual.
+    product = make_product(space, **({"tracking_mode": TrackingMode.INDIVIDUAL, "total_quantity": 1,
+                                      "available_quantity": 1} if route == "generate" else {}))
     asset = InventoryAsset.objects.create(makerspace=space, product=product, asset_tag="CX2-1")
     if route == "generate":
         url, body = reverse("asset-generate", args=[product.pk]), {"count": 1}

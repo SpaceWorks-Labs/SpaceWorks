@@ -2,6 +2,7 @@
 import pytest
 
 from apps.managed_hosting import extra_quotas as eq
+from tests.fixed_roles.helpers import staff_account
 from tests.open_items_0120.test_platform_credential_limits import _limit
 from tests.return_helpers import make_space
 
@@ -50,8 +51,11 @@ def test_stocktake_and_transfer_services_refuse_before_touching_anything():
     _limit(space, stocktake_sessions_monthly=0, stock_transfers_monthly=0)
     with pytest.raises(eq.ExtraQuotaReached):
         create_stocktake(None, space, {})
+    space.enabled_modules = sorted(set(space.enabled_modules) | {"stock_transfers"})
+    space.save(update_fields=["enabled_modules"])
+    actor = staff_account(space, "ne-ops-inventory", "inventory_manager")
     with pytest.raises(eq.ExtraQuotaReached):
-        apply_stock_transfer(None, space, {})
+        apply_stock_transfer(actor, space, {"destination_makerspace_id": space.pk})
     assert not StocktakeSession.objects.exists() and not StockTransfer.objects.exists()
 
 

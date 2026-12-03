@@ -57,7 +57,7 @@ def test_every_allowed_type_is_signed_on_the_staging_key_only(uploader, mime):
     response = client.post(_url(space), {"evidence_type": "issue", "content_type": mime, "size_bytes": 1000}, format="json")
     assert response.status_code == 201, response.data
     photo = EvidencePhoto.objects.get(pk=response.data["evidence_id"])
-    presign.assert_called_once_with(photo.object_key, mime)
+    presign.assert_called_once_with(photo.object_key, mime, max_bytes=1000, exact_bytes=1000)
     assert AuditLog.objects.filter(action="evidence.upload_url_issued", makerspace=space).count() == 1
 
 

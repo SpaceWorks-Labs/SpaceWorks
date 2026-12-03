@@ -67,6 +67,7 @@ def test_quiet_hours_hold_room_posts(monkeypatch):
 
 def test_routes_accept_only_this_spaces_rooms(monkeypatch):
     space, staff, event, room, foreign, _sent, _audits = setup(monkeypatch)
+    on(space, "events.hackathons", "events.mentoring", "events.mentor_chat_alerts")
     monkeypatch.setattr(chat_alerts, "record", lambda *args, **kwargs: None)
     with pytest.raises(ValidationError):
         chat_alerts.set_routes(event, staff, [foreign.pk])

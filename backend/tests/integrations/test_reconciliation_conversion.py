@@ -16,6 +16,16 @@ pytestmark = pytest.mark.django_db
 conversion = importlib.import_module("apps.integrations.migrations._notification_conversion_v1")
 
 
+@pytest.fixture(autouse=True)
+def _historical_single_route_default(db):
+    # The 0041 registry predates 0062's single_route; the default stands in for its absence when 0042 runs.
+    quote = connection.ops.quote_name
+    table = quote(NotificationDelivery._meta.db_table)
+    column = quote("single_route")
+    with connection.cursor() as cursor:
+        cursor.execute(f"ALTER TABLE {table} ALTER COLUMN {column} SET DEFAULT false")
+
+
 def expanded_registry():
     return MigrationLoader(connection).project_state([("integrations", "0041_notification_cutover_expansion")]).apps
 
@@ -82,7 +92,8 @@ def test_expansion_follows_both_parent_histories_and_preserves_helpers():
     # 0046 opens the gate only on a fresh install (no prior deployment data).
     # 0056-0060 add notification policy/timing and the canonical email identity after the existing cloud and legal-page history.
     # 0061 adds the delivery lease token (FIX-876).
-    assert loader.graph.leaf_nodes("integrations") == [("integrations", "0061_delivery_lease_token")]
+    # 0062 adds reminder routing settings, per-kind wording and the single-live-leg guard (d3b959f94).
+    assert loader.graph.leaf_nodes("integrations") == [("integrations", "0062_reminder_routing_wording")]
     assert ("integrations", "0042_notification_history_conversion") in loader.graph.forwards_plan(
         ("integrations", "0044_restore_receipt_received_at"))
     assert not any(app == "integrations" and name.startswith("0043") for app, name in loader.graph.nodes)

@@ -62,6 +62,11 @@ def _empty_scoped_list(response):
         data = response.json()
     except ValueError:
         return False
+    if isinstance(data, dict) and data.keys() == {"total", "status_counts"}:
+        counts = data["status_counts"]
+        return data["total"] == 0 and isinstance(counts, dict) and bool(counts) and all(
+            value == 0 for value in counts.values()
+        )
     rows = data.get("results") if isinstance(data, dict) else data
     return rows == [] or (isinstance(data, dict) and data.get("count") == 0)
 WRITES = ("post", "patch", "delete")

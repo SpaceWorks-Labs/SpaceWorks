@@ -37,15 +37,23 @@ def _shown(response):
     return [(m.level, str(m)) for m in get_messages(response.wsgi_request)]
 
 
+def _domain_snapshot():
+    result = snapshot()
+    # Binding the /control/ capability can write a sampled bookkeeping row.
+    audit_rows = tuple(AuditLog.objects.exclude(action="rls.capability_used").order_by("pk").values())
+    result["audit.AuditLog"] = (len(audit_rows), audit_rows)
+    return result
+
+
 def _refused_action(action, products, **extra):
     """Post a /control/ row action; return (response, snapshot before, snapshot after). The login is made first."""
     operator = make_superadmin(f"rcl-ctl-{action}-{len(products)}-{products[0].pk}")
     client = admin_client(operator)
-    before = snapshot()
+    before = _domain_snapshot()
     data = {"action": action, "_selected_action": [str(p.pk) for p in products], "index": "0",
             "control_confirmed": "yes", **extra}
     response = client.post(reverse(CHANGELIST), data, follow=True)
-    return response, before, snapshot()
+    return response, before, _domain_snapshot()
 
 
 # ---- /control/ adjust quantities: refused rows --------------------------------------------------------------------

@@ -136,7 +136,8 @@ def test_inventory_role_cannot_reach_member_card_routes():
     sm = manager(space)
     card = services.issue_card(sm, member(space)[1])
     inventory = custom_staff(space, ["inventory_manager"], "inv")
-    assert client(inventory).get(f"/api/v1/admin/member-cards/{card.pk}/download").status_code == 404
+    response = client(inventory).get(f"/api/v1/admin/member-cards/{card.pk}/download")
+    assert (response.status_code, response.data["code"]) == (403, "permission_denied")
     with pytest.raises(PermissionDenied):
         services.resolve(inventory, space, services.active_qr(card).payload)
 

@@ -71,13 +71,20 @@ def test_ledger_entry_takes_a_pdf_receipt_and_refuses_a_type_mismatch(monkeypatc
 @pytest.mark.django_db
 def test_presign_accepts_pdf_for_receipts_but_staff_evidence_upload_does_not(monkeypatch):
     space, manager, _payer = setup("pdf-presign", "finance.ledger")
-    monkeypatch.setattr("apps.evidence.services_upload.presigned_upload",
-                        lambda key, content_type: {"url": "https://s3.test/up", "fields": {"Content-Type": content_type}})
+    calls = []
+
+    def presign(key, content_type, *, max_bytes, exact_bytes):
+        calls.append((key, content_type, max_bytes, exact_bytes))
+        return {"url": "https://s3.test/up", "fields": {"Content-Type": content_type}}
+
+    monkeypatch.setattr("apps.evidence.services_upload.presigned_upload", presign)
     api = client(manager)
     ok = api.post(f"/api/v1/admin/makerspace/{space.pk}/finance/receipt-upload",
                   {"content_type": "application/pdf", "size_bytes": 2048}, format="json")
     assert ok.status_code == 201
-    assert EvidencePhoto.objects.get(pk=ok.json()["evidence_id"]).evidence_type == "receipt"
+    photo = EvidencePhoto.objects.get(pk=ok.json()["evidence_id"])
+    assert photo.evidence_type == "receipt"
+    assert calls == [(photo.object_key, "application/pdf", 2048, 2048)]
     from apps.evidence.serializers import EvidenceUrlRequestSerializer
 
     for kind in ("issue", "return"):

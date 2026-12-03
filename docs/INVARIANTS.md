@@ -1725,9 +1725,10 @@ retain the existing best-effort boundary in `payments/reconciliation_rail.py`.
 No feature flag may bypass these ledger guarantees; cancellation provenance added by
 BK-B must join the same transaction.
 
-**A6 master switches are additive `AND`s, never replacements.** `payments.enabled`, `mobile.push` and
-`presence.geofence` are standalone (`parent_module=None`) features that sit **in front of** the readiness
-check each capability already had — `online_payments_enabled` still requires the per-domain
+**A6 master switches are additive `AND`s, never replacements.** `payments.enabled` belongs to the `payments`
+module, `mobile.push` belongs to the `mobile` module, and `presence.geofence` is standalone
+(`parent_module=None`). All three sit **in front of** the readiness check each capability already had —
+`online_payments_enabled` still requires the per-domain
 `payments.<domain>` feature *and* resolved credentials; `deliver_native_push` still requires platform
 FCM/APNs; `evaluate_geofence` still requires `geofence_effective`. Turning a master switch **on** can
 therefore never make an unconfigured capability start working. `evaluate_geofence` returns `None`
@@ -5104,8 +5105,8 @@ not module keys** (one app can own several keys — `printing`/`machines`/`machi
   has no urlconf to import.
 - **The tombstone suite is a separate pytest run** (`tests/tombstone/`), because import-time surfaces
   cannot be re-derived in-process and the all-active suite asserts the opposite for the same objects:
-  `TOMBSTONED_APPS=bookings,devices,events,maintenance,notifications,payments,presence,procurement,tenant_migration,warranty
-  pytest tests/tombstone` — the conftest demands the **whole ten-app profile** (`devices` joined in
+  `TOMBSTONED_APPS=bookings,devices,event_reimbursements,events,id_programmes,maintenance,notifications,payments,presence,procurement,shop,tenant_migration,warranty
+  pytest tests/tombstone` — the conftest demands the **whole thirteen-app profile** (`devices` joined in
   phase 7a; `payments` is accepted for `payments_rail`) and names the exact
   string it wants, so a single app (this line said `procurement` alone until 2026-08-11) is a hard
   `UsageError`, not a partial run. A whole-tree run skips the directory; an

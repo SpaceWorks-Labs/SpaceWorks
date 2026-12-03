@@ -9,7 +9,7 @@ asserts the opposite for the same objects (`test_admin_registration` requires
 
 Run it with the apps under test named in the environment:
 
-    TOMBSTONED_APPS=bookings,events,maintenance,notifications,presence,procurement,warranty pytest tests/tombstone
+    TOMBSTONED_APPS=bookings,devices,event_reimbursements,events,id_programmes,maintenance,notifications,payments_rail,presence,procurement,shop,tenant_migration,warranty pytest tests/tombstone
 
 Two failure modes are handled differently on purpose:
 
@@ -34,6 +34,8 @@ TOMBSTONE_PROFILE_APPS = frozenset({
     "payments_rail", "tenant_migration", "devices",
     # Tombstoning `events` also tombstones its dependant `event_reimbursements` (stage).
     "event_reimbursements",
+    # Release 2 added ID programmes and the shop.
+    "id_programmes", "shop",
 })
 
 _PROFILE_ACTIVE = tombstoned_app_labels() == TOMBSTONE_PROFILE_APPS

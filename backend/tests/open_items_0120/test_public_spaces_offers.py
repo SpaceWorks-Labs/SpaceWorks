@@ -1,11 +1,11 @@
 """Public directory: `offers` and `next_event` on GET /api/public/makerspaces/."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
+from unittest.mock import patch
 
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
-from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.bookings.models import BookableSpace
@@ -14,6 +14,7 @@ from apps.makerspaces.models import Makerspace
 
 pytestmark = pytest.mark.django_db
 URL = "/api/public/makerspaces/"
+NOW = datetime(2026, 12, 3, 12, tzinfo=UTC)
 
 
 def make_space(slug, modules=(), features=(), **values):
@@ -25,7 +26,7 @@ def make_space(slug, modules=(), features=(), **values):
 
 
 def make_event(space, title="Open night", days=2, **values):
-    start = timezone.now() + timedelta(days=days)
+    start = NOW + timedelta(days=days)
     values.setdefault("is_public", True)
     return Event.objects.create(
         makerspace=space, title=title, status=Event.Status.PUBLISHED,
@@ -33,9 +34,17 @@ def make_event(space, title="Open night", days=2, **values):
     )
 
 
+def directory_rows():
+    with patch("apps.inventory.public_offers.timezone") as clock:
+        clock.now.return_value = NOW
+        response = APIClient().get(URL)
+    assert response.status_code == 200
+    # PublicMakerspaceListView computes offers for each paginated page.
+    return response.json()["results"]
+
+
 def row(slug):
-    data = APIClient().get(URL).json()
-    return next(item for item in data if item["slug"] == slug)
+    return next(item for item in directory_rows() if item["slug"] == slug)
 
 
 def test_events_offer_and_next_event_only_when_module_on_and_event_public():
@@ -71,6 +80,7 @@ def test_next_event_ignores_private_unlisted_past_and_offline():
 def test_bookings_listed_only_with_a_public_active_resource():
     space = make_space("book-hidden", modules=["bookings"])
     BookableSpace.objects.create(makerspace=space, name="Room", is_public=False)
+    BookableSpace.objects.create(makerspace=space, name="Closed room", is_public=True, is_active=False)
     assert "bookings" not in row("book-hidden")["offers"]
     BookableSpace.objects.create(makerspace=space, name="Hall", is_public=True, is_active=True)
     assert "bookings" in row("book-hidden")["offers"]
@@ -87,10 +97,9 @@ def test_shop_and_inventory_follow_their_switches():
 
 
 def test_offers_are_ordered_and_contain_only_known_keys():
-    make_space("ordered", modules=["events", "shop"], features=["shop.online"])
-    make_event(Makerspace.objects.get(slug="ordered"))
-    offers = row("ordered")["offers"]
-    assert offers == [key for key in ("inventory", "machines", "events", "bookings", "shop", "memberships", "donations") if key in offers]
+    space = make_space("ordered", modules=["shop", "events"], features=["shop.online"])
+    make_event(space)
+    assert row("ordered")["offers"] == ["events", "shop"]
 
 
 def test_directory_query_count_is_flat_across_spaces():
@@ -98,13 +107,13 @@ def test_directory_query_count_is_flat_across_spaces():
     make_event(first)  # same data shape per space, so only the number of spaces differs between the two requests
     BookableSpace.objects.create(makerspace=first, name="Room", is_public=True)
     with CaptureQueriesContext(connection) as one:
-        APIClient().get(URL)
+        directory_rows()
     for number in range(2, 6):
         space = make_space(f"flat-{number}", modules=["events", "bookings", "shop"], features=["shop.online"])
         make_event(space)
         BookableSpace.objects.create(makerspace=space, name="Room", is_public=True)
     with CaptureQueriesContext(connection) as five:
-        APIClient().get(URL)
+        directory_rows()
     # The first request also pays one-off cold-cache lookups, so five spaces may cost fewer queries than
     # one; an N+1 would make it cost MORE, which is the regression this guards.
     assert len(five) <= len(one)

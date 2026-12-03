@@ -1,4 +1,6 @@
 from types import SimpleNamespace
+from unittest.mock import ANY, Mock
+
 from tests.account_split.sweep_helpers import (
     configured_membership as _configured_membership,
     create_test_user as _create_test_user,
@@ -80,13 +82,13 @@ def make_photo(makerspace, uploaded_by, object_key="evidence/original.png"):
 
 
 def mock_upload(monkeypatch):
-    monkeypatch.setattr(
-        "apps.evidence.services_upload.presigned_upload",
-        lambda object_key, content_type: {
-            "url": "http://minio/evidence",
-            "fields": {"key": "k", "Content-Type": "image/png"},
-        },
-    )
+    # CX7 (e0081c667) binds the presign to the maximum and declared bytes.
+    presign = Mock(return_value={
+        "url": "http://minio/evidence",
+        "fields": {"key": "k", "Content-Type": "image/png"},
+    })
+    monkeypatch.setattr("apps.evidence.services_upload.presigned_upload", presign)
+    return presign
 
 
 def authenticated_client(user):
@@ -122,7 +124,7 @@ def test_evidence_photo_database_trigger_blocks_update_and_delete():
 
 
 def test_admin_member_can_request_upload_url(monkeypatch):
-    mock_upload(monkeypatch)
+    presign = mock_upload(monkeypatch)
     makerspace = make_space("upload-admin")
     user = make_member("upload-admin-user", makerspace)
 
@@ -137,6 +139,7 @@ def test_admin_member_can_request_upload_url(monkeypatch):
     assert response.data["upload_url"] == "http://minio/evidence"
     assert response.data["fields"] == {"key": "k", "Content-Type": "image/png"}
     photo = EvidencePhoto.objects.get()
+    presign.assert_called_once_with(photo.object_key, "image/png", max_bytes=12345, exact_bytes=12345)
     assert photo.consumption_state == EvidencePhoto.ConsumptionState.UNCONSUMED
     assert photo.makerspace == makerspace
     assert photo.object_key == response.data["object_key"]
@@ -161,6 +164,7 @@ def test_admin_member_can_request_put_upload_url(monkeypatch, settings):
             assert operation == "put_object"
             assert Params["Bucket"] == settings.AWS_STORAGE_BUCKET_NAME
             assert Params["ContentType"] == "image/png"
+            assert Params["ContentLength"] == 12345
             assert ExpiresIn == settings.EVIDENCE_URL_TTL_SECONDS
             return "http://minio/evidence-put"
 
@@ -177,12 +181,12 @@ def test_admin_member_can_request_put_upload_url(monkeypatch, settings):
 
     assert response.status_code == 201
     assert response.data["method"] == "PUT"
-    assert response.data["headers"] == {"Content-Type": "image/png"}
+    assert response.data["headers"] == {"Content-Type": "image/png", "Content-Length": "12345"}
     assert isinstance(response.data["upload_url"], str)
 
 
 def test_guest_admin_member_can_request_upload_url(monkeypatch):
-    mock_upload(monkeypatch)
+    presign = mock_upload(monkeypatch)
     makerspace = make_space("upload-guest")
     user = make_handout_member("upload-guest-user", makerspace)
 
@@ -193,12 +197,13 @@ def test_guest_admin_member_can_request_upload_url(monkeypatch):
     )
 
     assert response.status_code == 201
+    presign.assert_called_once_with(response.data["object_key"], "image/png", max_bytes=12345, exact_bytes=12345)
     assert EvidencePhoto.objects.count() == 1
     assert AuditLog.objects.filter(action="evidence.upload_url_issued").count() == 1
 
 
 def test_separate_inventory_staff_account_can_request_upload_url(monkeypatch):
-    mock_upload(monkeypatch)
+    presign = mock_upload(monkeypatch)
     makerspace = make_space("upload-inventory-promoted")
     user = _make_role_account(
         makerspace,
@@ -217,13 +222,14 @@ def test_separate_inventory_staff_account_can_request_upload_url(monkeypatch):
     )
 
     assert response.status_code == 201
+    presign.assert_called_once_with(response.data["object_key"], "image/png", max_bytes=12345, exact_bytes=12345)
     user.refresh_from_db()
     assert user.role == User.Role.REQUESTER
     assert EvidencePhoto.objects.count() == 1
 
 
 def test_suspended_inventory_manager_cannot_request_upload_url(monkeypatch):
-    mock_upload(monkeypatch)
+    presign = mock_upload(monkeypatch)
     makerspace = make_space("upload-inventory-suspended")
     user = make_member(
         "upload-inventory-suspended-user",
@@ -233,6 +239,13 @@ def test_suspended_inventory_manager_cannot_request_upload_url(monkeypatch):
     )
     user.access_status = User.AccessStatus.SUSPENDED
     user.save(update_fields=["access_status"])
+    # Decision 605(a) records the setup suspension. Its notification fan-out can sample RLS bookkeeping.
+    domain_audits = AuditLog.objects.exclude(action="rls.capability_used")
+    setup_audit = domain_audits.get()
+    assert (setup_audit.action, setup_audit.target_type, setup_audit.target_id) == (
+        "account.authority_notice_queued", "accounts.user", str(user.pk),
+    )
+    assert setup_audit.meta["event"] == "access_restricted"
 
     response = authenticated_client(user).post(
         upload_url(makerspace),
@@ -240,9 +253,10 @@ def test_suspended_inventory_manager_cannot_request_upload_url(monkeypatch):
         format="json",
     )
 
-    assert response.status_code == 403
+    assert (response.status_code, response.data["code"]) == (403, "permission_denied")
+    presign.assert_not_called()
     assert EvidencePhoto.objects.count() == 0
-    assert AuditLog.objects.count() == 0
+    assert list(domain_audits.values_list("pk", flat=True)) == [setup_audit.pk]
 
 
 def test_requester_cannot_request_upload_url(monkeypatch):
@@ -296,13 +310,16 @@ def test_staff_user_without_membership_cannot_request_upload_url(monkeypatch):
 
 
 def test_upload_url_with_missing_makerspace_returns_404(monkeypatch):
-    monkeypatch.setattr(
-        "apps.evidence.services_upload.presigned_upload",
-        lambda object_key, content_type: pytest.fail("storage should not be called"),
-    )
+    presign = Mock(side_effect=AssertionError("storage should not be called"))
+    monkeypatch.setattr("apps.evidence.services_upload.presigned_upload", presign)
     missing_id = Makerspace.objects.order_by("-id").first()
     missing_id = (missing_id.id if missing_id else 0) + 1000
     user = make_superadmin("upload-missing-space-super")
+    # Creating the superadmin records the authority grant before the request.
+    setup_audit = AuditLog.objects.get()
+    assert (setup_audit.action, setup_audit.target_type, setup_audit.target_id) == (
+        "account.platform_authority_granted", "accounts.user", str(user.pk),
+    )
 
     response = authenticated_client(user).post(
         upload_url_for_id(missing_id),
@@ -310,9 +327,10 @@ def test_upload_url_with_missing_makerspace_returns_404(monkeypatch):
         format="json",
     )
 
-    assert response.status_code == 404
+    assert (response.status_code, response.data["code"]) == (404, "not_found")
+    presign.assert_not_called()
     assert EvidencePhoto.objects.count() == 0
-    assert AuditLog.objects.count() == 0
+    assert list(AuditLog.objects.values_list("pk", flat=True)) == [setup_audit.pk]
 
 
 @pytest.mark.parametrize("content_type", ["image/svg+xml", "application/pdf"])
@@ -338,10 +356,8 @@ def test_bad_upload_content_type_returns_400_without_creating_rows(
 def test_upload_storage_unavailable_returns_503_without_creating_rows(monkeypatch):
     makerspace = make_space("upload-storage-down")
     user = make_member("upload-storage-down-user", makerspace)
-    monkeypatch.setattr(
-        "apps.evidence.services_upload.presigned_upload",
-        lambda object_key, content_type: (_ for _ in ()).throw(StorageUnavailable()),
-    )
+    presign = Mock(side_effect=StorageUnavailable())
+    monkeypatch.setattr("apps.evidence.services_upload.presigned_upload", presign)
     evidence_count = EvidencePhoto.objects.count()
     audit_count = AuditLog.objects.count()
 
@@ -351,7 +367,8 @@ def test_upload_storage_unavailable_returns_503_without_creating_rows(monkeypatc
         format="json",
     )
 
-    assert response.status_code == 503
+    assert (response.status_code, response.data["code"]) == (503, "storage_unavailable")
+    presign.assert_called_once_with(ANY, "image/png", max_bytes=12345, exact_bytes=12345)
     assert EvidencePhoto.objects.count() == evidence_count
     assert AuditLog.objects.count() == audit_count
 

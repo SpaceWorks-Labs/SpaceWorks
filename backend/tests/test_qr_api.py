@@ -336,13 +336,18 @@ def test_qr_actions_hide_foreign_and_non_manageable_qr_ids():
     )
 
     client = authenticated_client(own_admin)
-    assert client.get(f"/api/v1/admin/qr/{foreign_qr.id}/print").status_code == 404
-    assert client.post(f"/api/v1/admin/qr/{foreign_qr.id}/revoke").status_code == 404
-    assert client.post(f"/api/v1/admin/qr/{foreign_qr.id + 999}/revoke").status_code == 404
+    missing_id = QrCode.objects.latest("pk").pk + 1
+    for request, action in ((client.get, "print"), (client.post, "revoke")):
+        foreign = request(f"/api/v1/admin/qr/{foreign_qr.id}/{action}")
+        missing = request(f"/api/v1/admin/qr/{missing_id}/{action}")
+        assert (foreign.status_code, foreign.data["code"]) == (404, "not_found")
+        assert (missing.status_code, missing.content) == (foreign.status_code, foreign.content)
 
+    # Decisions 593(1), 733 and 744 give local staff without MANAGE_QR a 403.
     guest_client = authenticated_client(guest)
-    assert guest_client.get(f"/api/v1/admin/qr/{own_qr.id}/print").status_code == 404
-    assert guest_client.post(f"/api/v1/admin/qr/{own_qr.id}/revoke").status_code == 404
+    for request, action in ((guest_client.get, "print"), (guest_client.post, "revoke")):
+        response = request(f"/api/v1/admin/qr/{own_qr.id}/{action}")
+        assert (response.status_code, response.data["code"]) == (403, "permission_denied")
     own_qr.refresh_from_db()
     assert own_qr.status == QrCode.Status.ACTIVE
 

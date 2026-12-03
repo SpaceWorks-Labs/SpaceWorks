@@ -1,10 +1,13 @@
 """Both public-image backends stage, validate, freeze and size the winning bytes."""
+from types import SimpleNamespace
+
 import pytest
 from botocore.exceptions import ClientError
 
 from apps.bookings import storage as bookings
 from apps.evidence.storage import StorageUnavailable
 from apps.inventory import public_image_storage as shared
+from apps.makerspaces.models_storage_reservations import StorageQuotaReservation
 from .conftest import png
 
 
@@ -13,18 +16,75 @@ def storage(request):
     return request.param
 
 
-def test_presign_is_bound_to_staging_mime_and_post_size(storage, image_store, presign_mode, settings):
-    key = "event/1/a.png"
-    upload = storage.presigned_upload(key, "image/png")
-    signed = image_store.signed[-1]
-    assert signed["Key"] == storage.staging_key(key)
+@pytest.fixture
+def signed_image_store(image_store, settings):
+    """Model the full host's S3 metadata and exact-key cover cleanup."""
+    settings.SPACEWORKS_DEPLOYMENT_MODE = "host"
+    settings.SPACEWORKS_DEPLOYMENT_PROFILE = "full"
+    settings.STORAGE_CAPABILITIES_FILE = ""
+    image_store.meta = SimpleNamespace(endpoint_url="https://objects.example.test", region_name="us-east-1")
+
+    def head_object(*, Bucket, Key):
+        assert Bucket == settings.PUBLIC_IMAGE_BUCKET
+        if Key not in image_store.objects:
+            raise ClientError({"Error": {"Code": "404"},
+                               "ResponseMetadata": {"HTTPStatusCode": 404}}, "HeadObject")
+        data, mime = image_store.objects[Key]
+        return {"ContentLength": len(data), "ContentType": mime}
+
+    def list_object_versions(*, Bucket, Prefix, MaxKeys):
+        assert Bucket == settings.PUBLIC_IMAGE_BUCKET
+        versions = [{"Key": key, "VersionId": "null", "Size": len(data)}
+                    for key, (data, _) in image_store.objects.items() if key.startswith(Prefix)]
+        assert len(versions) <= MaxKeys
+        return {"Versions": versions, "IsTruncated": False}
+
+    def delete_objects(*, Bucket, Delete):
+        assert Bucket == settings.PUBLIC_IMAGE_BUCKET
+        for item in Delete["Objects"]:
+            assert item["VersionId"] == "null"
+            image_store.objects.pop(item["Key"], None)
+        return {}
+
+    put = image_store.put_object
+
+    def put_object(*, Bucket, Key, Body, ContentType, IfNoneMatch):
+        assert Bucket == settings.PUBLIC_IMAGE_BUCKET and IfNoneMatch == "*"
+        return put(Bucket=Bucket, Key=Key, Body=Body, ContentType=ContentType, IfNoneMatch=IfNoneMatch)
+
+    image_store.head_object = head_object
+    image_store.list_object_versions = list_object_versions
+    image_store.delete_objects = delete_objects
+    image_store.put_object = put_object
+    return image_store
+
+
+@pytest.mark.django_db
+def test_presign_is_bound_to_staging_mime_and_post_size(storage, signed_image_store, presign_mode, settings, world):
+    key = f"event/{world.space.pk}/a.png"
+    staged = storage.staging_key(key)
+    bucket = settings.PUBLIC_IMAGE_BUCKET
+    # Decisions 540 and 1260: legacy POST reserves the ceiling, while PUT signs a declared length.
     if presign_mode == "post":
-        assert signed["Fields"]["Content-Type"] == "image/png"
-        assert {"Content-Type": "image/png"} in signed["Conditions"]
-        assert ["content-length-range", 1, settings.PUBLIC_IMAGE_MAX_BYTES] in signed["Conditions"]
+        maximum = settings.PUBLIC_IMAGE_MAX_BYTES
+        upload = storage.presigned_upload(key, "image/png")
+        assert signed_image_store.signed == [{
+            "Bucket": bucket, "Key": staged, "Fields": {"Content-Type": "image/png"},
+            "Conditions": [{"Content-Type": "image/png"}, ["content-length-range", 1, maximum]],
+            "ExpiresIn": settings.PUBLIC_IMAGE_URL_TTL_SECONDS,
+        }]
+        assert upload["fields"] == {"key": staged, "Content-Type": "image/png"}
     else:
-        assert signed["ContentType"] == "image/png"
-        assert upload["headers"] == {"Content-Type": "image/png"}
+        maximum = len(png())
+        upload = storage.presigned_upload(key, "image/png", exact_bytes=maximum)
+        assert signed_image_store.signed == [{
+            "Bucket": bucket, "Key": staged, "ContentType": "image/png", "ContentLength": maximum,
+        }]
+        assert upload["method"] == "PUT"
+        assert upload["headers"] == {"Content-Type": "image/png", "Content-Length": str(maximum)}
+    reservation = StorageQuotaReservation.objects.get(makerspace=world.space, object_key=key)
+    assert (reservation.bucket, reservation.final_bucket, reservation.staging_key) == (bucket, bucket, staged)
+    assert (reservation.kind, reservation.size_bytes, reservation.converted) == ("public_image", maximum, False)
 
 
 def test_replayed_presign_cannot_change_final_bytes_or_size(storage, image_store):

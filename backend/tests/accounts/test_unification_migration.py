@@ -14,6 +14,7 @@ import pytest
 from django.apps import apps as django_apps
 from django.db import connection
 from django.utils import timezone
+from psycopg2.extras import Json
 
 from apps.accounts import rbac
 from apps.accounts.models import AccountMergeRecord, StaffInvitation, User
@@ -32,7 +33,9 @@ convert = importlib.import_module("apps.accounts.migrations._0050_conversion").c
 
 def _legacy_staff(template, makerspace, username, email, phone="", role_slug="space_manager", extra=()):
     fields = [field for field in User._meta.concrete_fields if not field.primary_key]
-    payload = {field.column: getattr(template, field.attname) for field in fields}
+    # A JSON column on User (e.g. a preferences map) comes back as a dict/list, which a raw INSERT cannot adapt.
+    payload = {field.column: Json(value) if isinstance(value := getattr(template, field.attname), (dict, list)) else value
+               for field in fields}
     payload.update(username=username, email=email, phone_e164=phone, account_kind="staff",
                    staff_makerspace_id=makerspace.pk, role="requester", is_active=True,
                    email_verified_at=timezone.now(), credential_generation=3)

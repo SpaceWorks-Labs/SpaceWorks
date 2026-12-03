@@ -6,6 +6,7 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, InternalError, transaction
 from django.utils import timezone
+from psycopg2.extras import Json
 
 from apps.accounts.models import AccountMergeRecord, User
 from apps.makerspaces.models import MakerspaceMembership, MembershipAdditionalRole
@@ -18,7 +19,9 @@ REFUSED = (IntegrityError, InternalError)
 
 def _insert_like(template, **values):
     fields = [field for field in User._meta.concrete_fields if not field.primary_key]
-    payload = {field.column: getattr(template, field.attname) for field in fields}
+    # A JSON column on User comes back as a dict/list, which a raw INSERT cannot adapt.
+    payload = {field.column: Json(value) if isinstance(value := getattr(template, field.attname), (dict, list)) else value
+               for field in fields}
     payload.update(values, username=f"raw-{uuid.uuid4().hex[:8]}", email="")
     columns = ", ".join(f'"{column}"' for column in payload)
     sql(f"INSERT INTO accounts_user ({columns}) VALUES ({', '.join(['%s'] * len(payload))})",

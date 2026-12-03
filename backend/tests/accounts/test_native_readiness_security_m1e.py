@@ -130,7 +130,12 @@ def test_api_and_control_page_share_the_builder_are_read_only_and_emit_no_read_a
     api = APIClient()
     api.force_authenticate(root)
     force_control_mfa_login(client, root)
-    before = AuditLog.objects.count()
+    # Sampled rls.capability_used bookkeeping is written at route resolution for /control/ (see backup_246 and
+    # control_actions_gm2b); the claim is that the READ itself emits no audit row.
+    def audited():
+        return AuditLog.objects.exclude(action="rls.capability_used").count()
+
+    before = audited()
     expected = mobile_readiness()
     response = api.get(URL)
     assert response.status_code == 200 and response.data == expected
@@ -143,7 +148,7 @@ def test_api_and_control_page_share_the_builder_are_read_only_and_emit_no_read_a
     assert "no-store" in page["Cache-Control"]
     assert api.post(URL, {}, format="json").status_code == 405
     assert client.post(page_url).status_code == 405
-    assert AuditLog.objects.count() == before
+    assert audited() == before
 
 
 def test_control_readiness_is_not_accessible_to_staff_or_anonymous_users(client):

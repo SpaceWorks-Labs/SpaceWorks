@@ -57,6 +57,12 @@ REVIEWED = {
     # Reviewed 2026-11-06 (AG2) for R2 L4: the member's own erasure requests on the member route
     # (MemberErasureRequestView, scoped by `mine`); member_note is their own words.
     'apps.makerspaces.serializers_membership_l4.ErasureRequestSerializer': _OWN,
+    # Reviewed 2026-12-02 (REG-TRIAGE): the tests module. Staff results are tenant staff routes (forms_quiz/views_results.py,
+    # absent from PLATFORM_ROUTES) and name the member through the shared person() label; the member route returns the
+    # caller's own attempts only.
+    'apps.forms_quiz.serializers.QuizAttemptStaffSerializer': _STAFF,
+    'apps.forms_quiz.serializers.QuizAttemptDetailSerializer': _STAFF,
+    'apps.forms_quiz.serializers.QuizAttemptMemberSerializer': _OWN,
 }
 
 

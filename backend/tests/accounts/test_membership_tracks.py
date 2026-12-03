@@ -31,7 +31,11 @@ ALL_TRACKS_ALLOWLIST = ("backup/", "tenant_migration/", "data_export/", "makersp
                         # track) touch, to pick whom to tell; the activity feed resolves a member id from an audit row to
                         # a user id for the page link (filtered by the row's makerspace); a grouping value attaches to
                         # the membership row itself after `unit_scope.require_member_in_scope` (same as member_unit_assign).
-                        "accounts/authority_summary_notices.py", "audit/views_activity.py", "groupings/assign.py")
+                        "accounts/authority_summary_notices.py", "audit/views_activity.py", "groupings/assign.py",
+                        # Presence, never authority (decision 63): a person's own showcase-image key is vetted against
+                        # their relation to the space (sibling of profile_images), and the own-application export
+                        # (CEN-AE defect 3) only asks whether the caller has ANY row in the space before it exports.
+                        "makerspaces/showcase_images.py", "makerspaces/views_admission.py")
 
 
 def test_default_manager_and_reverse_relations_are_community_only():

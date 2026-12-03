@@ -214,15 +214,15 @@ HIDDEN_SPACE_DEFECTS = {}
 # FIX-W6-A (decisions 733, 1169): the crew link now answers a missing event and a foreign one with the same typed 404, so the three
 # crew strict xfails are gone and every case runs as a plain test (evidence: handover/testlogs/lanes/fw6a-*.log).
 OTHER_DEFECTS = {}
-# Native only (browser is fixed): the crew routes resolve the event by id alone, so the native origin scope has no target for them.
-# A row-space lookup would answer a missing id 403 and a foreign one 404 (the oracle decision 1112 removed), and a space-neutral
-# entry leaves the native POST holding source-gate locks without a target; both need a design call, so this stays a strict xfail.
-_CREW_NATIVE = "apps/makerspaces/origin_scope_routes.py: no native origin-scope target for the crew-signup routes (FIX-W6-A open item)"
-NATIVE_OTHER_DEFECTS = {
-    "events-programme-member-crew-signup@@GET@@/api/v1/member/events/<int:pk>/crew-signup/@@pk": _CREW_NATIVE,
-    "events-programme-member-crew-withdraw@@POST@@/api/v1/member/events/<int:pk>/crew-signup/withdraw/@@pk": _CREW_NATIVE,
-    "events-programme-member-crew-signup@@POST@@/api/v1/member/events/<int:pk>/crew-signup/@@pk": _CREW_NATIVE,
-}
+# Decisions 1188(b) and 1157(2): native crew-signup GET/POST and withdraw are web-only for 0.12.0 (the crew routes resolve the event by
+# id alone, so the native origin scope has no target for them, and a row lookup would re-create the 403/404 oracle decision 1112
+# removed). They are reviewed native-web-only pairs, not defects: a native session is refused the same way for a foreign and a missing id.
+NATIVE_WEB_ONLY = frozenset({"events-programme-member-crew-signup", "events-programme-member-crew-withdraw"})
+
+
+def native_web_only(op):
+    """Routes documented web-only for native sessions (docs/mobile/MOBILE-API-0.12.0.md, member surface): see NATIVE_WEB_ONLY."""
+    return _name(op) in NATIVE_WEB_ONLY
 
 
 KEYS = {"01": "lane_b_slots", "02": "lane_b_slots", "04": "lane_b_unknown", "05": "lane_b_signed", "06": "lane_b_device", "07": "lane_b_watch"}

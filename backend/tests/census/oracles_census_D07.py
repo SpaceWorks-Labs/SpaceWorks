@@ -42,7 +42,9 @@ def native_session_only(op, transport):
     return FULL_SESSION_REQUIRED if transport == "native" and (op.bare_name, op.method) in SESSION_ONLY_READS else None
 
 
-def foreign_answer(op, transport):
+def foreign_answer(op, transport, tenant_slot=False):
+    """`tenant_slot=True`: the probe changes the path/body `makerspace_id` itself (the tenancy census), so a shard-declared
+    child lookup (the `pk` slot inside the authorized space, decision 1084(2)) does not apply: the tenant check answers first."""
     early = early_answer(op)
     if early:
         return early
@@ -51,7 +53,7 @@ def foreign_answer(op, transport):
         # Platform-only admission is role-based and independent of the tenant ID.
         return 403, "permission_denied"
     from tests.census.inv_lanes_D07 import child_lookup_routes  # a shard-declared child lookup inside the authorized space
-    if op.bare_name in child_lookup_routes():
+    if not tenant_slot and op.bare_name in child_lookup_routes():
         return 404, "not_found"
     if not getattr(op.cls, "authentication_classes", ()):
         # Signed maintenance feed: its invalid bearer token remains a 404.

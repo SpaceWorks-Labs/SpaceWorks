@@ -104,7 +104,7 @@ def test_each_staff_operation_conceals_foreign_and_missing_tenant(op, location, 
         responses.append(response)
     for response in responses:
         with canonical_auth_refusal(response):
-            assert answer(response) == foreign_answer(op, transport), (op.key, transport, response.data)
+            assert answer(response) == foreign_answer(op, transport, tenant_slot=True), (op.key, transport, response.data)
     from tests.census.assertions_census_D07 import (
         identical_native_refusals, native_tenant_path_oracle,
     )
@@ -135,7 +135,11 @@ def test_all_discovered_tenant_locations_receive_transport_parameters():
     expected = {(op.key, location, key) for op, location, key in candidates()}
     actual = {(param.values[0].key, *param.values[1:3]) for param in parameters()}
     assert {param.values[3] for param in parameters()} == {"browser", "native"}
-    assert confirmed_browser_cases() <= {f"{op.method}:{op.path}:{location}:{key}" for op, location, key in candidates()}
+    # The recorded r1 provenance is historical and cannot be regenerated; a route the product has since removed is reviewed here.
+    # Decision 1129(c): whatsapp-templates PATCH/DELETE declare no method any more (the view is create/list/catalog only).
+    retired = {f"{method}:/api/v1/admin/makerspace/<int:makerspace_id>/whatsapp-templates/<int:pk>:path:makerspace_id"
+               for method in ("PATCH", "DELETE")}
+    assert confirmed_browser_cases() - retired <= {f"{op.method}:{op.path}:{location}:{key}" for op, location, key in candidates()}
     assert actual == expected
     live = {f"{op.method}:{op.path}:{location}:{key}-{transport}"
             for op, location, key in candidates() for transport in ("browser", "native")}

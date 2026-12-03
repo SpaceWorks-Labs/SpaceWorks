@@ -233,7 +233,7 @@ def _probe(op, converter, selector, model, kind, transport, world):
     else:
         prepared = prepare(op, home, transport=transport)
     assert str(prepared.bindings.get(selector)) == str(local), (op.key, selector, prepared.bindings)
-    if transport == "native" and shard.browser_only(op):
+    if transport == "native" and (shard.browser_only(op) or shard.native_web_only(op)):
         # A route that is browser-only BY DESIGN refuses every native session before it reads a slot: the proof is that a foreign and a
         # missing value get the same refusal (status, code and body), and that the refusal is the documented one.
         refused = []
@@ -287,7 +287,4 @@ def _probe(op, converter, selector, model, kind, transport, world):
 @pytest.mark.parametrize("op,converter,selector,model,kind", cases())
 @pytest.mark.parametrize("transport", ["browser", "native"])
 def test_lane_b_member_slot_has_real_foreign_and_missing_probes(op, converter, selector, model, kind, transport, member_world, request):
-    if transport == "native" and ident((op, converter, selector)) in shard.NATIVE_OTHER_DEFECTS:
-        request.applymarker(pytest.mark.xfail(strict=True, raises=AssertionError,
-                                              reason=shard.NATIVE_OTHER_DEFECTS[ident((op, converter, selector))]))
     probe(op, converter, selector, model, kind, transport, member_world)

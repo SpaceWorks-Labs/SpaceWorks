@@ -114,7 +114,7 @@ def prove_probe(plan, world, transport, probe, prepared, context, exact=False):
     codes = None
     if schema is not None and probe.errors is None and probe.wire_code is None and probe.refusal is None:
         try:
-            instantiate(schema, data=deepcopy(body), context=context, partial=False).is_valid(raise_exception=True)
+            instantiate(schema, data=deepcopy(body), context=context, partial=prepared.method == "PATCH").is_valid(raise_exception=True)
         except ValidationError as error:
             codes = error.get_codes()
             assert codes, f"{probe.label}: serializer refused without a typed code"
@@ -243,7 +243,7 @@ def prove_service(operation, plan, base, transport):
         view.swagger_fake_view = False
         getter = getattr(view, "get_serializer_context", None)
         context = getter() if callable(getter) else {"request": view.request, "view": view, "format": None}
-        options = {"instance": None, "context": context, "partial": False}
+        options = {"instance": None, "context": context, "partial": operation.method == "PATCH"}  # PATCH mounts validate partially (d09_crud precedent)
         body, checked = validated(plan.schema, world, options, {key: resolved(value, world) for key, value in plan.effect.values.items()}, operation)
         specs = tuple(corpus(checked, transport=transport, world=world))
     prepared = PreparedRequest(SimpleNamespace(client=world.clients[transport]), operation.method, path, body, checked)

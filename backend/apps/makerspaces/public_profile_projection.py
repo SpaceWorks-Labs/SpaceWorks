@@ -4,7 +4,7 @@ from urllib.parse import urlsplit
 from apps.inventory.public_image_storage import public_url
 from .models import MembershipVouch
 from .models_profiles import PublicHandle
-from .profile_services import display_name_for
+from .account_profile import public_display_name_for_user
 from .public_profile_access import profile_is_public
 from .platform import module_enabled
 
@@ -28,12 +28,7 @@ def public_project(row):
     if hasattr(row, "teammates"):
         from .showcase_projects import project_payload
 
-        full = project_payload(row, audience="public")
-        return {"title": full["title"], "subtitle": full["subtitle"], "description": full["description"],
-                "tags": full["tags"], "links": full["links"], "image_url": full["image_url"],
-                "status": full["status"], "started_on": full["started_on"], "finished_on": full["finished_on"],
-                "gallery": [{"image_url": g["image_url"], "caption": g["caption"]} for g in full["gallery"]],
-                "owner": full["owner"], "teammates": full["teammates"]}
+        return project_payload(row, audience="public")
     return {"title": row.title, "subtitle": row.subtitle, "description": row.description,
             "tags": row.tags,
             "links": [{"label": link["kind"], "url": link["url"]} for link in https_links(row.links)],
@@ -57,7 +52,8 @@ def _vouches(profile):
     named = []
     for claim in claims.filter(user_id__in=vouchers):
         if profile_is_public(claim.profile):
-            named.append({"handle": claim.handle, "display_name": display_name_for(claim.profile.membership)})
+            named.append({"handle": claim.handle,
+                          "display_name": public_display_name_for_user(claim.profile.membership.user, claim.handle)})
     count = sum(profile_is_public(claim.profile) for claim in claims.filter(user_id__in=vouchees))
     return named, count
 
@@ -66,7 +62,8 @@ def public_profile_payload(claim):
     profile = claim.profile
     named, count = _vouches(profile)
     payload = {
-        "handle": claim.handle, "display_name": display_name_for(profile.membership),
+        "handle": claim.handle,
+        "display_name": public_display_name_for_user(profile.membership.user, claim.handle),
         "avatar_url": public_url(profile.avatar_key) or None,
         "verified": profile.membership.verified_at is not None,
         "headline": profile.headline, "institution": profile.institution, "bio": profile.bio,

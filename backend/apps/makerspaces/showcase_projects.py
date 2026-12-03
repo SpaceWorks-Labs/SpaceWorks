@@ -53,14 +53,12 @@ def visible_projects(profile, *, owner):
     return rows.select_related("profile__user").prefetch_related("gallery", "teammates__user")
 
 
-def _person(user, *, with_id=False, audience="owner"):
-    """A person as shown on someone else's project, or None when this audience may not see them.
+def _person(user, *, audience):
+    """A project person card, subject to account standing, visibility and audience.
 
-    Hidden profiles, restricted accounts and (for everyone but the editing team) minors are omitted, and the
-    open web additionally needs the person's own public consent and a handle: a teammate must never be
-    exposed to a logged-out reader through somebody else's page.
+    Only editors see minor teammates. A public card requires a public handle (decision 549).
     """
-    from .account_profile import display_name_for_user
+    from .account_profile import display_name_for_user, public_display_name_for_user
     from .account_profile_minors import is_minor_account
     from .account_profile_read import account_is_listable, handle_for
 
@@ -70,36 +68,46 @@ def _person(user, *, with_id=False, audience="owner"):
     handle = handle_for(user)
     if audience != "owner" and is_minor_account(user):
         return None
-    if audience == "public" and not handle:
-        return None  # decision 549: the open web shows exactly the people who hold a public handle
-    person = {"display_name": display_name_for_user(user), "handle": handle,
+    if audience == "public":
+        if not handle:
+            return None
+        display_name = public_display_name_for_user(user, handle)
+    else:
+        display_name = display_name_for_user(user)
+    person = {"display_name": display_name, "handle": handle,
               "avatar_url": (public_url(profile.avatar_key) or None) if profile else None}
-    if with_id:
+    if audience == "owner":
         person["account_id"] = user.pk
     return person
 
 
 def project_payload(project, *, audience, viewer=None):
     """`audience`: `owner` (the owner or a teammate, who may edit), `member` (signed in) or `public`."""
-    editing = audience == "owner"
+    public = audience == "public"
     owner_user = project.profile.user
     team = []
     for row in project.teammates.all():
-        person = _person(row.user, with_id=editing, audience=audience)
+        person = _person(row.user, audience=audience)
         if person is not None:
             team.append(person)
+    gallery = []
+    for image in project.gallery.all():
+        item = {"image_url": public_url(image.image_key), "caption": image.caption}
+        if not public:
+            item["id"] = image.pk
+        gallery.append(item)
     payload = {
-        "id": project.pk, "title": project.title, "subtitle": project.subtitle,
-        "tags": project.tags, "public_visible": project.public_visible, "description": project.description,
-        "links": safe_links(project.links),
+        "title": project.title, "subtitle": project.subtitle, "description": project.description,
+        "tags": project.tags, "links": safe_links(project.links),
         "image_url": public_url(project.image_key) or None,
-        "imported": project.source_submission_id is not None,
         "status": project.status, "started_on": project.started_on, "finished_on": project.finished_on,
-        "gallery": [{"id": image.pk, "image_url": public_url(image.image_key), "caption": image.caption}
-                    for image in project.gallery.all()],
-        "owner": _person(owner_user, with_id=editing, audience=audience), "teammates": team,
-        "updated_at": project.updated_at,
+        "gallery": gallery, "owner": _person(owner_user, audience=audience), "teammates": team,
     }
-    if editing:
+    if not public:
+        payload.update({
+            "id": project.pk, "public_visible": project.public_visible,
+            "imported": project.source_submission_id is not None, "updated_at": project.updated_at,
+        })
+    if audience == "owner":
         payload["is_owner"] = viewer is not None and viewer.pk == owner_user.pk
     return payload

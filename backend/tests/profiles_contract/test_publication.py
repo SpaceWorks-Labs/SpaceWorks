@@ -1,9 +1,16 @@
+from datetime import date
+
 import pytest
 from django.core.cache import cache
 from django.utils import timezone
-from rest_framework.test import APIRequestFactory
+from rest_framework.test import APIClient, APIRequestFactory
+
+from apps.accounts.models import User
+from apps.inventory.public_image_storage import public_url
 from apps.makerspaces.models import AccountProfile, AccountProject, Makerspace
+from apps.makerspaces.models_showcase import ProjectImage, ProjectTeammate
 from apps.makerspaces.profile_services import save_profile
+from apps.makerspaces.public_profile_handles import claim_handle
 from apps.makerspaces.public_profile_views import PublicProfileView, PublicProfileProjectsView
 from apps.makerspaces.profile_serializers import ProfileWriteSerializer
 
@@ -92,12 +99,32 @@ def test_explicit_public_allowlist_and_project_consent(published):
     published.skills = [{"name": "Python", "level": 2, "user_id": published.membership.user_id}]
     published.save(update_fields=["skills"])
     AccountProject.objects.create(profile=published, title="Private title", public_visible=False)
-    AccountProject.objects.create(profile=published, title="Published title", public_visible=True)
+    project = AccountProject.objects.create(
+        profile=published,
+        title="Published title",
+        public_visible=True,
+        source_submission_id=314,
+        started_on=date(2025, 1, 2),
+    )
+    image = ProjectImage.objects.create(project=project, image_key="showcase/gallery.jpg", caption="The build")
+    expected_project = {
+        "title": "Published title",
+        "subtitle": "",
+        "description": "",
+        "tags": [],
+        "image_url": None,
+        "links": [],
+        "status": "in_progress",
+        "started_on": "2025-01-02",
+        "finished_on": None,
+        "gallery": [{"image_url": public_url(image.image_key), "caption": "The build"}],
+        "owner": {"display_name": "A Maker", "handle": "public.maker", "avatar_url": None},
+        "teammates": [],
+    }
     response = read()
     assert response.status_code == 200
     data = response.data
-    assert data == expected_card(projects=[{"title": "Published title", "subtitle": "", "description": "",
-                                          "tags": [], "image_url": None, "links": []}])  # decision 549
+    assert data == expected_card(projects=[expected_project])  # decisions 549 and 981/982
     assert [row["title"] for row in data["projects"]] == ["Published title"]
     assert "account_id" not in data  # the fixed card has no internal ids
     forbidden = {"id", "membership_id", "user_id", "user", "email", "phone", "payment", "avatar_key"}
@@ -114,6 +141,41 @@ def test_explicit_public_allowlist_and_project_consent(published):
     assert response.data["count"] == 1
     assert response.data["results"][0]["title"] == "Published title"
     assert "id" not in response.data["results"][0]
+    assert response.data["results"] == [expected_project]
+
+
+def test_anonymous_project_cards_never_serialize_login_usernames(published):
+    owner = published.membership.user
+    owner.display_name = owner.first_name = owner.last_name = ""
+    owner.set_password("contract-test-password")
+    owner.save(update_fields=["display_name", "first_name", "last_name", "password"])
+    teammate = User.objects.create_user(
+        username="private-teammate-login", password="contract-test-password",
+        display_name="", first_name="", last_name="",
+    )
+    claim_handle(teammate, "public.teammate")
+    project = AccountProject.objects.create(profile=published, title="Shared project", public_visible=True)
+    ProjectTeammate.objects.create(project=project, user=teammate, added_by=owner)
+
+    response = APIClient().get("/api/v1/public/profiles/public.maker/")
+
+    assert response.status_code == 200
+    for user in (owner, teammate):
+        assert user.username.encode("utf-8") not in response.content
+    assert response.json() == expected_card(projects=[{
+        "title": "Shared project",
+        "subtitle": "",
+        "description": "",
+        "tags": [],
+        "image_url": None,
+        "links": [],
+        "status": "in_progress",
+        "started_on": None,
+        "finished_on": None,
+        "gallery": [],
+        "owner": {"display_name": "public.maker", "handle": "public.maker", "avatar_url": None},
+        "teammates": [{"display_name": "public.teammate", "handle": "public.teammate", "avatar_url": None}],
+    }], display_name="public.maker")
 
 
 def test_tenant_host_and_custom_origin_never_cross_tenants(published):

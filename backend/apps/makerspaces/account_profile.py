@@ -7,6 +7,7 @@ when it is available (305c addendum).
 """
 
 from django.db import transaction
+from django.utils.translation import gettext
 
 from apps.accounts.account_kind_guards import require_member_account
 from apps.audit import services as audit
@@ -22,6 +23,11 @@ SWITCH_FIELDS = (*SECTION_TOGGLES, *ACTIVITY_TOGGLES)
 
 def display_name_for_user(user):
     return user.display_name or user.get_full_name().strip() or user.username
+
+
+def public_display_name_for_user(user, handle):
+    """A public label derived from the person's name or public handle."""
+    return user.display_name or user.get_full_name().strip() or handle or gettext("Member")
 
 
 def ensure_legacy_pointers(user):

@@ -1,4 +1,5 @@
 """Campaign category choices govern both pipelines, including retries and fallback."""
+from smtplib import SMTPRecipientsRefused
 from unittest.mock import Mock
 
 import pytest
@@ -137,6 +138,7 @@ def test_queued_legacy_email_honors_new_selection_before_send_or_retry(world, mo
     assert delivery.status == "skipped"
 
 
+@pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("kind", ["event_broadcast", "booking_broadcast"])
 @pytest.mark.parametrize("direct_email", [False, True])
 @pytest.mark.parametrize("tenant_fallback", [False, True])
@@ -144,13 +146,17 @@ def test_new_selection_after_legacy_dispatch_preserves_permitted_email_once(
         world, monkeypatch, kind, direct_email, tenant_fallback):
     from apps.integrations.dispatch_delivery import _deliver
     from tests.bookings.bk_d_helpers import smtp
+    # Decision 1259: run the real worker after the domain commit, outside eager broker dispatch.
+    monkeypatch.setattr(broadcast_batch, "delay", Mock())
     args = setup_campaign(world, kind)
     campaign, _ = run_campaign(world, kind, *args)
     log = campaign.deliveries.get(recipient=world.owner).outbox
     transport = smtp(monkeypatch)
-    transport.side_effect = OSError("offline")
+    # Decision 817: prove the first SMTP attempt was refused before allowing another route to send.
+    transport.side_effect = SMTPRecipientsRefused({world.owner.email: (450, b"Mailbox unavailable")})
     _deliver(log)
-    assert log.status == "failed"
+    assert (log.status, log.error) == ("failed", "email_delivery_failed:SMTPRecipientsRefused")
+    assert transport.call_count == 1
     transport.reset_mock()
     transport.side_effect = None
     world.config("email", provider="builtin", email_fallback=tenant_fallback)

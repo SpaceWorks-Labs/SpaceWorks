@@ -3,6 +3,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
@@ -86,23 +87,26 @@ def test_community_invitation_keeps_membership_gate(world, django_capture_on_com
     assert not EmailLog.objects.filter(to_email=row.user.email).exists()
 
 
-def test_routed_email_suppresses_compatibility_copy(world, django_capture_on_commit_callbacks, mailoutbox):
+@pytest.mark.django_db(transaction=True)
+def test_routed_email_suppresses_compatibility_copy(world, mailoutbox):
     membership_off(world.space)
     row = invited(world)
     # Exercise the resolver owning email, rather than the compatibility fallback.
     NotificationPreference.objects.create(makerspace=world.space, feature="", channel="email", enabled=True)
-    with django_capture_on_commit_callbacks(execute=True):
+    # Decision 1259: the worker runs after the invitation transaction commits.
+    with transaction.atomic():
         notify_invitation(row)
     envelope = NotificationEnvelope.objects.get(source_kind="membership.application", recipient=row.user)
     assert any(target.channel == "email" for target in resolve(envelope))
     assert not EmailLog.objects.filter(to_email=row.user.email).exists()
     deliver_envelope(envelope.pk)
-    with django_capture_on_commit_callbacks(execute=True):
+    with transaction.atomic():
         notify_invitation(row)
     deliver_envelope(envelope.pk)
-    assert EmailLog.objects.filter(to_email=row.user.email, status="sent").count() == 1
+    sent = EmailLog.objects.get(to_email=row.user.email, status="sent")
+    assert (sent.source_kind, sent.source_id, sent.recipient_id) == ("notification.envelope", envelope.pk, row.user_id)
     assert not EmailLog.objects.filter(source_kind="notification.direct", source_id=envelope.pk).exists()
-    assert len(mailoutbox) == 1
+    assert [message.to for message in mailoutbox] == [[row.user.email]]
 
 
 def test_staff_track_row_on_the_members_own_account_keeps_staff_summary(world):

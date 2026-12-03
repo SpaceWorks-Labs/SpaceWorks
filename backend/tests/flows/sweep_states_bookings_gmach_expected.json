@@ -9,7 +9,7 @@ false,
 "admin-bookable-space-deactivate:POST|room_inactive": [
 409,
 "space_already_inactive",
-"confirmed",
+"completed",
 false,
 []
 ],

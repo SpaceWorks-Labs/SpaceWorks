@@ -31,7 +31,7 @@ This is why the first pose kind is `pan_tilt` in **degrees** with an optional `l
 **Galvo scanners (ESP32 with a DAC).** Mirror galvos are driven by a 12 or 16-bit SPI DAC (MCP4822, DAC8562), not the
 ESP32's own DAC: [GalvOS](https://github.com/Andre1Becker/GalvOS) (ESP32-S3, DAC8562), the
 [ILDAWaveX16](https://www.tindie.com/products/stanleyprojects/ildawavex16-v2/) (blanks the laser and holds position on a
-data underrun), the [UC2 galvo add-on](https://openuc2.github.io/archive/galvo-addon/reference) and an
+data underrun), the [UC2 galvo add-on](https://docs.openuc2.com/usage/disc/galvo-addon/) and an
 [Arduino galvo tutorial](https://instructables.com/Arduino-Laser-Show-With-Real-Galvos). They are real but rarer and more
 expensive than servos for a shelf, so `galvo_xy` exists as a third, normalised kind (`-1..1`) and the DAC scaling stays
 on the adapter.
@@ -57,7 +57,7 @@ and can exceed the eye limit even for brief exposure, though the risk is judged 
 the standard text itself: check exact limits against IEC 60825-1 and your local rules. Use a Class 2 module, never aim
 across walkways at eye height, and keep the on-time short. The API therefore has a hard on-time and power cap.
 
-**What an ESP32 can do.** Ed25519 and SHA-256 are all the signing needs. [Monocypher](https://rust-digger.code-maven.com/src/monocypher-sys-4.0.2/Monocypher/README.md)
+**What an ESP32 can do.** Ed25519 and SHA-256 are all the signing needs. [Monocypher](https://monocypher.org/)
 ships Ed25519 and SHA-512 as optional files and is about the size of TweetNaCl; Espressif's [libsodium component](https://components.espressif.com/components/espressif/libsodium/versions/1.0.20~3/readme)
 covers it too (the ESPHome port compiles only verification, not signing, so use the full one). TLS comes from mbedTLS in
 ESP-IDF. The search found nothing on ArduinoJson or HTTPS heap use, so **measure on your board**: every payload below is

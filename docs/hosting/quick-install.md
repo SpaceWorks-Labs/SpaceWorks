@@ -42,7 +42,7 @@ Every release publishes these assets on its GitHub Releases page:
 | `spaceworks-<version>.tar.gz` | The deploy bundle: exactly the host files the installer needs. |
 | `release.json` | The version and commit, for the tooling inside the bundle. |
 | `SHA256SUMS` | Checksums of the three files above. |
-| `SHA256SUMS.sig`, `SHA256SUMS.pem` | A keyless [cosign](https://docs.sigstore.dev/cosign/overview/) signature of `SHA256SUMS`, made by the repository's release workflow. |
+| `SHA256SUMS.sig`, `SHA256SUMS.pem` | A keyless [cosign](https://docs.sigstore.dev/cosign/signing/overview/) signature of `SHA256SUMS`, made by the repository's release workflow. |
 
 The installer always checks the bundle against `SHA256SUMS`. It also checks the signature when `cosign` is
 installed; without it, it says that only the checksum was verified. Only then does it run helpers from the

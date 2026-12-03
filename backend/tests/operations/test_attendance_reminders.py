@@ -184,6 +184,7 @@ def test_module_off_never_sends_attendance_mail(attendance, module, mailoutbox):
 @pytest.mark.parametrize("restriction", ["revoked", "opt_out", "suspended", "matrix_off", "recipient_off"])
 def test_current_member_and_matrix_preferences_suppress_delivery(attendance, restriction, mailoutbox):
     space, member, row, source, now, domain = attendance
+    setup_mail = []
     if restriction in {"revoked", "opt_out"}:
         membership = MakerspaceMembership.objects.get(makerspace=space, user=member)
         if restriction == "revoked":
@@ -193,14 +194,29 @@ def test_current_member_and_matrix_preferences_suppress_delivery(attendance, res
             membership.receives_notifications = False
             membership.save(update_fields=["receives_notifications"])
     elif restriction == "suspended":
-        member.access_status = "suspended"
+        member.access_status = member.AccessStatus.SUSPENDED
         member.save(update_fields=["access_status"])
+        member.refresh_from_db(fields=["access_status"])
+        assert member.access_status == member.AccessStatus.SUSPENDED
+        # Decisions 605(a)/817: the real suspension sends a separate security confirmation.
+        notice = EmailLog.objects.get(recipient=member, source_kind="accounts.authority_change", event="access_restricted")
+        assert notice.status == EmailLog.Status.SENT
+        [message] = mailoutbox
+        assert message.to == [member.email]
+        assert message.subject == "Your Space Works authority changed"
+        setup_mail = [message]
     elif restriction == "matrix_off":
         NotificationPreference.objects.filter(makerspace=space, feature=domain).update(enabled=False)
     else:
         NotificationRecipient.objects.create(makerspace=space, feature=domain, event="reminder", kind="members")
-    reminder_sweeper.run_reminder_sweep(now=now)
-    assert not mailoutbox
+    counts = reminder_sweeper.run_reminder_sweep(now=now)
+    assert mailoutbox == setup_mail
+    assert not EmailLog.objects.filter(makerspace=space, event="reminder").exists()
+    if restriction == "suspended":
+        from apps.integrations.models_contract import NotificationEnvelope
+
+        assert counts["dispatched"] == 0
+        assert not NotificationEnvelope.objects.filter(makerspace=space, event="reminder").exists()
 
 
 def test_foreign_schedule_subject_is_refused(attendance):

@@ -110,9 +110,15 @@ def test_finance_machine_manager_sees_only_their_machine_types(w):
 
 def test_finance_event_manager_sees_events_only_and_is_refused_without_an_area(w):
     _money(w)
-    assert _keys(_get(w.em, w.space, "finance").json()) == []
-    assert _get(w.tech, w.space, "finance").status_code == 404
-    assert _get(w.handover, w.space, "finance").status_code == 404
+    events = _get(w.em, w.space, "finance")
+    assert events.status_code == 200 and _keys(events.json()) == []
+    assert events.json()["areas"] == ["events"]
+    # 593/1069: local staff without finance authority receive the action refusal.
+    technician = _get(w.tech, w.space, "finance")
+    assert (technician.status_code, technician.json()["code"]) == (403, "permission_denied")
+    # 224(d): the handover desk has a counter-only API.
+    handover = _get(w.handover, w.space, "finance")
+    assert (handover.status_code, handover.json()["code"]) == (404, "not_found")
 
 
 def test_finance_off_switch_and_area_filter(w):

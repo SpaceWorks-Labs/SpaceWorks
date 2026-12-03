@@ -1,5 +1,7 @@
 """Real SMTP outcomes survive the reminder consumer's fail-safe delivery seam."""
 
+from smtplib import SMTPRecipientsRefused
+
 import pytest
 
 from apps.integrations.models import EmailLog, NotificationPreference
@@ -11,11 +13,14 @@ from tests.operations.test_attendance_reminders import attendance, settled
 pytestmark = pytest.mark.django_db(transaction=True)
 
 
-def test_failed_email_marks_schedule_failed_without_automatic_resend(attendance, monkeypatch, mailoutbox):
+@pytest.mark.parametrize("proven_refusal", [True, False], ids=["rejected", "uncertain"])
+def test_failed_email_marks_schedule_failed_without_automatic_resend(attendance, monkeypatch, mailoutbox, proven_refusal):
     space, member, row, source, now, domain = attendance
 
     def fail_send(*args, **kwargs):
-        raise OSError('SMTP unavailable')
+        if proven_refusal:
+            raise SMTPRecipientsRefused({member.email: (450, "try later")})
+        raise OSError("SMTP disconnected")
 
     monkeypatch.setattr('django.core.mail.EmailMultiAlternatives.send', fail_send)
     counts = run_reminder_sweep(now=now)
@@ -23,9 +28,20 @@ def test_failed_email_marks_schedule_failed_without_automatic_resend(attendance,
     assert counts['dispatched'] == 1 and counts['failed'] == 0
     assert ReminderSchedule.objects.get(makerspace=space).state == ReminderSchedule.State.COMPLETED
     delivery = NotificationEnvelope.objects.get(makerspace=space, event="reminder").deliveries.get(channel="email")
-    assert delivery.state == "retrying" and delivery.attempt_count == 1
-    assert EmailLog.objects.get(makerspace=space, event='reminder').status == EmailLog.Status.FAILED
-    assert run_reminder_sweep(now=now)['failed'] == 0
+    log = EmailLog.objects.get(makerspace=space, event='reminder')
+    # Decision 817: only proven nonacceptance can retry. Uncertainty is held for reconciliation.
+    assert delivery.attempt_count == log.attempts == 1
+    assert log.status == EmailLog.Status.FAILED
+    if proven_refusal:
+        assert (delivery.state, delivery.last_error, delivery.retryable) == ("retrying", "provider_error", True)
+        assert log.source_metadata["canonical_acceptance"] == "rejected"
+        assert delivery.next_attempt_at is not None
+    else:
+        assert (delivery.state, delivery.last_error, delivery.retryable) == ("held", "unknown_provider_outcome", False)
+        assert log.source_metadata["canonical_acceptance"] == "unknown"
+        assert delivery.next_attempt_at is None
+    repeat = run_reminder_sweep(now=now)
+    assert (repeat['dispatched'], repeat['failed']) == (0, 0)
     assert EmailLog.objects.filter(makerspace=space, event='reminder').count() == 1
     assert not mailoutbox
 

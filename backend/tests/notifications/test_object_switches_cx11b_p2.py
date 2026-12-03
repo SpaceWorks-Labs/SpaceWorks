@@ -12,6 +12,7 @@ from apps.notifications.models_inbox import MemberNotificationPreference, Notifi
 from tests.accounts.account_factories import device_grant
 from tests.modules.switch_matrix_helpers import MODULE_KEYS, live_space
 from tests.modules.switch_matrix_object_helpers import client_for, response_pair
+from tests.modules.test_switch_matrix_objects_rest_support import switch
 from tests.payments.account_helpers import make_payer
 from tests.payments.switch_helpers_cx11b_p2 import no_domain_writes, route_cycle
 from tests.return_helpers import authenticated_client
@@ -48,6 +49,27 @@ def test_personal_object_switch_restores_same_addressed_row_and_saved_opt_out(na
     elif key == "notifications.inbox_snooze":
         url, method = url + f"/{row.pk}/snooze", "post"
         body = {"until": (timezone.now() + timedelta(hours=2)).isoformat()}
+        peer = make_payer("p2-personal-peer", space)
+        peer_client = personal_client(peer, space, native)
+        foreign_space = live_space("p2-personal-foreign", MODULE_KEYS)
+        foreign_owner = make_payer("p2-personal-foreign-owner", foreign_space)
+        foreign_row = NotificationInboxRow.objects.create(makerspace=foreign_space, user=foreign_owner,
+            feature="hardware_requests", event="issued", event_key=uuid4(), audience="member", title="Foreign notice")
+
+        def snooze_url(pk):
+            return f"/api/v1/notifications/inbox/{space.pk}/{pk}/snooze"
+
+        original = switch(space, key)
+        try:
+            with no_domain_writes():
+                missing = (1 << 63) - 1
+                for actor, addressed_id in ((peer_client, row.pk), (client, foreign_row.pk)):
+                    absent = actor.post(snooze_url(missing), body, format="json")
+                    hidden = actor.post(snooze_url(addressed_id), body, format="json")
+                    assert response_pair(absent) == response_pair(hidden) == (404, "not_found")
+                    assert absent.json() == hidden.json()
+        finally:
+            switch(space, key, original=original)
     before = AuditLog.objects.filter(makerspace=space, action="notification.inbox_snoozed").count()
     def check(response):
         if key == "notifications.member_preferences":
@@ -64,9 +86,9 @@ def test_personal_object_switch_restores_same_addressed_row_and_saved_opt_out(na
             assert response.data["count"] == 1
             assert [(item["id"], item["title"], item["summary"]) for item in response.data["results"]] == [
                 (row.pk, "Retained notice", "Private evidence notice")]
+    # Decisions 520/525/677: an owner gets the typed switch refusal after row lookup.
     route_cycle(space, client, {"notice": row, "preference": preference}, key, url, method=method, body=body,
-        check=check,
-        off=(404, "module_disabled" if key == "notifications" else "not_found" if key.endswith("snooze") else "feature_disabled"))
+        check=check, off=(404, "module_disabled" if key == "notifications" else "feature_disabled"))
     assert MemberNotificationPreference.objects.get(pk=preference.pk).enabled is False
 
 

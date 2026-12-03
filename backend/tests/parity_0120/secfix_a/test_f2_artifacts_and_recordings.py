@@ -11,6 +11,7 @@ from apps.audit.models import AuditLog
 from apps.devices.models import AdapterArtifact, AdapterWatch
 from apps.devices.services_adapter_recording import _presign as REAL_PRESIGN
 from apps.evidence.storage import StorageUnavailable
+from apps.makerspaces.models_storage_reservations import StorageQuotaReservation
 from tests.parity_0120.adapter_api.adapter_case import adapter_case
 from tests.return_helpers import authenticated_client
 
@@ -24,9 +25,20 @@ def _storage(monkeypatch):
     from django.core.cache import cache
     cache.clear()
     signed = []
-    monkeypatch.setattr("apps.machines.service_storage.presigned_upload",
-                        lambda key, ct, max_bytes: {"url": "https://s.test/u", "method": "PUT"})
-    monkeypatch.setattr("apps.machines.service_storage.finalize_upload", lambda key, max_bytes: 2048)
+    def sign(storage, key, content_type, max_bytes, *, exact_bytes):
+        assert (content_type, max_bytes, exact_bytes) == ("image/png", 5 * 2**20, 64)
+        # CX7 (decision 1260): the real presigner reserves the declared size before signing.
+        reservation = StorageQuotaReservation.objects.get(object_key=key)
+        assert (reservation.staging_key, reservation.size_bytes) == (storage.staging_key(key), 64)
+        return {"url": "https://s.test/u", "method": "PUT"}
+
+    def finalize(key, max_bytes):
+        assert key == AdapterArtifact.objects.get().object_key
+        assert max_bytes == 5 * 2**20
+        return 64
+
+    monkeypatch.setattr("apps.private_uploads.presign", sign)
+    monkeypatch.setattr("apps.machines.service_storage.finalize_upload", finalize)
     monkeypatch.setattr("apps.machines.service_storage.presigned_download_url",
                         lambda key, ct: signed.append((key, ct)) or "https://s.test/get")
     monkeypatch.setattr("apps.devices.services_adapter_recording._presign",
@@ -37,6 +49,14 @@ def _storage(monkeypatch):
 def _artifact(case, **links):
     return case["sim"].post("artifacts", {"operation_id": str(uuid.uuid4()), "binding_id": case["binding_id"],
                                           "kind": "thumbnail", "content_type": "image/png", "size_bytes": 64, **links})
+
+
+def _complete_artifact(case, made):
+    assert made.status_code == 201, made.data
+    artifact_id = made.data["artifact_id"]
+    completed = case["sim"].post(f"artifacts/{artifact_id}/complete")
+    assert (completed.status_code, completed.data) == (200, {"artifact_id": artifact_id, "status": "ready"})
+    return artifact_id
 
 
 def _job(case, machine=None):
@@ -50,8 +70,11 @@ def test_an_adapter_cannot_attach_an_artifact_to_another_machines_job():
     case = adapter_case("f2-art-link", caps=ARTIFACT)
     other_job = _job(case, machine(case["space"], name="Other machine"))
     refused = _artifact(case, service_request_id=other_job.pk)
+    missing = _artifact(case, service_request_id=other_job.pk + 1)
     assert refused.status_code == 404 and refused.data["code"] == "invalid_link"
+    assert (missing.status_code, missing.data) == (404, refused.data)
     assert not AdapterArtifact.objects.filter(service_request_id=other_job.pk).exists()
+    assert not AdapterArtifact.objects.filter(makerspace=case["space"]).exists()
     own = _job(case)
     assert _artifact(case, service_request_id=own.pk).status_code == 201
 
@@ -60,33 +83,34 @@ def test_a_pre_existing_cross_machine_link_is_not_served_to_the_owner(_storage):
     from tests.test_machine_service_workflow import machine
     case = adapter_case("f2-art-legacy", caps=ARTIFACT)
     own = _job(case)
-    made = _artifact(case, service_request_id=own.pk)
-    case["sim"].post(f"artifacts/{made.data['artifact_id']}/complete")
+    artifact_id = _complete_artifact(case, _artifact(case, service_request_id=own.pk))
     owner = authenticated_client(own.member or own.requester)
-    url = owner.get(f"/api/v1/member/adapter-artifacts/{made.data['artifact_id']}/url")
+    url = owner.get(f"/api/v1/member/adapter-artifacts/{artifact_id}/url")
     assert url.status_code == 200 and _storage == [(AdapterArtifact.objects.get().object_key, "image/png")]
     # A link written before the fix: the artifact names a job that runs on another machine.
     other_job = _job(case, machine(case["space"], name="Elsewhere"))
     AdapterArtifact.objects.update(service_request_id=other_job.pk)
     victim = authenticated_client(other_job.member or other_job.requester)
     assert victim.get(f"/api/v1/member/adapter-artifacts/requests/{other_job.pk}").data["count"] == 0
-    assert victim.get(f"/api/v1/member/adapter-artifacts/{made.data['artifact_id']}/url").status_code == 404
+    hidden = victim.get(f"/api/v1/member/adapter-artifacts/{artifact_id}/url")
+    missing = victim.get(f"/api/v1/member/adapter-artifacts/{uuid.uuid4()}/url")
+    assert (hidden.status_code, hidden.data["code"]) == (404, "not_found")
+    assert (missing.status_code, missing.data) == (404, hidden.data)
+    assert _storage == [(AdapterArtifact.objects.get().object_key, "image/png")]
 
 
 def test_staff_artifact_links_are_signed_downloads_with_the_stored_type(_storage):
     case = adapter_case("f2-art-staff", caps=ARTIFACT)
-    made = _artifact(case)
-    case["sim"].post(f"artifacts/{made.data['artifact_id']}/complete")
-    url = case["client"].get(reverse("devices:admin-adapter-artifact-url", args=[made.data["artifact_id"]]))
-    assert url.status_code == 200 and _storage[-1][1] == "image/png"
+    artifact_id = _complete_artifact(case, _artifact(case))
+    url = case["client"].get(reverse("devices:admin-adapter-artifact-url", args=[artifact_id]))
+    assert url.status_code == 200 and _storage == [(AdapterArtifact.objects.get().object_key, "image/png")]
 
 
 # --- L-A5: an artifact is marked purged only after storage confirmed the delete ----------------------------------
 def test_an_artifact_is_not_marked_purged_when_its_delete_fails(monkeypatch):
     from apps.devices.services_adapter_artifacts import purge_expired
     case = adapter_case("f2-art-purge", caps=ARTIFACT)
-    made = _artifact(case)
-    case["sim"].post(f"artifacts/{made.data['artifact_id']}/complete")
+    _complete_artifact(case, _artifact(case))
     AdapterArtifact.objects.update(expires_at=timezone.now() - timedelta(minutes=1))
 
     def broken(key):

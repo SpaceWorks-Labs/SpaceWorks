@@ -147,27 +147,50 @@ def test_pdf_requires_full_manager_and_complete_positive_period():
 
 def test_new_reports_and_all_subject_filters_refuse_aggregate_schedule_and_org():
     tenant, manager, _, resource, *_ = fixture()
+    from apps.accounts.models import User
     from apps.operations.org_report_scope import EXCLUDED_ORGANIZATION_REPORT_KEYS
     from apps.operations.report_schedule_services import _skip_reason
+    from apps.organizations.models import Organization, OrganizationMakerspace, OrganizationMembership
+    from tests.return_helpers import make_user
+
+    filter_error = "Subject filters cannot be scheduled or aggregated."
     for key in KEYS:
         definition = REPORT_REGISTRY[key]
         assert not definition.schedulable and not definition.deployment_aggregate
         assert key in EXCLUDED_ORGANIZATION_REPORT_KEYS
-        with pytest.raises(ReportNotFound):
+        with pytest.raises(ReportNotFound) as aggregate:
             report_definition(key, deployment_aggregate=True)
-        # Since 1f-0 a non-aggregate key without a makerspace is refused as not found
-        # before authorization runs; either refusal keeps the aggregate path closed.
-        with pytest.raises((PermissionDenied, ReportNotFound)):
+        assert (aggregate.value.status_code, aggregate.value.detail["code"]) == (404, "report_not_found")
+        with pytest.raises(ReportNotFound) as export:
             reports.report_rows(key, actor=manager, report_filters=filters(resource))
+        assert (export.value.status_code, export.value.detail["code"]) == (404, "report_not_found")
     for key in (*KEYS, "booking-utilization"):
         payload = {"report_key": key, "filters": filters(resource), "recipient_emails": ["external@example.test"]}
         serializer = ReportScheduleSerializer(data=payload, context={"makerspace": tenant, "request": SimpleNamespace(user=manager)})
         assert not serializer.is_valid()
+        [error] = serializer.errors["non_field_errors"]
+        assert (str(error), error.code) == (filter_error, "invalid")
     assert _skip_reason(SimpleNamespace(filters=filters(resource)), REPORT_REGISTRY["booking-utilization"]) == "subject_filter_not_schedulable"
-    client = client_for(manager)
-    for url in ("/api/v1/admin/analytics/booking-utilization", "/api/v1/admin/reports/booking-utilization/export",
-                "/api/v1/admin/organizations/1/analytics/booking-utilization"):
-        assert client.get(url, filters(resource)).status_code == 400
+
+    # Decisions 1063/1070: the platform permission runs before query validation.
+    platform = client_for(make_user("booking-report-root", role=User.Role.SUPERADMIN, access_status="active"))
+    local = client_for(manager)
+    key = "booking-utilization"
+    for route in ("analytics-aggregate", "report-export-aggregate"):
+        url = reverse(route, args=[key])
+        refused = local.get(url, filters(resource))
+        assert (refused.status_code, refused.json()["code"]) == (403, "permission_denied")
+        invalid = platform.get(url, filters(resource))
+        assert (invalid.status_code, invalid.json()) == (400, [filter_error])
+        assert invalid.data[0].code == "invalid"
+
+    org = Organization.objects.create(name="Booking report owner", slug="booking-report-owner")
+    OrganizationMakerspace.objects.create(organization=org, makerspace=tenant, relationship="owner")
+    OrganizationMembership.objects.create(organization=org, user=manager,
+        granted_actions=[REPORT_REGISTRY[key].required_action])
+    response = local.get(reverse("organization-analytics", args=[org.pk, key]), filters(resource))
+    assert (response.status_code, response.json()) == (400, [filter_error])
+    assert response.data[0].code == "invalid"
 
 
 @pytest.mark.parametrize("state", ["inactive", "restricted", "suspended", "stub", "archived"])

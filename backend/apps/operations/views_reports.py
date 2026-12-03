@@ -40,8 +40,8 @@ from apps.operations.views_report_helpers import (
     _limit_param,
     _makerspace_for_catalog,
     _makerspace_for_inventory_view,
-    _makerspace_for_report_view,
     _page_params,
+    _report_view_context,
     _require_source_modules,
     _require_superadmin,
 )
@@ -79,18 +79,8 @@ class AnalyticsView(APIView):
         responses={200: ANALYTICS_REPORT_RESPONSE, **ERROR_RESPONSES},
     )
     def get(self, request, makerspace_id, report_key="summary", *args, **kwargs):
-        makerspace = _makerspace_for_report_view(
-            request.user, makerspace_id, report_key, request.query_params.get("subject_kind"),
-            before=lambda sid: require_module(sid, "reports"),
-        )
-        definition = reports.validate_report_key(report_key)
-        if not definition.previewable:
-            raise reports.ReportNotFound()
+        makerspace, definition = _report_view_context(request, makerspace_id, report_key)
         from .report_subjects import require_report_action
-        from apps.payments.payout_session import is_payout_report, require_full_session
-        if is_payout_report(definition):
-            require_full_session(request)  # payee money is session-only (#224c)
-        require_module(makerspace, "reports")
         require_report_action(request.user, definition, makerspace.id, request.query_params)
         _require_source_modules(makerspace, definition.required_modules)
         # Membership/money builders resolve calendar labels per space, including
@@ -230,16 +220,8 @@ class ReportExportView(APIView):
         responses=EXPORT_RESPONSES,
     )
     def get(self, request, makerspace_id, report_key, *args, **kwargs):
-        makerspace = _makerspace_for_report_view(
-            request.user, makerspace_id, report_key, request.query_params.get("subject_kind"),
-            before=lambda sid: require_module(sid, "reports"),
-        )
-        definition = reports.validate_report_key(report_key, for_export=True)
-        require_module(makerspace, "reports")
+        makerspace, definition = _report_view_context(request, makerspace_id, report_key, for_export=True)
         from .report_subjects import require_report_action
-        from apps.payments.payout_session import is_payout_report, require_full_session
-        if is_payout_report(definition):
-            require_full_session(request)  # payee money is session-only (#224c)
         require_report_action(request.user, definition, makerspace.id, request.query_params)
         _require_source_modules(makerspace, definition.required_modules)
         return _export_response(request, definition, makerspace.id)

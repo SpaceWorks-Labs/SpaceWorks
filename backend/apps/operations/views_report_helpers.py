@@ -136,6 +136,28 @@ def _makerspace_for_report_view(user, makerspace_id, report_key, subject_kind=No
     return refuse_handout_only(user, space, before=before)
 
 
+def _report_view_context(request, makerspace_id, report_key, *, for_export=False):
+    from apps.makerspaces.guards import require_module
+    from apps.payments.payout_session import is_payout_report, require_full_session
+
+    def require_session_and_module(space):
+        definition = REPORT_REGISTRY.get(report_key)
+        if definition is not None and is_payout_report(definition):
+            require_full_session(request)  # 224c/226g: payee money requires a full session
+        require_module(space, "reports")
+
+    # The fallback runs only with standing, before the local action refusal (593/673/675).
+    makerspace = _makerspace_for_report_view(
+        request.user, makerspace_id, report_key, request.query_params.get("subject_kind"),
+        before=require_session_and_module,
+    )
+    definition = reports.validate_report_key(report_key, for_export=for_export)
+    if not for_export and not definition.previewable:
+        raise reports.ReportNotFound()
+    require_session_and_module(makerspace)
+    return makerspace, definition
+
+
 def _makerspace_for_catalog(user, makerspace_id, *, before=None):
     queryset = Makerspace.objects.none()
     from .report_types import definition_actions

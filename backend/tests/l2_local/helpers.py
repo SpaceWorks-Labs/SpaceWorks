@@ -3,6 +3,9 @@ from uuid import uuid4
 
 from django.utils import timezone
 
+from apps.encryption.events_admission import strict_scope
+from apps.events import event_authority
+from apps.events.event_permissions import MANAGE_REGISTRATIONS
 from apps.events.programme.broadcast_preview import create_composer, create_preview
 from tests.events.lane_d_helpers import fixture
 
@@ -35,9 +38,12 @@ def send_payload(preview, version=1):
 
 
 def previewed(monkeypatch, design="classic"):
+    """Take the HTTP view's request admission before rendering the encrypted preview (decisions 1206/1232)."""
     space, actor, member, event, registration = fixture(monkeypatch)
     campaign = composer(event, actor, design)
-    preview = create_preview(campaign, actor, command())
+    with strict_scope(fresh=True, request=True):  # the HTTP entry: one request holder
+        event_authority.get_event(actor, campaign.event_id, MANAGE_REGISTRATIONS)  # publishes the request grant
+        preview = create_preview(campaign, actor, command())
     return space, actor, member, event, campaign, preview
 
 

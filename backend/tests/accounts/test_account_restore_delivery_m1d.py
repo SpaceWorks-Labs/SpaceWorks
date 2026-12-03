@@ -132,7 +132,10 @@ def test_phone_active_archived_unknown_uniform_start_one_lookup_one_send(archive
     assert known.status_code == unknown.status_code == cooled.status_code == 200
     assert known.content == unknown.content == cooled.content
     assert len(sms_on) == 1
-    assert sum('FROM "accounts_user"' in query["sql"] for query in known_queries) == 1
+    # One identity LOOKUP. `_issue` additionally takes a per-account `SELECT ... FOR UPDATE` by pk so concurrent
+    # requests cannot both pass the cooldown (security hardening, services_phone._issue); that lock is not a lookup.
+    assert sum('FROM "accounts_user"' in query["sql"] and "FOR UPDATE" not in query["sql"]
+               for query in known_queries) == 1
     row = PhoneVerificationChallenge.objects.get(user=user)
     assert row.purpose == ("restore" if archived else "login")
     assert bool(row.credential_fingerprint) == archived

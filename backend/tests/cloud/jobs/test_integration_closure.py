@@ -178,10 +178,14 @@ def test_free_personal_claim_never_reclaimed_by_age(settings, monkeypatch):
     from django.utils import timezone
     from apps.integrations import notification_delivery
     settings.SPACEWORKS_DEPLOYMENT_PROFILE = "free"
-    row = SimpleNamespace(state="retrying", retryable=True, historical=False,
-                          claim_until=timezone.now()-timedelta(days=3), save=Mock())
+    # The claim moved to notification_delivery_claim (its own `Delivery` binding). A stale lease on a personal channel is
+    # never re-claimed by age: it parks as held / unknown_provider_outcome (no second send) and the lease is cleared.
+    from apps.integrations import notification_delivery_claim
+    row = SimpleNamespace(state="retrying", retryable=True, historical=False, channel="sms", last_error="",
+                          claim_until=timezone.now()-timedelta(days=3), next_attempt_at=None, attempt_count=0, save=Mock())
     manager = Mock()
     manager.select_for_update.return_value.get.return_value = row
-    monkeypatch.setattr(notification_delivery, "Delivery", SimpleNamespace(objects=manager))
+    monkeypatch.setattr(notification_delivery_claim, "Delivery", SimpleNamespace(objects=manager))
     assert notification_delivery.claim(1) is None
-    row.save.assert_not_called()
+    assert (row.state, row.retryable, row.last_error) == ("held", False, "unknown_provider_outcome")
+    assert row.claim_until is None and row.attempt_count == 0

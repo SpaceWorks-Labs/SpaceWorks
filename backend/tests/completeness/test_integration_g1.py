@@ -12,7 +12,8 @@ from tests.return_helpers import authenticated_client, make_space
 
 pytestmark = pytest.mark.django_db
 
-REAL_TABS = {"members", "requests", "ledger", "inventory", "needsfix", "stocktake", "machines", "repairs", "events",
+# The people and requests-hub counters link to tobuy, a registered staff-console tab.
+REAL_TABS = {"members", "requests", "ledger", "inventory", "needsfix", "tobuy", "stocktake", "machines", "repairs", "events",
              "bookings", "shop", "payments", "refunds", "incidents"}
 
 
@@ -47,7 +48,7 @@ def test_people_counters_name_real_members_sections_not_community():
     assert all(link["tab"] != "community" for link in links)
     assert all("view" not in link["filters"] or link["tab"] != "members" for link in links)
     members = [link for link in links if link["tab"] == "members"]
-    assert members and all(link["filters"].get("section") in {"requests", "tools", "guests", "volunteering"}
+    assert members and all(link["filters"].get("section") in {"requests", "tools", "guests", "volunteering", "presence"}
                            for link in members)
     assert {link["tab"] for link in links} <= REAL_TABS
 

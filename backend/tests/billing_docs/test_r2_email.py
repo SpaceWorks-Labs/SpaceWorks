@@ -14,7 +14,18 @@ from apps.notifications.models_preferences import NotificationPreference
 from apps.payments.notifications_p2 import notify_document
 from tests.billing_docs.email_recovery_helpers import document_ledger_snapshot, retry_mail
 
-pytestmark = pytest.mark.django_db
+# Canonical envelope mail is sent after commit (mail_providers.delivery.send refuses an open transaction, d3b959f94),
+# so delivery runs against real commits, as in test_document_email_completion.
+pytestmark = pytest.mark.django_db(transaction=True)
+
+
+def rejected_send():
+    """A transport failure that PROVES non-acceptance (mail_providers.delivery.definite_nonacceptance reads `status_code`)."""
+    # A bare OSError may have been accepted by the provider, so canonical envelope mail holds it as unknown_provider_outcome
+    # instead of retrying; only an explicit rejection is retried and re-rendered.
+    error = OSError("SMTP unavailable")
+    error.status_code = 422
+    return error
 
 
 def issue_mail(document, path, callbacks, mail_fixture):
@@ -103,7 +114,7 @@ def test_payer_optout_blocks_initial_document_mail(document, document_mail, path
 @pytest.mark.parametrize("path", ["direct", "envelope"])
 def test_payer_optout_blocks_document_retry(document, document_mail, path, lane,
         django_capture_on_commit_callbacks, mailoutbox):
-    with patch("django.core.mail.EmailMultiAlternatives.send", side_effect=OSError("SMTP unavailable")):
+    with patch("django.core.mail.EmailMultiAlternatives.send", side_effect=rejected_send()):
         envelope = issue_mail(document, path, django_capture_on_commit_callbacks, document_mail)
     assert len(document_mail.rendered) == 1
     logs = EmailLog.objects.filter(event="document_issued", source_id=str(envelope.pk),
@@ -128,7 +139,7 @@ def test_payer_optout_blocks_document_retry(document, document_mail, path, lane,
 @pytest.mark.parametrize("path", ["direct", "envelope"])
 def test_retry_rerenders_and_uses_current_payer_mailbox(document, document_mail, path,
         django_capture_on_commit_callbacks, mailoutbox):
-    with patch("django.core.mail.EmailMultiAlternatives.send", side_effect=OSError("SMTP unavailable")):
+    with patch("django.core.mail.EmailMultiAlternatives.send", side_effect=rejected_send()):
         envelope = issue_mail(document, path, django_capture_on_commit_callbacks, document_mail)
     owner = document.payment.member
     owner.email = "current-payer@example.test"
@@ -143,7 +154,7 @@ def test_retry_rerenders_and_uses_current_payer_mailbox(document, document_mail,
 
 def test_changed_unverified_mailbox_blocks_envelope_retry(document, document_mail,
         django_capture_on_commit_callbacks, mailoutbox):
-    with patch("django.core.mail.EmailMultiAlternatives.send", side_effect=OSError("SMTP unavailable")):
+    with patch("django.core.mail.EmailMultiAlternatives.send", side_effect=rejected_send()):
         envelope = issue_mail(document, "envelope", django_capture_on_commit_callbacks, document_mail)
     history = EmailLog.objects.values().get(event="document_issued", source_id=str(envelope.pk),
                                             recipient_id=document.payment.member_id)

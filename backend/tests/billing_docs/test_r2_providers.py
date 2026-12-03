@@ -22,7 +22,7 @@ def delivery_for(channel, provider=None):
         revoked_at=None, verification_state="verified", consented_at=True, verified_at=True,
         destination="12345", refresh_from_db=Mock())
     envelope = NS(makerspace_id=8, recipient_id=9, event="document_issued", audience="member",
-                  context={"number": "BILL-1"})
+                  context={"number": "BILL-1", "document_number": "BILL-1"})
     delivery = NS(pk=5, endpoint_id=7, envelope_id=6, makerspace_id=8, integration_generation=2,
         integration_identity="installation", channel=channel, provider=provider,
         endpoint=endpoint, envelope=envelope)
@@ -229,13 +229,13 @@ def test_meta_outside_window_without_document_template_preserves_transient_failu
 def test_meta_document_template_approval_proves_header_shape():
     from apps.integrations.notification_wa_meta_templates import document_header_approved, template_content
     # 0579b1b3 (recon M): approval also proves the BODY placeholders and the binding's review state.
-    binding = NS(approved=True, needs_review=False, feature="billing", template_name="bill_document", locale="en",
-                 variables=["__document_header__", "number"])
+    binding = NS(approved=True, needs_review=False, feature="payments", event="document_issued.document", audience="member", validation_schema={}, template_name="bill_document", locale="en",
+                 variables=["__document_header__", "document_number"])
     body = {"type": "BODY", "text": "Your bill {{1}} is attached."}
     assert not document_header_approved(binding, {"components": [{"type": "HEADER", "format": "IMAGE"}, body]})
     assert document_header_approved(binding, {"components": [{"type": "HEADER", "format": "DOCUMENT"}, body]})
-    assert template_content(binding, {"number": "BILL-1"}) is None
-    content = template_content(binding, {"number": "BILL-1"}, media_id="700", filename="BILL-1.pdf")
+    assert template_content(binding, {"document_number": "BILL-1"}) is None
+    content = template_content(binding, {"document_number": "BILL-1"}, media_id="700", filename="BILL-1.pdf")
     assert content["template"]["components"][0]["parameters"][0]["type"] == "document"
     assert content["template"]["components"][1]["parameters"] == [{"type": "text", "text": "BILL-1"}]
 
@@ -247,7 +247,7 @@ def test_meta_outside_window_uses_approved_document_header(monkeypatch):
     monkeypatch.setattr(provider, "_live_target", lambda endpoint: True)
     monkeypatch.setattr("apps.integrations.notification_wa_documents.in_session_window", lambda endpoint: False)
     monkeypatch.setattr("apps.integrations.notification_wa_meta_templates.sync_templates", lambda config: ProviderResult(True))
-    binding = NS(approved=True, needs_review=False, feature="billing", template_name="bill_document", locale="en", variables=["__document_header__", "number"])
+    binding = NS(approved=True, needs_review=False, feature="payments", event="document_issued.document", audience="member", validation_schema={}, template_name="bill_document", locale="en", variables=["__document_header__", "document_number"])
     monkeypatch.setattr("apps.integrations.notification_wa_meta_templates.bound_template", lambda *args: binding)
     monkeypatch.setattr("apps.integrations.notification_wa_meta_http.credentials", lambda config: {"phone_number_id": "300"})
     monkeypatch.setattr("apps.integrations.notification_wa_meta_http.graph", Mock(return_value=(ProviderResult(True), {"id": "700"})))

@@ -19,7 +19,9 @@ from tests.billing_docs.test_r2_delivery import provider
 
 from tests.billing_docs.email_recovery_helpers import intent_state
 
-pytestmark = pytest.mark.django_db
+# Canonical envelope mail is sent after commit (mail_providers.delivery.send refuses an open transaction, d3b959f94),
+# so delivery runs against real commits, as in test_document_email_completion.
+pytestmark = pytest.mark.django_db(transaction=True)
 
 
 @pytest.mark.parametrize("pre_marker", [False, True])

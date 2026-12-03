@@ -16,11 +16,12 @@ pytestmark = [pytest.mark.django_db, pytest.mark.area_qr_print_batches, pytest.m
 @pytest.mark.parametrize("native", [False, True])
 @pytest.mark.parametrize("outside", [False, True])
 @pytest.mark.parametrize("seam", ["title", "existing_unit", "new_unit", "implicit_unit"])
-def test_final_print_text_accepts_exact_boundary_and_refuses_one_more(native, outside, seam):
+def test_final_print_text_accepts_exact_boundary_and_refuses_one_more(native, outside, seam, monkeypatch):
     operation = ("qr-print-batch-items", "POST") if seam == "implicit_unit" else ("asset-generate", "POST")
     space, client, batch, _, _, asset, method, url, body = setup(native, operation)
+    limit = 200 if seam == "title" else 255
     if seam == "title":
-        name = "\u03a9" * (200 - len(" unit QR labels") + outside)
+        name = "\u03a9" * (limit - len(" unit QR labels") + outside)
         InventoryProduct.objects.filter(pk=asset.product_id).update(name=name)
         body = {"count": 1, "create_print_batch": True}
         field, expected = "title", name + " unit QR labels"
@@ -32,14 +33,22 @@ def test_final_print_text_accepts_exact_boundary_and_refuses_one_more(native, ou
         qr = QrCode.objects.create(makerspace=space, target_type="asset", target_id=asset.pk)
         body = {"qr_code_id": qr.pk}
         field, expected = "label_text", name + " - " + tag
+    elif seam == "existing_unit":
+        name, tag = "\u03a9" * 200, "U" * (54 + outside)
+        InventoryProduct.objects.filter(pk=asset.product_id).update(name=name)
+        asset.asset_tag = tag
+        asset.save(update_fields=["asset_tag"])
+        field, expected = "label_text", name + " " + tag
     else:
-        suffix = " " + asset.asset_tag if seam == "existing_unit" else " 2"
-        if seam == "new_unit":
-            QrCode.objects.create(makerspace=space, target_type="asset", target_id=asset.pk)
-        prefix = "\u03a9" * (255 - len(suffix) + outside)
-        body["name_prefix"] = prefix
-        field, expected = "label_text", prefix + suffix
-    assert len(expected) == (200 if field == "title" else 255) + outside
+        QrCode.objects.create(makerspace=space, target_type="asset", target_id=asset.pk)
+        # A valid product name plus an ordinal cannot reach 255. Exercise the
+        # new-unit guard at a limit that the API can reach with valid inputs.
+        limit = 201
+        monkeypatch.setattr(QrPrintBatchItem._meta.get_field("label_text"), "max_length", limit)
+        name = "\u03a9" * (limit - len(" 2") + outside)
+        InventoryProduct.objects.filter(pk=asset.product_id).update(name=name)
+        field, expected = "label_text", name + " 2"
+    assert len(expected) == limit + outside
     before = rows()
     if outside:
         with no_domain_writes():

@@ -29,7 +29,7 @@ def test_lists_public_makerspaces(api_client, public_makerspace):
         public_inventory_enabled=False,
         public_site_enabled=False,
     )
-    Makerspace.objects.create(
+    fab_lab = Makerspace.objects.create(
         name="Fab Lab",
         slug="fab-lab",
         location="Building A",
@@ -39,16 +39,19 @@ def test_lists_public_makerspaces(api_client, public_makerspace):
     response = api_client.get(public_makerspaces_url())
 
     assert response.status_code == 200
-    assert response.data == [
+    assert set(response.data) == {"count", "next", "previous", "results"}
+    assert response.data["count"] == 2
+    results = response.data["results"]
+    assert results == [
         {
             "name": "Fab Lab",
-            "public_code": response.data[0]["public_code"],
+            "public_code": fab_lab.public_code,
             "slug": "fab-lab",
             "location": "Building A",
             "map_url": "",
             "logo_url": None,
             "cover_image_url": None,
-            "offers": response.data[0]["offers"],  # derived from enabled areas; not this test's subject
+            "offers": results[0]["offers"],  # derived from enabled areas; not this test's subject
             "next_event": None,
         },
         {
@@ -59,7 +62,7 @@ def test_lists_public_makerspaces(api_client, public_makerspace):
             "map_url": "",
             "logo_url": None,
             "cover_image_url": None,
-            "offers": response.data[1]["offers"],
+            "offers": results[1]["offers"],
             "next_event": None,
         },
     ]

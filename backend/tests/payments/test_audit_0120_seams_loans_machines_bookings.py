@@ -85,17 +85,17 @@ def test_a_damage_charge_is_inert_while_loan_charges_are_off(django_capture_on_c
 # --- one charge per subject under concurrency ---------------------------------------
 
 def test_a_machine_job_that_loses_the_race_returns_the_winning_charge(monkeypatch):
-    from apps.machines import job_charges
+    from apps.machines import job_charges, service_payments
+    from tests.modules.switch_matrix_helpers import live_space
 
-    winner = SimpleNamespace(pk=7, status=Payment.Status.PAID_OFFLINE, makerspace=None)
+    space = live_space("audit-a-job-race", {"machines"}, {"charges.enabled", "charges.machines"})
+    winner = SimpleNamespace(pk=7, status=Payment.Status.PAID_OFFLINE, makerspace=space)
     lookups = iter([None, winner])  # the pre-check misses; the re-read after the race finds it
     monkeypatch.setattr(job_charges, "payment_for", lambda job: next(lookups))
-    monkeypatch.setattr("apps.payments.availability.charge_tracking_enabled", lambda *_: True)
     monkeypatch.setattr("apps.payments.pricing.charging.raise_priced", _lost_race)
     offered = []
-    monkeypatch.setattr("apps.machines.service_payments.offer_checkout",
-                        lambda payment, job_id: offered.append(payment))
-    job = SimpleNamespace(pk=11, makerspace=None, member=None, requester=None, accepted_by=None, handled_by=None)
+    monkeypatch.setattr(service_payments, "offer_checkout", lambda payment, job_id: offered.append(payment))
+    job = SimpleNamespace(pk=11, makerspace=space, member=None, requester=None, accepted_by=None, handled_by=None)
     quote = Quote(domain="machines", currency="usd")
     assert job_charges._raise_frozen(job, None, quote) is winner
     assert offered == [winner]

@@ -8,14 +8,23 @@ from apps.accounts import rbac
 from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
 from apps.makerspaces.roles import ensure_default_roles
 from tests.return_helpers import make_member, make_space
-from tests.fixed_roles.migration_helpers import old_database
+from tests.account_split.test_p1_data_migration import historical_tables
 
 pytestmark = pytest.mark.django_db
 NEW = {rbac.Action.MANAGE_MEMBERS, rbac.Action.VIEW_FINANCE, rbac.Action.RECORD_PAYMENT}
 
 
 @pytest.mark.django_db(transaction=True)
-def test_backfill_is_additive_idempotent_and_covers_custom_admin_roles(old_database):
+def test_backfill_is_additive_idempotent_and_covers_custom_admin_roles():
+    migration = import_module("apps.makerspaces.migrations.0078_member_finance_actions")
+    assert ("makerspaces", "0077_makerspace_location_profile") in migration.Migration.dependencies
+    assert ("organizations", "0003_organization_presentation_and_governance") in migration.Migration.dependencies
+    labels = ("makerspaces.Makerspace", "makerspaces.MakerspaceRole", "organizations.OrganizationMembership")
+    with historical_tables(migration.Migration.dependencies, labels) as registry:
+        _assert_role_backfill(registry, migration)
+
+
+def _assert_role_backfill(old_database, migration):
     MakerspaceRole = old_database.get_model("makerspaces", "MakerspaceRole")
     space = old_database.get_model("makerspaces", "Makerspace").objects.create(name="F6", slug="f6-backfill")
     manager_role = MakerspaceRole.objects.create(makerspace=space, name="Space Manager", slug="space_manager",
@@ -29,9 +38,6 @@ def test_backfill_is_additive_idempotent_and_covers_custom_admin_roles(old_datab
     )
     inventory = MakerspaceRole.objects.get(makerspace=space, slug="inventory_manager")
     before = list(inventory.granted_actions)
-    migration = import_module("apps.makerspaces.migrations.0078_member_finance_actions")
-    assert ("makerspaces", "0077_makerspace_location_profile") in migration.Migration.dependencies
-    assert ("organizations", "0003_organization_presentation_and_governance") in migration.Migration.dependencies
     for _ in range(2):
         migration.forwards(old_database, connection.schema_editor())
     manager_role.refresh_from_db()

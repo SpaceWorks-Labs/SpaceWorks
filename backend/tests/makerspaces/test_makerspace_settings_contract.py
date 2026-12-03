@@ -96,7 +96,8 @@ def test_staff_without_manage_makerspace_cannot_set_the_lapsed_flag():
         detail(lab), {"lapsed_members_cannot_borrow": True}, format="json"
     )
 
-    assert response.status_code == 404
+    # Decisions 593/1069: local staff lacking the action get a typed 403.
+    assert (response.status_code, response.data["code"]) == (403, "permission_denied")
     lab.refresh_from_db()
     assert lab.lapsed_members_cannot_borrow is False
 

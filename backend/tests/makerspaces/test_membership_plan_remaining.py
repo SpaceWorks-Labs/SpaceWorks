@@ -18,10 +18,13 @@ pytestmark = pytest.mark.django_db
 
 
 def setup_term():
-    makerspace = space("remaining-plan", enabled_features=_features(TRACKING))
+    # Decision 1148: the space capability and the plan must both opt in.
+    makerspace = space("remaining-plan", enabled_features=_features([*TRACKING, "membership.auto_renew"]))
     boss = manager(makerspace, "remaining-plan-boss")
     row = MakerspaceMembership.objects.create(makerspace=makerspace, user=user("remaining-plan-member"), assigned_role=member_role(makerspace), role="custom")
-    plan = MembershipPlan.objects.create(makerspace=makerspace, name="Monthly", interval="monthly", amount="10")
+    plan = MembershipPlan.objects.create(
+        makerspace=makerspace, name="Monthly", interval="monthly", amount="10", auto_renew=True,
+    )
     term = create_term(boss, row, plan)
     MembershipTerm.objects.filter(pk=term.pk).update(ends_at=timezone.now() + timedelta(days=2))
     return makerspace, boss, row, plan, term

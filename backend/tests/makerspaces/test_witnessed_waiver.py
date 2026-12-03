@@ -118,18 +118,32 @@ def test_witness_endpoint_rejects_every_caller_supplied_evidence_field(payload):
     assert target.witnessed_waiver_id is None
 
 
-def test_witness_endpoint_refuses_actor_without_either_allowed_action():
+@pytest.mark.parametrize("staff", [False, True], ids=["community-member", "event-manager"])
+def test_witness_endpoint_refuses_actor_without_either_allowed_action(staff):
     space = make_space("no-authority")
-    actor = make_user("ordinary-member")
-    add_member(space, actor)
+    if staff:
+        actor = make_staff(space, username="event-manager", role_slug="event_manager")
+    else:
+        actor = make_user("ordinary-member")
+        add_member(space, actor)
     target = add_member(space, make_user("ordinary-target"))
     MakerspaceWaiver.objects.create(
         makerspace=space, version="v1", body="Terms", is_active=True,
     )
 
-    response = authed(actor).post(witness_url(target), {}, format="json")
+    client = authed(actor)
+    response = client.post(witness_url(target), {}, format="json")
 
-    assert response.status_code == 403
+    # Decisions 593/733 require staff standing before disclosing the missing action.
+    if staff:
+        assert (response.status_code, response.data["code"]) == (403, "permission_denied")
+    else:
+        missing_url = reverse("admin-membership-waiver-witness", kwargs={"pk": 0})
+        missing = client.post(missing_url, {}, format="json")
+        assert (response.status_code, response.data["code"]) == (404, "not_found")
+        assert (response.status_code, response.data) == (missing.status_code, missing.data)
+    target.refresh_from_db()
+    assert target.witnessed_waiver_id is None
 
 
 def test_witness_endpoint_requires_an_active_target_in_the_actors_space():
@@ -147,10 +161,13 @@ def test_witness_endpoint_requires_an_active_target_in_the_actors_space():
     client = authed(actor)
 
     foreign = client.post(witness_url(foreign_target), {}, format="json")
+    missing_url = reverse("admin-membership-waiver-witness", kwargs={"pk": 0})
+    missing = client.post(missing_url, {}, format="json")
     revoked = client.post(witness_url(revoked_target), {}, format="json")
 
-    assert foreign.status_code == 403
-    assert revoked.status_code == 400
+    assert (foreign.status_code, foreign.data["code"]) == (404, "not_found")
+    assert (foreign.status_code, foreign.data) == (missing.status_code, missing.data)
+    assert (revoked.status_code, revoked.data["code"]) == (400, "invalid")
 
 
 @pytest.mark.parametrize(

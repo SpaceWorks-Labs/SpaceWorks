@@ -33,10 +33,10 @@ from tests.return_helpers import authenticated_client, make_member, make_space, 
 pytestmark = pytest.mark.django_db
 
 
-def plan(space, name="Monthly", interval="monthly", days=None, amount="10.00"):
+def plan(space, name="Monthly", interval="monthly", days=None, amount="10.00", *, auto_renew=False):
     return MembershipPlan.objects.create(
         makerspace=space, name=name, interval=interval, custom_days=days,
-        amount=Decimal(amount), currency="usd",
+        amount=Decimal(amount), currency="usd", auto_renew=auto_renew,
     )
 
 
@@ -48,10 +48,12 @@ def member(slug, space):
     )
 
 
-def payments_on(space):
-    space.enabled_features = ["payments.enabled", "payments.membership", "charges.enabled", "charges.membership"]
+def enable_renewal_tracking(space):
+    # Decisions 1148/1179: creating new renewal charges requires both auto-renew settings.
+    space.enabled_features = sorted(set(space.enabled_features) | {
+        "membership.auto_renew", "charges.enabled", "charges.membership",
+    })
     space.save(update_fields=["enabled_features", "updated_at"])
-    configured_settings(space)
 
 
 # ------------------------------------------------------------------ term dates
@@ -120,12 +122,13 @@ def test_approve_request_with_a_plan_opens_the_first_term():
 
 def test_renewal_sweep_raises_exactly_one_charge_inside_the_window():
     space = make_space("plan-renew")
-    payments_on(space)
+    disable_module(space, "payments")
+    enable_renewal_tracking(space)
     manager = make_member("plan-renew-mgr", space)
     membership = member("plan-renew", space)
-    monthly = plan(space)
+    monthly = plan(space, auto_renew=True)
     now = timezone.now()
-    term = create_term(manager, membership, monthly, starts_at=now - timedelta(days=27))
+    term = create_term(manager, membership, monthly, starts_at=now - timedelta(days=25))
     outside = create_term(manager, member("plan-renew-outside", space), monthly,
                           starts_at=now + timedelta(days=20))
 
@@ -137,6 +140,7 @@ def test_renewal_sweep_raises_exactly_one_charge_inside_the_window():
         makerspace=space, subject_type=Payment.SubjectType.MEMBERSHIP_TERM, subject_id=term.pk
     )
     assert payment.amount == Decimal("10.00") and payment.member == membership.user
+    assert (payment.status, payment.provider) == (Payment.Status.PENDING, Payment.Provider.UNCLAIMED)
     term.refresh_from_db()
     outside.refresh_from_db()
     assert term.renewal_payment == payment and outside.renewal_payment is None
@@ -152,6 +156,7 @@ def test_renewal_sweep_charges_nothing_with_tracking_off_and_expires_past_terms(
     this test now pins -- expiry of past terms must keep working either way.
     """
     space = make_space("plan-renew-off")
+    enable_renewal_tracking(space)
     configured_settings(space)  # credentials alone are not consent to charge
     space.enabled_features = [
         key for key in space.enabled_features if key != "charges.membership"
@@ -159,14 +164,16 @@ def test_renewal_sweep_charges_nothing_with_tracking_off_and_expires_past_terms(
     space.save(update_fields=["enabled_features", "updated_at"])
     manager = make_member("plan-renew-off-mgr", space)
     membership = member("plan-renew-off", space)
-    monthly = plan(space)
+    monthly = plan(space, auto_renew=True)
     now = timezone.now()
-    ending = create_term(manager, membership, monthly, starts_at=now - timedelta(days=28))
-    ended = create_term(manager, membership, monthly, starts_at=now - timedelta(days=70))
+    ending = create_term(manager, membership, monthly, starts_at=now - timedelta(days=25))
+    ended = create_term(manager, member("plan-expired", space), plan(space, "Manual"),
+                        starts_at=now - timedelta(days=70))
 
     counts = run_membership_renewals(now=now)
 
-    assert counts["charged"] == 0 and counts["expired"] == 1 and counts["skipped"] == 1
+    assert counts == {"charged": 0, "expired": 1, "skipped": 0, "failed": 0, "opened": 1}
+    assert MembershipTerm.objects.filter(renewed_from=ending).count() == 1
     assert not Payment.objects.filter(subject_type=Payment.SubjectType.MEMBERSHIP_TERM).exists()
     ended.refresh_from_db()
     ending.refresh_from_db()
@@ -178,12 +185,14 @@ def test_renewal_sweep_charges_nothing_with_tracking_off_and_expires_past_terms(
 
 def test_cancel_term_cancels_its_pending_renewal_charge():
     space = make_space("plan-cancel")
-    payments_on(space)
+    enable_renewal_tracking(space)
     manager = make_member("plan-cancel-mgr", space)
     membership = member("plan-cancel", space)
     now = timezone.now()
-    term = create_term(manager, membership, plan(space), starts_at=now - timedelta(days=27))
-    run_membership_renewals(now=now)
+    term = create_term(manager, membership, plan(space, auto_renew=True), starts_at=now - timedelta(days=25))
+    assert run_membership_renewals(now=now)["charged"] == 1
+    term.refresh_from_db()
+    assert term.renewal_payment.status == Payment.Status.PENDING
 
     cancel_term(manager, term)
 

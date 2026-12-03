@@ -154,6 +154,7 @@ def test_space_manager_can_patch_holder_names_but_inventory_manager_cannot():
     assert enabled.data["public_stats_show_holder_names"] is True
     assert disabled.status_code == 200
     assert disabled.data["public_stats_show_holder_names"] is False
-    assert denied.status_code == 404
+    # Decisions 593/1069: local staff lacking the action get a typed 403.
+    assert (denied.status_code, denied.data["code"]) == (403, "permission_denied")
     makerspace.refresh_from_db()
     assert makerspace.public_stats_show_holder_names is False

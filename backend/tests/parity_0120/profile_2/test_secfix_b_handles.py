@@ -140,23 +140,44 @@ def test_a_purged_handle_is_reserved_not_freed():
 
 
 def test_the_subject_export_carries_the_requesters_own_profile_only(ada, grace):
+    from apps.accounts.models_profile_photo import AccountProfilePhoto
     from apps.data_export.subject_account_profile import account_profile_records
+    from apps.makerspaces.models_showcase import ProjectImage, ProjectTeammate
 
     save_profile(ada, {"bio": "about me", "public_visible": True, "publication_consent": True})
     profile = account_profile_for(ada)
     # Decision 549: subject export still preserves stored historical consent, although writes retired.
     AccountProfile.objects.filter(pk=profile.pk).update(public_visible=True, public_consented_at=timezone.now())
-    AccountProject.objects.create(profile=profile, title="Mine", image_key="account/1/x.png")
+    project = AccountProject.objects.create(profile=profile, title="Mine", image_key="account/1/x.png")
     ProfileAchievement.objects.create(profile=profile, title="Award")
-    save_profile(grace, {"bio": "someone else"})
+    other_profile = save_profile(grace, {"bio": "someone else"})
+    other_project = AccountProject.objects.create(profile=other_profile, title="Grace's project")
+    ProjectImage.objects.create(project=other_project, image_key="account/2/gallery.png", caption="Grace's image")
+    ProjectTeammate.objects.create(project=project, user=grace, added_by=ada)
+    AccountProfilePhoto.objects.create(
+        user=grace, object_key=f"account/{grace.pk}/profile/private-photo", content_type="image/png",
+        size_bytes=128, consent_at=timezone.now(), consent_version="test-v1",
+    )
+
     records = account_profile_records(ada)
-    assert records["profile"][0]["bio"] == "about me" and records["profile"][0]["public_consented_at"]
+    assert [row["bio"] for row in records["profile"]] == ["about me"]
+    assert records["profile"][0]["public_consented_at"]
     assert "avatar_key" not in records["profile"][0] and "user" not in records["profile"][0]
     assert [row["title"] for row in records["projects"]] == ["Mine"] and "image_key" not in records["projects"][0]
     assert [row["title"] for row in records["achievements"]] == ["Award"]
     assert "someone else" not in str(records)
+    assert records["profile_photo"] == []
+    assert records["project_gallery"] == []
+    assert records["project_teamships"] == []
     assert account_profile_records(make_person("no-profile-yet")) == {
-        "profile": [], "projects": [], "timeline": [], "achievements": []}
+        "profile": [],
+        "projects": [],
+        "timeline": [],
+        "achievements": [],
+        "profile_photo": [],
+        "project_gallery": [],
+        "project_teamships": [],
+    }
 
 
 def test_the_subject_archive_writes_the_profile_section():

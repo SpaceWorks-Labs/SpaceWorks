@@ -5,7 +5,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { getSessionGeneration } from "../../lib/api/sessionTokens";
 import { downloadExport, exportStatus, requestExport, saveBlob } from "./api";
 import { savedDetailsKey } from "./types";
-import { isRetryable } from "../../lib/api/errors";
+import { isRetryable, StructuredApiError } from "../../lib/api/errors";
 
 export function SavedDetailsExport(props: { actorId: number }) {
   return <OwnerExport key={props.actorId} {...props} />;
@@ -18,7 +18,7 @@ function OwnerExport({ actorId }: { actorId: number }) {
     const session = getSessionGeneration("person"), job = await requestExport(operationId.current);
     if (!mounted.current || session !== getSessionGeneration("person")) throw new DOMException("The account changed.", "AbortError");
     return job;
-  }, onSuccess: job => { setJobId(job.job_id); operationId.current = crypto.randomUUID(); } });
+  }, onSuccess: job => { setJobId(job.job_id); download.reset(); operationId.current = crypto.randomUUID(); } });
   const status = useQuery({ queryKey: [...savedDetailsKey(actorId), "export", jobId], queryFn: () => exportStatus(jobId!), enabled: Boolean(jobId), gcTime: 0, retry: false,
     refetchInterval: query => ["queued", "building"].includes(query.state.data?.state || "") && document.visibilityState === "visible" ? 3000 : false });
   const download = useMutation({ mutationFn: async () => {
@@ -27,12 +27,14 @@ function OwnerExport({ actorId }: { actorId: number }) {
     if (mounted.current && session === getSessionGeneration("person")) saveBlob(blob, "saved-details.zip");
   } });
   const error = create.error || status.error || download.error;
-  const awaiting = Boolean(jobId) && (!status.data || ["queued", "building"].includes(status.data.state));
+  const statusRefused = Boolean(status.error) && !isRetryable(status.error);
+  const downloadExpired = download.error instanceof StructuredApiError && download.error.code === "export_expired";
+  const awaiting = Boolean(jobId) && !statusRefused && (!status.data || ["queued", "building"].includes(status.data.state));
   return <div className="grid gap-3"><p>{t`Your archive includes private saved values and your ready résumé files. Event submissions have separate owner exports. Archives expire after 24 hours.`}</p>
-    <div className="flex flex-wrap gap-2"><button className="desk-button" disabled={create.isPending || awaiting} onClick={() => create.mutate()}>{t`Create saved details archive`}</button>
-      {status.data?.state === "ready" ? <button className="desk-button-primary" disabled={download.isPending} onClick={() => download.mutate()}>{t`Download archive`}</button> : null}
-      {jobId && status.error && isRetryable(status.error) ? <button type="button" className="desk-button" onClick={() => void status.refetch()}>{t`Retry archive status`}</button> : null}</div>
-    {jobId && !status.data ? <p role="status">{t`Archive: checking status`}</p> : null}
+    <div className="flex flex-wrap gap-2"><button className="desk-button" disabled={create.isPending || download.isPending || awaiting} onClick={() => create.mutate()}>{t`Create saved details archive`}</button>
+      {!statusRefused && !downloadExpired && status.data?.state === "ready" ? <button className="desk-button-primary" disabled={create.isPending || download.isPending} onClick={() => download.mutate()}>{t`Download archive`}</button> : null}
+      {jobId && status.error && isRetryable(status.error) ? <button type="button" className="desk-button" disabled={status.isFetching} onClick={() => void status.refetch()}>{t`Retry archive status`}</button> : null}</div>
+    {jobId && !status.data && !status.error ? <p role="status">{t`Archive: checking status`}</p> : null}
     {status.data ? <p role="status">{status.data.expires_at ? t`Archive: ${status.data.state} · expires ${new Date(status.data.expires_at).toLocaleString(formatLocale())}` : t`Archive: ${status.data.state}`}</p> : null}
     {error && error.name !== "AbortError" ? <p role="alert" className="text-danger">{error.message}</p> : null}
   </div>;

@@ -2,7 +2,7 @@ import { plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { MailCheck } from "lucide-react";
-import { authErrorMessage } from "../../lib/api/authErrorCopy";
+import { authErrorCode, authErrorMessage } from "../../lib/api/authErrorCopy";
 import { tokenHeaders, useTurnstileGate } from "../../components/auth/useTurnstileGate";
 import { resendLoginCode } from "./mfaApi";
 import { BoxArt } from "../../components/BoxSpinner";
@@ -26,17 +26,19 @@ export function MfaEmailCodeResend({ challenge, initialResends = 2, turnstileSit
         : plural(next, { one: "We sent a new code. # resend left.", other: "We sent a new code. # resends left." }));
       captcha.reset();
     },
-    onError: error => { if (!captcha.catchError(error)) setNotice(""); },
+    onError: error => { if (!captcha.catchError(error)) { captcha.reset(); setNotice(""); } },
   });
-  const captcha = useTurnstileGate(turnstileSiteKey, token => resend.mutate(token));
-  const error = resend.error && !captcha.slot ? authErrorMessage(resend.error, "Couldn't send a new code. Try again.") : "";
+  const captcha = useTurnstileGate(turnstileSiteKey, token => { if (!resend.isPending) resend.mutate(token); });
+  const refused = authErrorCode(resend.error) === "login_code_invalid";
+  const error = refused ? t`This code can no longer be sent. Start signing in again.`
+    : resend.error && !captcha.slot ? authErrorMessage(resend.error, t`Couldn't send a new code. Try again.`) : "";
   return <div className="grid gap-3">
-    <button type="button" className="desk-button min-h-11 gap-2" disabled={left <= 0 || resend.isPending}
+    <button type="button" className="desk-button min-h-11 gap-2" disabled={left <= 0 || resend.isPending || refused}
       aria-describedby="mfa-resend-left" onClick={() => resend.mutate(undefined)}>
       <MailCheck aria-hidden="true" size={20} />{resend.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send a new code`}
     </button>
     <p id="mfa-resend-left" className="text-sm text-muted">
-      {left > 0 ? plural(left, { one: "# resend left.", other: "# resends left." }) : t`No resends left. Restart sign-in to get a new code.`}</p>
+      {refused ? null : left > 0 ? plural(left, { one: "# resend left.", other: "# resends left." }) : t`No resends left. Restart sign-in to get a new code.`}</p>
     {captcha.slot}
     <p role="status" aria-live="polite" className="text-sm text-ink empty:hidden">{notice}</p>
     {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}

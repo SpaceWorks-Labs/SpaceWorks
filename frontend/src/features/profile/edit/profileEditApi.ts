@@ -15,6 +15,7 @@ export const timelineKey = ["member", "profile", "timeline"] as const;
 /** The server's field message (handle grammar, reserved name, cooldown, https-only) beats a generic one. */
 export function fieldError(error: unknown, field: string) {
   if (error instanceof StructuredApiError) {
+    if (field === "detail") return error.detail ?? error.message;
     const value = error.body[field];
     const message = Array.isArray(value) ? value.filter(item => typeof item === "string").join(" ") : typeof value === "string" ? value : "";
     return message || error.message;

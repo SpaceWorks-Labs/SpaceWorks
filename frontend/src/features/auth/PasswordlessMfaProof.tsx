@@ -4,6 +4,8 @@ import { ErrorText } from "../../components/ui";
 import { reauthenticationSessionKey, reauthenticationStatus, requestEnrollmentEmail } from "./reauthenticationApi";
 import { reauthenticateSocial } from "./reauthenticationSocial";
 import { LogoLoader } from "../../components/LogoLoader";
+import { authErrorMessage } from "../../lib/api/authErrorCopy";
+import { isRetryable } from "../../lib/api/errors";
 
 export function PasswordlessMfaProof() {
   const status = useQuery({ queryKey: reauthenticationSessionKey(), queryFn: reauthenticationStatus, retry: false });
@@ -19,8 +21,8 @@ export function PasswordlessMfaProof() {
       {status.data?.providers.map((provider) => <button key={provider} type="button" className="desk-button w-full" disabled={busy} onClick={() => social.mutate(provider)}>{t`Verify with ${provider}`}</button>)}
       <button type="button" className="desk-button w-full" disabled={busy} onClick={() => email.mutate()}>{t`Email enrollment confirmation`}</button>
     </div>
-    {social.isSuccess ? <p role="status" className="text-sm text-success-ink">{t`Identity verified. You can enroll an authenticator now.`}</p> : null}
+    {social.data?.verified ? <p role="status" className="text-sm text-success-ink">{t`Identity verified. You can enroll an authenticator now.`}</p> : null}
     {email.isSuccess ? <p role="status" className="text-sm text-ink">{t`Open the confirmation link in this browser within 15 minutes, then return here to enroll.`}</p> : null}
-    {error ? <ErrorText message={error.message} /> : null}
+    {error ? <ErrorText message={authErrorMessage(error)} onRetry={status.error && isRetryable(status.error) ? () => void status.refetch() : undefined} /> : null}
   </section>;
 }

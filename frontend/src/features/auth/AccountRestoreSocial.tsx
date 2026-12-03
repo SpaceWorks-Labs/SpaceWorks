@@ -4,6 +4,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { CenteredCardLayout } from "../../components/layouts";
 import { Field } from "../../components/ui/Field";
 import { authErrorMessage } from "../../lib/api/authErrorCopy";
+import { isRetryable } from "../../lib/api/errors";
+import { ErrorText } from "../../components/ui";
 import { publicV1Request } from "../../lib/api";
 import { completeSocialRestore, startSocialRestore } from "./phoneAuthApi";
 import type { SocialConfig } from "./socialSdk";
@@ -68,9 +70,10 @@ export function AccountRestoreSocial({ footer, returned }: { footer: ReactNode; 
     finish();
   }, [isReturn, finish]);
   const failure = start.error ?? complete.error;
+  const configFailure = !isReturn ? config.error : null;
   const done = complete.isSuccess;
   const canStart = username.trim().length > 0 && Boolean(chosen) && !start.isPending;
-  return <CenteredCardLayout state={config.isLoading ? { status: "loading" } : { status: "ready" }} title={t`Restore your account`} media={{ icon: "User", tone: "accent" }}
+  return <CenteredCardLayout state={!isReturn && config.isLoading ? { status: "loading" } : { status: "ready" }} title={t`Restore your account`} media={{ icon: "User", tone: "accent" }}
     body={done ? <p role="status">{complete.data.detail}</p>
       : isReturn ? t`Checking your sign-in with the provider…`
       : t`For an archived account with no email or phone. Enter your username and sign in again with the provider you used. Previous memberships, sessions and device access remain revoked.`}
@@ -89,7 +92,9 @@ export function AccountRestoreSocial({ footer, returned }: { footer: ReactNode; 
         <select className="desk-input w-full" value={chosen} onChange={event => setProvider(event.target.value)}>
           {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
-      </Field> : <p role="status">{t`No provider can restore an account on this deployment.`}</p>}
+      </Field> : configFailure ? <ErrorText message={authErrorMessage(configFailure)}
+        onRetry={isRetryable(configFailure) ? () => void config.refetch() : undefined} />
+        : <p role="status">{t`No provider can restore an account on this deployment.`}</p>}
       {failure ? <p role="alert" className="text-sm text-danger">{authErrorMessage(failure, t`Unable to continue.`)}</p> : null}
       <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
     </form> : failure ? <p role="alert" className="text-sm text-danger">{authErrorMessage(failure, t`That sign-in could not restore the account.`)}</p> : undefined} />;

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog, Field } from "../../components/ui";
 import { getSessionGeneration } from "../../lib/api/sessionTokens";
+import { isRetryable, isVersionConflict, StructuredApiError } from "../../lib/api/errors";
 import { completeResume, createResume, deleteResume, downloadResume, resumeStatus, saveBlob, saveDetail, uploadResume } from "./api";
 import { savedDetailsKey, type ResumeAsset, type SavedCommand, type SavedField } from "./types";
 
@@ -34,7 +35,7 @@ function OwnerResumeVault({ actorId, saved }: { actorId: number; saved?: SavedFi
   const status = useQuery({ queryKey: [...savedDetailsKey(actorId), "resume", assetId],
     queryFn: () => resumeStatus(assetId!), enabled: Boolean(assetId), gcTime: 0, retry: false,
     refetchInterval: query => ["uploading", "validating"].includes(query.state.data?.state || "") && document.visibilityState === "visible" ? 3000 : false });
-  const current = status.data || asset;
+  const current = status.error && !isRetryable(status.error) ? null : status.data || asset;
   const refresh = () => client.invalidateQueries({ queryKey: savedDetailsKey(actorId) });
   const publish = async (attempt: Attempt, next: ResumeAsset) => {
     guard(attempt);
@@ -64,12 +65,20 @@ function OwnerResumeVault({ actorId, saved }: { actorId: number; saved?: SavedFi
     const completed = await completeResume(attempt.asset!, attempt.completeId);
     await publish(attempt, { ...attempt.asset!, ...completed });
     await refresh();
+  }, onError: error => {
+    if (isVersionConflict(error) || (error instanceof StructuredApiError && error.code === "upload_generation_changed")) return refresh();
   } });
   const save = useMutation({ mutationFn: async () => {
     if (current?.state !== "ready" || !consent) throw new Error(t`Wait for the PDF check and choose whether to save it.`);
     if (!saveCommand.current || saveCommand.current.assetId !== current.asset_id) saveCommand.current = { assetId: current.asset_id, command: { operation_id: crypto.randomUUID(), expected_version: saved?.version || 0 } };
     return saveDetail("resume", { asset_id: current.asset_id, sha256: current.sha256 }, saveCommand.current.command);
-  }, onSuccess: () => { if (mounted.current) { saveCommand.current = null; return refresh(); } } });
+  }, onSuccess: () => { if (mounted.current) { saveCommand.current = null; return refresh(); } },
+  onError: error => {
+    if (!isVersionConflict(error)) return;
+    saveCommand.current = null;
+    setConsent(false);
+    return refresh();
+  } });
   const remove = useMutation({ mutationFn: async (target: ResumeAsset) => {
     const session = getSessionGeneration("person");
     let command = deleteCommands.current.get(target.asset_id);
@@ -85,6 +94,10 @@ function OwnerResumeVault({ actorId, saved }: { actorId: number; saved?: SavedFi
     setRetired(items => items.filter(item => item.asset_id !== id));
     if (id === assetId) { work.current?.abort.abort(); work.current = null; setAsset(null); setFile(null); setConsent(false); }
     await refresh();
+  }, onError: (error, target) => {
+    if (!isVersionConflict(error)) return;
+    deleteCommands.current.delete(target.asset_id);
+    return refresh();
   } });
   const download = useMutation({ mutationFn: async () => {
     if (!current) return;
@@ -100,11 +113,13 @@ function OwnerResumeVault({ actorId, saved }: { actorId: number; saved?: SavedFi
   };
   const error = upload.error || status.error || save.error || remove.error || download.error;
   const changing = upload.isPending || save.isPending || remove.isPending;
+  const uploadStale = isVersionConflict(upload.error) || (upload.error instanceof StructuredApiError && upload.error.code === "upload_generation_changed");
   return <div className="grid gap-3 rounded-card border border-line p-4">
     <Field label={t`Private résumé`} hint={t`PDF only, up to 10 MiB. Uploading does not opt you in to saving or sponsor sharing.`}>
       <input className="desk-input" type="file" accept="application/pdf,.pdf" disabled={save.isPending || remove.isPending} onChange={e => chooseFile(e.target.files?.[0] || null)} />
     </Field>
-    <button className="desk-button" disabled={!file || changing} onClick={() => upload.mutate()}>{work.current?.uploaded ? t`Check or finish PDF upload` : t`Upload PDF`}</button>
+    <button className="desk-button" disabled={!file || changing || uploadStale} onClick={() => upload.mutate()}>{work.current?.uploaded ? t`Check or finish PDF upload` : t`Upload PDF`}</button>
+    {status.error && isRetryable(status.error) ? <button type="button" className="desk-button" disabled={status.isFetching} onClick={() => void status.refetch()}>{t`Retry`}</button> : null}
     {current ? <p role="status">{file && !asset ? t`Previously saved résumé` : t`Résumé`}: {current.state === "validating" ? t`checking file safety` : current.state}</p> : null}
     {current?.state === "ready" && (!file || asset) ? <><label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={consent} disabled={changing} onChange={e => setConsent(e.target.checked)} />{t`Save this résumé to my private details`}</label>
       <div className="flex flex-wrap gap-2"><button className="desk-button-primary" disabled={!consent || changing} onClick={() => save.mutate()}>{t`Save résumé`}</button>

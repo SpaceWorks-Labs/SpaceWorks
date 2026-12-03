@@ -60,9 +60,11 @@ export function MfaAccountPage() {
     <Link to="/member" className={linkClass}>{t`Member sign-in`}</Link></div>;
   if (codes || !ready || status.error) {
     return <CenteredCardLayout title={codes ? t`Save your recovery codes` : t`Two-step sign-in`} media={{ icon: "ShieldCheck", tone: "accent" }}
-      state={status.error && ready ? { status: "error", error: isRetryable(status.error) ? (t`Couldn't load authenticator settings. Try again.`) : (status.error instanceof Error ? status.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(status.error) ? () => { void status.refetch(); if (passkeys.error && isRetryable(passkeys.error)) void passkeys.refetch(); } : undefined } : { status: "ready" }}
+      state={{ status: "ready" }}
       body={codes ? t`Each code works once. Save them somewhere secure before you continue.` : notice || t`Sign in to manage your authenticator.`}
-      content={codes ? <MfaRecoveryCodes codes={codes} /> : undefined}
+      content={codes ? <MfaRecoveryCodes codes={codes} /> : status.error && ready ? <ErrorBlock
+        error={isRetryable(status.error) ? new Error(t`Couldn't load authenticator settings. Try again.`) : status.error}
+        onRetry={isRetryable(status.error) ? () => { void status.refetch(); if (passkeys.error && isRetryable(passkeys.error)) void passkeys.refetch(); } : undefined} /> : undefined}
       primary={codes ? { label: t`I've saved my codes`, onClick: () => { setCodes(undefined); setNotice(ready ? "" : t`Your recovery codes are saved. Sign in again to continue.`); } }
         : { label: t`Sign in`, href: signInHref }}
       footer={links} />;

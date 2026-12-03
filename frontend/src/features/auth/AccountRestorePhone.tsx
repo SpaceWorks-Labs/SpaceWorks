@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import { CenteredCardLayout } from "../../components/layouts";
 import { Field } from "../../components/ui/Field";
 import { authErrorMessage, captchaChallenge } from "../../lib/api/authErrorCopy";
+import { placeFieldErrors, StructuredApiError } from "../../lib/api/errors";
 import { useRefusalCaptcha } from "./useRefusalCaptcha";
 import { PasswordInput } from "./PasswordInput";
 import { PHONE_RESEND_SECONDS, restoreByPhone, startPhoneCode } from "./phoneAuthApi";
@@ -22,12 +23,15 @@ export function AccountRestorePhone({ footer }: { footer: ReactNode }) {
   const cooldown = useResendCooldown(PHONE_RESEND_SECONDS);
   // UIUX-AUDIT-1.0.0 (UX-A): phone/login/start is a CAPTCHA route; a refusal asking for the check shows it and resends.
   const send = useMutation({ mutationFn: (captchaToken?: string) => startPhoneCode(phone.trim(), captchaToken),
-    onSuccess: () => { captcha.reset(); setSent(true); cooldown.restart(); }, onError: (error) => { captcha.catchError(error); } });
-  const captcha = useRefusalCaptcha((token) => send.mutate(token));
+    onSuccess: () => { captcha.reset(); setSent(true); cooldown.restart(); }, onError: (error) => { if (!captcha.catchError(error)) captcha.reset(); } });
+  const captcha = useRefusalCaptcha((token) => { if (!send.isPending && !restore.isPending) send.mutate(token); });
   const restore = useMutation({ mutationFn: () => restoreByPhone(phone.trim(), code.trim(), password), onSuccess: () => setPassword("") });
   const canSend = phone.trim().length >= 6 && !send.isPending;
-  const canRestore = sent && /^\d{6}$/.test(code.trim()) && password.length > 0 && !restore.isPending;
+  const canRestore = sent && /^\d{6}$/.test(code.trim()) && password.length > 0 && !restore.isPending && !send.isPending;
   const failure = restore.error ?? (captchaChallenge(send.error) ? null : send.error);
+  const errors = placeFieldErrors(failure, ["new_password", "phone", "code"], authErrorMessage(failure, t`Unable to continue.`));
+  const invalidProof = restore.error instanceof StructuredApiError && restore.error.status === 400
+    && restore.error.code === "invalid" && Boolean(restore.error.detail);
   return <CenteredCardLayout state={{ status: "ready" }} title={t`Restore your account`} media={{ icon: "User", tone: "accent" }}
     body={restore.isSuccess ? <p role="status">{restore.data.detail}</p>
       : t`Enter the phone number on your archived account. We text a code, then you choose a new password. Previous memberships, sessions and device access remain revoked.`}
@@ -43,22 +47,22 @@ export function AccountRestorePhone({ footer }: { footer: ReactNode }) {
       event.preventDefault();
       if (sent) { if (canRestore) restore.mutate(); } else if (canSend) send.mutate(undefined);
     }}>
-      <Field label={t`Phone number`}>
+      <Field label={t`Phone number`} error={errors.on("phone")}>
         <input className="desk-input w-full" type="tel" inputMode="tel" autoComplete="tel" maxLength={32} value={phone} disabled={sent} onChange={event => setPhone(event.target.value)} required />
       </Field>
       {sent ? <>
-        <Field label={t`Six-digit code`}>
+        <Field label={t`Six-digit code`} error={errors.on("code")}>
           <input className="desk-input w-full" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code} onChange={event => setCode(event.target.value.replace(/\D/g, ""))} required
-          aria-invalid={restore.isError || undefined} aria-describedby={restore.isError ? "account-restore-phone-error" : undefined} />
+          aria-invalid={invalidProof || undefined} aria-describedby={invalidProof ? "account-restore-phone-error" : undefined} />
         </Field>
-        <Field label={t`New password`}><PasswordInput autoComplete="new-password" required maxLength={128} value={password} onChange={event => setPassword(event.target.value)} /></Field>
-        <button type="button" className="desk-button min-h-11" disabled={cooldown.left > 0 || send.isPending} onClick={() => send.mutate(undefined)}>
+        <Field label={t`New password`} error={errors.on("new_password")}><PasswordInput autoComplete="new-password" required maxLength={128} value={password} onChange={event => setPassword(event.target.value)} /></Field>
+        <button type="button" className="desk-button min-h-11" disabled={cooldown.left > 0 || send.isPending || restore.isPending} onClick={() => send.mutate(undefined)}>
           {cooldown.left > 0 ? plural(cooldown.left, { one: "Send a new code in # second", other: "Send a new code in # seconds" }) : t`Send a new code`}
         </button>
         <p role="status" className="text-sm text-muted">{t`If that number belongs to an archived account, a code is on its way.`}</p>
       </> : null}
       {captcha.slot}
-      {failure ? <p id="account-restore-phone-error" role="alert" className="text-sm text-danger">{authErrorMessage(failure, t`Unable to continue.`)}</p> : null}
+      {errors.general ? <p id="account-restore-phone-error" role="alert" className="text-sm text-danger">{errors.general}</p> : null}
       <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
     </form> : undefined} />;
 }

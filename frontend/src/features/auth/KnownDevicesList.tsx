@@ -22,7 +22,7 @@ export function KnownDevicesList() {
     setForgetting(undefined);
     setNotice(t`Device forgotten. Its next sign-in will ask for the extra check.`);
     void invalidateAccountSecurity(client);
-  } });
+  }, onError: () => setForgetting(undefined) });
   if (query.isLoading) return <LogoLoader label={t`Loading devices…`} size={48} className="min-h-16 py-3" />;
   if (query.error) return <ErrorText message={authErrorMessage(query.error, "Couldn't load your devices. Try again.")} onRetry={isRetryable(query.error) ? () => void query.refetch() : undefined} />;
   const devices = query.data?.devices ?? [];

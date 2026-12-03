@@ -40,10 +40,11 @@ export function PasskeyList({ onRecoveryCodes, onSignedOut }: {
     setAccessToken(result.access);
     setNotice(t`Passkey removed. Other devices were signed out.`);
     settle();
-  } });
+  }, onError: () => setRemoving(undefined) });
   const supported = passkeysSupported();
   const allowed = query.data?.passkeys_allowed !== false;
   const busy = add.isPending || rename.isPending || remove.isPending;
+  const clearFailures = () => { add.reset(); rename.reset(); remove.reset(); };
   const failure = add.error && !isPasskeyCancelled(add.error) ? add.error : rename.error ?? remove.error;
   if (query.isLoading) return <LogoLoader label={t`Loading passkeys…`} size={48} className="min-h-16 py-3" />;
   if (query.error) return <ErrorText message={authErrorMessage(query.error, "Couldn't load your passkeys. Try again.")} onRetry={isRetryable(query.error) ? () => void query.refetch() : undefined} />;
@@ -52,9 +53,11 @@ export function PasskeyList({ onRecoveryCodes, onSignedOut }: {
     <p className="text-sm text-muted">{t`A passkey signs you in with your fingerprint, face or device PIN instead of a password. It never leaves your device, and it only works on this website.`}</p>
     {!allowed ? <p className="text-sm text-ink">{t`Passkeys are turned off for your account. Saved passkeys stay listed; use your authenticator app to sign in.`}</p> : null}
     {rows.length ? <ul className="grid gap-3">{rows.map(passkey => <li key={passkey.id}><PasskeyRow passkey={passkey} busy={busy}
-      onRename={name => rename.mutate({ id: passkey.id, name })} onRemove={() => setRemoving({ id: passkey.id, name: passkey.name || "this passkey" })} /></li>)}</ul>
+      onRename={name => { clearFailures(); rename.mutate({ id: passkey.id, name }); }} onRemove={() => {
+      clearFailures(); setRemoving({ id: passkey.id, name: passkey.name || "this passkey" });
+    }} /></li>)}</ul>
       : <EmptyState message={t`No passkeys yet. Add one to sign in without typing a password.`} />}
-    {allowed ? supported ? <div><button type="button" className="desk-button-primary min-h-11 gap-2" disabled={busy} onClick={() => add.mutate()}>
+    {allowed ? supported ? <div><button type="button" className="desk-button-primary min-h-11 gap-2" disabled={busy} onClick={() => { clearFailures(); add.mutate(); }}>
       <Fingerprint aria-hidden="true" size={20} />{add.isPending ? <><BoxArt size={16} mono />{t`Waiting for your device…`}</> : t`Add a passkey`}</button></div>
       : <p className="text-sm text-muted">{t`This browser can't create passkeys. Try a recent version of Chrome, Edge, Firefox or Safari.`}</p> : null}
     <p role="status" className="text-sm text-ink empty:hidden">{notice}</p>

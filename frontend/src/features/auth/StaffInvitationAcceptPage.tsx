@@ -45,8 +45,9 @@ export function StaffInvitationAcceptPage() {
       onAuthenticated={() => setSignedIn(true)} />;
   }
   const done = confirm.data && !confirm.data.challenge_required;
-  const error = send.error ?? confirm.error;
+  const error = done ? null : confirm.error ?? send.error;
   const mismatch = error instanceof StructuredApiError && error.code === "invite_email_mismatch";
+  const proofFailed = error instanceof StructuredApiError && error.code === "proof_failed";
   const signOut = () => { void logout("person").catch(() => undefined).finally(() => { client.clear(); setSignedIn(false); send.reset(); }); };
   return <CenteredCardLayout width={480} state={{ status: signedIn === undefined ? "loading" : "ready" }}
     media={{ avatars: [{ kind: "icon", icon: "Building2", tone: "accent" }, { kind: "icon", icon: "ShieldCheck", tone: "info" }] }}
@@ -58,14 +59,15 @@ export function StaffInvitationAcceptPage() {
       : mismatch ? { label: t`Sign out and use another account`, onClick: signOut }
       : !send.data ? { label: t`Email me a code`, pending: send.isPending, disabled: !link.get("token") || !link.get("space"),
         disabledReason: "Open the complete invitation link from your email.", onClick: () => send.mutate() }
-      : { label: t`Accept invitation`, pending: confirm.isPending, disabled: !/^\d{6}$/.test(code),
+      : { label: t`Accept invitation`, pending: confirm.isPending, disabled: send.isPending || !/^\d{6}$/.test(code),
         disabledReason: "Enter the 6-digit code from the email.", onClick: () => confirm.mutate() }}
-    escape={send.data && !done ? { label: t`Send a new code`, disabled: send.isPending, onClick: () => send.mutate() } : undefined}
+    escape={send.data && !done ? { label: t`Send a new code`, disabled: send.isPending || confirm.isPending, onClick: () => { confirm.reset(); send.mutate(); } } : undefined}
     content={<div className="grid gap-3">
       {send.data && !done ? <label className="grid gap-2 text-sm font-semibold" htmlFor="invite-code">6-digit code
         <input id="invite-code" className="desk-input w-full" autoComplete="one-time-code" inputMode="numeric" maxLength={6}
+          aria-invalid={proofFailed || undefined} aria-describedby={proofFailed ? "staff-invite-error" : undefined}
           value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ""))} />
       </label> : null}
-      {error ? <p role="alert" className="text-sm text-danger">{message(error)}</p> : null}
+      {error ? <p id="staff-invite-error" role="alert" className="text-sm text-danger">{message(error)}</p> : null}
     </div>} />;
 }

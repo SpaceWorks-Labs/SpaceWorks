@@ -7,6 +7,7 @@ import { SegmentedControl } from "../../components/ui";
 import { PasswordInput } from "./PasswordInput";
 import { publicV1Request } from "../../lib/api";
 import { authErrorMessage } from "../../lib/api/authErrorCopy";
+import { placeFieldErrors } from "../../lib/api/errors";
 import { AccountRestorePhone } from "./AccountRestorePhone";
 import { AccountRestoreSocial, readSocialRestoreReturn } from "./AccountRestoreSocial";
 
@@ -35,6 +36,7 @@ function EmailRestore({ proof, footer }: { proof: { email: string; token: string
   const restore = useMutation({ mutationFn: () => publicV1Request<{ restored: boolean; detail: string }>(
     "/auth/account/restore/email", { method: "POST", headers: { Authorization: "" }, body: JSON.stringify({ ...proof, new_password: password }) },
   ), onSuccess: () => setPassword("") });
+  const errors = placeFieldErrors(restore.error, ["new_password"], authErrorMessage(restore.error, t`Unable to continue.`));
   return <CenteredCardLayout state={{ status: "ready" }} title={t`Restore your account`}
     media={{ icon: "User", tone: "accent" }}
     body={restore.isSuccess ? <p role="status">{restore.data.detail}</p> : t`You can come back before the archive deadline and before identity removal starts. Choose a new password. Previous memberships, sessions and device access remain revoked.`}
@@ -48,8 +50,8 @@ function EmailRestore({ proof, footer }: { proof: { email: string; token: string
     content={!restore.isSuccess ? <form id="account-restore-form" className="grid gap-4" onSubmit={event => {
       event.preventDefault(); if (!restore.isPending && proof.email && proof.token) restore.mutate();
     }}>
-      <Field label={t`New password`}><PasswordInput autoComplete="new-password" required maxLength={128} value={password} onChange={event => setPassword(event.target.value)} /></Field>
-      {restore.error ? <p role="alert" className="text-sm text-danger">{authErrorMessage(restore.error, t`Unable to continue.`)}</p> : null}
+      <Field label={t`New password`} error={errors.on("new_password")}><PasswordInput autoComplete="new-password" required maxLength={128} value={password} onChange={event => setPassword(event.target.value)} /></Field>
+      {errors.general ? <p role="alert" className="text-sm text-danger">{errors.general}</p> : null}
       {!proof.token ? <p role="status">{t`Open the restore link from your recovery email. To request a fresh link, use password recovery on the sign-in page. Signed up with a phone or a provider? Choose that option below.`}</p> : null}
       <button type="submit" disabled={restore.isPending} hidden aria-hidden="true" tabIndex={-1} />
     </form> : undefined} />;

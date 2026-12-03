@@ -5,6 +5,7 @@ import { CenteredCardLayout } from "../../components/layouts";
 import { ErrorText } from "../../components/ui";
 import { confirmEnrollmentEmail } from "./reauthenticationApi";
 import { refreshAccessToken } from "../../lib/api";
+import { authErrorMessage } from "../../lib/api/authErrorCopy";
 
 export function ReauthenticationReturn({ confirmation }: { confirmation: boolean }) {
   const [token] = useState(() => {
@@ -24,7 +25,7 @@ export function ReauthenticationReturn({ confirmation }: { confirmation: boolean
   return <CenteredCardLayout state={{ status: "ready" }} eyebrow={t`Account access`} media={{ icon: "ShieldCheck", tone: confirm.isSuccess ? "success" : "accent" }}
     title={t`Confirm authenticator enrollment`}
     body={confirm.isSuccess ? t`Confirmed. Continue to enroll your authenticator.` : t`This link works once, in the same browser session that requested it.`}
-    content={confirm.error ? <ErrorText message={confirm.error.message} /> : undefined}
+    content={confirm.error ? <ErrorText message={authErrorMessage(confirm.error)} /> : undefined}
     primary={confirm.isSuccess ? { label: t`Enroll authenticator`, href: "/mfa" } : { label: t`Confirm enrollment`, pending: confirm.isPending, pendingLabel: "Confirming...",
       disabled: !token, disabledReason: "This confirmation link is missing its token. Request a new one.", onClick: () => confirm.mutate() }} />;
 }

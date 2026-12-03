@@ -65,7 +65,9 @@ def test_use_start_boundaries_note_is_capped_and_unknown_user_is_refused():
     w = _world("mod2-use-bounds")
     student, _ = _member(w.space, "mod2-bounds")
     boss, sid = _open(w, student)
-    refused(boss.post(f"{API}/supervised-sessions/{sid}/uses", {"user_id": 0}, format="json"), 404, "not_found")  # unknown id: never a 500
+    # Input bounds (2e15ee960): nonpositive IDs are invalid before any person lookup.
+    field_error(boss.post(f"{API}/supervised-sessions/{sid}/uses", {"user_id": 0}, format="json"),
+                "user_id", "min_value")
     field_error(boss.post(f"{API}/supervised-sessions/{sid}/uses", {}, format="json"), "user_id", "required")
     refused(boss.post(f"{API}/supervised-sessions/{sid}/uses", {"user_id": 99999999}, format="json"), 404, "not_found")
     long_note = "ملاحظة 🔧 " + "n" * 400

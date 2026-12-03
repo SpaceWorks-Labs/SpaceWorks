@@ -74,7 +74,10 @@ class MemberTypeDocumentUrlView(APIView):
                    responses={200: TypeDocumentUrlSerializer, **errors(403, 404, 503)})
     def get(self, request, pk):
         row = get_object_or_404(MachineTypeDocument, pk=pk, member_visible=True)
-        _member_space(request.user, row.makerspace_id)
+        membership = active_membership(request.user, row.makerspace_id)
+        if membership is None:
+            raise NotFound()
+        require_module(membership.makerspace, "machines")
         try:
             return Response({"url": type_documents.signed_url(row)})
         except StorageUnavailable:

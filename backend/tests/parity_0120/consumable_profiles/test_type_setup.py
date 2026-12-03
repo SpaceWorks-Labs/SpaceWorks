@@ -1,7 +1,8 @@
 """Per-type booking defaults, training notes and documents (decision 343 follow-up)."""
 import pytest
+from django.http import Http404
 from django.urls import reverse
-from rest_framework.exceptions import NotFound, ValidationError
+from rest_framework.exceptions import ValidationError
 
 from apps.audit.models import AuditLog
 from apps.machines import type_documents, type_setup
@@ -125,13 +126,18 @@ def test_members_read_notes_and_visible_documents_only(monkeypatch):
     link = reverse("member-machine-type-document-url", kwargs={"pk": shown.pk})
     assert client(member).get(link).data["url"].startswith("https://get/")
     outsider = owner("set-member-outsider")
-    assert client(outsider).get(url).status_code == 403 and client(outsider).get(link).status_code == 403
+    # Decisions 625/481/494: another space's document answers exactly like a missing one (404), never a 403 that proves it exists;
+    # the guide route is addressed by its own makerspace in the path, so a non-member keeps the 403 there.
+    missing = reverse("member-machine-type-document-url", kwargs={"pk": shown.pk + 1000})
+    foreign, absent = client(outsider).get(link), client(outsider).get(missing)
+    assert client(outsider).get(url).status_code == 403
+    assert foreign.status_code == absent.status_code == 404 and foreign.data == absent.data
 
 
 def test_a_member_cannot_edit_setup():
     w = world("set-deny")
     from apps.machines.consumable_profile_services import space_and_type
-    with pytest.raises(NotFound):
+    with pytest.raises(Http404):
         space_and_type(owner("set-deny-m"), w.space.pk, w.kind.pk, write=True)
     url = reverse("machine-type-setup", kwargs={"makerspace_id": w.space.pk, "type_id": w.kind.pk})
     assert client(owner("set-deny-n")).patch(url, {"training_notes": "x"}, format="json").status_code in (403, 404)

@@ -6,11 +6,14 @@ from types import SimpleNamespace
 import pytest
 from django.http import Http404
 
+from apps.accounts import rbac
 from apps.bookings import admission, admission_readiness, busy_overlay
 from apps.machines import service_workflow_review as review
 from apps.machines import supervised
 from apps.machines.sessions_rules import SessionRefused
 from apps.maintenance.repairs import views_maintenance
+from tests.fixed_roles.helpers import staff_account
+from tests.maintenance.helpers import make_machine_setup
 
 pytestmark = pytest.mark.django_db
 
@@ -59,12 +62,13 @@ def test_machine_linked_resource_takes_no_booking_with_time_booking_off(monkeypa
     assert busy_overlay._machine_time_booking_off(room, *window) == []
 
 
-def test_technician_schedule_run_out_of_scope_is_404(monkeypatch):
-    monkeypatch.setattr("apps.machines.access.can_manage_machine", lambda a, m: False)
-    monkeypatch.setattr("apps.machines.access.can_operate_machine", lambda a, m: False)
-    monkeypatch.setattr(views_maintenance.authority, "technician_on_machine", lambda a, m: False)
+def test_technician_schedule_run_out_of_scope_is_404():
+    space, _, machine, _ = make_machine_setup("f7-schedule-reach")
+    technician = staff_account(space, "f7-schedule-technician", "technician")
+    # Decisions 593(1)/744 reserve 403 for staff without the action; 230(d) conceals missing reach.
+    assert rbac.can(technician, rbac.Action.RUN_MAINTENANCE, space.pk)
     with pytest.raises(Http404):
-        views_maintenance._require_schedule_authority(object(), object())
+        views_maintenance._require_schedule_authority(technician, machine)
 
 
 def test_warranty_status_uses_space_local_date(monkeypatch):

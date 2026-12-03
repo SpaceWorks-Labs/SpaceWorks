@@ -92,9 +92,16 @@ def test_type_setup_and_document_effect_survives_machine_switch(native, name, me
             assert response.data == {"url": "https://download.example.test/manual"}
             assert download.call_args.args == (document.object_key,)
 
-    # Personal membership routes retain their explicit 403 (494/486 person surface).
+    # Decision 1262 conceals a foreign document. The guide keeps explicit membership refusal (494/486).
+    foreign = (403, "permission_denied") if member_route else (404, "not_found")
+    foreign_missing = None
+    if name == "member-machine-type-document-url" and not native:
+        foreign = (404, "not_found")
+        missing_pk = document.pk + 1
+        assert not MachineTypeDocument.objects.filter(pk=missing_pk).exists()
+        foreign_missing = lambda c: command(c, name, method, [missing_pk], body)
     prove(w, switch, lambda c: command(c, name, method, args, body), check,
           status=204 if method == "delete" else 201 if method == "post" and not name.endswith("defaults-apply") else 200,
-          audits=audit.get((name, method), ()), foreign=(403, "permission_denied") if member_route else (404, "not_found"),
+          audits=audit.get((name, method), ()), foreign=foreign, foreign_missing=foreign_missing,
           providers=(upload,) if name.endswith("presign") else (download,) if name in {
               "machine-type-document-detail", "member-machine-type-document-url"} and method == "get" else ())

@@ -3,6 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 from django.db import connection
+from django.http import Http404
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
@@ -68,9 +69,13 @@ def test_lookup_itself_checks_standing_before_disabled_feature(kind):
     switch(space, key)
     # Exercise the owning lookup as well as HTTP: origin admission must not mask
     # a regression in the helper used by all object actions.
-    with connection.execute_wrapper(_no_write), pytest.raises(NotFound) as error:
+    # Decisions 593/733: deny_local raises a bare Http404 for someone without standing.
+    refusal = Http404 if kind == "incident" else NotFound
+    with connection.execute_wrapper(_no_write), pytest.raises(refusal) as error:
         lookup(outsider)
-    assert (error.value.status_code, error.value.get_codes()) == (404, "not_found")
+    assert type(error.value) is refusal
+    if kind == "supervised":
+        assert (error.value.status_code, error.value.get_codes()) == (404, "not_found")
     with connection.execute_wrapper(_no_write), pytest.raises(NotFound) as error:
         lookup(actor)
     assert error.value.status_code == 404

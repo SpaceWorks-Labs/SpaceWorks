@@ -3,7 +3,7 @@ import pytest
 from django.utils import timezone
 
 from apps.events.models_machine_use import MachineEventLink
-from apps.machines.models import MachineServiceRequest, MachineSession, ServiceRequestFile, SupervisedSession
+from apps.machines.models import Machine, MachineServiceRequest, MachineSession, ServiceRequestFile, SupervisedSession
 from apps.machines.service_storage import ServiceObjectValidationResult
 from tests.events.checkin_helpers import register
 from tests.machines.member_support_cx11b_g2 import member_world
@@ -66,10 +66,14 @@ def test_named_event_dependency_is_checked_before_any_creator_write_and_restores
     # forbids the subject INSERT even though the surrounding transaction rolls back.
     # 494/520: public requester membership, person discovery, and addressed session
     # standing keep their separate contracts.
-    foreign = (403, "membership_required") if name == "public-machine-job-submit" else (
-        (403, "permission_denied") if supervised and not picker else (404, "not_found"))
+    foreign = (403, "membership_required") if name == "public-machine-job-submit" else (404, "not_found")
+    foreign_missing = None
+    if name == "member-supervised-session-open" and not native:
+        # GAP-MACH2B (b246a8aa5): browser outsiders cannot distinguish foreign and missing machines.
+        missing_pk = w.machine.pk + 1
+        assert not Machine.objects.filter(pk=missing_pk).exists()
+        foreign_missing = lambda c: command(c, name, "post", [missing_pk], body)
     prove(w, "events", lambda c: command(c, name, "get" if picker else "post", args, body), check,
           status=200 if picker else 201, audits=audit,
           off=(200, None) if picker else (404, "module_disabled") if supervised else (400, "events_off"),
-          off_check=hidden if picker else None, foreign=foreign,
-          foreign_off=(404, "module_disabled") if supervised and not picker else foreign)
+          off_check=hidden if picker else None, foreign=foreign, foreign_missing=foreign_missing)

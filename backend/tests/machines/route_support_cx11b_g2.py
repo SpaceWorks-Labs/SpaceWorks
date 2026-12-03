@@ -56,7 +56,7 @@ def actions():
 
 def prove(w, key, call, check, *, status=200, audits=(), off=(404, "module_disabled"),
           foreign=None, foreign_check=None, off_check=None, foreign_off=None, foreign_off_check=None,
-          providers=()):
+          foreign_missing=None, providers=()):
     """Run the SAME seeded effect before disable and after restore; retain its committed result.
 
     Each caller supplies a concrete response/persisted-effect check. 481/494/506/520
@@ -91,6 +91,10 @@ def prove(w, key, call, check, *, status=200, audits=(), off=(404, "module_disab
         calls = [provider.call_count for provider in providers]
         with no_domain_writes():
             response = call(w.foreign)
+            if foreign_missing is not None:
+                missing = foreign_missing(w.foreign)
+                assert response_pair(missing) == expected, getattr(missing, "data", None)
+                assert missing.content == response.content
         assert response_pair(response) == expected, getattr(response, "data", None)
         inspect = foreign_off_check if disabled and foreign_off_check else foreign_check
         if inspect and response.status_code < 400:

@@ -86,17 +86,16 @@ def test_supervised_operation_has_exact_effect_and_retains_its_rows(native, key,
                 session.pk, w.machine.pk, "Retained workshop")
             assert [r["user"] for r in response.data["participants"]] == [student.pk]
 
-    # 520 conceals addressed objects. Open/list are person discovery surfaces:
-    # open refuses absent instructor authority (403); list returns only led/managed rows.
-    # Their feature refusal is public to those person callers (494/486).
+    # GAP-MACH2B (b246a8aa5) conceals an opening's machine before checking the switch.
+    # The list returns only led/managed rows, with an explicit switch refusal (494/486).
     off = (404, "module_disabled" if key == "machines" else "feature_disabled")
-    foreign = (403, "permission_denied") if native or opening else (200, None) if listing else (404, "not_found")
+    foreign = (403, "permission_denied") if native else (200, None) if listing else (404, "not_found")
     prove(w, key, lambda c: command(c, name, method, args, body), check,
           status=201 if opening or name.endswith("use-start") else 200,
           audits=(f"machine_session.{event}",) if event else (), off=off,
           foreign=foreign,
           foreign_check=(lambda r: _empty(r)) if listing else None,
-          foreign_off=foreign if native else off if opening or listing else None)
+          foreign_off=off if listing and not native else foreign)
 
 
 def _empty(response):

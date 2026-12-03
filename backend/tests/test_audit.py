@@ -51,7 +51,8 @@ def test_record_without_makerspace_or_target_creates_global_row():
 
     row = record(actor, "system.health_checked")
 
-    assert AuditLog.objects.count() == 1
+    # Platform account creation separately records account.platform_authority_granted (4ee5ca1da).
+    assert list(AuditLog.objects.filter(action="system.health_checked").values_list("pk", flat=True)) == [row.pk]
     row.refresh_from_db()
     assert row.actor == actor
     assert row.makerspace is None

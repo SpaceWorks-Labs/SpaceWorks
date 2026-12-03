@@ -19,7 +19,7 @@ from apps.operations.report_subjects import report_action_allowed
 from tests.audit_explorer_helpers import client_for, superadmin
 from tests.fixed_roles.helpers import staff_account
 from tests.return_helpers import make_space
-from tests.test_audit_area_scope import ROWS, _csv, _record_all, _seen
+from tests.test_audit_area_scope import ROWS, URL, _csv, _record_all, _seen
 
 AREA_ROWS = {
     "event_manager": {"event.created"},
@@ -140,5 +140,10 @@ def test_handover_desk_stays_out_of_the_audit_log():
     _record_all(space, superadmin("adm-handover-root"))
     desk = staff_account(space, "adm-handover-desk", "handover")
     assert not can_read_audit(desk, space.pk)
-    assert _seen(desk) == set()
+    # Decisions 593/1069: staff standing without audit-reader authority is a 403.
+    response = client_for(desk).get(URL)
+    assert (response.status_code, response.json()) == (403, {
+        "detail": "You do not have permission to perform this action.",
+        "code": "permission_denied",
+    })
     assert not AUDIT_KEYS & _catalog(desk, space)

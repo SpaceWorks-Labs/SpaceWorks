@@ -1,9 +1,9 @@
-"""MONEY-EVT-B (decision 1226): space limits on a closed space, and who may open a hosting invoice checkout.
+"""MONEY-EVT-B (decisions 1226/1231): limits on a suspended space and hosting invoice checkout.
 
-Space limits are a platform act on the space ROW, not a tenant write, so a suspended space still takes them (superadmin only,
-audited, one revision per call). The hosting invoice checkout is the PAYER's act: the Space Manager of the invoice's own
-space opens it; the same call from a lower role is refused with exactly 403, from another space with exactly 404, signed out
-with exactly 401, and the provider is never called for any refusal. Stripe is the replaced boundary, in test mode.
+Only the superadmin can change space limits, including during suspension under the audited bypass (#195).
+Suspension still blocks admitted Space Managers from writing. The invoice's own Space Manager can open
+checkout. A lower role gets 403, another space's manager gets 404, and signed-out callers get 401.
+Each refusal leaves the Stripe boundary untouched.
 """
 from datetime import timedelta
 from unittest.mock import Mock
@@ -13,9 +13,11 @@ import stripe
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.accounts.models_staff_invitations import StaffInvitation
 from apps.audit.models import AuditLog
 from apps.managed_hosting.models import HostingInvoice, PlatformHostingBillingSettings
 from tests.accounts.account_factories import make_staff
+from tests.stage4.helpers import bearer_client
 
 from .helpers import REASON, api, control, manager, member, space, superadmin
 
@@ -30,31 +32,67 @@ def _code(response):
 def test_a_suspended_spaces_limits_are_refused_to_everyone_until_unsuspended_then_set_by_the_superadmin(plans_on):
     lab = space("meb-limits")
     root = superadmin("meb-limits-root")
+    boss, borrower = manager(lab), member(lab)
     url = reverse("admin-space-limits", args=[lab.pk])
+    missing_url = reverse("admin-space-limits", args=[2**31 - 1])
     body = {"overrides": {"members": 7}}
     assert control(root, lab, "suspend", {"reason": REASON}).status_code == 200
+
+    # Decisions 1283/1294 and 1333: an admitted manager gets 423 on a real staff write.
+    staff_url = reverse("admin-staff-roles", kwargs={"makerspace_id": lab.pk})
+    blocked = api(boss).post(staff_url, {"email": "new@example.test", "roles": ["inventory_manager"]}, format="json")
+    assert (blocked.status_code, blocked.json()) == (423, {
+        "detail": "This space is paused by the platform operator.",
+        "code": "space_suspended",
+    })
+    assert not StaffInvitation.objects.filter(makerspace=lab).exists()
+
     audits = AuditLog.objects.filter(action="space_control.limits_changed").count()
-    seen = {who: _code(api(person).put(url, body, format="json"))
-            for who, person in (("manager", manager(lab)), ("member", member(lab)), ("signed out", None))}
-    # The suspended-space gate answers before the role check: the space's own people get a typed 423, and a signed-out
-    # caller cannot even learn the space exists (404), which is stricter than the active-space 403/401.
-    assert seen == {"manager": (423, "space_suspended"), "member": (423, "space_suspended"),
-                    "signed out": (404, "not_found")}, seen
+    # The platform route conceals the target from authenticated callers without platform authority.
+    for person in (boss, borrower):
+        client = api(person)
+        response = client.put(url, body, format="json")
+        missing = client.put(missing_url, body, format="json")
+        expected = (404, {"detail": "Not found.", "code": "not_found"})
+        assert (response.status_code, response.json()) == expected
+        assert (missing.status_code, missing.json()) == expected
+        assert response.content == missing.content
+
+    signed_out = api().put(url, body, format="json")
+    assert (signed_out.status_code, signed_out.json()) == (401, {
+        "detail": "Authentication credentials were not provided.",
+        "code": "not_authenticated",
+    })
     lab.refresh_from_db()
     assert lab.resource_limit_overrides == {} and AuditLog.objects.filter(action="space_control.limits_changed").count() == audits
 
-    # Decision #185 ("a suspended space refuses every surface; unblocking restores everything"): even the superadmin's
-    # limits write is the typed 423 until the space is unsuspended; then the same call is the home control.
-    blocked = api(root).put(url, body, format="json")
-    assert _code(blocked) == (423, "space_suspended")
+    # Decision 195: JWT authentication confirms and audits the bypass. The managed fixture requires a Host.
+    root_client = bearer_client(root, recent=True)
+    root_client.defaults["HTTP_HOST"] = "localhost"
+    paused_write = root_client.put(url, {"overrides": {"members": 6}}, format="json")
+    assert paused_write.status_code == 200, paused_write.content
+    assert [row for row in paused_write.json()["rows"] if row["key"] == "members"] == [{
+        "key": "members", "label": "members", "unit": "count", "area": "people",
+        "group": "membership", "module": "membership", "platform_default": None,
+        "effective": 6, "source": "override", "override": 6, "has_override": True,
+        "used": 1, "suggested": plans_on.MANAGED_RESOURCE_LIMITS.get("members"),
+    }]
     lab.refresh_from_db()
-    assert lab.resource_limit_overrides == {} and AuditLog.objects.filter(action="space_control.limits_changed").count() == audits
-    assert control(root, lab, "unsuspend", {}).status_code == 200
-    done = api(root).put(url, body, format="json")
-    assert done.status_code == 200
+    assert lab.lifecycle_state == lab.LifecycleState.SUSPENDED
+    assert lab.resource_limit_overrides == {"members": 6}
+    bypass = AuditLog.objects.get(action="space_control.superadmin_bypass", makerspace=lab)
+    assert bypass.actor == root
+    assert bypass.meta == {"bypass_space_control": "suspended", "path": "admin-space-limits"}
+    assert AuditLog.objects.filter(action="space_control.limits_changed", makerspace=lab).count() == audits + 1
+
+    unsuspended = control(root, lab, "unsuspend", {})
+    assert (unsuspended.status_code, unsuspended.json()["state"]) == (200, "active")
+    done = root_client.put(url, body, format="json")
+    assert done.status_code == 200, done.content
+    assert next(row for row in done.json()["rows"] if row["key"] == "members")["override"] == 7
     lab.refresh_from_db()
     assert lab.resource_limit_overrides == {"members": 7}
-    assert AuditLog.objects.filter(action="space_control.limits_changed", makerspace=lab).count() == audits + 1
+    assert AuditLog.objects.filter(action="space_control.limits_changed", makerspace=lab).count() == audits + 2
 
 
 @pytest.fixture

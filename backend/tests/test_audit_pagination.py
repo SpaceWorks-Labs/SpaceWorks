@@ -52,7 +52,8 @@ def test_audit_log_endpoint_is_paginated_and_filters_still_apply():
 
     assert page.status_code == 200
     assert set(page.data) == {"count", "next", "previous", "results"}
-    assert page.data["count"] == 26
+    # The unfiltered platform list includes the fixture's account.platform_authority_granted row (4ee5ca1da).
+    assert page.data["count"] == 27
     assert page.data["next"]
     assert len(page.data["results"]) == 24
 

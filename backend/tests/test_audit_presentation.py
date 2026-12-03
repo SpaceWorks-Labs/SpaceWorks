@@ -160,6 +160,10 @@ def test_no_entry_permits_a_personal_or_free_text_key():
                 ("member_card.auto_issue_skipped", "reason"), ("member_card.reissued", "reason"),
                 ("staff_card.auto_issue_skipped", "reason"), ("staff_card.reissued", "reason"),
                 ("staff_card.revoked", "reason"), ("managed_hosting.hosting_type_changed", "reason"),
+                # Decision 960, membership_renewal_conditions.py:111: approval, reask, details.
+                ("membership.renewal_held", "reason"),
+                # Decision 989, application_files_erase.py:33: replaced, erasure, account_purge, abandoned, retention.
+                ("membership.application_file_removed", "reason"),
                 # A display player's own label (not a person's name) and its host address.
                 ("presence.anthias_player_added", "name"), ("presence.anthias_player_removed", "name")}
     leaking = [

@@ -67,18 +67,20 @@ NAMESPACE_AREAS = {
     **_areas((SHOP,), "shop"),
     **_areas((REPAIRS,), "dispatch", "issue", "maintenance", "repair", "service_state", "technician",
              "warranty", "work_order"),
-    **_areas((FINANCE,), "billing", "charge", "finance", "ledger", "payment", "payments", "perk", "pricing"),
+    **_areas((FINANCE,), "accounting", "billing", "charge", "finance", "ledger", "payment", "payments", "perk", "pricing"),
     # Donation, sponsorship and pledge rows: finance readers keep them, Fundraising reads them too (decision 252).
     **_areas((FINANCE, DONATIONS), "donation", "pledge", "sponsor"),
-    **_areas((PEOPLE,), "account", "card", "card_design", "card_job", "card_number_scheme", "card_photo_batch",
-             "card_template", "card_verification", "id_programme", "invitation_request",
-             "member", "member_card", "member_unit", "staff_card", "membership", "membership_plan", "organization", "presence",
-             "user", "wallet_pass"),
+    **_areas((PEOPLE,), "account", "card", "card_brand_kit", "card_design", "card_job", "card_number_scheme",
+             "card_photo_batch", "card_template", "card_verification", "id_programme", "invitation_request", "lost_found",
+             "member", "member_card", "member_unit", "staff_card", "membership", "membership_plan", "notice",
+             "organization", "presence", "quiz", "user", "wallet_pass"),
+    # Grouping structure and showcase moderation can expose rows outside a member-unit lead's scope.
+    **_areas((PLATFORM,), "grouping", "showcase"),
     **_areas((PLATFORM,), "access_token", "account_pii", "analytics", "api_client", "api_integration",
              "api_key_request", "audit", "auth", "backup", "chat_template", "cloud", "control",
-             "data_export", "deployment", "devices", "email", "email_template", "encryption",
+             "data_export", "deployment", "devices", "eligibility", "email", "email_template", "encryption",
              "hosting_request", "image_adapter", "incident", "makerspace", "managed_hosting", "messaging", "native_app",
-             "notification", "notification_destination", "oauth_app", "oauth_consent", "platform",
+             "notification", "notification_destination", "oauth_app", "oauth_consent", "operations", "platform",
              "platform_credential_limit", "public_page", "push", "report",
              "report_schedule", "rls", "saved_view", "selfhost_move", "settings", "space_control",
              "staff", "staff_invitation", "staff_role", "station_credentials", "storage",
@@ -94,6 +96,11 @@ EXACT_AREAS = {
              "maintenance.document_added", "maintenance.document_deleted"),
     # Personal calendar-feed credentials, not repair work.
     **_areas((PLATFORM,), "maintenance.feed_rotated", "maintenance.feed_revoked"),
+    # People readers can list shared smart-group definitions. Grouping values have their own reach.
+    **_areas((PEOPLE,), "grouping.smart_group_archived", "grouping.smart_group_created",
+             "grouping.smart_group_restored", "grouping.smart_group_updated"),
+    # Notice dismissals are personal and quiz results are member-unit scoped. Audit has no unit filter.
+    **_areas((PLATFORM,), "notice.dismissed", "quiz.attempt_graded", "quiz.attempt_submitted"),
 }
 
 

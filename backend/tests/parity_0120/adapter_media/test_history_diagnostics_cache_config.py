@@ -81,7 +81,17 @@ def test_health_and_firmware_from_status_show_in_the_adapter_summary():
 
 def test_a_log_bundle_is_requested_by_staff_and_the_adapter_uploads_it(monkeypatch):
     import uuid
-    monkeypatch.setattr("apps.machines.service_storage.presigned_upload", lambda key, ct, mb: {"url": "https://s.test/u"})
+    from apps.makerspaces.models_storage_reservations import StorageQuotaReservation
+
+    declared_bytes = 100
+
+    def presign(storage, key, content_type, max_bytes, *, exact_bytes=None):
+        assert (content_type, max_bytes, exact_bytes) == ("application/gzip", 10 * 2 ** 20, declared_bytes)
+        reservation = StorageQuotaReservation.objects.get(object_key=key)
+        assert (reservation.staging_key, reservation.size_bytes) == (storage.staging_key(key), declared_bytes)
+        return {"url": "https://s.test/u"}
+
+    monkeypatch.setattr("apps.private_uploads.presign", presign)
     case = adapter_case("diag-bundle", caps=(*HISTORY, "artifact.upload"))
     asked = case["client"].post(reverse("devices:admin-adapter-log-bundle", args=[case["binding_id"]]))
     assert asked.status_code == 201
@@ -93,8 +103,9 @@ def test_a_log_bundle_is_requested_by_staff_and_the_adapter_uploads_it(monkeypat
     assert leased["capability"] == "diagnostics" and leased["params"]["max_bytes"] == 10 * 2 ** 20
     bundle = case["sim"].post("artifacts", {"operation_id": str(uuid.uuid4()), "binding_id": case["binding_id"],
                                             "kind": "log_bundle", "content_type": "application/gzip",
-                                            "size_bytes": 100, "command_id": leased["command_id"]})
+                                            "size_bytes": declared_bytes, "command_id": leased["command_id"]})
     assert bundle.status_code == 201
+    assert bundle.data["upload"] == {"url": "https://s.test/u"}
     from apps.devices.models import AdapterArtifact
     from apps.devices.services_adapter_artifacts import retention_days
     row = AdapterArtifact.objects.get()

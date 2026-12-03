@@ -192,7 +192,7 @@ def _concealed_from(request, makerspace_ids):
 
 
 def _bare_token_user(authenticators, request):
-    """The account a valid bearer token names, with no route policy applied (identity only)."""
+    """Resolve a valid bearer token's identity through JWT or an authenticator hook, without route policy."""
     from rest_framework_simplejwt.authentication import JWTAuthentication
     for authenticator in authenticators:
         if isinstance(authenticator, JWTAuthentication):
@@ -202,6 +202,12 @@ def _bare_token_user(authenticators, request):
                 return None
             if found:
                 return found[0]
+            continue
+        bare_user = getattr(authenticator, "bare_user", None)
+        if callable(bare_user):
+            user = bare_user(request)
+            if user is not None:
+                return user
     return None
 
 

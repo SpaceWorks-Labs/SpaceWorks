@@ -65,6 +65,21 @@ class PersonalAccessTokenAuthentication(BaseAuthentication):
         request.person_credential = row
         return row.user, row
 
+    def bare_user(self, request):
+        """Return the valid token's user for the lock response's standing check."""
+        try:
+            parts = get_authorization_header(request).split()
+            if len(parts) != 2 or parts[0].lower() != b"bearer" or not parts[1].startswith(PAT_PREFIX.encode()):
+                return None
+            raw = parts[1].decode("ascii", "replace")
+            lookup = raw[len(PAT_PREFIX):].split("_", 1)[0]
+            row = PersonalAccessToken.objects.select_related("user").filter(lookup=lookup).first()
+            if row is None or not hmac.compare_digest(row.token_digest, digest(raw)) or not row.active:
+                return None
+            return row.user
+        except Exception:  # noqa: BLE001 -- an unverifiable token provides no identity
+            return None
+
     def authenticate_header(self, request):
         return 'Bearer realm="api"'
 
@@ -72,15 +87,21 @@ class PersonalAccessTokenAuthentication(BaseAuthentication):
 class OAuthPersonAuthentication(BaseAuthentication):
     """An OAuth access token from an app connection, validated by django-oauth-toolkit."""
 
-    def authenticate(self, request):
+    def _validated_token(self, request):
         from oauth2_provider.contrib.rest_framework import OAuth2Authentication
-        from .models_tokens import OAuthConsent
         parts = get_authorization_header(request).split()
         if len(parts) != 2 or parts[0].lower() != b"bearer" or not parts[1].startswith(b"swoa_"):
             return None
         result = OAuth2Authentication().authenticate(request)
         if result is None:
             raise AuthenticationFailed(gettext("Invalid or expired access token."))
+        return result
+
+    def authenticate(self, request):
+        from .models_tokens import OAuthConsent
+        result = self._validated_token(request)
+        if result is None:
+            return None
         user, token = result
         registration = getattr(token.application, "spaceworks_registration", None)
         consent = OAuthConsent.objects.filter(user=user, application=token.application).first()
@@ -91,6 +112,14 @@ class OAuthPersonAuthentication(BaseAuthentication):
         admit_person(request, user, consent.mfa_claims, scopes, registration.makerspace_id)
         request.person_credential = token
         return user, token
+
+    def bare_user(self, request):
+        """Return the valid token's user for the lock response's standing check."""
+        try:
+            result = self._validated_token(request)
+            return result[0] if result is not None else None
+        except Exception:  # noqa: BLE001 -- an unverifiable token provides no identity
+            return None
 
     def authenticate_header(self, request):
         return 'Bearer realm="api"'

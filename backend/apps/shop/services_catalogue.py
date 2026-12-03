@@ -13,9 +13,12 @@ import re
 from django.db import transaction
 from django.utils import timezone
 from django.utils.text import slugify
+from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
 from apps.makerspaces.platform import feature_enabled
+from apps.payments.models import MakerspacePaymentSettings
+from apps.payments.money import exponent_ok
 
 from .errors import ShopRefused
 from .models import ShopKitComponent, ShopProduct, ShopVariant
@@ -66,6 +69,11 @@ def _check_options(options):
 def _save_variant(space, product, data, actor, variant=None):
     created = variant is None
     touched = [name for name in VARIANT_FIELDS if name in data]
+    if "price" in data:
+        currency = MakerspacePaymentSettings.for_makerspace(space).default_currency
+        if not exponent_ok(data["price"], currency):
+            raise ValidationError({"detail": gettext("This amount has more decimals than the currency allows."),
+                                   "field": "price"}, code="invalid_amount_precision")
     if created:
         variant = ShopVariant(makerspace=space, product=product)
     else:  # fix839: re-read under lock so a stale copy never overwrites on_hand/archive columns

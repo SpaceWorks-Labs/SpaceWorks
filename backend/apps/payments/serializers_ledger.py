@@ -96,6 +96,7 @@ class OpeningBalanceSerializer(serializers.ModelSerializer):
 
 
 class FinanceViewSerializer(serializers.Serializer):
+    default_currency = serializers.CharField()
     everything = serializers.BooleanField()
     domains = serializers.ListField(child=serializers.CharField())
     machine_type_ids = serializers.ListField(child=serializers.IntegerField(), allow_null=True)

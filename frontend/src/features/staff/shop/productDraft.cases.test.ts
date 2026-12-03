@@ -38,6 +38,16 @@ describe("formFromProduct", () => {
       is_active: false, options: [["size", "S"]], on_hand: 4, available: 3 });
     expect(form.variants[1]).toMatchObject({ name: "", sku: "", reorder_point: 0, sort_order: 0, linked_product_id: "", is_active: true, options: [] });
   });
+  it.each([
+    [undefined, "5.000", "5.000"],
+    ["USD", "5.000", "5.00"],
+    ["JPY", "250.000", "250"],
+    ["KWD", "5.100", "5.100"],
+    ["usd", "5.125", "5.125"],
+  ])("loads a %s variant price of %s as %s", (currency, price, expected) => {
+    const stored = product({ variants: [{ id: 7, price, options: {}, on_hand: 0, held: 0, available: 0 }] as ShopProduct["variants"] });
+    expect(formFromProduct(stored, currency).variants[0].price).toBe(expected);
+  });
   it("turns bundle components into numbers, defaulting an unreadable quantity to 1", () => expect(formFromProduct(product({
     components: [{ variant_id: "5", quantity: "2" }, { variant_id: 6, quantity: "x" }] as never })).parts).toEqual([{ variant_id: 5, quantity: 2 }, { variant_id: 6, quantity: 1 }]));
 });

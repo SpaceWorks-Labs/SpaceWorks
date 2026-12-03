@@ -25,6 +25,7 @@ from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.local_time import local_day_bounds, local_now
 from apps.payments.l5_gates import finance_space
+from apps.payments.money import exponent_ok
 from apps.payments.payout_session import full_session, require_full_session, strip_payout_columns
 from apps.payments.reports_finance_ledger import EVENT_FIELDS, FIELDS, build_income_spending, event_finance
 from apps.operations.report_exports import _export_cell
@@ -65,6 +66,7 @@ class EventFinanceRowSerializer(serializers.Serializer):
     other_income = MoneyField(max_digits=15, decimal_places=3)
     expenses = MoneyField(max_digits=15, decimal_places=3)
     payouts = MoneyField(max_digits=15, decimal_places=3)
+    spent = MoneyField(max_digits=16, decimal_places=3)
     budget = MoneyField(max_digits=15, decimal_places=3, allow_null=True)
     budget_left = MoneyField(max_digits=15, decimal_places=3, allow_null=True)
     net = MoneyField(max_digits=15, decimal_places=3)
@@ -73,6 +75,12 @@ class EventFinanceRowSerializer(serializers.Serializer):
 class EventBudgetSerializer(serializers.Serializer):
     currency = serializers.RegexField(r"^[a-z]{3}$")
     amount = MoneyField(max_digits=13, decimal_places=3, min_value=0)
+
+    def validate(self, attrs):
+        if not exponent_ok(attrs["amount"], attrs["currency"]):
+            raise ValidationError({"detail": gettext("This amount has more decimals than the currency allows."),
+                                   "field": "amount"}, code="invalid_amount_precision")
+        return attrs
 
 
 def _range(request, space):
@@ -138,6 +146,8 @@ class EventFinanceView(APIView):
             response = HttpResponse(buffer.getvalue(), content_type="text/csv; charset=utf-8")
             response["Content-Disposition"] = f'attachment; filename="event-{event.pk}-money.csv"'
             return response
+        for row in rows:
+            row["spent"] = row["expenses"] + row["payouts"]
         return Response(EventFinanceRowSerializer(rows, many=True).data)
 
 
@@ -147,7 +157,8 @@ class EventBudgetView(APIView):
     @extend_schema(tags=["Finance"], summary="Set an event's finance budget for one currency",
                    description="Event Manager or finance staff. Appends a revision; the newest is the budget. "
                                "Audited `ledger.event_budget_set`.",
-                   request=EventBudgetSerializer, responses={200: EventBudgetSerializer, **ERRORS})
+                   request=EventBudgetSerializer, responses={200: EventBudgetSerializer, **ERRORS,
+                       400: OpenApiResponse(ErrorSerializer, description="Invalid budget, including `invalid_amount_precision`.")})
     def put(self, request, makerspace_id, event_id):
         from apps.payments.models_event_budget import EventFinanceBudget
         from django.db import transaction

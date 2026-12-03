@@ -12,7 +12,7 @@ import { PosScanInput, type TillItem } from "./PosScanInput";
 import type { ShopAccess } from "./shopAccess";
 import { ShopReceipt } from "./ShopReceipt";
 import { errorCode, listAllProducts, staffShopError, staffShopKeys } from "./staffShopApi";
-import { posQuote, posSale, type ShopStaffOrder } from "./staffShopOrdersApi";
+import { posQuote, posSale, type SaleBody, type ShopStaffOrder } from "./staffShopOrdersApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 
 const fresh: TillPayment = { method: "cash", reference: "", email: "" };
@@ -21,6 +21,8 @@ const fresh: TillPayment = { method: "cash", reference: "", email: "" };
 export function ShopPos({ makerspaceId, access }: { makerspaceId: number; access: ShopAccess }) {
   const client = useQueryClient();
   const scan = useRef<HTMLInputElement>(null);
+  const attempt = useRef<{ signature: string; key: string; body: SaleBody } | null>(null);
+  const inFlight = useRef(false);
   const [lines, setLines] = useState<CartLine[]>([]);
   const [member, setMember] = useState<TillMember | null>(null);
   const [payment, setPayment] = useState<TillPayment>(fresh);
@@ -35,47 +37,68 @@ export function ShopPos({ makerspaceId, access }: { makerspaceId: number; access
   const quote = useQuery({ queryKey: ["staff-shop", makerspaceId, "pos-quote", request, member?.id ?? null],
     queryFn: () => posQuote(makerspaceId, request, member?.id ?? null), enabled: request.length > 0 && !sold, retry: false });
   useEffect(() => { if (!sold) scan.current?.focus(); }, [sold]);
+  const sale = { lines: request, member_id: member?.id ?? null, method: payment.method,
+    reference: payment.reference.trim(), ...(payment.email.trim() ? { receipt_email: payment.email.trim() } : {}) };
+  const signature = JSON.stringify([makerspaceId, sale]);
   const sell = useMutation({
-    mutationFn: () => posSale(makerspaceId, { lines: request, member_id: member?.id ?? null, method: payment.method,
-      reference: payment.reference.trim(), quote_digest: quote.data?.digest ?? "",
-      ...(payment.email.trim() ? { receipt_email: payment.email.trim() } : {}) }),
+    mutationFn: ({ body, key }: { body: SaleBody; key: string }) => posSale(makerspaceId, body, key),
     onSuccess: order => {
+      attempt.current = null;
       setSold(order);
       void client.invalidateQueries({ queryKey: staffShopKeys.all(makerspaceId) });
     },
-    onError: error => { if (errorCode(error) === "price_changed") void quote.refetch(); },
+    onError: error => {
+      if (errorCode(error) === "price_changed") {
+        attempt.current = null;
+        void quote.refetch();
+      }
+    },
+    onSettled: () => { inFlight.current = false; },
   });
-  const add = (item: TillItem) => setLines(current => {
+  const changeLines = (change: (current: CartLine[]) => CartLine[]) => { attempt.current = null; setLines(change); };
+  const add = (item: TillItem) => changeLines(current => {
     const found = current.find(line => line.variantId === item.variantId);
     if (found) return current.map(line => line.variantId === item.variantId ? { ...line, quantity: line.quantity + 1 } : line);
     return [...current, { variantId: item.variantId, quantity: 1, label: item.label, price: item.price, productSlug: "", max: item.max }];
   });
-  const reset = () => { setLines([]); setMember(null); setPayment(fresh); setSold(null); sell.reset(); };
+  const reset = () => { changeLines(() => []); setMember(null); setPayment(fresh); setSold(null); sell.reset(); };
   if (sold) return access.features.receipts ? <div className="grid gap-4">
     <p role="status" className="title-section">{t`Sale recorded: order #${sold.id}.`}</p>
     <button type="button" className="desk-button-primary min-h-14 justify-self-start px-6 text-lg" onClick={reset}>{t`Start a new sale`}</button>
     <ShopReceipt orderId={sold.id} onBack={reset} />
   </div> : <div className="grid gap-4"><p role="status" className="title-section">{t`Sale recorded: order #${sold.id}.`}</p>
     <button type="button" className="desk-button-primary min-h-14 justify-self-start px-6 text-lg" onClick={reset}>{t`Start a new sale`}</button></div>;
-  const canSell = lines.length > 0 && Boolean(quote.data) && !quote.isFetching && paymentReady(payment);
+  const retrying = attempt.current?.signature === signature;
+  const canSell = lines.length > 0 && (retrying || Boolean(quote.data) && !quote.isFetching) && paymentReady(payment);
+  const submit = () => {
+    if (inFlight.current || !canSell) return;
+    if (attempt.current?.signature !== signature) {
+      attempt.current = { signature, key: crypto.randomUUID(), body: { ...sale, quote_digest: quote.data!.digest } };
+    }
+    inFlight.current = true;
+    sell.mutate(attempt.current);
+  };
   return <section aria-label={t`Till`} className="grid min-w-0 gap-6">
     <PageHeader eyebrow={t`Shop`} title={t`Till`} subtitle={t`Scan or type an item and press Enter. Prices and discounts come from the server.`} />
     <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,26rem)]">
       <div className="grid min-w-0 content-start gap-5">
         {catalogue.error ? <p role="alert" className="text-sm text-danger">{staffShopError(catalogue.error)}</p> : null}
-        <PosScanInput ref={scan} items={items} onAdd={add} disabled={catalogue.isPending} />
-        <ShopCartLines lines={lines} currency={quote.data?.currency ?? "inr"} disabled={sell.isPending}
-          onQuantity={(id, quantity) => setLines(current => current.map(line => line.variantId === id ? { ...line, quantity } : line).filter(line => line.quantity > 0))}
-          onRemove={id => setLines(current => current.filter(line => line.variantId !== id))} />
-        {access.features.memberPrices ? <PosMemberPicker makerspaceId={makerspaceId} member={member} onChange={setMember} /> : null}
+        <PosScanInput ref={scan} items={items} onAdd={add} disabled={catalogue.isPending || sell.isPending} />
+        <ShopCartLines lines={lines} currency={quote.data?.currency ?? ""} disabled={sell.isPending}
+          onQuantity={(id, quantity) => changeLines(current => current.map(line => line.variantId === id ? { ...line, quantity } : line).filter(line => line.quantity > 0))}
+          onRemove={id => changeLines(current => current.filter(line => line.variantId !== id))} />
+        {access.features.memberPrices ? <fieldset disabled={sell.isPending}>
+          <PosMemberPicker makerspaceId={makerspaceId} member={member} onChange={next => { attempt.current = null; setMember(next); }} />
+        </fieldset> : null}
       </div>
       <aside aria-label={t`Payment`} className="grid min-w-0 content-start gap-4 rounded-xl border border-line bg-panel p-4">
         {quote.isFetching && !quote.data ? <p role="status" className="text-sm text-muted">{t`Pricing…`}</p> : null}
         {quote.error ? <p role="alert" className="text-sm text-danger">{staffShopError(quote.error)}</p> : null}
         {quote.data && lines.length ? <ShopQuoteSummary quote={quote.data} title={t`Sale`} /> : <p className="text-sm text-muted">{t`The basket is empty.`}</p>}
-        <PosPayment value={payment} onChange={setPayment} receipts={access.features.receipts} />
+        <fieldset disabled={sell.isPending}><PosPayment value={payment}
+          onChange={next => { attempt.current = null; setPayment(next); }} receipts={access.features.receipts} /></fieldset>
         {sell.error ? <p role="alert" className="text-sm text-danger">{staffShopError(sell.error)}</p> : null}
-        <button type="button" className="desk-button-primary min-h-14 w-full text-lg" disabled={!canSell || sell.isPending} onClick={() => sell.mutate()}>
+        <button type="button" className="desk-button-primary min-h-14 w-full text-lg" disabled={!canSell || sell.isPending} onClick={submit}>
           {sell.isPending ? <><BoxArt size={16} mono />{t`Recording sale…`}</> : t`Sell`}</button>
         {lines.length ? <button type="button" className="desk-button min-h-11" disabled={sell.isPending} onClick={reset}>{t`Clear the basket`}</button> : null}
       </aside>

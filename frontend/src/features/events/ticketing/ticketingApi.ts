@@ -64,8 +64,10 @@ export const unlockShop = (slug: string, token: string, codes: string[]) =>
   tenantPublicRequest<TicketShop>(slug, shopPath(slug, token), json({ access_codes: codes }));
 export const quoteOrder = (makerspaceId: number, eventId: number, body: OrderRequest) =>
   memberRequest<OrderQuote>(`/member/makerspaces/${makerspaceId}/events/${eventId}/orders/quote/`, json(body));
-export const placeOrder = (makerspaceId: number, eventId: number, body: OrderRequest) =>
-  memberRequest<{ order: TicketOrder; checkout_url: string }>(`/member/makerspaces/${makerspaceId}/events/${eventId}/orders/`, json(body));
+export const placeOrder = (makerspaceId: number, eventId: number, body: OrderRequest, key: string) =>
+  memberRequest<{ order: TicketOrder; checkout_url: string }>(`/member/makerspaces/${makerspaceId}/events/${eventId}/orders/`, {
+    ...json(body), headers: { "Content-Type": "application/json", "Idempotency-Key": key },
+  });
 export const listOrders = (makerspaceId: number, page = 1) =>
   memberRequest<{ count?: number; next?: string | null; results: TicketOrder[] }>(`/member/makerspaces/${makerspaceId}/orders/${page > 1 ? `?page=${page}` : ""}`);
 export const fetchOrder = (makerspaceId: number, orderId: number) =>

@@ -3,6 +3,8 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { Field, Modal } from "../../components/ui";
+import { localDateIn } from "../../lib/format";
+import { currencyExponent } from "../../lib/money";
 import {
   DOMAIN_LABELS, EXPENSE_CATEGORIES, METHODS, RECEIPT_CATEGORIES, financeApi, financeError, invalidateFinance,
   uploadReceipt, words, type FinanceAccess,
@@ -17,9 +19,11 @@ export function LedgerEntryForm({ makerspaceId, access, onClose }: {
   const domains = access.record_everything ? Object.keys(DOMAIN_LABELS) : access.record_domains;
   const [kind, setKind] = useState<"expense" | "receipt">("expense");
   const [form, setForm] = useState({ domain: domains[0] ?? "general", category: "to_buy", method: "cash", amount: "",
-    currency: "inr", entry_date: new Date().toISOString().slice(0, 10), description: "", counterparty: "", reference: "" });
+    currency: access.default_currency ?? "usd", entry_date: localDateIn(), description: "", counterparty: "", reference: "" });
   const [file, setFile] = useState<File | null>(null);
   const categories = kind === "expense" ? EXPENSE_CATEGORIES : RECEIPT_CATEGORIES;
+  const exponent = currencyExponent(form.currency);
+  const amountPattern = exponent ? `[0-9]+(\\.[0-9]{1,${exponent}})?` : "[0-9]+";
   const save = useMutation({
     mutationFn: async () => {
       const receipt_id = file ? await uploadReceipt(makerspaceId, file) : undefined;
@@ -41,7 +45,7 @@ export function LedgerEntryForm({ makerspaceId, access, onClose }: {
       <Field label={t`Category`}><select className="desk-input" value={form.category} onChange={set("category")}>
         {categories.map(category => <option key={category} value={category}>{words(category)}</option>)}</select></Field>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label={t`Amount`}><input className="desk-input" inputMode="decimal" required pattern="[0-9]+(\.[0-9]{1,3})?" value={form.amount} onChange={set("amount")} /></Field>
+        <Field label={t`Amount`}><input className="desk-input" inputMode="decimal" required pattern={amountPattern} value={form.amount} onChange={set("amount")} /></Field>
         <Field label={t`Currency`}><input className="desk-input" required maxLength={3} value={form.currency} onChange={set("currency")} /></Field>
         <Field label={t`Method`}><select className="desk-input" value={form.method} onChange={set("method")}>
           {METHODS.map(method => <option key={method} value={method}>{words(method)}</option>)}</select></Field>

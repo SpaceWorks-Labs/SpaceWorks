@@ -3,6 +3,7 @@ import type {
   ShopMovement, ShopProduct, ShopSettings, ShopStaffVariant, ShopStockMoveKindEnum,
 } from "../../../generated/api";
 import { StructuredApiError, staffRequest } from "../../../lib/api";
+import { currencyExponent } from "../../../lib/money";
 
 /** Release 2 L22: the staff catalogue, stock and shop settings. Orders, desk and cash live in staffShopOrdersApi. */
 export type { ShopMovement, ShopProduct, ShopSettings, ShopStaffVariant };
@@ -70,9 +71,15 @@ export function listMovements(ms: number, variantId: number | null) {
   return staffRequest<Paged<ShopMovement>>(`${space(ms)}/movements/${query}`);
 }
 
-export const fetchSettings = (ms: number) => staffRequest<ShopSettings>(`${space(ms)}/settings/`);
+export const fetchSettings = (ms: number) => staffRequest<ShopSettings & { currency?: string }>(`${space(ms)}/settings/`);
 export const saveSettings = (ms: number, body: Partial<ShopSettings>) =>
   staffRequest<ShopSettings>(`${space(ms)}/settings/`, json("PATCH", body));
+
+export function validShopAmount(value: string, currency?: string) {
+  const exponent = currency ? currencyExponent(currency) : 3;
+  const fraction = exponent ? `(?:\\.\\d{1,${exponent}})?` : "";
+  return new RegExp(`^\\d+${fraction}$`).test(value.trim());
+}
 
 // Built when an error is shown (not at import), so the copy follows the active language.
 const messages = (): Record<string, string> => ({

@@ -99,22 +99,29 @@ def _request_fingerprint(data):
     return hashlib.sha256(json.dumps(intent, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
-def _prior_order(space, buyer, key, data):
-    """`(order, payment)` already placed under this key by the same buyer, else None."""
+def _prior_order(space, buyer, key, data, *, pos_actor=None, pos_fingerprint=""):
+    """Return the keyed order only for the same channel, principal and request."""
     from .orders_core import order_payment
 
     prior = ShopOrder.objects.filter(makerspace=space, idempotency_key=key).first()
     if prior is None:
         return None
-    same = prior.buyer_id == getattr(buyer.account, "pk", None) and (
-        not buyer.is_guest or (prior.guest_email or "").lower() == (buyer.email or "").lower())
-    fingerprint = prior.request_fingerprint
-    if not fingerprint:
-        # Existing orders predate the fingerprint; their frozen lines retain intent.
-        fingerprint = _request_fingerprint({
-            "lines": list(prior.lines.values("variant_id", "quantity")),
-            "pickup_at": prior.pickup_at, "pickup_event_id": prior.pickup_event_id})
-    if not same or fingerprint != _request_fingerprint(data):
+    if pos_actor is not None:
+        same = (prior.channel == ShopOrder.Channel.POS and prior.created_by_id == pos_actor.pk
+                and prior.request_fingerprint == pos_fingerprint)
+    elif prior.channel == ShopOrder.Channel.ONLINE:
+        same_buyer = prior.buyer_id == getattr(buyer.account, "pk", None) and (
+            not buyer.is_guest or (prior.guest_email or "").lower() == (buyer.email or "").lower())
+        fingerprint = prior.request_fingerprint
+        if not fingerprint:
+            # Existing online orders predate the fingerprint; their frozen lines retain intent.
+            fingerprint = _request_fingerprint({
+                "lines": list(prior.lines.values("variant_id", "quantity")),
+                "pickup_at": prior.pickup_at, "pickup_event_id": prior.pickup_event_id})
+        same = same_buyer and fingerprint == _request_fingerprint(data)
+    else:
+        same = False
+    if not same:
         raise ShopRefused("idempotency_key_reused", gettext("That Idempotency-Key belongs to another order."))
     return prior, order_payment(prior)
 

@@ -19,6 +19,7 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.local_time import local_now
 from apps.payments import ledger_api, ledger_entries
 from apps.payments.l5_gates import finance_space
+from apps.payments.models import MakerspacePaymentSettings
 from apps.payments.models_ledger_entries import LedgerEntry
 from apps.payments.serializers_ledger import (
     FinanceViewSerializer, LedgerEntryCreateSerializer, LedgerEntryPage, LedgerEntrySerializer,
@@ -46,10 +47,11 @@ class FinanceAccessView(APIView):
                    description="404 without any finance area or while `finance.ledger` is off.",
                    responses={200: FinanceViewSerializer, **ERRORS})
     def get(self, request, makerspace_id):
-        _space, view = finance_space(request, makerspace_id)
+        space, view = finance_space(request, makerspace_id)
         return Response({"everything": view.everything, "domains": sorted(view.domains),
                          "machine_type_ids": sorted(view.machine_types) if view.machine_types is not None else None,
-                         "record_domains": sorted(view.record_domains), "record_everything": view.record_everything})
+                         "record_domains": sorted(view.record_domains), "record_everything": view.record_everything,
+                         "default_currency": MakerspacePaymentSettings.for_makerspace(space).default_currency})
 
 
 class LedgerEntryListView(APIView):

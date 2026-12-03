@@ -8,7 +8,8 @@ from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.events.feature_gates import require_feature
 from apps.events.invites import code_digest
-from apps.payments.money import quantize_money
+from apps.payments.money import exponent_ok, quantize_money
+from apps.payments.pricing.rates import RateCard
 from apps.events.models import EventPromoCode
 from apps.events.services import _audit, _locked_event
 from apps.makerspaces.guards import require_module_locked
@@ -21,6 +22,9 @@ def create_promo(event, *, actor, code="", percent_off=0, amount_off=0, max_uses
     event.makerspace = require_module_locked(event.makerspace, "events")
     require_feature(event, "events.promo_codes")
     amount_off = Decimal(str(amount_off))
+    if amount_off and not exponent_ok(amount_off, RateCard(event.makerspace, "events").currency):
+        raise ValidationError({"detail": gettext("This amount has more decimals than the currency allows."),
+                               "field": "amount_off"}, code="invalid_amount_precision")
     ticket_type = None
     if ticket_type_id is not None:
         ticket_type = event.ticket_types.filter(pk=ticket_type_id).first()
@@ -53,12 +57,12 @@ def redeem_promo(event, code, amount):
     promo = EventPromoCode.objects.select_for_update().filter(
         event=event, makerspace=event.makerspace, code_digest=code_digest(code, "promo"),
     ).first()
-    if not promo or promo.kind != "discount" or promo.revoked_at or promo.uses >= promo.max_uses or (
+    # Ticket-specific codes are checked against the selected lines by orders_codes.
+    if not promo or promo.kind != "discount" or promo.ticket_type_id or promo.revoked_at or promo.uses >= promo.max_uses or (
         promo.expires_at and promo.expires_at <= timezone.now()
     ):
         raise NotFound(gettext("Promo code not found."))
     discount = amount * Decimal(promo.percent_off) / 100 if promo.percent_off else promo.amount_off
-    from apps.payments.pricing.rates import RateCard
     currency = RateCard(event.makerspace, "events").currency
     discount = quantize_money(min(amount, discount), currency, ROUND_HALF_UP)
     promo.uses += 1

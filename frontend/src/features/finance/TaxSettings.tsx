@@ -3,8 +3,9 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Receipt } from "lucide-react";
 
-import { Field, SettingsRow } from "../../components/ui";
+import { ErrorBlock, Field, SettingsRow } from "../../components/ui";
 import { downloadStaffFile, staffRequest } from "../../lib/api";
+import { localDateIn } from "../../lib/format";
 import { formatMoney } from "../staff/paymentsApi";
 import { financeError } from "./financeApi";
 import { GstinCheck } from "./GstinCheck";
@@ -18,7 +19,7 @@ type Preview = { title: string; currency: string; taxable: string; tax: string; 
   components: { code: string; label: string; rate_bps: number; amount: string }[]; notes: string[]; sample_number: string };
 type Editable = Omit<Tax, "enabled">;
 
-const MODES = [["none", "No tax"], ["single", "One named tax (VAT, sales tax)"], ["gst_india", "India GST"]] as const;
+const modes = () => [["none", t`No tax`], ["single", t`One named tax (VAT, sales tax)`], ["gst_india", t`India GST`]] as const;
 
 /** Tax policy (`billing.tax`): mode picker, live sample invoice and the GSTR-1 download. Space Manager only. */
 export function TaxSettings({ makerspaceId }: { makerspaceId: number }) {
@@ -26,18 +27,19 @@ export function TaxSettings({ makerspaceId }: { makerspaceId: number }) {
   const path = `/admin/makerspace/${makerspaceId}/billing/tax`;
   const policy = useQuery({ queryKey: ["billing-tax", makerspaceId], queryFn: () => staffRequest<Tax>(path) });
   const [draft, setDraft] = useState<Editable | null>(null);
-  const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [month, setMonth] = useState(() => localDateIn().slice(0, 7));
   useEffect(() => { if (policy.data) { const { enabled: _enabled, ...rest } = policy.data; setDraft(rest); } }, [policy.data]);
   const preview = useQuery({
     queryKey: ["billing-tax-preview", makerspaceId, JSON.stringify(draft)], enabled: Boolean(draft && policy.data?.enabled),
-    queryFn: () => staffRequest<Preview>(`${path}/preview`, { method: "POST", body: JSON.stringify({ amount: "1000.00",
-      currency: "inr", settings: draft }) }), retry: false,
+    queryFn: () => staffRequest<Preview>(`${path}/preview`, { method: "POST", body: JSON.stringify({ amount: "1000", settings: draft }) }),
+    retry: false,
   });
   const save = useMutation({
     mutationFn: () => staffRequest<Tax>(path, { method: "PUT", body: JSON.stringify(draft) }),
     onSuccess: data => client.setQueryData(["billing-tax", makerspaceId], data),
   });
-  if (!policy.data || !draft) return null;
+  if (policy.error) return <ErrorBlock error={policy.error} onRetry={() => { void policy.refetch(); }} />;
+  if (!policy.data || !draft) return <p role="status" className="text-sm text-muted">{t`Loading tax settings…`}</p>;
   if (!policy.data.enabled) {
     return <SettingsRow label={t`Tax`} helper={t`Turn on “Tax on charges” under Features to charge VAT or India GST. Until then no tax is charged and documents stay exactly as they are.`} >{null}</SettingsRow>;
   }
@@ -46,7 +48,7 @@ export function TaxSettings({ makerspaceId }: { makerspaceId: number }) {
   return <SettingsRow label={t`Tax`} helper={t`Applies to charges raised from now on. Existing charges and issued documents never change.`}>
     <form className="grid min-w-0 gap-3" onSubmit={event => { event.preventDefault(); save.mutate(); }}>
       <fieldset className="grid gap-2"><legend className="text-sm font-semibold">{t`How you charge tax`}</legend>
-        {MODES.map(([value, label]) => <label key={value} className="flex min-h-11 items-center gap-2">
+        {modes().map(([value, label]) => <label key={value} className="flex min-h-11 items-center gap-2">
           <input type="radio" name="tax-mode" checked={draft.mode === value} onChange={() => set({ mode: value })} />{label}</label>)}
       </fieldset>
       {draft.mode !== "none" ? <div className="grid gap-3 sm:grid-cols-2">

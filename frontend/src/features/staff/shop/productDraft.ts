@@ -1,7 +1,8 @@
 import { t } from "@lingui/core/macro";
+import { currencyExponent, minorToDecimal } from "../../../lib/money";
 import { fromPairs, toPairs } from "./ShopOptionsEditor";
 import type { ShopAccess } from "./shopAccess";
-import type { ProductDraft, ShopProduct } from "./staffShopApi";
+import { validShopAmount, type ProductDraft, type ShopProduct } from "./staffShopApi";
 import { blankVariant, type VariantRow } from "./ShopVariantsEditor";
 import type { BundlePart } from "./ShopBundleParts";
 
@@ -14,9 +15,17 @@ export type ProductForm = {
 
 export const KIND_LABELS: Record<ProductDraft["kind"], string> = { consumable: t`Consumable`, kit: t`Kit`, merch: t`Merchandise`, other: t`Other` };
 
-export function formFromProduct(product?: ShopProduct): ProductForm {
+function variantPrice(price: string, exponent: number | undefined): string {
+  const [whole, fraction] = price.split(".");
+  if (exponent === undefined || fraction === undefined) return price;
+  const digits = fraction.slice(0, Math.max(exponent, fraction.replace(/0+$/, "").length));
+  return digits ? `${whole}.${digits}` : whole;
+}
+
+export function formFromProduct(product?: ShopProduct, currency?: string): ProductForm {
   if (!product) return { name: "", kind: "merch", category: "", unit: "", description: "", is_public: true, is_active: true, sort_order: 0, max_per_order: "",
     members_only: false, show_exact_stock: false, tax_percent: "", hsn_code: "", bundle_mode: false, variants: [blankVariant()], parts: [] };
+  const exponent = currency === undefined ? undefined : currencyExponent(currency);
   return {
     name: product.name, kind: product.kind ?? "other", category: product.category ?? "", unit: product.unit ?? "",
     description: product.description ?? "", is_public: product.is_public ?? true, is_active: product.is_active ?? true,
@@ -25,7 +34,8 @@ export function formFromProduct(product?: ShopProduct): ProductForm {
     tax_percent: product.tax_rate_bps === null || product.tax_rate_bps === undefined ? "" : String(product.tax_rate_bps / 100),
     hsn_code: product.hsn_code ?? "", bundle_mode: product.bundle_mode ?? false,
     variants: (product.variants ?? []).filter(variant => !variant.archived_at).map(variant => ({
-      key: `v${variant.id}`, id: variant.id, name: variant.name ?? "", sku: variant.sku ?? "", price: variant.price,
+      key: `v${variant.id}`, id: variant.id, name: variant.name ?? "", sku: variant.sku ?? "",
+      price: variantPrice(variant.price, exponent),
       reorder_point: variant.reorder_point ?? 0, sort_order: variant.sort_order ?? 0, linked_product_id: variant.linked_product_id ? String(variant.linked_product_id) : "",
       is_active: variant.is_active ?? true, options: toPairs(variant.options), on_hand: variant.on_hand, available: variant.available })),
     parts: product.components.map(part => ({ variant_id: Number(part.variant_id), quantity: Number(part.quantity) || 1 })),
@@ -49,11 +59,14 @@ export function draftFromForm(form: ProductForm, access: ShopAccess): Partial<Pr
   };
 }
 
-export function formProblem(form: ProductForm) {
-  if (!form.name.trim()) return "Give the product a name.";
+export function formProblem(form: ProductForm, currency = "usd") {
+  if (!form.name.trim()) return t`Give the product a name.`;
   if (!Number.isInteger(form.sort_order) || form.variants.some(row => !Number.isInteger(row.sort_order ?? 0))) return t`Display order must be a whole number.`;
-  if (!form.variants.length) return "Add at least one variant.";
-  if (form.variants.some(row => !/^\d+(\.\d{1,2})?$/.test(row.price.trim()))) return "Every variant needs a price, like 250 or 99.50.";
-  if (form.tax_percent.trim() && !(Number(form.tax_percent) >= 0 && Number(form.tax_percent) <= 100)) return "The tax rate is a percent between 0 and 100.";
+  if (!form.variants.length) return t`Add at least one variant.`;
+  if (form.variants.some(row => !validShopAmount(row.price, currency))) {
+    const example = minorToDecimal(9950, currency);
+    return t`Every variant needs a price, like 250 or ${example}.`;
+  }
+  if (form.tax_percent.trim() && !(Number(form.tax_percent) >= 0 && Number(form.tax_percent) <= 100)) return t`The tax rate is a percent between 0 and 100.`;
   return "";
 }

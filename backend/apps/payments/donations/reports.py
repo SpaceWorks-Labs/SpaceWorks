@@ -17,7 +17,6 @@ from apps.operations.report_types import ReportResult
 from apps.payments.money import minor_unit_exponent, trim_money
 
 ZERO = Decimal("0.00")
-CENT = Decimal("0.01")
 #: Monthly-equivalent factor of one pledge period.
 PER_MONTH = {"monthly": Decimal(1), "quarterly": Decimal(1) / Decimal(3), "yearly": Decimal(1) / Decimal(12)}
 GENERAL = "General fund (no campaign)"

@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { SettingsRow } from "../../components/ui";
+import { QueryErrors } from "../../components/ui/QueryErrors";
 import { staffRequest } from "../../lib/api";
 import { lifecycleApi, lifecycleKeys } from "../staff/membershipLifecycleApi";
 import { financeError } from "./financeApi";
@@ -50,7 +51,8 @@ export function FyReceiptsSetting({ makerspace }: { makerspace: Space }) {
           aria-checked={on} onChange={(event) => toggle.mutate(event.target.checked)} />
         {on ? t`On: new receipts are numbered per financial year` : t`Off: receipts use one running number`}
       </label>
-      {year.data ? <p className="text-sm text-ink">{on ? t`This year's receipts read ` : t`Once on, this year's receipts read `}
+      <QueryErrors queries={[year, policy]} />
+      {year.data && !year.error && !policy.error && (!documentsOn || policy.data) ? <p className="text-sm text-ink">{on ? t`This year's receipts read ` : t`Once on, this year's receipts read `}
         <strong className="tabular-nums">{sample}</strong>{t`, then 0002 and so on (FY ${year.data.current_label}).`}</p> : null}
       <p className="text-sm text-muted">{t`The day you turn this on is the cut-over: receipts already issued keep their numbers, and nothing is ever renumbered. The prefix is your receipt prefix when it is up to four capital letters, digits, "-" or "/", otherwise R.`}</p>
       {!documentsOn ? <p className="text-sm text-muted">{t`Turn on “Receipt documents” under Features first; this numbering applies to the receipts it issues.`}</p> : null}

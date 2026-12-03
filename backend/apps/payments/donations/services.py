@@ -16,6 +16,7 @@ from django.utils import timezone
 from .gates import DONATIONS, PLEDGES, DonationRefused, require_fundraising_locked
 
 from apps.audit import services as audit
+from apps.payments.money import quantize_money
 
 from .models import Donation, DonationCampaign, DonationSettings
 
@@ -30,16 +31,17 @@ def space_currency(space):
 
 def clean_amount(space, raw):
     try:
-        amount = Decimal(str(raw)).quantize(Decimal("0.001"))
+        amount = Decimal(str(raw))
     except (InvalidOperation, TypeError, ValueError):
+        raise DonationRefused(gettext("Enter an amount."), "amount_invalid", "amount") from None
+    if not amount.is_finite():
         raise DonationRefused(gettext("Enter an amount."), "amount_invalid", "amount")
-    from apps.payments.tax.engine import q
-    if amount != q(amount, space_currency(space)):
-        # A yen has no subunit: 1000.50 JPY would be captured as 1001 and receipted as 1000.50.
-        raise DonationRefused(gettext("Enter a whole amount in this currency."), "amount_invalid", "amount")
     minimum = DonationSettings.for_makerspace(space).minimum_amount
-    if amount < minimum or amount > Decimal("9999999999.99"):
+    if amount <= 0 or amount < minimum or amount > Decimal("9999999999.99"):
         raise DonationRefused(gettext("The smallest gift here is %(minimum)s.") % {"minimum": minimum}, "amount_below_minimum", "amount")
+    currency = space_currency(space)
+    if amount != quantize_money(amount, currency):
+        raise DonationRefused(gettext("Enter an amount that can be paid exactly in this currency."), "amount_invalid", "amount")
     return amount
 
 

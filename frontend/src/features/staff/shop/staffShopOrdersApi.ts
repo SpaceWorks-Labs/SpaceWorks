@@ -51,7 +51,8 @@ export const posQuote = (ms: number, lines: Line[], memberId: number | null) =>
   staffRequest<ShopQuote>(`${space(ms)}/pos/quote/`, post({ lines, member_id: memberId }));
 export type SaleBody = { lines: Line[]; member_id: number | null; method: PayMethod; reference: string; quote_digest: string;
   receipt_email?: string };
-export const posSale = (ms: number, body: SaleBody) => staffRequest<ShopStaffOrder>(`${space(ms)}/pos/sale/`, post(body));
+export const posSale = (ms: number, body: SaleBody, key: string) =>
+  staffRequest<ShopStaffOrder>(`${space(ms)}/pos/sale/`, { ...post(body), headers: { "Idempotency-Key": key } });
 export const findMembers = (ms: number, q: string) =>
   staffRequest<{ id: number; name: string }[]>(`${space(ms)}/members/?${new URLSearchParams({ q })}`);
 

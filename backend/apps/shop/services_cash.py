@@ -13,10 +13,12 @@ from decimal import Decimal
 from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.makerspaces.platform import feature_enabled
+from apps.payments.money import exponent_ok
 
 from .errors import ShopRefused
 from .gates import write_allowed
@@ -36,7 +38,11 @@ def open_cash(space, *, actor, opening_float):
     write_allowed(space)
     if ShopCashSession.objects.filter(makerspace=space).exclude(status=ShopCashSession.Status.CLOSED).exists():
         raise ShopRefused("cash_session_open", gettext("A cash session is already open; close it first."))
-    session = ShopCashSession.objects.create(makerspace=space, currency=_currency(space),
+    currency = _currency(space)
+    if not exponent_ok(opening_float, currency):
+        raise ValidationError({"detail": gettext("This amount has more decimals than the currency allows."),
+                               "field": "opening_float"}, code="invalid_amount_precision")
+    session = ShopCashSession.objects.create(makerspace=space, currency=currency,
                                              opening_float=Decimal(opening_float), opened_by=actor)
     audit.record(actor, "shop.cash_session_opened", makerspace=space, target=session,
                  meta={"session_id": session.pk, "opening_float": str(session.opening_float)})
@@ -75,6 +81,9 @@ def close_cash(session, *, actor, counted_cash, note=""):
     session = ShopCashSession.objects.select_for_update().select_related("makerspace").get(pk=session.pk)
     if session.status != ShopCashSession.Status.OPEN:
         raise ShopRefused("cash_session_closed", gettext("This cash session is not open."))
+    if not exponent_ok(counted_cash, session.currency):
+        raise ValidationError({"detail": gettext("This amount has more decimals than the currency allows."),
+                               "field": "counted_cash"}, code="invalid_amount_precision")
     now = timezone.now()
     expected, _receipts, _refunds = expected_cash(session, until=now)
     counted = Decimal(counted_cash)

@@ -1,6 +1,6 @@
 import { t } from "@lingui/core/macro";
-import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ShoppingBag } from "lucide-react";
 
 import { ErrorText } from "../../../components/ui";
@@ -24,6 +24,9 @@ export function AddonOnlyShop({ makerspaceSlug, makerspaceId, publicToken, order
 }) {
   const [basket, setBasket] = useState<Basket>(emptyBasket);
   const [quote, setQuote] = useState<OrderQuote | null>(null);
+  const client = useQueryClient();
+  const key = useRef<string | null>(null);
+  const inFlight = useRef(false);
   const event = useQuery({ queryKey: ["public-event", makerspaceSlug, publicToken], retry: false,
     queryFn: () => tenantPublicRequest<PublicEventDetail>(makerspaceSlug,
       `/public/${encodeURIComponent(makerspaceSlug)}/events/${encodeURIComponent(publicToken)}/`) });
@@ -35,10 +38,18 @@ export function AddonOnlyShop({ makerspaceSlug, makerspaceId, publicToken, order
   const body = () => ({ ...basketRequest(basket, []), tickets: [], buyer_attends: false, attendees: [] });
   const review = useMutation({ mutationFn: () => quoteOrder(makerspaceId, eventId, body()), onSuccess: setQuote });
   const pay = useMutation({
-    mutationFn: () => placeOrder(makerspaceId, eventId, { ...body(), digest: quote?.quote.digest }),
-    onSuccess: result => window.location.assign(result.checkout_url || ordersHref(result.order.id)),
-    onError: error => { if (error instanceof StructuredApiError && error.code === "price_changed") setQuote(null); },
+    mutationFn: (idempotencyKey: string) => placeOrder(makerspaceId, eventId, { ...body(), digest: quote?.quote.digest }, idempotencyKey),
+    onSuccess: result => {
+      key.current = null;
+      void client.invalidateQueries({ queryKey: ticketingKeys.orders(makerspaceId) });
+      window.location.assign(result.checkout_url || ordersHref(result.order.id));
+    },
+    onError: error => {
+      if (error instanceof StructuredApiError && error.code === "price_changed") clearQuote();
+    },
+    onSettled: () => { inFlight.current = false; },
   });
+  function clearQuote() { key.current = null; setQuote(null); }
   // Events without review sell add-ons with a ticket in the ordinary shop; nothing to add here.
   if (!approval || !shop || !shop.addons.length) return null;
   const chosen = (body().addons ?? []).length > 0;
@@ -46,10 +57,15 @@ export function AddonOnlyShop({ makerspaceSlug, makerspaceId, publicToken, order
     <h2 id="addon-only-title" className="title-section flex items-center gap-2"><ShoppingBag className="text-accent-ink" aria-hidden="true" />{t`Add-ons for your place`}</h2>
     <p className="text-sm text-muted">{t`Your place is confirmed. Add extras to it; you are not buying another seat.`}</p>
     <TicketShopPicker tickets={[]} addons={shop.addons} currency={shop.currency} orderMax={0} basket={basket}
-      onChange={next => { setBasket(next); setQuote(null); }} free={free} />
+      onChange={next => { if (!inFlight.current && !review.isPending) { setBasket(next); clearQuote(); } }} free={free} />
     {!quote ? <p className="text-sm text-muted">{policyLine(shop.policy)}</p> : <OrderSummary quote={quote} />}
     {review.error || pay.error ? <ErrorText message={shopError(pay.error ?? review.error)} /> : null}
-    {quote ? <button type="button" className="desk-button-brand w-full" disabled={pay.isPending} onClick={() => pay.mutate()}>
+    {quote ? <button type="button" className="desk-button-brand w-full" disabled={pay.isPending} onClick={() => {
+      if (inFlight.current) return;
+      key.current ??= crypto.randomUUID();
+      inFlight.current = true;
+      pay.mutate(key.current);
+    }}>
       {pay.isPending ? <><BoxArt size={16} mono />{t`Placing order…`}</> : Number(quote.quote.total) > 0 ? t`Continue to payment` : t`Confirm order`}</button>
       : <button type="button" className="desk-button-brand w-full" disabled={!chosen || review.isPending} onClick={() => review.mutate()}>
         {review.isPending ? <><BoxArt size={16} mono />{t`Pricing…`}</> : t`Review add-ons`}</button>}

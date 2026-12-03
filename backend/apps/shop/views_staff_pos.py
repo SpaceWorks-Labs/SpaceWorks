@@ -8,7 +8,7 @@ the usual presign -> attach flow (`MANAGE_SHOP`).
 from django.utils.translation import gettext
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -61,7 +61,13 @@ class ShopPosQuoteView(APIView):
 class ShopPosSaleView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, request=ShopPosSaleSerializer, responses={201: ShopStaffOrderSerializer, **ERRORS},
+    @extend_schema(tags=TAGS, request=ShopPosSaleSerializer,
+                   parameters=[OpenApiParameter("Idempotency-Key", str, OpenApiParameter.HEADER,
+                                                description="Optional sale key. Whitespace is trimmed and the first "
+                                                            "64 characters are used. A matching retry returns the original sale.")],
+                   responses={201: ShopStaffOrderSerializer, **ERRORS, 409: OpenApiResponse(
+                       ShopErrorSerializer, description="Sale conflict, including `idempotency_key_reused` "
+                                                        "or `cash_session_currency_mismatch`.")},
                    summary="Sell at the desk: stock out, payment recorded (cash, UPI or card), handed over")
     def post(self, request, makerspace_id):
         from .services_pos import pos_sale
@@ -72,7 +78,8 @@ class ShopPosSaleView(APIView):
         order = pos_sale(space, actor=request.user, lines=data["lines"], member=_member(space, data.get("member_id"), request.user),
                          method=data["method"], reference=data.get("reference", ""),
                          received_at=data.get("received_at"), digest=data.get("quote_digest"),
-                         receipt_email=data.get("receipt_email", ""))
+                         receipt_email=data.get("receipt_email", ""),
+                         idempotency_key=request.headers.get("Idempotency-Key", ""))
         return Response(ShopStaffOrderSerializer(order, context={"request": request}).data, status=201)
 
 

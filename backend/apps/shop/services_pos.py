@@ -10,9 +10,12 @@ never waits for a checker. With `shop.cash_up` on, a cash sale needs an open cas
 and belongs to it.
 """
 
-from django.utils.translation import gettext
+import hashlib
+import json
+
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.audit import services as audit
 from apps.makerspaces.platform import feature_enabled
@@ -29,12 +32,14 @@ def open_session(space):
         status=ShopCashSession.Status.CLOSED).first()
 
 
-def _session_for(space, method):
+def _session_for(space, method, currency):
     if method != "cash" or not feature_enabled(space, "shop.cash_up"):
         return None
     session = open_session(space)
     if session is None or session.status != ShopCashSession.Status.OPEN:
         raise ShopRefused("cash_session_closed", gettext("Open the cash drawer (a cash session) before taking cash."))
+    if session.currency != currency:
+        raise ShopRefused("cash_session_currency_mismatch", gettext("The open cash drawer uses a different currency."))
     return session
 
 
@@ -61,26 +66,37 @@ def _paid_and_collected(order, actor):
 
 
 def pos_sale(space, *, actor, lines, member=None, method="cash", reference="", received_at=None, digest=None,
-             receipt_email=""):
+             receipt_email="", idempotency_key=""):
     """A desk sale: priced, sold from stock now, paid offline and handed over. Returns the order."""
     from apps.inventory.availability import OutOfStock, sell_shop_stock
     from apps.makerspaces.guards import require_module_locked
     from apps.payments.pricing import verify_digest
 
+    from .checkout import _prior_order
     from .orders_core import create_order, raise_charge
-    from .pricing import priced_basket
+    from .pricing import _merged, priced_basket
 
     if method not in DESK_METHODS:
         raise ShopRefused("order_not_payable", gettext("Choose cash, UPI or card."))
+    key = (idempotency_key or "").strip()[:64]
+    fingerprint = ""
     with transaction.atomic():
         space = require_module_locked(space, "shop")
         write_allowed(space)
+        if key:
+            intent = [sorted(_merged(lines).items()), getattr(member, "pk", None), method, reference,
+                      received_at.isoformat() if received_at else None, digest or None, receipt_email]
+            fingerprint = hashlib.sha256(json.dumps(intent).encode()).hexdigest()
+            prior = _prior_order(space, None, key, None, pos_actor=actor, pos_fingerprint=fingerprint)
+            if prior is not None:
+                return prior[0]
         require_selling(space)
         basket = priced_basket(space, lines, person=member, public=False, lock=True)
         verify_digest(basket.quote, digest or None)
-        session = _session_for(space, method)
+        session = _session_for(space, method, basket.quote.currency)
         order = create_order(space, basket, channel=ShopOrder.Channel.POS, status=ShopOrder.Status.AWAITING_PAYMENT,
-                             actor=actor, buyer=basket.member, guest_email=receipt_email if not basket.member else "")
+                             actor=actor, buyer=basket.member, guest_email=receipt_email if not basket.member else "",
+                             idempotency_key=key, request_fingerprint=fingerprint)
         payment = raise_charge(order, basket, actor=actor)
         order = ShopOrder.objects.select_for_update().get(pk=order.pk)
         try:
@@ -120,7 +136,7 @@ def collect_payment(order, *, actor, method="cash", reference="", received_at=No
         payment = order_payment(order)
         if payment is None:
             raise ShopRefused("order_not_payable", gettext("This order has nothing to pay."))
-        session = _session_for(order.makerspace, method)
+        session = _session_for(order.makerspace, method, payment.currency)
         _settle(payment, actor, _receipt(payment, method, reference, received_at))
         settle_locked(order, actor=actor, collect=hand_over)
         if session is not None:

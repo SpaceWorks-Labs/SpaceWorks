@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { StatusPill } from "../../components/ui";
+import { formatCalendarDate, formatDate } from "../../lib/format";
 import { formatMoney } from "../staff/paymentsApi";
 import { NoteDialog } from "./NoteDialog";
 import { financeApi, financeError, financeKeys, invalidateFinance, words, type Claim, type Confirmation } from "./financeApi";
@@ -23,12 +24,14 @@ export function MoneyQueues({ makerspaceId, claimsOn }: { makerspaceId: number; 
     mutationFn: ({ row, decision, note }: { row: Claim; decision: "confirm" | "reject"; note?: string }) =>
       financeApi.decideClaim(makerspaceId, row.id, decision, note),
     onSuccess: (row) => { invalidateFinance(client, makerspaceId);
-      setMessage(row.status === "awaiting_confirmation" ? t`Recorded. A second person now confirms it.` : t`Claim ${row.status}.`); },
+      setMessage(row.status === "awaiting_confirmation" ? t`Recorded. A second person now confirms it.`
+        : row.status === "confirmed" ? t`Claim confirmed.` : t`Claim rejected.`); },
   });
   const decideRow = useMutation({
     mutationFn: ({ row, decision, note }: { row: Confirmation; decision: "confirm" | "reject"; note?: string }) =>
       financeApi.decideConfirmation(makerspaceId, row.id, decision, note),
-    onSuccess: (row) => { invalidateFinance(client, makerspaceId); setMessage(t`Settlement ${row.status}.`); },
+    onSuccess: (row) => { invalidateFinance(client, makerspaceId);
+      setMessage(row.status === "confirmed" ? t`Settlement confirmed.` : t`Settlement rejected.`); },
   });
   const [rejecting, setRejecting] = useState<((note: string) => void) | null>(null);
   const reject = (apply: (note: string) => void) => setRejecting(() => apply);
@@ -42,7 +45,7 @@ export function MoneyQueues({ makerspaceId, claimsOn }: { makerspaceId: number; 
       {claims.data?.count === 0 ? <p className="text-sm text-muted">{t`No claims waiting.`}</p> : null}
       <ul className="grid gap-2">{(claims.data?.results ?? []).map(row => <li key={row.id} className="grid gap-2 rounded-lg border border-line bg-panel p-3">
         <p className="font-semibold">{row.subject_label || t`Charge ${row.payment_id}`} · {formatMoney(row.amount, row.currency)}</p>
-        <p className="text-sm text-muted">{words(row.method)} reference <span className="code-text">{row.reference}</span>{t`, paid ${row.paid_on}`}
+        <p className="text-sm text-muted">{t`${words(row.method)} reference ${row.reference}, paid ${formatCalendarDate(row.paid_on)}`}
           {row.via_pay_link ? t` · through a pay link` : ""}</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="desk-button" disabled={decideClaim.isPending} onClick={() => decideClaim.mutate({ row, decision: "confirm" })}>{t`Confirm payment`}</button>
@@ -57,7 +60,7 @@ export function MoneyQueues({ makerspaceId, claimsOn }: { makerspaceId: number; 
       {confirmations.data?.count === 0 ? <p className="text-sm text-muted">{t`Nothing waiting.`}</p> : null}
       <ul className="grid gap-2">{(confirmations.data?.results ?? []).map(row => <li key={row.id} className="grid gap-2 rounded-lg border border-line bg-panel p-3">
         <p className="font-semibold">{row.subject_label || t`Charge ${row.payment_id}`} · {formatMoney(row.amount, row.currency)}</p>
-        <p className="text-sm text-muted">{t`${words(row.method)}${row.reference ? ` · ${row.reference}` : ""} · received ${row.received_at.slice(0, 10)}`}</p>
+        <p className="text-sm text-muted">{t`${words(row.method)}${row.reference ? ` · ${row.reference}` : ""} · received ${formatDate(row.received_at)}`}</p>
         {row.proposed_by_me ? <StatusPill label={t`You recorded this`} tone="info" /> : <div className="flex flex-wrap gap-2">
           <button type="button" className="desk-button" disabled={decideRow.isPending} onClick={() => decideRow.mutate({ row, decision: "confirm" })}>{t`Confirm`}</button>
           <button type="button" className="desk-button-ghost" disabled={decideRow.isPending} onClick={() => reject(note => decideRow.mutate({ row, decision: "reject", note }))}>{t`Reject`}</button>

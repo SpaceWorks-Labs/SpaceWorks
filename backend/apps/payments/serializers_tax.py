@@ -50,7 +50,8 @@ class GstinResultSerializer(serializers.Serializer):
 
 class TaxPreviewRequestSerializer(serializers.Serializer):
     amount = MoneyField(max_digits=13, decimal_places=3, min_value=Decimal("0.001"))
-    currency = serializers.RegexField(r"^[a-zA-Z]{3}$", required=False)
+    currency = serializers.RegexField(r"^[a-zA-Z]{3}$", required=False,
+                                      help_text="Defaults to the space's currency for new charges.")
     recipient_state = serializers.ChoiceField(choices=sorted(STATE_NAMES), required=False, allow_blank=True)
     settings = TaxSettingsSerializer(required=False, help_text="Unsaved settings to preview; defaults to saved ones.")
 

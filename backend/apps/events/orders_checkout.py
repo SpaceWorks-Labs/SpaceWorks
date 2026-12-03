@@ -21,8 +21,9 @@ from django.utils import timezone
 
 from apps.audit.services import record
 
-from .models import EventCheckoutHold, EventOrder, EventOrderLine
+from .models import EventCheckoutHold, EventCommandReceipt, EventOrder, EventOrderLine
 from .orders_errors import OrderRefused
+from .programme.commands import ProgrammeConflict, fingerprint
 from .services_write_boundary import event_write
 
 logger = logging.getLogger(__name__)
@@ -97,7 +98,7 @@ def _lines(order, priced):
 
 
 @event_write
-def place_order(event, *, member, actor, request, digest=None):
+def place_order(event, *, member, actor, request, digest=None, operation_id=None):
     """Create a pending (or, when free, paid) order for `member`. Returns `(order, payment)`."""
     from apps.makerspaces.guards import require_module_locked
     from apps.makerspaces.platform import feature_enabled
@@ -106,6 +107,18 @@ def place_order(event, *, member, actor, request, digest=None):
     from .orders_quote import build_quote
     event.makerspace = require_module_locked(event.makerspace, "events")
     require_orderable(event, member, request)
+    if operation_id is not None:
+        request_sha256 = fingerprint({"command": "place_order", "buyer_id": member.pk,
+                                      "request": request, "digest": digest})
+        receipt = EventCommandReceipt.objects.filter(event=event, actor=actor, operation_uuid=operation_id).first()
+        if receipt is not None:
+            if receipt.request_sha256 != request_sha256:
+                raise ProgrammeConflict("idempotency_conflict", gettext("This operation ID was already used."))
+            from django.shortcuts import get_object_or_404
+            from .orders_settlement import order_payment
+            order = get_object_or_404(EventOrder, event=event, makerspace=event.makerspace, buyer=member,
+                                      pk=receipt.response_reference["order_id"])
+            return order, order_payment(order)
     only_addons = addons_only(event, member, request)
     priced = build_quote(event, member, request, lock=True, addons_only=only_addons)
     verify_digest(priced.quote, digest)
@@ -130,6 +143,9 @@ def place_order(event, *, member, actor, request, digest=None):
     record(actor, "event.order_created", makerspace=event.makerspace, target=order,
            meta={"order_id": order.pk, "event_id": event.pk, "seats": priced.seats, "total": str(order.total),
                  "promo_id": getattr(priced.promo, "pk", None)})
+    if operation_id is not None:
+        EventCommandReceipt.objects.create(event=event, actor=actor, operation_uuid=operation_id,
+                                           request_sha256=request_sha256, response_reference={"order_id": order.pk})
     if order.total <= 0:
         from .orders_settlement import settle_locked
         settle_locked(order, actor=actor)

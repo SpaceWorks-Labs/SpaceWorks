@@ -29,7 +29,9 @@ class ShopStaffVariantSerializer(serializers.ModelSerializer):
         fields = ("id", "name", "options", "sku", "price", "on_hand", "held", "reorder_point", "linked_product_id",
                   "is_active", "sort_order", "archived_at", "available")
         read_only_fields = ("on_hand", "held", "archived_at", "available")
-        extra_kwargs = {"options": {"validators": [MaxItemsValidator(3)]}}
+        extra_kwargs = {"options": {"validators": [MaxItemsValidator(3)]},
+                        "price": {"help_text": "Uses the space currency. Excess precision returns 400 "
+                                               "`invalid_amount_precision`."}}
 
     def get_available(self, variant) -> int:
         from apps.inventory.availability import shop_sellable
@@ -46,7 +48,9 @@ class ShopProductSerializer(serializers.ModelSerializer):
     components = serializers.SerializerMethodField()
     component_input = ShopComponentSerializer(many=True, required=False, write_only=True, source="components_in", max_length=200)
     image_url = serializers.SerializerMethodField()
-    price = MoneyField(**MONEY, required=False, write_only=True, min_value=0)
+    price = MoneyField(**MONEY, required=False, write_only=True, min_value=0,
+                       help_text="Default variant price in the space currency. Excess precision returns 400 "
+                                 "`invalid_amount_precision`.")
 
     class Meta:
         model = ShopProduct
@@ -191,11 +195,13 @@ class ShopMemberHitSerializer(serializers.Serializer):
 
 
 class ShopCashOpenSerializer(serializers.Serializer):
-    opening_float = MoneyField(**MONEY, min_value=0)
+    opening_float = MoneyField(**MONEY, min_value=0, help_text="Uses the space currency. Excess precision returns 400 "
+                                                           "`invalid_amount_precision`.")
 
 
 class ShopCashCloseSerializer(serializers.Serializer):
-    counted_cash = MoneyField(**MONEY, min_value=0)
+    counted_cash = MoneyField(**MONEY, min_value=0, help_text="Uses the drawer currency. Excess precision returns 400 "
+                                                           "`invalid_amount_precision`.")
     note = serializers.CharField(max_length=300, allow_blank=True, required=False, default="")
 
 
@@ -214,11 +220,18 @@ class ShopCashSessionSerializer(serializers.ModelSerializer):
 
 
 class ShopSettingsSerializer(serializers.ModelSerializer):
+    currency = serializers.SerializerMethodField()
+
     class Meta:
         model = ShopSettings
         fields = ("online_hold_minutes", "desk_hold_hours", "returns_window_days", "first_reminder_days",
-                  "second_reminder_days", "uncollected_cancel_days", "policy_text", "pickup_note", "updated_at")
+                  "second_reminder_days", "uncollected_cancel_days", "policy_text", "pickup_note", "updated_at",
+                  "currency")
         read_only_fields = ("updated_at",)
+
+    def get_currency(self, settings) -> str:
+        from apps.payments.models import MakerspacePaymentSettings
+        return MakerspacePaymentSettings.for_makerspace(settings.makerspace).default_currency
 
 
 class ShopReceiptLineSerializer(serializers.Serializer):

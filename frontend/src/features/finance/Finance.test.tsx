@@ -5,6 +5,7 @@ import { FinanceOverview } from "./FinanceOverview";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { formatMinorMoney } from "../../lib/money";
 import { OfflinePayment } from "../members/MemberPaymentOffline";
 import { FinancePanel } from "./FinancePanel";
 import { TaxSettings } from "./TaxSettings";
@@ -120,5 +121,43 @@ describe("FinanceOverview keyboard access", () => {
     expect(region.tabIndex).toBe(0);
     region.focus(); expect(region).toHaveFocus();
     expect(region).toHaveClass("focus-visible:outline-2", "focus-visible:outline-offset-2", "focus-visible:outline-focus");
+  });
+});
+
+describe("FinanceOverview totals and dates", () => {
+  it("keeps exact yen, cents and fils totals separate by currency", async () => {
+    const row = { month: "2026-04", domain: "loans", machine_type: "", income: "0.000",
+      other_income: "0.000", refunds: "0.000", expenses: "0.000", payouts: "0.000", net: "0.000" };
+    staffRequest.mockResolvedValue({ rows: [
+      { ...row, currency: "jpy", income: "250.000", expenses: "35.000", net: "215.000" },
+      { ...row, currency: "usd", income: "0.10", other_income: "0.20", refunds: "0.45", net: "-0.15" },
+      ...Array.from({ length: 10 }, (_, n) => ({
+        ...row, machine_type: `Machine ${n}`, currency: "kwd", income: "900719925474.099", net: "900719925474.099",
+      })),
+      { ...row, currency: "kwd", other_income: "0.001", net: "0.001" },
+    ] });
+    wrap(<FinanceOverview makerspaceId={1} />);
+    for (const [currency, inMinor, outMinor, netMinor] of [
+      ["jpy", 250, 35, 215], ["usd", 30, 45, -15], ["kwd", 9007199254740991, 0, 9007199254740991],
+    ] as const) {
+      const heading = await screen.findByRole("heading", { name: `${currency.toUpperCase()} in this range` });
+      expect(Array.from(heading.closest("article")!.querySelectorAll("strong"), element => element.textContent))
+        .toEqual([inMinor, outMinor, netMinor].map(amount => formatMinorMoney(amount, currency)));
+    }
+  });
+
+  it("starts the range on local calendar dates near midnight", () => {
+    vi.stubEnv("TZ", "Asia/Kolkata");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 4, 1, 0, 30));
+    staffRequest.mockResolvedValue({ rows: [] });
+    try {
+      wrap(<FinanceOverview makerspaceId={1} />);
+      expect(screen.getByLabelText("From")).toHaveValue("2025-06-01");
+      expect(screen.getByLabelText("To")).toHaveValue("2026-05-01");
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    }
   });
 });

@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { FormPageLayout } from "../../../components/layouts";
-import { ConfirmDialog } from "../../../components/ui";
+import { ConfirmDialog, type QueryState } from "../../../components/ui";
 import { ImageUploader } from "../ImageUploader";
 import { draftFromForm, formFromProduct, formProblem, type ProductForm } from "./productDraft";
 import type { ShopAccess } from "./shopAccess";
@@ -12,7 +12,7 @@ import { ShopBundleParts } from "./ShopBundleParts";
 import { ShopProductFields } from "./ShopProductFields";
 import { ShopVariantsEditor, type VariantRow } from "./ShopVariantsEditor";
 import {
-  archiveVariant, createProduct, fetchProduct, listAllProducts, productImageEndpoint, staffShopError, staffShopKeys, updateProduct,
+  archiveVariant, createProduct, fetchProduct, fetchSettings, listAllProducts, productImageEndpoint, staffShopError, staffShopKeys, updateProduct,
   type ProductDraft, type ShopProduct,
 } from "./staffShopApi";
 import { isRetryable } from "../../../lib/api/errors";
@@ -24,18 +24,26 @@ export function ShopProductForm({ makerspaceId, productId, access, onDone }: {
   const client = useQueryClient();
   const query = useQuery({ queryKey: staffShopKeys.product(makerspaceId, productId ?? 0), queryFn: () => fetchProduct(productId!),
     enabled: productId !== null });
-  return productId !== null && !query.data
+  const settings = useQuery({ queryKey: staffShopKeys.settings(makerspaceId), queryFn: () => fetchSettings(makerspaceId), retry: false });
+  const needsProduct = productId !== null && !query.data;
+  const pending = needsProduct ? query : settings;
+  const state: QueryState = pending.error ? { status: "error", error: staffShopError(pending.error),
+    onRetry: isRetryable(pending.error) ? () => { void pending.refetch(); } : undefined }
+    : { status: pending.data ? "ready" : "loading" };
+  return needsProduct || !settings.data
     ? <FormPageLayout header={{ title: t`Product` }} back={{ label: t`Catalogue`, onClick: onDone }} form={null}
       submit={{ label: t`Save`, disabled: true, disabledReason: t`Loading the product.` }}
-      state={query.error ? { status: "error", error: staffShopError(query.error), onRetry: isRetryable(query.error) ? () => { void query.refetch(); } : undefined } : { status: "loading" }} />
+      state={state} />
     : <ProductEditor key={productId ?? "new"} makerspaceId={makerspaceId} product={query.data} access={access} onDone={onDone}
+      currency={settings.data.currency} state={state}
       onSaved={saved => { client.setQueryData(staffShopKeys.product(makerspaceId, saved.id), saved); void client.invalidateQueries({ queryKey: staffShopKeys.all(makerspaceId) }); }} />;
 }
 
-function ProductEditor({ makerspaceId, product, access, onDone, onSaved }: {
+function ProductEditor({ makerspaceId, product, access, onDone, onSaved, currency, state }: {
   makerspaceId: number; product?: ShopProduct; access: ShopAccess; onDone: () => void; onSaved: (product: ShopProduct) => void;
+  currency?: string; state: QueryState;
 }) {
-  const [form, setForm] = useState<ProductForm>(() => formFromProduct(product));
+  const [form, setForm] = useState<ProductForm>(() => formFromProduct(product, currency));
   const [archiving, setArchiving] = useState<VariantRow | null>(null);
   const [tried, setTried] = useState(false);
   const patch = (next: Partial<ProductForm>) => setForm(current => ({ ...current, ...next }));
@@ -49,17 +57,17 @@ function ProductEditor({ makerspaceId, product, access, onDone, onSaved }: {
       return product ? updateProduct(product.id, draft) : createProduct(makerspaceId, draft as ProductDraft);
     },
     // New variants come back with ids; reload the form so a second save updates them instead of adding copies.
-    onSuccess: saved => { onSaved(saved); if (product) setForm(formFromProduct(saved)); else onDone(); },
+    onSuccess: saved => { onSaved(saved); if (product) setForm(formFromProduct(saved, currency)); else onDone(); },
   });
   const archive = useMutation({ mutationFn: (row: VariantRow) => archiveVariant(row.id!), onSuccess: (_, row) => {
     patch({ variants: form.variants.filter(variant => variant.key !== row.key) }); setArchiving(null);
   } });
-  const problem = formProblem(form);
+  const problem = formProblem(form, currency);
   return <>
-    <FormPageLayout state={{ status: "ready" }} back={{ label: t`Catalogue`, onClick: onDone }}
+    <FormPageLayout state={state} back={{ label: t`Catalogue`, onClick: onDone }}
       header={{ eyebrow: t`Shop`, title: product ? product.name : t`New product`, subtitle: product ? undefined : t`You can add a photo after the first save.` }}
       submit={{ label: product ? t`Save changes` : t`Create product`, pending: save.isPending, pendingLabel: t`Saving…`,
-        onClick: () => { setTried(true); if (!problem) save.mutate(); } }}
+        onClick: () => { setTried(true); if (!problem && state.status === "ready") save.mutate(); } }}
       cancel={{ label: t`Cancel`, onClick: onDone }}
       form={<div className="grid gap-8">
         {tried && problem ? <p role="alert" className="text-sm text-danger">{problem}</p> : null}

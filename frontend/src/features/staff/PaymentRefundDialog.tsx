@@ -19,9 +19,11 @@ import { currencyExponent, paymentMethodLabel } from "../../lib/money";
 // Client-side mirror of `PaymentRefundRequestSerializer` (positive, at most the currency's decimals) plus the
 // balance rule the service enforces under the row lock. The server is still the authority:
 // two staff refunding at once both pass here and one of them gets `refund_exceeds_balance`.
-export function validateRefundAmount(raw: string, remaining: number): string | null {
+export function validateRefundAmount(raw: string, remaining: number, currency?: string): string | null {
   const trimmed = raw.trim();
-  if (!/^\d+(\.\d{1,3})?$/.test(trimmed)) return t`Enter an amount with no more decimals than the currency has.`;
+  const exponent = currency ? currencyExponent(currency) : 3;
+  const fraction = exponent ? `(?:\\.\\d{1,${exponent}})?` : "";
+  if (!new RegExp(`^\\d+${fraction}$`).test(trimmed)) return t`Enter an amount with no more decimals than the currency has.`;
   const amount = Number(trimmed);
   if (amount <= 0) return t`Refund amount must be greater than zero.`;
   if (amount > remaining) return t`Refund amount cannot exceed the remaining balance.`;
@@ -59,7 +61,8 @@ export function PaymentRefundDialog({
     },
   });
   const submit = () => {
-    const problem = validateRefundAmount(amount, remaining) ?? (offline ? receiptState.dateProblem() : null);
+    if (mutation.isPending) return;
+    const problem = validateRefundAmount(amount, remaining, payment.currency) ?? (offline ? receiptState.dateProblem() : null);
     setValidationError(problem);
     if (!problem) mutation.mutate();
   };
@@ -122,6 +125,7 @@ export function PaymentRefundDialog({
 
 function RefundList({ refunds }: { refunds: PaymentRow["refunds"] }) {
   if (!refunds?.length) return <div className="mt-4"><EmptyState message={t`No refunds recorded yet. Add the refund details above to record one.`} /></div>;
+  const statusLabels = { pending: t`Pending`, succeeded: t`Succeeded`, failed: t`Failed` };
   return <section className="mt-4 grid gap-3" aria-label={t`Refunds`}>
     <h2 className="title-panel">{t`Refunds`}</h2>
     {refunds.map(refund => <ListRow key={refund.id} title={formatMoney(refund.amount, refund.currency)}
@@ -133,7 +137,7 @@ function RefundList({ refunds }: { refunds: PaymentRow["refunds"] }) {
         {refund.reference ? ` · ${refund.reference}` : ""}
         {refund.refunded_at ? <span> {t` · Returned `}<RelativeTime date={refund.refunded_at} /></span> : null}
       </>}
-      right={<StatusPill label={refund.status[0].toUpperCase() + refund.status.slice(1)}
+      right={<StatusPill label={statusLabels[refund.status]}
         tone={refund.status === "succeeded" ? "success" : refund.status === "failed" ? "danger" : "warn"} />} />)}
   </section>;
 }

@@ -14,6 +14,7 @@ STATUS = {
     "out_of_stock": 409, "hold_expired": 409, "price_changed": 409, "per_order_limit": 400,
     "member_only": 403, "shop_closed": 404, "feature_off": 404, "pickup_code_invalid": 404,
     "cash_session_closed": 409, "cash_session_open": 409, "cash_session_check": 409,
+    "cash_session_currency_mismatch": 409,
     "guest_identity_required": 400, "order_empty": 400, "item_unavailable": 409,
     "order_not_cancellable": 409, "order_not_collectable": 409, "order_not_payable": 409,
     "return_window_closed": 409, "return_exceeds_sold": 400, "pickup_event_invalid": 400,

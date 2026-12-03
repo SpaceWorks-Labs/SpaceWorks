@@ -5,11 +5,10 @@ import { useState } from "react";
 import { FlowLayout, type FlowStep } from "../../../components/layouts";
 import { Field } from "../../../components/ui";
 import { shopMoney } from "../../shop/shopApi";
-import { staffShopError, staffShopKeys } from "./staffShopApi";
+import { fetchSettings, staffShopError, staffShopKeys, validShopAmount } from "./staffShopApi";
 import { closeCash, confirmCash, listCashSessions, openCash, type ShopCashSession } from "./staffShopOrdersApi";
 import { isRetryable } from "../../../lib/api/errors";
 
-const amount = (value: string) => /^\d+(\.\d{1,2})?$/.test(value.trim());
 function varianceText(session: ShopCashSession) {
   const value = Number(session.variance ?? 0);
   const money = shopMoney(Math.abs(value), session.currency);
@@ -25,6 +24,11 @@ export function ShopCashUp({ makerspaceId, canManage, onLeave }: { makerspaceId:
   const [finished, setFinished] = useState<ShopCashSession | null>(null);
   const query = useQuery({ queryKey: staffShopKeys.cash(makerspaceId), queryFn: () => listCashSessions(makerspaceId) });
   const current = query.data?.results.find(row => row.status === "open" || row.status === "closing") ?? null;
+  const settings = useQuery({ queryKey: staffShopKeys.settings(makerspaceId), queryFn: () => fetchSettings(makerspaceId),
+    enabled: query.isSuccess && !current, retry: false });
+  const failedRead = query.error ? query : !current && settings.error ? settings : null;
+  const floatValid = validShopAmount(float, settings.data?.currency);
+  const countValid = current !== null && validShopAmount(counted, current.currency);
   const settle = (session: ShopCashSession) => {
     if (session.status === "closed") setFinished(session);
     void client.invalidateQueries({ queryKey: staffShopKeys.cash(makerspaceId) });
@@ -39,7 +43,7 @@ export function ShopCashUp({ makerspaceId, canManage, onLeave }: { makerspaceId:
     { key: "confirm", label: t`Second person confirms`, state: step === "confirm" ? "current" : "todo" },
   ];
   const error = open.error ?? close.error ?? confirm.error;
-  const money = (value: string | null | undefined) => shopMoney(value ?? 0, current?.currency ?? finished?.currency ?? "inr");
+  const money = (value: string | null | undefined) => shopMoney(value ?? 0, current?.currency ?? finished?.currency ?? settings.data?.currency ?? "");
   const work = step === "open" ? <div className="grid gap-4">
     <p>{t`Count the notes and coins you start the day with and enter the total.`}</p>
     <Field label={t`Opening float`}><input className="desk-input min-h-11 tabular-nums" inputMode="decimal" value={float}
@@ -62,13 +66,14 @@ export function ShopCashUp({ makerspaceId, canManage, onLeave }: { makerspaceId:
     </> : <p>{current.note ? t`Note: ${current.note}. ` : ""}{t`A different staff member checks the count and confirms it.`}{canManage ? "" : t` You cannot confirm your own count.`}</p>}
   </div> : null;
   const next = step === "open"
-    ? { label: t`Open the drawer`, onClick: () => open.mutate(), pending: open.isPending, disabled: !amount(float), disabledReason: amount(float) ? undefined : t`Enter the opening float.` }
+    ? { label: t`Open the drawer`, onClick: () => open.mutate(), pending: open.isPending, disabled: !floatValid, disabledReason: floatValid ? undefined : t`Enter the opening float.` }
     : step === "count"
-      ? { label: t`Close and record the count`, onClick: () => close.mutate(), pending: close.isPending, disabled: !amount(counted), disabledReason: amount(counted) ? undefined : t`Enter the counted cash.` }
+      ? { label: t`Close and record the count`, onClick: () => close.mutate(), pending: close.isPending, disabled: !countValid, disabledReason: countValid ? undefined : t`Enter the counted cash.` }
       : { label: t`Confirm the count`, onClick: () => confirm.mutate(), pending: confirm.isPending };
   return <FlowLayout standalone={false} title={t`Cash-up`} subject={t`The front-desk cash drawer for shop sales.`} steps={steps} current={step}
-    state={query.isPending ? { status: "loading" } : query.error ? { status: "error", error: staffShopError(query.error),
-      onRetry: isRetryable(query.error) ? () => { void query.refetch(); } : undefined } : { status: "ready" }}
+    state={failedRead ? { status: "error", error: staffShopError(failedRead.error),
+      onRetry: isRetryable(failedRead.error) ? () => { void failedRead.refetch(); } : undefined }
+      : query.isPending || settings.isLoading ? { status: "loading" } : { status: "ready" }}
     work={work} footer={{ next }} onCancel={onLeave}
     error={error ? { size: "inline", tone: "danger", lead: staffShopError(error) } : undefined}
     result={finished ? { tone: Number(finished.variance ?? 0) === 0 ? "success" : "warn", title: t`Drawer closed`,

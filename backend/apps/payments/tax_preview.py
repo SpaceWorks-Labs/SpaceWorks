@@ -1,6 +1,7 @@
 """The sample invoice the tax settings screen shows while staff edit (computes only)."""
 
 from apps.makerspaces.local_time import local_now
+from apps.payments.models import MakerspacePaymentSettings
 from apps.payments.numbering_fy import format_number
 from apps.payments.tax.document_tax import notes, title
 from apps.payments.tax.engine import compute, q
@@ -17,7 +18,7 @@ def preview(space, saved, data):
         for key, value in data["settings"].items():
             setattr(policy, key, value)
         policy.full_clean(exclude=["makerspace"])
-    currency = (data.get("currency") or "inr").lower()
+    currency = (data.get("currency") or MakerspacePaymentSettings.for_makerspace(space).default_currency).lower()
     amount = data["amount"]
     if policy.mode == policy.Mode.NONE:
         value = q(amount, currency)

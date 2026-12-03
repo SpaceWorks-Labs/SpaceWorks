@@ -1,7 +1,11 @@
 """Member ticket orders (release 2 L6, G27/G28): quote, place, list, attendees, chase, cancel."""
 
+from uuid import UUID
+
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from django.utils.translation import gettext
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
+from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
@@ -20,7 +24,7 @@ from .serializers_ticketing_orders import (
 )
 
 ERRORS = {code: OpenApiResponse(ErrorSerializer, description=text) for code, text in (
-    (400, "Invalid body, or an order rule (`order_limit`, `amount_below_minimum`)."),
+    (400, "Invalid body, or an order rule (`order_limit`, `amount_below_minimum`, `invalid_amount_precision`)."),
     (401, "Sign in first."), (403, "This account cannot buy here."),
     (404, "Event, order or code not found (`access_code_invalid`), or the feature is turned off (`feature_disabled`)."),
     (409, "`sold_out`, `hold_expired`, `price_changed`, `already_registered` or `order_not_payable`."),
@@ -116,13 +120,24 @@ class MemberEventOrderCreateView(MemberOrderView):
     @extend_schema(tags=["Member events"], summary="Place an order: quote, hold the seats, raise one charge",
                    description="Answers the order and, when the space takes online payments, the checkout link. "
                                "A free order is paid at once; the buyer's own seat becomes their registration.",
-                   request=OrderRequestSerializer, responses={201: OrderPlacedSerializer, **ERRORS})
+                   request=OrderRequestSerializer,
+                   parameters=[OpenApiParameter("Idempotency-Key", UUID, OpenApiParameter.HEADER,
+                                                description="Optional UUID. A matching retry returns the original order.")],
+                   responses={201: OrderPlacedSerializer, **ERRORS,
+                              400: OpenApiResponse(ErrorSerializer, description="Invalid body, order rule "
+                                                   "(`invalid_amount_precision`) or UUID header (`invalid_idempotency_key`)."),
+                              409: OpenApiResponse(ErrorSerializer, description="Order conflict, including `idempotency_conflict`.")})
     def post(self, request, makerspace_id, event_id):
         from .orders_checkout import place_order
         event = self.event(makerspace_id, event_id)
         values = _request(request.data)
-        order, payment = place_order(event, member=request.user, actor=request.user, request=values,
-                                     digest=values.pop("digest", None) or None)
+        key = request.headers.get("Idempotency-Key")
+        try:
+            operation_id = UUID(key) if key is not None else None
+        except ValueError:
+            raise ValidationError({"detail": gettext("Enter a valid UUID.")}, code="invalid_idempotency_key") from None
+        order, _ = place_order(event, member=request.user, actor=request.user, request=values,
+                               digest=values.pop("digest", None) or None, operation_id=operation_id)
         order.refresh_from_db()
         data = project_order(order, request=request)
         return Response({"order": data, "checkout_url": data["checkout_url"]}, status=201)

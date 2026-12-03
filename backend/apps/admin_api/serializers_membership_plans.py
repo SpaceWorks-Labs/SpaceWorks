@@ -5,6 +5,7 @@ import re
 from rest_framework import serializers
 from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.core.input_bounds import MaxItemsValidator
+from apps.payments.money import exponent_ok
 from apps.payments.money_fields import MoneyField
 
 from apps.admin_api.serializers_membership_plan_rules import validate_plan_rules
@@ -95,7 +96,19 @@ class MembershipPlanSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"custom_days": gettext("Only a custom-days interval takes a day count.")}
             )
-        return validate_plan_rules(attrs, self.instance, self.context.get("makerspace"))
+        attrs = validate_plan_rules(attrs, self.instance, self.context.get("makerspace"))
+        current_currency = getattr(self.instance, "currency", "usd")
+        currency = attrs.get("currency", current_currency)
+        for field in ("amount", "renewal_amount", "joining_fee"):
+            if field not in attrs and currency == current_currency:
+                continue
+            amount = attrs.get(field, getattr(self.instance, field, None))
+            if amount is not None and not exponent_ok(amount, currency):
+                raise serializers.ValidationError(
+                    {"detail": gettext("This amount has more decimals than the currency allows."), "field": field},
+                    code="invalid_amount_precision",
+                )
+        return attrs
 
 
 class MembershipTermSerializer(serializers.ModelSerializer):

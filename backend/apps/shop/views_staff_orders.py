@@ -7,7 +7,7 @@ case that staff approve in the refund queue (#59).
 
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -136,7 +136,8 @@ class ShopOrderCollectView(APIView):
 class ShopOrderTakePaymentView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=TAGS, request=ShopDeskPaymentSerializer, responses={200: ShopStaffOrderSerializer, **ERRORS},
+    @extend_schema(tags=TAGS, request=ShopDeskPaymentSerializer, responses={200: ShopStaffOrderSerializer, **ERRORS,
+                       409: OpenApiResponse(ShopErrorSerializer, description="Payment conflict, including `cash_session_currency_mismatch`.")},
                    summary="Take payment at the desk for a pay-at-desk order (cash, UPI or card)")
     def post(self, request, pk):
         from .services_pos import collect_payment

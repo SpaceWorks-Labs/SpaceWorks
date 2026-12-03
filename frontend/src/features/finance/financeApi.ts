@@ -8,6 +8,7 @@ import { paymentMethodLabel } from "../../lib/money";
 export type FinanceAccess = {
   everything: boolean; domains: string[]; machine_type_ids: number[] | null;
   record_domains: string[]; record_everything: boolean;
+  default_currency?: string;
 };
 export type SummaryRow = {
   month: string; domain: string; machine_type: string; currency: string; income: string; other_income: string;
@@ -43,7 +44,7 @@ export type Dispute = {
 };
 export type EventMoney = {
   event_id: number; event: string; currency: string; income: string; refunds: string; other_income: string;
-  expenses: string; payouts: string; budget: string | null; budget_left: string | null; net: string;
+  expenses: string; payouts: string; spent: string; budget: string | null; budget_left: string | null; net: string;
 };
 
 export const DOMAIN_LABELS: Record<string, string> = {

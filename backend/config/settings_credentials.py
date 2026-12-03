@@ -11,6 +11,7 @@ CORS_ALLOWED_ORIGINS = env.list(
 )
 CORS_ALLOW_HEADERS = (
     *default_headers,
+    "idempotency-key",
     "upload-offset",
     "x-client-id",
     "x-nonce",

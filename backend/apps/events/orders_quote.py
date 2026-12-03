@@ -18,7 +18,7 @@ from django.utils.translation import gettext
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 
-from apps.payments.money import quantize_money
+from apps.payments.money import exponent_ok, quantize_money
 from apps.payments.pricing.components import Component, component
 from apps.payments.pricing.quotes import Quote, line
 
@@ -83,7 +83,12 @@ def _ticket(event, member, item, unlocked):
     if ticket.pricing_mode == "pwyw":
         try:
             from apps.payments.pricing.rates import RateCard
-            unit = quantize_money(Decimal(str(item.get("amount", ticket.amount))), RateCard(event.makerspace, "events").currency)
+            currency = RateCard(event.makerspace, "events").currency
+            chosen = Decimal(str(item.get("amount", ticket.amount)))
+            if not chosen.is_finite() or not exponent_ok(chosen, currency):
+                raise OrderRefused("invalid_amount_precision",
+                                   gettext("This amount has more decimals than the currency allows."), ticket_type_id=pk)
+            unit = quantize_money(chosen, currency)
         except (ArithmeticError, TypeError, ValueError):
             raise OrderRefused("amount_below_minimum", gettext("Enter the amount you want to pay."), ticket_type_id=pk)
         if unit < ticket.min_amount:

@@ -4,22 +4,44 @@ import { useQuery } from "@tanstack/react-query";
 import { Landmark } from "lucide-react";
 
 import { Field } from "../../components/ui";
-import { formatMoney } from "../staff/paymentsApi";
+import { localDateIn } from "../../lib/format";
+import { currencyExponent, formatMinorMoney, formatMoney, moneyToMilli } from "../../lib/money";
 import { DOMAIN_LABELS, financeApi, financeError, financeKeys, type SummaryRow } from "./financeApi";
 
 const MONEY = ["income", "other_income", "refunds", "expenses", "payouts"] as const;
-type Totals = Record<(typeof MONEY)[number] | "net", number>;
+const TOTAL_COLUMNS = [...MONEY, "net"] as const;
+type Totals = Record<(typeof TOTAL_COLUMNS)[number], bigint | null>;
 
-function isoDay(date: Date) {
-  return date.toISOString().slice(0, 10);
+function signedMilli(amount: string): bigint | null {
+  const text = String(amount);
+  if (!text.startsWith("-")) return moneyToMilli(text);
+  const magnitude = moneyToMilli(text.slice(1));
+  return magnitude === null ? null : -magnitude;
+}
+
+function sumAmounts(...amounts: (bigint | null)[]): bigint | null {
+  let sum = 0n;
+  for (const amount of amounts) {
+    if (amount === null) return null;
+    sum += amount;
+  }
+  return sum;
+}
+
+function formatTotal(amount: bigint | null, currency: string): string {
+  if (amount === null) return formatMinorMoney(null, currency);
+  // Round once to the currency's minor unit. Older rows may carry finer precision.
+  const step = 10n ** BigInt(3 - currencyExponent(currency));
+  const magnitude = amount < 0n ? -amount : amount;
+  const minor = (magnitude + step / 2n) / step;
+  return formatMinorMoney(Number(amount < 0n ? -minor : minor), currency);
 }
 
 function totals(rows: SummaryRow[]) {
   const byKey = new Map<string, Totals>();
   for (const row of rows) {
-    const current = byKey.get(row.currency) ?? { income: 0, other_income: 0, refunds: 0, expenses: 0, payouts: 0, net: 0 };
-    for (const name of MONEY) current[name] += Number(row[name]);
-    current.net += Number(row.net);
+    const current = byKey.get(row.currency) ?? { income: 0n, other_income: 0n, refunds: 0n, expenses: 0n, payouts: 0n, net: 0n };
+    for (const name of TOTAL_COLUMNS) current[name] = sumAmounts(current[name], signedMilli(row[name]));
     byKey.set(row.currency, current);
   }
   return [...byKey.entries()];
@@ -28,8 +50,8 @@ function totals(rows: SummaryRow[]) {
 /** Income versus spending, month by month and per area, for the areas the caller sees. */
 export function FinanceOverview({ makerspaceId }: { makerspaceId: number }) {
   const today = new Date();
-  const [from, setFrom] = useState(isoDay(new Date(today.getFullYear(), today.getMonth() - 11, 1)));
-  const [to, setTo] = useState(isoDay(today));
+  const [from, setFrom] = useState(() => localDateIn(undefined, new Date(today.getFullYear(), today.getMonth() - 11, 1)));
+  const [to, setTo] = useState(() => localDateIn(undefined, today));
   const summary = useQuery({ queryKey: financeKeys.summary(makerspaceId, from, to),
     queryFn: () => financeApi.summary(makerspaceId, from, to) });
   const rows = useMemo(() => summary.data?.rows ?? [], [summary.data]);
@@ -43,9 +65,9 @@ export function FinanceOverview({ makerspaceId }: { makerspaceId: number }) {
     <div className="grid gap-3 sm:grid-cols-2">
       {totals(rows).map(([currency, value]) => <article key={currency} className="grid gap-1 rounded-xl border border-line bg-panel p-4">
         <h3 className="flex items-center gap-2 text-sm font-semibold"><Landmark aria-hidden="true" size={16} />{t`${currency.toUpperCase()} in this range`}</h3>
-        <p className="text-sm">{t`In: `}<strong>{formatMoney(String(value.income + value.other_income), currency)}</strong></p>
-        <p className="text-sm">{t`Out: `}<strong>{formatMoney(String(value.refunds + value.expenses + value.payouts), currency)}</strong></p>
-        <p className="text-sm">{t`Net: `}<strong className={value.net < 0 ? "text-danger" : ""}>{formatMoney(String(value.net), currency)}</strong></p>
+        <p className="text-sm">{t`In: `}<strong>{formatTotal(sumAmounts(value.income, value.other_income), currency)}</strong></p>
+        <p className="text-sm">{t`Out: `}<strong>{formatTotal(sumAmounts(value.refunds, value.expenses, value.payouts), currency)}</strong></p>
+        <p className="text-sm">{t`Net: `}<strong className={value.net !== null && value.net < 0n ? "text-danger" : ""}>{formatTotal(value.net, currency)}</strong></p>
       </article>)}
     </div>
     {summary.data && !rows.length ? <p className="text-sm text-muted">{t`No money moved in this range for the areas you see.`}</p> : null}

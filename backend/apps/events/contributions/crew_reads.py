@@ -58,7 +58,7 @@ def catering(event):
 
 def public_crew(event, *, require_switch=True):
     from apps.makerspaces.models_profiles import PublicHandle
-    from apps.makerspaces.account_profile import display_name_for_user
+    from apps.makerspaces.account_profile import public_display_name_for_user
     from apps.makerspaces.account_profile_spaces import listed_space_ids
     from apps.makerspaces.public_profile_access import account_is_open_web
     from apps.events.models_participation import EventParticipationSettings
@@ -75,7 +75,7 @@ def public_crew(event, *, require_switch=True):
         # Open-web audience: the account profile is open AND the person is an active member of this space.
         if (claim is not None and account_is_open_web(claim.user)
                 and event.makerspace_id in listed_space_ids(claim.user)):
-            result.append({"handle": claim.handle, "display_name": display_name_for_user(claim.user),
+            result.append({"handle": claim.handle, "display_name": public_display_name_for_user(claim.user, claim.handle),
                            "crew_role": crew.crew_role, "kind": crew.kind if kinds else None})
     return result
 

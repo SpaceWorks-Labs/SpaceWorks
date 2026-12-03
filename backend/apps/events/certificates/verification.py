@@ -9,6 +9,7 @@ from drf_spectacular.utils import extend_schema
 
 from apps.events.models_certificates import EventAttendanceCertificate
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.makerspaces.account_profile import public_display_name_for_snapshot
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.servability import is_servable
 from .models import EventCertificatePublicationPolicy
@@ -39,7 +40,7 @@ def project(verification_id, request=None):
             "status_note": note, "serial": row.serial, "sha256": row.sha256}
 
 
-def public_holder_name(row):
+def public_holder_name(row, *, public=True):
     """Decision 591(g): the holder's name is shown publicly only because they opted in; it
     is read inside its own fresh read admission whose standing is exactly that choice on a
     still-active certificate (and the events module), never unadmitted."""
@@ -51,7 +52,8 @@ def public_holder_name(row):
             raise NotFound()
     with read_boundary(row.event, actor=None, command="certificates.verification.public_holder_name",
                        revalidate=standing):
-        return row.recipient_name
+        name = row.recipient_name
+        return public_display_name_for_snapshot(name, row.recipient_member) if public else name
 
 
 def verified_row(verification_id, request=None):

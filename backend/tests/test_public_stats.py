@@ -1,4 +1,4 @@
-﻿from tests.account_split.sweep_helpers import (
+from tests.account_split.sweep_helpers import (
     configured_membership as _configured_membership,
     create_test_user as _create_test_user,
     make_role_account as _make_role_account,
@@ -119,7 +119,7 @@ def make_request_item(
     product,
     username,
     *,
-    display_name=None,
+    requester_username=None,
     requester_name="",
     quantity=1,
     returned=0,
@@ -131,7 +131,7 @@ def make_request_item(
     request = HardwareRequest.objects.create(
         makerspace=makerspace,
         requester=requester,
-        requester_username=display_name or requester.username,
+        requester_username=requester_username or requester.username,
         requester_name=requester_name,
         status=status,
         issued_at=issued_at,
@@ -323,10 +323,14 @@ def test_public_display_name_prefers_safe_requester_name_and_masks_unsafe_names(
             requester_username="ignored",
         ),
     ) == long_name[:60]
+    # Decisions 336(b), 1355 and 1365 exclude login names from public labels.
     assert public_display_name(
         request=SimpleNamespace(requester_name="", requester_username="Fallback Name"),
-    ) == "Fallback Name"
-    assert public_display_name(requester=make_user("accepted_name")) == "accepted_name"
+    ) == "Member"
+    assert public_display_name(requester=make_user("accepted_name")) == "Member"
+    assert public_display_name(requester=requester) == "Real Name"
+    named_requester = make_user("display_name_login", display_name="Public Maker")
+    assert public_display_name(requester=named_requester) == "Public Maker"
 
 
 def test_current_loans_show_safe_requester_name_and_mask_unsafe_names():
@@ -349,7 +353,7 @@ def test_current_loans_show_safe_requester_name_and_mask_unsafe_names():
             product,
             username,
             requester_name=requester_name,
-            display_name=username,
+            requester_username=username,
         )
         request.requester_contact_email = f"{product_name.lower().replace(' ', '-')}@example.com"
         request.requester_contact_phone = "+15550109999"
@@ -505,14 +509,14 @@ def test_self_checkout_and_direct_handout_borrowers_appear_in_current_loans():
         makerspace,
         self_product,
         "selfcheckout",
-        display_name="Self Checkout",
+        requester_username="Self Checkout",
         requester=self_user,
     )
     direct_request, _ = make_request_item(
         makerspace,
         direct_product,
         "directborrower",
-        display_name="Direct Borrower",
+        requester_username="Direct Borrower",
         requester=direct_user,
     )
     make_public_tool_loan(
@@ -532,8 +536,8 @@ def test_self_checkout_and_direct_handout_borrowers_appear_in_current_loans():
 
     holders_by_item = {row["item_name"]: row["holder_name"] for row in rows}
     assert holders_by_item == {
-        "Logic Analyzer": "Self Checkout",
-        "Thermal Camera": "Direct Borrower",
+        "Logic Analyzer": "Member",
+        "Thermal Camera": "Member",
     }
     assert all(set(row) == {"item_name", "holder_name", "due", "since"} for row in rows)
 
@@ -616,7 +620,7 @@ def test_public_stats_response_has_no_leaky_values_or_forbidden_keys():
         makerspace,
         product,
         "checkin-user",
-        display_name="leaky@example.com",
+        requester_username="leaky@example.com",
         requester=unsafe_user,
     )
 
@@ -676,7 +680,7 @@ def test_public_stats_seeded_sentinels_never_appear_in_response_body():
         makerspace,
         product,
         "SENTINELEMAIL@x.com",
-        display_name="SENTINELPHONE5551234",
+        requester_username="SENTINELPHONE5551234",
         requester=requester,
     )
 

@@ -70,7 +70,7 @@ def public_card(claim):
     card.update({
         "handle": claim.handle,
         "bio": profile.bio if profile and profile.show_about else "",
-        "projects": [public_project(row) for row in visible_projects(profile, owner=False)]
+        "projects": [public_project(row) for row in visible_projects(profile, owner=False, public=True)]
         if profile and profile.show_projects else [],
         "memberships": public_memberships(user),
     })

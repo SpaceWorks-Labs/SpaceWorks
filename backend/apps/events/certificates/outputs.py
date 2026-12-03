@@ -45,7 +45,7 @@ def _text(text, box, size, *, colour, weight=500, family="Outfit", align="left")
             "line_height": 1.15, "tracking_pt": 0, "colour": colour, "uppercase": False}
 
 
-def share_image(row, *, status=None):
+def share_image(row, *, status=None, public=True):
     """1200 x 627 PNG for social posts and link previews (no QR; name only when opted in)."""
     from reportlab.lib.units import mm
     from reportlab.pdfgen.canvas import Canvas
@@ -70,7 +70,7 @@ def share_image(row, *, status=None):
     # A revoked certificate no longer vouches for anyone, so it never names its holder (as verify).
     if getattr(row, "holder_name_public", False) and (status or row.status) == "active":
         from .verification import public_holder_name
-        lines.append((public_holder_name(row), (12, top, 150, 14), 26, COLOURS["cream"], 700, "Outfit"))
+        lines.append((public_holder_name(row, public=public), (12, top, 150, 14), 26, COLOURS["cream"], 700, "Outfit"))
         top += 16
     lines.append((row.event_title, (12, top, 150, 10), 15, COLOURS["cream"], 500, "Outfit"))
     lines.append((merge_date(row), (12, top + 11, 150, 7), 11, COLOURS["cream"], 400, "Outfit"))

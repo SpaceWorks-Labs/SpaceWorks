@@ -127,7 +127,9 @@ class PublicProfileProjectsView(PublicProfileBase):
         profile, redirected = resolve_by_handle(handle, request.user, request)
         if redirected:
             return Response(status=302, headers={"Location": f"/api/v1/public/profiles/{redirected}/projects"})
-        rows = visible_projects(profile, owner=False).order_by('position', 'id') if profile.show_projects else []
+        public = not (request.user.is_authenticated and request.user.is_active)
+        rows = visible_projects(profile, owner=False, public=public).order_by(
+            "position", "id") if profile.show_projects else []
         paginator = PageNumberPagination()
         paginator.page_size = 24
         page = paginator.paginate_queryset(rows, request, view=self)

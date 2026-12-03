@@ -24,8 +24,8 @@ def functional_links(space):
                       for key, path in routes.items() if available[key]]}
 
 
-def project_team(entries, revision, request):
-    from .profile_services import display_name_for
+def project_team(entries, revision, request, *, preview=False):
+    from .account_profile import display_name_for_user, public_display_name_for_user
     from apps.inventory.public_image_storage import public_url
     references = {str(row.slot): row.profile for row in revision.member_references.select_related(
         "profile__membership__makerspace", "profile__membership__user")}
@@ -47,8 +47,10 @@ def project_team(entries, revision, request):
         if claim is None:
             continue
         from .public_profile_share import profile_url
+        user = profile.membership.user
+        name = display_name_for_user(user) if preview else public_display_name_for_user(user, claim.handle)
         result.append({"id": row["id"], "kind": "member", "role": row["role"],
-                       "display_name": display_name_for(profile.membership), "handle": claim.handle,
+                       "display_name": name, "handle": claim.handle,
                        "url": profile_url(claim.handle),
                        "avatar_url": public_url(avatars.get(claim.user_id, "")) or None})
     return result
@@ -82,7 +84,7 @@ def presentation_payload(key, payload, revision, image_url):
     return {"title": payload["title"], "embed_url": embed} if embed else None
 
 
-def project_sections(kind, owner, revision, *, request=None, image_url=None, document=None):
+def project_sections(kind, owner, revision, *, request=None, image_url=None, document=None, preview=False):
     from .public_page_derived import derived_payload
     document = document if document is not None else revision.document
     result = []
@@ -92,7 +94,7 @@ def project_sections(kind, owner, revision, *, request=None, image_url=None, doc
         section = deepcopy(original)
         payload, key = section["payload"], section["type"]
         if key == "team":
-            payload["entries"] = project_team(payload["entries"], revision, request)
+            payload["entries"] = project_team(payload["entries"], revision, request, preview=preview)
         elif key == "gallery":
             assets = {row.pk: row for row in revision.page.assets.all()}
             payload["items"] = [{"url": image_url(row["asset_id"]) if image_url else None, "alt": assets[row["asset_id"]].alt_text,

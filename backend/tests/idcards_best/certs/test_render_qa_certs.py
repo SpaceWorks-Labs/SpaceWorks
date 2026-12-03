@@ -3,6 +3,7 @@ share images, written to the render-QA output dir (see test_render_qa.OUT) for a
 import hashlib
 from io import BytesIO
 from types import SimpleNamespace
+from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
@@ -97,23 +98,34 @@ def test_render_certificate_kinds_signatures_and_pages():
 
 
 @pytest.mark.django_db
-def test_render_share_images(render_output):
+def test_render_share_images(render_output, monkeypatch):
+    from apps.card_designs.raster import png_size
+    from apps.events.certificates import text_rendering
     from apps.events.certificates.outputs import share_image
     from tests.idcards_best.certs.helpers import attended_certificate
     # The public name is read inside the event's own read admission, so every row needs the event
     # (and a real, opted-in, active certificate) it belongs to.
-    event, _member, real = attended_certificate("render-share")
+    event, member, real = attended_certificate("render-share", name=NAMES["short"])
     type(real).objects.filter(pk=real.pk).update(holder_name_public=True)
+    draw = Mock(wraps=text_rendering.draw_text)
+    monkeypatch.setattr(text_rendering, "draw_text", draw)
     files = []
     for kind, name, show in (("winner", "short", True), ("attendance", "long", True), ("mentor_thanks", "malayalam", True),
                              ("participant", "arabic", True), ("organiser_thanks", "long", False)):
+        captured_name = member.username if name == "short" else NAMES[name]
         row = SimpleNamespace(issuer_name="Thiruvananthapuram Community Makerspace", kind=kind, status="active",
                               layout_snapshot={"merge": {"award": "1st place · Best hardware hack" if kind == "winner" else ""}},
-                              holder_name_public=show, recipient_name=NAMES[name], award_id=None,
+                              holder_name_public=show, recipient_name=captured_name, recipient_member=member, award_id=None,
                               event_title="Community Hardware Hackathon 2026", event_timezone_name="Asia/Kolkata",
                               event_starts_at=timezone.now(), serial=uuid4(), pk=real.pk, event=event)
         fname = f"share-{kind}-{name}{'' if show else '-hidden'}.png"
-        _save(fname, share_image(row))
+        draw.reset_mock()
+        png = share_image(row)
+        drawn_text = [call.args[1] for call in draw.call_args_list]
+        assert drawn_text.count(NAMES[name]) == int(show)
+        assert all(member.username.casefold() not in text.casefold() for text in drawn_text)
+        assert png_size(png) == (1200, 627)
+        _save(fname, png)
         files.append(fname)
     _montage(files, "MONTAGE-share.png", columns=2, scale=0.6)
     assert (render_output / files[0]).exists()

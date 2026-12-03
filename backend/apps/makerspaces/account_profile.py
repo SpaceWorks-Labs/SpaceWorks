@@ -30,6 +30,13 @@ def public_display_name_for_user(user, handle):
     return user.display_name or user.get_full_name().strip() or handle or gettext("Member")
 
 
+def public_display_name_for_snapshot(name, user):
+    """Keep a captured name unless it matches the account's login username."""
+    if user is not None and (name or "").strip().casefold() == user.username.casefold():
+        return public_display_name_for_user(user, None)
+    return name
+
+
 def ensure_legacy_pointers(user):
     """One empty legacy `MemberProfile` per ACTIVE membership, as an identity token (decision 305).
 

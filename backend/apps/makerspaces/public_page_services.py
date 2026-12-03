@@ -190,4 +190,4 @@ def preview(kind, owner_id, *, actor, version, document, request=None):
     return {"schema_version": 1, "kind": kind, "canonical_url": canonical_url(kind, owner),
             "title": owner.name, "description": page_description(kind, owner, document), "publication_token": None, "draft": True,
             "cover": cover, "presentation": presentation(kind, owner, document),
-            "sections": project_sections(kind, owner, revision, request=request, image_url=image)}
+            "sections": project_sections(kind, owner, revision, request=request, image_url=image, preview=True)}

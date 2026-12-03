@@ -71,7 +71,7 @@ class MyCertificateShareImageView(APIView):
     def get(self, request, makerspace_id, pk):
         from .outputs import share_image
         row = _own(request, makerspace_id, pk)
-        content = share_image(row)
+        content = share_image(row, public=False)
         holder.record_share_image(row, actor=request.user)
         return png_response(content, f"certificate-{row.serial}-share.png")
 

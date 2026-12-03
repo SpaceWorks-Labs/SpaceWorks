@@ -8,10 +8,13 @@ space that is unservable, archived or has the check turned off, or a request on
 another tenant's host -- answers one uniform 404. No audit row per check: a daily
 aggregate counter feeds the issuance report.
 """
+from django.contrib.auth import get_user_model
 from django.db.models import F
 from django.utils.translation import gettext
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
+
+from apps.makerspaces.account_profile import public_display_name_for_snapshot
 
 from .holders import registered
 from .models import CardVerifyCheckDay, CardVerifyToken
@@ -88,6 +91,9 @@ def check(token, request=None):
     result["number"] = values.get("number") or None
     result["valid_until"] = values.get("valid_until") or None
     name = values.get("name") if getattr(card, "verify_show_name", False) else None
+    if name and (account_id := spec.account_id(card)) is not None:
+        user = get_user_model().objects.filter(pk=account_id).first()
+        name = public_display_name_for_snapshot(name, user)
     photo = _photo_url(card) if standing == "valid" and getattr(card, "verify_show_photo", False) else None
     if name or photo:
         result["holder"] = {"name": name, "photo_url": photo}

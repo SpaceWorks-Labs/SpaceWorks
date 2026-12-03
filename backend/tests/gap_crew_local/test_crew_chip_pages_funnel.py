@@ -1,14 +1,20 @@
 """GAP crew: the crew chip (cards, tickets, badges), the crew Pages section, funnel stages, series ids."""
+from contextlib import contextmanager
 from types import SimpleNamespace
 
 import pytest
 
-from apps.events import id_cards
+from apps.encryption.events_admission import strict_scope
+from apps.events import event_authority, id_cards
 from apps.events.badge_templates import DEFAULT_BADGE_TEMPLATE, SAFE_FIELDS
 from apps.events.certificates.layout import TAGS
 from apps.events.contributions import crew_reads, crew_workflow
+from apps.events.event_permissions import CHECK_IN
 from apps.events.models import EventCrewMember, EventIdCard, EventParticipationSettings
 from apps.events.services_badges import prepare_badges
+from apps.events.services_capabilities import admit_capabilities
+from apps.events.services_preflight import fresh_actor
+from apps.events.submissions.pii import prepare_documents
 from apps.makerspaces.public_page_contract import SECTION_TYPES
 from apps.makerspaces.public_page_crew import crew_section
 from tests.events.collab_helpers import make_event, make_member, make_space, make_staff
@@ -29,6 +35,18 @@ def crew_member(event, staff, space, username, role):
     member = make_member(space, username)
     crew = crew_workflow.add(event, actor=staff, member=member, crew_role=role)
     return member, EventCrewMember.objects.get(pk=crew.pk)
+
+
+@contextmanager
+def admitted_badge_read(event, staff):
+    # Direct snapshot calls need the event read admission normally established by the request.
+    def revalidate(fresh):
+        event_authority.require(fresh_actor(staff), fresh, CHECK_IN)
+
+    with strict_scope(event.pk, fresh=True):
+        admit_capabilities(event, "services_capabilities.authority_read", actor=staff, revalidate=revalidate)
+        with prepare_documents(event.pk):
+            yield
 
 
 def test_crew_labels_follow_the_switch_and_name_mentors():
@@ -61,14 +79,15 @@ def test_badges_print_the_crew_role_and_blank_for_participants():
     _, door = crew_member(event, staff, space, "chip-c-door", "Door")
     participant = register(event, make_member(space, "chip-c-p"))
     template = {**DEFAULT_BADGE_TEMPLATE, "fields": ["name", "crew_role"], "elements": []}
-    _, snapshots = prepare_badges(event, [door.registration_id, participant.pk], actor=staff,
-                                  template_override=template)
+    with admitted_badge_read(event, staff):
+        _, snapshots = prepare_badges(event, [door.registration_id, participant.pk], actor=staff,
+                                      template_override=template)
     by_id = {row.registration_id: dict(row.fields) for row in snapshots}
     assert by_id[door.registration_id]["Crew"] == "Door"
     assert by_id[participant.pk]["Crew"] == ""
 
 
-def test_credential_badge_snapshot_carries_crew_role(monkeypatch):
+def test_credential_badge_snapshot_carries_crew_role():
     from apps.events.certificates import print_workflow
     space, event, staff = world("chip-d", "events.crew")
     _, door = crew_member(event, staff, space, "chip-d-door", "AV")
@@ -84,7 +103,8 @@ def test_credential_badge_snapshot_carries_crew_role(monkeypatch):
     from django.utils import timezone
     job = SimpleNamespace(resources=Resources(), event=event, event_id=event.pk, template_revision_id=1,
                           stock="a6", created_at=timezone.now(), expires_at=timezone.now())
-    (snapshot,) = print_workflow.snapshots(job)
+    with admitted_badge_read(event, staff):
+        (snapshot,) = print_workflow.snapshots(job)
     assert dict(snapshot.authorized_fields)["crewRole"] == "AV"
 
 

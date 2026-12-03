@@ -10,6 +10,7 @@ PROFILE-2's `account_profile_access.can_read` is the single readability rule; `_
 place that maps a profile onto a card (decision 304: the card holds identity plus the two section
 toggles it uses, status and skills).
 """
+from apps.makerspaces.account_profile import display_name_for_user, public_display_name_for_user
 from apps.makerspaces.account_profile_access import can_read
 from apps.makerspaces.community_policy import minors_on, policy_for
 from apps.makerspaces.minors import is_minor
@@ -33,10 +34,11 @@ def _minor_ids(space, user_ids):
     return {row.user_id for row in rows if is_minor(row, policy)}
 
 
-def _card(profile, handle, row):
+def _card(profile, handle, row, *, signed_in):
+    user = profile.user
     card = {
         "handle": handle,
-        "display_name": profile.user.display_name or profile.user.get_full_name().strip() or profile.user.username,
+        "display_name": display_name_for_user(user) if signed_in else public_display_name_for_user(user, handle),
         "avatar_url": public_url(profile.avatar_key) or None,
         "headline": profile.headline,
         "status": ({"preset": profile.status, "note": profile.status_note}
@@ -50,6 +52,7 @@ def _card(profile, handle, row):
 
 
 def here_now(space, viewer=None, request=None):
+    signed_in = bool(viewer is not None and getattr(viewer, "is_authenticated", False))
     policy = settings_for(space)
     rows = [r for r in present_rows(space) if not (r.membership_id and r.membership.status != "active")]
     candidates = [r for r in rows if policy.show_names and r.membership_id and r.status != "guest"
@@ -64,7 +67,6 @@ def here_now(space, viewer=None, request=None):
         if row.account_id in minors or profile is None or not can_read(profile, viewer, request):
             continue
         if len(people) < MAX_CARDS:
-            people.append(_card(profile, handles.get(row.account_id), row))
-    signed_in = bool(viewer is not None and getattr(viewer, "is_authenticated", False))
+            people.append(_card(profile, handles.get(row.account_id), row, signed_in=signed_in))
     return {"audience": "member" if signed_in else "public", "people": people,
             "others_count": len(rows) - len(people), "total": len(rows)}

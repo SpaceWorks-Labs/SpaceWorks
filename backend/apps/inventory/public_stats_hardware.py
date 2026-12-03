@@ -3,11 +3,13 @@ from datetime import timedelta
 
 from django.db.models import Count, F, Sum
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.hardware_requests.display import is_internal_checkin_username
 from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
 from apps.hardware_requests.self_checkout_models import PublicToolLoan
 from apps.inventory.models import InventoryProduct, PublicAvailabilityMode
+from apps.makerspaces.account_profile import public_display_name_for_user
 from apps.makerspaces.local_time import local_day_bounds, to_local
 
 
@@ -18,24 +20,17 @@ ACTIVE_LOAN_STATUSES = (
 
 
 def public_display_name(*, request=None, requester=None) -> str:
-    candidates = []
     if request is not None:
+        requester = requester or getattr(request, 'requester', None)
         label = _safe_public_requester_name(getattr(request, 'requester_name', ''))
+        logins = (getattr(request, 'requester_username', ''), getattr(requester, 'username', ''))
+        if label and all(label.casefold() != _safe_public_requester_name(login).casefold() for login in logins):
+            return label
+    if requester is not None:
+        label = _safe_public_requester_name(public_display_name_for_user(requester, None))
         if label:
             return label
-        candidates.append(getattr(request, 'requester_username', ''))
-        requester = requester or getattr(request, 'requester', None)
-    if requester is not None:
-        get_full_name = getattr(requester, 'get_full_name', None)
-        if callable(get_full_name):
-            candidates.append(get_full_name())
-        candidates.append(getattr(requester, 'username', ''))
-
-    for value in candidates:
-        label = _clean_label(value)
-        if _safe_public_name(label):
-            return label
-    return 'Member'
+    return gettext('Member')
 
 
 def hardware_stats(makerspace, *, include_loan_history=True):

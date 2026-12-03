@@ -3,6 +3,8 @@ import { formatMoney, paymentStatusLabel } from "../staff/paymentsApi";
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ConfirmDialog, ErrorBlock } from "../../components/ui";
+import { StructuredApiError } from "../../lib/api/errors";
 import { memberRequest } from "../../lib/api";
 import { CustomAnswersView } from "../forms/CustomAnswersView";
 import { cancelAdmission, vouchForAdmission, type AdmissionRequest } from "./membershipAdmissionApi";
@@ -14,6 +16,7 @@ import { openFileLink, ownApplicationFileLink } from "./applicationFiles";
 
 export function MemberAdmission({ makerspaceId, request }: { makerspaceId: number; request: AdmissionRequest }) {
   const client = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
   const cancel = useMutation({ mutationFn: () => cancelAdmission(makerspaceId, request.id), onSuccess: () => client.invalidateQueries({ queryKey: ["member"] }) });
   const download = useMutation({ mutationFn: () => memberRequest<unknown>(`/member/makerspaces/${makerspaceId}/admission/export`), onSuccess: (data) => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
@@ -37,10 +40,15 @@ export function MemberAdmission({ makerspaceId, request }: { makerspaceId: numbe
     {request.vouches?.length ? <ul className="mt-3 break-words text-sm text-muted">{request.vouches.map((vouch) => <li key={vouch.voucher_id}>{t`Vouched by ${vouch.voucher_name} · expires ${formatDate(vouch.expires_at)}`}</li>)}</ul> : null}
     {request.application_answers?.answers.length ? <details className="mt-3"><summary className="cursor-pointer text-sm font-semibold text-ink">{t`Your application answers`}</summary><div className="mt-3"><CustomAnswersView snapshot={request.application_answers} viewer="owner" renderFiles={(answer) => <ApplicationFileLinks value={answer.value} open={async (file) => openFileLink(await ownApplicationFileLink(makerspaceId, file.asset_id))} />} /></div></details> : null}
     <div className="mt-4 flex flex-wrap gap-3 [&>button]:flex-1 sm:[&>button]:flex-none">
-      {pending ? <button type="button" className="desk-button-danger" disabled={cancel.isPending} onClick={() => cancel.mutate()}>{t`Cancel application`}</button> : null}
+      {pending ? <button type="button" className="desk-button-danger" disabled={cancel.isPending || cancel.isSuccess} onClick={() => setConfirming(true)}>{t`Cancel application`}</button> : null}
       <button type="button" className="desk-button-brand" disabled={download.isPending} onClick={() => download.mutate()}>{t`Download application data`}</button>
     </div>
-    {cancel.error || download.error ? <p className="mt-3 text-sm text-danger" role="alert">{(cancel.error ?? download.error)?.message}</p> : null}
+    <ConfirmDialog open={confirming} title={t`Cancel this application?`}
+      message={t`The team will stop reviewing this application. To join later, you will need to apply again.`}
+      tone="danger" confirmLabel={t`Cancel application`} cancelLabel={t`Keep my application`}
+      onCancel={() => setConfirming(false)} onConfirm={() => { setConfirming(false); cancel.mutate(); }} />
+    <ErrorBlock className="mt-3" error={cancel.error} onRetry={() => setConfirming(true)} />
+    <ErrorBlock className="mt-3" error={download.error} onRetry={() => download.mutate()} />
   </section>;
 }
 
@@ -51,11 +59,12 @@ export function MemberVouch({ makerspaceId }: { makerspaceId: number }) {
   return <section className="desk-panel p-5">
     <h2 className="title-panel">{t`Vouch for an applicant`}</h2>
     <p className="mt-1 text-sm text-muted">{t`Ask the applicant for their application number. Your vouch is recorded permanently with your identity. Eligibility, tenure and pending-applicant limits apply.`}</p>
-    <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); vouch.mutate(); }}>
-      <label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm text-ink sm:max-w-xs">{t`Application number`}<input className="desk-input w-full" type="number" inputMode="numeric" required min="1" step="1" value={requestId} onChange={(event) => { setRequestId(event.target.value); vouch.reset(); }} /></label>
+    <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); if (requestId && !vouch.isPending) vouch.mutate(); }}>
+      <label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm text-ink sm:max-w-xs">{t`Application number`}<input className="desk-input w-full" type="number" inputMode="numeric" required min="1" step="1" disabled={vouch.isPending} value={requestId} onChange={(event) => { setRequestId(event.target.value); vouch.reset(); }} /></label>
       <button className="desk-button-brand w-full sm:w-auto" type="submit" disabled={vouch.isPending || !requestId}>{t`Record my vouch`}</button>
     </form>
     {vouch.isSuccess ? <p className="mt-3 text-sm text-success-ink" role="status">{t`Your vouch is recorded.`}</p> : null}
-    {vouch.error ? <p className="mt-3 text-sm text-danger" role="alert">{vouch.error.message}</p> : null}
+    <ErrorBlock className="mt-3" error={vouch.error}
+      onRetry={vouch.error instanceof StructuredApiError && vouch.error.status === 429 ? undefined : () => vouch.mutate()} />
   </section>;
 }

@@ -3,8 +3,9 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { BoxArt } from "../../components/BoxSpinner";
-import { Callout } from "../../components/ui";
+import { Callout, ErrorText, ErrorBlock, Field } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
+import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { CustomFormFields } from "../forms/CustomFormFields";
 import { customAnswerErrors, validateCustomAnswers, type CustomAnswers } from "../forms/customFormTypes";
 import { confirmRenewal, ownRenewal, renewalKey, uploadRenewalPhoto } from "./memberRenewalApi";
@@ -29,12 +30,14 @@ export function MemberRenewalPanel({ makerspaceId }: { makerspaceId: number }) {
     onSuccess: (next) => client.setQueryData(renewalKey(makerspaceId), next),
   });
   const data = status.data;
+  if (status.error) return isRetryable(status.error) ? <ErrorBlock error={status.error} onRetry={() => void status.refetch()} /> : null;
   if (!data) return null;
   const hand = data.payment_mode === "hand_only" && data.payment_instructions && data.renewal_payment_id !== null;
   const into = data.target_plan_name !== data.plan_name;
   const asks = data.asks_answers || data.asks_photo;
   if (!hand && !into && !asks && !data.waiting_for && !data.details_incomplete) return null;
   const submit = () => {
+    if (send.isPending) return;
     const next = data.asks_answers ? validateCustomAnswers(data.application_schema, answers) : {};
     const noPhoto = data.asks_photo && (!photo || !consent) ? t`Add a current photo and agree to its storage.` : null;
     setErrors(next);
@@ -42,6 +45,10 @@ export function MemberRenewalPanel({ makerspaceId }: { makerspaceId: number }) {
     if (!Object.keys(next).length && !noPhoto) send.mutate();
   };
   const body = send.error instanceof StructuredApiError ? send.error.body : null;
+  const answerErrors = customAnswerErrors(body?.answers);
+  const fields = placeFieldErrors(send.error, [
+    ...(data.asks_photo ? ["photo", "content_type", "size"] : []), ...(Object.keys(answerErrors).length ? ["answers"] : []),
+  ]);
   return <section className="grid gap-3" aria-label={t`Your renewal`}>
     {data.waiting_for === "staff_approval" ? <Callout size="panel" tone="warn" lead={t`Your renewal is waiting for the team.`} body={t`They approve each renewal of ${data.plan_name}. You will be told when it opens.`} /> : null}
     {data.details_incomplete ? <Callout size="panel" tone="warn" lead={t`Complete your details to renew.`} body={t`Your renewal opens once the details your makerspace asks for are on file.`} /> : null}
@@ -52,14 +59,14 @@ export function MemberRenewalPanel({ makerspaceId }: { makerspaceId: number }) {
     {asks ? <form className="grid gap-3" aria-label={t`Confirm your details to renew`} onSubmit={(event) => { event.preventDefault(); submit(); }}>
       <p className="text-sm text-muted">{t`Your plan asks you to confirm your details before it renews.`}</p>
       {data.asks_answers && data.application_schema ? <CustomFormFields schema={data.application_schema} answers={answers} onChange={setAnswers}
-        disabled={send.isPending} errors={{ ...errors, ...customAnswerErrors(body?.answers) }} /> : null}
+        disabled={send.isPending} errors={{ ...errors, ...answerErrors }} /> : null}
       {data.asks_photo ? <div className="grid gap-2">
-        <label className="grid gap-1 text-sm font-semibold">{t`Current photo`}<input type="file" accept="image/*" onChange={(event) => setPhoto(event.target.files?.[0] ?? null)} /></label>
+        <Field label={t`Current photo`} error={fields.on("photo") ?? fields.on("content_type") ?? fields.on("size")}><input type="file" accept="image/*" onChange={(event) => setPhoto(event.target.files?.[0] ?? null)} /></Field>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} />{t`I agree to this photo being stored for my membership.`}</label>
       </div> : null}
       {problem ? <p role="alert" className="text-sm text-danger">{problem}</p> : null}
       <div><button className="desk-button-brand" type="submit" disabled={send.isPending}>{send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Confirm my details`}</button></div>
-      {send.error ? <p role="alert" className="text-sm text-danger">{send.error.message}</p> : null}
+      <ErrorText message={fields.general} onRetry={isRetryable(send.error) ? submit : undefined} />
     </form> : null}
   </section>;
 }

@@ -2,9 +2,10 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Field, Modal, StatusPill } from "../../components/ui";
+import { ConfirmDialog, ErrorText, Field, Modal, StatusPill } from "../../components/ui";
 import type { MemberRefundCase } from "../../generated/api";
 import { StructuredApiError, memberRequest } from "../../lib/api";
+import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { formatMoney } from "../../lib/money";
 import { BoxArt } from "../../components/BoxSpinner";
 
@@ -39,21 +40,23 @@ function errorText(error: unknown) {
 export function MemberRefundControl({ makerspaceId, payment }: { makerspaceId: number; payment: Payment }) {
   const queryClient = useQueryClient();
   const [asking, setAsking] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
   const [reason, setReason] = useState("");
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["member"] });
   const request = useMutation({
     mutationFn: () => memberRequest<MemberRefundCase>(`/member/makerspaces/${makerspaceId}/payments/${payment.id}/refund-request`, {
       method: "POST", body: JSON.stringify({ reason: reason.trim() }),
     }),
-    onSuccess: () => { setAsking(false); setReason(""); void refresh(); },
+    onSuccess: () => { setAsking(false); setReason(""); return refresh(); },
   });
   const withdraw = useMutation({
     mutationFn: (caseId: number) => memberRequest<MemberRefundCase>(`/member/makerspaces/${makerspaceId}/refund-requests/${caseId}/withdraw`, {
       method: "POST", body: "{}",
     }),
-    onSuccess: () => { void refresh(); },
+    onSuccess: refresh,
   });
   const current = payment.refund_case;
+  const fields = placeFieldErrors(request.error, ["reason"], errorText(request.error));
   const [label, tone] = current ? chip(current.status) : ["", "neutral" as const];
   if (!current && !payment.refund_requestable) return null;
   return <span className="mt-3 grid gap-2">
@@ -61,12 +64,17 @@ export function MemberRefundControl({ makerspaceId, payment }: { makerspaceId: n
       <StatusPill label={label} tone={tone} />
       {current.decision_note ? <span className="text-ink">“{current.decision_note}”</span> : null}
       {current.withdrawable ? <button className="desk-button" type="button" disabled={withdraw.isPending}
-        onClick={() => withdraw.mutate(current.id)}>{t`Withdraw request`}</button> : null}
+        onClick={() => setWithdrawing(true)}>{t`Withdraw request`}</button> : null}
     </span> : null}
     {payment.refund_requestable ? <span className="flex">
       <button className="desk-button w-full sm:w-auto" type="button" onClick={() => setAsking(true)}>{t`Request refund`}</button>
     </span> : null}
-    {withdraw.error ? <span className="text-danger" role="alert">{errorText(withdraw.error)}</span> : null}
+    <ConfirmDialog open={withdrawing && Boolean(current?.withdrawable)} title={t`Withdraw this refund request?`}
+      message={t`The team will stop reviewing this refund request. You cannot undo the withdrawal.`}
+      tone="danger" confirmLabel={t`Withdraw request`} onCancel={() => setWithdrawing(false)}
+      onConfirm={() => { if (current?.withdrawable) { setWithdrawing(false); withdraw.mutate(current.id); } }} />
+    {withdraw.error ? <ErrorText message={errorText(withdraw.error)}
+      onRetry={current?.withdrawable && isRetryable(withdraw.error) ? () => setWithdrawing(true) : undefined} /> : null}
     <Modal open={asking} onClose={() => { if (!request.isPending) setAsking(false); }} title={t`Request a refund`}
       footer={<div className="flex flex-wrap justify-end gap-2">
         <button className="desk-button" type="button" onClick={() => setAsking(false)} disabled={request.isPending}>{t`Cancel`}</button>
@@ -76,11 +84,12 @@ export function MemberRefundControl({ makerspaceId, payment }: { makerspaceId: n
       <div className="grid gap-3">
         <p className="text-sm text-muted">{t`Staff review every request. Nothing is refunded until they approve it, and you will see their answer here.`}</p>
         {asking ? <RefundSuggestion makerspaceId={makerspaceId} paymentId={payment.id} /> : null}
-        <Field label={t`Why are you asking?`}>
+        <Field label={t`Why are you asking?`} error={fields.on("reason")}>
           <textarea className="desk-input min-h-24" maxLength={500} value={reason}
             onChange={(event) => setReason(event.target.value)} />
         </Field>
-        {request.error ? <p className="text-sm text-danger" role="alert">{errorText(request.error)}</p> : null}
+        {fields.general ? <ErrorText message={fields.general}
+          onRetry={isRetryable(request.error) && reason.trim() ? () => request.mutate() : undefined} /> : null}
       </div>
     </Modal>
   </span>;

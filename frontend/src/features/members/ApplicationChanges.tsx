@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { Callout } from "../../components/ui";
+import { Callout, ErrorBlock } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
 import { ApplicationFormFields } from "./ApplicationFormFields";
 import { customAnswerErrors, validateCustomAnswers, type CustomAnswers } from "../forms/customFormTypes";
@@ -42,6 +42,7 @@ export function ApplicationChanges({ makerspaceId, request }: { makerspaceId: nu
     onSuccess: () => { setEditing(false); void client.invalidateQueries({ queryKey: ["member"] }); },
   });
   const submit = () => {
+    if (send.isPending) return;
     const next = validateCustomAnswers(schema, answers);
     const nextExtras = validateExtras(modes, extras, MAYBE_ON_FILE);
     setErrors(next);
@@ -65,7 +66,7 @@ export function ApplicationChanges({ makerspaceId, request }: { makerspaceId: nu
         <button className="desk-button-brand" type="submit" disabled={send.isPending}>{send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send my application back`}</button>
         <button className="desk-button" type="button" disabled={send.isPending} onClick={() => setEditing(false)}>{t`Not now`}</button>
       </div>
-      {send.error ? <p role="alert" className="text-sm text-danger">{send.error.message}</p> : null}
+      <ErrorBlock error={send.error} onRetry={submit} />
     </form> : null}
     {send.isSuccess ? <p role="status" className="text-sm text-success-ink">{t`Sent. The team will review your application again.`}</p> : null}
   </div>;

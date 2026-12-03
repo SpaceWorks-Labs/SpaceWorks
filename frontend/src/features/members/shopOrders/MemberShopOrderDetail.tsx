@@ -2,8 +2,9 @@ import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { DetailLayout } from "../../../components/layouts";
+import { ErrorText } from "../../../components/ui";
 import { RouteLink } from "../../../components/ui/RouteLink";
-import { isRetryable } from "../../../lib/api/errors";
+import { isRetryable, StructuredApiError } from "../../../lib/api/errors";
 import { cancelMemberShopOrder, eventPickupRefreshInterval, fetchMemberShopOrder, isUnpaid, shopErrorMessage, shopKeys } from "../../shop/shopApi";
 import { ShopBuyerOrderView } from "../../shop/ShopBuyerOrderView";
 
@@ -20,16 +21,19 @@ export function MemberShopOrderDetail({ orderId, backHref }: { orderId: number; 
       void client.invalidateQueries({ queryKey: ["member-shop-orders"] });
     },
   });
-  const order = query.error ? undefined : query.data;
+  const missing = cancel.error instanceof StructuredApiError && cancel.error.status === 404
+    && (cancel.error.code === "not_found" || !cancel.error.code);
+  const error = missing ? cancel.error : query.error;
+  const order = error ? undefined : query.data;
   return <DetailLayout back={{ label: t`My shop orders`, href: backHref }} title={order ? t`Order #${order.id}` : t`Order`}
     meta={order ? [order.space_name] : undefined}
-    state={query.isPending ? { status: "loading" } : query.error ? { status: "error", error: shopErrorMessage(query.error),
-      onRetry: isRetryable(query.error) ? () => { void query.refetch(); } : undefined } : { status: "ready" }}
+    state={query.isPending ? { status: "loading" } : error ? { status: "error", error: shopErrorMessage(error),
+      onRetry: isRetryable(error) ? () => { void query.refetch(); } : undefined } : { status: "ready" }}
     actions={order && isUnpaid(order.status) ? { primary: { label: t`Cancel order`, tone: "danger", pending: cancel.isPending,
-      pendingLabel: "Cancelling…", onClick: () => cancel.mutate(),
+      pendingLabel: t`Cancelling…`, onClick: () => cancel.mutate(),
       confirm: { title: t`Cancel this order?`, message: t`The items go back on sale. You have not paid anything for this order.`, confirmLabel: t`Cancel order` } } } : undefined}
-    banner={cancel.error ? { size: "inline", tone: "danger", lead: shopErrorMessage(cancel.error) } : undefined}
-    main={order ? <div className="grid gap-5"><ShopBuyerOrderView order={order} />
+    main={order ? <div className="grid gap-5"><ErrorText message={shopErrorMessage(cancel.error)}
+      onRetry={isRetryable(cancel.error) && isUnpaid(order.status) ? () => cancel.mutate() : undefined} /><ShopBuyerOrderView order={order} />
       <RouteLink className="desk-button justify-self-start" href={backHref.replace(/\/shop-orders$/, "/payments")}>
         {t`Payments, refunds and receipts`}</RouteLink>
     </div> : null} />;

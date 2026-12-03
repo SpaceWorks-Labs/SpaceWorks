@@ -103,6 +103,9 @@ export const registry: AreaRegistry = {
         "full (409)": [
           "features/inventory/EventRegistrationForm.signIn.test.tsx > explains a full event (409) without offering sign-in"
         ],
+        "members-only walk-in refusal": [
+          "features/inventory/__conditions__/EventRegistrationForm.conditions.test.tsx > explains the members-only refusal for a walk-in claim session"
+        ],
         "waiver": [
           "features/inventory/EventRegistrationForm.waiver.test.tsx > requires explicit consent and submits the exact current waiver tuple",
           "features/inventory/EventRegistrationForm.waiver.test.tsx > clears earlier consent when a live eligibility refresh changes the waiver"

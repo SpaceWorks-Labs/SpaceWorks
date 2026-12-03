@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { PublicLayout, CenteredCardLayout } from "../../components/layouts";
-import { EmptyState, StatusPill } from "../../components/ui";
+import { EmptyState, ErrorBlock, ErrorText, StatusPill } from "../../components/ui";
 
 import type { ArchivedPaymentSummary } from "../../generated/api";
 import { StructuredApiError, staffRequest } from "../../lib/api";
@@ -10,7 +10,7 @@ import { MemberPaymentRows, type MemberPayment } from "./MemberPayments";
 import { MemberCheckoutReturn } from "./MemberCheckoutReturn";
 import { memberPaymentErrorText } from "./memberPaymentErrors";
 import { LogoLoader } from "../../components/LogoLoader";
-import { isRetryable } from "../../lib/api/errors";
+import { isRetryable, isSurfaceOff } from "../../lib/api/errors";
 
 const MAKERSPACE_TONES = ["border-accent", "border-brand", "border-success", "border-warn"] as const;
 
@@ -59,12 +59,8 @@ function ArchivedMakerspacePayments({ summary }: { summary: ArchivedPaymentSumma
       {payments.isLoading ? (
         <LogoLoader label={t`Loading payment history…`} size={48} className="min-h-16 py-3" />
       ) : null}
-      {payments.isError ? (
-        <p className="mt-4 text-sm text-danger" role="alert">
-          {errorMessage(payments.error)}
-        </p>
-      ) : null}
-      {payments.data ? (
+      <ErrorBlock className="mt-4" error={payments.error} onRetry={() => void payments.refetch()} />
+      {!payments.error && payments.data ? (
         <MemberPaymentRows
           makerspaceId={summary.makerspace.id}
           payments={payments.data}
@@ -74,9 +70,8 @@ function ArchivedMakerspacePayments({ summary }: { summary: ArchivedPaymentSumma
         />
       ) : null}
       {checkout.isError ? (
-        <p className="mt-3 text-sm text-danger" role="alert">
-          {memberPaymentErrorText(checkout.error)}
-        </p>
+        <ErrorText message={isSurfaceOff(checkout.error) || (checkout.error instanceof StructuredApiError && checkout.error.status === 404 && (checkout.error.code === "not_found" || !checkout.error.code)) ? checkout.error.message : memberPaymentErrorText(checkout.error)}
+          onRetry={!payments.error && isRetryable(checkout.error) && checkout.variables !== undefined ? () => checkout.mutate(checkout.variables!) : undefined} />
       ) : null}
     </section>
   );

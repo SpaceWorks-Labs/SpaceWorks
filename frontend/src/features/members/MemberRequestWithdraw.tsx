@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { ConfirmDialog } from "../../components/ui";
+import { ConfirmDialog, ErrorBlock } from "../../components/ui";
 import { memberRequest } from "../../lib/api";
 
 export const WITHDRAWABLE = ["pending_approval", "accepted"];
@@ -26,7 +26,7 @@ export function MemberRequestWithdraw({ makerspaceId, makerspaceSlug, requestId 
     <button type="button" className="desk-button-ghost" disabled={withdraw.isPending} onClick={() => setConfirming(true)}>{t`Withdraw`}</button>
     <ConfirmDialog open={confirming} title={t`Withdraw this request?`} message={t`Staff stop preparing it and any items held for you go back on the shelf.`}
       confirmLabel={t`Withdraw request`} cancelLabel={t`Keep it`} tone="danger" pending={withdraw.isPending}
-      onConfirm={() => withdraw.mutate()} onCancel={() => setConfirming(false)} />
-    {withdraw.error ? <p role="alert" className="text-sm text-danger">{withdraw.error.message}</p> : null}
+      onConfirm={() => { setConfirming(false); withdraw.mutate(); }} onCancel={() => setConfirming(false)} />
+    <ErrorBlock error={withdraw.error} onRetry={() => setConfirming(true)} />
   </div>;
 }

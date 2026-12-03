@@ -3,6 +3,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { memberRequest } from "../../lib/api";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
+import { ErrorText } from "../../components/ui";
+import { isRetryable } from "../../lib/api/errors";
 import { BoxArt } from "../../components/BoxSpinner";
 
 export function MemberLoanRenew({ makerspaceId, makerspaceSlug, requestId }: {
@@ -24,6 +26,7 @@ export function MemberLoanRenew({ makerspaceId, makerspaceSlug, requestId }: {
     <button type="button" className="desk-button" disabled={renew.isPending || renew.isSuccess} onClick={() => renew.mutate()}>
       {renew.isPending ? <><BoxArt size={16} mono />{t`Renewing...`}</> : renew.isSuccess ? t`Loan renewed` : t`Renew loan`}
     </button>
-    {renew.error ? <p role="alert" className="text-sm text-danger">{eligibilityMessage(renew.error) ?? renew.error.message}</p> : null}
+    {renew.error ? <ErrorText message={eligibilityMessage(renew.error) ?? renew.error.message}
+      onRetry={isRetryable(renew.error) ? () => renew.mutate() : undefined} /> : null}
   </div>;
 }

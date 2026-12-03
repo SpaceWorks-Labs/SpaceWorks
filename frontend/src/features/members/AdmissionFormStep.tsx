@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Callout } from "../../components/ui";
+import { Callout, ErrorBlock, ErrorText } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
 import { StructuredApiError } from "../../lib/api";
 import { formatDateTime } from "../../lib/format";
@@ -34,11 +34,12 @@ export function AdmissionFormStep({ makerspaceId }: { makerspaceId: number }) {
     onSuccess: () => { void client.invalidateQueries({ queryKey: ["member"] }); },
   });
   if (form.isPending) return <LogoLoader label={t`Loading your form…`} size={48} className="min-h-16 py-3" />;
-  if (form.isError || !form.data) return <p role="alert" className="mt-3 text-sm text-danger">{t`Your form could not be loaded. Try again.`}</p>;
+  if (form.isError || !form.data) return <ErrorBlock error={form.error} onRetry={form.error instanceof StructuredApiError && form.error.status === 429 ? undefined : () => void form.refetch()} />;
   const current = answers ?? savedAnswers(form.data.answers);
   const body = send.error instanceof StructuredApiError ? send.error.body : null;
   const refusal = send.error instanceof StructuredApiError ? REFUSALS[send.error.code ?? ""]?.() : undefined;
   const submit = () => {
+    if (send.isPending) return;
     const next = validateCustomAnswers(form.data.schema, current);
     setErrors(next);
     if (!Object.keys(next).length) send.mutate(current);
@@ -52,6 +53,6 @@ export function AdmissionFormStep({ makerspaceId }: { makerspaceId: number }) {
         errors={{ ...errors, ...customAnswerErrors(body?.application_answers) }} />
       <button className="desk-button-brand w-full sm:w-fit" type="submit" disabled={send.isPending}>{send.isPending ? t`Sending…` : t`Send my form`}</button>
     </form> : null}
-    {refusal ? <p role="alert" className="text-sm text-danger">{refusal}</p> : send.error && !refusal ? <p role="alert" className="text-sm text-danger">{send.error.message}</p> : null}
+    {refusal ? <ErrorText message={refusal} /> : <ErrorBlock error={send.error} onRetry={send.error instanceof StructuredApiError && send.error.status === 429 ? undefined : submit} />}
   </div>;
 }

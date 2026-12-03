@@ -4,7 +4,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Copy, QrCode } from "lucide-react";
 import writerWasmUrl from "zxing-wasm/writer/zxing_writer.wasm?url";
 
-import { Field } from "../../components/ui";
+import { ErrorText, Field } from "../../components/ui";
+import { isRetryable, placeFieldErrors, StructuredApiError } from "../../lib/api/errors";
 import { memberRequest } from "../../lib/api";
 import { memberPaymentErrorText } from "./memberPaymentErrors";
 
@@ -48,7 +49,12 @@ export function OfflinePayment({ offline, onClaim, pending, error }: {
   const [reference, setReference] = useState("");
   const [paidOn, setPaidOn] = useState(() => new Date().toISOString().slice(0, 10));
   const [copied, setCopied] = useState(false);
-  const message = memberPaymentErrorText(error);
+  const message = error instanceof StructuredApiError && error.status === 404 && (error.code === "not_found" || !error.code) ? error.message : memberPaymentErrorText(error);
+  const fields = placeFieldErrors(error, ["reference", "paid_on"], message);
+  const referenceError = error instanceof StructuredApiError && error.code === "claim_reference_invalid";
+  const dateError = error instanceof StructuredApiError && error.code === "claim_date_invalid";
+  const general = referenceError || dateError ? "" : fields.general;
+  const submit = () => { if (!pending && offline.claimable) onClaim({ reference, paid_on: paidOn }); };
   return <div className="mt-3 grid gap-3 rounded-lg border border-line p-3 text-ink">
     {offline.upi ? <div className="grid gap-2 sm:grid-cols-[10rem_1fr] sm:items-center">
       {qr ? <img src={qr} className="aspect-square w-40 rounded-md border border-line bg-white p-1"
@@ -67,13 +73,13 @@ export function OfflinePayment({ offline, onClaim, pending, error }: {
     {offline.claim ? <p role="status" className="text-sm">{claimText(offline.claim.status) ?? offline.claim.status}
       {offline.claim.decision_note ? ` ${offline.claim.decision_note}` : ""}</p> : null}
     {offline.claimable ? <form className="grid gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-end"
-      onSubmit={event => { event.preventDefault(); onClaim({ reference, paid_on: paidOn }); }}>
-      <Field label={t`Transaction reference (UTR)`}><input className="desk-input code-text" required minLength={6} maxLength={35}
+      onSubmit={event => { event.preventDefault(); submit(); }}>
+      <Field label={t`Transaction reference (UTR)`} error={referenceError ? message : fields.on("reference")}><input className="desk-input code-text" required minLength={6} maxLength={35}
         value={reference} onChange={event => setReference(event.target.value)} /></Field>
-      <Field label={t`Paid on`}><input type="date" className="desk-input" required value={paidOn} onChange={event => setPaidOn(event.target.value)} /></Field>
+      <Field label={t`Paid on`} error={dateError ? message : fields.on("paid_on")}><input type="date" className="desk-input" required value={paidOn} onChange={event => setPaidOn(event.target.value)} /></Field>
       <button type="submit" className="desk-button" disabled={pending}>{t`I've paid`}</button>
     </form> : null}
-    {message ? <p role="alert" className="text-sm text-danger">{message}</p> : null}
+    {general ? <ErrorText message={general} onRetry={offline.claimable && !pending && isRetryable(error) && !(error instanceof StructuredApiError && error.status === 429) ? submit : undefined} /> : null}
   </div>;
 }
 
@@ -85,8 +91,10 @@ export function MemberPaymentOffline({ makerspaceId, paymentId, offline }: {
   const claim = useMutation({
     mutationFn: (body: { reference: string; paid_on: string }) => memberRequest(
       `/member/makerspaces/${makerspaceId}/payments/${paymentId}/paid-claim`, { method: "POST", body: JSON.stringify(body) }),
-    onSuccess: () => { void client.invalidateQueries({
-      predicate: query => query.queryKey[0] === "member" && query.queryKey.includes("payments") }); },
+    onSuccess: () => client.invalidateQueries({
+      predicate: query => query.queryKey[0] === "member"
+        && (query.queryKey.includes("payments") || query.queryKey[1] === "restricted-payments"),
+    }),
   });
   if (!offline.upi && !offline.claim && !offline.claimable && !(offline.instructions_unit && offline.instructions)) return null;
   return <OfflinePayment offline={offline} onClaim={body => claim.mutate(body)} pending={claim.isPending} error={claim.error} />;

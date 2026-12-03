@@ -2,6 +2,8 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
+import { ErrorText } from "../../components/ui";
+import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { BoxArt } from "../../components/BoxSpinner";
 import { StructuredApiError } from "../../lib/api";
 import { CustomFormFields } from "../forms/CustomFormFields";
@@ -29,8 +31,11 @@ export function MemberDetailsTask({ makerspaceId, status, onDone }: { makerspace
   });
   const body = send.error instanceof StructuredApiError ? send.error.body : null;
   const schema = status.application_schema;
-  const fieldErrors = { ...errors, ...customAnswerErrors(body?.answers ?? body?.custom_answers) };
+  const answerErrors = customAnswerErrors(body?.answers ?? body?.custom_answers);
+  const fields = placeFieldErrors(send.error, Object.keys(answerErrors).length ? ["answers", "custom_answers"] : []);
+  const fieldErrors = { ...errors, ...answerErrors };
   const submit = () => {
+    if (send.isPending) return;
     const found = validateCustomAnswers(status.application_schema, answers);
     setErrors(found);
     if (!Object.keys(found).length) send.mutate();
@@ -44,6 +49,6 @@ export function MemberDetailsTask({ makerspaceId, status, onDone }: { makerspace
       disabled={send.isPending} errors={fieldErrors} /> : null}
     <div><button className="desk-button-brand" type="submit" disabled={send.isPending}>
       {send.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Save my details`}</button></div>
-    {send.error ? <p role="alert" className="text-sm text-danger">{send.error.message}</p> : null}
+    <ErrorText message={fields.general} onRetry={isRetryable(send.error) ? submit : undefined} />
   </form>;
 }

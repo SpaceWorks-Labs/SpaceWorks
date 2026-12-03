@@ -2,8 +2,9 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 
-import { Field } from "../../components/ui";
+import { ErrorText, Field } from "../../components/ui";
 import { StructuredApiError, tenantPublicRequest } from "../../lib/api";
+import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { BoxArt } from "../../components/BoxSpinner";
 
 type Ack = { detail: string };
@@ -33,6 +34,7 @@ export function InvitationRequestForm({ slug }: { slug: string }) {
     onSuccess: () => setForm(EMPTY),
   });
   const set = (key: keyof typeof EMPTY, value: string) => setForm((current) => ({ ...current, [key]: value }));
+  const fields = placeFieldErrors(submit.error, ["name", "email", "phone", "message"], invitationErrorText(submit.error));
   const canSubmit = form.name.trim().length > 0 && form.email.trim().length > 0 && !submit.isPending;
 
   return (
@@ -52,17 +54,17 @@ export function InvitationRequestForm({ slug }: { slug: string }) {
           }}
         >
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label={t`Name`}>
+            <Field label={t`Name`} error={fields.on("name")}>
               <input className="desk-input" required maxLength={200} autoComplete="name" value={form.name} onChange={(event) => set("name", event.target.value)} />
             </Field>
-            <Field label={t`Email`}>
+            <Field label={t`Email`} error={fields.on("email")}>
               <input className="desk-input" required type="email" maxLength={254} autoComplete="email" value={form.email} onChange={(event) => set("email", event.target.value)} />
             </Field>
-            <Field label={t`Phone (optional)`} className="sm:col-span-2">
+            <Field label={t`Phone (optional)`} error={fields.on("phone")} className="sm:col-span-2">
               <input className="desk-input" type="tel" maxLength={32} autoComplete="tel" value={form.phone} onChange={(event) => set("phone", event.target.value)} />
             </Field>
           </div>
-          <Field label={t`Message (optional)`}>
+          <Field label={t`Message (optional)`} error={fields.on("message")}>
             <textarea className="desk-input min-h-24" maxLength={1000} value={form.message} onChange={(event) => set("message", event.target.value)} />
           </Field>
           <div className="hidden" aria-hidden="true">
@@ -73,9 +75,9 @@ export function InvitationRequestForm({ slug }: { slug: string }) {
           <button className="desk-button-brand w-full sm:w-fit" type="submit" disabled={!canSubmit}>
             {submit.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send request`}
           </button>
-          {submit.error ? (
-            <p className="text-sm text-danger" role="alert">{invitationErrorText(submit.error)}</p>
-          ) : null}
+          {fields.general ? <ErrorText message={fields.general}
+            onRetry={canSubmit && isRetryable(submit.error) && !(submit.error instanceof StructuredApiError && submit.error.status === 429)
+              ? () => submit.mutate() : undefined} /> : null}
         </form>
       )}
     </section>

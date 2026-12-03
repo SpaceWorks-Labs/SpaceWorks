@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { ConfirmDialog } from "../../components/ui";
+import { ConfirmDialog, ErrorBlock } from "../../components/ui";
 import { memberRequest, memberRequestBlob } from "../../lib/api";
 import { OwnerScoped, type FeedScope } from "./calendarFeeds/ownerScope";
 import { BoxArt } from "../../components/BoxSpinner";
@@ -62,7 +62,7 @@ function EventCalendarCard({ makerspaceId, makerspaceSlug, scope }: Props & { sc
       await queryClient.invalidateQueries({ queryKey: key });
     },
   });
-  const error = feed.error || download.error || issue.error || revoke.error;
+  const changing = issue.isPending || revoke.isPending;
 
   const replacing = Boolean(feed.data?.enabled);
   const question = replacing
@@ -75,11 +75,11 @@ function EventCalendarCard({ makerspaceId, makerspaceSlug, scope }: Props & { sc
       <button className="desk-button" type="button" disabled={download.isPending} onClick={() => download.mutate()}>
         {download.isPending ? <><BoxArt size={16} mono />{t`Preparing…`}</> : t`Download calendar`}
       </button>
-      <button className="desk-button" type="button" disabled={issue.isPending || feed.isLoading} onClick={() => setAsking("issue")}>
+      <button className="desk-button" type="button" disabled={changing || feed.isLoading || Boolean(feed.error)} onClick={() => setAsking("issue")}>
         {feed.data?.enabled ? t`Rotate subscription link` : t`Create subscription link`}
       </button>
       {feed.data?.enabled ? <button
-        className="desk-button-danger" type="button" disabled={revoke.isPending}
+        className="desk-button-danger" type="button" disabled={changing || Boolean(feed.error)}
         onClick={() => setAsking("revoke")}
       >{t`Revoke link`}</button> : null}
     </div>
@@ -95,9 +95,12 @@ function EventCalendarCard({ makerspaceId, makerspaceSlug, scope }: Props & { sc
     <ConfirmDialog open={asking === "issue"} title={replacing ? t`Replace private link?` : t`Create private link?`} message={question}
       tone="danger" confirmLabel={replacing ? t`Yes, replace link` : t`Yes, create link`}
       onCancel={() => setAsking(null)} onConfirm={() => { setAsking(null); issue.mutate(); }} />
-    <ConfirmDialog open={asking === "revoke"} title={t`Revoke private link?`} message={t`Revoke the current calendar subscription link?`}
+    <ConfirmDialog open={asking === "revoke"} title={t`Revoke private link?`} message={t`The current link will stop working for everyone who has it. You can create a new link later.`}
       tone="danger" confirmLabel={t`Yes, revoke link`}
       onCancel={() => setAsking(null)} onConfirm={() => { setAsking(null); revoke.mutate(); }} />
-    {error ? <p className="mt-2 text-xs text-danger" role="alert">{error instanceof Error ? error.message : t`Calendar action failed.`}</p> : null}
+    <ErrorBlock error={feed.error} onRetry={() => void feed.refetch()} />
+    <ErrorBlock error={download.error} onRetry={() => download.mutate()} />
+    <ErrorBlock error={issue.error} onRetry={() => setAsking("issue")} />
+    <ErrorBlock error={revoke.error} onRetry={() => setAsking("revoke")} />
   </div>;
 }

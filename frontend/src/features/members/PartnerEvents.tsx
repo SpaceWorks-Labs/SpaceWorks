@@ -1,18 +1,18 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
-import { isRetryable } from "../../lib/api/errors";
+import { isRetryable, placeFieldErrors, StructuredApiError } from "../../lib/api/errors";
+import { eligibilityMessage } from "../../lib/eligibilityCopy";
 import { formatLocale } from "../../lib/format";
 import { t } from "@lingui/core/macro";
-import { ListRow, Modal } from "../../components/ui";
-import { useEffect, useState } from "react";
+import { ErrorText, Field, ListRow, Modal } from "../../components/ui";
+import { useEffect, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { EventContactFallback } from "../events/EventContactFallback";
 import { EventConsentRepairForm } from "../events/EventConsentRepairForm";
-import { StructuredApiError } from "../../lib/api";
 import { EventTicketPicker } from "../events/EventTicketPicker";
 import { EventPrice } from "../events/EventPrice";
 import type { EventTicket } from "../events/eventTicketTypes";
 import type { CollaborativeEvent } from "../../generated/api";
+import { customAnswerErrors } from "../forms/customFormTypes";
 import { CustomFormFields } from "../forms/CustomFormFields";
 import type { CustomAnswers, CustomFormSchema } from "../forms/customFormTypes";
 import { staffRequest } from "../../lib/api";
@@ -43,6 +43,7 @@ export function PartnerEvents({
   slug: string; onAvailable?: (available: boolean) => void; visible?: boolean;
 }) {
   const queryClient = useQueryClient();
+  const ticketErrorId = useId();
   const events = useQuery({
     queryKey: ["member", slug, "partner-events"],
     queryFn: () => staffRequest<CollaborativeEventWithPolicy[]>(
@@ -102,12 +103,20 @@ export function PartnerEvents({
       // Without refetching, the component would keep showing and resubmitting the
       // superseded version on every retry until the user reloaded the page.
       queryClient.invalidateQueries({ queryKey: ["member", slug, "partner-events"] });
-      setAcceptedWaiver(null);
+      if (!isRetryable(error)) setAcceptedWaiver(null);
     },
   });
 
-  const rows = events.data ?? [];
-  useEffect(() => { onAvailable?.(Boolean(events.data?.length)); }, [events.data, onAvailable]);
+  const registrationBody = register.error instanceof StructuredApiError ? register.error.body : null;
+  const answerErrors = customAnswerErrors(registrationBody?.custom_answers);
+  const registrationFields = placeFieldErrors(register.error, [
+    "phone", "email", "invite_code", "promo_code", "ticket_type_id", ...(Object.keys(answerErrors).length ? ["custom_answers"] : []),
+  ], eligibilityMessage(register.error) ?? "");
+  const retryRegistration = register.error && isRetryable(register.error)
+    && !(register.error instanceof StructuredApiError && register.error.status === 429);
+  const rows = events.error ? [] : events.data ?? [];
+  const available = rows.length > 0;
+  useEffect(() => { onAvailable?.(available); }, [available, onAvailable]);
   const groups = rows.reduce<Array<{
     key: string; title: string | null; events: CollaborativeEventWithPolicy[];
   }>>((result, event) => {
@@ -157,6 +166,7 @@ export function PartnerEvents({
                   className="desk-button-brand"
                   disabled={!event.registration_open || register.isPending || (open && (blocked || (tickets.length > 0 && ticketId === null) || (event.ticket_selection_required && !tickets.length)))}
                   onClick={() => {
+                    register.reset();
                     if (mustExpand && !open) {
                       setPhone(""); setEmail(""); setNeedsPhone(false); setNeedsEmail(false);
                       setTicketId(null); setInviteCode(""); setPromoCode("");
@@ -187,10 +197,22 @@ export function PartnerEvents({
               {open ? <Modal open title={t`Register for ${event.title}`} onClose={() => { setOpenId(null); setAcceptedWaiver(null); }} footer={registrationButton}>
               <EventPrice amount={event.payment_amount ?? "0"} currency={event.currency ?? ""} tickets={tickets} ticketRequired={event.ticket_selection_required} />
               {open ? <div className="mt-3 grid gap-2">
-                <EventContactFallback needsPhone={needsPhone} needsEmail={needsEmail} phone={phone} email={email} onPhone={setPhone} onEmail={setEmail} disabled={register.isPending} />
-                <EventTicketPicker tickets={tickets} value={ticketId} onChange={setTicketId} currency={event.currency ?? ""} disabled={register.isPending} />
-                {event.registration_audience === "invite" ? <><label className="grid gap-1 text-sm">{t`Invitation code`}<input className="desk-input" autoCapitalize="characters" spellCheck={false} value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} /></label><p className="text-sm text-muted">{t`Leave blank if your verified account email was invited.`}</p></> : null}
-                {event.promo_codes_enabled ? <label className="grid gap-1 text-sm">{t`Promo code (optional)`}<input className="desk-input" autoCapitalize="characters" spellCheck={false} value={promoCode} onChange={(e) => setPromoCode(e.target.value)} /></label> : null}
+                {needsPhone ? <Field label={t`Contact phone`} hint={t`The event needs a contact number because your account has none.`} error={registrationFields.on("phone")}>
+                  <input className="desk-input" type="tel" required maxLength={64} autoComplete="tel" value={phone} disabled={register.isPending} onChange={e => setPhone(e.target.value)} />
+                </Field> : null}
+                {needsEmail ? <Field label={t`Contact email`} hint={t`The event needs a contact address because your account has none.`} error={registrationFields.on("email")}>
+                  <input className="desk-input" type="email" required maxLength={254} autoComplete="email" value={email} disabled={register.isPending} onChange={e => setEmail(e.target.value)} />
+                </Field> : null}
+                <div role="group" aria-label={t`Tickets`} aria-describedby={registrationFields.on("ticket_type_id") ? ticketErrorId : undefined}>
+                  <EventTicketPicker tickets={tickets} value={ticketId} onChange={setTicketId} currency={event.currency ?? ""} disabled={register.isPending} />
+                  {registrationFields.on("ticket_type_id") ? <p id={ticketErrorId} className="text-sm text-danger">{registrationFields.on("ticket_type_id")}</p> : null}
+                </div>
+                {event.registration_audience === "invite" ? <Field label={t`Invitation code`} hint={t`Leave blank if your verified account email was invited.`} error={registrationFields.on("invite_code")}>
+                  <input className="desk-input" autoCapitalize="characters" spellCheck={false} value={inviteCode} onChange={e => setInviteCode(e.target.value)} />
+                </Field> : null}
+                {event.promo_codes_enabled ? <Field label={t`Promo code (optional)`} error={registrationFields.on("promo_code")}>
+                  <input className="desk-input" autoCapitalize="characters" spellCheck={false} value={promoCode} onChange={e => setPromoCode(e.target.value)} />
+                </Field> : null}
               </div> : null}
               {!event.registration_open && event.effective_registration_cutoff_at ? <p className="mt-2 text-xs text-muted">{t`Closed at ${new Date(event.effective_registration_cutoff_at).toLocaleString(formatLocale())}`}</p> : null}
               {/* Unmounted when closed rather than hidden, so keyboard users cannot tab
@@ -218,10 +240,12 @@ export function PartnerEvents({
               ) : null}
               {schema ? (
                 <div className="mt-3">
-                  <CustomFormFields schema={schema} answers={answers} onChange={setAnswers} />
+                  <CustomFormFields schema={schema} answers={answers} onChange={setAnswers} disabled={register.isPending}
+                    errors={answerErrors} />
                 </div>
               ) : null}
-              {register.error ? <p role="alert" className="text-sm text-danger">{register.error.message}</p> : null}
+              <ErrorText message={registrationFields.general} onRetry={retryRegistration && event.registration_open && !blocked
+                && register.variables?.eventId === event.id ? () => { if (register.variables) register.mutate(register.variables); } : undefined} />
               </Modal> : <EventPrice amount={event.payment_amount ?? "0"} currency={event.currency ?? ""} tickets={tickets} ticketRequired={event.ticket_selection_required} />}
               {/* Consent repair belongs to an existing registration, so it stays outside the register sheet. */}
               {repairedConsent.includes(consentKey) ? <p role="status" className="mt-2 text-sm text-success-ink">{t`Your registration consent has been updated.`}</p> :
@@ -233,11 +257,9 @@ export function PartnerEvents({
           );
         })}</ul></section>)}
       </div>
-      {register.error && openId === null ? (
-        <p className="mt-2 text-sm text-danger" role="alert">
-          {register.error instanceof Error ? register.error.message : t`Could not register.`}
-        </p>
-      ) : null}
+      {register.error && openId === null ? <ErrorText message={registrationFields.general}
+        onRetry={retryRegistration && rows.some(event => event.id === register.variables?.eventId && event.registration_open
+          && !event.host_waiver) ? () => { if (register.variables) register.mutate(register.variables); } : undefined} /> : null}
     </section>
   );
 }

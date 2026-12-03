@@ -2,12 +2,12 @@ import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { ThemeToggle } from "../../components/ThemeToggle";
-import { EmptyState } from "../../components/ui";
+import { EmptyState, ErrorText } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
 import { logout, memberRequest, StructuredApiError } from "../../lib/api";
 import { MemberPaymentRows, type MemberPayment } from "./MemberPayments";
 import { memberPaymentErrorText } from "./memberPaymentErrors";
-import { isRetryable } from "../../lib/api/errors";
+import { isRetryable, isSurfaceOff } from "../../lib/api/errors";
 
 export function isRestrictedAccount(error: unknown) {
   return error instanceof StructuredApiError && error.status === 401
@@ -42,12 +42,13 @@ export function RestrictedPayments({ makerspaceId, name }: { makerspaceId: numbe
     {makerspaceId < 0 ? <div role="alert"><p>{t`Couldn't load your makerspace. Try again.`}</p>
       <button className="desk-button mt-3" onClick={() => window.location.reload()}>{t`Retry`}</button></div>
       : payments.isLoading ? <LogoLoader label={t`Loading payments...`} size={48} />
-      : payments.error ? <div role="alert"><p>{memberPaymentErrorText(payments.error)}</p>
+      : payments.error ? <div role="alert"><p>{payments.error instanceof StructuredApiError && payments.error.status === 404 && (payments.error.code === "not_found" || payments.error.body.detail === "Not found.") ? payments.error.message : memberPaymentErrorText(payments.error)}</p>
         {isRetryable(payments.error) ? <button className="desk-button mt-3" onClick={() => void payments.refetch()}>{t`Retry`}</button> : null}</div>
       : payments.data?.length ? <MemberPaymentRows makerspaceId={makerspaceId} payments={payments.data} refunds
         checkoutPaymentId={checkout.isPending ? checkout.variables : undefined} onCheckout={id => checkout.mutate(id)} />
       : <EmptyState message={t`Nothing to pay. You are all settled.`} />}
-    {checkout.error ? <p role="alert" className="text-sm text-danger">{memberPaymentErrorText(checkout.error)}</p> : null}
+    {checkout.error ? <ErrorText message={isSurfaceOff(checkout.error) || (checkout.error instanceof StructuredApiError && checkout.error.status === 404 && (checkout.error.code === "not_found" || !checkout.error.code)) ? checkout.error.message : memberPaymentErrorText(checkout.error)}
+      onRetry={!payments.error && isRetryable(checkout.error) && checkout.variables !== undefined ? () => checkout.mutate(checkout.variables!) : undefined} /> : null}
     {signOutError ? <p role="alert" className="text-sm text-danger">{t`Couldn't sign out. Try again.`}</p> : null}
   </main>;
 }

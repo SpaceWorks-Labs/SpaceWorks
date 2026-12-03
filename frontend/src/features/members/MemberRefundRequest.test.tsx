@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MemberRefundControl } from "./MemberRefundRequest";
@@ -37,6 +37,9 @@ describe("MemberRefundControl", () => {
     expect(screen.getByText("Refund under review")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Request refund" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Withdraw request" }));
+    const confirmation = await screen.findByRole("dialog", { name: "Withdraw this refund request?" });
+    expect(memberRequest).not.toHaveBeenCalled();
+    fireEvent.click(within(confirmation).getByRole("button", { name: "Withdraw request" }));
     await waitFor(() => expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/4/refund-requests/9/withdraw",
       { method: "POST", body: "{}" }));
     rerender(<QueryClientProvider client={new QueryClient()}><MemberRefundControl makerspaceId={4} payment={{ id: 31,

@@ -102,7 +102,7 @@ export function SubmissionEditor({ scope, uploadOrigins, formats, tracks = [], p
       onConsent={(id, checked) => change({ public_asset_ids: checked ? [...new Set([...project.public_asset_ids, id])] : project.public_asset_ids.filter(v => v !== id) })} />
     {active ? <StageChecklist stage={active} project={project} /> : null}
     <div className="flex flex-wrap gap-3"><ActionControl action={{ label: active ? t`Submit ${active.name}` : t`Submit project`, disabled: dirty || locked || Boolean(active?.blocked) || uploading || (project.asset_ids.length > 0 && !filesReady) || !project.title.trim() || !query.data?.allowed_actions.includes("submit"),
-      disabledReason: uploading ? "Wait for the upload to finish." : !filesReady && project.asset_ids.length ? "Wait for every file to pass validation." : dirty ? "Save your draft before submitting." : undefined, pending: mutation.isPending, onClick: () => void command("submit"),
+      disabledReason: uploading ? t`Wait for the upload to finish.` : !filesReady && project.asset_ids.length ? t`Wait for every file to pass validation.` : dirty ? t`Save your draft before submitting.` : undefined, pending: mutation.isPending, onClick: () => void command("submit"),
       confirm: { title: t`Submit this version?`, message: t`This captures your current project, team and ready files for judging.` } }} />
       <ActionControl action={{ label: t`Withdraw submission`, tone: "danger", disabled: uploading || !query.data?.allowed_actions.includes("withdraw"), pending: mutation.isPending,
         onClick: () => void command("withdraw"), confirm: { title: t`Withdraw this submission?`, message: t`Your project will no longer be eligible for judging or public display.` } }} /></div>

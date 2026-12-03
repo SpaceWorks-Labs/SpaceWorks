@@ -1,10 +1,11 @@
 import { formatDateTime, formatTime } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { useState } from 'react'
 import { ListLayout } from '../../../components/layouts'
 import { ActionControl, Card } from '../../../components/ui'
 import type { Booking, EventScope, Shift } from './types'
 import { errorText, useProgrammeCommand, useProgrammeList } from './api'
+import { officeHoursBookingStateLabel } from "./labels"
 import { isRetryable } from "../../../lib/api/errors";
 
 /** Team bookings at a hackathon; without `teamId` a drop-in attendee books for themself (#128 C-36, E2-f). */
@@ -27,12 +28,12 @@ export function OfficeHours({ scope, teamId }: { scope: EventScope; teamId?: num
     body={{ kind: 'rows', rows: <>{command.error ? <p role="alert" className="text-danger">{errorText(command.error)}</p> : null}
       {tab === 'slots' ? slots.data?.results.map(row => <Card key={row.id}><div className="flex flex-wrap justify-between gap-4"><div>
         <h2 className="title-section">{row.task}</h2><p className="text-sm text-muted">{formatDateTime(row.starts_at)} – {formatTime(row.ends_at)}</p>
-        <p className="text-sm text-muted">{row.available === null ? t`Places available` : t`${row.available} places available`}</p></div>
+        <p className="text-sm text-muted">{row.available === null ? t`Places available` : plural(row.available, { one: '# place available', other: '# places available' })}</p></div>
         <ActionControl action={{ label: who === 'team' ? t`Book for our team` : t`Book a place`, pending: command.isPending, disabled: row.available === 0,
-          disabledReason: row.available === 0 ? 'This slot is full.' : undefined,
+          disabledReason: row.available === 0 ? t`This slot is full.` : undefined,
           onClick: () => command.mutate({ path: `/office-hours/${row.id}/bookings/`, version: row.version, fields: teamId ? { team_id: teamId } : {} }) }} />
       </div></Card>) : bookings.data?.results.map(row => <Card key={row.id}><div className="flex flex-wrap justify-between gap-4"><div>
-        <h2 className="title-section">{t`Office hours · Slot ${row.slot_id}`}</h2><p className="text-sm text-muted">{row.state}</p></div>
+        <h2 className="title-section">{t`Office hours · Slot ${row.slot_id}`}</h2><p className="text-sm text-muted">{officeHoursBookingStateLabel(row.state)}</p></div>
         {row.allowed_actions.includes('cancel') ? <ActionControl action={{ label: who === 'team' ? t`Cancel team booking` : t`Cancel booking`, pending: command.isPending,
           confirm: { title: who === 'team' ? t`Cancel your team’s booking?` : t`Cancel your booking?`, message: t`The place will be available to others.` },
           onClick: () => command.mutate({ path: `/office-hours/bookings/${row.id}/cancel/`, version: row.version }) }} /> : null}

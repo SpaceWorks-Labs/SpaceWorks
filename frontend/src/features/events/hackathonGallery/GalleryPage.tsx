@@ -29,13 +29,13 @@ export function GalleryPage({ makerspaceSlug, publicToken, eventTitle, entryPubl
     error: query.error?.message, onRetry: isRetryable(query.error) ? () => { void query.refetch(); if (voting.publicQuery.error && isRetryable(voting.publicQuery.error)) void voting.publicQuery.refetch(); } : undefined };
   if (entryPublicId) {
     const entry = query.data && 'public_id' in query.data ? query.data as GalleryEntry : null;
-    return <><QueryErrors queries={[voting.publicQuery, voting.ballotQuery]} /><PublicDetailLayout title={entry?.title ?? eventTitle} tagline="Made at the shared bench" state={state}
+    return <><QueryErrors queries={[voting.publicQuery, voting.ballotQuery]} /><PublicDetailLayout title={entry?.title ?? eventTitle} tagline={t`Made at the shared bench`} state={state}
       sections={entry && !query.isError ? [{ id: 'project', label: t`The project`, content: <GalleryCard entry={entry} onDownload={onDownload} renderMemberCard={renderMemberCard} action={vote(entry)} /> }] : []}
       actionCard={{ title: t`Project record`, state: 'done', summary: t`Published with the team’s consent.`,
-        doneContent: 'File access follows current consent and the event’s retention deadline.', mobileBar: { summary: eventTitle, label: t`Project record` } }} /></>;
+        doneContent: t`File access follows current consent and the event’s retention deadline.`, mobileBar: { summary: eventTitle, label: t`Project record` } }} /></>;
   }
   const data = query.data && 'results' in query.data ? query.data as Page<GalleryEntry> : null;
-  return <><QueryErrors queries={[voting.publicQuery, voting.ballotQuery]} /><ListLayout header={{ title: `${eventTitle} projects`, subtitle: t`Projects shared by their teams.` }}
+  return <><QueryErrors queries={[voting.publicQuery, voting.ballotQuery]} /><ListLayout header={{ title: t`${eventTitle} projects`, subtitle: t`Projects shared by their teams.` }}
     state={searching && query.isError ? { status: 'ready' } : state}
     filters={{ toolbar: <div className="grid gap-4"><PeoplesChoiceBanner voting={voting} slug={makerspaceSlug} projectHref={projectHref} />
       <GallerySearchBar value={search} filters={fieldFilters} unavailable={searching && query.isError} onChange={next => { setSearch(next); setPage(1); }} /></div> }}

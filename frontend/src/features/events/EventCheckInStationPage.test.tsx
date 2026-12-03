@@ -26,7 +26,7 @@ it("keeps unsynced check-ins until explicit discard, then destroys local data be
   await unlock();
   fireEvent.click(screen.getByRole("button", { name: "Lock station" }));
   await screen.findByRole("dialog", { name: "Discard check-ins and lock?" });
-  expect(screen.getByText("1 unsynced check-ins will be permanently removed from this device before they reach the server.")).toBeVisible();
+  expect(screen.getByText("1 unsynced check-in will be permanently removed from this device before it reaches the server.")).toBeVisible();
   expect(wipeOfflineState).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Keep working" }));
   expect(screen.getByText("Offline operator ready")).toBeVisible();
@@ -36,6 +36,13 @@ it("keeps unsynced check-ins until explicit discard, then destroys local data be
   expect(wipeOfflineState).toHaveBeenCalledWith("station:token");
   expect(vi.mocked(wipeOfflineState).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(endStationSession).mock.invocationCallOrder[0]);
   expect(screen.getByLabelText("Station PIN")).toBeVisible();
+});
+it("shows the plural discard consequence for two queued check-ins", async () => {
+  vi.mocked(loadOfflineState).mockResolvedValue({ operations: [{ operation_id: "first" }, { operation_id: "second" }] } as unknown as OfflineCheckInState);
+  await unlock();
+  fireEvent.click(screen.getByRole("button", { name: "Lock station" }));
+  expect(await screen.findByText("2 unsynced check-ins will be permanently removed from this device before they reach the server.")).toBeVisible();
+  expect(wipeOfflineState).not.toHaveBeenCalled();
 });
 it("keeps the station open if its local queue cannot be read", async () => {
   vi.mocked(loadOfflineState).mockRejectedValue(new Error("Storage unavailable"));

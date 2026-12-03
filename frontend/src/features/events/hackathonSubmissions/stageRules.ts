@@ -1,5 +1,6 @@
 import { plural, t } from "@lingui/core/macro";
 import { StructuredApiError } from "../../../lib/api/errors";
+import { assetKindLabel, linkKindLabel } from "./kindLabels";
 import type { Project } from "./types";
 
 export type StageField = { key: string; label: string; type: "short_text" | "long_text" | "choice" | "url"; required: boolean;
@@ -31,6 +32,16 @@ export function stageAnswers(project: Project, stage: ParticipantStage): Record<
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, string> : {};
 }
 
+function videoHostLabel(host: string): string {
+  switch (host) {
+    case "google": return t`Google`;
+    case "loom": return t`Loom`;
+    case "vimeo": return t`Vimeo`;
+    case "youtube": return t`YouTube`;
+    default: return t`Unknown video host`;
+  }
+}
+
 export type CheckItem = { label: string; met: boolean };
 
 /** The requirement checklist, computed from the current draft (the server enforces it at submit). */
@@ -43,7 +54,7 @@ export function checklist(stage: ParticipantStage, project: Project): CheckItem[
   if (rules.min_files > 0) items.push({ label: plural(rules.min_files, { one: "At least # file", other: "At least # files" }), met: files >= rules.min_files });
   if (show.files && rules.max_files !== null) items.push({ label: plural(rules.max_files, { one: "No more than # file", other: "No more than # files" }), met: files <= rules.max_files });
   if (show.links && rules.max_links !== null) items.push({ label: plural(rules.max_links, { one: "No more than # link", other: "No more than # links" }), met: links.length <= rules.max_links });
-  for (const kind of rules.required_link_kinds) items.push({ label: t`A ${kind} link`, met: links.some(link => link.kind === kind) });
+  for (const kind of rules.required_link_kinds) items.push({ label: t`Required link: ${linkKindLabel(kind)}`, met: links.some(link => link.kind === kind) });
   if (!show.files && files) items.push({ label: t`No files (this stage takes links only)`, met: false });
   if (!show.links && links.length) items.push({ label: t`No links (this stage takes files only)`, met: false });
   const answers = stageAnswers(project, stage);
@@ -52,23 +63,24 @@ export function checklist(stage: ParticipantStage, project: Project): CheckItem[
 }
 
 const MB = 1024 * 1024;
-const list = (value: unknown) => (Array.isArray(value) ? value.map(String).join(", ") : "");
+const list = (value: unknown, label: (value: string) => string = String) =>
+  Array.isArray(value) ? value.map(item => label(String(item))).join(", ") : "";
 
 /** Plain-language copy for every typed stage error (#177-#180). */
 export function submissionErrorMessage(error: unknown, stage?: ParticipantStage) {
   if (!(error instanceof StructuredApiError)) return error instanceof Error ? error.message : "";
   const body = error.body; const limit = Number(body.limit);
-  const labels = (keys: unknown) => (Array.isArray(keys) ? keys.map(key => stage?.custom_fields.find(f => f.key === key)?.label ?? String(key)).join(", ") : "");
+  const labels = (keys: unknown) => (Array.isArray(keys) ? keys.map(key => stage?.custom_fields.find(f => f.key === key)?.label ?? t`Unknown question`).join(", ") : "");
   const copy: Record<string, string> = {
-    submission_link_required: t`Add a link of this kind before submitting: ${list(body.kinds)}.`,
+    submission_link_required: t`Add a link of this kind before submitting: ${list(body.kinds, linkKindLabel)}.`,
     submission_files_required: plural(limit, { one: "This stage needs at least # file.", other: "This stage needs at least # files." }),
     submission_too_many_files: plural(limit, { one: "This stage takes at most # file. Remove some first.", other: "This stage takes at most # files. Remove some first." }),
     submission_too_many_links: plural(limit, { one: "This stage takes at most # link. Remove some first.", other: "This stage takes at most # links. Remove some first." }),
     submission_files_disabled: t`This stage takes links only. Remove the files from this submission.`,
     submission_links_disabled: t`This stage takes files only. Remove the links from this submission.`,
-    submission_file_type_not_accepted: t`This stage accepts only these file types: ${list(body.families)}.`,
+    submission_file_type_not_accepted: t`This stage accepts only these file types: ${list(body.families, assetKindLabel)}.`,
     submission_file_too_large: t`Each file must be at most ${Math.round(limit / MB)} MB for this stage.`,
-    submission_video_host_not_allowed: t`Video links must be hosted on: ${list(body.hosts)}.`,
+    submission_video_host_not_allowed: t`Video links must be hosted on: ${list(body.hosts, videoHostLabel)}.`,
     submission_field_required: t`Answer these questions first: ${labels(body.fields)}.`,
     submission_field_invalid: t`Check your answers to: ${labels(body.fields)}.`,
     submission_content_required: t`Add at least one file or link before submitting.`,

@@ -1,10 +1,11 @@
 import { formatDateTime } from "../../../lib/format";
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { useState } from 'react'
 import { ListLayout } from '../../../components/layouts'
 import { ActionControl, Card } from '../../../components/ui'
 import { errorText, useProgrammeCommand, useProgrammeList } from './api'
 import type { EventScope, RoleApplication, Shift } from './types'
+import { contributionStateLabel } from "./labels"
 import { isRetryable } from "../../../lib/api/errors";
 
 export function ShiftBrowser({ scope, assignments }: { scope: EventScope; assignments: RoleApplication[] }) {
@@ -18,12 +19,13 @@ export function ShiftBrowser({ scope, assignments }: { scope: EventScope; assign
     body={{ kind: 'rows', rows: <>{command.error ? <p role="alert" className="text-danger">{errorText(command.error)}</p> : null}
       {query.data?.results.map(row => {
         const assignment = assignments.find(x => x.posting_id === row.posting_id && ['approved', 'applied'].includes(x.state))
+        const signupState = row.signup ? contributionStateLabel(row.signup.state) : null
         return <Card key={row.id}><div className="flex flex-wrap items-center justify-between gap-4"><div>
           <h2 className="title-section">{row.task}</h2><p className="text-sm text-muted">{formatDateTime(row.starts_at)} – {formatDateTime(row.ends_at)}</p>
-          <p className="text-sm text-muted">{row.zone}{row.available === null ? t` · Places available` : t` · ${row.available} places available`}</p>
-          {row.signup ? <p className="mt-2 text-sm">{t`Your signup: ${row.signup.state}`}</p> : null}</div>
+          <p className="text-sm text-muted">{row.zone}{row.available === null ? t` · Places available` : plural(row.available, { one: ' · # place available', other: ' · # places available' })}</p>
+          {signupState ? <p className="mt-2 text-sm">{t`Your signup: ${signupState}`}</p> : null}</div>
           {!row.signup ? <ActionControl action={{ label: t`Apply to shift`, pending: command.isPending,
-            disabled: !assignment, disabledReason: !assignment ? 'Apply to this volunteer role first.' : undefined,
+            disabled: !assignment, disabledReason: !assignment ? t`Apply to this volunteer role first.` : undefined,
             onClick: () => { if (assignment) command.mutate({ path: `/shifts/${row.id}/apply/`, version: row.version, fields: { role_assignment_id: assignment.id } }) } }} /> : null}
         </div></Card>
       })}</> }} />

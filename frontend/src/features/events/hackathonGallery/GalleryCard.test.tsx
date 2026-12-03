@@ -9,9 +9,9 @@ describe('live-consented project card', () => {
   it('has accessible downloads and safe external links', async () => {
     const download = vi.fn().mockResolvedValue(undefined);
     const { container } = render(<GalleryCard entry={galleryEntry(fixtures.gallery_entry)} onDownload={download} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Download slides' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download Slides' }));
     await waitFor(() => expect(download).toHaveBeenCalledTimes(1));
-    expect(screen.getByRole('link', { name: /repo/ })).toHaveAttribute('rel', 'noopener noreferrer external');
+    expect(screen.getByRole('link', { name: /Repository/ })).toHaveAttribute('rel', 'noopener noreferrer external');
     await expectNoA11yViolations(container);
   });
   it.each(['expired', 'withdrawn'] as const)('never renders a download control for %s files', state => {
@@ -21,7 +21,7 @@ describe('live-consented project card', () => {
   });
   it('surfaces revocation from a gateway without pretending the cached card grants access', async () => {
     render(<GalleryCard entry={galleryEntry(fixtures.gallery_entry)} onDownload={vi.fn().mockRejectedValue(new Error('This item is no longer public.'))} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Download slides' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Download Slides' }));
     expect(await screen.findByText('This item is no longer public.')).toBeVisible();
   });
 });

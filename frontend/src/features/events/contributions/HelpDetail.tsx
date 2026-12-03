@@ -6,6 +6,7 @@ import { DetailLayout } from '../../../components/layouts'
 import { ActionControl, Card, Field, StatusPill, Pagination } from '../../../components/ui'
 import type { EventScope, HelpComment, HelpRequest, Page } from './types'
 import { basePath, errorText, programmeKey, requestFor, useProgrammeCommand, useProgrammeDetail, type Surface } from './api'
+import { helpActionLabel, helpStateLabel } from "./labels"
 import { LogoLoader } from '../../../components/LogoLoader'
 import { isRetryable } from "../../../lib/api/errors";
 
@@ -30,7 +31,7 @@ export function HelpDetail({ scope, helpId, surface = 'member', onClose }: {
       { onSuccess: () => { if (['release', 'resolve'].includes(action) && surface === 'admin') onClose() } })
   }
   return <DetailLayout title={row?.category ?? t`Help request`} back={{ label: t`Back to queue`, onClick: onClose }}
-    status={row ? <StatusPill label={row.state} tone={row.state === 'resolved' ? 'success' : 'neutral'} /> : undefined}
+    status={row ? <StatusPill label={helpStateLabel(row.state)} tone={row.state === 'resolved' ? 'success' : 'neutral'} /> : undefined}
     state={query.isPending ? { status: 'loading' } : query.isError ? { status: 'error', error: errorText(query.error), onRetry: isRetryable(query.error) ? () => { void query.refetch() } : undefined } : { status: 'ready' }}
     main={<div className="grid gap-4"><Card><p className="whitespace-pre-wrap break-words">{row?.summary}</p>
       <p className="mt-3 text-sm text-muted">{row?.team_alias}{row?.zone?.table ? t` · Table ${row.zone.table}` : ''}</p>
@@ -40,15 +41,16 @@ export function HelpDetail({ scope, helpId, surface = 'member', onClose }: {
       {row?.allowed_actions.some(x => ['resolve', 'reopen'].includes(x)) ? <Field label={t`Resolution or follow-up note`}>
         <textarea className="desk-input min-h-24" maxLength={2000} value={note} onChange={event => setNote(event.target.value)} /></Field> : null}
       <div className="flex flex-wrap gap-2">{['release', 'resolve', 'reopen', 'cancel', 'renew'].filter(action => row?.allowed_actions.includes(action)).map(action =>
-        <ActionControl key={action} action={{ label: action === 'cancel' ? t`Cancel help request` : action.replace(/^./, x => x.toUpperCase()),
+        <ActionControl key={action} action={{ label: helpActionLabel(action),
           pending: command.isPending, disabled: ['resolve', 'reopen'].includes(action) && !note.trim(),
-          disabledReason: ['resolve', 'reopen'].includes(action) && !note.trim() ? 'Add a short note first.' : undefined,
+          disabledReason: ['resolve', 'reopen'].includes(action) && !note.trim() ? t`Add a short note first.` : undefined,
           confirm: action === 'cancel' ? { title: t`Cancel this help request?`, message: t`A claimed mentor will be released. Your team stays together.` } : undefined,
           onClick: () => perform(action) }} />)}</div>
       <section aria-label={t`Comments`} className="grid gap-3"><h2 className="title-section">{t`Conversation`}</h2>
         {comments.isPending ? <LogoLoader label={t`Loading comments…`} size={48} className="min-h-16 py-3" /> : null}
         {comments.error ? <p role="alert" className="text-danger">{errorText(comments.error)}</p> : null}
-        {comments.data?.results.map(item => <Card key={item.id}><p className="mb-2 text-xs text-muted">{item.origin === 'team' ? t`Team` : t`Mentor`} · {formatDateTime(item.created_at)}</p><p className="whitespace-pre-wrap break-words">{item.body}</p></Card>)}
+        {comments.isSuccess && !comments.data.results.length ? <p className="text-sm text-muted">{t`No messages yet`}</p> : null}
+        {comments.isSuccess && comments.data.results.map(item => <Card key={item.id}><p className="mb-2 text-xs text-muted">{item.origin === 'team' ? t`Team` : t`Mentor`} · {formatDateTime(item.created_at)}</p><p className="whitespace-pre-wrap break-words">{item.body}</p></Card>)}
         <Pagination page={page} totalPages={Math.ceil((comments.data?.count ?? 0) / 24)} onChange={setPage} />
         {row?.allowed_actions.includes('comment') ? <form className="grid gap-3" onSubmit={event => {
           event.preventDefault()

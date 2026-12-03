@@ -8,7 +8,7 @@ export function contributionRoleLabel(role: string): string {
     case "mentor": return t`Mentor`;
     case "judge": return t`Judge`;
     case "sponsor_rep": return t`Sponsor representative`;
-    default: return role.replace(/_/g, " ");
+    default: return t`Unknown role`;
   }
 }
 
@@ -24,7 +24,37 @@ export function contributionStateLabel(state: string): string {
     case "withdrawn": return t`Withdrawn`;
     case "revoked": return t`Revoked`;
     case "completed": return t`Completed`;
-    default: return state.replace(/_/g, " ");
+    default: return t`Unknown status`;
+  }
+}
+
+export function helpStateLabel(state: string): string {
+  switch (state) {
+    case "open": return t`Open`;
+    case "claimed": return t`Claimed`;
+    case "resolved": return t`Resolved`;
+    case "cancelled": return t`Cancelled`;
+    case "expired": return t`Expired`;
+    default: return t`Unknown status`;
+  }
+}
+
+export function helpActionLabel(action: string): string {
+  switch (action) {
+    case "release": return t`Release request`;
+    case "resolve": return t`Resolve request`;
+    case "reopen": return t`Reopen request`;
+    case "cancel": return t`Cancel help request`;
+    case "renew": return t`Renew claim`;
+    default: return t`Help action`;
+  }
+}
+
+export function officeHoursBookingStateLabel(state: string): string {
+  switch (state) {
+    case "booked": return t`Booked`;
+    case "cancelled": return t`Cancelled`;
+    default: return t`Unknown status`;
   }
 }
 
@@ -35,7 +65,7 @@ export function shiftAttendanceLabel(state: string): string {
     case "checked_in": return t`Checked in`;
     case "checked_out": return t`Checked out`;
     case "no_show": return t`No-show`;
-    default: return state.replace(/_/g, " ");
+    default: return t`Unknown status`;
   }
 }
 
@@ -48,6 +78,6 @@ export function shiftActionLabel(action: string): string {
     case "approve": return t`Approve`;
     case "verify-hours": return t`Verify hours`;
     case "adjust-hours": return t`Adjust hours`;
-    default: return action.replace(/[-_]/g, " ");
+    default: return t`Shift action`;
   }
 }

@@ -29,7 +29,7 @@ describe("stage parts and checklist", () => {
     const items = checklist(s, project({ asset_ids: [1], links: [{ kind: "repo", url: "https://github.com/a/b", public_requested: false }],
       form_answers: { "stage:7": { problem: "Water" } } }));
     expect(items).toEqual(expect.arrayContaining([
-      { label: "At least 2 files", met: false }, { label: "A repo link", met: true }, { label: "A video link", met: false },
+      { label: "At least 2 files", met: false }, { label: "Required link: Repository", met: true }, { label: "Required link: Video", met: false },
       { label: "No more than 1 link", met: true }, { label: "Answer: Problem statement", met: true }]));
   });
 
@@ -43,15 +43,15 @@ describe("stage parts and checklist", () => {
 describe("stage error copy", () => {
   const s = stage({}, { custom_fields: [{ key: "problem", label: "Problem statement", type: "long_text", required: true }] });
   it.each([
-    [{ code: "submission_link_required", kinds: ["repo"] }, "Add a link of this kind before submitting: repo."],
+    [{ code: "submission_link_required", kinds: ["repo"] }, "Add a link of this kind before submitting: Repository."],
     [{ code: "submission_files_required", limit: "2" }, "This stage needs at least 2 files."],
     [{ code: "submission_too_many_files", limit: "1" }, "This stage takes at most 1 file. Remove some first."],
     [{ code: "submission_too_many_links", limit: "3" }, "This stage takes at most 3 links. Remove some first."],
     [{ code: "submission_files_disabled" }, "This stage takes links only. Remove the files from this submission."],
     [{ code: "submission_links_disabled" }, "This stage takes files only. Remove the links from this submission."],
-    [{ code: "submission_file_type_not_accepted", families: ["deck", "images"] }, "This stage accepts only these file types: deck, images."],
+    [{ code: "submission_file_type_not_accepted", families: ["deck", "images"] }, "This stage accepts only these file types: Slides, Image."],
     [{ code: "submission_file_too_large", limit: String(5 * 1024 * 1024) }, "Each file must be at most 5 MB for this stage."],
-    [{ code: "submission_video_host_not_allowed", hosts: ["youtube"] }, "Video links must be hosted on: youtube."],
+    [{ code: "submission_video_host_not_allowed", hosts: ["youtube"] }, "Video links must be hosted on: YouTube."],
     [{ code: "submission_field_required", fields: ["problem"] }, "Answer these questions first: Problem statement."],
     [{ code: "not_shortlisted" }, "Your team was not shortlisted for this stage."],
     [{ code: "stage_already_submitted" }, "This stage takes one submission only, and your team has already submitted it."],

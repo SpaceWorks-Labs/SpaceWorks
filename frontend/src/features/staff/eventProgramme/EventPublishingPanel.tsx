@@ -57,7 +57,7 @@ export function EventPublishingPanel({ eventId, uploadsPending = false }: { even
         approvalLocked={event.data?.status !== "draft"} />
       <label className="grid gap-1 text-sm font-semibold">{t`Publishing`}<select className="desk-input font-normal" value={row.status} disabled={closed} onChange={e => edit({ status: e.target.value as Publishing["status"] })}>
           <option value="draft">{t`Keep as a draft`}</option><option value="published">{t`Publish the event`}</option>
-          {closed ? <option value={row.status}>{row.status}</option> : null}
+          {closed ? <option value={row.status}>{row.status === "cancelled" ? t`Cancelled` : t`Completed`}</option> : null}
         </select>
       </label>
       <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={release} disabled={row.website_revision === null || uploadsPending || save.isPending} onChange={e => setRelease(e.target.checked)} />{t`Release the currently saved website revision with this change`}</label>

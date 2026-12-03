@@ -3,6 +3,7 @@ import { t } from "@lingui/core/macro";
 import { useState, type ReactNode } from 'react';
 import { Download, ExternalLink, Users } from 'lucide-react';
 import { ErrorBlock, StatusPill } from '../../../components/ui';
+import { assetKindLabel, linkKindLabel } from "../hackathonSubmissions/kindLabels";
 import type { GalleryAsset, GalleryEntry } from './types';
 
 export function GalleryCard({ entry, onDownload, href, renderMemberCard, action }: { entry: GalleryEntry; onDownload: (asset: GalleryAsset) => Promise<void>; href?: string;
@@ -25,13 +26,13 @@ export function GalleryCard({ entry, onDownload, href, renderMemberCard, action 
     {entry.files_state === 'available' ? <>
       {entry.assets.length ? <div className="overflow-x-auto"><table className="w-full text-left text-sm"><caption className="py-2 text-left font-semibold">{t`Project files`}</caption>
         <thead><tr><th scope="col" className="p-2">{t`Type`}</th><th scope="col" className="p-2">{t`Size`}</th><th scope="col" className="p-2">{t`Download`}</th></tr></thead>
-        <tbody>{entry.assets.map(asset => <tr key={asset.public_id} className="border-t border-line"><th scope="row" className="p-2 font-medium">{asset.kind} · {asset.mime}</th>
+        <tbody>{entry.assets.map(asset => <tr key={asset.public_id} className="border-t border-line"><th scope="row" className="p-2 font-medium">{assetKindLabel(asset.kind)} · {asset.mime}</th>
           <td className="p-2">{t`${new Intl.NumberFormat(formatLocale()).format(asset.bytes)} bytes`}</td><td className="p-2"><button type="button" className="desk-button min-h-11" disabled={pending} onClick={async () => {
             setPending(true); setError(null); try { await onDownload(asset); } catch (error) { setError(error); } finally { setPending(false); }
-          }}><Download size={18} aria-hidden="true" /> {t` Download ${asset.kind}`}</button></td></tr>)}</tbody>
+          }}><Download size={18} aria-hidden="true" /> {t`Download ${assetKindLabel(asset.kind)}`}</button></td></tr>)}</tbody>
       </table></div> : null}
       <ul className="flex flex-wrap gap-3">{entry.links.map(link => <li key={link.url}><a className="inline-flex min-h-11 items-center gap-2 underline underline-offset-4" href={link.url} target="_blank" rel="noopener noreferrer external">
-        {link.kind}<ExternalLink size={16} aria-hidden="true" /><span className="sr-only"> {t` (opens in a new tab)`}</span></a></li>)}</ul>
+        {linkKindLabel(link.kind)}<ExternalLink size={16} aria-hidden="true" /><span className="sr-only"> {t` (opens in a new tab)`}</span></a></li>)}</ul>
     </> : <p className="text-sm text-muted">{entry.files_state === 'expired' ? t`The file-retention period ended. The project record and its content hash remain.` : t`The team has made the project files private.`}</p>}
     <ErrorBlock error={error} /><p role="status" className="sr-only">{pending ? t`Preparing download…` : ''}</p>
   </article>;

@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { ExternalLink, Plus, Trash2 } from "lucide-react";
 import { Field } from "../../../components/ui";
+import { linkKindLabel } from "./kindLabels";
 import type { ProjectLink } from "./types";
 
 const kinds: ProjectLink["kind"][] = ["repo", "demo", "video", "slides", "cad", "pcb", "firmware", "other"];
@@ -14,7 +15,7 @@ export function LinkEditor({ value, onChange, disabled = false }: {
     {value.map((link, index) => <div key={index} className="grid gap-3 rounded-xl border border-line p-4">
       <Field label={t`Link ${index + 1} type`}><select className="desk-input min-h-11" value={link.kind}
         onChange={event => update(index, { kind: event.target.value as ProjectLink["kind"] })}>
-        {kinds.map(kind => <option key={kind} value={kind}>{kind}</option>)}</select></Field>
+        {kinds.map(kind => <option key={kind} value={kind}>{linkKindLabel(kind)}</option>)}</select></Field>
       <Field label={t`Link ${index + 1} URL`} hint={t`HTTPS only. Links open in a new tab.`}><input className="desk-input min-h-11" type="url"
         maxLength={2048} value={link.url} onChange={event => update(index, { url: event.target.value })} /></Field>
       <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={link.public_requested}

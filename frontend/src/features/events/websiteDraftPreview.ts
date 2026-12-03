@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import type { PublicEventEditorialSection } from "../../generated/api";
 import { previewSessions } from "./websiteProgramme";
 import { websiteGroups, type EventWebsite, type PublicEventWebsiteData, type WebsiteTarget } from "./websiteTypes";
@@ -25,7 +26,7 @@ export function websiteDraftPreview(page: EventWebsite, target: WebsiteTarget, i
       }) } }];
       case "team": return [{ ...section, payload: { ...section.payload, entries: section.payload.entries.map(entry => entry.kind === "explicit"
         ? { id: entry.id, kind: "explicit" as const, display_name: entry.display_name, role: entry.role, url: entry.url }
-        : { id: entry.id, kind: "explicit" as const, display_name: "Linked member · checked on publication", role: entry.role }) } }];
+        : { id: entry.id, kind: "explicit" as const, display_name: t`Linked member · checked on publication`, role: entry.role }) } }];
       default: return [];
     }
   });

@@ -43,9 +43,9 @@ export function PeoplesChoiceBanner({ voting, slug, projectHref }: { voting: Peo
   if (!pub) return null;
   if (pub.award) return <PeoplesChoiceAward award={pub.award} projectHref={projectHref} />;
   const audience = pub.audience === 'attendees' ? t`Checked-in attendees` : t`Signed-in members`;
-  const timing = pub.state === 'scheduled' ? `Voting opens ${when(pub.opens_at)}.`
-    : pub.state === 'open' ? (pub.closes_at ? `Voting is open until ${when(pub.closes_at)}.` : 'Voting is open.')
-      : 'Voting has closed. The result appears here once the organisers publish it.';
+  const timing = pub.state === 'scheduled' ? t`Voting opens ${when(pub.opens_at)}.`
+    : pub.state === 'open' ? (pub.closes_at ? t`Voting is open until ${when(pub.closes_at)}.` : t`Voting is open.`)
+      : t`Voting has closed. The result appears here once the organisers publish it.`;
   return <section className="grid gap-3 rounded-xl border border-line bg-panel p-5" aria-label={t`People's choice`}>
     <div className="flex items-start gap-3"><Heart className="mt-1 text-accent-ink" aria-hidden="true" /><div className="grid gap-1">
       <h2 className="title-section">{t`People’s choice`}</h2>
@@ -71,5 +71,5 @@ export function VoteButton({ voting, entryId, title }: { voting: PeoplesChoiceVo
     disabled={!ballot.can_vote || chosen || vote.isPending}
     onClick={() => vote.mutate({ entry: entryId, version: ballot.version })}>
     <Heart size={18} aria-hidden="true" />{chosen ? t`Your vote` : ballot.entry_public_id ? t`Move my vote here` : t`Vote`}{' '}
-    <span className="sr-only">for {title}</span></button>;
+    <span className="sr-only">{t`for ${title}`}</span></button>;
 }

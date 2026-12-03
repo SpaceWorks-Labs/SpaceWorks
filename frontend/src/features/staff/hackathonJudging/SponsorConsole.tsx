@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { DetailLayout } from '../../../components/layouts';
 import { ErrorBlock, Field, Pagination } from '../../../components/ui';
 import { staffRequest } from '../../../lib/api';
+import { linkKindLabel } from '../../events/hackathonSubmissions/kindLabels';
 import type { Page } from '../../events/hackathonGallery/types';
 import { judgingKey, useJudging } from './api';
 import type { Scope } from './types';
@@ -30,10 +31,11 @@ function SponsorConsoleContent({ scope, sponsorId, sponsorName, renderProjectFil
       <p className="text-sm text-muted">{t`Only projects in your assigned sponsor tracks appear here. Résumés appear only with the participant’s current recruiting consent.`}</p>
       <Field label={t`Sponsor prize for a winner proposal`}><select className="desk-input min-h-11" value={prizeId} onChange={e => setPrizeId(e.target.value)}>
         <option value="">{t`Choose your prize`}</option>{prizeOptions.map(prize => <option key={prize.id} value={prize.id}>{prize.name}</option>)}</select></Field>
+      {query.isSuccess && !query.data.results.length ? <p className="text-sm text-muted">{t`No projects in your sponsor tracks yet.`}</p> : null}
       {!query.isError && query.data?.results.map(project => <article key={project.snapshot_id} className="grid gap-3 rounded-xl border border-line bg-panel p-4">
         <h2 className="title-section">{project.title}</h2><p className="whitespace-pre-wrap text-sm">{project.description}</p>
         {renderProjectFiles(project.snapshot_id, project.asset_ids)}
-        {project.links.map(link => <a key={link.url} className="inline-flex min-h-11 items-center underline" href={link.url} rel="noopener noreferrer" target="_blank">{link.kind}<span className="sr-only"> {t` (opens in a new tab)`}</span></a>)}
+        {project.links.map(link => <a key={link.url} className="inline-flex min-h-11 items-center underline" href={link.url} rel="noopener noreferrer" target="_blank">{linkKindLabel(link.kind)}<span className="sr-only"> {t` (opens in a new tab)`}</span></a>)}
         {project.resumes.map(resume => <button className="desk-button min-h-11" key={resume.asset_id} type="button" disabled={pending} onClick={async () => {
           setPending(true); setDownloadError(null); try { await downloadResume(resume.asset_id); } catch (error) { setDownloadError(error); } finally { setPending(false); }
         }}>{t`Download consented recruiting résumé ${resume.asset_id}`}</button>)}

@@ -26,7 +26,7 @@ def _valid(row):
 
 def save_posting(*, actor, event_id, payload, posting_id=None):
     if posting_id is None:
-        missing = {key: "This field is required." for key in ("role", "title", "opens_at", "closes_at") if key not in payload}
+        missing = {key: gettext("This field is required.") for key in ("role", "title", "opens_at", "closes_at") if key not in payload}
         if missing:
             raise ValidationError(missing)
     schema = ports().forms.validate_schema(schema=payload["form_schema"]) if "form_schema" in payload else None
@@ -84,7 +84,7 @@ def _zero(payload):
 
 def save_shift(*, actor, event_id, payload, shift_id=None):
     if shift_id is None:
-        missing = {key: "This field is required." for key in ("posting_id", "starts_at", "ends_at", "signup_deadline", "task") if key not in payload}
+        missing = {key: gettext("This field is required.") for key in ("posting_id", "starts_at", "ends_at", "signup_deadline", "task") if key not in payload}
         if missing:
             raise ValidationError(missing)
     def mutate(event, locks):
@@ -147,7 +147,7 @@ def save_shift(*, actor, event_id, payload, shift_id=None):
 
 def save_role(*, actor, event_id, payload, assignment_id=None):
     if assignment_id is None:
-        missing = {key: "This field is required." for key in ("member_id", "role") if key not in payload}
+        missing = {key: gettext("This field is required.") for key in ("member_id", "role") if key not in payload}
         if missing:
             raise ValidationError(missing)
     def mutate(event, locks):

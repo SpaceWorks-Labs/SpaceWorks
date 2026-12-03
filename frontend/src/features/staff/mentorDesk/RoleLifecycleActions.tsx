@@ -16,9 +16,15 @@ export function RoleLifecycleActions({ scope, row }: { scope: EventScope; row: R
   const [doneReference, setDoneReference] = useState('')
   const [verified, setVerified] = useState('')
   const actions = row.imported_inert ? ['reconfirm'] : row.state === 'approved' ? ['complete', 'reopen-answers'] : ['proposed', 'applied'].includes(row.state) ? ['reject', 'reopen-answers'] : []
+  const labels: Record<string, string> = {
+    complete: t`Complete role`,
+    'reopen-answers': t`Reopen answers as a new revision`,
+    reconfirm: t`Request imported role reconfirmation`,
+    reject: t`Decline application`,
+  }
   return <div className="mt-4 grid gap-3">
     <Field label={t`Reason for application ${row.id}`}><textarea className="desk-input" maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} /></Field>
-    <div className="flex flex-wrap gap-2">{actions.map(action => <ActionControl key={action} action={{ label: ({ complete: 'Complete role', 'reopen-answers': 'Reopen answers as a new revision', reconfirm: 'Request imported role reconfirmation', reject: 'Decline application' })[action] ?? action,
+    <div className="flex flex-wrap gap-2">{actions.map(action => <ActionControl key={action} action={{ label: labels[action] ?? t`Role action`,
       pending: command.isPending, disabled: !reason.trim(), disabledReason: !reason.trim() ? t`Add a reason first.` : undefined,
       onClick: () => command.mutate({ path: `/roles/${row.id}/${action}/`, version: row.version, fields: { reason } }) }} />)}</div>
     <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">{t`Training or briefing exception`}</summary>

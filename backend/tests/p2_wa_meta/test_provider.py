@@ -5,13 +5,45 @@ import pytest
 import requests
 from django.utils import timezone
 
+from apps.hardware_requests.models import HardwareRequest
+from apps.hardware_requests.notifications_p2_requests import request_revision
+from apps.integrations.models_contract import NotificationDelivery
 from apps.integrations.models_endpoints import WhatsAppTemplate
+from apps.integrations.notification_outbox import emit
+from apps.integrations.notification_projection import addressed_context
+from apps.integrations.notification_providers import ProviderResult, provider_for
+from apps.integrations.notification_sender import configuration_sender_key
 from apps.integrations.notification_wa_meta import MetaWhatsAppProvider, register_meta_provider
 from apps.integrations.notification_wa_meta_http import credentials
+from apps.integrations.notification_wa_meta_reference import referenced_delivery
 from apps.integrations.notification_wa_meta_templates import sync_templates
 from apps.integrations.notification_wa_window import in_session_window
 
 pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def accepted_delivery(wa):
+    def create(endpoint):
+        row = HardwareRequest.objects.create(
+            makerspace=wa.space, requester=wa.user, requester_username=wa.user.username,
+            requester_contact_email=wa.user.email, status=HardwareRequest.Status.ACCEPTED,
+        )
+        # Decision 602 / R1-2: the envelope carries only the reviewed addressed context.
+        context = addressed_context(wa.space, "hardware_requests", "accepted", "requester", {"request": row})
+        envelope = emit(
+            makerspace=wa.space, recipient=wa.user, feature="hardware_requests", stream="hardware",
+            event="accepted", audience="requester", dedup_key=f"meta-delivery:{row.pk}",
+            source_kind="hardware.request", source_id=row.pk, revision=request_revision(row),
+            subject=row, context={"locale": "en", **context},
+        )
+        return NotificationDelivery.objects.create(
+            makerspace=wa.space, envelope=envelope, endpoint=endpoint, channel="whatsapp", provider="meta",
+            target_key=f"endpoint:{endpoint.pk}", integration_generation=endpoint.integration_generation,
+            integration_identity=endpoint.integration_identity, sender_key=configuration_sender_key(wa.config),
+            attempt_count=1,
+        )
+    return create
 
 
 def http(monkeypatch, *, code=200, payload=None, retry_after=""):
@@ -20,8 +52,7 @@ def http(monkeypatch, *, code=200, payload=None, retry_after=""):
         calls.append((method, url, kwargs))
         body = payload if payload is not None else {"messages": [{"id": "wamid.accepted"}]}
         if method == "GET" and payload is None:
-            # Meta approves a template with a body whose {{1}}..{{n}} placeholders match the bound variables
-            # (document_header_approved); mirror each stored binding so the sync keeps it approved.
+            # Return an approved Meta body with one positional placeholder per bound variable.
             body = {"data": [{"name": row.template_name, "language": row.locale, "status": "APPROVED",
                 "components": [{"type": "BODY", "text": " ".join(["Body"] + ["{{%d}}" % n for n in range(1, len(row.variables) + 1)])}]}
                 for row in WhatsAppTemplate.objects.all()]}
@@ -31,7 +62,6 @@ def http(monkeypatch, *, code=200, payload=None, retry_after=""):
 
 
 def test_provider_registration_is_idempotent(wa):
-    from apps.integrations.notification_providers import provider_for
     register_meta_provider()
     register_meta_provider()
     assert isinstance(provider_for(wa.config), MetaWhatsAppProvider)
@@ -54,41 +84,52 @@ def test_readiness_follows_the_whatsapp_module(wa):
     assert not wa.provider._ready()
 
 
-def test_free_text_inside_window(wa, monkeypatch):
+def test_free_text_inside_window(wa, monkeypatch, accepted_delivery):
     calls = http(monkeypatch)
-    endpoint = wa.endpoint(last_inbound_at=timezone.now() - timedelta(minutes=1))
-    result = wa.provider.send(wa.delivery(endpoint), {"text": "Loan accepted"})
-    assert result.accepted and result.provider_id == "wamid.accepted"
+    delivery = accepted_delivery(wa.endpoint(last_inbound_at=timezone.now() - timedelta(minutes=1)))
+    result = wa.provider.send(delivery, {"text": "Private rendered body"})
+    assert result == ProviderResult(True, provider_id="wamid.accepted")
     assert len(calls) == 1
     method, url, args = calls[0]
     assert method == "POST" and url.endswith("/300/messages")
-    assert args["json"]["text"]["body"] == "Loan accepted"
-    assert args["json"]["to"] == "15551234567"
+    content = args["json"]
+    assert referenced_delivery(wa.config, content.pop("biz_opaque_callback_data")) == (delivery.pk, 1)
+    assert content == {
+        "messaging_product": "whatsapp", "recipient_type": "individual", "to": "15551234567", "type": "text",
+        "text": {"body": f"{wa.space.name}: hardware requests accepted. Please check your account.", "preview_url": False},
+    }
     assert args["headers"]["Authorization"] == "Bearer test-permanent-token"
     assert args["allow_redirects"] is False and args["timeout"] == (5, 15)
 
 
 @pytest.mark.parametrize("hours", [24, 25])
-def test_free_text_outside_window_requires_binding(wa, monkeypatch, hours):
+def test_free_text_outside_window_requires_binding(wa, monkeypatch, hours, accepted_delivery):
     calls = http(monkeypatch)
-    endpoint = wa.endpoint(last_inbound_at=timezone.now() - timedelta(hours=hours))
-    result = wa.provider.send(wa.delivery(endpoint), {"text": "Private rendered body"})
-    assert not result.accepted and result.error_code == "template_required"
-    assert all(method == "GET" for method, _, _ in calls)
+    delivery = accepted_delivery(wa.endpoint(last_inbound_at=timezone.now() - timedelta(hours=hours)))
+    result = wa.provider.send(delivery, {"text": "Private rendered body"})
+    assert result == ProviderResult(False, error_code="template_required", sanitized_error="template_required")
+    assert [method for method, _, _ in calls] == ["GET"]
 
 
-def test_approved_template_uses_only_bound_safe_context(wa, monkeypatch):
+def test_approved_template_uses_only_bound_safe_context(wa, monkeypatch, accepted_delivery):
     calls = http(monkeypatch)
     binding = WhatsAppTemplate.objects.create(configuration=wa.config, event="accepted", audience="requester",
-        template_name="loan_approved", locale="en", variables=["reference"], approved=True)
-    endpoint = wa.endpoint()
-    result = wa.provider.send(wa.delivery(endpoint), {"text": "Private rendered body",
+        feature="hardware_requests", template_name="loan_approved", locale="en", variables=["request.id"], needs_review=True)
+    delivery = accepted_delivery(wa.endpoint())
+    result = wa.provider.send(delivery, {"text": "Private rendered body", "request.id": "unreviewed rendered value",
         "whatsapp_template": {"name": "attacker_template", "variables": ["secret"]}})
-    assert result.accepted
+    assert result == ProviderResult(True, provider_id="wamid.accepted")
+    assert [method for method, _, _ in calls] == ["GET", "POST"]
+    binding.refresh_from_db()
+    assert (binding.approved, binding.needs_review, binding.validation_schema) == (True, False, {"body": ["request.id"]})
     content = calls[-1][2]["json"]
-    assert content["type"] == "template" and content["template"]["name"] == binding.template_name
-    assert content["template"]["language"] == {"code": "en"}
-    assert content["template"]["components"] == [{"type": "body", "parameters": [{"type": "text", "text": "LOAN-123"}]}]
+    assert referenced_delivery(wa.config, content.pop("biz_opaque_callback_data")) == (delivery.pk, 1)
+    assert content == {
+        "messaging_product": "whatsapp", "recipient_type": "individual", "to": "15551234567", "type": "template",
+        "template": {"name": binding.template_name, "language": {"code": "en"},
+                     "components": [{"type": "body", "parameters": [
+                         {"type": "text", "text": delivery.envelope.source_id}]}]},
+    }
     assert "Private rendered body" not in str(content)
 
 

@@ -1,5 +1,7 @@
 """Initial OpenAPI schema settings."""
 
+from config import settings_enum_names as _enum_names
+
 SPECTACULAR_SETTINGS = {
     "TITLE": "Space Works API",
     "DESCRIPTION": (
@@ -104,3 +106,5 @@ SPECTACULAR_SETTINGS = {
         {"name": "API key requests", "description": "Staff requests for a superadmin to issue an API client."},
     ],
 }
+
+SPECTACULAR_SETTINGS["ENUM_NAME_OVERRIDES"].update(_enum_names.ENUM_NAME_OVERRIDES_1_0)

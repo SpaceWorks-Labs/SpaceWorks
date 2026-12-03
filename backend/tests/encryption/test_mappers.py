@@ -53,10 +53,11 @@ def test_registry_matches_the_post_b7c_source_and_secondary_allowlists():
     # Release 2: membership lifecycle (L4), repairs (L16), ID cards (L3), ticketing (L6), donations (L18),
     # participation (L21a), shop (L22) and prize claims (hack money) add 47 source fields.
     # 0.12.0: +8 (EquipmentProposalReceipt/UseReceipt intent_snapshot, MinorProfile x4, GuardianConsent.signed_name, Incident.involved_note).
-    assert len(SOURCE_FIELDS) == 149
+    # Join package: +MemberAnswer.value, +QuizAttempt.answers (and one more registered source field; 1.0.0 coverage run).
+    assert len(SOURCE_FIELDS) == 152
     # Event campaigns add secondary subject/body fields (Lane D).
     assert len(SECONDARY_FIELDS) == 16
-    assert len(ALL_FIELDS) == 165
+    assert len(ALL_FIELDS) == 168
     assert {item.model_label for item in SECONDARY_FIELDS} == {
         "integrations.EmailLog", "notifications.NotificationInboxRow", "notifications.MemberBroadcast",
         "events.EventBroadcast",

@@ -54,6 +54,9 @@ def setup(w, monkeypatch):
             w.body = {"description": "Studio Δ — updated", "capacity": 6}
             w.check = lambda r: fields(room, description=w.body["description"], capacity=6)
     elif name == "admin-bookable-space-deactivate":
+        # Decisions 1124/1131: a space with an upcoming live booking refuses deactivation with a typed 409
+        # `space_has_live_bookings`; finish the booking first so the route's own effect is what is proven.
+        Booking.objects.filter(pk=row.pk).update(status="completed")
         w.check = lambda r: fields(room, is_active=False)
     elif name == "admin-bookable-space-clone":
         w.body = {"copy_booking_rules": True}

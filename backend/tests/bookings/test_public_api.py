@@ -116,14 +116,18 @@ def test_list_is_tenant_scoped_public_active_ordered_and_exact():
     response = APIClient().get(list_url(makerspace))
 
     assert response.status_code == 200
-    assert [row['public_token'] for row in response.data] == [
+    # Every list endpoint is DRF-paginated ({count, next, previous, results}), 24 per page.
+    rows = response.data['results']
+    assert response.data['count'] == 2
+    assert [row['public_token'] for row in rows] == [
         str(first.public_token),
         str(second.public_token),
     ]
-    assert set(response.data[0]) == {
+    assert set(rows[0]) == {
         'public_token', 'name', 'kind', 'description', 'capacity', 'location',
         'image_url', 'photos', 'approval_mode', 'custom_form',
         'show_public_availability', 'show_public_booker_names',
+        'timezone',  # the space's IANA zone, so a public booker reads slot times in the room's own clock
     }
 
 

@@ -23,6 +23,8 @@ SPACE_LABELS = {
     # 0.12.0: minors/guardian consent (L3b), incidents (L3a/L16), equipment receipts (221b).
     "makerspaces.MinorProfile", "makerspaces.GuardianConsent", "maintenance.Incident",
     "inventory.EquipmentProposalReceipt", "inventory.EquipmentConsumableUseReceipt",
+    # Join package answers and tests (member_answers, forms_quiz).
+    "member_answers.MemberAnswer", "forms_quiz.QuizAttempt",
 }
 
 
@@ -118,6 +120,16 @@ def create_space_row(label, field, value, space=None):
                 existing.save(update_fields=[field])
                 return existing
         return model(label).objects.create(makerspace=space, membership=membership, **{field: value})
+    if label in {"member_answers.MemberAnswer", "forms_quiz.QuizAttempt"}:
+        membership = MakerspaceMembership.objects.create(
+            makerspace=space, user=user, assigned_role=space.roles.get(slug="member"),
+            role="custom", status="active", track="community")
+        if label == "member_answers.MemberAnswer":
+            return model(label).objects.create(makerspace=space, membership=membership, question_key="sweep",
+                                               question_type="text", **{field: value})
+        quiz = model("forms_quiz.Quiz").objects.create(makerspace=space, title="Sweep test", schema={"questions": []})
+        return model(label).objects.create(makerspace=space, quiz=quiz, membership=membership, number=1,
+                                           quiz_revision=1, status="passed", **{field: value})
     if label in {"makerspaces.ImportedMember", "payments.DonorTaxDetail"}:
         return model(label).objects.create(makerspace=space, **{field: value})
     if label == "payments.Donation":

@@ -23,11 +23,11 @@ CARD_ROUTES = [
     ("admin-staff-card-photo-cutout", "delete", "sc", {}, (404, "not_found")),
     ("admin-id-programme-card-photo", "post", "pc", {"content_type": "image/png"}, (404, "not_found")),
     ("admin-id-programme-card-photo", "put", "pc", {}, (404, "not_found")),
-    ("admin-event-id-card-photo", "post", "ec", {"content_type": "image/png"}, S403),
-    ("admin-event-id-card-photo", "put", "ec", {}, S403),
-    ("admin-event-id-card-photo-cutout", "post", "ec", {"consent": True}, S403),
-    ("admin-event-id-card-photo-cutout", "patch", "ec", {"use": True}, S403),
-    ("admin-event-id-card-photo-cutout", "delete", "ec", {}, S403),
+    ("admin-event-id-card-photo", "post", "ec", {"content_type": "image/png"}, (404, "not_found")),
+    ("admin-event-id-card-photo", "put", "ec", {}, (404, "not_found")),
+    ("admin-event-id-card-photo-cutout", "post", "ec", {"consent": True}, (404, "not_found")),
+    ("admin-event-id-card-photo-cutout", "patch", "ec", {"use": True}, (404, "not_found")),
+    ("admin-event-id-card-photo-cutout", "delete", "ec", {}, (404, "not_found")),
     ("admin-card-template", "patch", "tpl", {"name": "Renamed"}, (404, "not_found")),
     ("admin-card-template", "delete", "tpl", {}, (404, "not_found")),
     ("admin-card-template-duplicate", "post", "tpl", {}, (404, "not_found")),
@@ -37,13 +37,12 @@ CARD_ROUTES = [
 @pytest.mark.parametrize("name,method,key,body,member", CARD_ROUTES, ids=[f"{r[0]}-{r[1]}" for r in CARD_ROUTES])
 def test_card_keyed_routes_role_families_and_tenancy(name, method, key, body, member):
     w = rich_world("cdc-roles")
-    # Event ID cards: `events.id_cards_views.organiser_card` uses get_object_or_404, so a missing id carries a longer
-    # message than another space's id (same status and code). Events code is out of this lane's reach: see the xfail below.
+    # Event ID cards (decisions 733/625, f4d41a65c): a plain member has no staff standing and gets the concealing 404; a
+    # missing id and another space's id now carry the same body, so the body comparison applies to every route.
     assert_role_families(w, name, {"pk": getattr(w, key).pk}, body=body, method=method, member=member,
-                         compare_body=key != "ec")
+                         compare_body=True)
 
 
-@pytest.mark.xfail(strict=True, reason="events/id_cards_views.py organiser_card: get_object_or_404 leaks 'No EventIdCard matches'")
 def test_event_id_card_missing_and_foreign_ids_have_identical_bodies():
     w = rich_world("cdc-ec-body")
     foreign = send(w.fsm, "admin-event-id-card-photo", {"pk": w.ec.pk}, {"content_type": "image/png"})
@@ -86,7 +85,7 @@ def test_platform_routes_are_superadmin_only(name, method):
 def test_event_badge_design_role_needs_event_edit_authority_and_hides_foreign_events():
     w = rich_world("cdc-badge")
     kwargs = {"pk": w.event.pk, "role": "attendee"}
-    assert_role_families(w, "admin-event-badge-design-role", kwargs, body={}, member=S403)
+    assert_role_families(w, "admin-event-badge-design-role", kwargs, body={}, member=(404, "not_found"))  # 733
 
 
 def test_only_the_requester_can_cancel_a_card_job_and_everyone_else_sees_it_as_missing():

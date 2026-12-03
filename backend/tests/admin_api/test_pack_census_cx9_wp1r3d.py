@@ -118,8 +118,10 @@ def test_every_pack_method_enforces_builtin_role_and_platform_profile_boundary(p
                 # Successful apply is separately proven; without preview it has its own exact refusal.
                 expected = (400, "pack_preview_required") if mode == "apply" else (200, None)
             else:
+                # 593/1069: staff standing without MANAGE_MAKERSPACE is 403; a member (no staff standing) stays
+                # concealed as 404 in the browser profile and gets 403 on the native one.
                 expected = ((403, "permission_denied") if operation[0].endswith("profiles") or
-                    native and role.slug == "member" else (404, "not_found"))
+                    role.slug != "member" or native else (404, "not_found"))
             before = snapshot()
             with no_domain_writes():
                 response = command(client, space, mode, pack, checksum="") if mode != "apply" else client.post(

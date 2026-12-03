@@ -1,13 +1,13 @@
-from tests.accounts.account_factories import make_staff as staff_account
-import json
-
 import pytest
 from django.http import HttpResponse
 from django.test import RequestFactory
 from django.urls import reverse
 
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from apps.tenant_migration import middleware as gate_middleware
 from apps.tenant_migration.middleware import SourceMigrationGateMiddleware
+from tests.accounts.account_factories import make_staff as staff_account
+from tests.return_helpers import authenticated_client
 from tests.tenant_migration.source_gate_helpers import (
     close_gate,
     make_actor,
@@ -18,30 +18,40 @@ from tests.tenant_migration.source_gate_helpers import (
 pytestmark = pytest.mark.django_db(transaction=True)
 
 
-def test_conflicting_hint_uses_authoritative_object_tenant_gate():
+def test_conflicting_hint_uses_authoritative_object_tenant_gate(monkeypatch):
     actor = make_actor("p2b-conflict")
     hinted_space = make_space("p2b-hinted")
     object_space = make_space("p2b-object")
-    target = MakerspaceMembership.objects.get(
+    target = MakerspaceMembership.staff_tracks.get(
         makerspace=object_space,
         user=staff_account(object_space, username="p2b-object-staff", role_slug="inventory_manager"),
     )
+    local = staff_account(object_space, username="p2b-object-manager")
+    outsider = staff_account(hinted_space, username="p2b-hint-manager")
     close_gate(object_space, actor)
-    middleware = SourceMigrationGateMiddleware(
-        lambda _request: HttpResponse(status=204)
-    )
-    url = reverse("admin-membership-capabilities", args=[target.pk])
+    checked = []
+    boundary = gate_middleware.boundary_tenant_write
 
-    response = middleware(
-        RequestFactory().patch(
-            f"{url}?makerspace_id={hinted_space.pk}",
-            data="{}",
-            content_type="application/json",
-        )
-    )
+    def record_boundary(makerspace_id):
+        checked.append(makerspace_id)
+        return boundary(makerspace_id)
 
-    assert response.status_code == 423
-    assert json.loads(response.content)["code"] == "tenant_migration_quiesced"
+    monkeypatch.setattr(gate_middleware, "boundary_tenant_write", record_boundary)
+
+    def patch(client, membership_id):
+        url = reverse("admin-membership-role-m2", args=[membership_id])
+        return client.patch(f"{url}?makerspace_id={hinted_space.pk}", {}, format="json")
+
+    # Forced auth isolates authoritative gate selection from the bearer surface's
+    # independent rejection of conflicting scope hints. DRF still checks recent reauth.
+    response = patch(authenticated_client(local), target.pk)
+    assert (response.status_code, response.json()["code"]) == (423, "tenant_migration_quiesced")
+    outsider_client = authenticated_client(outsider)
+    concealed = patch(outsider_client, target.pk)
+    missing = patch(outsider_client, 2_147_483_647)
+    assert (missing.status_code, missing.json()["code"]) == (404, "not_found")
+    assert (concealed.status_code, concealed.content) == (missing.status_code, missing.content)
+    assert checked == [object_space.pk, object_space.pk]
 
 
 def test_unscoped_login_is_not_refused_while_a_tenant_is_quiesced():

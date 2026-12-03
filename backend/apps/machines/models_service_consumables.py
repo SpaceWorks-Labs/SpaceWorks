@@ -1,3 +1,5 @@
+from decimal import Decimal, InvalidOperation
+
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
@@ -67,7 +69,11 @@ class MachineConsumablePool(models.Model):
     def save(self, *args, **kwargs):
         if self.pk:
             original = type(self).objects.only("initial_grams").get(pk=self.pk)
-            if original.initial_grams != self.initial_grams:
+            try:
+                unchanged = Decimal(original.initial_grams) == Decimal(self.initial_grams)
+            except (InvalidOperation, TypeError, ValueError):
+                unchanged = False
+            if not unchanged:
                 raise RuntimeError("MachineConsumablePool initial grams are immutable.")
         return super().save(*args, **kwargs)
 

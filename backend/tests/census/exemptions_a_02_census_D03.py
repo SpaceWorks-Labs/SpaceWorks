@@ -25,7 +25,7 @@ EXEMPTIONS = {
         '461f58d23ea2b118c59a823bdbfd85210b244fdb01020c6293a3d9d1f4c5d2e9',
         '@transaction.atomic with the User taken select_for_update(no_key) first; BlacklistedToken.get_or_create is unique per token'),
     'apps/accounts/services_tokens.py::revoke_device_grant::update#1': (
-        '1831009ab997be70999f4af6d1b6fe6bb54926fc8014ab03110a632c59a6f2bc',
+        '4621147c066a66ea393129fdba8ede961f1bc0608de213241218bb932cb24fdd',
         '@transaction.atomic with the User taken select_for_update(no_key) first; grant/push updates set constants (REVOKED, inactive) so they are idempotent'),
     'apps/accounts/staff_account_lifecycle.py::_revoke_row::save#1': (
         '16d69dee83669647b4bd8466b47ec372d6a790cf7b48c85d14564a4052f2e6cc',
@@ -196,7 +196,7 @@ EXEMPTIONS = {
         'a7bfb44b02f2aa5904ca9e9945c3ceff9aa24300ecb072f23d0c852bc3549b78',
         'the function takes select_for_update (spaces = {x.pk: x for x in BookableSpace.objects.select_for_update(nowait=True, of=("self") before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/bookings/organization_hours_admin.py::update_allowance::save#1': (
-        'a774275ee98ae50608f668f029075d70e54781a843df592f85d12718f59c1256',
+        '3fef1e3c7743256eb36969ffe458f2143538bfe10ee821b90cd79a03d2da23a7',
         'the function takes select_for_update (row = OrganizationHoursAllowance.objects.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/bookings/reminders.py::_upgrade_pending_legacy::get_or_create#1': (
         '30545a4630c55fc0350c6e3a8591e0c8cfb187320c4c0284f8449dda4dc15667',

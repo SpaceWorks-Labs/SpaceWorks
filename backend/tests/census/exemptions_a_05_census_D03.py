@@ -250,7 +250,7 @@ EXEMPTIONS = {
         'd4f891c1c9a719101bacdce73b5ab5148f06e896dfe4b089874604da19f276c8',
         'the function takes select_for_update (locked_spaces = list(Makerspace.objects.select_for_update().filter(pk__in={makerspace.pk, ) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/services_event_details.py::update_event::save#1': (
-        '14c2cca93b9b5ce2255b7ac536d08afa2527444f2ec83c974c4bb940dc2274ad',
+        '29b18eb9b4e52768004fec7e6e458d4da6e4413c1e54fb346010d6a67c2ef76a',
         'locked is the Event row taken by _locked_event(event.pk) at services_event_details.py:102 (series locked first at line 100); the quoted series lock is only the parent'),
     'apps/events/services_feedback.py::_submit_identified_locked::create#1': (
         'ad06444c4615536b3e6e26fd96c713ba7223989a8591644c5fe86a1ee44dfcab',

@@ -22,7 +22,7 @@ EXEMPTIONS = {
         '3ec09b57b5727367332226e221d850532c9fe7e36cd39b22c31a56a39ea7300d',
         'the function takes select_for_update (existing = ReplayCommand.objects.select_for_update().filter(**owner).first()) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/hardware_requests/self_checkout_helpers.py::_checkout_box::update#1': (
-        'e984181e4ca0e8f800c5a4a92556779ad732ca3baeb97ae74bc9cae4475725e3',
+        'b88cdcaf9ae2bc23e1c33a27b3c0852892a55135709c1f00399880ac4e819a0b',
         'asset_filters is a local dict; dict.update is a pure in-memory call, not a database write'),
     'apps/hardware_requests/self_checkout_helpers.py::_return_request_items::save#1': (
         '0f387e3f1851dbbf5e54e05a25c5e5cc0cdd1fe755305bf4e778f596ebc65466',
@@ -79,7 +79,7 @@ EXEMPTIONS = {
         '9e341635ab02bfed30a12b473d139036d978cbc91546cb6bc7a309dd290d60c3',
         '@transaction.atomic; inserts a new IdProgramme whose slug is guarded by uniq_id_programme_slug, and the card design is found-or-created through resolution.get_or_create (savepoint plus IntegrityError fallback)'),
     'apps/id_programmes/views.py::OrganizationProgrammeListView.post::create#1': (
-        '9efc32fb8812b688cf1e7d5a2a2755e42e75a22d4f9aedba070c14fba29a97c5',
+        'da2ca3c78242443aa07880dc02a2bc197a35ca6f756c01826c5aad7cae06ea34',
         'false positive for a write: .create is the call to services.create (itself @transaction.atomic and guarded by uniq_id_programme_slug), no model row is touched in the view'),
     'apps/id_programmes/views.py::ProgrammeDesignView.get::get_or_create#1': (
         '0c9c088903046cee6eff9f27f9f73be1e015d17885c45f13f713c384d7b3412d',
@@ -213,9 +213,7 @@ EXEMPTIONS = {
     'apps/integrations/views_push.py::PushDeviceListCreateView.post::save#1': (
         '8ca20c5f1ae1240bd5ee499eeac834d5230913c18534d82aa29daee61ea797fe',
         'the function takes select_for_update (device = PushDevice.objects.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/inventory/availability_assets.py::move_asset_status::save#1': (
-        '72f1d63ed1920f4430794fb1a650334e6842c932cefd08f3fedb8d536519385c',
-        'contract at availability_assets.py:51-56: the caller holds the asset row lock, and all four callers do (admin_api/views_assets.py:165, hardware_requests/problem_report_workflow.py:146-159, maintenance/repairs/service_state.py:65, operations/services_transfers.py:101-113); the product row is locked at line 69 before bucket counts and asset status are written'),
+    'apps/inventory/availability_assets.py::move_asset_status::save#1': ('83c1cbdd655779706f7df0e931c64a7b2d348c08be1075326d84d37f5d1481c1', 'contract in the move_asset_status docstring: the caller holds the asset row lock, and all four callers do (admin_api/views_assets.py locks the asset select_for_update before the call, hardware_requests/problem_report_workflow.py, maintenance/repairs/service_state.py and operations/services_transfers.py each read the InventoryAsset FOR UPDATE inside atomic); the product row is locked with InventoryProduct.objects.select_for_update() before bucket counts and asset status are written.'),
     'apps/inventory/availability_quantities.py::adjust_quantities::create#1': (
         'ac5e22955586e15771eb736287fe86ad1c9049b6a5462ba0f6b7103722921b18',
         'the function takes select_for_update (locked = InventoryProduct.objects.select_for_update().get(pk=product.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
@@ -226,7 +224,7 @@ EXEMPTIONS = {
         '48b2db3fce0b5f2d59ee42d3489a34212653f7f912a17129d1fc862873fd7e7d',
         'request items are children of the request the caller passes in already locked (handover_workflow.py:158-162 locks before issue_items); every InventoryProduct is locked select_for_update in pk order at lines 102-107 before any write'),
     'apps/inventory/availability_requests.py::repair_from_needs_fix::save_stock_change#1': (
-        '722ea010f2fc3f14895ac288efd1b1c4c06e354ddc0c37324d325a2b57a9c8d1',
+        '26b48858bdc81fa44fa8c3cf2d7c43f6af5827c5c7e200d531df35bcf275ec3d',
         'the function takes select_for_update (locked = InventoryProduct.objects.select_for_update().get(pk=product.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/inventory/availability_requests.py::reserve_for_request::save_stock_change#1': (
         '95130611e82a6941e301591e9a2b961665926d4f859e00625b79254646aa6a44',
@@ -238,7 +236,7 @@ EXEMPTIONS = {
         '4cb8ad31cb241c0653714f9642c1e7608d7bee3f6d2fabc04a6d25a7b045f237',
         'the function takes select_for_update (for product in InventoryProduct.objects.select_for_update()) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/inventory/availability_requests.py::scrap_from_needs_fix::save_stock_change#1': (
-        '6f111a7593fbe53fdebdb96b5e4b08bb38b2083fd752754f295c283fc836f276',
+        '21da39b0ecbe6a4a57e048768d4fd1bf4c29ef945dcef7226ace3d93c37c26cb',
         'the function takes select_for_update (locked = InventoryProduct.objects.select_for_update().get(pk=product.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/inventory/availability_shop.py::release_hold::save#2': (
         '03e067e62299c6c53b04fa19dbb452412bbc0d0d82041d850a1d357db86ba7a1',

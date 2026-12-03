@@ -229,13 +229,13 @@ EXEMPTIONS = {
         '625a1ac3c7371818df3439781b678e0eb580b0014934cbb0ca0c6417fc80728c',
         'the function takes select_for_update (row, _ = EventSalesSettings.objects.select_for_update().get_or_create() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/certificates/batches.py::run_chunk::save#1': (
-        'b9ed439c32c1ee54a22b3f10139a9c1814ebaed2da3662f76e907b8524a2095a',
+        '6d6e7b4c0134055d13e01aee1520bd033a22589b2b63c84506966927646cbed1',
         'the function takes select_for_update (batch = CertificateIssueBatch.objects.select_for_update().get(pk=batch_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/certificates/batches.py::run_chunk::save#2': (
-        'b9ed439c32c1ee54a22b3f10139a9c1814ebaed2da3662f76e907b8524a2095a',
+        '6d6e7b4c0134055d13e01aee1520bd033a22589b2b63c84506966927646cbed1',
         'the function takes select_for_update (batch = CertificateIssueBatch.objects.select_for_update().get(pk=batch_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/certificates/batches.py::run_chunk::save#3': (
-        'b9ed439c32c1ee54a22b3f10139a9c1814ebaed2da3662f76e907b8524a2095a',
+        '6d6e7b4c0134055d13e01aee1520bd033a22589b2b63c84506966927646cbed1',
         'the function takes select_for_update (batch = CertificateIssueBatch.objects.select_for_update().get(pk=batch_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/certificates/clone_designs.py::copy_designs_locked::create#1': (
         '4cf1073e841469ee0506cc52401a6477d6d7fee2758b9bd60faf4be1dbcb6730',

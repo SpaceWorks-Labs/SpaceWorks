@@ -94,7 +94,7 @@ EXEMPTIONS = {
         '1e1a8939366df56cf2bbd2db155c43ef473cd766cb6e6a2138ab58529ca15109',
         'the function takes select_for_update (row = get_object_or_404(EventRoleAssignment.objects.select_for_update(), pk=assignment_id,) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/contributions/management_workflow.py::save_shift.mutate::save#1': (
-        '21e1d5ab6ffeecbfc01536c8af3c68965aee64ed32d0029a91c10958774d2a01',
+        'b170c83c8d0adb0d9fe3ba190bca97c9ae0becc2cf73a95b340aea6cc301a2e5',
         'the function takes select_for_update (row = get_object_or_404(EventShift.objects.select_for_update(), pk=shift_id, event=event) ) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/contributions/notifications.py::deliver_one::save#1': (
         '85452868387c6575c663d3a504747714d570238d916881d9f61b5b2e6facbb09',

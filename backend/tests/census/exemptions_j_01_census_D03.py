@@ -1,0 +1,5 @@
+"""D03 per-site reviewed exemptions, integrator B1: sites that gained a certificate-less write after the earlier shards (decisions 1227 membership claim path, 1242 ticket edit); each read with its frame and locks."""
+EXEMPTIONS = {
+    'apps/events/ticketing_edit.py::_update_ticket::save#1': ('8624a67a4bbd059326e0d5fbb072ab444bcf3c5f71cbd4462d099ab6ee500785', '@event_write boundary; _locked_ticket takes the Event row FOR UPDATE (_locked_event), require_module_locked, then EventTicketType.objects.select_for_update().get(pk=ticket.pk) before the frozen-field, capacity and sales-window checks run, and update_fields is exactly the changed ticket columns, so concurrent ticket edits serialise on the ticket row.'),
+    'apps/makerspaces/membership_activation.py::_activate_membership::save#2': ('9ffc462ba3b3aadd5000da493bad317e3a3cd88de220f470f710e5f28e5c4008', 'Lock order enforced in code: Makerspace FOR UPDATE, the driving MembershipRequest, lock_obligation_owner, then the MakerspaceMembership row and the role FOR UPDATE before the create/reactivate write inside transaction.atomic.'),
+}

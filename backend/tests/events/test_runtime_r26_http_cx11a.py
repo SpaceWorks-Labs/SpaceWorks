@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import pytest
 from django.core.cache import cache
+from django.http import Http404
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied
@@ -125,7 +126,8 @@ def test_credential_confirm_admits_the_source_before_key_use_or_name_preparation
     audits = AuditLog.objects.count()
     with monkeypatch.context() as scoped:
         calls = spy_preparation(scoped)
-        with pytest.raises((NotFound, PermissionDenied, SurfaceOff)) as caught:
+        # A plain member (no staff standing, decisions 593/733/1204) gets the bare Http404 a missing event raises.
+        with pytest.raises((NotFound, Http404, PermissionDenied, SurfaceOff)) as caught:
             resolution.confirm(event.pk, payload, actor=actor, operation_id=uuid4(), credential_generation=1)
         assert calls == []
     if loss == "module-off":

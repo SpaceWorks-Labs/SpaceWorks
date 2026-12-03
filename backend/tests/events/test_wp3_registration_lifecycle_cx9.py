@@ -29,16 +29,18 @@ def test_c1_c4_capacity_maximum_admits_exactly_n_and_plus_one_waitlists_without_
     event = make_event(space, capacity=2)
     members = [active_member_client(space, f"wp3-cap-{n}") for n in range(3)]
     results = [_post(client, space, event) for _user, client in members]
+    # The public register response names the caller's own registration (serializers_public.py, REG-TRIAGE-2).
+    own = [EventRegistration.objects.get(event=event, member=user).pk for user, _client in members]
     assert [(r.status_code, r.data) for r in results] == [
-        (201, {"status": EventRegistration.Status.REGISTERED}),
-        (201, {"status": EventRegistration.Status.REGISTERED}),
-        (201, {"status": EventRegistration.Status.WAITLISTED}),
+        (201, {"status": EventRegistration.Status.REGISTERED, "registration_id": own[0]}),
+        (201, {"status": EventRegistration.Status.REGISTERED, "registration_id": own[1]}),
+        (201, {"status": EventRegistration.Status.WAITLISTED, "registration_id": own[2]}),
     ]
     assert EventRegistration.objects.filter(event=event, status="registered").count() == 2
     # Replay by the waitlisted person reports the existing state and creates nothing.
     rows = EventRegistration.objects.filter(event=event).count()
     again = _post(members[2][1], space, event)
-    assert (again.status_code, again.data) == (201, {"status": EventRegistration.Status.WAITLISTED})
+    assert (again.status_code, again.data) == (201, {"status": EventRegistration.Status.WAITLISTED, "registration_id": own[2]})
     assert EventRegistration.objects.filter(event=event).count() == rows == 3
 
 
@@ -62,7 +64,7 @@ def test_c2_c6_events_off_refuses_registration_before_any_write_and_restores_ret
     space.enabled_modules = original
     space.save(update_fields=["enabled_modules"])
     restored = _post(client, space, event)
-    assert (restored.status_code, restored.data) == (201, {"status": EventRegistration.Status.REGISTERED})
+    assert (restored.status_code, restored.data) == (201, {"status": EventRegistration.Status.REGISTERED, "registration_id": row.pk})
     assert EventRegistration.objects.get(event=event, member=user).pk == row.pk
     assert EventRegistration.objects.filter(event=event).count() == 1
 

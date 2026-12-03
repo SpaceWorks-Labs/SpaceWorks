@@ -139,6 +139,9 @@ def test_my_bookings_lists_the_event_label_on_a_hosting_booking():
 ])
 def test_bulk_planning_reports_a_presence_or_membership_refusal_per_row(monkeypatch, refusal, code):
     maker, staff, _member, event, _room, _booking, _decision, _client = linked("g5-" + code)
+    # Decision 254: request_workflow answers off while the Inventory master (loans.enabled) is off.
+    maker.enabled_features = sorted(set(maker.enabled_features) | {"loans.enabled"})
+    maker.save(update_fields=["enabled_features"])
     monkeypatch.setattr(equipment_window, "window_rows", lambda *a, **k: ([], {}, {}))
     monkeypatch.setattr(equipment_window, "_totals", lambda *a, **k: [])
     monkeypatch.setattr(equipment_window, "ensure_event_pass", lambda *a, **k: None)

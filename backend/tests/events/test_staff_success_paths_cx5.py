@@ -190,7 +190,7 @@ def test_speaker_remove_refuses_signed_out_member_foreign_and_module_off_then_re
     pk = assigned.json()["id"]
     url = f"{API}/event-speakers/{pk}/remove/"
     refused(APIClient().post(url, {}, format="json"), 401, "not_authenticated")
-    refused(client_for(w.plain).post(url, {}, format="json"), 403, "permission_denied")
+    refused(client_for(w.plain).post(url, {}, format="json"), 404, "not_found")  # 733/1204: no staff standing
     refused(client_for(w.outsider).post(url, {}, format="json"), 404, "not_found")
     set_events_module(w.space, False)
     refused(api.post(url, {}, format="json"), 404, "module_disabled")

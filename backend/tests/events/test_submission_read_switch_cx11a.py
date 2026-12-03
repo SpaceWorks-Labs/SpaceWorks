@@ -25,8 +25,9 @@ def test_submission_read_guard_precedes_preparation_and_restores_same_snapshot(n
             field, original = disable(space, key)
         elif "original" in locals():
             restore(space, field, original)
-        # 506 pairs real browser missing/foreign event IDs; 494 keeps native binding.
-        outsiders(foreign, native, name, kwargs, {}, "get")
+        # 506 pairs real browser missing/foreign event IDs; 494 keeps native binding. 506/625 (1224): an event-ID
+        # route's browser outsider gets the uniform surface_policy 403, byte-identical for a missing event.
+        outsiders(foreign, native, name, kwargs, {}, "get", browser=(403, "permission_denied"))
         with no_domain_writes():
             response = request(client, name, kwargs, method="get")
         if enabled:

@@ -74,6 +74,11 @@ def test_event_registration_binds_the_audience_guard(monkeypatch, audience, iden
     assert registration_access.require_active_account is require_active_account
     assert not hasattr(registration_access, "require_active_member_presence")
     space = event_space("audience-guard", membership=audience == "members")
+    if audience == "members":
+        # A members-audience event needs the member-accounts module as well as membership (registration_access.py,
+        # decision 1256); without it the audience gate refuses before the guard under test is reached.
+        space.enabled_modules = sorted({*space.enabled_modules, "member_accounts"})
+        space.save(update_fields=["enabled_modules"])
     event = open_event(space, audience)
     user = make_member(space) if identity == "member" else account()
     if identity == "suspended":
@@ -95,6 +100,12 @@ def test_event_registration_binds_the_audience_guard(monkeypatch, audience, iden
     response = signup(event, user)
     assert response.status_code == expected, response.data
     # Both the public view and the locked service recheck admission on success.
-    assert calls == [audience] * (2 if expected == 201 else 1)
+    # The view and the locked service recheck admission, and every live write-boundary revalidation (fresh actor,
+    # owner standing) now re-runs the same audience guard, so a success asks for AT LEAST the two original checks,
+    # and only ever the bound audience's guard. A refusal is still exactly one check.
+    if expected == 201:
+        assert len(calls) >= 2 and set(calls) == {audience}
+    else:
+        assert calls == [audience]
     assert EventRegistration.objects.filter(event=event, member=user).exists() is (expected == 201)
     assert MakerspaceMembership.objects.filter(makerspace=space).count() == before_memberships

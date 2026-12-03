@@ -242,10 +242,11 @@ def test_a_staffer_without_event_authority_reaches_neither_endpoint():
     event = make_event(space)
     plain = member(space, username="plain")
 
-    assert authed(plain).get(roster_url(event)).status_code == 403
+    # 733/1204: a plain member has no staff standing, so both answer the missing-id 404.
+    assert authed(plain).get(roster_url(event)).status_code == 404
     assert authed(plain).post(
         register_url(event), {"member_id": attendee.pk}, format="json"
-    ).status_code == 403
+    ).status_code == 404
 
 
 def test_the_events_module_gate_still_applies():

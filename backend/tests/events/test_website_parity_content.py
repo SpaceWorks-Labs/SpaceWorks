@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 import pytest
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.test import APIClient
 
@@ -174,7 +174,8 @@ def test_revoked_detail_grant_cannot_edit_new_metadata_with_stale_actor():
     editor, grant = grantee(space, event, "edit_details")
     grant.revoked_at = timezone.now()
     grant.save(update_fields=["revoked_at"])
-    with pytest.raises(PermissionDenied):
+    # 1204: a revoked grant leaves no standing, so the stale actor gets the missing-id 404, not a 403.
+    with pytest.raises(Http404):
         save_content(event, actor=editor, data={**content(page), **metadata()})
     page.refresh_from_db()
     assert page.revision == 1 and page.tagline == ""

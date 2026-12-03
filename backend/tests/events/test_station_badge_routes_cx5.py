@@ -145,7 +145,7 @@ def test_station_does_not_serve_or_record_another_events_registration(desk):
     assert not AuditLog.objects.filter(makerspace=space, action="event_badge.printed").exists()
 
 
-@pytest.mark.parametrize("count,code", [(0, "empty"), (201, "invalid")])
+@pytest.mark.parametrize("count,code", [(0, "empty"), (201, "max_length")])  # the field bounds 200 (9bcdea0fb)
 def test_station_receipt_batch_boundaries_have_exact_field_codes(desk, count, code):
     data = {"receipts": [{**body(desk)["receipts"][0], "operation_id": str(uuid4())} for _ in range(count)]}
     response = desk[-1].post(url(desk, "badge-receipts"), data, format="json", **STATION_HEADERS)

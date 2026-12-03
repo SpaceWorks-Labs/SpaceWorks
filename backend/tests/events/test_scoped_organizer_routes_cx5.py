@@ -14,6 +14,9 @@ from tests.refusal_helpers_mod2b import refused
 pytestmark = pytest.mark.django_db
 TENANT_ONLY = {"pass-types-list", "pass-types-create", "pass-types-patch", "embed-get", "embed-put",
                "switches-get", "switches-patch", "series-collab-get", "series-collab-put"}
+# Decisions 733/1204: space-level settings see no staff standing in an event/series grant, so they answer the
+# missing-id 404; series-addressed routes see the series grant as standing and refuse with 403.
+NO_STANDING = {"embed-get", "embed-put", "switches-get", "switches-patch"}
 
 
 @pytest.mark.parametrize("name", NAMES)
@@ -28,7 +31,7 @@ def test_manual_event_and_series_delegate_actions_and_tenant_authority_boundary(
                                                permissions=permissions, created_by=w.staff, **target)
     if name in TENANT_ONLY:
         before = AuditLog.objects.filter(makerspace=w.space).count()
-        refused(call(actor, routes(w)[name]), 403, "permission_denied")
+        refused(call(actor, routes(w)[name]), *((404, "not_found") if name in NO_STANDING else (403, "permission_denied")))
         assert AuditLog.objects.filter(makerspace=w.space).count() == before
     else:
         w.staff = actor
@@ -107,7 +110,8 @@ def test_each_authority_source_independently_admits_only_its_event_or_series(sou
     unrelated = w.event if source.endswith("series") else occurrence
     got = api.get(f"/api/v1/admin/events/{admitted.pk}/website/")
     assert got.status_code == 200, got.content
-    status, code = (403, "permission_denied") if source.startswith("manual") else (404, "not_found")
+    # 1204: a grant on another event or series is no standing here, so every source gets the missing-id 404.
+    status, code = 404, "not_found"
     refused(api.get(f"/api/v1/admin/events/{unrelated.pk}/website/"), status, code)
     series_url = f"/api/v1/admin/event-series/{w.series.pk}/website/"
     if source.endswith("series"):

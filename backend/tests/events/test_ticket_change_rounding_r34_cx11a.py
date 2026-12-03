@@ -12,7 +12,7 @@ from apps.events.orders_quote import TYPE_CHANGE
 from apps.payments.models import Payment, Refund, RefundCase
 from apps.payments.pricing.quotes import Quote, line
 from tests.census.test_events_census_D05 import events_world, paid_registration  # noqa: F401
-from tests.census.test_ledger_census_D05 import money_world  # noqa: F401
+from tests.census.test_ledger_census_D05 import CHARGE_DOMAINS, NS, pricing_space, subject, uuid4
 from tests.makerspaces.test_membership_switch_gaps_cx11a import member_client
 from tests.modules.switch_gap_helpers_cx11a import restore
 from tests.modules.switch_matrix_object_helpers import response_pair
@@ -28,6 +28,17 @@ BOUNDARIES = [
     ("jpy", "0", "0"), ("jpy", "0.001", "0"), ("jpy", "0.400", "0"),
     ("jpy", "0.499", "0"), ("jpy", "0.500", "1"), ("jpy", "1.000", "1"),
 ]
+
+
+@pytest.fixture
+def money_world(db, ensure_global_pii_write_fence):
+    """The census D05 world under a slug that fits Makerspace.slug (50 characters).
+
+    The census fixture builds its slug from the importing module's name, and this module's name is long enough
+    to overflow it at setup; the world itself is built by the same census helpers, unchanged.
+    """
+    space, actor = pricing_space("census-d05-tcr34-" + uuid4().hex[:10], "billing.documents")
+    return NS(space=space, actor=actor, subjects={domain: subject(space, domain) for domain in CHARGE_DOMAINS})
 
 
 def retained():

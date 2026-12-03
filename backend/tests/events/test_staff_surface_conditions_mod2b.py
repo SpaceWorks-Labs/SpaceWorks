@@ -1,10 +1,8 @@
-"""MOD-2B: speakers, series passes, event website, short link, embed policy, report switches, registration
-answers/restore and series collaborators — each route's refusals with exact status AND code, module/capability
-off then back on, and audit exactly once per state change.
+"""MOD-2B: speakers, series passes, website, short link, embed policy, report switches, registration answers/restore
+and series collaborators: exact refusals, module/capability off then back on, audit once per state change.
 
-Refusal order (decision 183B/221e): signed-out 401, a foreign tenant 404 `not_found` (never leaks existence), a plain
-member 403 `permission_denied`, and only then the switch answers 404 `module_disabled` / `capability_disabled` /
-`feature_disabled`.
+Refusal order (183B/221e; 733/1204): signed-out 401, a foreign tenant or a plain member (no staff standing) the
+missing-id 404 `not_found`, and only then the switch's 404 `module_disabled`/`capability_disabled`/`feature_disabled`.
 """
 from datetime import time, timedelta
 from decimal import Decimal
@@ -25,7 +23,7 @@ pytestmark = pytest.mark.django_db
 API = "/api/v1/admin"
 SIGNED_OUT = (401, "not_authenticated")
 FOREIGN = (404, "not_found")
-PLAIN_MEMBER = (403, "permission_denied")
+PLAIN_MEMBER = (404, "not_found")  # 733/1204: no staff standing answers like a missing id
 FEATURES = ["events.orders", "events.website", "events.short_links", "events.embed", "events.series_passes"]
 
 
@@ -202,10 +200,8 @@ def test_pass_type_create_patch_validate_and_audit():
     created = api.post(f"{API}/event-series/{w.series.pk}/pass-types/", {"name": "Half", "amount": "10.000"}, format="json")
     assert created.status_code == 201, created.content
     assert EventPassType.objects.filter(series=w.series).count() == 2
-    field_error(api.post(f"{API}/event-series/{w.series.pk}/pass-types/", {"name": "", "amount": "1"},
-                         format="json"), "name", "blank")
-    field_error(api.post(f"{API}/event-series/{w.series.pk}/pass-types/", {"name": "Neg", "amount": "-1"},
-                         format="json"), "amount", "min_value")
+    field_error(api.post(f"{API}/event-series/{w.series.pk}/pass-types/", {"name": "", "amount": "1"}, format="json"), "name", "blank")
+    field_error(api.post(f"{API}/event-series/{w.series.pk}/pass-types/", {"name": "Neg", "amount": "-1"}, format="json"), "amount", "min_value")
     patched = api.patch(f"{API}/event-pass-types/{w.pass_type.pk}/", {"name": "Season 2", "capacity": 5}, format="json")
     assert patched.status_code == 200 and patched.json()["name"] == "Season 2" and patched.json()["capacity"] == 5
     listing = api.get(f"{API}/event-series/{w.series.pk}/pass-types/")
@@ -218,8 +214,7 @@ def test_website_get_returns_a_revision_and_a_stale_save_is_a_400_that_changes_n
     got = api.get(f"{API}/events/{w.event.pk}/website/")
     assert got.status_code == 200 and got["Cache-Control"] == "private, no-store"
     revision = got.json()["revision"]
-    stale = api.put(f"{API}/events/{w.event.pk}/website/",
-                    {"revision": revision + 7, "sections": [], "sessions": []}, format="json")
+    stale = api.put(f"{API}/events/{w.event.pk}/website/", {"revision": revision + 7, "sections": [], "sessions": []}, format="json")
     field_error(stale, "revision", "invalid")
     incomplete = api.put(f"{API}/events/{w.event.pk}/website/", {"revision": revision}, format="json")
     field_error(incomplete, "sections", "required")
@@ -236,8 +231,7 @@ def test_session_delay_validates_range_missing_page_and_unknown_session():
     missing_page = api.post(url, {"delay_minutes": 5}, format="json")
     assert missing_page.status_code == 400, missing_page.content
     assert len(missing_page.data) == 1 and missing_page.data[0].code == "invalid"
-    page = api.put(f"{API}/events/{w.event.pk}/website/",
-                   {"revision": 0, "sections": [], "sessions": []}, format="json")
+    page = api.put(f"{API}/events/{w.event.pk}/website/", {"revision": 0, "sections": [], "sessions": []}, format="json")
     assert page.status_code == 200, page.content
     refused(api.post(url, {"delay_minutes": 5}, format="json"), 404, "not_found")
 
@@ -278,8 +272,7 @@ def test_report_switches_reject_unknown_keys_and_empty_bodies():
     url = f"{API}/makerspaces/{w.space.pk}/events/report-switches/"
     for value in (True, "yes"):
         invalid = api.patch(url, {"switches": {"nonsense": value}}, format="json")
-        assert invalid.status_code == 400
-        assert invalid.data["switches"]["nonsense"].code == "invalid"
+        assert invalid.status_code == 400 and invalid.data["switches"]["nonsense"].code == "invalid"
     field_error(api.patch(url, {"switches": {}}, format="json"), "switches", "empty")
     assert api.get(url).status_code == 200
 
@@ -293,8 +286,7 @@ def test_cancel_restore_round_trip_audits_once_and_a_second_restore_is_refused()
     assert restored.status_code == 200, restored.content
     assert EventRegistration.objects.get(pk=w.registration.pk).status == "registered"
     assert AuditLog.objects.filter(action="event.registration_restored").count() == 1
-    again = api.post(url, {}, format="json")
-    refused(again, 409, "not_cancelled")
+    refused(api.post(url, {}, format="json"), 409, "not_cancelled")
     assert AuditLog.objects.filter(action="event.registration_restored").count() == 1
 
 

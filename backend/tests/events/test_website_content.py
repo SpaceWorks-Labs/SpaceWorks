@@ -5,7 +5,8 @@ from datetime import timedelta
 import pytest
 from django.db import IntegrityError, transaction
 from django.utils import timezone
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from django.http import Http404
+from rest_framework.exceptions import ValidationError
 
 from apps.audit.models import AuditLog
 from apps.events import services
@@ -58,7 +59,8 @@ def test_detail_grant_cannot_smuggle_schedule_or_revoked_grant():
         save_content(event, actor=user, data=data)
     grant.revoked_at = timezone.now()
     grant.save(update_fields=["revoked_at"])
-    with pytest.raises(PermissionDenied):
+    # Decisions 733/1204: a revoked grant leaves no standing, so the refusal is the missing-id 404.
+    with pytest.raises(Http404):
         save_content(event, actor=user, data=project(event))
 
 

@@ -4,6 +4,7 @@ from datetime import time, timedelta
 from decimal import Decimal
 
 import pytest
+from rest_framework.exceptions import NotFound
 from django.urls import reverse
 from django.utils import timezone
 
@@ -56,7 +57,9 @@ def test_member_service_enforces_owner_and_deadline_but_staff_can_override(monke
     member, intruder, staff = make_member(space), make_member(space, "intruder"), make_staff(space)
     event = make_event(space)
     registration = register(event, member)
-    with pytest.raises(EventInvalidTransition):
+    # Owner metadata precedes every other refusal (services_preflight, decisions 733/1204): a member who does not
+    # own the registration gets the canonical not_found, never a typed transition error that proves it exists.
+    with pytest.raises(NotFound):
         services.cancel_registration(registration, actor=intruder, member_cancel=True)
     monkeypatch.setattr("apps.events.cancellation_policy.timezone.now", lambda: event.starts_at)
     with pytest.raises(EventInvalidTransition):

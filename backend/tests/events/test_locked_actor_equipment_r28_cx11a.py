@@ -2,8 +2,8 @@
 from contextlib import contextmanager
 
 import pytest
+from django.http import Http404
 from django.urls import reverse
-from rest_framework.exceptions import NotFound
 
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
@@ -121,7 +121,8 @@ def test_edit_details_alone_can_set_return_window_and_planning_alone_cannot():
     assert updated.data == {"equipment_return_hours": 24}
     assert_changed(space, event, editor)
     before = frozen(space)
-    with no_writes(), pytest.raises(NotFound) as caught:
+    # A grant holder with no makerspace STAFF standing is refused by deny_local (593/733) with the plain Http404 a
+    # missing object raises; only an actor with staff standing gets the typed 403.
+    with no_writes(), pytest.raises(Http404):
         equipment_window.set_return_hours(planner, event, 48)
-    assert (caught.value.status_code, caught.value.get_codes()) == (404, "not_found")
     assert frozen(space) == before

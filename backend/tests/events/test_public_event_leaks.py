@@ -196,7 +196,9 @@ def test_public_event_exact_allowlist_and_recursive_sentinel_leak_sweep():
     )
     assert registration_response.status_code == 201
     # The checkpoint-1 repair preserved the shipped status-only response.
-    assert set(registration_response.data) == {'status'}
+    # The response also names the caller's OWN registration (registration_id, so the client can open its ticket;
+    # PublicEventRegistrationResponseSerializer). It is the caller's own pk, never another person's data.
+    assert set(registration_response.data) == {'status', 'registration_id'}
     assert_no_public_leak(registration_response.data, sentinels)
 
 
@@ -246,7 +248,7 @@ def test_openapi_has_exact_public_contracts_and_documented_errors():
         field['writeOnly'] for field in input_schema['properties'].values()
     )
     # `save_intent` is the member's own saved-details intent, present only for v2 forms.
-    assert set(response_schema['properties']) == {'status', 'save_intent'}
+    assert set(response_schema['properties']) == {'status', 'save_intent', 'registration_id'}
     status_property = response_schema['properties']['status']
     status_ref = status_property.get('$ref') or status_property['allOf'][0]['$ref']
     assert 'pending_approval' in components[status_ref.rsplit('/', 1)[-1]]['enum']

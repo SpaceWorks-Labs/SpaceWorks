@@ -1,5 +1,6 @@
 """Checks for the showcase command's workflow evidence and exact ledger contents."""
 from collections import Counter
+from decimal import Decimal
 from io import StringIO
 from datetime import timedelta
 
@@ -10,6 +11,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 
 from apps.accounts.models import User
+from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.bookings.models import Booking
 from apps.evidence.models import EvidencePhoto
@@ -17,14 +19,15 @@ from apps.hardware_requests.models import HardwareRequest
 from apps.inventory.models import InventoryAsset, InventoryProduct
 from apps.machines.models import Machine, MachineServiceRequest
 from apps.makerspaces.lifecycle_purge_money import PurgeRefusedUnsettledMoney
-from apps.makerspaces.models import Makerspace, MemberCard
+from apps.makerspaces.models import Makerspace, MakerspaceMembership, MemberCard
 from apps.boxes.models import QrCode
 from apps.operations.management.commands import _showcase_data as data
 from apps.operations.management.commands._showcase_l3 import seed_member_cards
-from apps.organizations.models import OrganizationMakerspace
+from apps.organizations.models import Organization, OrganizationMakerspace
 from apps.payments.models import Payment
 from apps.payments.models_settlement import ManualSettlement
 from apps.payments.reconciliation import cancel_pending
+from tests.accounts.account_factories import make_membership, make_staff
 
 
 def _assert_showcase(space):
@@ -189,3 +192,60 @@ def test_seed_showcase_refusals_write_nothing(settings):
         call_command("seed_showcase")
     assert not Makerspace.objects.filter(slug="tinkerspace").exists()
     assert not User.objects.filter(username="tinker_root").exists()
+
+
+@pytest.fixture
+def real_tinkerspace():
+    # Even the expected platform username and a normal creation audit are insufficient proof.
+    root = User.objects.create_superuser(username="tinker_root", password="existing-root-password")
+    space = Makerspace.objects.create(name="Canal Workshop", slug="tinkerspace", created_by=root)
+    owner = Organization.objects.create(name="Canal Workshop Trust", slug="canal-trust", created_by=root)
+    OrganizationMakerspace.objects.create(
+        organization=owner, makerspace=space, relationship=OrganizationMakerspace.Relationship.OWNER,
+    )
+    make_staff(space, username="tinker_manager", password="existing-staff-password")
+    member = User.objects.create_user(username="canal_member")
+    membership = make_membership(member, space)
+    InventoryProduct.objects.create(makerspace=space, name="Workshop drill")
+    audit.record(root, "makerspace.created", makerspace=space, target=space)
+    return space, member, membership
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    ("reset", "pending_debt"),
+    [(False, False), (True, False), (True, True)],
+    ids=["first-run", "reset", "reset-with-pending-debt"],
+)
+def test_seed_showcase_refuses_real_tinkerspace(real_tinkerspace, settings, tmp_path, reset, pending_debt):
+    settings.DEBUG = True
+    space, member, membership = real_tinkerspace
+    if pending_debt:
+        Payment.objects.create(
+            makerspace=space, member=member, created_by=member, amount=Decimal("5.00"), currency="usd",
+            subject_type=Payment.SubjectType.MAKERSPACE_MEMBERSHIP, subject_id=membership.pk,
+            status=Payment.Status.PENDING,
+        )
+    rows = {
+        "spaces": Makerspace.objects.all(),
+        "organizations": Organization.objects.all(),
+        "owner_links": OrganizationMakerspace.objects.filter(makerspace=space),
+        "users": User.objects.all(),
+        "memberships": MakerspaceMembership.objects.filter(makerspace=space),
+        "staff_tracks": MakerspaceMembership.staff_tracks.filter(makerspace=space),
+        "inventory": InventoryProduct.objects.filter(makerspace=space),
+        "payments": Payment.objects.filter(makerspace=space),
+    }
+    before = {name: list(query.order_by("pk").values()) for name, query in rows.items()}
+    audit_ids = list(AuditLog.objects.order_by("pk").values_list("pk", flat=True))
+    credentials = tmp_path / "credentials.txt"
+
+    with pytest.raises(CommandError) as refused:
+        call_command("seed_showcase", credentials_file=str(credentials), reset=reset, stdout=StringIO())
+
+    assert str(refused.value) == (
+        "Refusing to seed or reset makerspace 'tinkerspace' without a seed_showcase marker."
+    )
+    assert {name: list(query.order_by("pk").values()) for name, query in rows.items()} == before
+    assert list(AuditLog.objects.order_by("pk").values_list("pk", flat=True)) == audit_ids
+    assert not credentials.exists()

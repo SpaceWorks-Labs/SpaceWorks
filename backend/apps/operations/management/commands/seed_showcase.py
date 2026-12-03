@@ -16,6 +16,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.accounts.models import User
+from apps.audit.models import AuditLog
 from apps.makerspaces import lifecycle
 from apps.makerspaces.lifecycle_purge_money import require_money_settled
 from apps.makerspaces.models import Makerspace
@@ -69,6 +70,15 @@ class Command(BaseCommand):
             raise CommandError("Pass --password, or --credentials-file to receive a generated one.")
         existing = Makerspace.objects.filter(slug=data.SLUG).first()
         if existing is not None:
+            # _showcase_finance is the only writer of this source kind. Portable imports
+            # drop audit actors, so only a locally attributed entry proves seed ownership.
+            if not AuditLog.objects.filter(
+                makerspace=existing, action="ledger.expense_recorded", target_type="payments.ledgerentry",
+                meta__source_kind="showcase.seed", actor__isnull=False,
+            ).exists():
+                raise CommandError(
+                    f"Refusing to seed or reset makerspace '{data.SLUG}' without a seed_showcase marker."
+                )
             if not options["reset"]:
                 raise CommandError(f"{data.NAME} already exists; pass --reset to rebuild it.")
             # Decision 1132(a): check before changing credentials or archiving the space.

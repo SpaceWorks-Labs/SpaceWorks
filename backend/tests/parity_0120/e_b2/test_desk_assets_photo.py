@@ -3,7 +3,9 @@
 import pytest
 
 from apps.events import badge_desk
+from apps.events.event_permissions import CHECK_IN
 from apps.events.serializers_badge_prints import BadgeReceiptSerializer
+from tests.events.admitted_setup_r41_cx11a import admitted
 from tests.parity_0120.e_b2.helpers import issue_cards, live_event, publish_badge, register
 
 pytestmark = pytest.mark.django_db
@@ -37,8 +39,9 @@ def test_the_photo_is_read_only_when_asked_and_only_for_a_consented_card(monkeyp
     _user, registration = register(space, event, "ada")
     issue_cards(event)
     monkeypatch.setattr("apps.card_designs.photos.photo_bytes", lambda card: PNG)
-    row = badge_desk.rows(event, [registration], with_photo=True)[0]
-    assert "photo" not in badge_desk.rows(event, [registration])[0]
+    with admitted(event, sm, command="services_capabilities.authority_read", permission=CHECK_IN):
+        row = badge_desk.rows(event, [registration], with_photo=True)[0]
+        assert "photo" not in badge_desk.rows(event, [registration])[0]
     assert row.get("photo") in (None, badge_desk._data_url(PNG))  # None until the holder consented
 
 

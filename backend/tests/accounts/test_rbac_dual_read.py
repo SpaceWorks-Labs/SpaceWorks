@@ -134,7 +134,9 @@ def test_forbidden_and_malformed_assigned_role_actions_fail_closed():
         pk=membership.pk
     )
 
-    assert rbac.actions_for_membership(membership) == {rbac.Action.EDIT_INVENTORY}
+    # UI-FIX-ROLES M3: EDIT_INVENTORY implies VIEW_INVENTORY (rbac_actions.IMPLIED_ACTIONS); the forbidden, unknown and
+    # malformed entries are still dropped.
+    assert rbac.actions_for_membership(membership) == {rbac.Action.EDIT_INVENTORY, rbac.Action.VIEW_INVENTORY}
     assert not rbac.can(user, rbac.Action.TRANSFER_STOCK, makerspace.id)
     assert not rbac.can(user, rbac.Action.MANAGE_STAFF, makerspace.id)
     assert rbac.makerspaces_for_action(user, rbac.Action.TRANSFER_STOCK) == set()

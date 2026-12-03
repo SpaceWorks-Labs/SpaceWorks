@@ -16,6 +16,7 @@ from datetime import timezone as dt_timezone
 
 from django.db.models import Exists, OuterRef, Q, Subquery
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.groupings import smart_facts as facts_mod
 from apps.groupings.models import MembershipGroupingValue
@@ -117,7 +118,7 @@ def _python_ids(node, space, base, now, cache):
     if "pairs" not in cache:
         pairs = list(base.values_list("pk", "user_id")[:MAX_PYTHON_CANDIDATES + 1])
         if len(pairs) > MAX_PYTHON_CANDIDATES:
-            raise SmartGroupError("Too many members to test answers or age at once; narrow the group first.")
+            raise SmartGroupError(gettext("Too many members to test answers or age at once; narrow the group first."))
         cache["pairs"] = pairs
         cache["loaded"] = facts_mod.answer_and_age_facts(space, pairs, to_local(space, now).date())
     pairs, loaded = cache["pairs"], cache["loaded"]
@@ -184,7 +185,7 @@ def _compile(node, space, base, now, cache):
 
 def smart_group_queryset(smart_group, makerspace, *, actor=None, action="manage_members", base=None, now=None):
     if smart_group.makerspace_id != makerspace.pk:
-        raise SmartGroupError("This smart group belongs to another makerspace.")
+        raise SmartGroupError(gettext("This smart group belongs to another makerspace."))
     now = (now or timezone.now()).astimezone(dt_timezone.utc)
     queryset = base if base is not None else MakerspaceMembership.objects.filter(makerspace=makerspace)
     queryset = queryset.filter(makerspace=makerspace)

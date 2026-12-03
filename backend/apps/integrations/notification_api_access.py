@@ -36,4 +36,4 @@ def contract_space(user, makerspace_id, *, manager=False):
         model = apps.get_model(label)
         if rbac.scope_notification_policy(model.objects.all(), makerspace_id=space.pk, field=tenant).filter(**{owner: user}).exists():
             return space
-    raise NotFound("No Makerspace matches the given query.")  # identical to a missing id (decision 1082/1084)
+    raise NotFound()  # Identical to a missing id after the exception handler (decision 1236).

@@ -5,6 +5,7 @@ or number. Both only NARROW the rows `visible()` already scoped to the actor. `s
 counts every status under these filters (and the machine filter) before the status tab narrows.
 """
 from django.db.models import Count, Q
+from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiParameter
 from rest_framework.exceptions import ValidationError
 
@@ -19,7 +20,7 @@ QUEUE_PARAMETERS = [
 def narrow_orders(rows, params):
     if raw := params.get("id"):
         if not (raw.isascii() and raw.isdigit()) or int(raw) > 2_147_483_647:
-            raise ValidationError({"id": "Must be a whole number."})
+            raise ValidationError({"id": gettext("Must be a whole number.")})
         rows = rows.filter(pk=int(raw))
     if term := (params.get("q") or "").strip()[:100]:
         match = Q(title__icontains=term)

@@ -5,6 +5,7 @@ a reminder, a renewal rule or an export). The pure evaluator and the queryset co
 cannot disagree. Dormant while `membership.member_answers` is off: nobody is incomplete.
 """
 from django.db.models import Q
+from django.utils.translation import gettext
 
 from apps.groupings.smart_extra import Predicate, register
 from apps.groupings.smart_schema import SmartGroupError
@@ -17,7 +18,7 @@ OPS = ("incomplete", "complete")
 def _validate(node, space):
     extra = set(node) - {"field", "op"}
     if extra:
-        raise SmartGroupError("A details condition takes no value.")
+        raise SmartGroupError(gettext("A details condition takes no value."))
     return {}
 
 
@@ -30,7 +31,7 @@ def _compile(leaf, space, base, now, cache):
     if "details" not in cache:
         rows = list(base[:completeness.MAX_CANDIDATES + 1])
         if len(rows) > completeness.MAX_CANDIDATES:
-            raise SmartGroupError("Too many members to test details at once; narrow the group first.")
+            raise SmartGroupError(gettext("Too many members to test details at once; narrow the group first."))
         bad = completeness.incomplete_ids(space, rows)
         cache["details"] = (bad, {m.pk for m in rows} - bad)
     bad, good = cache["details"]

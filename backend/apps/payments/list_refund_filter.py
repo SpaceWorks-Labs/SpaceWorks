@@ -4,6 +4,7 @@
 `refunded_amount` annotation the ledger already shows -- so a part-refunded charge appears too.
 It only NARROWS the already-scoped queryset; any other value is refused, never ignored.
 """
+from django.utils.translation import gettext
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter
 from rest_framework.exceptions import ValidationError
@@ -19,5 +20,5 @@ def narrow_refunded(queryset, params):
     if not raw:
         return queryset
     if raw != "true":
-        raise ValidationError({"refunded": "Use refunded=true or leave it out."})
+        raise ValidationError({"refunded": gettext("Use refunded=true or leave it out.")})
     return queryset.filter(refunded_amount__gt=0)

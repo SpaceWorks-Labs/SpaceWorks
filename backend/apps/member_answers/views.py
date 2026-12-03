@@ -4,6 +4,7 @@
 space or person, the same answer as an unknown space). 404 while `membership.member_answers` is off.
 """
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
@@ -39,7 +40,7 @@ def own_details_membership(user, makerspace_id):
     require_member_account(user)
     if (not user.is_active or user.access_status != User.AccessStatus.ACTIVE
             or user.is_walk_in or user.is_tenant_dump_stub):
-        raise PermissionDenied("An active member account is required.")
+        raise PermissionDenied(gettext("An active member account is required."))
     rows = rbac.scope_by_makerspace(user, MakerspaceMembership.objects.all())
     membership = get_object_or_404(rows.select_related("makerspace"), user=user, makerspace_id=makerspace_id,
                                    status="active")

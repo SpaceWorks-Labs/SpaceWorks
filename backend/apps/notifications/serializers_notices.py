@@ -1,6 +1,7 @@
 """Request and response shapes for the space notice board."""
 from datetime import datetime
 
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -9,7 +10,7 @@ from apps.notifications.models_notices import SpaceNotice
 
 def _web_link(value):
     if value and not value.lower().startswith(("http://", "https://")):
-        raise serializers.ValidationError("Use an http or https link.")
+        raise serializers.ValidationError(gettext("Use an http or https link."))
     return value
 
 
@@ -22,9 +23,9 @@ class WallClockField(serializers.Field):
         try:
             wall = datetime.fromisoformat(str(data))
         except ValueError:
-            raise serializers.ValidationError("Use YYYY-MM-DDTHH:MM.") from None
+            raise serializers.ValidationError(gettext("Use YYYY-MM-DDTHH:MM.")) from None
         if wall.tzinfo is not None:
-            raise serializers.ValidationError("Send the space's local time without a UTC offset.")
+            raise serializers.ValidationError(gettext("Send the space's local time without a UTC offset."))
         return wall
 
     def to_representation(self, value):

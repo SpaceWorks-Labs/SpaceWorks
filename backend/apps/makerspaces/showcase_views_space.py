@@ -7,6 +7,7 @@ member unit scope: a scoped actor sees and moderates only members in scope, anyt
 
 from django.http import Http404
 from django.shortcuts import get_object_or_404
+from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
@@ -66,7 +67,7 @@ def _level(request):
     if raw in (None, ""):
         return None
     if raw not in ("1", "2", "3"):
-        raise ValidationError({"level": "Use 1, 2 or 3."})
+        raise ValidationError({"level": gettext("Use 1, 2 or 3.")})
     return int(raw)
 
 
@@ -103,7 +104,7 @@ class SpaceProjectGalleryView(ShowcaseMemberView):
         membership = self.membership(request, makerspace_id)
         status = request.query_params.get("status", "")
         if status and status not in PROJECT_STATUS_KEYS:
-            raise ValidationError({"status": "Unknown status."})
+            raise ValidationError({"status": gettext("Unknown status.")})
         rows = directory.gallery_filter(
             directory.gallery_queryset(membership.makerspace), q=request.query_params.get("q", "")[:100],
             tag=request.query_params.get("tag", "")[:30], status=status)

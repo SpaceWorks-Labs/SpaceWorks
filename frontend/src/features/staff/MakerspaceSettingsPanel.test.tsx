@@ -6,7 +6,7 @@ import { MakerspaceSettingsPanel } from "./MakerspaceSettingsPanel";
 import type { Makerspace } from "./StaffPanels";
 const { query, retry } = vi.hoisted(() => ({ query: vi.fn(), retry: vi.fn() }));
 vi.mock("./StaffPanels", () => ({ useStaffGet: query }));
-vi.mock("./ApiClientsTelegramSettings", () => ({ ApiClientsTelegramSettings: () => null }));
+vi.mock("./ApiClientsTelegramSettings", () => ({ ApiClientsTelegramSettings: () => <label>Telegram bot token<input type="password" /></label> }));
 vi.mock("./MakerspaceBrandingSettings", () => ({ MakerspaceBrandingSettings: () => null }));
 vi.mock("./MakerspaceBookingRulesSettings", () => ({ MakerspaceBookingRulesSettings: () => null }));
 vi.mock("./MakerspaceBookingSettings", () => ({ MakerspaceBookingSettings: () => null }));
@@ -23,10 +23,11 @@ vi.mock("./MakerspaceGeneralSettings", async () => {
   return { MakerspaceGeneralSettings: () => <SettingsActions onDiscard={() => undefined} /> };
 });
 vi.mock("./IntegrationHealthPanel", () => ({ IntegrationHealthPanel: () => <p>Health checks</p> }));
-vi.mock("./KioskStationSettings", () => ({ KioskStationSettings: () => null }));
+vi.mock("./KioskStationSettings", () => ({ KioskStationSettings: () => <h3>Kiosk station</h3> }));
 vi.mock("./MakerspaceLocationSettings", () => ({ MakerspaceLocationSettings: () => null }));
 vi.mock("./MakerspaceProfileSettings", () => ({ MakerspaceProfileSettings: () => null }));
 vi.mock("./BillingDocumentsSettings", () => ({ BillingDocumentsSettings: () => null }));
+vi.mock("../legal/LegalPagesEditor", () => ({ LegalPagesEditor: () => <h3>Space legal pages</h3> }));
 vi.mock("./SpacePacksPanel", () => ({ SpacePacksPanel: () => null }));
 vi.mock("./MakerspaceMembershipSettings", () => ({ MakerspaceMembershipSettings: () => null }));
 vi.mock("./MakerspacePaymentSettings", () => ({ MakerspacePaymentSettings: () => <p>Payment settings</p> }));
@@ -35,7 +36,8 @@ vi.mock("../stats/settings/PublicStatsSettingsPanel", () => ({ PublicStatsSettin
 vi.mock("./MakerspaceSubdomainSettings", () => ({ MakerspaceSubdomainSettings: () => null }));
 vi.mock("./MakerspaceWebhookSettings", () => ({ MakerspaceWebhookSettings: () => <p>Webhook editor</p> }));
 vi.mock("./MakerspaceArchiveRequestPanel", () => ({ MakerspaceArchiveRequestPanel: () => <p>Archive workflow</p> }));
-vi.mock("./NotificationTimingSettings", () => ({ NotificationTimingSettings: () => null }));
+vi.mock("./NotificationTimingSettings", () => ({ NotificationTimingSettings: () => <form aria-label="Notification delivery times" /> }));
+vi.mock("../notifications/ReminderMessagingPanel", () => ({ ReminderMessagingPanel: () => <form aria-label="Reminder messaging" /> }));
 vi.mock("./NotificationDestinations", () => ({ NotificationDestinations: () => null }));
 vi.mock("./EvidenceRetentionPanel", () => ({ EvidenceRetentionPanel: () => null }));
 vi.mock("./NotificationMuteMatrix", () => ({ NotificationMuteMatrix: () => null }));
@@ -93,6 +95,18 @@ it.each([[BASE, "overview"], [`${BASE}#integrations`, "integrations"], [`${BASE}
     mount({ path });
     expect(where()).toBe(`${BASE}/${section}`);
   });
+it.each([["notifications", "notifications", "Notification delivery times"], ["notifications", "notifications", "Reminder messaging"],
+  ["integrations", "telegram", "Telegram bot token"],
+] as const)("on %s with %s toggled, shows %s only when on", (page, module, label) => {
+  const props = { path: `${BASE}/${page}`, isSuperadmin: module === "telegram" };
+  const off = mount(props);
+  expect(screen.queryByLabelText(label)).toBeNull();
+  off.unmount();
+  query.mockReturnValue({ data: { ...makerspace, enabled_modules: [...makerspace.enabled_modules!, module] }, isLoading: false, error: null, refetch: retry });
+  const on = mount(props);
+  expect(screen.getByLabelText(label)).toBeVisible();
+  if (props.isSuperadmin) { on.unmount(); mount({ ...props, isSuperadmin: false }); expect(screen.queryByLabelText(label)).toBeNull(); }
+});
 it("lands a superadmin on unscoped settings paths", () => {
   mount({ path: "/admin/settings", isSuperadmin: true });
   expect(where()).toBe("/admin/settings/overview");
@@ -256,4 +270,31 @@ it("keeps the geofence under Membership when only presence is on", () => {
   mount({ space: presenceOnly, path: `${BASE}/membership` });
   expect(navIds()).toContain("membership");
   expect(screen.getByText("Geofence editor")).toBeInTheDocument();
+});
+
+it("hides the kiosk station editor with inventory.kiosk off", () => {
+  const show = (enabled_features: string[]) => {
+    const space = { ...makerspace, enabled_features };
+    query.mockReturnValue({ data: space, isLoading: false, error: null, refetch: retry });
+    return mount({ space, path: BASE + "/lending" });
+  };
+  const off = show(["loans.enabled"]);
+  expect(screen.getByRole("heading", { name: "Inventory" })).toBeVisible();
+  expect(screen.queryAllByRole("heading", { name: "Kiosk station" })).toHaveLength(0);
+  off.unmount();
+  show(["loans.enabled", "inventory.kiosk"]);
+  expect(screen.getByRole("heading", { name: "Kiosk station" })).toBeVisible();
+});
+
+it("hides the space legal editor with legal.space_pages off", () => {
+  const show = (enabled_features: string[]) => {
+    const space = { ...makerspace, enabled_features };
+    query.mockReturnValue({ data: space, isLoading: false, error: null, refetch: retry });
+    return mount({ space, path: BASE + "/privacy" });
+  };
+  const off = show([]);
+  expect(screen.queryAllByRole("heading", { name: "Space legal pages" })).toHaveLength(0);
+  off.unmount();
+  show(["legal.space_pages"]);
+  expect(screen.getByRole("heading", { name: "Space legal pages" })).toBeVisible();
 });

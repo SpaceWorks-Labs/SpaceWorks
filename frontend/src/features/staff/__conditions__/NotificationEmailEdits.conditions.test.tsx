@@ -4,10 +4,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { staffRequest } from "../../../lib/api";
 import { apiError } from "../../../lib/api/errors";
+import { CHANNELS } from "../notificationDestinations/channels";
 import { NotificationDestinations } from "../NotificationDestinations";
 import { NotificationTimingSettings } from "../NotificationTimingSettings";
 import { OrganizationEmailSender } from "../OrganizationEmailSender";
 import { RotateSigningSecret } from "../notificationDestinations/RotateSigningSecret";
+import type { ScopeOptions } from "../notificationDestinations/scopeOptions";
 import type { NotificationDestination } from "../notificationDestinationTypes";
 import { PiiAccessBanner } from "../PiiAccessBanner";
 import { SpaceEmailSender } from "../SpaceEmailSender";
@@ -16,7 +18,9 @@ import { SpaceEmailSender } from "../SpaceEmailSender";
 vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<typeof import("../../../lib/api")>()), staffRequest: vi.fn() }));
 const pii = vi.hoisted(() => ({ get: vi.fn(), open: vi.fn(), close: vi.fn() }));
 vi.mock("../../../lib/api/piiAccess", async importOriginal => ({ ...(await importOriginal<object>()), getPiiAccess: pii.get, openPiiAccess: pii.open, closePiiAccess: pii.close }));
-vi.mock("../notificationDestinations/scopeOptions", () => ({ useScopeOptions: () => ({ machines: [], categories: [], isLoading: false }) }));
+vi.mock("../notificationDestinations/scopeOptions", () => ({
+  useScopeOptions: (): ScopeOptions => ({ machineTypes: [], machines: [], categories: [] }),
+}));
 vi.mock("../notificationDestinations/DestinationRow", () => ({ DestinationRow: ({ destination, onDelete }: { destination: { label: string }; onDelete: () => void }) =>
   <button type="button" onClick={onDelete}>{`Delete ${destination.label}`}</button> }));
 
@@ -152,4 +156,18 @@ describe("platform access to personal data (PiiAccessBanner)", () => {
     expect(await screen.findByText("A platform administrator can see personal data in this space right now.")).toBeVisible();
     expect(screen.queryByRole("button", { name: /Open PII access|Close now/ })).toBeNull();
   });
+});
+
+it.each(CHANNELS)("$key off removes the $label alert-room option", ({ key, label }) => {
+  request.mockResolvedValue([]);
+  const enabled = CHANNELS.map(channel => channel.key);
+  const show = (channels: string[]) => wrap(<NotificationDestinations makerspaceId={9} availableChannels={channels} />);
+  const off = show(enabled.filter(channel => channel !== key));
+  fireEvent.click(screen.getByRole("button", { name: "Add a room" }));
+  expect(screen.getByRole("combobox", { name: "Channel" })).toBeVisible();
+  expect(screen.queryAllByRole("option", { name: label })).toHaveLength(0);
+  off.unmount();
+  show(enabled);
+  fireEvent.click(screen.getByRole("button", { name: "Add a room" }));
+  expect(screen.getByRole("option", { name: label })).toBeInTheDocument();
 });

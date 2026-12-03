@@ -124,3 +124,18 @@ describe("SponsorsSection", () => {
     expect(await screen.findByRole("dialog", { name: "Add a sponsor" })).toBeInTheDocument();
   });
 });
+
+it.each([
+  ["finance.recurring_donations", "Pledges"],
+  ["finance.sponsors", "Sponsors"],
+])("%s off hides the %s tab", (feature, name) => {
+  const show = (features: string[]) => wrap(<DonationsArea makerspace={space(["finance.donations", ...features])}
+    actions={["manage_donations"]} />);
+  const off = show([]);
+  const tabs = () => within(screen.getByRole("tablist", { name: "Donation sections" }));
+  expect(tabs().getByRole("tab", { name: "Gifts" })).toBeVisible();
+  expect(tabs().queryAllByRole("tab", { name })).toHaveLength(0);
+  off.unmount();
+  show([feature]);
+  expect(tabs().getByRole("tab", { name })).toBeVisible();
+});

@@ -1,7 +1,10 @@
+import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ShopPanel } from "./ShopPanel";
+import type { Makerspace } from "../panels/shared";
 import { ShopEventOffers } from "./ShopEventOffers";
 import { shopAccess, shopViews } from "./shopAccess";
 
@@ -41,4 +44,18 @@ describe("staff event merch (#135 Q-S18)", () => {
       expect.objectContaining({ method: "PUT", body: JSON.stringify({ variant_ids: [11, 12] }) })));
     expect(await screen.findByText("Event merch saved.")).toBeVisible();
   });
+});
+
+it("shows Cash-up only with shop.cash_up and keeps the Till with shop.online off", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const show = (features: string[]) => <QueryClientProvider client={client}><MemoryRouter>
+    <ShopPanel makerspace={{ id: 3, enabled_modules: ["shop"], enabled_features: features } as Makerspace}
+      actions={["sell_shop"]} isSuperadmin={false} />
+  </MemoryRouter></QueryClientProvider>;
+  const view = render(show([]));
+  expect(screen.getByRole("tab", { name: "Till" })).toBeVisible();
+  expect(screen.queryAllByRole("tab", { name: "Cash-up" })).toHaveLength(0);
+  view.rerender(show(["shop.cash_up"]));
+  expect(screen.getByRole("tab", { name: "Cash-up" })).toBeVisible();
+  expect(screen.getByRole("tab", { name: "Till" })).toBeVisible();
 });

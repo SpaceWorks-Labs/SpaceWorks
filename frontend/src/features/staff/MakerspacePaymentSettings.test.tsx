@@ -22,6 +22,7 @@ function renderSettings(
   platformHosting: boolean,
   publishableKeySet = false,
   isLoading = false,
+  enabledModules?: string[],
 ) {
   query.mockReturnValue({
     data: isLoading ? undefined : {
@@ -43,6 +44,7 @@ function renderSettings(
     id: 7,
     name: "Community Lab",
     platform_hosting: platformHosting,
+    enabled_modules: enabledModules,
   } as Makerspace;
   return render(
     <QueryClientProvider client={new QueryClient()}>
@@ -102,4 +104,14 @@ describe("MakerspacePaymentSettings", () => {
     const clearBody = JSON.parse(clearCall[1]?.body as string);
     expect(clearBody.stripe_publishable_key).toBe("");
   });
+});
+
+it("hides the online provider picker when the payments module is off", () => {
+  query.mockClear();
+  const off = renderSettings(false, false, false, []);
+  expect(screen.queryAllByRole("combobox", { name: "Payment provider" })).toHaveLength(0);
+  expect(query).not.toHaveBeenCalled();
+  off.unmount();
+  renderSettings(false, false, false, ["payments"]);
+  expect(screen.getByRole("combobox", { name: "Payment provider" })).toBeVisible();
 });

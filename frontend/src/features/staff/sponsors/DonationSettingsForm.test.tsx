@@ -69,3 +69,14 @@ describe("DonationSettingsForm: the non-profit profile (decision 242 m)", () => 
     expect(screen.queryByRole("button", { name: "Save settings" })).not.toBeInTheDocument();
   });
 });
+
+it("hides tax registrations with finance.tax_exempt_receipts off", async () => {
+  staffRequest.mockResolvedValue({ ...stored, is_nonprofit: true });
+  const off = show({ taxOn: false });
+  expect(await screen.findByRole("checkbox", { name: "This makerspace is a non-profit" })).toBeChecked();
+  expect(screen.queryAllByRole("button", { name: "Add a registration" })).toHaveLength(0);
+  off.unmount();
+
+  show({ taxOn: true });
+  expect(await screen.findByRole("button", { name: "Add a registration" })).toBeVisible();
+});

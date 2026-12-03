@@ -20,3 +20,16 @@ it("offers Shop and item-price discount scope without introducing a Shop rate-ca
   expect(screen.getByRole("checkbox", { name: /Item price/ })).toBeVisible();
   expect(screen.queryByRole("tab", { name: "Shop" })).not.toBeInTheDocument();
 });
+
+it("hides the New discount action with charges.discounts off", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const show = (features: string[]) => <QueryClientProvider client={client}>
+    <PricingSettings makerspace={{ id: 7, enabled_modules: ["shop"],
+      enabled_features: ["charges.enabled", "charges.pricing", "charges.shop", ...features] }} canManageMakerspace />
+  </QueryClientProvider>;
+  const view = render(show([]));
+  expect(screen.getByRole("tablist", { name: "Pricing areas" })).toBeVisible();
+  expect(screen.queryAllByRole("button", { name: "New discount" })).toHaveLength(0);
+  view.rerender(show(["charges.discounts"]));
+  expect(await screen.findByRole("button", { name: "New discount" })).toBeVisible();
+});

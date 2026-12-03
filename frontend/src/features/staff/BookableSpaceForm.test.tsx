@@ -3,10 +3,14 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { staffRequest } from "../../lib/api";
 import { BookableSpaceForm, EMPTY_SPACE_FORM } from "./BookableSpaceForm";
-import type { BookableSpacePayload } from "./bookingsApi";
+import { BookingSpaceSettings } from "./BookingSpaceSettings";
+import { bookingAccess } from "./bookingStaffPermissions";
+import { type BookableSpace, type BookableSpacePayload, useUpdateBookableSpace } from "./bookingsApi";
 
 vi.mock("../../lib/api", () => ({ staffRequest: vi.fn() }));
 vi.mock("../forms/CustomFormBuilder", () => ({ CustomFormBuilder: () => null }));
+vi.mock("./BookingSpaceImage", () => ({ BookingSpaceImage: () => null }));
+vi.mock("./eligibility/ItemEligibility", () => ({ ItemEligibility: () => null }));
 
 function show(onSubmit: (payload: BookableSpacePayload) => void) {
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -36,6 +40,33 @@ describe("booking editor training link", () => {
     fireEvent.click(screen.getByText("Save space"));
     expect(submit).toHaveBeenCalledWith(expect.objectContaining({ machine_type: null }));
   });
+});
+
+it("offers the room settings price override only while charges.pricing is on", async () => {
+  const room = { ...EMPTY_SPACE_FORM, id: 9, name: "Laser bench", is_active: true, can_manage_grants: true } as BookableSpace;
+  const path = "/admin/makerspace/2/pricing/overrides/bookable_space/9";
+  vi.mocked(staffRequest).mockReset().mockImplementation(async url => url === path
+    ? { currency: "inr", editable: false, components: [{ component: "booking", label: "Booking fee", mode: "inherit", effective_amount: "200.00", effective_source: "default", unit: "booking" }] }
+    : { count: 0, results: [] });
+  function RoomSettings() {
+    const update = useUpdateBookableSpace(2, room.id);
+    return <BookingSpaceSettings makerspaceId={2} space={room} access={bookingAccess(room)} update={update} />;
+  }
+  const showPricing = (on: boolean) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["staff", "makerspaces"], [{ id: 2, enabled_modules: ["bookings"],
+      enabled_features: ["charges.enabled", "charges.bookings", ...(on ? ["charges.pricing"] : [])] }]);
+    return render(<QueryClientProvider client={client}><RoomSettings /></QueryClientProvider>);
+  };
+  const off = showPricing(false);
+  expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Laser bench");
+  expect(screen.queryByRole("heading", { name: "Price" })).toBeNull();
+  expect(staffRequest).not.toHaveBeenCalledWith(path);
+  off.unmount();
+
+  showPricing(true);
+  expect(await screen.findByRole("heading", { name: "Price" })).toBeVisible();
+  expect(staffRequest).toHaveBeenCalledWith(path);
 });
 
 

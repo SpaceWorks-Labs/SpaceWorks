@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { staffRequest } from "../../../lib/api";
-import type { PriceOverrideCard as Card } from "./priceOverrideApi";
+import { priceOverrideKey, type PriceOverrideCard as Card } from "./priceOverrideApi";
 import { PriceOverrideCard } from "./PriceOverrideCard";
 import { EventPriceNote, PlanPriceNote } from "./PricingNote";
 
@@ -35,6 +35,19 @@ const notFound = async () => { throw Object.assign(new Error("Price lists are of
 
 describe("PriceOverrideCard", () => {
   beforeEach(() => { vi.mocked(staffRequest).mockReset(); });
+
+  it("hides the contextual price editor with charges.pricing off even when the loan domain tracks charges", async () => {
+    const flags = { id: 3, enabled_modules: ["request_workflow"], enabled_features: ["charges.enabled", "charges.loans"] };
+    const editor = <PriceOverrideCard makerspaceId={3} targetType="inventory_product" targetId={7} />;
+    vi.mocked(staffRequest).mockResolvedValue(card());
+    const off = show(editor, client([flags]));
+    expect(off.container).toBeEmptyDOMElement();
+    expect(staffRequest).not.toHaveBeenCalled();
+    off.unmount();
+
+    show(editor, client([{ ...flags, enabled_features: [...flags.enabled_features, "charges.pricing"] }]));
+    expect(await screen.findByRole("radiogroup", { name: "Refundable deposit price" })).toBeVisible();
+  });
 
   it("shows each component's mode and its effective price in words", async () => {
     vi.mocked(staffRequest).mockResolvedValue(card());
@@ -81,9 +94,11 @@ describe("PriceOverrideCard", () => {
 
   it("renders nothing on 404 and does not ask while price lists are off", async () => {
     vi.mocked(staffRequest).mockImplementation(notFound);
-    const { container } = show(<PriceOverrideCard makerspaceId={3} targetType="bookable_space" targetId={7} />);
-    await waitFor(() => expect(staffRequest).toHaveBeenCalled());
-    await new Promise(resolve => setTimeout(resolve, 20));
+    const queryClient = client();
+    const { container } = show(<PriceOverrideCard makerspaceId={3} targetType="bookable_space" targetId={7} />, queryClient);
+    await waitFor(() => expect(queryClient.getQueryState(priceOverrideKey(3, "bookable_space", 7))).toMatchObject({
+      status: "error", error: { status: 404, code: "pricing_disabled" },
+    }));
     expect(container).toBeEmptyDOMElement();
     vi.mocked(staffRequest).mockClear();
     const off = show(<PriceOverrideCard makerspaceId={3} targetType="bookable_space" targetId={8} />,

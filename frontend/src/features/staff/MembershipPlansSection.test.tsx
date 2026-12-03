@@ -127,3 +127,14 @@ describe("MemberTermsDialog", () => {
     await expectNoA11yViolations(container);
   });
 });
+
+it("hides the plan SAC field when billing.plan_sac is off", async () => {
+  const show = (features: string[]) => <MembershipPlansSection makerspaceId={7} features={features} />;
+  const view = wrap(show(["billing.tax"]));
+  expect(await screen.findByRole("textbox", { name: "Plan name" })).toBeVisible();
+  expect(screen.queryAllByRole("textbox", { name: "SAC code (optional)" })).toHaveLength(0);
+  view.unmount();
+
+  wrap(show(["billing.tax", "billing.plan_sac"]));
+  expect(await screen.findByRole("textbox", { name: "SAC code (optional)" })).toBeVisible();
+});

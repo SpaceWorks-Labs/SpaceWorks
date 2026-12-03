@@ -3,16 +3,17 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { FEATURE_DEFINITIONS } from "../../lib/features";
+import { RETIRED_MODULE_ALIASES } from "../../lib/retiredModules";
 import { RETIRED_FEATURES } from "../../lib/retiredFeatures";
 import { memberTabs } from "../members/MemberPortalTabs";
 import { sidebarSections } from "./sidebarSections";
 import { STAFF_TAB_KEYS } from "./staffAccess";
 import { filterTabsByEnabledModules, TAB_FEATURES, TAB_MODULES } from "./staffTabs";
 
-// SWITCH-MATRIX: generated from the module catalogue (generated ModulesEnum) and the tab maps, so a new module key
-// or gated tab is covered with no edit here. Off removes the entry everywhere (decision 218); on again restores it.
+// Decision 218: generate the staff cases from the module catalogue and tab maps.
+// Modules with other entry points are accounted for by their component tests.
 const api = readFileSync(join(process.cwd(), "src", "generated", "api.ts"), "utf8");
-const MODULES = [...(/export type ModulesEnum = ([^;]+);/.exec(api)?.[1] ?? "").matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
+const MODULES = [...(/export type ModulesEnum = ([^;]+);/.exec(api)?.[1] ?? "").matchAll(/"([a-z_]+)"/g)].map((m) => m[1]).filter(key => !(key in RETIRED_MODULE_ALIASES));
 const FEATURES = FEATURE_DEFINITIONS.map((f) => f.key).filter((key) => !RETIRED_FEATURES.has(key));
 const CORE = ["staff_admin", "public_inventory", "request_workflow", "scanner", "qr_management", "evidence_uploads"];
 const OPTIONAL = MODULES.filter((k) => !CORE.includes(k));
@@ -31,21 +32,30 @@ describe("every module key", () => {
     for (const required of Object.values(TAB_MODULES).flat()) expect(MODULES, required).toContain(required);
   });
 
-  it.each(OPTIONAL)("%s off: each tab it alone owns leaves the tabs and the sidebar, and returns when on", (module) => {
-    const owned = Object.entries(TAB_MODULES).filter(([, keys]) => keys.length === 1 && keys[0] === module).map(([tab]) => tab);
-    const on = filterTabsByEnabledModules(STAFF_TAB_KEYS, everything);
-    const off = filterTabsByEnabledModules(STAFF_TAB_KEYS, { ...everything, enabled_modules: MODULES.filter((k) => k !== module) });
-    const back = filterTabsByEnabledModules(STAFF_TAB_KEYS, everything);
-    for (const tab of owned) {
-      expect(on, tab).toContain(tab);
-      expect(off, tab).not.toContain(tab);
-      expect(sidebarKeys(off), tab).not.toContain(tab);
-    }
-    expect(back).toEqual(on);
-    // Nothing the module does not own disappears with it.
-    const lost = on.filter((tab) => !off.includes(tab));
-    for (const tab of lost) expect(TAB_MODULES[tab] ?? [], tab).toContain(module);
+  const tabModules = new Set(Object.values(TAB_MODULES).flat());
+
+  it("accounts for optional modules whose entries live outside the staff tabs", () => {
+    expect(OPTIONAL.filter(key => !tabModules.has(key)).sort()).toEqual([
+      "asset_units", "discord", "email", "event_reimbursements", "guest_handover", "mattermost",
+      "member_accounts", "mobile", "payments", "presence", "slack", "sms", "telegram", "webhook", "whatsapp",
+    ]);
   });
+
+  it.each(OPTIONAL.filter(module => tabModules.has(module)))(
+    "%s off: each tab it alone owns leaves the tabs and the sidebar, and returns when on", (module) => {
+      const owned = Object.entries(TAB_MODULES).filter(([, keys]) => keys.length === 1 && keys[0] === module).map(([tab]) => tab);
+      const on = filterTabsByEnabledModules(STAFF_TAB_KEYS, everything);
+      const off = filterTabsByEnabledModules(STAFF_TAB_KEYS, { ...everything, enabled_modules: MODULES.filter((k) => k !== module) });
+      for (const tab of owned) {
+        expect(on, tab).toContain(tab);
+        expect(sidebarKeys(on), tab).toContain(tab);
+        expect(off, tab).not.toContain(tab);
+        expect(sidebarKeys(off), tab).not.toContain(tab);
+      }
+      // Nothing the module does not own disappears with it.
+      const lost = on.filter((tab) => !off.includes(tab));
+      for (const tab of lost) expect(TAB_MODULES[tab] ?? [], tab).toContain(module);
+    });
 
   it("core only: no tab of any optional module survives and the console still has a landing page", () => {
     const core = filterTabsByEnabledModules(STAFF_TAB_KEYS, { enabled_modules: CORE, enabled_features: [] });

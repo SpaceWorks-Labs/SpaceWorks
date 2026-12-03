@@ -60,3 +60,24 @@ describe("routed Shop and Finance views (1.0.0 row 15)", () => {
     expect(screen.getByRole("tab", { name: "Unexpected payments" })).toHaveAttribute("aria-selected", "true");
   });
 });
+
+it.each([
+  ["billing.capture_flags", "Unexpected payments"],
+  ["billing.disputes", "Disputes"],
+  ["billing.collection_sheet", "Collection sheet"],
+  ["billing.maker_checker", "Offline payments"],
+  ["billing.offline_claims", "Offline payments"],
+  ["reports", "Cash in hand"],
+])("%s off hides the Finance tab %s", (gate, name) => {
+  staffRequest.mockImplementation(async path => String(path).endsWith("/reports/catalog") ? { results: [] } : []);
+  const show = (on: boolean) => mount(<FinancePanel makerspace={{ id: 2, name: "Lab",
+    enabled_modules: on && gate === "reports" ? ["reports"] : [],
+    enabled_features: on ? [gate] : [],
+  }} canViewFinance canRecordPayment />, "/m/lab/admin/finance");
+  const off = show(false);
+  expect(screen.getByRole("heading", { name: "Finance" })).toBeVisible();
+  expect(screen.queryAllByRole("tab", { name })).toHaveLength(0);
+  off.unmount();
+  show(true);
+  expect(screen.getByRole("tab", { name })).toBeVisible();
+});

@@ -120,12 +120,17 @@ describe("subdomain request (MakerspaceSubdomainSettings)", () => {
 describe("chat webhooks (MakerspaceWebhookSettings)", () => {
   const serve = (patch?: () => unknown, configured = true) => staffRequest.mockImplementation(async (_path: string, init?: RequestInit) => init?.method === "PATCH" ? patch?.() ?? {}
     : { slack_webhook_url_set: configured, mattermost_webhook_url_set: false, discord_webhook_url_set: false });
-  it("a channel whose module is off shows no card; the others show Configured or Not configured", async () => {
+  it.each([["discord", "Discord"], ["mattermost", "Mattermost"], ["slack", "Slack"]])("shows the %s legacy webhook editor only while its module is on", async (module, label) => {
     serve();
-    wrap(<MakerspaceWebhookSettings makerspace={space()} enabledModules={["slack", "discord"]} />);
-    expect(await screen.findByText("Configured")).toBeVisible();
-    expect(screen.getByText("Not configured")).toBeVisible();
-    expect(screen.queryByLabelText(/Mattermost incoming webhook URL/)).toBeNull();
+    const modules = ["discord", "mattermost", "slack"].filter(key => key !== module);
+    const off = wrap(<MakerspaceWebhookSettings makerspace={space()} enabledModules={modules} />);
+    const field = `${label} incoming webhook URL`;
+    await screen.findByLabelText(modules.includes("slack") ? "Slack incoming webhook URL" : "Discord incoming webhook URL");
+    expect(screen.queryByLabelText(field)).toBeNull();
+    off.unmount();
+
+    wrap(<MakerspaceWebhookSettings makerspace={space()} enabledModules={[...modules, module]} />);
+    expect(await screen.findByLabelText(field)).toBeVisible();
   });
   it("a refused save shows the sentence on the card and keeps the pasted URL out of the page text", async () => {
     serve(() => { throw apiError(400, { detail: "That is not a Slack webhook address." }); });

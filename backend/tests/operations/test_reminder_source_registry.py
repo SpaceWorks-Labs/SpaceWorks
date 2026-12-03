@@ -13,6 +13,8 @@ def test_core_registry_import_does_not_load_tombstoned_consumers(monkeypatch):
     reloaded = importlib.reload(reminder_registry)
     assert {source.key for source in reloaded.registered_sources()} == {
         "membership.admission_payment", "membership.renewal", "payments.due", "loans.return", "loans.escalation",
+        # Decision 960, item 6: membership nudges are registered by core integrations.
+        "membership.grace_ending", "membership.payment_pending", "membership.application_waiting",
         "inventory.back_available", "stocktake.scheduled", "notifications.deferred",
         "finance.event_payout_details",
     }

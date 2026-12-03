@@ -33,9 +33,17 @@ def test_member_jwt_cannot_read_staff_channel_configuration(world):
 @pytest.mark.django_db
 def test_member_settings_remain_tenant_scoped(world):
     from apps.makerspaces.models import Makerspace
-    foreign = Makerspace.objects.create(name="Foreign", slug="p3-foreign")
-    response = world.client(world.owner, jwt=True).get(reverse("contract-endpoints", kwargs={"makerspace_id": foreign.pk}))
-    assert response.status_code == 403
+
+    foreign = Makerspace.objects.create(name="Foreign", slug="p3-foreign", public_site_enabled=True)
+    missing_id = 2147483647
+    assert not Makerspace.objects.filter(pk=missing_id).exists()
+    client = world.client(world.owner, jwt=True)
+    response = client.get(reverse("contract-endpoints", kwargs={"makerspace_id": foreign.pk}))
+    missing = client.get(reverse("contract-endpoints", kwargs={"makerspace_id": missing_id}))
+    # Decisions 1082/1084: personal routes conceal spaces where the caller has no standing.
+    assert (response.status_code, response.json()["code"]) == (404, "not_found")
+    assert (missing.status_code, missing.json()["code"]) == (404, "not_found")
+    assert response.content == missing.content
 
 
 @pytest.mark.django_db

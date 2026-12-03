@@ -1,5 +1,4 @@
 from datetime import timedelta
-from types import SimpleNamespace
 from unittest.mock import Mock
 from urllib.parse import parse_qs, urlsplit
 
@@ -8,8 +7,9 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.integrations.models_contract import NotificationDelivery
 from apps.integrations.models_endpoints import NotificationEndpoint
-from apps.integrations.notification_providers import CallbackEvent, EndpointProof
+from apps.integrations.notification_providers import CallbackEvent, EndpointProof, ProviderResult
 from apps.integrations.notification_slack_oauth import read_state, redirect_uri, state_for
 
 pytestmark = pytest.mark.django_db
@@ -84,11 +84,27 @@ def test_anonymous_and_old_callbacks_cannot_complete_personal_oauth(world, chann
     row, code = world.challenge(config)
     payload = {"code": "provider-code", "state": state_for(row, code)}
     calls = fake_oauth(monkeypatch, channel)
-    assert world.client().post(verify_url(world, row), payload, format="json").status_code == 401
+    anonymous = world.client()
+    verify = anonymous.post(verify_url(world, row), payload, format="json")
+    assert (verify.status_code, verify.json()["code"]) == (401, "not_authenticated")
+
+    # Decision 1129(a): provider callbacks authenticate installation through signed state.
+    # Personal link state belongs to the authenticated challenge verify route.
     callback = reverse(f"notification-{channel}-oauth", kwargs={"makerspace_id": world.space.pk})
-    assert world.client().get(callback, payload).status_code == 401
-    assert world.client(world.owner).post(callback, payload, format="json").status_code == 400
+    rejected = anonymous.get(callback, payload)
+    assert (rejected.status_code, rejected.data["proof"].code) == (400, "invalid")
+    assert rejected.json() == {"proof": "Complete personal linking through the authenticated challenge verify route."}
+    row.refresh_from_db()
+    assert (row.consumed_at, row.endpoint_id, row.attempts) == (None, None, 0)
+    assert not NotificationEndpoint.objects.filter(configuration=config).exists()
+
+    legacy = world.client(world.owner).post(callback, payload, format="json")
+    assert (legacy.status_code, legacy.data["proof"].code) == (400, "invalid")
+    assert legacy.content == rejected.content
     assert calls == []
+    row.refresh_from_db()
+    assert (row.consumed_at, row.endpoint_id, row.attempts) == (None, None, 0)
+    assert not NotificationEndpoint.objects.filter(configuration=config).exists()
 
 
 @pytest.mark.parametrize("channel", CHANNELS)
@@ -109,16 +125,37 @@ def test_frontend_redirect_contract_refuses_dynamic_placeholders(settings, chann
 
 @pytest.mark.parametrize("channel", CHANNELS)
 def test_bot_authentication_failure_never_revokes_connections(world, channel, monkeypatch):
-    from apps.integrations.notification_providers import provider_for
-    from apps.integrations.notification_slack_http import ProviderFailure
-    config = world.config(channel)
-    row, code = world.challenge(config)
+    from apps.integrations.models_notifications import NotificationPreference
     from apps.integrations.notification_proofs import consume
+    from apps.integrations.notification_providers import provider_for
+    from apps.integrations.notification_slack import workspace_identity
+    from apps.integrations.notification_slack_http import ProviderFailure
+
+    identity, api_name = {
+        "slack": (workspace_identity("T123"), "slack_api"),
+        "mattermost": ("https://chat.example.test", "mattermost_api"),
+        "discord": ("123:456", "api"),
+    }[channel]
+    config = world.config(channel, integration_identity=identity)
+    config.set_credentials({"bot_token": "bot", "team_id": "T123", "server_url": "https://chat.example.test",
+                            "application_id": "123", "guild_id": "456"})
+    config.save(update_fields=["credentials"])
+    row, code = world.challenge(config)
     endpoint = consume(config, EndpointProof(code, "private-id", config.integration_identity, "subject", private=True))
-    provider = provider_for(config)
-    monkeypatch.setattr(provider, "send_personal", Mock(side_effect=ProviderFailure("invalid_endpoint")))
-    result = provider.send(SimpleNamespace(pk=1, endpoint=endpoint), {"text": "Update"})
-    assert not result.accepted and result.error_code == "invalid_endpoint"
+    NotificationPreference.objects.create(makerspace=world.space, feature="bookings", channel=channel, enabled=True)
+    envelope = world.envelope(source_id=world.booking.pk, revision=world.booking.calendar_sequence, subject=world.booking)
+    delivery = NotificationDelivery.objects.create(
+        makerspace=world.space, envelope=envelope, channel=channel, endpoint=endpoint,
+        target_key=f"endpoint:{endpoint.pk}", provider=channel,
+        integration_generation=endpoint.integration_generation, integration_identity=endpoint.integration_identity,
+    )
+
+    # Decisions 817/1184: exercise live endpoint validation and a definite provider refusal.
+    request = Mock(side_effect=ProviderFailure("invalid_endpoint"))
+    monkeypatch.setattr(f"apps.integrations.notification_{channel}.{api_name}", request)
+    result = provider_for(config).send(delivery, {"text": "Update"})
+    request.assert_called_once()
+    assert result == ProviderResult(False, error_code="invalid_endpoint", sanitized_error="invalid_endpoint")
     endpoint.refresh_from_db()
     assert endpoint.revoked_at is None and endpoint.verification_state == "verified"
 

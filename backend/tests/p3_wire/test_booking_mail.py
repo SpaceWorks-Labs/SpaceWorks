@@ -146,10 +146,15 @@ def test_booking_module_purge_removes_its_compatibility_mail_only(world):
     assert EmailLog.objects.filter(pk=foreign.pk).exists()
 
 
-def test_verification_releases_unsent_contact_reservation_and_wakes_envelope(world):
+@pytest.mark.django_db(transaction=True)
+def test_verification_releases_unsent_contact_reservation_and_wakes_envelope(world, mailoutbox):
+    from django.db import transaction
     from apps.integrations.dispatch import _deliver
     from apps.integrations.notification_tasks import deliver_envelope
-    notify_booking_status(world.booking, "confirmed")
+
+    # Decision 1259: start the delivery workers after the booking notification commits.
+    with transaction.atomic():
+        notify_booking_status(world.booking, "confirmed")
     envelope = owner_envelope(world)
     log = EmailLog.objects.get(source_kind=KIND, source_id=envelope.pk)
     NotificationEnvelope.objects.filter(pk=envelope.pk).update(processed_at=timezone.now())
@@ -157,7 +162,8 @@ def test_verification_releases_unsent_contact_reservation_and_wakes_envelope(wor
     world.owner.save(update_fields=["email_verified_at"])
     # Pending SMTP owns this intent until it either succeeds or yields explicitly.
     assert not any(target.channel == "email" for target in resolve(envelope))
-    assert _deliver(log).status == "skipped"
+    skipped = _deliver(log)
+    assert (skipped.status, skipped.error) == ("skipped", "delivery_source_no_longer_eligible")
     envelope.refresh_from_db()
     assert envelope.processed_at is None
     assert any(target.channel == "email" for target in resolve(envelope))
@@ -166,3 +172,4 @@ def test_verification_releases_unsent_contact_reservation_and_wakes_envelope(wor
     assert envelope.deliveries.filter(channel="email", state="retrying", next_attempt_at__isnull=False).exists()
     deliver_envelope(envelope.pk)
     assert EmailLog.objects.filter(source_kind="notification.envelope", source_id=envelope.pk, status="sent").count() == 1
+    assert [message.to for message in mailoutbox] == [[world.owner.email]]

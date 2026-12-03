@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../../lib/api/errors";
 import { ScannerPanel } from "./ScannerPanel";
@@ -9,8 +9,8 @@ vi.mock("../../../lib/api", () => ({ staffRequest: request }));
 vi.mock("../../../components/ui/QrScanner", () => ({ default: ({ onScan }: { onScan: (value: string) => void }) => <button onClick={() => onScan("opaque-possession-token")}>Simulate scan</button> }));
 const notFound = () => { throw new StructuredApiError(404, { detail: "Not found." }); };
 const linked = { qr: { id: 9, payload: "x", status: "active", makerspace_id: 7, source: "external" }, target: { id: 4, type: "product", name: "Drill" }, created: true };
-function renderPanel() {
- render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ScannerPanel makerspace={{ id: 7 } as Makerspace} makerspaces={[]} isSuperadmin={false} /></QueryClientProvider>);
+function renderPanel(enabledModules?: string[], isSuperadmin = false) {
+ return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ScannerPanel makerspace={{ id: 7, enabled_modules: enabledModules } as Makerspace} makerspaces={[]} isSuperadmin={isSuperadmin} /></QueryClientProvider>);
 }
 function scan() {
  fireEvent.click(screen.getByRole("button", { name: "Start scanning" }));
@@ -18,6 +18,49 @@ function scan() {
 }
 function me(actions: string[]) { return { makerspaces: [{ id: 7, actions }] }; }
 beforeEach(() => { request.mockReset(); });
+
+it("offers the scanner's unit move only while asset_units is on", async () => {
+ request.mockImplementation(async path => path === "/auth/me" ? me([]) : {
+  qr: { ...linked.qr, source: "generated" },
+  target: { id: 4, type: "asset", asset_tag: "DR-1", product: "Drill", status: "available" },
+  allowed_actions: ["view"],
+ });
+ async function resolveUnit(enabledModules: string[]) {
+  const view = renderPanel(enabledModules, true);
+  scan();
+  await screen.findByRole("heading", { name: /^Asset: DR-1/ });
+  return view;
+ }
+ const off = await resolveUnit(["scanner", "qr_management"]);
+ expect(screen.queryByRole("button", { name: "Move to makerspace" })).toBeNull();
+ off.unmount();
+ await resolveUnit(["scanner", "qr_management", "asset_units"]);
+ expect(screen.getByRole("button", { name: "Move to makerspace" })).toBeVisible();
+});
+
+it("offers individual items for external-label linking only while asset_units is on", async () => {
+ request.mockImplementation(async path => {
+  if (path === "/auth/me") return me(["manage_qr", "edit_inventory"]);
+  if (path === "/admin/qr/resolve") return notFound();
+  if (String(path).startsWith("/admin/inventory/5/assets")) return { results: [{ id: 8, asset_tag: "DR-1", qr_code_id: null }] };
+  return { results: [{ id: 4, name: "Fasteners", tracking_mode: "quantity" }, { id: 5, name: "Drill", tracking_mode: "individual" }] };
+ });
+ async function linkExternal(enabledModules: string[]) {
+  const view = renderPanel(enabledModules);
+  scan();
+  fireEvent.click(await screen.findByRole("button", { name: "Link to existing item" }));
+  await screen.findByRole("option", { name: "Fasteners" });
+  return view;
+ }
+ const off = await linkExternal(["scanner", "qr_management"]);
+ expect(screen.queryByRole("option", { name: "Drill" })).toBeNull();
+ expect(screen.queryByLabelText("Unit", { exact: true })).toBeNull();
+ off.unmount();
+ await linkExternal(["scanner", "qr_management", "asset_units"]);
+ fireEvent.change(screen.getByLabelText("Item"), { target: { value: "5" } });
+ expect(await screen.findByRole("option", { name: "DR-1" })).toBeVisible();
+ expect(screen.getByRole("option", { name: "+ Add a new unit" })).toBeInTheDocument();
+});
 
 it("starts the camera explicitly and never echoes its possession token into manual entry", async () => {
  request.mockImplementation(async path => path === "/auth/me" ? { makerspaces: [] } : { qr: { id: 3, payload: "opaque-possession-token", status: "active", makerspace_id: 7 }, target: { id: 4, type: "product", name: "Drill" }, allowed_actions: [] });
@@ -29,6 +72,35 @@ it("starts the camera explicitly and never echoes its possession token into manu
  expect(screen.getByLabelText("QR payload")).toHaveValue("");
  expect(screen.queryByText(/opaque-possession-token/)).not.toBeInTheDocument();
  expect(screen.queryByRole("button", { name: "Rename & rebind" })).not.toBeInTheDocument();
+});
+
+it("clears a revoked QR and confirms success without resolving the inactive label", async () => {
+ let revoked = false;
+ request.mockImplementation(async (path: string) => {
+  if (path === "/auth/me") return me(["manage_qr"]);
+  if (path === "/admin/qr/resolve") return revoked ? notFound() : { ...linked, allowed_actions: ["revoke"] };
+  if (path === "/admin/qr/9/revoke") {
+   revoked = true;
+   return { ...linked.qr, status: "revoked" };
+  }
+  throw new Error(`Unexpected request: ${path}`);
+ });
+ renderPanel();
+ scan();
+ expect(await screen.findByText("Active")).toBeVisible();
+ const resolves = () => request.mock.calls.filter(([path]) => path === "/admin/qr/resolve");
+ expect(resolves()).toHaveLength(1);
+ fireEvent.click(screen.getByRole("button", { name: "Revoke QR…" }));
+ const dialog = screen.getByRole("dialog", { name: "Revoke this QR code?" });
+ fireEvent.click(within(dialog).getByRole("button", { name: "Revoke QR" }));
+ expect(await screen.findByText("QR code revoked.")).toBeVisible();
+ expect(request).toHaveBeenCalledWith("/admin/qr/9/revoke", { method: "POST", body: "{}" });
+ expect(resolves()).toHaveLength(1);
+ expect(screen.queryByRole("heading", { name: "Product: Drill" })).not.toBeInTheDocument();
+ expect(screen.queryByText("Active")).not.toBeInTheDocument();
+ expect(screen.queryByRole("button", { name: "Revoke QR…" })).not.toBeInTheDocument();
+ expect(screen.queryByRole("button", { name: "Revoke QR" })).not.toBeInTheDocument();
+ expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
 
 it("creates a new item for an unrecognized code and links the code when it is saved", async () => {

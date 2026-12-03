@@ -41,7 +41,7 @@ export function PublicItemPage() {
     retry: (count, error) => !(error instanceof StructuredApiError && error.status < 500) && count < 2,
   });
   const product = item.error ? undefined : item.data;
-  const name = bootstrap?.branding.display_name || bootstrap?.makerspace.name || "Makerspace";
+  const name = bootstrap?.branding.display_name || bootstrap?.makerspace.name || t`Makerspace`;
   const disabled = isSurfaceOff(item.error);
   const missing = !id || (!disabled && item.error instanceof StructuredApiError && item.error.status === 404);
   const title = missing ? t`Item not found` : disabled ? t`Inventory is not enabled` : product?.name ?? t`Item details`;

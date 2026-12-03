@@ -93,6 +93,8 @@ export function returnTool(
     payload: string;
     evidence_id: number;
     remark: string;
+    report_problem?: boolean;
+    problem_note?: string;
     kit_checklist?: KitCount[];
   } & ContactHandover,
 ) {

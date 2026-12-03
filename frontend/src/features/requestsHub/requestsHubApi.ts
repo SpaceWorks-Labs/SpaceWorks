@@ -1,7 +1,9 @@
 import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import { staffRequest } from "../../lib/api";
 import type { AttentionLink } from "../staff/panels/dashboardAreas/attention";
+import { actionInvalidationScope, invalidateRequestQueues } from "../staff/panels/QueuesInvalidation";
 
 /** Hand-typed until the integrator regenerates the OpenAPI client (operations/serializers_requests_hub.py). */
 export type HubPerson = { id: number; name: string };
@@ -71,22 +73,35 @@ export const NEEDS_REASON = new Set(["reject", "decline"]);
 
 export function useQuickDecision(makerspaceId: number) {
   const client = useQueryClient();
-  return useMutation({
+  const deciding = useRef(false);
+  const mutation = useMutation({
     mutationFn: ({ row, decision, reason }: { row: HubRow; decision: string; reason: string }) => {
       const route = QUICK_ROUTES[row.type];
       if (!route) throw new Error(t`No inline decision for this type.`);
       return staffRequest<{ decided: number; ids: number[] }>(route(makerspaceId, decision),
         { method: "POST", body: JSON.stringify({ ids: [Number(row.id)], reason }) });
     },
-    // The domain pages keep their own keys; the hub and the dashboard counters are what this page changes.
-    onSettled: () => Promise.all([
-      client.invalidateQueries({ queryKey: requestsHubKeys.all(makerspaceId) }),
-      client.invalidateQueries({ queryKey: ["dashboard", makerspaceId] }),
-      // The owning screens' own prefixes (DEEP-UX-1/3/4/2), so their lists agree with the hub after a decision.
-      client.invalidateQueries({ queryKey: ["pending", makerspaceId] }),
-      client.invalidateQueries({ queryKey: ["booking-queue", makerspaceId] }),
-      client.invalidateQueries({ queryKey: ["event-registration-queue", makerspaceId] }),
-      client.invalidateQueries({ queryKey: ["refund-cases", makerspaceId] }),
-    ]),
+    onSettled: async (_data, _error, { row, decision }) => {
+      try {
+        if (row.type === "loan_request") {
+          invalidateRequestQueues(client, makerspaceId, actionInvalidationScope(`/${decision}`));
+        }
+        await Promise.all([
+          client.invalidateQueries({ queryKey: requestsHubKeys.all(makerspaceId) }),
+          client.invalidateQueries({ queryKey: ["dashboard", makerspaceId] }),
+          client.invalidateQueries({ queryKey: ["booking-queue", makerspaceId] }),
+          client.invalidateQueries({ queryKey: ["event-registration-queue", makerspaceId] }),
+          client.invalidateQueries({ queryKey: ["refund-cases", makerspaceId] }),
+        ]);
+      } finally {
+        deciding.current = false;
+      }
+    },
   });
+  const mutate: typeof mutation.mutate = (input, options) => {
+    if (deciding.current) return;
+    deciding.current = true;
+    mutation.mutate(input, options);
+  };
+  return { ...mutation, mutate };
 }

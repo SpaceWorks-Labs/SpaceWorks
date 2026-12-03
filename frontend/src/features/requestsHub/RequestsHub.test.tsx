@@ -22,8 +22,8 @@ const hub = (rows: HubRow[], extra: Partial<Hub> = {}): Hub => ({
   ...extra,
 });
 
-function show(path = "/m/lab/admin/decisions") {
-  return render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+function show(path = "/m/lab/admin/decisions", client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+  return render(<QueryClientProvider client={client}>
     <MemoryRouter initialEntries={[path]}><RequestsHub makerspace={{ id: 4, slug: "lab" }} guestOnly={false} singleTenantLocked={false} /></MemoryRouter>
   </QueryClientProvider>);
 }
@@ -65,6 +65,22 @@ describe("RequestsHub", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Reject" }));
     await waitFor(() => expect(api.staffRequest).toHaveBeenCalledWith("/admin/bulk/requests/reject",
       { method: "POST", body: JSON.stringify({ ids: [12], reason: "Out of stock" }) }));
+  });
+
+  it("invalidates the request queues and inventory after a quick accept reserves stock", async () => {
+    api.staffRequest.mockImplementation(async (path: string) =>
+      path === "/admin/bulk/requests/accept" ? { decided: 1, ids: [12] } : hub([row()]));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    show(undefined, client);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Accept: Oscilloscope" }));
+
+    await waitFor(() => {
+      for (const key of ["pending", "accepted", "active", "request-history", "inventory", "inventory-all", "requests-hub", "dashboard"]) {
+        expect(invalidate).toHaveBeenCalledWith({ queryKey: [key, 4] });
+      }
+    });
   });
 
   it("spells out overdue in words and shows the type name when a row has no title", async () => {

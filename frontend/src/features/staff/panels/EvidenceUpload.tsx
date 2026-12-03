@@ -37,6 +37,7 @@ export function EvidenceUpload({
   presign?: (body: { evidence_type: string; content_type: string; size_bytes: number }) => Promise<UploadResponse>;
 }) {
   const inputId = useId();
+  const photoLabel = label || (evidenceType === "issue" ? t`Issue photo` : t`Return photo`);
   const [status, setStatus] = useState<"idle" | "uploading" | "done" | "error">("idle");
   const [error, setError] = useState("");
   const [fileName, setFileName] = useState("");
@@ -96,7 +97,7 @@ export function EvidenceUpload({
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <input
           id={inputId}
-          aria-label={label ? undefined : `${evidenceType} photo`}
+          aria-label={label ? undefined : photoLabel}
           type="file"
           accept="image/jpeg,image/png,image/webp"
           disabled={disabled || status === "uploading"}
@@ -107,11 +108,11 @@ export function EvidenceUpload({
           className="desk-input min-h-11 min-w-0 flex-1 basis-full @sm:basis-0 file:mr-3 file:min-h-11 file:rounded-control file:border-0 file:bg-accent file:px-3 file:text-sm file:font-semibold file:text-on-accent"
         />
         {cameraSupported ? (
-          <button className="desk-button min-h-11 w-full @sm:w-auto" type="button" aria-label={t`Camera for ${label ?? `${evidenceType} photo`}`} disabled={disabled || status === "uploading"} onClick={() => setCameraOpen(true)}>
+          <button className="desk-button min-h-11 w-full @sm:w-auto" type="button" aria-label={t`Camera for ${photoLabel}`} disabled={disabled || status === "uploading"} onClick={() => setCameraOpen(true)}>
             {t`Camera`}</button>
         ) : null}
       </div>
-      <CameraCapture open={cameraOpen} onClose={() => setCameraOpen(false)} onCapture={(file) => { void handleFile(file); }} label={label ?? `${evidenceType} photo`} />
+      <CameraCapture open={cameraOpen} onClose={() => setCameraOpen(false)} onCapture={(file) => { void handleFile(file); }} label={photoLabel} />
       {/* ONE persistent live region, not three conditional ones: a role="status" element that is
           inserted at the same moment its text appears is frequently not announced, because the
           region was not in the DOM for the screen reader to observe changing. */}

@@ -56,6 +56,17 @@ def reconcile_individual_product_from_assets(product):
     return product
 
 
+def restore_quantity_tracking(product, retired_unit_count):
+    """Restore quantity tracking on the locked product after its units are retired."""
+    product.tracking_mode = TrackingMode.QUANTITY
+    fields = ["tracking_mode", "updated_at"]
+    # Legacy individual products with no units have only their stored buckets.
+    if retired_unit_count:
+        product.available_quantity = product.total_quantity = retired_unit_count
+        fields += ["available_quantity", "total_quantity"]
+    save_stock_change(product, update_fields=fields)
+
+
 def return_loaned_assets(asset_ids, makerspace_id):
     """Flip the serialized assets of a returned loan from issued back to available.
 

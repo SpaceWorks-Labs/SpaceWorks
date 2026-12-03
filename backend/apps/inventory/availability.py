@@ -4,6 +4,7 @@ from apps.inventory.availability_assets import (
     move_asset_status,
     return_loaned_assets,
     reconcile_individual_product_from_assets,
+    restore_quantity_tracking,
 )
 from apps.inventory.availability_quantities import (
     adjust_quantities,

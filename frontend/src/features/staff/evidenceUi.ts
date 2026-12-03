@@ -8,7 +8,7 @@ export function evidenceErrorText(error: unknown) {
     const expiredAt = error.body.object_expired_at;
     const when = typeof expiredAt === "string"
       ? new Date(expiredAt).toLocaleString(formatLocale())
-      : "an unknown date";
+      : t`an unknown date`;
     return t`Photo expired on ${when} under retention policy.`;
   }
   return error instanceof Error ? error.message : t`Could not load evidence photo.`;

@@ -6,7 +6,7 @@ import { staffRequest, type StaffAuthUser } from "../../../lib/api";
 import { StructuredApiError, isSurfaceOff } from "../../../lib/api/errors";
 import { type Makerspace, type Product, useStaffGet } from "./shared";
 import { invalidateInventoryViews, invalidateQrViews } from "../queryInvalidation";
-import { rows, type BoxContents, type ListResponse, type Rebound, type Resolved } from "./ScannerPanelTypes";
+import { rows, type BoxContents, type ListResponse, type Rebound, type Resolved, type ResolvedQr } from "./ScannerPanelTypes";
 
 // The staff scanner page existed as an orphan route with dead action badges. This wires
 // the staff-reachable allowed_actions the backend returns: revoke (MANAGE_QR) and box
@@ -63,7 +63,10 @@ export function useStaffScanner({ makerspace, isSuperadmin, makerspaces }: {
     onSuccess: (data) => {
       setResolved(data);
       setUnknownValue(null);
-      setRecent(current => [{ key: String(Date.now()), label: data.target.type === "box" ? data.target.label : data.target.type === "product" ? data.target.name : data.target.asset_tag, meta: data.target.type }, ...current].slice(0, 8));
+      const { target } = data;
+      const label = target.type === "box" ? target.label : target.type === "product" ? target.name : target.asset_tag;
+      const meta = target.type === "box" ? t`Box` : target.type === "product" ? t`Product` : t`Asset`;
+      setRecent(current => [{ key: String(Date.now()), label, meta }, ...current].slice(0, 8));
       setContents(null);
       setScanNote("");
       setShowRebind(false);
@@ -77,11 +80,12 @@ export function useStaffScanner({ makerspace, isSuperadmin, makerspaces }: {
     },
   });
   const revoke = useMutation({
-    mutationFn: (qrId: number) => staffRequest(`/admin/qr/${qrId}/revoke`, { method: "POST", body: JSON.stringify({}) }),
-    onSuccess: () => {
+    mutationFn: (qrId: number) => staffRequest<ResolvedQr>(`/admin/qr/${qrId}/revoke`, { method: "POST", body: JSON.stringify({}) }),
+    onSuccess: (qr) => {
       setConfirmRevoke(false);
-      if (resolvedQrMakerspaceId) invalidateQrViews(queryClient, resolvedQrMakerspaceId, resolved?.qr.id);
-      if (resolved) resolve.mutate(resolved.qr.payload);
+      invalidateQrViews(queryClient, qr.makerspace_id ?? qr.makerspace, qr.id);
+      setResolved(current => current?.qr.id === qr.id ? null : current);
+      setSuccessNote(t`QR code revoked.`);
     },
   });
   const loadContents = useMutation({
@@ -160,6 +164,7 @@ export function useStaffScanner({ makerspace, isSuperadmin, makerspaces }: {
   const resolveScanned = (value: string) => {
     setUnknownValue(null);
     setResolved(null);
+    setSuccessNote(null);
     resolve.mutate(value, {
       onError: (error) => {
         if (error instanceof StructuredApiError && error.status === 404 && !isSurfaceOff(error)) setUnknownValue(value.trim());
@@ -203,7 +208,8 @@ export function useStaffScanner({ makerspace, isSuperadmin, makerspaces }: {
   // transfer scenario). The form always submits target_type "product", so offering
   // it for an asset QR would silently convert that QR's type - disallow it here.
   const canRebind = Boolean(resolved && target && target.type === "product" && hasRebindPermissions);
-  const canMoveAsset = Boolean(resolved && target && target.type === "asset" && isSuperadmin);
+  const assetUnitsOn = makerspace.enabled_modules?.includes("asset_units") ?? true;
+  const canMoveAsset = Boolean(assetUnitsOn && resolved && target && target.type === "asset" && isSuperadmin);
   const destinationMakerspaces = makerspaces.filter((space) => space.id !== resolvedQrMakerspaceId);
 
   return {

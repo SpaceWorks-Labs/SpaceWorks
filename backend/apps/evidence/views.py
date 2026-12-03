@@ -34,6 +34,7 @@ from apps.evidence.storage import (
 )
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.guards import require_module
+from apps.openapi_errors import errors
 
 logger = logging.getLogger(__name__)
 
@@ -57,9 +58,9 @@ class EvidenceUploadUrlView(StaffAPIView):
         responses={
             201: EvidenceUrlResponseSerializer,
             400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
-            403: OpenApiResponse(description="Insufficient makerspace permission."),
+            **errors(401, 403, 404, e403="Insufficient makerspace permission."),
             409: OpenApiResponse(ErrorSerializer, description="storage_evidence_bytes_quota_reached."),
-            503: OpenApiResponse(description="Evidence storage is unavailable."),
+            503: OpenApiResponse(ErrorSerializer, description="storage_unavailable."),
         },
     )
     def post(self, request, *args, **kwargs):
@@ -87,7 +88,7 @@ class EvidenceUploadUrlView(StaffAPIView):
                 extra={"makerspace_id": makerspace_id, "evidence_type": evidence_type},
                 exc_info=True,
             )
-            return storage_unavailable_response()
+            return storage_unavailable_response(gettext("Storage is unavailable."))
         return Response(EvidenceUrlResponseSerializer(data).data, status=201)
 
 
@@ -107,16 +108,17 @@ class EvidenceDetailView(generics.RetrieveAPIView):
     @extend_schema(
         responses={
             200: EvidenceGetResponseSerializer,
+            **errors(401, 403),
             404: OpenApiResponse(description="Evidence was not found."),
             409: OpenApiResponse(
                 EvidenceCleaningResponseSerializer,
                 description=(
-                    "Evidence object has not been uploaded, or an abandoned upload "
-                    "is being cleaned (code evidence_cleanup_in_progress)."
+                    "The evidence object is missing (evidence_not_uploaded), or an abandoned "
+                    "upload is being cleaned (evidence_cleanup_in_progress)."
                 ),
             ),
             410: EvidenceExpiredResponseSerializer,
-            503: OpenApiResponse(description="Evidence storage is unavailable."),
+            503: OpenApiResponse(ErrorSerializer, description="storage_unavailable."),
         },
     )
     def retrieve(self, request, *args, **kwargs):
@@ -175,9 +177,15 @@ class EvidenceDetailView(generics.RetrieveAPIView):
                 extra={"evidence_id": photo.pk, "makerspace_id": photo.makerspace_id},
                 exc_info=True,
             )
-            return storage_unavailable_response()
+            return storage_unavailable_response(gettext("Storage is unavailable."))
         if readable_key is None:
-            return Response(status=409)
+            return Response(
+                {
+                    "code": "evidence_not_uploaded",
+                    "detail": gettext("Evidence has not been uploaded."),
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
 
         try:
             url = presigned_get_url(readable_key)
@@ -187,7 +195,7 @@ class EvidenceDetailView(generics.RetrieveAPIView):
                 extra={"evidence_id": photo.pk, "makerspace_id": photo.makerspace_id},
                 exc_info=True,
             )
-            return storage_unavailable_response()
+            return storage_unavailable_response(gettext("Storage is unavailable."))
 
         audit.record(
             request.user,

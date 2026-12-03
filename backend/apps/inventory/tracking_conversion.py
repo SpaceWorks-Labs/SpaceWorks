@@ -8,8 +8,7 @@ changes on an existing product, and it keeps the availability invariants:
 * individual -> quantity needs every unit on the shelf; the unit rows are retired (never deleted) and
   their active QR codes revoked, so loans, scans, evidence and audit stay readable.
 
-Buckets are rewritten only through ``save_stock_change`` and read back from the unit rows; the
-availability module stays the sole owner of quantity math.
+The availability module rebuilds the stock buckets from the unit rows.
 """
 
 from django.db import transaction
@@ -18,8 +17,10 @@ from django.utils.translation import gettext
 from apps.audit import services as audit
 from apps.boxes.models import QrCode
 from apps.boxes.services import revoke_qr_code
-from apps.inventory.availability_assets import reconcile_individual_product_from_assets
-from apps.inventory.availability_stock import save_stock_change
+from apps.inventory.availability import (
+    reconcile_individual_product_from_assets,
+    restore_quantity_tracking,
+)
 from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
 from apps.inventory.tracking_conversion_blockers import TrackingConversionRefused, conversion_blockers
 from apps.makerspaces import limits
@@ -67,12 +68,7 @@ def _to_quantity(actor, product):
             revoke_qr_code(actor, qr)
         unit.status = InventoryAsset.Status.RETIRED
         unit.save(update_fields=["status", "updated_at"])
-    product.tracking_mode = TrackingMode.QUANTITY
-    fields = ["tracking_mode", "updated_at"]
-    if units:  # no units at all means the buckets are the only record (an old direct-PATCH item): keep them
-        product.available_quantity = product.total_quantity = len(units)
-        fields += ["available_quantity", "total_quantity"]
-    save_stock_change(product, update_fields=fields)
+    restore_quantity_tracking(product, len(units))
     return {"units_created": 0, "units_retired": len(units)}
 
 

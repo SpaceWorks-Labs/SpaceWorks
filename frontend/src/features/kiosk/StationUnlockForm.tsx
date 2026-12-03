@@ -6,5 +6,5 @@ export function StationUnlockForm({ helper, pending, error, disabledReason, onSu
   helper: string; pending: boolean; error?: string; disabledReason?: string; onSubmit: (pin: string) => void;
 }) {
   return <KioskPin title={t`Enter the station PIN`} helper={helper} pending={pending} error={error}
-    disabledReason={disabledReason} onSubmit={onSubmit} submitLabel={t`Unlock station`} pendingLabel="Unlocking…" />;
+    disabledReason={disabledReason} onSubmit={onSubmit} submitLabel={t`Unlock station`} pendingLabel={t`Unlocking…`} />;
 }

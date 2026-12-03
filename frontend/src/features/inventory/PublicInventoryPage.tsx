@@ -73,7 +73,7 @@ export function PublicInventoryPage({ embedded, resolvedSlug, inheritBranding = 
     bootstrap?.branding.display_name ||
     bootstrap?.makerspace.name ||
     formatSlug(makerspaceSlug) ||
-    "Makerspace";
+    t`Makerspace`;
   const modules = tenant.mode === "single" ? tenant.modules : new Set(bootstrap?.modules ?? []);
   const requestEnabled = modules.has("request_workflow");
   const categories = categoriesQuery.data ?? [];

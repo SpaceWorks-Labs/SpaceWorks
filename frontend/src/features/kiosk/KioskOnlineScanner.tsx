@@ -17,14 +17,13 @@ export function KioskOnlineScanner({ token, lease }: { token: string; lease: Kio
       const response = await runOnlineCommand<{ target: { label?: string; name?: string } }>(
         token, lease.lease_token, "resolve_qr", { payload: value.trim() },
       );
-      setResult(response.result.target.label ?? response.result.target.name ?? "Resolved");
-
+      setResult(response.result.target.label ?? response.result.target.name ?? t`Resolved`);
     } catch { setError(t`That QR code is not known here, or your lease no longer allows it.`); }
     finally { setPending(false); }
   }
 
 
-  return <ScanWorkbench searchLabel="Scan or type a QR code" helper={t`Only labels available to this operator shift can be resolved.`}
+  return <ScanWorkbench searchLabel={t`Scan or type a QR code`} helper={t`Only labels available to this operator shift can be resolved.`}
     onFind={value => { void resolvePayload(value); }} onScan={value => { void resolvePayload(value); }} findPending={pending}
     state={allowed ? { status: "ready" } : { status: "error", error: t`Your operator shift doesn't allow QR lookup.` }}
     result={error ? { tone: "danger", title: t`Couldn't resolve this label`, summary: error, next: { label: t`Try another code`, onClick: () => setError(null) } }

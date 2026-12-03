@@ -89,21 +89,23 @@ export function KioskStationPage({ token }: { token?: string } = {}) {
       {offline.queue ? <button type="button" className="desk-button" onClick={() => setContinuing(true)}>{t`Continue with encrypted queue`}</button> : null}
     </div> : null;
   return <KioskLayout context={{ title: activeSession?.station.name ?? t`Enter the station PIN`,
-    subtitle: activeSession ? t`${activeSession.makerspace.name} · ${activeSession.station.kind} station` : t`Enter the station PIN to begin a handover.` }}
+    subtitle: activeSession
+      ? (activeSession.station.kind === "handover" ? t`${activeSession.makerspace.name} · handover station` : t`${activeSession.makerspace.name} · scanner station`)
+      : t`Enter the station PIN to begin a handover.` }}
     connection={{ online: offline.online, queued: offline.queue?.commands.filter(command => command.status !== "succeeded").length }}
     idleCountdown={idle.seconds !== null && !hasCommands ? { seconds: idle.seconds, onKeep: idle.onKeep } : undefined}
     state={activeSession && !activeLease && !recoveryId && error ? { status: "error", error, onRetry: () => { void signIn(); } } : { status: "ready" }}
     mode={!activeSession && offline.online ? "lock" : activeSession && !activeLease && !recoveryId ? "ready" : "work"}
     lock={{ title: t`Enter the station PIN`, helper: t`Ask a manager for the 8-digit PIN. It unlocks this device only.`,
-      pending, error: error ?? undefined, submitLabel: t`Unlock station`, pendingLabel: "Unlocking…", onSubmit: pin => { void unlock(pin); } }}
-    ready={{ primary: { label: t`Start operator shift`, pending: shiftPending, pendingLabel: "Starting…", onClick: () => { void signIn(); }, disabled: !offline.online || !contextReady,
-      disabledReason: !offline.online ? "Reconnect before starting an operator shift." : !contextReady ? "Preparing the tenant staff workspace." : undefined } }}
+      pending, error: error ?? undefined, submitLabel: t`Unlock station`, pendingLabel: t`Unlocking…`, onSubmit: pin => { void unlock(pin); } }}
+    ready={{ primary: { label: t`Start operator shift`, pending: shiftPending, pendingLabel: t`Starting…`, onClick: () => { void signIn(); }, disabled: !offline.online || !contextReady,
+      disabledReason: !offline.online ? t`Reconnect before starting an operator shift.` : !contextReady ? t`Preparing the tenant staff workspace.` : undefined } }}
     headerActions={activeSession ? [{ label: t`Full screen`, onClick: () => { void enterKioskMode(); } },
       { label: t`Lock station`, onClick: () => { if (hasCommands) setResetRequested(true); else void lock().catch(() => setError(t`Local reset failed.`)); } }] : []}
-    work={{ capture: !activeSession ? <Callout size="panel" tone="warn" lead="Reconnect to unlock and load this handover" /> : offline.online && activeLease && !hasCommands && !queueMode && !recoveryId ? <KioskOnlineScanner token={stationToken} lease={activeLease} /> : <div className="rounded-xl border border-dashed border-outline p-8"><p className="title-panel">{offline.online ? t`Your handover workspace` : t`Keep working offline`}</p><p className="mt-3 text-muted">{t`Loaded handovers stay encrypted on this device until the server confirms them.`}</p></div>,
+    work={{ capture: !activeSession ? <Callout size="panel" tone="warn" lead={t`Reconnect to unlock and load this handover`} /> : offline.online && activeLease && !hasCommands && !queueMode && !recoveryId ? <KioskOnlineScanner token={stationToken} lease={activeLease} /> : <div className="rounded-xl border border-dashed border-outline p-8"><p className="title-panel">{offline.online ? t`Your handover workspace` : t`Keep working offline`}</p><p className="mt-3 text-muted">{t`Loaded handovers stay encrypted on this device until the server confirms them.`}</p></div>,
       panel: <div className="grid gap-5">{!activeSession ? <p className="text-muted">{t`The station PIN unlocks this device. An operator must then sign in before handling hardware.`}</p> : workPanel}{activeSession && error ? <Callout size="inline" tone="danger" lead={error} /> : null}
         {offline.storageError ? <p role="status" className="text-muted">{offline.storageError}</p> : null}</div> }}
     confirmLock={resetRequested ? { pendingCount: offline.queue?.commands.length ?? 0, title: t`Discard handovers and lock?`,
-      consequence: "Queued handovers and their photos will be permanently removed from this device before they reach the server.",
+      consequence: t`Queued handovers and their photos will be permanently removed from this device before they reach the server.`,
       onDiscard: () => { void lock().catch(() => setError(t`Local reset failed.`)); }, onKeep: () => setResetRequested(false) } : undefined} />;
 }

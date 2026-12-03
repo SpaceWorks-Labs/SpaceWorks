@@ -98,19 +98,25 @@ class CreateToolQrView(QrPermissionMixin, APIView):
         tags=["QR assets"],
         summary="Create or reuse a QR code for a product or asset",
         request=CreateToolQrSerializer,
-        responses={201: QrCodeSerializer},
+        responses={201: QrCodeSerializer, **errors(400, 401, 403, 404)},
     )
+    @transaction.atomic
     def post(self, request, *args, **kwargs):
         serializer = CreateToolQrSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         makerspace = makerspace_for_action(request.user, rbac.Action.MANAGE_QR, data["makerspace_id"])
         self._require_qr(request.user, makerspace.id)
+        makerspace = require_module_locked(makerspace, "qr_management")
         if data.get("asset_id"):
-            target = get_object_or_404(InventoryAsset, pk=data["asset_id"], makerspace=makerspace)
+            target = get_object_or_404(
+                InventoryAsset.objects.select_for_update(), pk=data["asset_id"], makerspace=makerspace,
+            )
             target_type = QrCode.TargetType.ASSET
         else:
-            target = get_object_or_404(InventoryProduct, pk=data["product_id"], makerspace=makerspace)
+            target = get_object_or_404(
+                InventoryProduct.objects.select_for_update(), pk=data["product_id"], makerspace=makerspace,
+            )
             if target.tracking_mode == TrackingMode.INDIVIDUAL:
                 raise ValidationError(gettext("Individual-tracked inventory requires unit QR codes."))
             target_type = QrCode.TargetType.PRODUCT
@@ -221,7 +227,10 @@ class QrPrintView(QrPermissionMixin, APIView):
     @extend_schema(
         tags=["QR assets"],
         summary="Render QR label SVG",
-        responses={403: OpenApiResponse(description="Staff in this makerspace without manage_qr (593(1), 744), after the qr_management module gate. An unknown QR, a foreign makerspace or a non-staff caller answers 404."), 200: OpenApiResponse(QrLabelSerializer, description="SVG QR label.")},
+        responses={
+            200: OpenApiResponse(QrLabelSerializer, description="SVG QR label."),
+            **errors(401, 403, 404, e403="Staff in this makerspace without manage_qr, after the module gate."),
+        },
     )
     def get(self, request, pk, *args, **kwargs):
         qr = qr_for_action(request.user, rbac.Action.MANAGE_QR, pk=pk)
@@ -241,7 +250,10 @@ class QrRevokeView(QrPermissionMixin, APIView):
         tags=["QR assets"],
         summary="Revoke active QR code",
         request=None,
-        responses={403: OpenApiResponse(description="Staff in this makerspace without manage_qr (593(1), 744), after the qr_management module gate. An unknown QR, a foreign makerspace or a non-staff caller answers 404."), 200: QrCodeSerializer},
+        responses={
+            200: QrCodeSerializer,
+            **errors(400, 401, 403, 404, e403="Staff in this makerspace without manage_qr, after the module gate."),
+        },
     )
     @transaction.atomic
     def post(self, request, pk, *args, **kwargs):
@@ -262,8 +274,8 @@ class QrRebindTargetView(APIView):
         ),
         request=QrRebindTargetSerializer,
         responses={
-            403: OpenApiResponse(description="Staff in this makerspace without manage_qr (593(1), 744), after the qr_management module gate. An unknown QR, a foreign makerspace or a non-staff caller answers 404."),
             200: QrRebindResultSerializer,
+            **errors(400, 401, 403, 404, e403="Staff in this makerspace without manage_qr, after the module gate."),
             409: OpenApiResponse(description="Outstanding loan or target QR conflict."),
         },
     )

@@ -94,6 +94,8 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
   const counts = queryClient.getQueryData<{ pending_requests?: number; awaiting_issue?: number }>(["dashboard", makerspace.id]);
   const authority = useContext(StaffListContext);
   const can = (action: string) => authority.isSuperadmin || authority.actions?.includes(action);
+  const canIssue = can("issue_request") && can("assign_box") && can("upload_evidence");
+  const canReturn = can("return_request") && can("upload_evidence");
   const [guided, setGuided] = useState<{ row: HardwareRequest; mode: "issue" | "return" } | null>(null);
   const [acceptRow, setAcceptRow] = useState<HardwareRequest | null>(null);
   const [dueRow, setDueRow] = useState<HardwareRequest | null>(null);
@@ -200,19 +202,15 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
   };
 
   const primary = (row: HardwareRequest, queue: RequestView | undefined = tab): Action | undefined => {
-    if (queue === "pending") return { label: t`Accept`, onClick: () => openModal(setAcceptRow, row), disabled: action.isPending };
-    if (queue === "accepted") return can("issue_request") && can("assign_box") && can("upload_evidence")
-      ? { label: t`Start handover`, onClick: () => openGuided(row, "issue") }
-      : { label: t`Assign + issue`, onClick: () => openModal(setAssignIssueRow, row) };
-    if (queue === "active" || queue === "overdue") return can("return_request") && can("upload_evidence")
-      ? { label: t`Record return`, onClick: () => openGuided(row, "return") }
-      : { label: t`Return`, onClick: () => openModal(setReturnRow, row) };
+    if (queue === "pending" && can("accept_request")) return { label: t`Accept`, onClick: () => openModal(setAcceptRow, row), disabled: action.isPending };
+    if (queue === "accepted" && canIssue) return { label: t`Start handover`, onClick: () => openGuided(row, "issue"), disabled: action.isPending };
+    if ((queue === "active" || queue === "overdue") && canReturn) return { label: t`Record return`, onClick: () => openGuided(row, "return"), disabled: action.isPending };
   };
   // UI-EDIT-A: the due date can be set only once accepted (handover_workflow.set_return_due) and needs accept_request.
   const menu = (row: HardwareRequest, queue: RequestView | undefined = tab): Action[] => queue === "history" ? [] : [
     ...(queue !== "pending" && can("accept_request") ? [{ label: t`Set due`, onClick: () => openModal(setDueRow, row), disabled: action.isPending }] : []),
-    ...(queue === "accepted" ? [{ label: t`Assign + issue (quick form)`, onClick: () => openModal(setAssignIssueRow, row), disabled: action.isPending }] : []),
-    ...(queue === "active" || queue === "overdue" ? [{ label: t`Partial return (quick form)`, onClick: () => openModal(setReturnRow, row), disabled: action.isPending }] : []),
+    ...(queue === "accepted" && canIssue ? [{ label: t`Assign + issue (quick form)`, onClick: () => openModal(setAssignIssueRow, row), disabled: action.isPending }] : []),
+    ...((queue === "active" || queue === "overdue") && canReturn ? [{ label: t`Partial return (quick form)`, onClick: () => openModal(setReturnRow, row), disabled: action.isPending }] : []),
     ...(queue === "overdue" && row.requester_contact_email ? [{ label: t`Email the borrower`, href: `mailto:${row.requester_contact_email}?subject=${encodeURIComponent(t`Overdue loan #${row.id}`)}` }] : []),
     ...((queue === "pending" || queue === "accepted") && can("accept_request") ? [{ label: t`Cancel request`, tone: "danger" as const, confirms: true, onClick: () => openModal(setCancelRow, row) }] : []),
   ];
@@ -270,7 +268,7 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
           const rows = queries[key].results;
           if (tab === "all" && !rows.length) return null;
           const list = <RequestList makerspace={makerspace} rows={rows} canViewAudit={canViewAudit} primary={row => primary(row, key)} menu={row => menu(row, key)}
-            reject={key === "pending" ? row => ({ label: t`Reject`, tone: "danger", onClick: () => openModal(setRejectRow, row) }) : undefined}
+            reject={key === "pending" && can("reject_request") ? row => ({ label: t`Reject`, tone: "danger", onClick: () => openModal(setRejectRow, row), disabled: action.isPending }) : undefined}
             extra={(key === "active" || key === "overdue") && makerspace.enabled_features?.includes("loans.renewals") ? row => <StaffLoanRenew makerspaceId={makerspace.id} requestId={row.id} /> : undefined} />;
           return tab !== "all" ? <div key={key}>{list}</div> : <section key={key} aria-label={requestTabLabels[key]} className="grid gap-3">
             <h2 className="title-section">{requestTabLabels[key]} <span className="font-normal text-muted">({queries[key].count})</span></h2>

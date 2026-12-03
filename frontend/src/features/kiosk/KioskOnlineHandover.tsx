@@ -28,10 +28,9 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded }
   const [work, setWork] = useState<KioskWorkPackage | null>(null);
   const [boxCode, setBoxCode] = useState("");
   const [remark, setRemark] = useState("");
-  const [evidenceId, setEvidenceId] = useState<number | null>(null);
+  const [{ session: captureSession, id: evidenceId }, setEvidence] = useState({ session: 0, id: null as number | null });
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [captureSession, setCaptureSession] = useState(0);
   const actionForm = useRef<HTMLFormElement>(null);
   const kits = useSuppliedKitChecklist(work?.kit_components ?? [], `${work?.id}/${work?.status}/${captureSession}`);
   const allowed = new Set(lease.permitted_operations);
@@ -42,7 +41,7 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded }
     try {
       const loaded = await loadWorkPackage(token, lease.lease_token, "reviewed_request", id);
       setWork(loaded);
-      setCaptureSession((value) => value + 1);
+      setEvidence(current => ({ session: current.session + 1, id: null }));
       await onWorkLoaded?.(loaded);
     }
     catch { setWork(null); setError(t`That request is not available to this Station.`); }
@@ -53,15 +52,16 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded }
     event.preventDefault();
     if (loadingWork || running) return;
     setMessage(null);
+    setRemark(""); setBoxCode("");
     void load(Number(requestId));
   }
 
   async function run(kind: string, payload: object, done: string) {
-    if (!work || running) return;
+    if (!work || running || loadingWork) return;
     setRunning(kind); setError(null);
     try {
       await runOnlineCommand(token, lease.lease_token, kind, { request_id: work.id, ...payload });
-      setMessage(done); setRemark(""); setBoxCode(""); setEvidenceId(null);
+      setMessage(done); setRemark(""); setBoxCode("");
       await load(work.id);
     } catch { setError(t`The handover was refused. Check the box, photo and remark, then try again.`); }
     finally { setRunning(null); }
@@ -72,7 +72,7 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded }
   }));
   const canIssue = work?.status === "accepted" && Boolean(work.box) && allowed.has("reviewed_issue");
   const canReturn = (work?.status === "issued" || work?.status === "partially_returned") && allowed.has("reviewed_return");
-  const cancel = () => { setWork(null); setEvidenceId(null); setBoxCode(""); setRemark(""); };
+  const cancel = () => { setWork(null); setEvidence(current => ({ session: current.session + 1, id: null })); setBoxCode(""); setRemark(""); };
 
   return <div className="grid gap-4">
     <form className="flex flex-wrap items-end gap-3" onSubmit={submitLoad}>
@@ -86,8 +86,8 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded }
       {work.status === "accepted" && !work.box && allowed.has("assign_box") ? <FlowLayout presentation="kiosk"
         state={{ status: "ready" }} title={t`Assign a box`} current="box" steps={[{ key: "box", label: t`Box`, state: "current" }]}
         pending={loadingWork || Boolean(running)}
-        onCancel={cancel} footer={{ next: { label: t`Assign box`, pending: Boolean(running), pendingLabel: "Assigning…",
-          onClick: () => actionForm.current?.requestSubmit() } }} work={<form ref={actionForm} className="flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); void run("assign_box", { box_code: boxCode.trim() }, "Box assigned."); }}>
+        onCancel={cancel} footer={{ next: { label: t`Assign box`, pending: Boolean(running), pendingLabel: t`Assigning…`, disabled: loadingWork,
+          onClick: () => actionForm.current?.requestSubmit() } }} work={<form ref={actionForm} className="flex flex-wrap items-end gap-3" onSubmit={(event) => { event.preventDefault(); void run("assign_box", { box_code: boxCode.trim() }, t`Box assigned.`); }}>
         <label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm">{t`Box code`}<input className="desk-input w-full tabular-nums" required value={boxCode} onChange={(event) => setBoxCode(event.target.value)} /></label>
         <button type="submit" hidden aria-hidden="true" tabIndex={-1} disabled={Boolean(running)} />
       </form>} /> : null}
@@ -95,15 +95,16 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded }
         pending={loadingWork || Boolean(running)}
         current="evidence" steps={[{ key: "evidence", label: t`Photo and remarks`, state: "current" }]}
         onCancel={cancel} footer={{ next: { label: canIssue ? t`Issue items` : t`Return all items`, pending: Boolean(running),
-          pendingLabel: canIssue ? t`Issuing…` : t`Returning…`, disabled: evidenceId === null || !kits.ready,
-          disabledReason: evidenceId === null ? "Add the evidence photo to continue." : !kits.ready ? "Check every kit part to continue." : undefined,
+          pendingLabel: canIssue ? t`Issuing…` : t`Returning…`, disabled: loadingWork || evidenceId === null || !kits.ready,
+          disabledReason: evidenceId === null ? t`Add the evidence photo to continue.` : !kits.ready ? t`Check every kit part to continue.` : undefined,
           onClick: () => actionForm.current?.requestSubmit() } }} work={<form ref={actionForm} className="grid gap-3" onSubmit={(event) => {
         event.preventDefault();
         if (evidenceId === null || !kits.ready) return;
-        if (canIssue) void run("reviewed_issue", { evidence_id: evidenceId, remark, asset_qr_payloads: [], rejects: [], kit_checklist: kits.counts }, "Issued.");
-        else void run("reviewed_return", { evidence_id: evidenceId, remark, box_code: boxCode.trim(), resolutions, kit_checklist: kits.counts }, "Returned.");
+        if (canIssue) void run("reviewed_issue", { evidence_id: evidenceId, remark, asset_qr_payloads: [], rejects: [], kit_checklist: kits.counts }, t`Issued.`);
+        else void run("reviewed_return", { evidence_id: evidenceId, remark, box_code: boxCode.trim(), resolutions, kit_checklist: kits.counts }, t`Returned.`);
       }}>
-        <EvidenceUpload makerspaceId={makerspaceId} evidenceType={canIssue ? "issue" : "return"} label={canIssue ? t`Issue photo` : t`Return photo`} presign={presign} onUploaded={setEvidenceId} />
+        <EvidenceUpload key={captureSession} disabled={loadingWork || Boolean(running)} makerspaceId={makerspaceId} evidenceType={canIssue ? "issue" : "return"} label={canIssue ? t`Issue photo` : t`Return photo`} presign={presign}
+          onUploaded={id => setEvidence(current => current.session === captureSession ? { session: captureSession, id } : current)} />
         {canReturn ? <label className="grid gap-1 text-sm">{t`Scan the box`}<input className="desk-input tabular-nums" required value={boxCode} onChange={(event) => setBoxCode(event.target.value)} /></label> : null}
         <label className="grid gap-1 text-sm">{t`Remark`}<input className="desk-input" required={canReturn} value={remark} onChange={(event) => setRemark(event.target.value)} /></label>
         <KitChecklistCapture checklist={kits} />

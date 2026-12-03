@@ -53,6 +53,49 @@ it("probes only the pending queue for an accept-only reviewer", async () => {
   expect(queueCalls()).toHaveLength(1);
   expect(queueCalls()[0][0]).toContain("pending-requests");
 });
+it("offers Accept but hides Reject from an accept-only reviewer", async () => {
+  request.mockResolvedValue({ count: 1, results: [{ ...row, status: "pending_approval" }] });
+  mount("/admin/requests?queue=pending", ["accept_request"]);
+  expect(await screen.findByRole("button", { name: "Accept" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "More actions for request #42" }));
+  expect(await screen.findByRole("menuitem", { name: "Review details" })).toBeVisible();
+  expect(screen.queryByRole("menuitem", { name: "Reject" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("menuitem", { name: "Review details" }));
+  const detail = await screen.findByRole("dialog", { name: "Request #42" });
+  expect(within(detail).getByRole("button", { name: "Accept" })).toBeVisible();
+  expect(within(detail).queryByRole("button", { name: "Reject" })).not.toBeInTheDocument();
+});
+
+it("keeps issue forms out of reach for a reviewer with no issue permission", async () => {
+  request.mockImplementation(async (path: string) => path.includes("accepted-requests")
+    ? { count: 1, results: [{ ...row, status: "accepted" }] } : empty);
+  mount("/admin/requests?queue=accepted", ["accept_request", "assign_box", "upload_evidence"]);
+  expect(await screen.findByText("No requests waiting for review. Check Ready for handover for the next step.")).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Ready for handover" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Start handover|Assign \+ issue/ })).not.toBeInTheDocument();
+  expect(queueCalls().some(([path]) => path.includes("accepted-requests"))).toBe(false);
+});
+
+it("hides issue actions when the queue is visible but box assignment is unauthorized", async () => {
+  request.mockResolvedValue({ count: 1, results: [{ ...row, status: "accepted" }] });
+  mount("/admin/requests?queue=accepted", ["issue_request", "upload_evidence"]);
+  expect(await screen.findByText("Robotics club")).toBeVisible();
+  expect(screen.queryByRole("button", { name: /Start handover|Assign \+ issue/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "More actions for request #42" }));
+  expect(await screen.findByRole("menuitem", { name: "View details" })).toBeVisible();
+  expect(screen.queryByRole("menuitem", { name: "Assign + issue (quick form)" })).not.toBeInTheDocument();
+});
+
+it("hides return actions when a staff member can view active loans but cannot return them", async () => {
+  request.mockResolvedValue({ count: 1, results: [row] });
+  mount("/admin/requests?queue=active", ["issue_request", "upload_evidence"]);
+  expect(await screen.findByText("Robotics club")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Return" })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "More actions for request #42" }));
+  expect(await screen.findByRole("menuitem", { name: "View details" })).toBeVisible();
+  expect(screen.queryByRole("menuitem", { name: "Partial return (quick form)" })).not.toBeInTheDocument();
+});
+
 it("distinguishes failed probes from not found and retries them", async () => {
   request.mockImplementation((path: string) => path.includes("-requests?") || path.includes("active-loans?") || path.includes("request-history?") ? Promise.reject(new Error("Network error")) : Promise.resolve(empty));
   mount("/admin/requests?id=42");

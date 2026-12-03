@@ -70,3 +70,68 @@ def test_schedules_of_hidden_reports_are_hidden_but_kept():
     assert "import-quality" not in {row["report_key"] for row in hidden.data.get("results", hidden.data)}
     # Kept, and skipped by the runner rather than deleted.
     assert ReportSchedule.objects.filter(makerspace=space, report_key="import-quality").exists()
+
+
+def test_each_listed_report_disappears_when_one_of_its_source_prerequisites_is_off():
+    from collections import defaultdict
+
+    from apps.makerspaces.loan_visibility import INVENTORY_ONLY_MODULES
+    from apps.operations.report_definitions_shop import SHOP_REPORT_DEFINITIONS
+    from tests.modules.switch_matrix_helpers import CORE, MODULE_KEYS, live_space
+
+    space = live_space("report-source-matrix", MODULE_KEYS)
+    manager = make_member("report-source-matrix-manager", space)
+    listed = _catalog(space, manager)
+    modules, features = set(space.enabled_modules), set(space.enabled_features)
+    by_source = defaultdict(set)
+    for definition in REPORT_DEFINITIONS:
+        if definition.key not in listed:
+            continue
+        for source in (*definition.required_modules, definition.required_feature):
+            if source and source != "reports":
+                by_source[source].add(definition.key)
+    assert "import-quality" in by_source["bulk_import"]
+    assert {definition.key for definition in SHOP_REPORT_DEFINITIONS} <= by_source["shop"]
+
+    for source, report_keys in sorted(by_source.items()):
+        keys = set(source.split("|"))
+        if keys & (CORE - INVENTORY_ONLY_MODULES):
+            continue  # At least one alternative is always installed and effective.
+        if keys & CORE:
+            keys -= CORE
+            keys.add("loans.enabled")
+        space.enabled_modules = sorted(modules - keys)
+        space.enabled_features = sorted(features - keys)
+        space.save(update_fields=["enabled_modules", "enabled_features"])
+        visible = _catalog(space, manager)
+        assert report_keys.isdisjoint(visible), (source, report_keys & visible.keys())
+
+    space.enabled_modules, space.enabled_features = sorted(modules), sorted(features)
+    space.save(update_fields=["enabled_modules", "enabled_features"])
+    assert _catalog(space, manager).keys() == listed.keys()
+
+
+@pytest.mark.parametrize("channel", ["telegram", "mattermost", "discord", "webhook"])
+def test_communications_health_hides_only_the_off_room_channel(channel):
+    from apps.integrations.models import NotificationDeliveryLog
+    from apps.operations.reports_communications import build_communications_health
+
+    space = _with_modules("reports-room-channel", channel, "slack")
+    for key in (channel, "slack"):
+        NotificationDeliveryLog.objects.create(
+            makerspace=space, channel=key, feature="hardware_requests", event="accepted", status="sent",
+        )
+
+    def channels():
+        return {row["channel"] for row in build_communications_health(space.pk).records}
+
+    before = channels()
+    assert {channel, "slack"} <= before
+    original = list(space.enabled_modules)
+    disable_module(space, channel)
+    after = channels()
+    assert after == before - {channel}
+    assert NotificationDeliveryLog.objects.filter(makerspace=space, channel=channel).count() == 1
+    space.enabled_modules = original
+    space.save(update_fields=["enabled_modules"])
+    assert channels() == before

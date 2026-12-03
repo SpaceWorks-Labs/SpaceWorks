@@ -72,7 +72,7 @@ The whole script is wrapped in one function, so an interrupted download runs not
 ### Verify the download
 
 Every release publishes `install.sh`, the deploy bundle `spaceworks-<version>.tar.gz`, `release.json`,
-`SHA256SUMS` and a keyless [cosign](https://docs.sigstore.dev/cosign/overview/) signature of it
+`SHA256SUMS` and a keyless [cosign](https://docs.sigstore.dev/cosign/signing/overview/) signature of it
 (`SHA256SUMS.sig` and `SHA256SUMS.pem`), made by this repository's release workflow. The installer
 always checks the bundle against `SHA256SUMS`, and also checks the signature when `cosign` is
 installed (without it, it says that only the checksum was verified). To check by hand:

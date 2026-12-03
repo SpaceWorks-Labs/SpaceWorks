@@ -4,15 +4,22 @@ Reuses the programme admission `world` (hackathon config, confirmed applications
 Organisers cannot decline a join request: their moderation routes are rename, move member, delete and
 restore only, so there is no organiser-side decline to test.
 """
+from unittest.mock import Mock
+
 import pytest
+from django.urls import reverse
+from django.utils import timezone
+from rest_framework.test import APIRequestFactory, force_authenticate
 
 from apps.audit.models import AuditLog
-from apps.events.hackathons import team_invitations, team_notifications
+from apps.events.hackathons import api_base, team_invitations, team_notifications
 from apps.events.hackathons.admission_errors import ProgrammeError
 from apps.events.hackathons.team_models import HackathonTeam, HackathonTeamMember
 from apps.events.hackathons.team_projection import project_team
 from apps.events.hackathons.team_workflow import create
+from apps.events.hackathons.views_team_commands import DeclineRequestView
 from tests.events.programme.admission.test_support import cmd, submitted, world  # noqa: F401
+from tests.events.ticketing_helpers import account
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -58,14 +65,54 @@ def call_text(call):
     return call["rendered"]()["text"]
 
 
-def test_a_non_leader_cannot_decline(requested):
+def test_a_join_requester_gets_the_same_404_as_for_a_missing_team(requested, monkeypatch):
     world, team, request, sent = requested
+    monkeypatch.setattr(api_base, "hackathon_enabled", lambda space: True)
+    decline = Mock(wraps=team_invitations.decline)
+    monkeypatch.setattr(team_invitations, "decline", decline)
+    factory = APIRequestFactory()
+    view = DeclineRequestView.as_view()
+    data = cmd(team.version, request_id=request.pk)
+    missing_team_id = team.pk + 1
+    assert not HackathonTeam.objects.filter(event=world.event, pk=missing_team_id).exists()
+
+    def post(team_id):
+        kwargs = {"makerspace_id": world.space.pk, "pk": world.event.pk, "team_id": team_id}
+        url = reverse("events-programme-member-team-decline-request", kwargs=kwargs)
+        http_request = factory.post(url, data, format="json", HTTP_IDEMPOTENCY_KEY=str(data["operation_id"]))
+        force_authenticate(http_request, user=world.other)
+        return view(http_request, **kwargs).render()
+
+    refused = post(team.pk)
+    missing = post(missing_team_id)
+
+    assert decline.call_count == 2
+    assert refused.status_code == missing.status_code == 404
+    assert refused.data["code"] == "not_found"
+    assert refused.content == missing.content
+    request.refresh_from_db()
+    assert request.state == "requested" and request.left_at is None
+    assert sent == []
+    assert not AuditLog.objects.filter(action="event.hackathon.team_join_declined").exists()
+
+
+def test_an_active_non_leader_team_member_cannot_decline(requested):
+    world, team, request, sent = requested
+    member = account("decline-team-member")
+    application = submitted(world, member, state="confirmed")
+    HackathonTeamMember.objects.create(
+        event=world.event, team=team, application=application, member=member,
+        creator=world.owner, state="active", joined_at=timezone.now(),
+    )
+
     with pytest.raises(ProgrammeError) as refused:
-        team_invitations.decline(event_id=world.event.pk, team_id=team.pk, actor=world.other,
+        team_invitations.decline(event_id=world.event.pk, team_id=team.pk, actor=member,
                                  data=cmd(team.version, request_id=request.pk))
     assert refused.value.status_code == 403 and refused.value.detail["code"] == "leader_required"
     request.refresh_from_db()
-    assert request.state == "requested" and sent == []
+    assert request.state == "requested" and request.left_at is None
+    assert sent == []
+    assert not AuditLog.objects.filter(action="event.hackathon.team_join_declined").exists()
 
 
 def test_a_decided_or_unknown_request_is_a_404_and_a_stale_version_is_refused(requested):

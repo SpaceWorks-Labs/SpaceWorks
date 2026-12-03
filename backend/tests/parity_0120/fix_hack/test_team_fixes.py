@@ -3,6 +3,7 @@
 Not run by the author; stubs the seams so no database fixtures are needed.
 """
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 from rest_framework.exceptions import APIException
@@ -32,13 +33,23 @@ def test_submission_routes_answer_404_when_the_hackathons_switch_is_off(monkeypa
     from apps.events.submissions import views_base
     from apps.events.submissions.errors import SubmissionError
     event = SimpleNamespace(makerspace_id=1, makerspace=object())
+    user = SimpleNamespace(is_authenticated=True)
+    request = SimpleNamespace(method="GET", data={}, user=user)
     monkeypatch.setattr("apps.events.models.Event.objects",
                         SimpleNamespace(select_related=lambda *a: SimpleNamespace(filter=lambda **kw: SimpleNamespace(first=lambda: event))))
-    monkeypatch.setattr("apps.makerspaces.platform.feature_enabled", lambda space, key: False)
+    has_standing = Mock(return_value=True)
+    feature_enabled = Mock(return_value=False)
+    monkeypatch.setattr("apps.events.member_standing.has_event_standing", has_standing)
+    monkeypatch.setattr("apps.makerspaces.platform.feature_enabled", feature_enabled)
     view = views_base.PrivateSubmissionView()
     monkeypatch.setattr(views_base.APIView, "initial", lambda self, request, *a, **kw: None)
-    with pytest.raises(SubmissionError):
-        view.initial(SimpleNamespace(method="GET", data={}), makerspace_id=1, pk=2)
+
+    with pytest.raises(SubmissionError) as caught:
+        view.initial(request, makerspace_id=1, pk=2)
+
+    has_standing.assert_called_once_with(user, event)
+    feature_enabled.assert_called_once_with(event.makerspace, "events.hackathons")
+    assert caught.value.status_code == 404 and caught.value.detail["code"] == "not_found"
 
 
 def test_decline_is_a_member_route_the_leader_gets_and_others_do_not(monkeypatch):

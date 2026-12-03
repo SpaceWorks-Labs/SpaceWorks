@@ -224,16 +224,21 @@ def test_public_categories_endpoint_returns_non_empty_public_categories(
     response = api_client.get(public_inventory_categories_url(public_makerspace))
 
     assert response.status_code == 200
-    assert response.data == [
-        {
-            "id": visible.id,
-            "name": "Sensors",
-            "slug": "sensors-extra",
-            "display_order": 2,
-            "icon": "sensors",
-            "product_count": 1,
-        }
-    ]
+    assert response.data == {
+        "count": 1,
+        "next": None,
+        "previous": None,
+        "results": [
+            {
+                "id": visible.id,
+                "name": "Sensors",
+                "slug": "sensors-extra",
+                "display_order": 2,
+                "icon": "sensors",
+                "product_count": 1,
+            }
+        ],
+    }
 
 
 def test_product_clean_rejects_category_from_other_makerspace(public_makerspace):

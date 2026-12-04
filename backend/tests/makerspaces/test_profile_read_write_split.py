@@ -45,7 +45,9 @@ def test_profile_get_returns_defaults_without_creating_a_row():
 
     assert response.status_code == 200
     assert response.data["projects"] == []
-    assert response.data["is_visible"] is True  # open by default (decision 303a)
+    assert response.data["membership_id"] == membership.pk
+    assert response.data["headline"] == ""
+    assert "is_visible" not in response.data  # Decision 549 retired the profile visibility switch.
     assert not AccountProfile.objects.filter(user=membership.user).exists()
     assert not MemberProfile.objects.filter(membership=membership).exists()
 

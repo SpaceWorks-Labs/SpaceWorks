@@ -41,7 +41,7 @@ def _request(actor, makerspace_id, request_id, *actions, before=None):
     loan = HardwareRequest.objects.select_related("makerspace").filter(makerspace_id=makerspace_id, pk=request_id).first()
     if loan is None:
         raise Http404
-    if not any(rbac.can(actor, action, loan.makerspace) for action in (actions or READ_ACTIONS)):
+    if not any(rbac.can(actor, action, loan.makerspace_id) for action in (actions or READ_ACTIONS)):
         deny_local(actor, loan.makerspace_id, before=(lambda _pk: before(loan)) if before else None)
     return loan
 

@@ -100,3 +100,23 @@ it("hides checkout when the server reports the rail unavailable", () => {
   expect(screen.getByRole("button", { name: "Generate payment link" })).toBeVisible();
   expect(screen.getByRole("link", { name: "Pay now" })).toHaveAttribute("href", retained.checkout_url);
 });
+
+it("adds amounts owed in each currency's minor units", () => {
+  render(<MemberPaymentRows onCheckout={vi.fn()} payments={[
+    { ...base, id: 10, status: "pending", amount: "1.255", currency: "kwd" },
+    { ...base, id: 11, status: "pending", amount: "0.010", currency: "kwd" },
+    { ...base, id: 12, status: "pending", amount: "10.00", currency: "usd" },
+    { ...base, id: 13, status: "pending", amount: "0.01", currency: "usd" },
+  ]} />);
+  expect(screen.getByText(/^You owe /)).toHaveTextContent("You owe KWD 1.265 + $10.01.");
+});
+
+it("renders a pending payment without an amount and omits it from the owed total", () => {
+  const { amount, ...withoutAmount } = base;
+  render(<MemberPaymentRows onCheckout={vi.fn()} payments={[
+    { ...withoutAmount, id: 14, status: "pending", subject_label: "Payment without an amount" } as MemberPayment,
+    { ...base, id: 15, status: "pending", amount: "12.50", currency: "INR" },
+  ]} />);
+  expect(screen.getByText("Payment without an amount")).toBeVisible();
+  expect(screen.getByText(/^You owe /)).toHaveTextContent(/^You owe ₹12\.50\.$/);
+});

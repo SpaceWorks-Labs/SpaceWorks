@@ -12,6 +12,8 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.models import HardwareRequest
 from apps.makerspaces.guards import require_feature, require_module
 from apps.makerspaces.models import Makerspace
+from apps.makerspaces.servability import servable_queryset
+from .renewal_workflow import scope_member_renewal
 
 
 class LoanRenewalSerializer(serializers.Serializer):
@@ -47,10 +49,10 @@ class MemberLoanRenewView(APIView):
                               before=lambda space_id: require_module(space_id, "request_workflow"), pk=makerspace_id)
             spaces = rbac.scope_by_action(request.user, rbac.Action.ACCEPT_REQUEST, Makerspace.objects.all(), field="pk")
             rows = rbac.scope_by_action(request.user, rbac.Action.ACCEPT_REQUEST, HardwareRequest.objects.all())
+            makerspace = get_object_or_404(spaces, pk=makerspace_id)
         else:
-            spaces = rbac.scope_by_makerspace(request.user, Makerspace.objects.all(), makerspace_field="pk")
-            rows = rbac.scope_by_makerspace(request.user, HardwareRequest.objects.all()).filter(requester=request.user)
-        makerspace = get_object_or_404(spaces, pk=makerspace_id)
+            makerspace = get_object_or_404(servable_queryset(), pk=makerspace_id)
+            rows = scope_member_renewal(request.user, makerspace)
         loan = get_object_or_404(rows, pk=pk, makerspace=makerspace)
         require_module(makerspace, "request_workflow")
         if not self.staff:  # membership module, or the account-only switch (dec 221a)

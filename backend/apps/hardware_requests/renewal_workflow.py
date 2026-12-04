@@ -8,6 +8,7 @@ from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 from apps.accounts import rbac
+from apps.accounts.rbac_borrowers import scope_by_borrower, scope_personal_borrowing
 from apps.accounts.models import User
 from apps.audit import services as audit
 from apps.hardware_requests.due_policy import effective_due
@@ -18,6 +19,7 @@ from apps.makerspaces.loan_policy import renewal_cap
 from apps.makerspaces.local_time import add_local_days
 from apps.makerspaces.models import MakerspaceMembership, MembershipTerm
 from apps.makerspaces.models_loan_policy import MakerspaceLoanPolicy
+from apps.makerspaces.platform import module_enabled
 
 ACTIVE_LOAN_STATUSES = (HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED)
 
@@ -29,8 +31,6 @@ def _refuse(code, detail):
 def self_renewal_allowed(makerspace, policy):
     """Members self-renew under the membership module, or, for account-only borrowers
     (member accounts on, membership off), only when the Space Manager enabled it (dec 221a)."""
-    from apps.makerspaces.platform import module_enabled
-
     return module_enabled(makerspace, "membership") or (
         module_enabled(makerspace, "member_accounts") and policy.account_self_renewal)
 
@@ -41,42 +41,53 @@ def require_self_renewal_allowed(makerspace, policy):
         raise module_off("membership")
 
 
+def scope_member_renewal(actor, makerspace):
+    rows = HardwareRequest.objects.all()
+    if module_enabled(makerspace, "membership"):
+        return rbac.scope_by_makerspace(actor, rows).filter(requester=actor, makerspace=makerspace)
+    # The history scope includes merged identities for reading. A renewal still requires exact ownership.
+    return scope_personal_borrowing(actor, rows, makerspace=makerspace).filter(requester=actor)
+
+
 def check_renewal(loan, policy, *, actor=None, staff=False):
     """Read-only eligibility, reused by the member UI and the locked mutation."""
     if loan.status not in ACTIVE_LOAN_STATUSES or loan.return_due_at is None:
-        _refuse("loan_not_active", "Only an issued loan with a due date can be renewed.")
+        _refuse("loan_not_active", gettext("Only an issued loan with a due date can be renewed."))
     if policy.loan_renewal_mode != MakerspaceLoanPolicy.RenewalMode.AUTO:
-        _refuse("renewals_off", "Automatic loan renewals are disabled.")
+        _refuse("renewals_off", gettext("Automatic loan renewals are disabled."))
     actor = actor or loan.requester
     if not staff and not self_renewal_allowed(loan.makerspace, policy):
-        _refuse("self_renewal_off", "Self-service renewal is not enabled here. Please ask staff.")
+        _refuse("self_renewal_off", gettext("Self-service renewal is not enabled here. Please ask staff."))
+    membership_enabled = module_enabled(loan.makerspace, "membership")
+
     def scoped(queryset, field="makerspace_id"):
         if staff:
             return rbac.scope_by_action(actor, rbac.Action.ACCEPT_REQUEST, queryset, field=field)
+        if not membership_enabled and actor.pk == loan.requester_id:
+            # The owned loan supplies the tenant for item rules and the waiting-borrower check.
+            return queryset.filter(**{field: loan.makerspace_id})
         return rbac.scope_by_makerspace(actor, queryset, makerspace_field=field)
 
     borrower = loan.requester
     if not borrower.is_active or borrower.access_status != User.AccessStatus.ACTIVE:
-        _refuse("borrower_restricted", "The borrower is inactive or restricted.")
+        _refuse("borrower_restricted", gettext("The borrower is inactive or restricted."))
     memberships = scoped(MakerspaceMembership.objects.all()).filter(
         makerspace_id=loan.makerspace_id, user=borrower,
     )
     membership = memberships.first()
     if membership is not None and membership.status != "active":
-        _refuse("membership_inactive", "The borrower membership is inactive.")
-    from apps.makerspaces.platform import module_enabled
-
-    if module_enabled(loan.makerspace, "membership"):
+        _refuse("membership_inactive", gettext("The borrower membership is inactive."))
+    if membership_enabled:
         if membership is None:
-            _refuse("membership_required", "An active borrower membership is required.")
+            _refuse("membership_required", gettext("An active borrower membership is required."))
         terms = scoped(MembershipTerm.objects.all(), field="membership__makerspace_id").filter(membership=membership)
         if terms.exists() and not terms.filter(status="active", starts_at__lte=timezone.now(), ends_at__gt=timezone.now()).exists():
-            _refuse("membership_lapsed", "Renew your membership before extending this loan.")
+            _refuse("membership_lapsed", gettext("Renew your membership before extending this loan."))
     items = scoped(HardwareRequestItem.objects.select_related("product__category"),
                    field="request__makerspace_id").filter(request=loan)
     products = [item.product for item in availability.outstanding_request_items(items)]
     if loan.renewal_count >= renewal_cap(policy, products):
-        _refuse("renewal_limit", "This loan has reached its renewal limit.")
+        _refuse("renewal_limit", gettext("This loan has reached its renewal limit."))
     waiting = scoped(HardwareRequest.objects.all()).filter(
         Q(status=HardwareRequest.Status.PENDING_APPROVAL)
         | Q(status=HardwareRequest.Status.ACCEPTED, items__accepted_quantity__gt=0),
@@ -85,7 +96,7 @@ def check_renewal(loan, policy, *, actor=None, staff=False):
     ).exclude(requester=borrower)
     from apps.hardware_requests.waitlist import someone_waiting
     if waiting.exists() or someone_waiting(product.pk for product in products):
-        _refuse("request_waiting", "Another borrower is waiting for an item in this loan.")
+        _refuse("request_waiting", gettext("Another borrower is waiting for an item in this loan."))
 
 
 def renew_loan(actor, request, *, staff=False):
@@ -102,7 +113,7 @@ def renew_loan(actor, request, *, staff=False):
             scoped = rbac.scope_by_action(actor, rbac.Action.ACCEPT_REQUEST, HardwareRequest.objects.all())
         else:
             require_self_renewal_allowed(makerspace, MakerspaceLoanPolicy.for_makerspace(makerspace))
-            scoped = rbac.scope_by_makerspace(actor, HardwareRequest.objects.all()).filter(requester=actor)
+            scoped = scope_member_renewal(actor, makerspace)
         loan = scoped.select_for_update().filter(pk=request.pk, makerspace=makerspace).first()
         if loan is not None and staff:
             # A direct or self-checkout loan needs that source's action, not ACCEPT_REQUEST alone.
@@ -122,11 +133,15 @@ def renew_loan(actor, request, *, staff=False):
             from apps.hardware_requests.guest_lending import cap_due
             loan.return_due_at = cap_due(makerspace, loan.requester, loan.return_due_at)
         except OverflowError:
-            _refuse("due_date_out_of_range", "The renewed due date exceeds the supported range.")
+            _refuse("due_date_out_of_range", gettext("The renewed due date exceeds the supported range."))
         loan.renewal_count += 1
         loan.return_reminder_sent_at = None
         loan.save(update_fields=["return_due_at", "renewal_count", "return_reminder_sent_at", "updated_at"])
-        linked = rbac.scope_by_action(actor, rbac.Action.ACCEPT_REQUEST, PublicToolLoan.objects.all()) if staff else rbac.scope_by_makerspace(actor, PublicToolLoan.objects.all())
+        linked = PublicToolLoan.objects.all()
+        if staff:
+            linked = rbac.scope_by_action(actor, rbac.Action.ACCEPT_REQUEST, linked)
+        else:
+            linked = scope_by_borrower(actor, linked, makerspace=makerspace)
         linked.filter(makerspace=makerspace, request=loan, status=PublicToolLoan.Status.CHECKED_OUT).update(due_at=loan.return_due_at)
         audit.record(actor, "request.renewed", makerspace=makerspace, target=loan, meta={
             "old_return_due_at": old_due.isoformat(), "return_due_at": loan.return_due_at.isoformat(),

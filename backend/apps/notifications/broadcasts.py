@@ -59,7 +59,7 @@ def send_broadcast(space, *, actor, title, body, include_replay=False, **segment
     from apps.makerspaces.guards import require_module_locked
     space = require_module_locked(space, 'membership')
     space = require_module_locked(space, 'notifications')
-    if not rbac.can(actor, rbac.Action.MANAGE_MEMBERS, space):
+    if not rbac.can(actor, rbac.Action.MANAGE_MEMBERS, space.pk):
         raise PermissionDenied()
     if not feature_enabled(space, 'membership.broadcasts'):
         from apps.makerspaces.guards import feature_off

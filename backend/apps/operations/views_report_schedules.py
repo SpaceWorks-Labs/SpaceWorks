@@ -72,7 +72,9 @@ class ReportScheduleListCreateView(generics.ListCreateAPIView):
 
     def _makerspace(self):
         if not hasattr(self, "_resolved_makerspace"):
-            makerspace = _makerspace_for_catalog(self.request.user, self.kwargs["makerspace_id"])
+            makerspace = _makerspace_for_catalog(
+                self.request.user, self.kwargs["makerspace_id"], before=lambda sid: require_module(sid, "reports"),
+            )
             require_module(makerspace, "reports")
             self._resolved_makerspace = makerspace
         return self._resolved_makerspace

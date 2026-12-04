@@ -168,6 +168,15 @@ def restore_registration(registration, *, actor):
     locked.status_before_cancel = ""
     locked.version += 1
     locked.save(update_fields=["status", "version", "cancelled_at", "status_before_cancel", "waitlist_position_at"])
+    if prior == EventRegistration.Status.REGISTERED:
+        if locked.credential_mode == "v2":
+            # Adoption also gives legacy registrations a v2 credential before cancellation.
+            from .credentials.preparation import prepared_issue
+            from .credentials.workflow import issue_locked
+            issue_locked(event, locked, actor=actor, prepared=prepared_issue(event.pk, locked.pk))
+        else:
+            from .services_registration_preparation import issue_ordinary_credential_locked
+            issue_ordinary_credential_locked(event, locked, actor=actor)
     calendar_registration_changed(locked)
     services._audit(event, actor, "event.registration_restored", locked,
                     {"registration_id": locked.pk, "status": prior})

@@ -5,7 +5,6 @@ manage (`manage_bookings`). This route lets them SEE who has the machine and whe
 role manages, and never decides or edits a booking -- the Booking Manager does that through the bookings routes.
 """
 
-from django.shortcuts import get_object_or_404
 from django.utils.dateparse import parse_datetime
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import serializers
@@ -15,14 +14,19 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_feature, require_module
-from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import servable_queryset
 from django.utils.translation import gettext
 
 FEATURE = "machines.time_booking"
+
+
+def _require_machine_bookings(space):
+    space = require_module(space, "machines")
+    require_module(space, "bookings")
+    require_feature(space, FEATURE)
 
 
 class MachineBookingSerializer(serializers.Serializer):
@@ -66,11 +70,11 @@ class MachineBookingListView(APIView):
         from apps.machines.access_scoping import scope_machines_for_actor
         from apps.machines.models import Machine
 
-        space = get_object_or_404(rbac.scope_by_action(
-            request.user, rbac.Action.MANAGE_MACHINES, servable_queryset(), field="pk"), pk=makerspace_id)
-        require_module(space, "machines")
-        require_module(space, "bookings")
-        require_feature(space, FEATURE)
+        space = gate_local_action(
+            request.user, rbac.Action.MANAGE_MACHINES, servable_queryset(), field="pk",
+            before=_require_machine_bookings, pk=makerspace_id,
+        )
+        _require_machine_bookings(space)
         fleet = scope_machines_for_actor(request.user, Machine.objects.filter(makerspace=space))
         rows = Booking.objects.filter(space__makerspace=space, space__machine__in=fleet).select_related(
             "space__machine", "member").order_by("-starts_at", "-pk")

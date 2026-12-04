@@ -29,7 +29,7 @@ const counts = (plan: CapabilityPlan) => {
 };
 
 /** Delete a switched-off capability's data for good: a preview of every row first, the key typed back, then a fresh sign-in. */
-export function CapabilityPurgeDrawer({ card, onClose }: { card: HealthCard; onClose: () => void }) {
+export function CapabilityPurgeDrawer({ card, onClose }: { card: Pick<HealthCard, "id" | "name">; onClose: () => void }) {
   const plans = useCapabilityPlans(card.id);
   const purge = usePurgeCapability(card.id);
   const [chosen, setChosen] = useState<CapabilityPlan | null>(null);

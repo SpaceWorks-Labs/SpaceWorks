@@ -9,11 +9,12 @@ The generic makerspace PATCH still refuses `enabled_modules`: this audited servi
 the only module writer.
 """
 
+from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers, status
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import APIException, PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -152,6 +153,16 @@ class ModuleGroupListView(APIView):
         )
 
 
+def _apply_module_change(change, makerspace, key, actor):
+    try:
+        return change(makerspace, key, actor=actor)
+    except ValidationError as exc:
+        # The shared service preserves Django validation for non-API callers.
+        if isinstance(exc.__cause__, APIException) and exc.__cause__.status_code == 409:
+            raise exc.__cause__ from None
+        raise
+
+
 class ModuleInstallView(APIView):
     permission_classes = [IsActiveStaff]
 
@@ -162,6 +173,7 @@ class ModuleInstallView(APIView):
         responses={
             200: OpenApiResponse(ModuleInstallResultSerializer, description="Keys newly installed."),
             400: OpenApiResponse(description="Unknown module, or not shipped by this deployment."),
+            **errors(409, e409="Switch-off blocked by a live safety tag-out or membership pause (`tagout_open`, `pauses_active`)."),
             **_ERRORS,
         },
     )
@@ -173,7 +185,7 @@ class ModuleInstallView(APIView):
             raise PermissionDenied({"detail": gettext("This module has a usage limit on this platform; ask the "
                                     "platform administrator to install it."), "code": "module_install_superadmin_only"})
         try:
-            added = install_module(makerspace, serializer.validated_data["key"], actor=request.user)
+            added = _apply_module_change(install_module, makerspace, serializer.validated_data["key"], request.user)
         except ModuleInstallError as exc:
             # 400 with the service's own message: it already explains *why* (unknown key,
             # tombstoned app, required by another module), and rewording it here would
@@ -197,6 +209,7 @@ class ModuleUninstallView(APIView):
         responses={
             200: OpenApiResponse(ModuleUninstallResultSerializer, description="Keys uninstalled."),
             400: OpenApiResponse(description="Core module, or required by an installed module."),
+            **errors(409, e409="Switch-off blocked by a live safety tag-out or membership pause (`tagout_open`, `pauses_active`)."),
             **_ERRORS,
         },
     )
@@ -207,7 +220,7 @@ class ModuleUninstallView(APIView):
         if not may_uninstall(request.user, makerspace):
             raise PermissionDenied()
         try:
-            removed = uninstall_module(makerspace, serializer.validated_data["key"], actor=request.user)
+            removed = _apply_module_change(uninstall_module, makerspace, serializer.validated_data["key"], request.user)
         except ModuleInstallError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         return Response({"uninstalled": removed, "groups": _groups(request.user, makerspace)})

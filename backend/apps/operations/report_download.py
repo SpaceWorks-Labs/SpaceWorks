@@ -18,6 +18,9 @@ def _export_response(request, definition, makerspace_id, *, platform_context=Non
     file can tell what subset it is without the URL that produced it.
     """
     fmt = _export_format(request, definition)
+    if fmt == "pdf" and not definition.pdf_renderer_path:
+        from rest_framework.exceptions import ValidationError
+        raise ValidationError(gettext("PDF is unavailable for this report."))
     local_space = None
     if makerspace_id is not None:
         local_space = _makerspace_for_report_view(request.user, makerspace_id, definition.key)
@@ -49,9 +52,6 @@ def _export_response(request, definition, makerspace_id, *, platform_context=Non
     if fmt == "pdf":
         from django.http import HttpResponse
         from django.utils.module_loading import import_string
-        if not definition.pdf_renderer_path:
-            from rest_framework.exceptions import ValidationError
-            raise ValidationError(gettext("PDF is unavailable for this report."))
         response = HttpResponse(import_string(definition.pdf_renderer_path)(rows, provenance=provenance,
                                 title=definition.title), content_type="application/pdf")
         response["Content-Disposition"] = f'attachment; filename="{definition.key}.pdf"'

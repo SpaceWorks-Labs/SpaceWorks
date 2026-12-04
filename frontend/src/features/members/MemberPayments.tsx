@@ -1,4 +1,5 @@
 import { formatDate } from "../../lib/format";
+import { decimalToMinor, formatMinorMoney, minorToDecimal } from "../../lib/money";
 import { t } from "@lingui/core/macro";
 import { EmptyState, ListRow, SegmentedControl, StatusPill } from "../../components/ui";
 import type { MemberPayment as GeneratedMemberPayment } from "../../generated/api";
@@ -42,10 +43,14 @@ const STATUS_VIEWS: Record<string, (payment: MemberPayment) => boolean> = {
 function owedSummary(payments: MemberPayment[]) {
   const totals = new Map<string, number>();
   for (const payment of payments.filter(owes)) {
-    const currency = payment.currency ?? "";
-    totals.set(currency, (totals.get(currency) ?? 0) + Number(payment.amount));
+    const { amount } = payment;
+    if (typeof amount !== "string" && typeof amount !== "number") continue;
+    const currency = (payment.currency ?? "").toUpperCase();
+    const minor = decimalToMinor(String(amount).replace(/(\.\d*?)0+$/, "$1"), currency);
+    if (minor !== null) totals.set(currency, (totals.get(currency) ?? 0) + minor);
   }
-  return [...totals].map(([currency, total]) => money(total.toFixed(2), currency || undefined)).join(" + ");
+  return [...totals].map(([currency, total]) =>
+    currency ? formatMinorMoney(total, currency) : minorToDecimal(total, currency)).join(" + ");
 }
 
 // One locale-formatted amount; a row without a currency keeps the bare number.

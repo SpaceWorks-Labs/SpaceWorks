@@ -1,17 +1,19 @@
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, require_action
-from apps.makerspaces.guards import require_module
+from apps.makerspaces.guards import require_feature, require_module
 from apps.operations import accountability, reports
 from apps.operations.org_report_strategies import STRATEGIES
 from apps.operations.report_registry import (
     DEPLOYMENT_AGGREGATE_REPORT_DEFINITIONS,
     DEPLOYMENT_AGGREGATE_REPORT_KEYS,
     REPORT_DEFINITIONS,
+    REPORT_REGISTRY,
 )
 from apps.operations.report_exports import _csv_response, _xlsx_cell, _xlsx_response
 from apps.operations.report_condition_metrics import condition_metrics
@@ -68,6 +70,25 @@ EXPORT_RESPONSES = {
 }
 
 
+def _require_report_sources(makerspace, definition):
+    _require_source_modules(makerspace, definition.required_modules)
+    if definition.required_feature:
+        require_feature(makerspace, definition.required_feature)
+
+
+def _report_context_with_sources(request, makerspace_id, report_key, *, for_export=False):
+    try:
+        makerspace, definition = _report_view_context(request, makerspace_id, report_key, for_export=for_export)
+    except PermissionDenied as exc:
+        # Check off switches before a local action refusal. Keep the separate payout session gate.
+        definition = REPORT_REGISTRY.get(report_key)
+        if exc.get_codes() == "permission_denied" and definition is not None:
+            _require_report_sources(require_module(makerspace_id, "reports"), definition)
+        raise
+    _require_report_sources(makerspace, definition)
+    return makerspace, definition
+
+
 class AnalyticsView(APIView):
     permission_classes = [IsActiveStaff]
     serializer_class = GenericObjectSerializer
@@ -79,10 +100,9 @@ class AnalyticsView(APIView):
         responses={200: ANALYTICS_REPORT_RESPONSE, **ERROR_RESPONSES},
     )
     def get(self, request, makerspace_id, report_key="summary", *args, **kwargs):
-        makerspace, definition = _report_view_context(request, makerspace_id, report_key)
+        makerspace, definition = _report_context_with_sources(request, makerspace_id, report_key)
         from .report_subjects import require_report_action
         require_report_action(request.user, definition, makerspace.id, request.query_params)
-        _require_source_modules(makerspace, definition.required_modules)
         # Membership/money builders resolve calendar labels per space, including
         # organization runs; only subject adapters take pre-resolved instants.
         response = Response(reports.report_data(
@@ -220,10 +240,9 @@ class ReportExportView(APIView):
         responses=EXPORT_RESPONSES,
     )
     def get(self, request, makerspace_id, report_key, *args, **kwargs):
-        makerspace, definition = _report_view_context(request, makerspace_id, report_key, for_export=True)
+        makerspace, definition = _report_context_with_sources(request, makerspace_id, report_key, for_export=True)
         from .report_subjects import require_report_action
         require_report_action(request.user, definition, makerspace.id, request.query_params)
-        _require_source_modules(makerspace, definition.required_modules)
         return _export_response(request, definition, makerspace.id)
 
 

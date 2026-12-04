@@ -43,11 +43,16 @@ def _open(event):
 
 def place_locked(event, crew, actor):
     """Give an approved crew member their free place, outside capacity and uncharged."""
+    from apps.encryption.events_admission import outside_fence
     from apps.events.models import EventRegistration
+    from apps.makerspaces.minors_guard import require_minor_clearance
+
     member = crew.member
     existing = EventRegistration.objects.select_for_update().filter(event=event, member=member).first()
     if existing is not None and existing.status in LIVE_REGISTRATION:
         return None  # a participant keeps their own registration; it is not converted
+    with outside_fence():
+        require_minor_clearance(member, event.makerspace, "event")
     if existing is not None:
         # Rejoining reuses the canonical registration, whose unique crew link may
         # still belong to an ended role. Keep that role and its audit history,

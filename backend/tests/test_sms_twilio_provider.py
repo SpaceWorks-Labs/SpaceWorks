@@ -10,6 +10,7 @@ all "SMS is off", never an exception.
 
 import base64
 import io
+import json
 import logging
 import socket
 from urllib import error as urllib_error
@@ -39,8 +40,8 @@ def _configure(**overrides):
 
 
 class _Response(io.BytesIO):
-    def __init__(self, status):
-        super().__init__(b"{}")
+    def __init__(self, status, body=json.dumps({"sid": "SM" + "0123456789abcdef" * 2}).encode()):
+        super().__init__(body)
         self.status = status
 
     def __enter__(self):
@@ -67,6 +68,23 @@ def test_a_configured_provider_signs_and_sends_one_form_post(monkeypatch):
     assert seen["body"] == {"To": [TO], "From": ["+14155550100"], "Body": ["Your code is 123456"]}
     expected = base64.b64encode(f"AC0123456789:{TOKEN}".encode()).decode()
     assert seen["auth"] == f"Basic {expected}"
+
+
+@pytest.mark.parametrize("body", [b"{}", b"not json", b'{"sid": "bogus"}'])
+def test_a_2xx_without_a_message_sid_is_not_a_success(monkeypatch, caplog, body):
+    _configure()
+
+    def urlopen(req, timeout):
+        return _Response(201, body=body)
+
+    monkeypatch.setattr(twilio.urllib_request, "urlopen", urlopen)
+
+    with caplog.at_level(logging.DEBUG):
+        assert sms.send_sms(to=TO, body="code") is False
+
+    assert "sms_send_failed" in caplog.text
+    assert TO not in caplog.text
+    assert TOKEN not in caplog.text
 
 
 @pytest.mark.parametrize("status", [400, 401, 403, 404, 429, 500, 503])

@@ -177,7 +177,8 @@ def test_cosign_failure_refuses_and_success_is_reported(host):
 def test_downgrade_is_refused_before_download(host):
     root = host[0] / "installed"
     root.mkdir()
-    (root / ".spaceworks-version").write_text("0.13.0-main.9.aaaaaaaaaaaa\n")
+    version_prefix, build, _ = VERSION.rsplit(".", 2)
+    (root / ".spaceworks-version").write_text(f"{version_prefix}.{int(build) + 1}.aaaaaaaaaaaa\n")
     result = install(host)
     assert result.returncode != 0 and "forward-only" in result.stderr
     assert not (host[0] / "entry.log").exists()

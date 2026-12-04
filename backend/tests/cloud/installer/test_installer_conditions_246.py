@@ -104,11 +104,13 @@ def test_upgrades_are_forward_only(host, installed, allowed):
 def hybrid(*, buckets=("sw-private", "sw-public"), smtp_port=("587",), db=("2", SUPABASE_DIRECT),
            redis=("2", "rediss://default:tok@x.upstash.io:6379"), email_tail=("resend", "re_key", "Y",
                                                                            "noreply@example.org", "N")):
+    # Drop one blank from the shared tail to avoid re-asking for the admin email.
     return (["", "", "3", "api.example.org",
              "2", "https://acc.r2.cloudflarestorage.com", "", "auto", *buckets, "AKIA", "r2-secret",
              "https://img.example.org", "limited", "y", *db, *redis,
              "2", "smtp.resend.com", *smtp_port, *email_tail,
-             "", "Test Organization", "My Lab", "", ""] + question_tail())
+             "1",  # Outside sign-in: SpaceWorks accounts only.
+             "", "Test Organization", "My Lab", "", ""] + question_tail()[1:])
 
 
 def test_the_same_bucket_for_evidence_and_images_is_refused_and_asked_again(tmp_path):

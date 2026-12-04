@@ -186,7 +186,8 @@ def test_inventory_manager_cannot_update_a_theme():
     staff = make_member("theme-inventory", space, membership_role=MakerspaceMembership.Role.INVENTORY_MANAGER, role=User.Role.REQUESTER)
     before = space.theme_config
     response = authenticated_client(staff).patch(f"/api/v1/admin/makerspaces/{space.pk}", {"theme_config": {"primary_color": "#fff"}}, format="json")
-    assert response.status_code == 404
+    # Decisions 593/1069: staff standing on this space makes a missing action a 403.
+    assert (response.status_code, response.data["code"]) == (403, "permission_denied")
     space.refresh_from_db()
     assert space.theme_config == before
     assert not AuditLog.objects.filter(makerspace=space, action="makerspace.updated").exists()

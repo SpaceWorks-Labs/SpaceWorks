@@ -18,7 +18,8 @@ pytestmark = pytest.mark.django_db
 def listed_slugs():
     response = APIClient().get(reverse("public-makerspaces"))
     assert response.status_code == 200
-    return {row["slug"] for row in response.data}
+    assert response.data["next"] is None
+    return {row["slug"] for row in response.data["results"]}
 
 
 def test_directory_excludes_hidden_archived_and_importing_spaces():

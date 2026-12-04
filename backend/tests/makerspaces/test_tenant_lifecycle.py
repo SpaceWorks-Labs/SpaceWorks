@@ -125,9 +125,11 @@ def test_importing_tenant_is_invisible_to_public_resolution_and_inventory():
     response = APIClient().get(
         reverse("public-inventory", kwargs={"makerspace_slug": space.slug})
     )
-    assert response.status_code == 404
+    assert (response.status_code, response.data["code"]) == (404, "not_found")
     listed = APIClient().get(reverse("public-makerspaces"))
-    assert all(row["slug"] != space.slug for row in listed.data)
+    assert listed.status_code == 200
+    assert listed.data["next"] is None
+    assert all(row["slug"] != space.slug for row in listed.data["results"])
 
 
 def test_importing_tenant_refuses_staff_and_member_authorization():

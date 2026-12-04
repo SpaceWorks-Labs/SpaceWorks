@@ -51,4 +51,10 @@ def test_member_verification_route_accepts_manage_members(authority):
         f"/api/v1/member/makerspaces/{space.pk}/verification",
         {"membership_id": member.pk, "verified": True}, format="json",
     )
-    assert response.status_code == (200 if authority == "narrow" else 404)
+    if authority == "narrow":
+        assert response.status_code == 200
+    elif authority == "inventory":
+        # Decisions 593/1069: local staff standing makes a missing action a 403.
+        assert (response.status_code, response.data["code"]) == (403, "permission_denied")
+    else:
+        assert (response.status_code, response.data["code"]) == (404, "not_found")

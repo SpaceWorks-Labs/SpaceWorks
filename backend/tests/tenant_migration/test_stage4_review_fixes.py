@@ -11,6 +11,7 @@ from apps.accounts.models import User
 from apps.data_export.models import DataExportJob
 from apps.makerspaces.models import Makerspace
 from apps.tenant_migration import gate_policy
+from apps.tenant_migration.gate_policy_http import SELF_LOCKING_HTTP_ROUTES
 from apps.tenant_migration.models import (
     DisclosureClosureApproval,
     MigrationPairing,
@@ -129,7 +130,13 @@ def test_frozen_source_migration_control_routes_reach_views_instead_of_423(
 
     assert [response.status_code for response in responses] == [200] * 6
     assert pairing_validation.status_code == 400
-    assert locked_routes == [source.pk] * 4
+    assert locked_routes == [source.pk]
+    assert {
+        "tenant-migration-source-quiesce",
+        "tenant-migration-source-archive",
+        "tenant-migration-source-recover",
+    }.issubset(SELF_LOCKING_HTTP_ROUTES)
+    assert "tenant-migration-export-download-url" not in SELF_LOCKING_HTTP_ROUTES
     assert set(gate_policy.HTTP_EXEMPTIONS).isdisjoint({
         "tenant-migration-pairings",
         "tenant-migration-imports",

@@ -197,9 +197,35 @@ def test_resolution_rollback_sends_nothing(monkeypatch, django_capture_on_commit
 def test_api_access_catalog_preserves_defaults_and_can_be_muted_via_scoped_api():
     space = make_space("api-resolution-rules")
     actor = make_member("api-resolution-manager", space)
-    assert FEATURE_EVENTS[FEATURE] == (EVENT, "subdomain_request_resolved", "email.failed", "scheduled_report",
-                                      "space_restore_completed", "space_restore_failed", "emergency_rekey_started",
-                                      "emergency_rekey_completed", "emergency_rekey_failed", "selfhost_move_status")
+    assert FEATURE_EVENTS[FEATURE] == (
+        EVENT,
+        "subdomain_request_resolved",
+        "email.failed",
+        "scheduled_report",
+        "space_restore_completed",
+        "space_restore_failed",
+        "delivery_attention_required",
+        "fanout_dead",
+        "evidence_cleanup_failed",
+        "quota_warning",
+        "platform_limit.warning",
+        "platform_limit.reached",
+        "emergency_rekey_started",
+        "emergency_rekey_completed",
+        "emergency_rekey_failed",
+        "selfhost_move_status",
+        "staff_role_granted",
+        "staff_role_changed",
+        "staff_role_revoked",
+        "authority_granted",
+        "authority_changed",
+        "access_restricted",
+        "access_restored",
+        "security_login_new_device",
+        "security_password_changed",
+        "security_mfa_changed",
+        "security_account_locked",
+    )
     assert DEFAULT_CHANNEL_STATE[FEATURE] == {
         channel: channel in {"email", "telegram", "in_app"} for channel in NotificationChannel.values
     }

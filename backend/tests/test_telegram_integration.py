@@ -2,7 +2,7 @@ from tests.account_split.sweep_helpers import (
     create_test_user as _create_test_user,
 )
 from unittest.mock import Mock
-from contextlib import nullcontext
+from io import BytesIO
 import json
 
 import pytest
@@ -209,8 +209,9 @@ def test_telegram_delivery_uses_decrypted_makerspace_bot_token(monkeypatch, sett
     makerspace.telegram_group_chat_id = "-100123"
     makerspace.set_telegram_bot_token("bot-token")
     makerspace.save(update_fields=["telegram_group_chat_id", "telegram_bot_token"])
-    posted = Mock()
-    posted.return_value = nullcontext(type("Response", (), {"status": 200})())
+    response = BytesIO(b'{"ok": true, "result": {"message_id": 1}}')
+    response.status = 200
+    posted = Mock(return_value=response)
     monkeypatch.setattr("urllib.request.urlopen", posted)
 
     delivered = send_message(makerspace, "hello")
@@ -224,6 +225,20 @@ def test_telegram_delivery_uses_decrypted_makerspace_bot_token(monkeypatch, sett
         "text": "hello",
     }
     assert makerspace.telegram_bot_token != "bot-token"
+
+
+def test_telegram_delivery_rejects_http_200_without_success_body(monkeypatch, settings):
+    settings.TELEGRAM_BOT_TOKEN = "bot-token"
+    makerspace = make_space("telegram-invalid-response")
+    makerspace.telegram_group_chat_id = "-100123"
+    response = BytesIO(b"{}")
+    response.status = 200
+    monkeypatch.setattr("urllib.request.urlopen", Mock(return_value=response))
+
+    with pytest.raises(TelegramDeliveryError, match=r"^Telegram delivery failed\.$") as error:
+        send_message(makerspace, "hello")
+
+    assert type(error.value.__cause__) is TelegramDeliveryError
 
 
 def test_submitted_request_telegram_alert_includes_contact_and_items(

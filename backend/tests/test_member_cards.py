@@ -132,10 +132,14 @@ def test_staff_api_issue_print_and_sheet(monkeypatch):
     assert card.print_count == 2
     listed = client.get(reverse("admin-member-cards", kwargs={"makerspace_id": space.pk}), {"status": "active"}).json()
     assert listed["count"] == 1
-    # An inventory-only role cannot reach any of it.
+    # Decisions 593/1069 give local staff a 403 when they lack the required action.
     other = authenticated_client(_inventory_only(space, "cards-api-inventory"))
-    assert other.get(reverse("admin-member-cards", kwargs={"makerspace_id": space.pk})).status_code == 404
-    assert other.post(reverse("admin-member-card-print", kwargs={"pk": card_id})).status_code == 404
+    denied_list = other.get(reverse("admin-member-cards", kwargs={"makerspace_id": space.pk}))
+    assert denied_list.status_code == 403
+    assert denied_list.json()["code"] == "permission_denied"
+    denied_print = other.post(reverse("admin-member-card-print", kwargs={"pk": card_id}))
+    assert denied_print.status_code == 403
+    assert denied_print.json()["code"] == "permission_denied"
 
 
 def test_member_reads_own_card_and_preview_but_not_someone_elses():

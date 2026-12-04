@@ -18,6 +18,7 @@ from apps.hardware_requests.workflow_errors import InvalidTransition
 from apps.inventory.availability import InsufficientStock
 from apps.inventory.models import InventoryProduct
 from apps.operations import services
+from apps.operations.exceptions import OperationsInvalidTransition
 from apps.operations.models import StockTransfer, StocktakeLedgerEntry, StocktakeSession
 from tests.return_helpers import make_box, make_member, make_product, make_space, make_user
 from tests.test_request_workflow import make_hardware_request
@@ -108,7 +109,9 @@ def test_two_stocktake_applies_adjust_stock_once_and_the_loser_is_told_it_is_alr
     results = _race(apply, (session.pk,), (session.pk,))
     assert sorted(kind for kind, _ in results) == ["err", "ok"]
     loser = next(v for k, v in results if k == "err")
-    assert isinstance(loser, ValidationError)
+    assert isinstance(loser, OperationsInvalidTransition)
+    assert loser.status_code == 409
+    assert loser.get_codes() == "invalid_transition"
     assert "Only approved stocktakes can be applied." in str(loser.detail)
     product.refresh_from_db()
     assert (product.available_quantity, product.total_quantity) == (6, 6)  # -4 once, never -8

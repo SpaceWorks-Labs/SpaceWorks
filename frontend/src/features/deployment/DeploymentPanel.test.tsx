@@ -9,7 +9,7 @@ vi.mock("./FreeQuotaPanel", () => ({ FreeQuotaPanel: ({ usage }: { usage: { visi
 const sample = (over: Partial<UsageSample> = {}): UsageSample => ({ used: 100_000_000, cap: 1_000_000_000, unit: "bytes", state: "ok", source: "s3", cap_source: "plan",
   cap_verified_on: "2026-10-01T00:00:00Z", scope: "tenant", sampled_at: "2026-11-01T00:00:00Z", uncertain: 0, reason_code: "", ...over });
 const host = (over: Partial<DeploymentSummary> = {}): DeploymentSummary => ({ scope: "deployment", mode: "host", profile: "full", scanner: "clamav", media_validation_available: true,
-  topology: "single node", database_transport: "unix socket", database_major: 16, storage: [{ label: "evidence", upload: "post", versioned: true, object_lock: true }],
+  topology: "host", database_transport: "direct", database_major: 16, storage: [{ label: "evidence", upload: "post", versioned: true, object_lock: true }],
   last_worker_success_at: "2026-11-01T10:00:00Z", last_scheduler_success_at: null, portable_dump_available: true, ...over });
 const tenant = (over: Partial<TenantDeploymentSummary> = {}): TenantDeploymentSummary => ({ scope: "tenant", mode: "managed", profile: "free", scanner: "none", media_validation_available: false,
   deployment_warning: false, ...over });
@@ -21,11 +21,22 @@ describe("deployment scope", () => {
     // UX-D: plain words instead of the raw "host / full" codes, and the running version (decision 1100).
     expect(screen.getByText("Self-hosted server / Full")).toBeInTheDocument();
     expect(screen.getByText(`SpaceWorks ${__SPACEWORKS_VERSION__} (this web app's build)`)).toBeInTheDocument();
-    expect(screen.getByText("single node")).toBeInTheDocument();
-    expect(screen.getByText("PostgreSQL 16, unix socket")).toBeInTheDocument();
+    expect(screen.getByText("Host scheduler")).toBeInTheDocument();
+    expect(screen.getByText("PostgreSQL 16, Direct connection")).toBeInTheDocument();
     expect(screen.getByText(/evidence: POST upload-time size policy; versioned; Object Lock available\./)).toBeInTheDocument();
     expect(screen.getByText("ClamAV (fails closed on scan failure)")).toBeInTheDocument();
     expect(screen.getByText(/Scheduler: Unknown\./)).toBeInTheDocument();
+    expect(screen.getByText(/^Worker: /)).toBeInTheDocument();
+  });
+  it("describes empty storage and omits the worker timestamp when one is unavailable", () => {
+    render(<DeploymentPanel data={host({ storage: [], last_worker_success_at: null,
+      topology: "future_topology", database_transport: "future_transport" })} />);
+    expect(screen.getByText("No storage guarantees have been verified.")).toBeInTheDocument();
+    expect(screen.queryByRole("list")).toBeNull();
+    expect(screen.queryByText(/^Worker: /)).toBeNull();
+    expect(screen.getByText("Scheduler: Unknown.")).toBeInTheDocument();
+    expect(screen.getByText("Unknown", { exact: true })).toBeInTheDocument();
+    expect(screen.getByText("PostgreSQL 16, Unknown")).toBeInTheDocument();
   });
   it("describes PUT finalization, unversioned storage and no scanner", () => {
     render(<DeploymentPanel data={host({ scanner: "none", storage: [{ label: "backups", upload: "put", versioned: false, object_lock: false }] })} />);
@@ -41,31 +52,32 @@ describe("deployment scope", () => {
     expect(screen.getByRole("link", { name: /Recovery limitations/ })).toHaveAttribute("rel", "noreferrer");
   });
   it("when the portable export is unavailable it shows the server's reason, or the default checklist", () => {
-    const { unmount } = render(<DeploymentPanel data={host({ portable_dump_available: false, portable_dump_reason: "Maintenance window not proven" })} />);
+    const { unmount } = render(<DeploymentPanel data={host({ portable_dump_available: false, portable_dump_reason: "qualification_required" })} />);
     expect(screen.getByText("Portable makerspace export: Unavailable on this deployment.")).toBeInTheDocument();
-    expect(screen.getByText("Maintenance window not proven")).toBeInTheDocument();
+    expect(screen.getByText("This deployment must qualify for portable export.")).toBeInTheDocument();
     unmount();
     render(<DeploymentPanel data={host({ portable_dump_available: false })} />);
     expect(screen.getByText("Direct/session maintenance, isolated scratch databases and capture proofs must pass before export.")).toBeInTheDocument();
   });
   it("managed mode shows provider recovery with statuses, the reason, a safe runbook link, and platform updates", () => {
     render(<DeploymentPanel data={host({ mode: "managed", provider_recovery: { database_status: "verified", object_status: "unavailable", drill_status: "failed",
-      last_drill_at: "2026-10-30T00:00:00Z", reason: "Drill timed out", runbook_url: "https://runbook.example/recover" } })} />);
-    expect(screen.getByText("Database backup/PITR: verified. Object recovery: unavailable.")).toBeInTheDocument();
-    expect(screen.getByText(/Offline recovery drill: failed\. Last drill: /)).toBeInTheDocument();
-    expect(screen.getByText(/Drill timed out/)).toBeInTheDocument();
+      last_drill_at: "2026-10-30T00:00:00Z", reason: "offline_drill_evidence_required", runbook_url: "https://runbook.example/recover" } })} />);
+    expect(screen.getByText("Database backup/PITR: Verified. Object recovery: Unavailable.")).toBeInTheDocument();
+    expect(screen.getByText(/Offline recovery drill: Failed\. Last drill: /)).toBeInTheDocument();
+    expect(screen.getByText(/^Evidence from an offline recovery drill is required\./)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Provider recovery runbook" })).toHaveAttribute("href", "https://runbook.example/recover");
     expect(screen.getByText("Deploy through your cloud provider.")).toBeInTheDocument();
     expect(screen.getByText("Deployment archives and in-place restore require a host supervisor.")).toBeInTheDocument();
   });
   it("managed mode without provider data falls back to unknown and the verify-your-plan text; an unsafe runbook is not linked", () => {
     const { unmount } = render(<DeploymentPanel data={host({ mode: "managed" })} />);
-    expect(screen.getByText("Database backup/PITR: unknown. Object recovery: unknown.")).toBeInTheDocument();
+    expect(screen.getByText("Database backup/PITR: Unknown. Object recovery: Unknown.")).toBeInTheDocument();
     expect(screen.getByText(/Verify your provider plan’s recovery configuration/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Provider recovery runbook" })).toBeNull();
     unmount();
     for (const runbook_url of ["http://insecure.example/r", "https://user:pw@x.example/r", "not a url"]) {
       const view = render(<DeploymentPanel data={host({ mode: "managed", provider_recovery: { database_status: "unknown", object_status: "unknown", drill_status: "never", last_drill_at: null, reason: "", runbook_url } })} />);
+      expect(screen.getByText("Offline recovery drill: Never verified. Last drill: Unknown.")).toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "Provider recovery runbook" })).toBeNull();
       view.unmount();
     }
@@ -131,6 +143,10 @@ describe("QuotaCard", () => {
     expect(screen.getByText("250 MB / 1,000 MB")).toBeInTheDocument();
     expect(screen.getByText(/Uncertain or reserved: 5 MB\./)).toBeInTheDocument();
     expect(screen.getByText(/Usage source: Unknown\. Cap source: Unknown\./)).toBeInTheDocument();
+  });
+  it("labels the usage source and cap source", () => {
+    card(sample({ source: "tenant_accounted_bytes", cap_source: "operator_configuration" }));
+    expect(screen.getByText(/^Usage source: Makerspace storage accounting\. Cap source: Operator configuration\./)).toBeInTheDocument();
   });
   it("formats recipients and unknown amounts; dates fall back to Unknown", () => {
     expect(formatUsage(1234, "recipients")).toBe("1,234 recipients");

@@ -5,6 +5,7 @@ Staff routes (`admin/makerspaces/<id>/showcase/...`) need `manage_members`, the 
 member unit scope: a scoped actor sees and moderates only members in scope, anything else is a 404.
 """
 
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext
@@ -25,7 +26,7 @@ from rest_framework.exceptions import ValidationError
 
 from . import showcase_directory as directory
 from .member_activity_service import active_membership
-from .models import MakerspaceMembership
+from .models import AccountProject, MakerspaceMembership
 from .models_account_profile import PROJECT_STATUS_KEYS
 from .models_showcase import ShowcaseHide
 from .showcase_projects import project_payload
@@ -153,7 +154,6 @@ class AdminProjectListView(APIView):
                                         q=request.query_params.get("q", "")[:100])
         allowed = unit_scope.allowed_user_ids(request.user, space.pk, MANAGE)
         if allowed is not None:
-            from django.db.models import Q
             rows = rows.filter(Q(profile__user_id__in=allowed) | Q(teammates__user_id__in=allowed)).distinct()
         hidden = dict(ShowcaseHide.objects.filter(makerspace=space, kind="project").values_list("project_id", "pk"))
         paginator = PageNumberPagination()
@@ -216,6 +216,10 @@ class AdminHideDetailView(APIView):
         row = get_object_or_404(ShowcaseHide.objects.select_related("membership__user"), pk=pk, makerspace=space)
         allowed = unit_scope.allowed_user_ids(request.user, space.pk, MANAGE)
         if allowed is not None and row.kind == "skill" and row.membership.user_id not in allowed:
+            raise Http404
+        if allowed is not None and row.kind == "project" and not AccountProject.objects.filter(
+            Q(profile__user_id__in=allowed) | Q(teammates__user_id__in=allowed), pk=row.project_id,
+        ).exists():
             raise Http404
         row.delete()
         action = "showcase.skill_restored" if row.kind == "skill" else "showcase.project_restored"

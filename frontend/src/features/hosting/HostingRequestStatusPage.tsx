@@ -29,7 +29,7 @@ export function HostingRequestStatusPage() {
   const open = useTokenCall(token, useOpenHostingRequest().mutateAsync);
   if (!token || (open.error instanceof StructuredApiError && open.error.status === 404)) {
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Compass", tone: "warn" }} title={t`Request unavailable`}
-      body={<p role="alert">{t`This link has expired or is no longer available.`}</p>} primary={home()} />;
+      body={<p role="alert">{token ? t`This link has expired or is no longer available.` : t`Open the link from your email again.`}</p>} primary={home()} />;
   }
   const request = open.data;
   if (!request) {

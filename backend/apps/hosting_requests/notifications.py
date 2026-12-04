@@ -7,17 +7,19 @@ sweep can delete those ``EmailLog`` rows together with the request's personal de
 A send failure is logged and swallowed: mail never rolls back or breaks a transition.
 """
 
-from django.utils.translation import gettext
 import logging
 from urllib.parse import urlencode
 
 from django.db import transaction
 from django.urls import reverse
+from django.utils.formats import date_format
+from django.utils.translation import gettext
 
 from apps.accounts.models import User
 from apps.hosting_requests.availability import public_base_url
 from apps.integrations.delivery_sources import DeliverySource, register
 from apps.integrations.dispatch import dispatch_email
+from config.locale_resolution import override_for
 
 logger = logging.getLogger(__name__)
 
@@ -63,16 +65,18 @@ def _send(row_id, *, to_email, subject, text_body, event, audience, applicant=Tr
 def schedule_verify(row, raw_token):
     row_id, to_email, link = row.pk, row.applicant_email, status_link(raw_token)
     # Generic on purpose: nothing the applicant typed is echoed to an unconfirmed address.
-    body = (
-        "Someone asked to host a makerspace on Space Works using this email address.\n\n"
-        f"Confirm the request: {link}\n\n"
-        "This link expires in 48 hours. After you confirm, the same link shows your "
-        "request's status.\n\n"
-        "If you didn't ask to host a makerspace on Space Works, ignore this email and "
-        "nothing will happen."
-    )
+    with override_for():
+        subject = gettext("Confirm your Space Works hosting request")
+        body = gettext(
+            "Someone asked to host a makerspace on Space Works using this email address.\n\n"
+            "Confirm the request: {link}\n\n"
+            "This link expires in 48 hours. After you confirm, the same link shows your "
+            "request's status.\n\n"
+            "If you didn't ask to host a makerspace on Space Works, ignore this email and "
+            "nothing will happen."
+        ).format(link=link)
     transaction.on_commit(lambda: _send(
-        row_id, to_email=to_email, subject=gettext("Confirm your Space Works hosting request"),
+        row_id, to_email=to_email, subject=subject,
         text_body=body, event="hosting_request_verify", audience="applicant",
     ))
 
@@ -85,28 +89,33 @@ def schedule_new(row):
 def _send_new(row_id):
     try:
         path = reverse("admin:hosting_requests_hostingrequest_changelist")
-        recipients = User.objects.filter(
+        recipients = list(User.objects.filter(
             is_active=True, is_superuser=True, access_status=User.AccessStatus.ACTIVE,
-        ).exclude(email="").values_list("email", flat=True)
+        ).exclude(email="").only("email", "preferred_locale"))
     except Exception:
         logger.warning("hosting_request_new_failed", extra={"hosting_request_id": row_id})
         return
-    body = f"A new hosting request is waiting for review.\n\nReview it in the control plane: {path}"
-    for email in recipients:
-        email = (email or "").strip()
+    for user in recipients:
+        email = (user.email or "").strip()
         if email:
-            _send(row_id, to_email=email, subject=gettext("New hosting request"), text_body=body,
-                  event="hosting_request_new", audience="superadmin", applicant=False)
+            with override_for(user=user):
+                body = gettext(
+                    "A new hosting request is waiting for review.\n\nReview it in the control plane: {path}"
+                ).format(path=path)
+                _send(row_id, to_email=email, subject=gettext("New hosting request"), text_body=body,
+                      event="hosting_request_new", audience="superadmin", applicant=False)
 
 
 def schedule_accepted(row):
-    row_id, to_email, space, noun = row.pk, row.applicant_email, row.space_name, _noun(row)
-    body = gettext(
-        "Your request to host the {noun} {space} on Space Works has been accepted.\n\n"
-        "The platform team will set up your space and contact you."
-    ).format(noun=noun, space=space)
+    row_id, to_email, space = row.pk, row.applicant_email, row.space_name
+    with override_for():
+        subject = gettext("Your hosting request was accepted")
+        body = gettext(
+            "Your request to host the {noun} {space} on Space Works has been accepted.\n\n"
+            "The platform team will set up your space and contact you."
+        ).format(noun=_noun(row), space=space)
     transaction.on_commit(lambda: _send(
-        row_id, to_email=to_email, subject=gettext("Your hosting request was accepted"),
+        row_id, to_email=to_email, subject=subject,
         text_body=body, event="hosting_request_accepted", audience="applicant",
     ))
 
@@ -119,15 +128,17 @@ def _noun(row):
 def schedule_created(row, space):
     """Tell the requester their space exists; the two invitation emails carry the links."""
     from apps.makerspaces.space_kind import noun_label
-    row_id, to_email, name, noun = row.pk, row.applicant_email, space.name, noun_label(space)
-    body = gettext(
-        "Your {noun} {name} is set up on Space Works.\n\n"
-        "Two invitation emails follow: one to govern the organization and one to manage the "
-        "space. Accept both while signed in to your own account (or create one with this "
-        "email address)."
-    ).format(noun=noun, name=name)
+    row_id, to_email, name = row.pk, row.applicant_email, space.name
+    with override_for():
+        subject = gettext("Your Space Works workspace is ready")
+        body = gettext(
+            "Your {noun} {name} is set up on Space Works.\n\n"
+            "Two invitation emails follow: one to govern the organization and one to manage the "
+            "space. Accept both while signed in to your own account (or create one with this "
+            "email address)."
+        ).format(noun=noun_label(space), name=name)
     transaction.on_commit(lambda: _send(
-        row_id, to_email=to_email, subject=gettext("Your Space Works workspace is ready"),
+        row_id, to_email=to_email, subject=subject,
         text_body=body, event="hosting_request_created", audience="applicant",
     ))
 
@@ -136,21 +147,27 @@ def schedule_rejected(row):
     row_id, to_email, space, reason = (
         row.pk, row.applicant_email, row.space_name, row.rejection_reason,
     )
-    body = gettext(
-        "Your request to host the {noun} {space} on Space Works was not accepted.\n\nReason: {reason}"
-    ).format(noun=_noun(row), space=space, reason=reason)
+    with override_for():
+        subject = gettext("Your hosting request was not accepted")
+        body = gettext(
+            "Your request to host the {noun} {space} on Space Works was not accepted.\n\nReason: {reason}"
+        ).format(noun=_noun(row), space=space, reason=reason)
     transaction.on_commit(lambda: _send(
-        row_id, to_email=to_email, subject=gettext("Your hosting request was not accepted"),
+        row_id, to_email=to_email, subject=subject,
         text_body=body, event="hosting_request_rejected", audience="applicant",
     ))
 
 
 def schedule_changes_requested(row, raw_token):
     row_id, to_email, space, note = row.pk, row.applicant_email, row.space_name, row.changes_note
-    body = (f"The platform team asked for some changes to your request to host {space} on Space Works.\n\n"
-            f"What to change: {note}\n\nUpdate and resubmit your request: {status_link(raw_token)}\n")
+    with override_for():
+        subject = gettext("Changes requested on your hosting request")
+        body = gettext(
+            "The platform team asked for some changes to your request to host {space} on Space Works.\n\n"
+            "What to change: {note}\n\nUpdate and resubmit your request: {link}\n"
+        ).format(space=space, note=note, link=status_link(raw_token))
     transaction.on_commit(lambda: _send(
-        row_id, to_email=to_email, subject=gettext("Changes requested on your hosting request"),
+        row_id, to_email=to_email, subject=subject,
         text_body=body, event="hosting_request_changes_requested", audience="applicant",
     ))
 
@@ -158,18 +175,21 @@ def schedule_changes_requested(row, raw_token):
 def send_invitation(row, raw_token, inviter_name):
     """Send now (after the creating transaction committed) and report delivery status."""
     link = invite_link(raw_token)
-    lines = [
-        f"{inviter_name} invited you to host your makerspace on Space Works.",
-        "",
-        f"Open the invitation: {link}",
-        f"It expires on {row.invite_expires_at:%Y-%m-%d}.",
-    ]
-    if row.invite_note:
-        lines += ["", f"Their note: {row.invite_note}"]
-    lines += ["", "If you weren't expecting this, you can ignore it."]
-    status = _send(
-        row.pk, to_email=row.applicant_email,
-        subject=gettext('{inviter_name} invited you to host your makerspace on Space Works').format(inviter_name=inviter_name),
-        text_body="\n".join(lines), event="hosting_invitation", audience="applicant",
-    )
+    with override_for():
+        lines = [
+            gettext("{inviter_name} invited you to host your makerspace on Space Works.").format(
+                inviter_name=inviter_name),
+            "",
+            gettext("Open the invitation: {link}").format(link=link),
+            gettext("It expires on {expires_on}.").format(expires_on=date_format(row.invite_expires_at)),
+        ]
+        if row.invite_note:
+            lines += ["", gettext("Their note: {note}").format(note=row.invite_note)]
+        lines += ["", gettext("If you weren't expecting this, you can ignore it.")]
+        subject = gettext("{inviter_name} invited you to host your makerspace on Space Works").format(
+            inviter_name=inviter_name)
+        status = _send(
+            row.pk, to_email=row.applicant_email, subject=subject,
+            text_body="\n".join(lines), event="hosting_invitation", audience="applicant",
+        )
     return link, status

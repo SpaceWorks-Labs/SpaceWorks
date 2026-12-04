@@ -19,13 +19,13 @@ export type HostingRequestDetails = Omit<Api.HostingRequestStatus, "status"> & {
   changes_note?: string; revisions?: HostingRevision[]; editable?: boolean; location?: string;
   space_website_url?: string; description?: string };
 export type HostingRequestView = HostingRequestDetails;
-export type HostingResubmitBody = { space_name?: string; location?: string; space_website_url?: string; description?: string; note?: string };
+export type HostingResubmitBody = Omit<Api.HostingResubmit, "token">;
 export type HostingInvitationPreview = Api.HostingInvitationPreview;
 export type HostingInvitation = Api.HostingInvitation;
 export type HostingInvitationCreated = Api.HostingInvitationCreated;
 export type HostingInvitationCreateBody = Api.HostingInvitationCreate;
 
-type HostingConfig = { hosting_requests?: { enabled?: boolean; kinds?: string[] } };
+type HostingConfig = { hosting_requests?: { enabled?: boolean; applications_open?: boolean; kinds?: string[] } };
 const hostingConfigQuery = (enabled: boolean) => ({
   queryKey: ["public-config", "hosting"],
   queryFn: () => publicV1Request<HostingConfig>("/config"),
@@ -35,8 +35,13 @@ const hostingConfigQuery = (enabled: boolean) => ({
 });
 
 /** `hosting_requests` is present in the public config only while the feature is available. */
+export function useHostingStatus(enabled = true) {
+  return useQuery({ ...hostingConfigQuery(enabled), select: (config: HostingConfig) => config.hosting_requests ?? {} });
+}
+
 export function useHostingConfig(enabled = true) {
-  return useQuery({ ...hostingConfigQuery(enabled), select: (config: HostingConfig) => config.hosting_requests?.enabled === true });
+  return useQuery({ ...hostingConfigQuery(enabled), select: (config: HostingConfig) =>
+    config.hosting_requests?.enabled === true && config.hosting_requests.applications_open !== false });
 }
 
 /** The kinds the request form offers (decision 295); a config without `kinds` offers makerspaces only. */
@@ -47,7 +52,7 @@ export function useHostingKinds(enabled = true): HostingKind[] {
 }
 
 export function useHostingAvailability(enabled = true): boolean {
-  return useHostingConfig(enabled).data === true;
+  return useHostingStatus(enabled).data?.enabled === true;
 }
 
 function post<T>(path: string, body: unknown) {

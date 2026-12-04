@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { EmailTransportFields } from "./EmailTransportFields";
-import { emailForm, type EmailForm, type EmailProvider } from "./emailSettings";
+import { emailForm, emailPayload, type EmailForm, type EmailProvider } from "./emailSettings";
 
 let latest: EmailForm;
 function Harness({ initial, ...props }: { initial?: Partial<EmailForm>; platform?: boolean; disabled?: boolean; configured?: boolean; passwordSet?: boolean }) {
@@ -95,15 +95,23 @@ describe("HTTP providers", () => {
     show({ provider: "brevo" }, { configured: true });
     expect(screen.getByText(/Provider configuration saved\. Leave fields blank to keep it/)).toBeInTheDocument();
   });
-  it("SES offers workload identity, which hides the AWS key fields but keeps the region", () => {
+  it("tenant SES requires the dedicated keys and omits workload identity", () => {
     show({ provider: "ses" });
+    expect(screen.queryByLabelText("Use dedicated workload identity for SES")).toBeNull();
+    expect(screen.getByLabelText("Dedicated AWS access key ID")).toBeInTheDocument();
+    expect(screen.getByLabelText("Dedicated AWS secret access key")).toBeInTheDocument();
+  });
+  it("platform SES preserves typed keys when toggling workload identity, and submits only the active credentials", () => {
+    const credentials = { region: "us-east-1", access_key_id: "test-id", secret_access_key: "test-key", session_token: "test-token" };
+    show({ provider: "ses", credentials }, { platform: true });
     for (const label of ["Dedicated AWS access key ID", "Dedicated AWS secret access key", "AWS session token (optional)", "Region"]) expect(screen.getByLabelText(label)).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Use dedicated workload identity for SES"));
-    expect(latest.credentials).toEqual({ workload_identity: true });
+    expect(latest.credentials).toEqual({ ...credentials, workload_identity: true });
     expect(screen.queryByLabelText("Dedicated AWS access key ID")).toBeNull();
     expect(screen.queryByLabelText("AWS session token (optional)")).toBeNull();
-    expect(screen.getByLabelText("Region")).toBeInTheDocument();
+    expect(screen.getByLabelText("Region")).toHaveValue("us-east-1");
+    expect(emailPayload(latest, true).email_provider_config).toEqual({ region: "us-east-1", workload_identity: true });
     fireEvent.click(screen.getByLabelText("Use dedicated workload identity for SES"));
-    expect(screen.getByLabelText("Dedicated AWS access key ID")).toBeInTheDocument();
+    expect(screen.getByLabelText("Dedicated AWS access key ID")).toHaveValue("test-id");
   });
 });

@@ -4,6 +4,18 @@ from django.db import connection
 from django.db.models import Max
 
 
+def _managed_scheduler_stale(profile):
+    from django.utils import timezone
+    from .cloud_jobs.catalog import periodic_catalog
+    from .models import CloudTaskState
+    from .platform_signals import scheduler_progress_stale
+
+    progress = CloudTaskState.objects.exclude(status="disabled").aggregate(last=Max("last_completed_at"))["last"]
+    cadence = (settings.FREE_TICK_INTERVAL_SECONDS if profile == "free"
+               else min(task.minutes for task in periodic_catalog()) * 60)
+    return scheduler_progress_stale(progress, timezone.now(), cadence)
+
+
 def deployment_projection(*, makerspace=None):
     mode = getattr(settings, "SPACEWORKS_DEPLOYMENT_MODE", "host")
     profile = getattr(settings, "SPACEWORKS_DEPLOYMENT_PROFILE", "full")
@@ -12,7 +24,7 @@ def deployment_projection(*, makerspace=None):
             "scanner": getattr(settings, "UPLOAD_SCAN_POLICY", "none"),
             "media_validation_available": profile != "free" and which("ffprobe") is not None}
     if makerspace is not None:
-        result = {**base, "scope": "tenant", "deployment_warning": mode == "managed"}
+        result = {**base, "scope": "tenant", "deployment_warning": mode == "managed" and _managed_scheduler_stale(profile)}
         if profile == "free":
             from .cloud_quotas.projection import free_usage
             result["objects"] = free_usage(makerspace)["objects"]

@@ -6,6 +6,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError as ApiValidationError
 
 ALLOWED_SMTP_PORTS = {25, 465, 587, 2525}
 DEFAULT_SMTP_TIMEOUT_SECONDS = 10
@@ -39,6 +40,16 @@ def sending_claim_is_stale(log) -> bool:
     )
     return log.updated_at <= stale_after
 
+
+
+def require_password_for_smtp_host_change(attrs, instance):
+    new_host = attrs.get("smtp_host")
+    if (new_host and new_host != instance.smtp_host
+            and instance.smtp_password and "smtp_password" not in attrs):
+        raise ApiValidationError({
+            "smtp_password": [gettext("Enter the password again when you change the mail server.")],
+            "code": "smtp_password_required",
+        }, code="smtp_password_required")
 
 
 def validate_smtp_settings(attrs, instance=None):

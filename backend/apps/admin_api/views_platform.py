@@ -4,10 +4,12 @@ from rest_framework import generics, serializers
 from django.db import transaction
 from django.utils.translation import gettext_lazy
 
+from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
+from apps.admin_api import settings_audit
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.audit import services as audit
 from apps.integrations.models import PlatformEmailSettings
-from apps.integrations.smtp_validation import validate_smtp_settings
+from apps.integrations.smtp_validation import require_password_for_smtp_host_change
 from apps.openapi_errors import errors
 
 
@@ -60,12 +62,16 @@ class PlatformEmailSettingsSerializer(EmailProviderFields, serializers.ModelSeri
 
     def validate(self, attrs):
         validate_provider_update(attrs, self.instance, tenant=False)
+        if attrs.get("email_provider") == "" and attrs.get("smtp_host") == "":
+            # Explicitly switching to deployment configuration removes the stored SMTP secret.
+            attrs["smtp_password"] = ""
         return attrs
 
     def update(self, instance, validated_data):
         # Re-read the singleton FOR UPDATE so a stale copy cannot overwrite a concurrent settings save.
         with transaction.atomic():
             instance = PlatformEmailSettings.objects.select_for_update().get(pk=instance.pk)
+            require_password_for_smtp_host_change(validated_data, instance)
             apply_provider_update(instance, validated_data)
             smtp_password = validated_data.pop("smtp_password", None)
             if smtp_password is not None:
@@ -78,13 +84,23 @@ class PlatformEmailSettingsSerializer(EmailProviderFields, serializers.ModelSeri
 
 @extend_schema_view(
     get=extend_schema(responses={200: PlatformEmailSettingsSerializer, **errors(401, 403)}),
-    patch=extend_schema(request=PlatformEmailSettingsSerializer, responses={200: PlatformEmailSettingsSerializer, **errors(400, 401, 403)}),
+    patch=extend_schema(
+        description="Sending both email_provider and smtp_host as empty strings selects deployment configuration "
+                    "and clears the saved SMTP password.",
+        request=PlatformEmailSettingsSerializer,
+        responses={
+            200: PlatformEmailSettingsSerializer,
+            **errors(400, 401, 403,
+                     e400="Validation failed, including smtp_password_required on a mail server change with a saved password.",
+                     e403="Superadmin access and recent reauthentication are required."),
+        },
+    ),
 )
 @extend_schema(
     tags=["Platform"],
     summary="Retrieve or update platform email settings",
 )
-class PlatformEmailSettingsView(generics.RetrieveUpdateAPIView):
+class PlatformEmailSettingsView(RecentReauthenticationMixin, generics.RetrieveUpdateAPIView):
     serializer_class = PlatformEmailSettingsSerializer
     permission_classes = [IsActiveSuperAdmin]
     http_method_names = ["get", "patch", "head", "options"]
@@ -92,11 +108,16 @@ class PlatformEmailSettingsView(generics.RetrieveUpdateAPIView):
     def get_object(self):
         return PlatformEmailSettings.load()
 
+    @transaction.atomic
     def perform_update(self, serializer):
+        serializer.instance = PlatformEmailSettings.objects.select_for_update().get(pk=serializer.instance.pk)
+        requested = set(serializer.validated_data)
+        before = settings_audit.snapshot(serializer.instance, requested)
         instance = serializer.save()
         audit.record(
             self.request.user,
             "platform.email_settings_updated",
             target=instance,
+            meta={"fields": settings_audit.changed_fields(before, instance, requested)},
         )
 

@@ -46,20 +46,24 @@ def safe_links(rows):
     return result[:MAX_LINKS]
 
 
+def exclude_owners_without_guardian_consent(rows):
+    from .account_profile_minors import guardian_consented
+    from .models import MinorProfile
+
+    recorded_minors = MinorProfile.objects.filter(cleared_at__isnull=True).order_by().values("user_id")
+    owner_ids = rows.order_by().values("profile__user_id")
+    candidates = get_user_model().objects.filter(pk__in=recorded_minors).filter(pk__in=owner_ids)
+    # Filter before pagination so neither the projects nor their count reveal a minor's work.
+    return rows.exclude(profile__user_id__in=[user.pk for user in candidates if not guardian_consented(user)])
+
+
 def visible_projects(profile, *, owner, public=False):
     """Projects on this person's profile: the ones they own plus the ones they were added to."""
     rows = AccountProject.objects.filter(Q(profile=profile) | Q(teammates__user_id=profile.user_id)).distinct()
     if not owner:
         rows = rows.filter(public_visible=True)
     if public:
-        from .account_profile_minors import guardian_consented
-        from .models import MinorProfile
-
-        recorded_minors = MinorProfile.objects.filter(cleared_at__isnull=True).order_by().values("user_id")
-        owner_ids = rows.order_by().values("profile__user_id")
-        candidates = get_user_model().objects.filter(pk__in=recorded_minors).filter(pk__in=owner_ids)
-        # Filter before pagination so neither the projects nor their count reveal a minor's work.
-        rows = rows.exclude(profile__user_id__in=[user.pk for user in candidates if not guardian_consented(user)])
+        rows = exclude_owners_without_guardian_consent(rows)
     return rows.select_related("profile__user").prefetch_related("gallery", "teammates__user")
 
 

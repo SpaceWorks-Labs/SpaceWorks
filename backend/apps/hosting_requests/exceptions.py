@@ -1,3 +1,4 @@
+from django.utils.translation import gettext_lazy
 from rest_framework.exceptions import APIException
 
 
@@ -10,7 +11,7 @@ class HostingRequestConflict(APIException):
     """
 
     status_code = 409
-    default_detail = "This hosting request cannot make that change in its current state."
+    default_detail = gettext_lazy("This hosting request cannot make that change in its current state.")
     default_code = "invalid_transition"
 
     def __init__(self, detail=None, code=None):

@@ -1,12 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { PlatformEmailPanel } from "./PlatformEmailPanel";
 import { PlatformSocialAuthPanel } from "./PlatformSocialAuthPanel";
 import { PlatformStripeConnectPanel } from "./PlatformStripeConnectPanel";
+import { staffRequest } from "../../lib/api";
 
 const { query } = vi.hoisted(() => ({ query: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...await importOriginal<typeof import("../../lib/api")>(), staffRequest: vi.fn() }));
 vi.mock("./StaffPanels", async () => {
   const actual = await vi.importActual<typeof import("./StaffPanels")>("./StaffPanels");
   return { ...actual, useStaffGet: query };
@@ -28,6 +30,21 @@ describe("platform configuration states", () => {
     expect(screen.getByText("Using deployment configuration")).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Email provider" })).toHaveValue("inherit");
     expect(screen.queryByRole("textbox", { name: "SMTP host" })).toBeNull();
+  });
+
+  it("clears a saved platform SMTP password only after confirmation", async () => {
+    vi.mocked(staffRequest).mockResolvedValue({ smtp_password_set: false });
+    query.mockReturnValue({ data: {
+      smtp_host: "mail.example.test", smtp_port: 587, smtp_username: "", smtp_use_tls: true,
+      smtp_use_ssl: false, from_email: "mailer@example.test", smtp_password_set: true,
+    }, isLoading: false, isSuccess: true });
+    wrap(<PlatformEmailPanel embedded />);
+    fireEvent.click(screen.getByRole("button", { name: "Clear SMTP password…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Clear SMTP password?" });
+    expect(staffRequest).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Clear SMTP password" }));
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(
+      "/admin/platform/email-settings", { method: "PATCH", body: JSON.stringify({ smtp_password: "" }) }));
   });
 
   it("shows both dormant social providers", () => {

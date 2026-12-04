@@ -31,10 +31,19 @@ export function quotaState(sample: UsageSample) {
     default: return t`Within configured cap`;
   }
 }
+function quotaSourceLabel(source: string) {
+  switch (source) {
+    case "operator_configuration": return t`Operator configuration`;
+    case "tenant_accounted_bytes": return t`Makerspace storage accounting`;
+    case "database_sample": return t`Database size sample`;
+    case "physical_inventory_with_concurrent_deltas": return t`Object inventory and concurrent changes`;
+    case "application_account_reservations": return t`Application email accounting`;
+    default: return t`Unknown`;
+  }
+}
 export function QuotaCard({ label, sample }: { label: string; sample: UsageSample }) {
   const level = quotaLevel(sample);
   const state = quotaState(sample);
-  const unknown = t`Unknown`;
   const warning = level !== "within";
   return <section className="min-w-0 rounded-xl border border-line bg-panel p-4" aria-label={label}>
     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -43,7 +52,7 @@ export function QuotaCard({ label, sample }: { label: string; sample: UsageSampl
     </div>
     <p className="mt-3 text-ink">{formatUsage(sample.used, sample.unit)} / {formatUsage(sample.cap, sample.unit)}</p>
     <p className="mt-1 text-sm text-muted">{t`Uncertain or reserved: ${formatUsage(sample.uncertain, sample.unit)}. Included when evaluating the cap.`}</p>
-    <p className="mt-2 text-xs text-muted">{t`Usage source: ${sample.source || unknown}. Cap source: ${sample.cap_source || unknown}. Cap checked: ${dateLabel(sample.cap_verified_on)}. Sampled: ${dateLabel(sample.sampled_at)}.`}</p>
+    <p className="mt-2 text-xs text-muted">{t`Usage source: ${quotaSourceLabel(sample.source)}. Cap source: ${quotaSourceLabel(sample.cap_source)}. Cap checked: ${dateLabel(sample.cap_verified_on)}. Sampled: ${dateLabel(sample.sampled_at)}.`}</p>
     {warning ? <p className="mt-2 text-sm text-ink">{level === "unknown" || level === "stale"
       ? t`Ask the operator to refresh usage and verify the provider account allowance.`
       : t`Review the provider account and pending work. Export, migrate or upgrade before reaching the limit; retain immutable history.`}</p> : null}

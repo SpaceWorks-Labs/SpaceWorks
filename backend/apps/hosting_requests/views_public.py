@@ -10,6 +10,7 @@ or a request exists. No route takes an email as a lookup key.
 
 import logging
 
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny
@@ -124,7 +125,7 @@ class HostingInvitationResolveView(APIView):
         inviter = row.inviter_organization if row.inviter_kind == "organization" else row.inviter_makerspace
         join = row.inviter_organization if workflow.join_available(row) else None
         payload = {
-            "inviter_name": getattr(inviter, "name", "") or "A Space Works community",
+            "inviter_name": getattr(inviter, "name", "") or gettext("A Space Works community"),
             "join_organization_name": join.name if join is not None else None,
             "space_name": row.space_name,
             "applicant_email": row.applicant_email,

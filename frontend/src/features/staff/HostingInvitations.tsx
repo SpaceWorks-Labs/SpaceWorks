@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { ActionControl, EmptyState, ErrorText, Field, ListRow, Pagination, RelativeTime, StatusPill } from "../../components/ui";
 import type { Tone } from "../../components/ui";
@@ -18,7 +18,7 @@ import { isRetryable } from "../../lib/api/errors";
 
 const PAGE_SIZE = 24;
 const EMPTY = { invitee_email: "", space_name: "", note: "" };
-const STATUS: Record<HostingInvitation["display_status"], { label: string; tone: Tone }> = {
+const statusLabels = (): Record<HostingInvitation["display_status"], { label: string; tone: Tone }> => ({
   invited: { label: t`Invited`, tone: "accent" },
   pending_verification: { label: t`Confirming email`, tone: "warn" },
   submitted: { label: t`In review`, tone: "info" },
@@ -26,10 +26,50 @@ const STATUS: Record<HostingInvitation["display_status"], { label: string; tone:
   rejected: { label: t`Not accepted`, tone: "danger" },
   withdrawn: { label: t`Withdrawn`, tone: "neutral" },
   expired: { label: t`Expired`, tone: "neutral" },
-};
+});
 
 function cancellable(invitation: HostingInvitation) {
   return invitation.display_status !== "expired" && (invitation.status === "invited" || invitation.status === "pending_verification");
+}
+
+function CreatedInvitation({ invitation, onDone }: { invitation: HostingInvitationCreated; onDone: () => void }) {
+  const [copyStatus, setCopyStatus] = useState<"copied" | "manual" | null>(null);
+  const linkInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (copyStatus === "manual") {
+      linkInput.current?.focus();
+      linkInput.current?.select();
+    }
+  }, [copyStatus]);
+
+  async function copyLink() {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(invitation.invite_url);
+        setCopyStatus("copied");
+        return;
+      }
+    } catch {
+      // Clipboard access can be refused by the browser.
+    }
+    setCopyStatus("manual");
+  }
+
+  return <div className="mt-4 rounded-xl border border-success bg-success-soft p-4 text-success-ink">
+    <p className="font-semibold" role="status">{t`Copy this link now. It won't be shown again.`}</p>
+    {copyStatus === "manual" ? <Field label={t`Invitation link`}>
+      <input ref={linkInput} className="desk-input" readOnly value={invitation.invite_url} onFocus={event => event.currentTarget.select()} />
+    </Field> : <p className="mt-1 break-all code-text text-xs">{invitation.invite_url}</p>}
+    <ul className="mt-2 grid gap-1 text-sm">
+      <li>{invitation.delivery_status === "sent" ? t`Email sent` : invitation.delivery_status === "pending" || invitation.delivery_status === "sending" ? t`Email queued. It is being sent now` : t`Email could not be sent — share the link yourself`}</li>
+      <li>{invitation.join_offered ? t`They can join your organization` : t`They'll create their own organization`}</li>
+    </ul>
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      {copyStatus !== "manual" ? <button className="desk-button" type="button" onClick={() => { void copyLink(); }}>{t`Copy link`}</button> : null}
+      <span className="text-sm" aria-live="polite">{copyStatus === "copied" ? t`Copied` : null}</span>
+      <button className="desk-button" type="button" onClick={onDone}>{t`Done`}</button>
+    </div>
+  </div>;
 }
 
 /** Staff invite another makerspace to managed hosting. The link is shown once, from the create response only. */
@@ -54,6 +94,7 @@ export function HostingInvitations({ scope }: { scope: HostingScope }) {
   }
   const set = (key: keyof typeof EMPTY, value: string) => setForm((current) => ({ ...current, [key]: value }));
   const data = invitations.data;
+  const statuses = statusLabels();
   return (
     <section className="rounded-xl border border-line bg-bg p-4" aria-labelledby="hosting-invitations-heading">
       <h3 className="title-section" id="hosting-invitations-heading">{t`Hosting invitations`}</h3>
@@ -67,31 +108,20 @@ export function HostingInvitations({ scope }: { scope: HostingScope }) {
             <input className="desk-input" maxLength={200} value={form.space_name} onChange={(event) => set("space_name", event.target.value)} />
           </Field>
         </div>
-        <Field label={t`Note (optional)`} hint={`${form.note.length}/500 · Included in the invitation.`}>
+        <Field label={t`Note (optional)`} hint={t`${form.note.length}/500 · Included in the invitation.`}>
           <textarea className="desk-input min-h-20" maxLength={500} value={form.note} onChange={(event) => set("note", event.target.value)} />
         </Field>
         <button className="desk-button-primary w-fit" type="submit" disabled={create.isPending}>{create.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send invitation`}</button>
         {create.error ? <p className="text-sm text-danger" role="alert">{create.error.message}</p> : null}
       </form>
-      {created ? <div className="mt-4 rounded-xl border border-success bg-success-soft p-4 text-success-ink" role="status">
-        <p className="font-semibold">{t`Copy this link now. It won't be shown again.`}</p>
-        <p className="mt-1 break-all code-text text-xs">{created.invite_url}</p>
-        <ul className="mt-2 grid gap-1 text-sm">
-          <li>{created.delivery_status === "sent" ? t`Email sent` : created.delivery_status === "pending" || created.delivery_status === "sending" ? t`Email queued. It is being sent now` : t`Email could not be sent — share the link yourself`}</li>
-          <li>{created.join_offered ? t`They can join your organization` : t`They'll create their own organization`}</li>
-        </ul>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <button className="desk-button" type="button" onClick={() => { void navigator.clipboard?.writeText(created.invite_url); }}>{t`Copy link`}</button>
-          <button className="desk-button" type="button" onClick={() => setCreated(null)}>{t`Done`}</button>
-        </div>
-      </div> : null}
+      {created ? <CreatedInvitation key={created.id} invitation={created} onDone={() => setCreated(null)} /> : null}
 
       {invitations.isLoading ? <LogoLoader size={48} className="min-h-24 py-3" /> : null}
       {invitations.isError ? <ErrorText resource={t`hosting invitations`} onRetry={isRetryable(invitations.error) ? () => { void invitations.refetch(); } : undefined} /> : null}
       {cancel.error ? <ErrorText message={cancel.error.message} /> : null}
       {data && !data.results.length ? <EmptyState message={t`No hosting invitations yet.`} /> : null}
       {data?.results.length ? <div className="mt-5 grid gap-3">{data.results.map((invitation) => {
-        const status = STATUS[invitation.display_status] ?? { label: invitation.display_status, tone: "neutral" as const };
+        const status = statuses[invitation.display_status] ?? { label: t`Unknown`, tone: "neutral" as const };
         return <ListRow key={invitation.id} title={invitation.space_name || t`Makerspace invitation`}
           identity={{ kind: "icon", icon: "Building2", tone: "accent" }}
           meta={<>{t`Sent `}<RelativeTime date={invitation.created_at} />{invitation.invite_expires_at ? <> {t` · Link expires `}<RelativeTime date={invitation.invite_expires_at} /></> : null}</>}

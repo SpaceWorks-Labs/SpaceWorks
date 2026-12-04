@@ -11,7 +11,7 @@ import { EmailTransportFields } from "../deployment/EmailTransportFields";
 import { useEmailSettings } from "../deployment/useEmailSettings";
 import { SpaceEmailSender } from "./SpaceEmailSender";
 import { LogoLoader } from "../../components/LogoLoader";
-import { isRetryable } from "../../lib/api/errors";
+import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 
 type NotificationRecipient = {
   id: number;
@@ -30,6 +30,7 @@ export function MakerspaceEmailSettings({ makerspace }: { makerspace: Makerspace
 function MakerspaceEmailEditor({ makerspace }: { makerspace: Makerspace }) {
   const queryClient = useQueryClient();
   const editor = useEmailSettings(`/admin/makerspace/${makerspace.id}/api-settings`, ["api-settings", makerspace.id], false);
+  const errors = placeFieldErrors(editor.save.error, ["smtp_password"]);
   const [recipientChecks, setRecipientChecks] = useState<Record<number, boolean>>({});
   const [recipientsDirty, setRecipientsDirty] = useState(false);
   const recipients = useStaffGet<NotificationRecipient[]>(["notification-recipients", makerspace.id],
@@ -71,9 +72,10 @@ function MakerspaceEmailEditor({ makerspace }: { makerspace: Makerspace }) {
         <div className="@container grid min-w-0 gap-4">
           <EmailTransportFields form={editor.form} onChange={editor.setForm} platform={false}
             disabled={!editor.settings.isSuccess || editor.save.isPending}
-            configured={editor.settings.data?.email_provider_configured} passwordSet={editor.settings.data?.smtp_password_set} />
+            configured={editor.settings.data?.email_provider_configured} passwordSet={editor.settings.data?.smtp_password_set}
+            passwordError={errors.on("smtp_password")} />
           {editor.validation ? <p className="text-sm text-danger">{editor.validation}</p> : null}
-          {editor.save.error ? <p className="text-sm text-danger" role="alert">{editor.save.error.message}</p> : null}
+          {errors.general ? <p className="text-sm text-danger" role="alert">{errors.general}</p> : null}
           <SettingsEditorActions dirty={editor.dirty} onDiscard={editor.discard} pending={editor.save.isPending}
             disabled={!editor.settings.isSuccess || !!editor.validation}
             /* A changed SMTP setting clears the verified test, so re-read it. */

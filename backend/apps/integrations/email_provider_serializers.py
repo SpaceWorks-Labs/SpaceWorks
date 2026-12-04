@@ -14,9 +14,9 @@ def validate_provider_update(attrs, instance, *, tenant=False):
     try:
         if provider in {"", "inherit"}:
             if "email_provider_config" in attrs and attrs["email_provider_config"]:
-                raise DjangoValidationError("Choose a provider before setting credentials.")
+                raise DjangoValidationError(gettext("Choose a provider before setting credentials."))
             if provider == "inherit" and not tenant:
-                raise DjangoValidationError("Platform email cannot inherit tenant settings.")
+                raise DjangoValidationError(gettext("Platform email cannot inherit tenant settings."))
             # Old SMTP writes keep their SSRF/TLS validation.
             if provider == "":
                 validate_smtp_settings(attrs, instance)
@@ -29,11 +29,11 @@ def validate_provider_update(attrs, instance, *, tenant=False):
                       if provider == getattr(instance, "email_provider", "") else {})
         validate_config(provider, values, sender)
         if tenant and provider == "ses" and values.get("workload_identity"):
-            raise DjangoValidationError("Tenant SES requires dedicated credentials.")
+            raise DjangoValidationError(gettext("Tenant SES requires dedicated credentials."))
         if provider == "smtp":
             validate_smtp_settings(attrs, instance)
             if not attrs.get("smtp_host", instance.smtp_host):
-                raise DjangoValidationError("SMTP hostname is required.")
+                raise DjangoValidationError(gettext("SMTP hostname is required."))
     except DjangoValidationError as exc:
         # Static validation messages only; ciphertext/provider exceptions never escape.
         if hasattr(exc, "error_dict"):

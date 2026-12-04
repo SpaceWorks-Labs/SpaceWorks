@@ -3,22 +3,30 @@ import { StatusPill } from "../../components/ui";
 import { EmailTransportFields } from "../deployment/EmailTransportFields";
 import { useEmailSettings } from "../deployment/useEmailSettings";
 import { PlatformConfigurationSection } from "./PlatformConfigurationSection";
-import { isRetryable } from "../../lib/api/errors";
+import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import { OperationalNoticeSettings } from "./OperationalNoticeSettings";
+import { SettingsResetAction } from "./SettingsResetAction";
 
 export function PlatformEmailPanel({ embedded = false }: { embedded?: boolean }) {
   const editor = useEmailSettings("/admin/platform/email-settings", ["platform-email"], true);
+  const errors = placeFieldErrors(editor.save.error, ["smtp_password"]);
   return <PlatformConfigurationSection title={t`Platform email`}
     subtitle={t`Instance-wide email for authentication, password resets and spaces that inherit platform delivery.`}
     embedded={embedded} state={{ status: editor.settings.isLoading ? "loading" : editor.settings.error ? "error" : "ready",
       error: isRetryable(editor.settings.error) ? (t`Couldn't load platform email. Try again.`) : (editor.settings.error instanceof Error ? editor.settings.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(editor.settings.error) ? () => { void editor.settings.refetch(); } : undefined }}
-    save={{ dirty: editor.dirty, pending: editor.save.isPending, error: editor.save.error?.message,
-      disabled: !editor.settings.isSuccess || !!editor.validation, onDiscard: editor.discard, onSave: () => editor.save.mutate() }}>
+    save={{ dirty: editor.dirty, pending: editor.save.isPending, error: errors.general,
+      disabled: !editor.settings.isSuccess || !!editor.validation || editor.clearPassword.isPending, onDiscard: editor.discard, onSave: () => editor.save.mutate() }}>
     <StatusPill label={editor.settings.data?.email_provider_configured || editor.settings.data?.smtp_host
       ? t`Configuration saved; verify delivery with your provider` : t`Using deployment configuration`} />
     <EmailTransportFields form={editor.form} onChange={editor.setForm} platform
       disabled={!editor.settings.isSuccess || editor.save.isPending}
-      configured={editor.settings.data?.email_provider_configured} passwordSet={editor.settings.data?.smtp_password_set} />
+      configured={editor.settings.data?.email_provider_configured} passwordSet={editor.settings.data?.smtp_password_set}
+      passwordError={errors.on("smtp_password")} />
+    {editor.settings.data?.smtp_password_set ? <SettingsResetAction label={t`Clear SMTP password`}
+      consequence={t`Remove the saved SMTP password. Email delivery may stop until a replacement is saved.`}
+      pending={editor.clearPassword.isPending} disabled={editor.save.isPending}
+      onConfirm={() => editor.clearPassword.mutateAsync()} /> : null}
+    {editor.clearPassword.error ? <p className="text-sm text-danger" role="alert">{editor.clearPassword.error.message}</p> : null}
     <OperationalNoticeSettings value={editor.form.operational_notices}
       disabled={!editor.settings.isSuccess || editor.save.isPending}
       onChange={operational_notices => editor.setForm({ ...editor.form, operational_notices })} />

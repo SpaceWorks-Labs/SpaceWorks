@@ -3,7 +3,7 @@ from django.utils.translation import gettext
 from rest_framework import serializers
 from apps.core.input_bounds import FERNET_200_MAX_BYTES, MaxUtf8BytesValidator
 
-from apps.integrations.smtp_validation import validate_smtp_settings
+from apps.integrations.smtp_validation import require_password_for_smtp_host_change
 from apps.integrations.webhook_validation import validate_webhook_url
 from apps.makerspaces.models import Makerspace
 
@@ -97,6 +97,7 @@ class ApiIntegrationSettingsSerializer(EmailProviderFields, serializers.ModelSer
         # concurrent change (plan, quota, another settings group) made since the serializer loaded it.
         with transaction.atomic():
             instance = Makerspace.objects.select_for_update().get(pk=instance.pk)
+            require_password_for_smtp_host_change(validated_data, instance)
             apply_provider_update(instance, validated_data)
             missing = object()
             telegram_bot_token = validated_data.pop("telegram_bot_token", missing)

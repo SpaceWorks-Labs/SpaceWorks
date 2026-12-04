@@ -18,7 +18,8 @@ export function useEmailSettings(endpoint: string, queryKey: (string | number)[]
     mutationFn: async () => {
       const problem = emailValidation(form, settings.data);
       if (problem) throw new Error(problem);
-      return staffRequest<EmailSettings>(endpoint, { method: "PATCH", body: JSON.stringify(emailPayload(form, platform)) });
+      const payload = emailPayload(form, platform);
+      return staffRequest<EmailSettings>(endpoint, { method: "PATCH", body: JSON.stringify(payload) });
     },
     onSuccess: () => {
       // Credentials leave component state immediately, including while refetch is pending.

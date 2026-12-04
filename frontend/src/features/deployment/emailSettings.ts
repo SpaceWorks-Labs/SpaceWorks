@@ -77,7 +77,9 @@ export function emailPayload(form: EmailForm, platform: boolean) {
       smtp_username: form.username, smtp_use_tls: form.tls, smtp_use_ssl: form.ssl });
     if (form.password) payload.smtp_password = form.password;
   } else if (Object.keys(form.credentials).length) {
-    payload.email_provider_config = Object.fromEntries(Object.entries(form.credentials).filter(([, value]) => value !== ""));
+    const workload = platform && form.provider === "ses" && form.credentials.workload_identity === true;
+    payload.email_provider_config = Object.fromEntries(Object.entries(form.credentials).filter(([key, value]) =>
+      value !== "" && !(workload && ["access_key_id", "secret_access_key", "session_token"].includes(key))));
   }
   return payload;
 }

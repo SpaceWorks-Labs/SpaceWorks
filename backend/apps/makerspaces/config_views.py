@@ -13,6 +13,12 @@ from apps.makerspaces.telemetry_schema import TelemetryConfigSerializer
 from apps.makerspaces.telemetry_public import platform_telemetry, legacy_allowed
 
 
+class HostingConfigSerializer(serializers.Serializer):
+    enabled = serializers.BooleanField()
+    applications_open = serializers.BooleanField()
+    kinds = serializers.ListField(child=serializers.ChoiceField(choices=("makerspace", "organization")))
+
+
 class PublicConfigSerializer(serializers.Serializer):
     platform_telemetry = TelemetryConfigSerializer()
     platform_telemetry_legacy_allowed = serializers.BooleanField()
@@ -23,7 +29,7 @@ class PublicConfigSerializer(serializers.Serializer):
     password_login = serializers.DictField(required=False)
     self_registration = serializers.DictField(required=False)
     member_accounts = serializers.DictField(required=False)
-    hosting_requests = serializers.DictField(required=False)
+    hosting_requests = HostingConfigSerializer(required=False)
     managed_plans = serializers.DictField(
         required=False, help_text="Present only while the managed-hosting limiter is on (#187A): "
                                   "{enabled: true, online_billing: bool}. Absent = render nothing of it.")
@@ -145,10 +151,12 @@ class PublicConfigView(APIView):
             payload["member_accounts"] = {"enabled": False}
         # Present only on a managed platform that can mail a confirmation link, so
         # every other deployment's payload stays byte-for-byte unchanged.
-        from apps.hosting_requests.availability import public_available
+        from apps.hosting_requests.availability import applications_open, public_available
 
         if public_available():
-            payload["hosting_requests"] = {"enabled": True, "kinds": ["makerspace", "organization"]}
+            payload["hosting_requests"] = {
+                "enabled": True, "applications_open": applications_open(), "kinds": ["makerspace", "organization"],
+            }
         from apps.managed_hosting.availability import online_billing_enabled, plans_enabled
 
         if plans_enabled():  # #187A: absent while MANAGED_PLANS_ENABLED is off (byte-for-byte unchanged)

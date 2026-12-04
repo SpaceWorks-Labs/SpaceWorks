@@ -7,7 +7,6 @@ import type { DeploymentSummary, TenantDeploymentSummary } from "./types";
 
 /** Mount inside the existing AppShell settings/health layout after server authorization. */
 export function DeploymentPanel({ data }: { data: DeploymentSummary | TenantDeploymentSummary }) {
-  const unknown = t`unknown`;
   return <section className="grid gap-4" aria-label={t`Deployment`}>
     <h2 className="text-lg font-semibold text-ink">{t`Deployment`}</h2>
     <DeploymentNotices data={data} />
@@ -19,22 +18,25 @@ export function DeploymentPanel({ data }: { data: DeploymentSummary | TenantDepl
           vite define); the API does not report its version yet (backend item B6), so the row says which half it is. */}
       <SettingsRow label={t`Version`}>{t`SpaceWorks ${WEB_VERSION} (this web app's build)`}</SettingsRow>
       <SettingsRow label={t`Launch mode`}>{modeLabel(data.mode)} / {profileLabel(data.profile)}</SettingsRow>
-      <SettingsRow label={t`Process and scheduler topology`}>{data.topology}</SettingsRow>
-      <SettingsRow label={t`Database`}>{t`PostgreSQL ${data.database_major}, ${data.database_transport}`}</SettingsRow>
-      <SettingsRow label={t`Storage guarantees`}><ul className="grid gap-2">{data.storage.map((store, index) => <li key={index}>
-        {storeGuarantees(store)}</li>)}</ul></SettingsRow>
+      <SettingsRow label={t`Process and scheduler topology`}>{topologyLabel(data.topology)}</SettingsRow>
+      <SettingsRow label={t`Database`}>{t`PostgreSQL ${data.database_major}, ${databaseTransportLabel(data.database_transport)}`}</SettingsRow>
+      <SettingsRow label={t`Storage guarantees`}>{data.storage.length ? <ul className="grid gap-2">{data.storage.map((store, index) => <li key={index}>
+        {storeGuarantees(store)}</li>)}</ul> : <p>{t`No storage guarantees have been verified.`}</p>}</SettingsRow>
       <SettingsRow label={t`Scanner policy`}>{data.scanner === "clamav" ? t`ClamAV (fails closed on scan failure)` : t`None`}</SettingsRow>
-      <SettingsRow label={t`Last successful work`}>{t`Worker: ${dateLabel(data.last_worker_success_at)}. Scheduler: ${dateLabel(data.last_scheduler_success_at)}.`}</SettingsRow>
+      <SettingsRow label={t`Last successful work`}>
+        {data.last_worker_success_at ? <p>{t`Worker: ${dateLabel(data.last_worker_success_at)}.`}</p> : null}
+        <p>{t`Scheduler: ${dateLabel(data.last_scheduler_success_at)}.`}</p>
+      </SettingsRow>
       {data.mode === "managed" ? <SettingsRow label={t`Provider recovery`}>
-        <p>{t`Database backup/PITR: ${data.provider_recovery?.database_status ?? unknown}. Object recovery: ${data.provider_recovery?.object_status ?? unknown}.`}</p>
-        <p className="mt-2">{t`Offline recovery drill: ${data.provider_recovery?.drill_status ?? unknown}. Last drill: ${dateLabel(data.provider_recovery?.last_drill_at ?? null)}.`}</p>
-        <p className="mt-2">{data.provider_recovery?.reason || t`Verify your provider plan’s recovery configuration and complete an offline drill.`} {t` Independent database and object recovery points may differ; escrow configuration and keys separately.`}</p>
+        <p>{t`Database backup/PITR: ${recoveryStatusLabel(data.provider_recovery?.database_status)}. Object recovery: ${recoveryStatusLabel(data.provider_recovery?.object_status)}.`}</p>
+        <p className="mt-2">{t`Offline recovery drill: ${recoveryStatusLabel(data.provider_recovery?.drill_status)}. Last drill: ${dateLabel(data.provider_recovery?.last_drill_at ?? null)}.`}</p>
+        <p className="mt-2">{recoveryReasonLabel(data.provider_recovery?.reason)} {t` Independent database and object recovery points may differ; escrow configuration and keys separately.`}</p>
         {safeRunbook(data.provider_recovery?.runbook_url) ? <a className="desk-link inline-flex min-h-11 items-center"
           href={data.provider_recovery?.runbook_url} target="_blank" rel="noreferrer">{t`Provider recovery runbook`}</a> : null}
       </SettingsRow> : null}
       <SettingsRow label={t`What backups can do here`}>{data.mode === "host" ? t`Supervised host recovery follows the configured host contract.` : t`Deployment archives and in-place restore require a host supervisor.`}
         <p className="mt-2">{data.portable_dump_available ? t`Portable makerspace export: Qualified; import into a fresh supervised target.` : t`Portable makerspace export: Unavailable on this deployment.`}</p>
-        {!data.portable_dump_available ? <p className="mt-2">{data.portable_dump_reason || t`Direct/session maintenance, isolated scratch databases and capture proofs must pass before export.`}</p> : null}
+        {!data.portable_dump_available ? <p className="mt-2">{dumpReasonLabel(data.portable_dump_reason)}</p> : null}
         <a className="desk-link mt-2 inline-flex min-h-11 items-center" href="https://github.com/SpaceWorks-Labs/SpaceWorks/blob/main/docs/deploy/cloud-recovery.md" target="_blank" rel="noreferrer">{t`Recovery limitations and operator steps`}</a>
       </SettingsRow>
       {data.mode === "managed" ? <SettingsRow label={t`Platform updates`}>{t`Deploy through your cloud provider.`}</SettingsRow> : null}
@@ -51,6 +53,45 @@ function modeLabel(mode: string) {
 }
 function profileLabel(profile: string) {
   return profile === "free" ? t`Free tier` : profile === "full" ? t`Full` : profile;
+}
+
+function topologyLabel(topology: string) {
+  switch (topology) {
+    case "host": return t`Host scheduler`;
+    case "beat": return t`Celery Beat`;
+    case "loop": return t`Scheduled task loop`;
+    case "external": return t`External scheduler`;
+    case "tick": return t`Scheduled HTTP trigger`;
+    default: return t`Unknown`;
+  }
+}
+
+function databaseTransportLabel(transport: string) {
+  switch (transport) {
+    case "direct": return t`Direct connection`;
+    case "session": return t`Session pooler`;
+    default: return t`Unknown`;
+  }
+}
+
+function recoveryStatusLabel(status?: string) {
+  switch (status) {
+    case "verified": return t`Verified`;
+    case "unavailable": return t`Unavailable`;
+    case "failed": return t`Failed`;
+    case "never": return t`Never verified`;
+    default: return t`Unknown`;
+  }
+}
+
+function recoveryReasonLabel(reason?: string) {
+  return reason === "offline_drill_evidence_required" ? t`Evidence from an offline recovery drill is required.`
+    : t`Verify your provider plan’s recovery configuration and complete an offline drill.`;
+}
+
+function dumpReasonLabel(reason?: string) {
+  return reason === "qualification_required" ? t`This deployment must qualify for portable export.`
+    : t`Direct/session maintenance, isolated scratch databases and capture proofs must pass before export.`;
 }
 
 /** One storage target's guarantees as a single sentence, so a translation can reorder the parts. */

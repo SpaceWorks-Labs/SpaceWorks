@@ -98,16 +98,25 @@ def test_gallery_shows_published_projects_of_this_spaces_members(space_a, ada, g
     assert gallery(space_a, stranger).status_code == 403
 
 
-def test_gallery_includes_a_project_through_its_teammate_and_filters(space_a, space_b, ada, grace, stranger):
+def test_gallery_excludes_a_nonmember_owners_project_before_filtering(space_a, ada, grace, stranger):
     account_profile_for(grace)
     mine = project(stranger, "Joint build", tags=["cnc"], status="completed")
     ProjectTeammate.objects.create(project=mine, user=grace)  # grace is in space-a, the owner is not
-    project(ada, "Lamp", tags=["wood"])
-    assert sorted(p["title"] for p in gallery(space_a, grace).data["results"]) == ["Joint build", "Lamp"]
-    assert [p["title"] for p in gallery(space_a, grace, tag="cnc").data["results"]] == ["Joint build"]
-    assert [p["title"] for p in gallery(space_a, grace, status="completed").data["results"]] == ["Joint build"]
+    project(ada, "Lamp", tags=["wood"], status="completed")
+    response = gallery(space_a, grace)
+    assert response.status_code == 200
+    assert response.data["count"] == 1
+    assert [p["title"] for p in response.data["results"]] == ["Lamp"]
+    filtered = gallery(space_a, grace, tag="cnc")
+    assert filtered.status_code == 200
+    assert (filtered.data["count"], filtered.data["results"]) == (0, [])
+    assert [p["title"] for p in gallery(space_a, grace, tag="wood").data["results"]] == ["Lamp"]
+    assert [p["title"] for p in gallery(space_a, grace, status="completed").data["results"]] == ["Lamp"]
     assert [p["title"] for p in gallery(space_a, grace, q="lam").data["results"]] == ["Lamp"]
-    assert gallery(space_a, grace, status="bogus").status_code == 400
+    invalid = gallery(space_a, grace, status="bogus")
+    assert invalid.status_code == 400
+    assert "status" in invalid.data
+    assert invalid.data["status"].code == "invalid"
 
 
 def test_gallery_honours_the_owners_projects_switch(space_a, ada, grace):

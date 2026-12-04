@@ -45,7 +45,7 @@ describe("email accounts", () => {
       { label: "Main", provider: "resend", accepted: 4, reserved: 1, uncertain: 0, daily_cap: 100, monthly_cap: 3000, monthly_charged: 40, reset_timezone: "UTC", provider_usage_known: true },
       { label: "Backup", provider: "ses", accepted: 0, reserved: 0, uncertain: 0, daily_cap: null, monthly_cap: null, monthly_charged: 0, reset_timezone: "Asia/Kolkata", provider_usage_known: false },
     ] })} />);
-    expect(screen.getByText("Main (resend)")).toBeInTheDocument();
+    expect(screen.getByText("Main (Resend)")).toBeInTheDocument();
     expect(screen.getByText("Daily cap: 100. Month charged: 40 / 3000. Reset timezone: UTC.")).toBeInTheDocument();
     expect(screen.getByText("Other provider workloads: Included.")).toBeInTheDocument();
     expect(screen.getByText("Daily cap: Unknown. Month charged: 0 / Unknown. Reset timezone: Asia/Kolkata.")).toBeInTheDocument();

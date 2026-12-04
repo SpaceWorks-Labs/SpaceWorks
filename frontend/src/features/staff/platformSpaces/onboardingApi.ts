@@ -43,10 +43,12 @@ export const CONSOLE_APPROVES_ORGANIZATIONS = true;
 export const requestedKind = (row: Pick<HostingRequestRow, "requested_kind">): SpaceKind => row.requested_kind === "organization" ? "organization" : "makerspace";
 export const controlRequestHref = (id: number) => `/control/hosting_requests/hostingrequest/${id}/change/`;
 
-export function useHostingRequests(status: string, page: number, kind: SpaceKind | "" = "") {
+export function useHostingRequests(status: string, page: number, kind: SpaceKind | "" = "", q = "") {
+  const params = new URLSearchParams({ ...(status ? { status } : {}), ...(kind ? { requested_kind: kind } : {}),
+    ...(q ? { q } : {}), page: String(page) });
   return useQuery({
-    queryKey: [...listKey, status, kind, page],
-    queryFn: () => staffRequest<Page<HostingRequestRow>>(`${BASE}?${new URLSearchParams({ ...(status ? { status } : {}), ...(kind ? { requested_kind: kind } : {}), page: String(page) })}`, {}, "platform"),
+    queryKey: [...listKey, status, kind, page, q],
+    queryFn: () => staffRequest<Page<HostingRequestRow>>(`${BASE}?${params}`, {}, "platform"),
     retry: false,
   });
 }

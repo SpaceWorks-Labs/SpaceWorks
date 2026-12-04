@@ -1,11 +1,19 @@
+from django.conf import settings
 from django.utils.translation import gettext, gettext_lazy
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.hosting_requests import tokens
 from apps.hosting_requests.models import HostingRequest
 
 ACK = {"detail": gettext_lazy("Check your email to confirm your request.")}
 EXPIRING = (HostingRequest.Status.INVITED, HostingRequest.Status.PENDING_VERIFICATION)
+
+
+def _validate_location(kind, location):
+    # A makerspace has a place; an organization workspace may be purely online.
+    if kind == HostingRequest.RequestedKind.MAKERSPACE and len((location or "").strip()) < 2:
+        raise serializers.ValidationError({"location": gettext("Tell us where the makerspace is.")})
 
 
 class HostingRequestSubmitSerializer(serializers.Serializer):
@@ -34,9 +42,7 @@ class HostingRequestSubmitSerializer(serializers.Serializer):
     )
 
     def validate(self, attrs):
-        # A makerspace has a place; an organization workspace may be purely online.
-        if attrs.get("requested_kind") != "organization" and len(str(attrs.get("location") or "").strip()) < 2:
-            raise serializers.ValidationError({"location": gettext("Tell us where the makerspace is.")})
+        _validate_location(attrs.get("requested_kind", HostingRequest.RequestedKind.MAKERSPACE), attrs.get("location"))
         return attrs
 
 
@@ -101,12 +107,21 @@ class HostingRequestStatusSerializer(serializers.ModelSerializer):
 class HostingResubmitSerializer(serializers.Serializer):
     token = serializers.CharField(max_length=200, write_only=True)
     space_name = serializers.CharField(min_length=2, max_length=200, required=False)
-    location = serializers.CharField(min_length=2, max_length=200, required=False)
+    location = serializers.CharField(min_length=2, max_length=200, required=False, allow_blank=True)
     space_website_url = serializers.URLField(max_length=200, required=False, allow_blank=True)
     description = serializers.CharField(min_length=20, max_length=2000, required=False)
     proposed_slug = serializers.SlugField(max_length=50, required=False, allow_blank=True)
     new_organization_name = serializers.CharField(max_length=200, required=False, allow_blank=True)
     note = serializers.CharField(max_length=2000, required=False, allow_blank=True, default="")
+
+    def validate(self, attrs):
+        if attrs.get("location") == "" and getattr(settings, "HOSTING_REQUEST_RESUBMIT_ENABLED", True):
+            # The token identifies the stored kind. The workflow still checks eligibility under its write lock.
+            kind = HostingRequest.objects.filter(
+                access_token_digest=tokens.digest(attrs["token"]), status=HostingRequest.Status.CHANGES_REQUESTED,
+            ).values_list("requested_kind", flat=True).first()
+            _validate_location(kind, attrs["location"])
+        return attrs
 
 
 class HostingInvitationPreviewSerializer(serializers.Serializer):

@@ -2,6 +2,7 @@
 (``hosting_requests.availability.admin_available``): 404 on a self-host. Every
 transition goes through ``hosting_requests.workflow``; approval also provisions."""
 
+from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
@@ -38,10 +39,12 @@ class HostingRequestRowSerializer(serializers.ModelSerializer):
 
     def get_inviter_summary(self, obj) -> str:
         if obj.inviter_kind == HostingRequest.InviterKind.MAKERSPACE:
-            return f"Invited via makerspace {obj.inviter_makerspace or '(deleted)'}"
+            return gettext("Invited via makerspace {name}").format(
+                name=obj.inviter_makerspace or gettext("(deleted)"))
         if obj.inviter_kind == HostingRequest.InviterKind.ORGANIZATION:
-            return f"Invited via organization {obj.inviter_organization or '(deleted)'}"
-        return "Public form"
+            return gettext("Invited via organization {name}").format(
+                name=obj.inviter_organization or gettext("(deleted)"))
+        return gettext("Public form")
 
     def get_created_makerspace(self, obj) -> dict | None:
         space = obj.created_makerspace
@@ -106,7 +109,8 @@ class HostingRequestListView(GenericAPIView):
 
     @extend_schema(tags=TAGS, summary="List hosting (onboarding) requests",
                    parameters=[OpenApiParameter("status", str, enum=[value for value, _ in HostingRequest.Status.choices]),
-                               OpenApiParameter("requested_kind", str, enum=[value for value, _ in HostingRequest.RequestedKind.choices])],
+                               OpenApiParameter("requested_kind", str, enum=[value for value, _ in HostingRequest.RequestedKind.choices]),
+                               OpenApiParameter("q", str, description="Case-insensitive substring of applicant name, email or space name.")],
                    responses={200: HostingRequestRowSerializer(many=True), **errors(400, 401, 403, 404)})
     def get(self, request):
         _managed()
@@ -119,6 +123,9 @@ class HostingRequestListView(GenericAPIView):
             if kind not in {value for value, _ in HostingRequest.RequestedKind.choices}:
                 raise ValidationError({"requested_kind": gettext("Choose makerspace or organization.")})
             rows = rows.filter(requested_kind=kind)
+        q = request.query_params.get("q", "").strip()
+        if q:
+            rows = rows.filter(Q(applicant_name__icontains=q) | Q(applicant_email__icontains=q) | Q(space_name__icontains=q))
         page = self.paginate_queryset(rows)
         return self.get_paginated_response(HostingRequestRowSerializer(page, many=True).data)
 

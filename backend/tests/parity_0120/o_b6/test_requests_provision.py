@@ -123,4 +123,4 @@ def test_operator_switch_opens_the_form_on_self_host(settings):
     settings.PUBLIC_SPACE_REQUESTS_ENABLED = True
     assert anonymous().post(SUBMIT, org_payload(), format="json").status_code == 202
     config = anonymous().get("/api/v1/config").data
-    assert config["hosting_requests"] == {"enabled": True, "kinds": ["makerspace", "organization"]}
+    assert config["hosting_requests"] == {"enabled": True, "applications_open": True, "kinds": ["makerspace", "organization"]}

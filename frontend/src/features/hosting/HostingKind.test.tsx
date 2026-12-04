@@ -21,6 +21,13 @@ function fill(label: RegExp | string, value: string) {
 beforeEach(() => vi.mocked(publicV1Request).mockReset());
 
 describe("hosting request kinds (decision 295)", () => {
+  it("shows a closed state in place of the application form", async () => {
+    show({ hosting_requests: { enabled: true, applications_open: false, kinds: ["makerspace", "organization"] } });
+    expect(await screen.findByText("Applications are closed right now.")).toBeVisible();
+    expect(screen.queryByRole("form", { name: "Your request" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Send request" })).not.toBeInTheDocument();
+  });
+
   it("offers no kind choice when the deployment takes makerspace requests only", async () => {
     show({ hosting_requests: { enabled: true } });
     expect(await screen.findByLabelText("Makerspace name")).toBeVisible();

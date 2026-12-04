@@ -9,6 +9,7 @@ import { EMPTY_HOSTING_FORM, hostingErrorText, hostingFieldErrors, hostingReques
 import { HostingRequestFields } from "./HostingRequestFields";
 import { useFragmentToken, useTokenCall } from "./useFragmentToken";
 import { isRetryable } from "../../lib/api/errors";
+import { formatDate } from "../../lib/format";
 
 const expired = () => t`This invitation link has expired or was already used.`;
 const FORM_ID = "hosting-invite-form";
@@ -53,6 +54,7 @@ function HostingInviteForm({ token, invite }: { token: string; invite: HostingIn
     body={<div className="grid gap-3">
       <p className="font-semibold text-ink">{t`${invite.inviter_name} invited you to host your makerspace on Space Works`}</p>
       {invite.invite_note ? <blockquote className="border-l-2 border-accent pl-3 text-ink">{invite.invite_note}</blockquote> : null}
+      <p>{t`This invitation expires on ${formatDate(invite.expires_at)}.`}</p>
       <p>{t`Check your details below. After you send them we email you a link to confirm. Details from declined requests are deleted after 90 days.`}</p>
     </div>}
     primary={{ label: t`Send request`, pending: submit.isPending, pendingLabel: t`Sending…`,

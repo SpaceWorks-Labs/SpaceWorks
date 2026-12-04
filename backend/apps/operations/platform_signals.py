@@ -10,6 +10,10 @@ from apps.operations.management.commands.run_scheduled_tasks import SCHEDULED_TA
 from apps.operations.models_scheduling import PeriodicTaskRun
 
 
+def scheduler_progress_stale(last_run, now, cadence_seconds):
+    return last_run is None or (now - last_run).total_seconds() > cadence_seconds * 3
+
+
 def scheduler_snapshot(now=None):
     now = now or timezone.now()
     runs = {row.name: row for row in PeriodicTaskRun.objects.all()}
@@ -17,11 +21,10 @@ def scheduler_snapshot(now=None):
     for name, path, cadence in SCHEDULED_TASKS:
         row = runs.get(name)
         last_run = row.last_run_at if row else None
-        age = (now - last_run).total_seconds() if last_run else None
         state = "ok"
         if row and row.last_error:
             state = "error"
-        elif age is None or age > cadence * 60 * 3:
+        elif scheduler_progress_stale(last_run, now, cadence * 60):
             state = "warn"
         results.append({
             "name": name, "task": path, "cadence_minutes": cadence,

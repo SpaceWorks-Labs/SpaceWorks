@@ -17,6 +17,18 @@ const revisionLabel = (kind: string) => kind === "changes_requested" ? t`Changes
 const organizationChoiceLabel = (choice: string) => choice === "own" ? t`Create my own organization`
   : choice === "join" ? t`Join the inviting organization` : choice;
 
+function changedFieldLabel(field: string) {
+  switch (field) {
+    case "space_name": return t`Space name`;
+    case "location": return t`Location`;
+    case "space_website_url": return t`Website`;
+    case "description": return t`Description`;
+    case "proposed_slug": return t`Suggested address`;
+    case "new_organization_name": return t`New organization name`;
+    default: return t`Other field`;
+  }
+}
+
 function NoteDialog({ request, kind, onClose }: { request: HostingRequestRow; kind: "request-changes" | "reject"; onClose: () => void }) {
   const decision = useHostingDecision<HostingRequestRow>(request.id, kind);
   const changes = kind === "request-changes";
@@ -47,7 +59,7 @@ export function HostingRequestDrawer({ id, onClose }: { id: number; onClose: () 
         {canApprove && !approveHere ? <a className="desk-button-primary" href={controlRequestHref(data.id)} target="_blank" rel="noopener noreferrer">
           {t`Approve in /control/`}<span className="sr-only">{t`(opens in a new tab)`}</span></a> : null}
         {open ? <button type="button" className="desk-button" onClick={() => setDialog("request-changes")}>{t`Request changes…`}</button> : null}
-        {open || data.status === "changes_requested" ? <button type="button" className="desk-button-danger-outline" onClick={() => setDialog("reject")}>{t`Reject…`}</button> : null}
+        {canApprove || data.status === "changes_requested" ? <button type="button" className="desk-button-danger-outline" onClick={() => setDialog("reject")}>{t`Reject…`}</button> : null}
       </div>
       <KeyValueCard title={t`Request`} items={[
         { label: t`Kind`, value: spaceNounTitle(requestedKind(data)) },
@@ -71,7 +83,7 @@ export function HostingRequestDrawer({ id, onClose }: { id: number; onClose: () 
         {data.revisions.length ? <ol className="grid gap-3">{data.revisions.map((row, index) => <li key={index} className="rounded-xl border border-line p-3 text-sm">
           <p className="font-semibold text-ink">{revisionLabel(row.kind)} · <RelativeTime date={row.created_at} /></p>
           {row.note ? <p className="mt-1 whitespace-pre-wrap text-ink">{row.note}</p> : null}
-          {row.changed_fields.length ? <p className="mt-1 text-muted">{t`Changed: ${row.changed_fields.join(", ")}`}</p> : null}
+          {row.changed_fields.length ? <p className="mt-1 text-muted">{t`Changed: ${row.changed_fields.map(changedFieldLabel).join(", ")}`}</p> : null}
         </li>)}</ol> : <p className="text-sm text-muted">{t`No revisions yet.`}</p>}
       </section>
     </div> : null}

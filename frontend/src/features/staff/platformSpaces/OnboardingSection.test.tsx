@@ -13,16 +13,18 @@ const REQUEST: HostingRequestDetail = {
   expected_members: 120, applicant_name: "Mira", applicant_email: "mira@example.com", applicant_phone: "", space_website_url: "",
   description: "A waterfront workshop.", organization_choice: "own", new_organization_name: "Harbour Collective", inviter_summary: "",
   created_at: "2026-11-01T00:00:00Z", verified_at: "2026-11-01T01:00:00Z", decided_at: null, changes_note: "", created_makerspace: null,
-  revisions: [{ kind: "resubmitted", note: "Added the location.", changed_fields: ["location"], created_at: "2026-11-02T00:00:00Z" }],
+  revisions: [{ kind: "resubmitted", note: "Added the location.", changed_fields: ["location", "space_website_url"], created_at: "2026-11-02T00:00:00Z" }],
 };
 
-function setup(list: () => unknown = () => ({ count: 1, next: null, previous: null, results: [REQUEST] })) {
+function setup(list: (path: string) => unknown = () => ({ count: 1, next: null, previous: null, results: [REQUEST] }),
+  detail: HostingRequestDetail = REQUEST) {
   staffRequest.mockImplementation(async (path: string, init?: RequestInit) => {
     if (init?.method === "POST" && path.endsWith("/approve")) return { request: { ...REQUEST, status: "accepted" }, makerspace: { id: 9, name: "Harbour Works", slug: "harbour" }, invitation: "sent" };
     if (init?.method === "POST") return { ...REQUEST, status: "changes_requested" };
-    if (path === "/admin/platform/hosting-requests/4") return REQUEST;
-    if (path.startsWith("/admin/organizations/")) return { count: 1, next: null, previous: null, results: [{ id: 3, name: "Kerala Makers" }] };
-    return list();
+    if (path === "/admin/platform/hosting-requests/4") return detail;
+    if (path === "/admin/organizations/?search=Kerala+Makers") return { count: 1, next: null, previous: null, results: [{ id: 3, name: "Kerala Makers" }] };
+    if (path === "/admin/organizations/") return { count: 25, next: "?page=2", previous: null, results: [{ id: 5, name: "Other Makers" }] };
+    return list(path);
   });
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><OnboardingSection /></QueryClientProvider>);
 }
@@ -45,21 +47,23 @@ describe("OnboardingSection", () => {
     const drawer = await openDrawer();
     expect(within(drawer).getByText("120")).toBeInTheDocument();
     expect(within(drawer).getByText("Added the location.")).toBeInTheDocument();
+    expect(within(drawer).getByText("Changed: Location, Website")).toBeInTheDocument();
     expect(staffRequest).toHaveBeenCalledWith("/admin/platform/hosting-requests?status=submitted&page=1", {}, "platform");
   });
 
-  it("approves with a new owner organization and the invitation on by default", async () => {
+  it("approves with an explicit new owner organization and the invitation on by default", async () => {
     setup();
     const drawer = await openDrawer();
     fireEvent.click(within(drawer).getByRole("button", { name: "Approve…" }));
     const dialog = await screen.findByRole("dialog", { name: "Approve and create the space" });
     expect(within(dialog).getByRole("checkbox", { name: /Space Manager invitation/ })).toBeChecked();
+    fireEvent.click(within(dialog).getByRole("radio", { name: "A new organization" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(post("/admin/platform/hosting-requests/4/approve")).toEqual({
       name: "Harbour Works", slug: "harbour", invite_manager: true, new_organization_name: "Harbour Collective" }));
   });
 
-  it("approves into an existing organization", async () => {
+  it("uses organization search to approve into an owner outside the first page", async () => {
     setup();
     const drawer = await openDrawer();
     fireEvent.click(within(drawer).getByRole("button", { name: "Approve…" }));
@@ -67,11 +71,36 @@ describe("OnboardingSection", () => {
     fireEvent.click(within(dialog).getByRole("radio", { name: "An existing organization" }));
     fireEvent.click(within(dialog).getByRole("checkbox", { name: /Space Manager invitation/ }));
     const select = await within(dialog).findByRole("combobox", { name: "Existing organization" });
+    await within(select).findByRole("option", { name: "Other Makers" });
+    fireEvent.change(within(dialog).getByRole("searchbox", { name: "Search organizations" }), { target: { value: "Kerala Makers" } });
     await within(select).findByRole("option", { name: "Kerala Makers" });
+    expect(staffRequest).toHaveBeenCalledWith("/admin/organizations/?search=Kerala+Makers", {}, "platform");
     fireEvent.change(select, { target: { value: "3" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
     await waitFor(() => expect(post("/admin/platform/hosting-requests/4/approve")).toEqual({
       name: "Harbour Works", slug: "harbour", invite_manager: false, organization_id: 3 }));
+  });
+
+  it("sends the applicant search to the server with the current filters", async () => {
+    setup(() => ({ count: 0, next: null, previous: null, results: [] }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search by applicant, email or space name" }),
+      { target: { value: "mira@example.com" } });
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith(
+      "/admin/platform/hosting-requests?status=submitted&q=mira%40example.com&page=1", {}, "platform"));
+    expect(await screen.findByText("No hosting requests match your search.")).toBeInTheDocument();
+  });
+
+  it("opens the existing rejection dialog for an accepted request without a space", async () => {
+    setup(undefined, { ...REQUEST, status: "accepted" });
+    const drawer = await openDrawer();
+    fireEvent.click(within(drawer).getByRole("button", { name: "Reject…" }));
+    expect(await screen.findByRole("dialog", { name: "Reject this request" })).toBeInTheDocument();
+  });
+
+  it("omits rejection once an accepted request has created a space", async () => {
+    setup(undefined, { ...REQUEST, status: "accepted", created_makerspace: { id: 9, name: "Harbour Works", slug: "harbour" } });
+    const drawer = await openDrawer();
+    expect(within(drawer).queryByRole("button", { name: "Reject…" })).toBeNull();
   });
 
   it.each([

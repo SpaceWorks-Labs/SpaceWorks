@@ -12,10 +12,14 @@ function fieldLabel(key: string) {
     webhook_signing_key: t`Webhook signing key (optional)`,
   } as Record<string, string>)[key] ?? key;
 }
-export function EmailTransportFields({ form, onChange, platform, disabled, configured, passwordSet }: {
+export function EmailTransportFields({ form, onChange, platform, disabled, configured, passwordSet, passwordError }: {
   form: EmailForm; onChange: (form: EmailForm) => void; platform: boolean; disabled: boolean;
-  configured?: boolean; passwordSet?: boolean;
+  configured?: boolean; passwordSet?: boolean; passwordError?: string;
 }) {
+  const passwordField = <Field label={t`SMTP password`} error={passwordError}
+    hint={passwordError ? undefined : passwordSet ? t`Password set. Leave blank to keep it.` : t`No password saved.`}>
+    <input className="desk-input" type="password" autoComplete="new-password" maxLength={platform ? 127 : 79} value={form.password} onChange={event => onChange({ ...form, password: event.target.value })} />
+  </Field>;
   return <fieldset disabled={disabled} className="grid min-w-0 gap-4">
     <legend className="sr-only">{t`Email transport`}</legend>
     <Field label={t`Email provider`}><select className="desk-input" value={form.provider}
@@ -33,9 +37,7 @@ export function EmailTransportFields({ form, onChange, platform, disabled, confi
         <Field label={t`SMTP host`}><input className="desk-input" value={form.host} onChange={event => onChange({ ...form, host: event.target.value })} /></Field>
         <Field label={t`SMTP port`}><input className="desk-input" inputMode="numeric" value={form.port} onChange={event => onChange({ ...form, port: event.target.value })} /></Field>
         <Field label={t`SMTP username`}><input className="desk-input" autoComplete="off" value={form.username} onChange={event => onChange({ ...form, username: event.target.value })} /></Field>
-        <Field label={t`SMTP password`} hint={passwordSet ? t`Password set. Leave blank to keep it.` : t`No password saved.`}>
-          <input className="desk-input" type="password" autoComplete="new-password" maxLength={platform ? 127 : 79} value={form.password} onChange={event => onChange({ ...form, password: event.target.value })} />
-        </Field>
+        {passwordField}
       </div>
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={form.tls}
         onChange={event => onChange({ ...form, tls: event.target.checked, ssl: event.target.checked ? false : form.ssl })} />{t`Use STARTTLS (587)`}</label>
@@ -43,9 +45,9 @@ export function EmailTransportFields({ form, onChange, platform, disabled, confi
         onChange={event => onChange({ ...form, ssl: event.target.checked, tls: event.target.checked ? false : form.tls })} />{t`Use implicit SSL (465)`}</label>
     </> : form.provider !== "inherit" ? <>
       <p className="text-sm text-muted">{configured ? t`Provider configuration saved. Leave fields blank to keep it; enter all required fields to replace it. Re-enter any account alias and webhook settings too.` : t`Enter the provider configuration.`} {t` Secrets are write-only. Your platform operator sets the free-account sending budget.`}</p>
-      {form.provider === "ses" ? <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox"
-        checked={form.credentials.workload_identity === true} onChange={event => onChange({ ...form, credentials: { workload_identity: event.target.checked } })} />{t`Use dedicated workload identity for SES`}</label> : null}
-      {[...PROVIDER_FIELDS[form.provider], ...optionalProviderFields(form.provider)].filter(key => !(form.provider === "ses" && form.credentials.workload_identity
+      {platform && form.provider === "ses" ? <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox"
+        checked={form.credentials.workload_identity === true} onChange={event => onChange({ ...form, credentials: { ...form.credentials, workload_identity: event.target.checked } })} />{t`Use dedicated workload identity for SES`}</label> : null}
+      {[...PROVIDER_FIELDS[form.provider], ...optionalProviderFields(form.provider)].filter(key => !(platform && form.provider === "ses" && form.credentials.workload_identity
         && ["access_key_id", "secret_access_key", "session_token"].includes(key))).map(key => <Field key={key} label={fieldLabel(key)}
           hint={key === "region" && form.provider === "mailgun" ? t`Enter us or eu.` : undefined}>
         <input className="desk-input" type={["region", "domain"].includes(key) ? "text" : "password"} autoComplete="off"

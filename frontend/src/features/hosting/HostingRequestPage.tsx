@@ -5,7 +5,7 @@ import { PublicLayout } from "../../components/layouts";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { LICENSE_URL } from "../inventory/PublicPageChrome";
 import { NotFoundPage } from "../NotFoundPage";
-import { useHostingConfig, useHostingKinds, useSubmitHostingRequest } from "./hostingApi";
+import { useHostingKinds, useHostingStatus, useSubmitHostingRequest } from "./hostingApi";
 import { HostingKindChooser } from "./HostingKindChooser";
 import { EMPTY_HOSTING_FORM, hostingErrorText, hostingFieldErrors, hostingRequestBody, type HostingFormKey } from "./hostingForm";
 import { HostingRequestFields } from "./HostingRequestFields";
@@ -30,12 +30,12 @@ function HostingHero({ organizations }: { organizations: boolean }) {
 }
 
 export function HostingRequestPage() {
-  const config = useHostingConfig();
+  const config = useHostingStatus();
   const submit = useSubmitHostingRequest();
   const [form, setForm] = useState(EMPTY_HOSTING_FORM);
   const kinds = useHostingKinds();
   const organizations = kinds.includes("organization");
-  if (config.data === false) return <NotFoundPage />;
+  if (config.data && !config.data.enabled) return <NotFoundPage />;
 
   const errors = hostingFieldErrors(submit.error);
   const set = (key: HostingFormKey, value: string) => setForm((current) => ({ ...current, [key]: value }));
@@ -45,7 +45,9 @@ export function HostingRequestPage() {
     state={config.isError ? { status: "error", error: isRetryable(config.error) ? (t`Couldn't load this page. Try again.`) : (config.error instanceof Error ? config.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(config.error) ? () => { void config.refetch(); } : undefined }
       : config.isLoading ? { status: "loading" } : { status: "ready" }}
     footer={{ credit: "Space Works · Made for shared workshops", links: [{ label: t`About`, href: "/about" }, { label: t`License`, href: LICENSE_URL, external: true }] }}>
-    <div className="grid gap-8">
+    {config.data?.applications_open === false ? <p role="status" className="rounded-xl border border-line bg-panel p-5">
+      {t`Applications are closed right now.`}
+    </p> : <div className="grid gap-8">
       <section aria-labelledby="hosting-next" className="rounded-2xl border border-line bg-panel p-5">
         <h2 id="hosting-next" className="title-section">{t`What happens next`}</h2>
         <ol className="mt-3 grid list-decimal gap-2 pl-5 text-sm text-ink">
@@ -69,6 +71,6 @@ export function HostingRequestPage() {
           {submit.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send request`}
         </button>
       </form>}
-    </div>
+    </div>}
   </PublicLayout>;
 }

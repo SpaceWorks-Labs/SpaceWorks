@@ -4,7 +4,7 @@ World: ``mk_world`` (New York space, member = sponsor) with ``membership.guest_p
 
 * ``guest_pass_issue.issue_sponsored_pass``  the sponsor needs ``min_tenure_days`` of membership (exactly the tenure is enough, one microsecond short is refused) and the pass
   runs from the call to the end of the space's LOCAL day (``valid_until`` = the next local midnight; at that midnight it is the following day's end).
-* ``views_guest_passes._probe_sponsor``  the same tenure edge, and a live pass counts toward the concurrent cap only while ``valid_until > now``.
+  Calling the issuer with no resolved guest preserves the sponsor-only path and its strict concurrent cap: a pass counts only while ``valid_until > now``.
 * ``member_allowances.member_allowances``  the guest-pass meter counts a live sponsored pass only while ``valid_until > now`` (strict).
 * ``space_controls.health.problems``  hands every tenant-scope check the one call instant (``now``) and nothing else time-shaped.
 """
@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+from tests.census.adapters.d04_callables import callable_case
 from tests.census.round11_mk_world_census_D04 import fill, mk_world
 from tests.census.round11_r5_world_census_D04 import ZERO, freeze, liveness
 from tests.census.scenarios_census_D04 import EDGE, key
@@ -42,47 +43,34 @@ def local_midnight(day):
     return datetime.combine(day, time(0), NY).astimezone(UTC)
 
 
-def issue(case, patch):
+def issue(invoke, case, patch):
     from apps.accounts.models import User
     from apps.makerspaces.guest_pass_policy import GuestPassError
-    from apps.makerspaces.guest_pass_issue import issue_sponsored_pass
-    world, policy = sponsor_world(case)
+    world, policy = sponsor_world(case, max_concurrent_guests_per_sponsor=1)
     tenure = timedelta(days=policy.sponsor_min_tenure_days)
     end = case.bounds[1]
     guest = User.objects.create_user(username="r32b-g-" + case.name, email=f"r32b-g-{case.name}@example.test")
     freeze(patch, end - EDGE)
     activated(world, end - EDGE - tenure + EDGE)
     with pytest.raises(GuestPassError) as refusal:
-        issue_sponsored_pass(world.member, world.space, guest, now=end - EDGE)
-    assert refusal.value.error_code == "sponsor_tenure", case.name
+        invoke(world.member, world.space, guest, now=end - EDGE)
+    assert (refusal.value.status_code, refusal.value.error_code) == (400, "sponsor_tenure"), case.name
     activated(world, end - EDGE - tenure)
-    row, created = issue_sponsored_pass(world.member, world.space, guest, now=end - EDGE)
+    assert invoke(world.member, world.space, None) == (None, False), case.name
+    row, created = invoke(world.member, world.space, guest, now=end - EDGE)
     assert created and (row.valid_from, row.valid_until) == (end - EDGE, end), (case.name, row.valid_from, row.valid_until)
+    with pytest.raises(GuestPassError) as refusal:
+        invoke(world.member, world.space, None)
+    assert (refusal.value.status_code, refusal.value.error_code) == (400, "sponsor_limit"), case.name
+    for at in (end, end + EDGE):
+        freeze(patch, at)
+        assert invoke(world.member, world.space, None) == (None, False), at
+        assert type(row).objects.filter(makerspace=world.space, sponsor=world.member).count() == 1, at
+
     other = User.objects.create_user(username="r32b-h-" + case.name, email=f"r32b-h-{case.name}@example.test")
     freeze(patch, end)
-    row, _ = issue_sponsored_pass(world.member, world.space, other, now=end)
-    assert (row.valid_from, row.valid_until) == (end, local_midnight(case.date + 2 * DAY)), (case.name, row.valid_from, row.valid_until)
-
-
-def probe(case, patch):
-    from apps.makerspaces.guest_pass_policy import GuestPassError
-    from apps.makerspaces.models_guest_passes import GuestPass
-    from apps.makerspaces.views_guest_passes import _probe_sponsor
-    world, policy = sponsor_world(case, max_concurrent_guests_per_sponsor=1)
-    tenure = timedelta(days=policy.sponsor_min_tenure_days)
-    freeze(patch, case.now)
-    activated(world, case.now - tenure + EDGE)
-    with pytest.raises(GuestPassError) as refusal:
-        _probe_sponsor(world.member, world.space)
-    assert refusal.value.error_code == "sponsor_tenure", case.name
-    activated(world, case.now - tenure)
-    _probe_sponsor(world.member, world.space)  # tenure met exactly, no live guest yet
-    held = fill(GuestPass, world.ctx, makerspace=world.space, sponsor=world.member, status="issued", valid_from=case.now - DAY, valid_until=case.now)
-    _probe_sponsor(world.member, world.space)  # valid_until == now: no longer live
-    type(held).objects.filter(pk=held.pk).update(valid_until=case.now + EDGE)
-    with pytest.raises(GuestPassError) as refusal:
-        _probe_sponsor(world.member, world.space)
-    assert refusal.value.error_code == "sponsor_limit", case.name
+    row, created = invoke(world.member, world.space, other, now=end)
+    assert created and (row.valid_from, row.valid_until) == (end, local_midnight(case.date + 2 * DAY)), case.name
 
 
 def problems(case, patch):
@@ -113,10 +101,10 @@ def allowance_call(invoke, tenant, at, row):
 
 
 _ALLOW = key("makerspaces.member_allowances", "member_allowances")
+_ISSUE = key("makerspaces.guest_pass_issue", "issue_sponsored_pass")
 CASES = {
     _ALLOW: liveness(_ALLOW, ((live_pass, "live_gt", ZERO),), allowance_call, scoped=False, flag=True),
-    key("makerspaces.guest_pass_issue", "issue_sponsored_pass"): issue,
-    key("makerspaces.views_guest_passes", "_probe_sponsor"): probe,
+    _ISSUE: callable_case(_ISSUE, issue),
     key("space_controls.health", "problems"): problems,
 }
 DATABASE_CASES = set(CASES)

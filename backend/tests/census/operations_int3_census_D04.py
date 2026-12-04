@@ -15,10 +15,14 @@ OPERATIONS = {
     'apps/groupings/eligibility.py::evaluate': '610bd52880b9eed445297915f93f93fc129c1322188c9301232293717b6e1b91',
     'apps/groupings/services.py::set_dimension_archived': '26cb3e4a956a25a42d94a72cb504e6b56acfcff824b15b76ca2cedd8442f51d0',
     'apps/groupings/services.py::set_value_archived': '05b32ffbb55274e290141ca6d2a13d2ed63b04a29d2145813d1511e30c969a56',
-    'apps/groupings/smart.py::_python_ids': '8687a65afec93053283ac27e31d691584aa96a3c811a754e553029aea6d8b931',
-    'apps/groupings/smart.py::evaluate': '95b9a9b5ad19d5f1d99e89786c14286720efc3ac549fea909f86ea874e478b8c',
-    'apps/groupings/smart.py::facts_for': '687eb04a004bb35e5f1572df850c0a327b4c58e519d88a65d112de9a1ca406ff',
-    'apps/groupings/smart.py::smart_group_queryset': '2ac3c64e1d554dcfafdb195898c28ae39405732ca19b66007bdadfad1c1df8b2',
+    # 1290 sweep: translates the candidate-limit error; time rule unchanged, proof encrypted age lookup uses the space-local date at tests/census/round11_r18_01_census_D04.py:77
+    'apps/groupings/smart.py::_python_ids': 'b7480963f81ed56c979c6650a8e585e91f2194874d7f8a5b887a5e037b8de0be',
+    # 1290 sweep: function body identical, fingerprint moved with its source context; time rule unchanged, proof evaluates local calendar dates and age at tests/census/round11_r18_01_census_D04.py:53
+    'apps/groupings/smart.py::evaluate': 'd5ff5c693f9539c03bcc89e497ca02f867f60e95eac27c5a954ce52d96ef9175',
+    # 1290 sweep: function body identical, fingerprint moved with its source context; time rule unchanged, proof age facts use the space-local date at tests/census/round11_r18_01_census_D04.py:77
+    'apps/groupings/smart.py::facts_for': '35edd289a7be30963d5eb7a167cbaa488ed4a62e5db5fa0b77ca02abfbce4063',
+    # 1290 sweep: translates the cross-space error; time rule unchanged, proof queryset applies the same local date and age rules at tests/census/round11_r18_01_census_D04.py:53
+    'apps/groupings/smart.py::smart_group_queryset': '10ef377fdedd13fbe5c3de1e6a6cf7c8e5e42f97d6f2d7f02dc9ba6b871f5702',
     'apps/groupings/smart_facts.py::date_window': '22920b6ffd769e91d32d3d2010f68c8e8a74b2d42f31bff96c2d638e3607d95f',
     'apps/groupings/smart_facts.py::day_bounds': '637630c711b233156c9a8a658227098e863226a003f1487ccb76c51444b1ae13',
     'apps/groupings/smart_services.py::set_smart_group_archived': '90d189cc721cee5748fca78cdb121a2061bd6c563705545738096231c63ebbb2',
@@ -89,12 +93,16 @@ OPERATIONS = {
     'apps/notifications/notices.py::readable_live': 'db403f0522b03a5c5883b69ecdb2b2c191a6202011ccfcf5aaa356132bb27507',
     'apps/notifications/notices.py::remove': '7d23fb55221d9764e626247538361cb957da661a7ec85d59609a130ffa292be3',
     'apps/notifications/notices.py::update': '9e5c3f488e3138815d5da2ebf6f985d9c29e04e1ce8e345b6348d41c9836499a',
-    'apps/notifications/serializers_notices.py::SpaceNoticeStaffSerializer._local': '5b78b7b1a9152a4b31f7ef5a077eb30e2d6f6608f7087945bb75af27db0cdc7c',
-    'apps/notifications/serializers_notices.py::SpaceNoticeStaffSerializer.get_status': '31838d69ec53f4663fa516d9b8a44596f71590a00051bfac3d31c410b028b5d9',
+    # 1290 sweep: function body identical, fingerprint moved with its source context; time rule unchanged, proof notice input label uses the space wall clock at tests/census/round11_r18_02_census_D04.py:178
+    'apps/notifications/serializers_notices.py::SpaceNoticeStaffSerializer._local': '11e6bbad662e9627c08fa2444afd592f3d95c302e414aca321490e09049c067a',
+    # 1290 sweep: function body identical, fingerprint moved with its source context; time rule unchanged, proof notice start inclusive and end exclusive at tests/census/round11_r18_02_census_D04.py:167
+    'apps/notifications/serializers_notices.py::SpaceNoticeStaffSerializer.get_status': '292b40fc2c34c97ca05f67c3bf3b3ff78dedc77b607c160d3a99cfd013d1bc5f',
     'apps/notifications/views_notices.py::_staff_payload': '59f37f6910bf000c298c779822f879f2bd3b62f078c4dc4b06639c9745518f03',
     'apps/operations/dashboard_attention_wiring.py::supervised_items': 'dede29f63740f49dc17f8b48da4d8ccb93cf7f831f2eaef9623a0e2119b2451a',
-    'apps/operations/notice_wiring.py::_eligible_warranty': '7d4d248ec408b7d77d542cbf168d04dc80f688de79a3e683f9fde42f35eff8a0',
-    'apps/operations/notice_wiring.py::notify_warranty_expiring': '98a471680d504d02ef012f95a46f9ff1eb76fe1d3ff1366a8f7491ce868e0ee5',
+    # 1290 sweep: function body identical, fingerprint moved with its source context; time rule unchanged, proof 30 local days inclusive through expiry day at tests/census/round11_r19_04_census_D04.py:84
+    'apps/operations/notice_wiring.py::_eligible_warranty': 'f699a0955984878d8be69d538c452d9656aff327b63342152c67eae4f784e9d7',
+    # 1290 sweep: function body identical, fingerprint moved with its source context; time rule unchanged, proof renders and publishes the supplied warranty date at apps/operations/notice_wiring.py:112
+    'apps/operations/notice_wiring.py::notify_warranty_expiring': 'c4ad17493395b7b20400e2c39b8c69bb2627fec7b8d9f894b1ee9d96d83a7c4f',
     'apps/operations/notice_wiring_sweeps.py::run_warranty_notices': '08da79e0ef7b9c960e2555e4aea3a5116bf91c213bf2e642d1fb090238b4c27a',
     'apps/payments/accounting_export.py::build_journal': '02e3e5039e9ae2ded113f4c1fff014caae178ddc9c815ea94bd14bb06ff326ee',
     'apps/payments/accounting_export.py::date_window': '2995af3a7e7718a424b358f596b1774484a7b2cc30ff24d71e3a90eacead45fc',

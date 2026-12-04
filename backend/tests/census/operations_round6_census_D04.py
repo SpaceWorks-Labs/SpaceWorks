@@ -20,8 +20,10 @@ OPERATIONS = {
     'apps/bookings/services_arrival_policy.py::arrival_eligible': '07c3fa10ff931389d085ad617f69f76b65d9f9ea70d5c06aa234b04658876a5c',
     'apps/events/venue_state.py::coverage': 'a0727e9e2ff82eee3d6c1ecd17b9d0af8323d0e9fb2e051cf114cd4ec41fcd12',
     'apps/id_programmes/holders.py::standing': '7afe37fb2d7f9bb963597802f0278bc05f9ec566ef4498cfa59b7caa7e9b25f0',
-    'apps/events/id_cards_holder.py::standing': '62594c75e2ca7a30d47f3aaabce0044cccdc2493ff1401e646f31d7c1ff7ff8d',
-    'apps/integrations/smtp_validation.py::sending_claim_is_stale': 'aa4063882b6328a832b58ea403556a448555a2732076599630a5987e6acd40af',
+    # 1290 sweep: function body identical, fingerprint moved with its source context; time rule unchanged, proof event card expires at equality at tests/census/round6_expiry_census_D04.py:218
+    'apps/events/id_cards_holder.py::standing': '13e59cbebd73dd4cfcba26d39d17184630eb5734d4ce80acfdc73530f9fd61a1',
+    # 1290 sweep: function body identical, fingerprint moved with its source context; time rule unchanged, proof claim becomes stale at the hard limit plus buffer at tests/census/round6_expiry_census_D04.py:231
+    'apps/integrations/smtp_validation.py::sending_claim_is_stale': '0eab7c4bf26ae23a6f9ab162cf0a6104bcf40790222b470aa9f057bdc660d160',
     'apps/devices/services_commands.py::retry_at': 'b47cdd99a7ee112bcf6bf379d5a6de84d1b1eb6f7c1a746e8c25c1e8388a637d',
     'apps/operations/cancellation_restore.py::restore_deadline': '13dbf89e3cf2664bbf86d28a407b946c570adc9d6e6617f121c90ecbe2cb570d',
     'apps/makerspaces/financial_year.py::_local_date': 'dbb1cb55b8efabb6dc77aab7c5338bd7fbd8e25c92baeb285a5d2d988436b3d6',

@@ -18,10 +18,32 @@ def dead_destinations(scenario, patch):
     dead_window(scenario, patch)
 
 
+def wallet_refresh(scenario, patch):
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    from apps.card_designs.tasks import refresh_wallet_passes
+    from apps.card_designs.wallet import service
+    from apps.operations.cloud_jobs import bounded
+
+    credited(
+        "apps.card_designs.tasks.refresh_wallet_passes", ("card_designs.wallet.service:sweep_changed",),
+        (("apps.operations.cloud_jobs.bounded", "rows"),),
+    )(scenario, patch)
+    sweep = Mock(return_value=2)
+    patch.setattr(service, "sweep_changed", sweep)
+    assert refresh_wallet_passes.run(limit=23) == 2
+    sweep.assert_called_once_with(limit=23)
+    sweep.reset_mock()
+    with bounded.scope(SimpleNamespace(checkpoint={}, limit=7)):
+        assert refresh_wallet_passes.run(limit=23) == 2
+    sweep.assert_called_once_with(limit=7)
+
+
 _M = "apps.makerspaces."
 CASES = {
     "beat::apps.card_designs.tasks.remind_photo_requests": credited("apps.card_designs.tasks.remind_photo_requests", ("card_designs.photos:send_due_reminders",)),
-    "beat::apps.card_designs.tasks.refresh_wallet_passes": credited("apps.card_designs.tasks.refresh_wallet_passes", ("card_designs.wallet.service:sweep_changed",)),
+    "beat::apps.card_designs.tasks.refresh_wallet_passes": wallet_refresh,
     "beat::apps.integrations.tasks_messaging_settings.wipe_messaging_credentials_task": credited(
         "apps.integrations.tasks_messaging_settings.wipe_messaging_credentials_task", ("integrations.messaging.senders:wipe_retired_credentials",)),
     "beat::apps.operations.tasks_platform.run_platform_problem_checks_task": credited(

@@ -14,7 +14,8 @@ OPERATIONS = {
     'apps/hardware_requests/due_policy.py::effective_pickup_deadline': 'f365c3d119046c9e81eb035605b401b1519b6739dd84d677209c2f72ed73af8a',
     'apps/integrations/mail_providers/budget.py::reset_at': 'defa301c121ea4db7516af10d3f3091973200ba13f8e453fdd98f6ca5e61c086',
     'apps/integrations/quiet_hours.py::next_wall_time': 'a22e4a357c704cf0c9dc98f2826c6cac24ec819d1c700f359fd5da7532761b47',
-    'apps/inventory/public_stats_hardware.py::_current_month_window': '9db67e761773782610e243ce974ae8b73ab1358d86ed547e5403a7c9ca3f5afb',
+    # 1290 sweep: function body identical, fingerprint moved with its source context; time rule unchanged, proof month bounds follow the tenant zone at tests/census/projection_cases_census_D04.py:6
+    'apps/inventory/public_stats_hardware.py::_current_month_window': '5b498f67d50659b816958611718cffe7964810416e642d1c5b2271b749a5e3b4',
     'apps/maintenance/recurrence.py::next_due_after_completion': '9eabb783f91a69bd324db59cba13de448f0d9d22eb7028c9b87859ce641fd7f5',
     'apps/maintenance/reminders_subjects.py::due_at': 'a5bcf8ab4ef566fb0506ca69555cba16af87835a59c26a4ae552d5ee26f9e45f',
     'apps/makerspaces/financial_year.py::fy_bounds': '282cdff95c16e463607704384a4c8dab48d639f1757309be06b066fdd571fb6f',

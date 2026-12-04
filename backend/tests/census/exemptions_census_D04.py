@@ -123,6 +123,38 @@ EXEMPTIONS = {
         "601351c7ee1c60c0db2519f65c2c8b7b637f9b8e7b94e49d3a0a94df999e72f6",
         "Only call:now stamps revoked_at on the live consents; which consents are revoked is decided by guardian identity (user id or name), not by any comparison, window or boundary on time."),
 }
+# Review citations for exemptions that continue to pass the current-source classifier.
+DERIVED_REVERIFICATIONS = {
+    "apps/accounts/authentication_device.py::heartbeat_device_grant": "apps/accounts/authentication_device.py:101",
+    "apps/admin_api/serializers_notification_destinations.py::NotificationDestinationSerializer.get_signing_secret_grace_until": "apps/admin_api/serializers_notification_destinations.py:75",
+    "apps/card_designs/verification.py::check": "apps/card_designs/verification.py:62",
+    "apps/events/contributions/crew_workflow.py::_approve_locked": "apps/events/contributions/crew_workflow.py:122",
+    "apps/events/contributions/crew_workflow.py::decide": "apps/events/contributions/crew_workflow.py:147",
+    "apps/events/orders_checkout.py::_schedule_checkout": "apps/events/orders_checkout.py:76",
+    "apps/hardware_requests/handover_workflow.py::set_return_due": "apps/hardware_requests/handover_workflow.py:217",
+    "apps/hardware_requests/renewal_workflow.py::require_self_renewal_allowed": "apps/hardware_requests/renewal_workflow.py:38",
+    "apps/hardware_requests/renewal_workflow.py::self_renewal_allowed": "apps/hardware_requests/renewal_workflow.py:31",
+    "apps/hardware_requests/request_workflow.py::accept_request": "apps/hardware_requests/request_workflow.py:74",
+    "apps/hardware_requests/self_checkout_returns.py::return_tool": "apps/hardware_requests/self_checkout_returns.py:26",
+    "apps/hosting_requests/notifications.py::schedule_accepted": "apps/hosting_requests/notifications.py:109",
+    "apps/hosting_requests/notifications.py::schedule_changes_requested": "apps/hosting_requests/notifications.py:161",
+    "apps/hosting_requests/notifications.py::schedule_created": "apps/hosting_requests/notifications.py:128",
+    "apps/hosting_requests/notifications.py::schedule_new": "apps/hosting_requests/notifications.py:84",
+    "apps/hosting_requests/notifications.py::schedule_rejected": "apps/hosting_requests/notifications.py:146",
+    "apps/hosting_requests/notifications.py::schedule_verify": "apps/hosting_requests/notifications.py:65",
+    "apps/maintenance/repairs/optin.py::telegram_start": "apps/maintenance/repairs/optin.py:97",
+    "apps/makerspaces/account_profile.py::mirror_avatar": "apps/makerspaces/account_profile.py:62",
+    "apps/notifications/views.py::NotificationMarkAllReadView.post": "apps/notifications/views.py:158",
+    "apps/notifications/views.py::NotificationMarkReadView.post": "apps/notifications/views.py:133",
+    "apps/notifications/views_inbox.py::InboxReadAllView.post": "apps/notifications/views_inbox.py:120",
+    "apps/notifications/views_inbox.py::InboxReadView.post": "apps/notifications/views_inbox.py:104",
+    "apps/operations/notice_wiring.py::notify_warranty_expiring": "apps/operations/notice_wiring.py:112",
+    "apps/operations/platform_checks.py::scheduler_check": "apps/operations/platform_checks.py:55",
+    "apps/payments/donations/services.py::cancel_gift": "apps/payments/donations/services.py:175",
+    "apps/tenant_migration/serializers.py::ImportJobSerializer.get_source_retention_notice": "apps/tenant_migration/serializers.py:169",
+    "apps/tenant_migration/serializers.py::MigrationExportJobSerializer.get_source_retention_notice": "apps/tenant_migration/serializers.py:124",
+}
+
 DEPENDENCIES = {
     "apps/events/judging/peoples_choice.py::require_live":
         "d9ff28e8a9af10a2b98f025714e941ef19d22081c6131857a27fa6571af7776e",

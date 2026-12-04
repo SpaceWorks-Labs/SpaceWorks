@@ -12,6 +12,7 @@ from tests.census.calendar_cases_census_D04 import CASES as CALENDAR
 from tests.census.deadline_cases_census_D04 import CASES as DEADLINES
 from tests.census.adapters.d04_buckets import derive_remote_bucket
 from tests.census.adapters.d04_calendar import derive
+from tests.census.exemptions_census_D04 import DERIVED_REVERIFICATIONS
 from tests.census.exemptions_census_D04 import EXEMPTIONS as REVIEWED_EXEMPTIONS
 from tests.census.inventory_census_D04 import census
 from tests.census.projection_cases_census_D04 import CASES as PROJECTIONS
@@ -72,8 +73,13 @@ def all_gap_rows():
 
 # Round 8 (CENSUS-CLOSE): exemptions whose premise is RE-VERIFIED from the current source on every
 # collection (adapters/d04_recordonly.py). A body edit that breaks the premise drops the row back to a gap.
-BEHAVIOR_EXEMPTIONS = {**{key: row for key, row in derive_inert(census()[0]).items() if key not in STATIC_CASES},
-                       **REVIEWED_EXEMPTIONS}
+BEHAVIOR_EXEMPTIONS = {
+    key: (fingerprint, f"{reason}; re-verified 1290 sweep at {DERIVED_REVERIFICATIONS[key]}"
+          if key in DERIVED_REVERIFICATIONS else reason)
+    for key, (fingerprint, reason) in derive_inert(census()[0]).items()
+    if key not in STATIC_CASES
+}
+BEHAVIOR_EXEMPTIONS.update(REVIEWED_EXEMPTIONS)
 
 # Round 3 (wave 630): persisted worlds plus generated family proofs, re-derived on every collection.
 # A derived operation that stops matching simply leaves CASES and reappears as a gap row.

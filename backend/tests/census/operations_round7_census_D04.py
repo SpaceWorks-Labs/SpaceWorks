@@ -9,7 +9,8 @@ OPERATIONS = {
     'apps/events/submissions/stage_runtime.py::active_stage': '2d25449d6dc5c26535556252b8d75e585b0e5e62f8fc9bb80d106de4c8ef1143',
     'apps/events/submissions/stage_runtime.py::team_cutoff': '4377f33372b738c615f60a7cec8c1e575a3ab3709de50c9e57d9bc46753a6185',
     'apps/events/services_registration_state.py::_decision_is_open': 'd177ba7e522a814f6784ea04edcde0cea05da9a2050320f91d56167ce74af828',
-    'apps/events/contributions/crew_workflow.py::_open': 'e81eb6c216e48d9495585cbb1d083fd78dae5a84b3235932669db9498d866705',
+    # 1290 sweep: function body identical, fingerprint moved with its source context; time rule unchanged, proof crew intake closes at the event end at tests/census/round7_windows_census_D04.py:182
+    'apps/events/contributions/crew_workflow.py::_open': 'f31f15f6622bf8ff62d583b9572247ae68e9d7ecf4f42fbf0158dfce56be4b82',
     'apps/events/judging/scoring_workflow.py::_open': '09e13302ea72f5f821dab3d69ef06cf23e9530a13e08dde87f37d32ab6c7965e',
     'apps/accounts/reauthentication_providers.py::freshness': '48739e82163b855a027fb6c75c41f4ecb5ae5ca9ed425217afb9febfcd144635',
     'apps/hardware_requests/replay_records.py::age': 'ddf4462f7c93f3efd1715cd9c001444062009ae949553df67334b572bb5fb3ae',

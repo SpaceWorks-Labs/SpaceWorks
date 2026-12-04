@@ -36,6 +36,12 @@ REPORT_WINDOW_OPERATIONS = frozenset({
     "apps/operations/reports_completeness_ops.py::build_machine_jobs",
     "apps/operations/reports_completeness_people.py::build_guest_passes_export",
 })
+# Keep the reviewed request paths in the census after their clock reads moved to helpers.
+# Each stays discoverable only while it still makes the reviewed delegation.
+AUTH_TIME_DELEGATES = {
+    "apps/apiclients/person_auth.py::_throttle": "_budget_key",
+    "apps/apiclients/person_auth.py::PersonalAccessTokenAuthentication.authenticate": "self._record_activity",
+}
 TIME_FIELD = re.compile(r"(?:due|expir|deadline|scheduled|starts_at|ends_at|not_after|next_run|\bnow\b|\btoday\b)")
 
 
@@ -123,6 +129,8 @@ class Inventory(ast.NodeVisitor):
 
     def visit_FunctionDef(self, node):
         self.owners.append(node.name)
+        operation_key = self.path + "::" + ".".join(self.owners)
+        delegated = AUTH_TIME_DELEGATES.get(operation_key)
         signals = set()
         # Do not attribute a nested function's clock to its enclosing function.
         pending = list(node.body) + list(node.decorator_list)
@@ -131,7 +139,10 @@ class Inventory(ast.NodeVisitor):
             if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
                 continue
             if isinstance(child, ast.Call):
-                name = dotted(child.func).split(".")[-1]
+                callee = dotted(child.func)
+                if callee == delegated:
+                    signals.add("delegation:" + callee)
+                name = callee.split(".")[-1]
                 if name in TIME_CALLS or name in {"shared_task", "task"}:
                     signals.add("call:" + name)
                 for kw in child.keywords:
@@ -145,12 +156,11 @@ class Inventory(ast.NodeVisitor):
             pending.extend(ast.iter_child_nodes(child))
         if TIME_NAME.search(node.name) or node.name in {"live_claim", "require_live"}:
             signals.add("name")
-        if self.path + "::" + ".".join(self.owners) in REPORT_WINDOW_OPERATIONS:
+        if operation_key in REPORT_WINDOW_OPERATIONS:
             signals.add("report-window")
         if signals:
             self.operations.append(Operation(
-                self.path + "::" + ".".join(self.owners), self.path, node.lineno,
-                self.bound_fingerprint(node), tuple(sorted(signals))))
+                operation_key, self.path, node.lineno, self.bound_fingerprint(node), tuple(sorted(signals))))
         self.generic_visit(node)
         self.owners.pop()
 

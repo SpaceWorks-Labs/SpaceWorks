@@ -8,9 +8,13 @@ midnight, not at the UTC midnight. Expected values are literals. All entries are
 """
 from uuid import uuid4
 
+import pytest
+
+from tests.census.adapters.d04_callables import callable_case
 from tests.census.round11_ad2_world_census_D04 import (
     DAY, EDGE, edges, fill, freeze, mk_world, register, seed_world,
 )
+from tests.census.scenarios_census_D04 import key
 
 
 def card_job(world, **columns):
@@ -40,24 +44,53 @@ def job_claim(case, patch):
     yield (done.pk,), {}, None, None  # a finished job is never leased again
 
 
-def job_finish(case, patch):
-    from apps.card_designs.jobs import RESULT_TTL
+def job_audits(row):
+    from apps.audit.models import AuditLog
+
+    return AuditLog.objects.filter(makerspace_id=row.makerspace_id,
+                                   target_type="card_designs.cardjob", target_id=str(row.pk))
+
+
+def job_finish(invoke, case, patch):
     from apps.card_designs.models import CardJob
 
     world = seed_world(case.now)
+    end = case.bounds[1]
+    result = ("census/key", 5, "application/pdf")
     for at in edges(case):
-        row = card_job(world, state="running", lease_until=case.bounds[1])
+        row = card_job(world, state="running", lease_until=end, attempts=1, error_code="prior")
+        row.attempts = 2
         freeze(patch, at)
-        yield (row, "succeeded"), {"result": ("census/key", 5, "application/pdf")}, None, None
+        assert invoke(row, "succeeded", result=result) is True
         stored = CardJob.objects.get(pk=row.pk)
-        assert (stored.state, stored.finished_at, stored.lease_until) == ("succeeded", at, None), at
-        assert stored.result_expires_at == at + RESULT_TTL, at  # 7 ELAPSED days, whatever the local calendar does
+        assert (stored.state, stored.finished_at, stored.lease_until, stored.error_code, stored.attempts) == (
+            "succeeded", at, None, "", 2,
+        ), at
+        assert (stored.result_key, stored.result_size, stored.result_content_type) == result
+        assert stored.result_expires_at == at + 7 * DAY, at
+        assert list(job_audits(row).values_list("action", "meta")) == [
+            ("card_job.succeeded", {"job_id": row.pk, "kind": row.kind, "done": row.done, "failed": row.failed}),
+        ]
+
+        for change in ({"lease_until": end + DAY}, {"state": "cancelled"}):
+            stale = card_job(world, state="running", lease_until=end)
+            rows = CardJob.objects.filter(pk=stale.pk)
+            rows.update(**change)
+            before = rows.values().get()
+            assert invoke(stale, "succeeded", result=result) is False
+            assert rows.values().get() == before, (at, change)
+            assert not job_audits(stale).exists(), (at, change)
+
     failed = card_job(world, state="running")
-    freeze(patch, case.bounds[1])
-    yield (failed, "failed"), {"error": "census"}, None, None
-    stored = CardJob.objects.get(pk=failed.pk)
-    assert (stored.state, stored.finished_at, stored.result_expires_at, stored.error_code) == \
-        ("failed", case.bounds[1], None, "census")
+    freeze(patch, end)
+    assert invoke(failed, "failed", error="census") is True
+    failed.refresh_from_db()
+    assert (failed.state, failed.finished_at, failed.lease_until, failed.result_expires_at, failed.error_code) == (
+        "failed", end, None, None, "census",
+    )
+    assert list(job_audits(failed).values_list("action", "meta")) == [
+        ("card_job.failed", {"job_id": failed.pk, "kind": failed.kind, "done": failed.done, "failed": failed.failed}),
+    ]
 
 
 def job_cancel(case, patch):
@@ -69,23 +102,49 @@ def job_cancel(case, patch):
     yield (world.actor, row), {}, ("cancelled", end - EDGE), lambda job: (job.state, job.finished_at)
 
 
-def job_link(case, patch):
-    from rest_framework.exceptions import PermissionDenied, ValidationError
+def job_link(invoke, case, patch):
+    from unittest.mock import Mock
+
+    from rest_framework.exceptions import NotFound, ValidationError
 
     from apps.card_designs import storage
+    from tests.census.round11_cs_01_census_D04 import member_card
+    from tests.fixed_roles.helpers import staff_account
 
-    world, stranger, end = seed_world(case.now), seed_world(case.now), case.bounds[1]
-    patch.setattr(storage, "signed_url", lambda key, filename="": f"signed:{key}:{filename}")
-    row = card_job(world, state="succeeded", result_key="census/key", result_content_type="application/pdf",
-                   requested_by=world.actor, result_expires_at=end)
-    open_row = card_job(world, state="succeeded", result_key="census/open", requested_by=world.actor)
-    for at, want in zip(edges(case), (f"signed:census/key:cards-{row.pk}.pdf", ValidationError, ValidationError),
-                        strict=True):  # a file is downloadable strictly BEFORE its expiry
+    world, end = seed_world(case.now), case.bounds[1]
+    peer = staff_account(world.space, f"{world.space.slug}-peer")
+    card = member_card(world, "Requester target", 1)
+    sign = Mock(side_effect=lambda key, *, filename: f"signed:{key}:{filename}")
+    patch.setattr(storage, "signed_url", sign)
+    row = card_job(world, kind="bulk_sheet", scope="member_cards", targets=[card.pk], state="succeeded",
+                   result_key="census/key", result_content_type="application/pdf", requested_by=world.actor,
+                   result_expires_at=end)
+    open_row = card_job(world, kind="bulk_sheet", scope="member_cards", targets=[card.pk], state="succeeded",
+                        result_key="census/open", requested_by=world.actor)
+    for at, live in zip(edges(case), (True, False, False), strict=True):
         freeze(patch, at)
-        yield (world.actor, row), {}, want, None
-    yield (world.actor, open_row), {}, f"signed:census/open:cards-{open_row.pk}.bin", None  # no expiry: always
+        sign.reset_mock()
+        if live:
+            assert invoke(world.actor, row) == f"signed:census/key:cards-{row.pk}.pdf"
+            sign.assert_called_once_with("census/key", filename=f"cards-{row.pk}.pdf")
+        else:
+            with pytest.raises(ValidationError) as refusal:
+                invoke(world.actor, row)
+            assert refusal.value.status_code == 400
+            assert refusal.value.get_codes() == {"detail": "invalid"}
+            assert refusal.value.detail == {"detail": "This file has expired. Run the job again."}
+            sign.assert_not_called()
+        assert list(job_audits(row).values_list("action", "actor_id", "meta")) == [
+            ("card_job.result_downloaded", world.actor.pk, {"job_id": row.pk}),
+        ], at
+    assert invoke(world.actor, open_row.pk) == f"signed:census/open:cards-{open_row.pk}.bin"
     freeze(patch, end - EDGE)
-    yield (stranger.actor, row), {}, PermissionDenied, None  # only the requester (or a superadmin) may download
+    sign.reset_mock()
+    with pytest.raises(NotFound) as refusal:
+        invoke(peer, row.pk)
+    assert (refusal.value.status_code, refusal.value.get_codes()) == (404, "not_found")
+    sign.assert_not_called()
+    assert job_audits(row).count() == 1
 
 
 def job_resume(case, patch):
@@ -161,13 +220,13 @@ def member_number(case, patch):
 
 TABLE = (
     ("card_designs.job_runner", "_claim", job_claim),
-    ("card_designs.job_runner", "_finish", job_finish),
     ("card_designs.jobs", "cancel", job_cancel),
-    ("card_designs.jobs", "result_link", job_link),
     ("card_designs.tasks", "resume_card_jobs", job_resume),
     ("card_designs.tasks", "purge_expired_card_job_results", job_purge),
     ("card_designs.staff_card_numbering", "next_number", staff_number),
     ("card_designs.numbering", "next_number", member_number),
 )
-CASES = register(TABLE)
+_FINISH = key("card_designs.job_runner", "_finish")
+_LINK = key("card_designs.jobs", "result_link")
+CASES = register(TABLE) | {_FINISH: callable_case(_FINISH, job_finish), _LINK: callable_case(_LINK, job_link)}
 DATABASE_CASES = set(CASES)

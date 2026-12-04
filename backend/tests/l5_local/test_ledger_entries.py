@@ -122,6 +122,26 @@ def test_manual_entry_and_void_through_the_api():
     assert all(row["expenses"] == "0.00" for row in summary["rows"])
 
 
+@pytest.mark.parametrize(("end", "message"), [
+    ("9999-12-31", "Choose an end date on or before 9999-12-30."),
+    ("0001-01-05", "Choose a later end date or enter a start date."),
+])
+def test_finance_summary_rejects_unrepresentable_date_windows(end, message):
+    space, manager, _payer = setup("ledger-summary-invalid", "finance.ledger")
+    url = f"/api/v1/admin/makerspace/{space.pk}/finance/summary"
+    response = client(manager).get(url, {"to": end})
+    assert response.status_code == 400
+    assert response.json() == {"to": message}
+
+
+def test_finance_summary_accepts_a_valid_date_range():
+    space, manager, _payer = setup("ledger-summary-valid", "finance.ledger")
+    url = f"/api/v1/admin/makerspace/{space.pk}/finance/summary"
+    response = client(manager).get(url, {"from": "2026-10-01", "to": "2026-10-31"})
+    assert response.status_code == 200
+    assert response.json() == {"start": "2026-10-01", "end": "2026-10-31", "rows": []}
+
+
 def test_opening_balances_are_append_only_revisions():
     space, manager, _payer = setup("ledger-open", "finance.ledger")
     api = client(manager)

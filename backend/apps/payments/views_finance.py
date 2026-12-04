@@ -7,7 +7,7 @@ same numbers export through the report registry (`income-spending`, `finance-*`,
 
 from django.utils.translation import gettext
 import csv
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from io import StringIO
 
 from django.http import HttpResponse
@@ -23,7 +23,7 @@ from rest_framework.views import APIView
 from apps.admin_api.permissions import IsActiveStaff
 from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
-from apps.makerspaces.local_time import local_day_bounds, local_now
+from apps.makerspaces.local_time import local_now, local_wall_to_utc
 from apps.payments.l5_gates import finance_space
 from apps.payments.money import exponent_ok
 from apps.payments.payout_session import full_session, require_full_session, strip_payout_columns
@@ -92,10 +92,23 @@ def _range(request, space):
             raise ValidationError({name: gettext("Use YYYY-MM-DD.")})
     today = local_now(space).date()
     end = parse("to") or today
-    start = parse("from") or (end.replace(day=1) - timedelta(days=330)).replace(day=1)
+    start = parse("from")
+    if start is None:
+        try:
+            start = (end.replace(day=1) - timedelta(days=330)).replace(day=1)
+        except OverflowError:
+            raise ValidationError({"to": gettext("Choose a later end date or enter a start date.")}) from None
     if start > end or (end - start).days > 1100:
         raise ValidationError({"from": gettext("Choose a range of at most three years.")})
-    return start, end, (local_day_bounds(space, start)[0], local_day_bounds(space, end + timedelta(days=1))[0])
+    try:
+        window_end = local_wall_to_utc(space, datetime.combine(end + timedelta(days=1), time.min))
+    except (OverflowError, ValueError):
+        raise ValidationError({"to": gettext("Choose an end date on or before 9999-12-30.")}) from None
+    try:
+        window_start = local_wall_to_utc(space, datetime.combine(start, time.min))
+    except (OverflowError, ValueError):
+        raise ValidationError({"from": gettext("Choose a later start date.")}) from None
+    return start, end, (window_start, window_end)
 
 
 class FinanceSummaryView(APIView):

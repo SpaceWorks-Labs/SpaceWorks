@@ -10,13 +10,11 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 def test_missing_global_fence_still_refuses_mapped_writes():
     with transaction.atomic():
-        # The ORM refuses to delete a fence row (global fences have no purge path), so
-        # the scoped immutable-delete GUC plus raw SQL simulates a missing singleton.
         with connection.cursor() as cursor:
-            cursor.execute("SET LOCAL app.allow_immutable_delete = 'on'")
-            cursor.execute(f"DELETE FROM {PiiGlobalWriteFence._meta.db_table}")
-        with pytest.raises(PiiWriteFenced):
+            cursor.execute(f"TRUNCATE TABLE {PiiGlobalWriteFence._meta.db_table}")  # 1290 sweep: global DELETE is unconditional, so truncate the singleton inside the rollback; backend/apps/encryption/migrations/0004_pii_write_fence.py:74
+        with pytest.raises(PiiWriteFenced) as caught:  # 1290 sweep: check the mapped-write exception after truncation; backend/apps/encryption/write_fence.py:31
             assert_mapped_write_allowed(None)
+        assert str(caught.value.__cause__).splitlines()[0] == "pii write fence missing"  # 1290 sweep: require the missing-singleton refusal specifically; backend/apps/encryption/migrations/0007_tenant_import_fence_operation.py:15
         transaction.set_rollback(True)
 
 

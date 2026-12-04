@@ -151,5 +151,5 @@ def test_fixed_d07_8_inventory_commands_and_unreviewed_operations_have_no_xfail(
     from tests.census.test_role_matrix_census_D07 import role_case
     for cls in (InventoryAssetDetailView, InventoryDetailView):
         case = role_case(SimpleNamespace(cls=cls, method="PATCH", path="/census/pin"))
-        assert case.marks == ()
-    assert role_case(SimpleNamespace(cls=InventoryAssetListView, method="POST", path="/census/gap")).marks == ()
+        assert list(case.marks) == []  # 1290 sweep: role_case now passes lists, so require no marks on the guarded PATCHes; backend/apps/admin_api/views_assets.py:82 and backend/apps/admin_api/views_inventory_products.py:127
+    assert list(role_case(SimpleNamespace(cls=InventoryAssetListView, method="POST", path="/census/gap")).marks) == []  # 1290 sweep: role_case now passes lists for the synthetic POST on the list view; backend/apps/admin_api/views_assets.py:27

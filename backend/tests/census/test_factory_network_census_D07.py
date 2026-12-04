@@ -15,8 +15,7 @@ pytestmark = [pytest.mark.area_auth, pytest.mark.area_tenancy, pytest.mark.area_
 
 
 def installation():
-    # Construction needs serializer context, not persisted rows or an HTTP send.
-    space = Makerspace(pk=7, slug="census-network")
+    space = Makerspace.objects.create(name="Census network", slug="census-network")  # 1290 sweep: factory setup persists channel configuration with a tenant FK; backend/apps/integrations/models_endpoints.py:13
     world = World(space=space, actor=User(pk=11), clients={"browser": object()})
     path = reverse("notification-mattermost-install", kwargs={"makerspace_id": space.pk})
     match = resolve(path)
@@ -37,6 +36,7 @@ def test_census_blocks_unstubbed_dns_immediately(census_no_real_dns):
     census_no_real_dns.reset_mock()
 
 
+@pytest.mark.django_db  # 1290 sweep: installation setup now reads the real tenant source gate; backend/apps/tenant_migration/gate_runtime.py:49
 def test_factory_validates_real_installation_input_without_dns(monkeypatch, census_no_real_dns):
     operation, world, values = installation()
     resolver = Mock(wraps=d07_factory.public_dns)
@@ -56,6 +56,7 @@ def test_factory_resolver_preserves_the_port_and_returns_a_public_address():
     ]
 
 
+@pytest.mark.django_db  # 1290 sweep: installation setup reads the source gate before URL validation; backend/apps/tenant_migration/gate_runtime.py:49
 def test_factory_keeps_url_validation_and_restores_dns_on_failure(census_no_real_dns):
     operation, world, values = installation()
     values["server_url"] = "http://mattermost.census.example"

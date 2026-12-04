@@ -24,7 +24,9 @@ def control_answer(op, response):
     key = (cls.__module__ + "." + cls.__qualname__, op.method) if cls else None
     data = getattr(response, "data", None)
     if (key in SUCCESS_CODES and response.status_code == SUCCESS_CODES[key]
-            and isinstance(data, dict) and "detail" not in data
-            and isinstance(data.get("code"), str) and data["code"]):
-        return response.status_code, None
+            and isinstance(data, dict) and "detail" not in data):
+        if isinstance(data.get("code"), str) and data["code"]:
+            return response.status_code, None
+        # 1290 sweep: an empty business code is no success; the Box/short-link/invite code generators never emit one (backend/apps/boxes/models.py:12)
+        return response.status_code, "__unexpected_body__"
     return answer(response)

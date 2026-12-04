@@ -92,7 +92,14 @@ def test_a_mixed_row_takes_the_stricter_half():
 
 
 def test_every_merged_round7_row_uses_a_known_kind():
+    from tests.census.adapters.d07_kinds_r13 import R13_KINDS  # 1290 sweep: merged R13 rows include action exclusions; backend/apps/notifications/views.py:61
+    from tests.census.adapters.d07_kinds_r14a import R14A_KINDS  # 1290 sweep: merged R14A rows include area-scoped objects; backend/apps/payments/views_pricing_items.py:77
+    from tests.census.adapters.d07_kinds_r14b import R14B_KINDS  # 1290 sweep: R14B handles source-action gates before booking reach; backend/apps/bookings/loan_context_services.py:74
+    from tests.census.adapters.d07_kinds_r14c import R14C_KINDS  # 1290 sweep: merged R14C rows include delegated machine access; backend/apps/admin_api/views_recipient_rules.py:50
+    from tests.census.adapters.d07_kinds_r14d import R14D_KINDS  # 1290 sweep: merged R14D rows include reviewer ownership; backend/apps/events/hackathons/views_stage_reviews.py:31
+    from tests.census.adapters.d07_kinds_r14e import R14E_KINDS  # 1290 sweep: merged R14E rows include requester-only jobs; backend/apps/card_designs/jobs.py:143
     from tests.census.adapters.d07_kinds_r7 import R7_KINDS
     from tests.census.role_contracts_r5_census_D07 import POLICY
     known = {"all", "any", "filter", "identity", "grant", "machine", "decided_404", "standing"} | R7_KINDS
+    known |= R13_KINDS | R14A_KINDS | R14B_KINDS | R14C_KINDS | R14D_KINDS | R14E_KINDS  # 1290 sweep: POLICY merges later contracts, including requester-only card jobs; backend/apps/card_designs/jobs.py:143
     assert {kind for clauses in POLICY.values() for kind, _a in clauses} <= known

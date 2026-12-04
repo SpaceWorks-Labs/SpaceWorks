@@ -81,7 +81,8 @@ STATES = (
     ('apps/card_designs/models_designs.py::CardDesignAsset.Kind', '10ba48a979810d2f2b390506a26f2cdaf39e8eeaa9f7d5694cba9191ddf962b5'),
     ('apps/card_designs/models_fonts.py::CardFont.State', '76d9968f11f332b27ea8c24af921c37313ad41231b38175aeff6cb0d6a93c501'),
     ('apps/card_designs/models_holders.py::CardVerifyToken.Retired', 'e0ed3bcfe6011dbd61c26036db2554c09c6d6484b3ee7ed7598958336cc5ec55'),
-    ('apps/card_designs/models_jobs.py::CardJob.Kind', '289ef18859f1b09797a34bb59c7eebc9c5ea0be8918e7a6cf6224e54c8644e4a'),
+    # 1290 sweep: adds the programme invitation job kind; its reviewed guard still holds at backend/apps/card_designs/jobs.py:63 (enqueue still refuses kinds outside CardJob.Kind.values)
+    ('apps/card_designs/models_jobs.py::CardJob.Kind', 'd99618382441ea9bab3b521b3f1003935c9c6a01ca90477a635f99d013502ecf'),
     ('apps/card_designs/models_jobs.py::CardJob.State', 'd5cbfabe5081f464b8fa956db0d195e7a4ba66e8b34d6b9bc38c5dca246a8651'),
     ('apps/card_designs/models_policy.py::CardApprovalSetting.Group', '6ce05bc162fc1d54a808eab26a4575d3c4fcd787ae272d7e35457a0d7b3b25ad'),
     ('apps/card_designs/models_templates.py::CardTemplate.Kind', '056cfabc0dcdc411a52d5a69775e75771aed1d05e067ab40285f9c1de22495cd'),

@@ -46,7 +46,8 @@ CALLERS = (
     ('apps/maintenance/repairs/notify.py::_email', '7daecbb753a333366527db8f35a6908de42fbb45d4ae8eee062491549e11f9b0'),
     ('apps/maintenance/repairs/notify.py::loan_borrower_repair', '936cfebc9b9fe54934d73a9f7c2705228f7521a0f1f2c1d71672449de39d47ca'),
     ('apps/maintenance/repairs/notify.py::reporter_fixed', '202915bfe235142147c198389510690830c2598780f5fd0b2c54613a3ebbdc6b'),
-    ('apps/maintenance/repairs/notify.py::staff', '245f127d453ea6b58518afe37e4c5e33868c97151911f5c73fbbda9c8dca0c3c'),
+    # 1290 sweep: localizes staff copy in the issue's makerspace; its reviewed guard still holds at backend/apps/maintenance/repairs/notify.py:70 (fanout retains the issue's tenant and machine scope)
+    ('apps/maintenance/repairs/notify.py::staff', 'fa66989139256d432c9e07237337dcdc3029dc8b4cf1deb4e59b42a1042f3fe3'),
     ('apps/maintenance/repairs/repair_closed_notices.py::notify_reporter', '3d382f3bbdb2be78d743966fd500d3389b66e1f75ffe63fd59154c540dd51f00'),
     ('apps/maintenance/repairs/room_outage_notices.py::booker_notice', 'eac9c8a729cbf4369bbaa29a637fc4e5525e1b96d649125cc2775216ea85689d'),
     ('apps/maintenance/repairs/room_outage_notices.py::staff_notice', '6693f1e3fa09e97bd0cc691233ff725007b36ec001a032d093f3793336ec9f47'),
@@ -80,6 +81,7 @@ CALLERS = (
     ('apps/managed_hosting/billing_notices.py::sweep', '10c3d7cae94a01aa03ae2640fd34470f07ed74f7df0493eec258842c9d169f88'),
     ('apps/managed_hosting/limit_thresholds.py::sweep_space', 'db54c77a7fd5ed04c7d4849716732fc4153d39037a8b8e12ab11b9df838f93f8'),
     ('apps/managed_hosting/online.py::_flag_mismatch', '5685cff614ea396204a663f9cd9485134cb2194f113d00301aceffadd295fbbe'),
+    ('apps/managed_hosting/online_unapplied.py::flag_unapplied', 'a547e937bcc48e3c738409425af1035240e9998f7e67b475b69d05b887327b1e'),
     ('apps/managed_hosting/platform_limits.py::note_reached', '8b11e7dad93a9cdcb9f63202bde382111b25a1a597f292d7912bfdf0d9208a1d'),
     ('apps/managed_hosting/space_quotas.py::tell_managers', 'a1cb5a1cf6bf2384f274b1475f76eac957d83c56d3dc14e0c63e90ab663d9a38'),
     ('apps/member_answers/notifications.py::notify_needed', 'fcd3d26ba41e1257df2fa7184d164f53d240964435353e61dd77346285c95cb1'),
@@ -97,7 +99,8 @@ CALLERS = (
     ('apps/notifications/views_preferences.py::MemberPreferenceView.get', 'e0ac6266713e897fd83fa7467ace0448355f0fdeeec009c30dcc13c01bd6edf9'),
     ('apps/notifications/views_preferences.py::MemberPreferenceView.patch', 'd7ae75abacb771a6c3aa127834b0f0970a649cfd7bfb50fb6b16ea8484ccf26c'),
     ('apps/operations/management/commands/seed_showcase.py::Command._build', '10f28f2dd830f79f4ef778179dd5d0de4a11b503d749b36861dba524870fc0cb'),
-    ('apps/operations/notice_wiring.py::notify_consumable_low', 'da9f3abe4d0fa7d702a62103c466df73ad97aeff8ed04861e620ae10523e6ecb'),
+    # 1290 sweep: normalizes string gram values before formatting; its reviewed guard still holds at backend/apps/operations/notice_wiring.py:79 (only low pools reach the scoped fanout)
+    ('apps/operations/notice_wiring.py::notify_consumable_low', 'f152e3ff9e75c660df356c7e4e2504f2b592f2d9bdc59029eaf6f112069f66bc'),
     ('apps/operations/notice_wiring.py::notify_day_pass_sold', '2cd6ef3a3570bec77c6b2765f2d1025ef8475b45bf50707692f3d6dfa39f1825'),
     ('apps/operations/notice_wiring.py::notify_machine_downtime', 'e390ef621eb88299c1d2fd8c2723e0f10b4f3a79177541da6afce2ab93c6daa9'),
     ('apps/operations/notice_wiring.py::notify_stock_transfer', '6ccb0ac5ab4d59641f9976a200f849b954c1716c3e53d1ad339605fd47b7bf3e'),
@@ -147,7 +150,8 @@ CALLERS = (
     ('apps/shop/services_orders.py::lapse', 'c8a2d41b6d9b1954144aef4cfc2f01bd3a705adc65dfbf9549a1b96ab1253e75'),
     ('apps/shop/services_orders.py::mark_ready', 'fd7e1a29686bb66f1d6997b3a1d7c728bd50ee20d43aa0210f8aee50da83a222'),
     ('apps/shop/services_orders.py::move_event_pickup_to_space', '97962da22ebb2de17f74432308064d6acb4287f35e8261324c87eac194b0b748'),
-    ('apps/shop/services_pos.py::collect_payment', '6eb860e95664921ae0f1da50f01094371dcda1dd567e5f70b3fd5414c200c999'),
+    # 1290 sweep: passes the payment currency to cash-session lookup; its reviewed guard still holds at backend/apps/shop/services_pos.py:148 (buyer notice and webhook require a collected handover)
+    ('apps/shop/services_pos.py::collect_payment', '0ab5df16d5b0b886cbc4b5d291a5c5dece693b53009101d5fc5f083c73c4d4e1'),
     ('apps/shop/settlement.py::settle_locked', '10e40e7e01fc09db04e643308e6c8b0d0f3e5f7630013e9994fd716a9264c2cf'),
     ('apps/shop/tasks.py::remind', '7cd6f90adf3ea0aa53a6b3054b1dbb6ab257579903f41393b5b04bb72a9208d7'),
     ('apps/space_controls/notifications.py::notify', 'b9f185a77866d3ce612fa0b69395f085700b5ffdf01e6486c08ae39268297db4'),

@@ -68,6 +68,7 @@ SITES = (
     ('apps/events/staged_forms/rsvp_reminders.py::dispatch', ('c8b859187b2a6392ef10c70df1c5926d3c0f5e69ce1e42150437f0d6dd029e9e', ('apps.integrations.notification_outbox.emit',))),
     ('apps/events/submissions/notifications.py::enqueue_locked', ('c0fc4440172f83a541dd21a33da5c1167f3700664eadb904bdce149f5b2cd5bf', ('apps.integrations.notification_outbox.emit',))),
     ('apps/events/transfers.py::send_offer', ('5fbaef98039bc9231cbfafe2c5e3963e00b52d27abd591ef1cbf1efbac6e470f', ('apps.operations.notifications_p2.direct_mail_unless_routed',))),
+    ('apps/events/views_calendar_feeds_r2.py::_require_personal_surface', ('b3c67c4474905ebb1acfa786b6b9b7bb9d9a7402f82f498f5d47fb3833b87ab7', ('apps.notifications.models_inbox.NotificationInboxRow.objects.all',))),
     ('apps/hardware_requests/notification_outcome_contact.py::notify', ('b6451c571de58431d8213a2aa80e95c52e9de407ef9fa7cb0d8e0886bbafa914', ('apps.integrations.dispatch_outbox.dispatch_email',))),
     ('apps/hardware_requests/notifications_p2.py::fanout', ('f7f7ac6c83a3c962d969e2a2b55c8f2ae741f55b57ca8a90ffc6944a599bfc04', ('apps.integrations.notification_outbox.emit', 'apps.integrations.notification_outbox.emit'))),
     ('apps/hardware_requests/notifications_p2_contact.py::notify', ('43bb01b1ba1cb025c6a8edc272b055fe48a2fdf996a1d923b438a4f214701c94', ('apps.integrations.dispatch_outbox.dispatch_email',))),
@@ -77,7 +78,10 @@ SITES = (
     ('apps/hardware_requests/self_checkout_returns.py::return_tool', ('56d51be8f8145e97c24963d8e317772f9fff7a77f60b48d02be1747ad8131672', ('apps.notifications.emit.emit_notification',))),
     ('apps/hardware_requests/services_return_reminders.py::_run_legacy_return_reminders', ('f1b8e44cc52c057b322c319fafbc3af25155675489f5e32615fa061e993f2579', ('apps.notifications.emit.emit_notification',))),
     ('apps/hosting_requests/notifications.py::_send', ('ac6d51ba29496d504c47f129297ce25aa574a8212f4bdc9bac2c4431ed592405', ('apps.integrations.dispatch_outbox.dispatch_email',))),
-    ('apps/id_programmes/invites.py::send_invites', ('a88c0d94ec3646d815da514e330bb34c9bd7bf24c67944afcd7ee13aaa811e88', ('apps.integrations.dispatch_outbox.dispatch_email',))),
+    # Transient programme_invite email goes to card.email with audience="requester" (invites.py:103-105).
+    # _send_invite checks the programme's daily cap under lock (invites.py:68-83).
+    # dispatch_outbox.py:188-207 applies email policy and reserves mail quota before delivery.
+    ('apps/id_programmes/invites.py::_deliver_invite', ('a473c5b0cc82c6ce2f9e665f058a55ec65c5248977d91eae5b600075b9f53394', ('apps.integrations.dispatch_outbox.dispatch_email',))),
     ('apps/integrations/broadcasts_worker.py::broadcast_batch', ('9dbd9778898c4dd1b4666bf831fd7f5681163096ff18bab62b65773b6e71b7ee', ('apps.integrations.dispatch_outbox.dispatch_email',))),
     ('apps/integrations/delivery_views.py::DeliveryTestView.post', ('f9a73ca772e0b14bbfdfa612824f70d277974ea023557ef89c68355e6d2d9456', ('apps.integrations.dispatch_outbox.dispatch_email',))),
     ('apps/integrations/destination_health.py::disable', ('4d680fd7ccd73765aef554c8f05e05f616539293e84732b08303eb798172a97e', ('apps.notifications.emit.emit_notification',))),
@@ -114,6 +118,7 @@ SITES = (
     ('apps/managed_hosting/limit_notices.py::notify_reached', ('6e28ad34bde569f1ff20b63e030d908a4004b73c85657c2ff0948a4e58b09842', ('apps.notifications.models_inbox.NotificationInboxRow.objects.get_or_create',))),
     ('apps/managed_hosting/limit_notices.py::notify_threshold', ('7bd5395fb8c456b0c4428da56e473716c87f580f0d636ad54c4e21b00dbe481a', ('apps.notifications.models_inbox.NotificationInboxRow.objects.get_or_create',))),
     ('apps/managed_hosting/mismatch_notice.py::notify_superadmins', ('f5506fcfd1982900a5472c923289bbb911b36f49d1198637cd705cbc48b0ef7b', ('apps.notifications.models_inbox.NotificationInboxRow.objects.get_or_create',))),
+    # 1290 sweep: switches to the normalized 404; its reviewed guard still holds at backend/apps/notifications/access.py:28 (requires membership, a personal inbox row, or staff actions)
     ('apps/notifications/access.py::personal_space', ('9b68f9162adefe85115c2c857988764e3f6c352f797b79b20619f807ff0a376d', ('apps.notifications.models_inbox.NotificationInboxRow.objects.all',))),
     ('apps/notifications/browser_alerts.py::deliver_browser_alert', ('1ebe571d160b2e3148e56666ea58a8e82ae092ddd4feb808a651394241910e91', ('apps.notifications.models_inbox.NotificationInboxRow.objects.select_related',))),
     ('apps/notifications/escalation.py::escalate', ('58345a285ae05dde40583e3db5686e95c6be4db49c48ca4a46291e874d83c870', ('apps.notifications.models_inbox.NotificationInboxRow.objects.filter',))),

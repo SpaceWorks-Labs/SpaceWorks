@@ -25,6 +25,22 @@ VIEWS = [
     ("apps.makerspaces.profile_image_views", "AccountProfileImageView"),
 ]
 
+EXPECTED_409 = {
+    ("apps.admin_api.views_machine_image", "MachineImageView", "POST"): (
+        "storage_public_images_bytes_quota_reached, or machine_retired (1136, 1190)."
+    ),
+    ("apps.admin_api.views_machine_documents", "MachineDocumentPresignView", "POST"): (
+        "storage_public_images_bytes_quota_reached, or machine_retired (the machine is retired)."
+    ),
+    ("apps.admin_api.views_machine_documents", "MachineDocumentsView", "POST"): (
+        "storage_public_images_bytes_quota_reached, or machine_retired (the machine is retired; 1234)."
+    ),
+    ("apps.admin_api.views_machine_service_files", "MachineServiceFilePresignView", "POST"): (
+        "storage_public_images_bytes_quota_reached, or service_invalid_transition "
+        "(the job is finished; presign and finalize refuse, 1234)."
+    ),
+}
+
 
 @pytest.mark.parametrize("module,name", VIEWS)
 @pytest.mark.parametrize("method", ["POST", "PUT"])
@@ -46,7 +62,7 @@ def test_changed_upload_contract_has_typed_headroom_reservation_and_class_refusa
     assert "upload_limit" in responses[400].description
     assert "limit_reached" in responses[400].description
     assert responses[409].response is ErrorSerializer
-    assert responses[409].description == "storage_public_images_bytes_quota_reached."
+    assert responses[409].description == EXPECTED_409.get((module, name, method), "storage_public_images_bytes_quota_reached.")
     if module in {"apps.makerspaces.profile_image_views", "apps.machines.views_type_setup"}:
         assert responses[503].response is ErrorSerializer
 

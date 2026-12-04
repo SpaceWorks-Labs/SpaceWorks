@@ -12,7 +12,7 @@ APPLICATION_SERVICES = {
     "orchestration-init", "migrate", "orchestration-ready", "backend", "live", "worker",
     "beat", "frontend", "api-edge", "candidate-backend", "cron",
 }  # The single-box "app" service was removed with its all-in-one image.
-INFRASTRUCTURE_SERVICES = {"db", "redis", "minio", "createbuckets", "caddy"}
+INFRASTRUCTURE_SERVICES = {"db", "redis", "minio", "createbuckets", "caddy", "cloudflared"}
 
 
 def compose(relative):

@@ -33,7 +33,7 @@ def test_prepare_presigns_same_staging_photo_on_retry_and_rejects_metadata_confl
 def test_storage_failure_rolls_back_prepare_and_leaves_execute_retryable(replay_env, monkeypatch):
     env = replay_env
     data = envelope(env, "reviewed_issue", {"request_id": env.request.pk})
-    def down(*args):
+    def down(*args, **options):
         raise storage.StorageUnavailable("private storage error")
     with monkeypatch.context() as patch:
         patch.setattr("apps.evidence.services_upload.presigned_upload", down)

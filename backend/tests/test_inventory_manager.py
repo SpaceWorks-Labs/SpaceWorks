@@ -102,7 +102,7 @@ def test_inventory_manager_requester_can_assign_issue_upload_evidence_and_return
     client = authenticated_client(inventory_manager)
     monkeypatch.setattr(
         "apps.evidence.services_upload.presigned_upload",
-        lambda object_key, content_type: {
+        lambda object_key, content_type, **options: {
             "url": "http://minio/evidence",
             "fields": {"key": object_key, "Content-Type": content_type},
         },

@@ -9,6 +9,7 @@ from apps.events.submissions.models_projects import HackathonSubmission, Submiss
 from apps.events.submissions.models_stages import (SnapshotStage, StageExtension, StageShortlist,
                                                    StageShortlistAnnouncement, StageShortlistEntry, SubmissionStage,
                                                    SubmissionStageEntry)
+from tests.events.admitted_setup_r41_cx11a import admitted
 from tests.submit_content_local.stage_helpers import DEMO, REPO, run, save, stage, world
 
 pytestmark = pytest.mark.django_db
@@ -23,6 +24,11 @@ def refused(call):
     with pytest.raises(SubmissionError) as caught:
         call()
     return caught.value.detail["code"], caught.value.detail
+
+
+def snapshot_project(event, snapshot_id):
+    with admitted(event, None, command="submissions.boundary_runtime.locked", revalidate=lambda fresh: None):
+        return SubmissionSnapshot.objects.get(pk=snapshot_id, submission__event=event).project
 
 
 def test_an_event_without_stages_gets_the_single_submission_stage_and_behaves_as_before(w):
@@ -72,10 +78,10 @@ def test_min_files_and_max_links_are_enforced_at_submit(w):
 def test_changing_the_setting_never_touches_a_submitted_snapshot(w):
     row = stage(w.event)
     first = run(w, "submit", save(w, links=[DEMO])["version"])
-    frozen = SubmissionSnapshot.objects.get(pk=first["snapshot_id"]).project
+    frozen = snapshot_project(w.event, first["snapshot_id"])
     row.required_link_kinds, row.version = ["repo"], row.version + 1
     row.save()
-    after = SubmissionSnapshot.objects.get(pk=first["snapshot_id"]).project
+    after = snapshot_project(w.event, first["snapshot_id"])
     assert after == frozen and after["stage"]["rules"]["required_link_kinds"] == []
     assert refused(lambda: run(w, "submit", first["version"]))[0] == "submission_link_required"  # The next submit.
 
@@ -162,7 +168,7 @@ def test_custom_answers_save_in_the_draft_and_freeze_at_submit(w):
     assert refused(lambda: run(w, "submit", saved["version"]))[0] == "submission_field_required"
     answered = run(w, "save", saved["version"], {"form_answers": {f"stage:{row.pk}": {"problem": "Flooding"}}})
     done = run(w, "submit", answered["version"])
-    frozen = SubmissionSnapshot.objects.get(pk=done["snapshot_id"]).project["stage"]
+    frozen = snapshot_project(w.event, done["snapshot_id"])["stage"]
     assert frozen["answers"] == {"problem": "Flooding"} and frozen["custom_fields"][0]["visible_to"] == "public"
 
 

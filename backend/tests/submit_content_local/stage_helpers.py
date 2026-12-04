@@ -31,6 +31,10 @@ class FakeBoundary:
 
     @contextmanager
     def locked(self, *, actor=None, event_id=None, team_id=None, action=None):
+        # The production boundary admits its own entry (boundary_runtime.locked); an event-private row such as
+        # HackathonSubmission may only be saved under that live admission (2e15ee960, never relaxed).
+        from apps.events.services_capabilities import admit_capabilities
+        admit_capabilities(self.event, "submissions.boundary_runtime.locked", revalidate=lambda fresh: None)
         with transaction.atomic():
             locked = Event.objects.select_for_update().get(pk=self.event.pk)
             leader = self.teams[team_id].leader_id if team_id in self.teams else None

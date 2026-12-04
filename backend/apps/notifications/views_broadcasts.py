@@ -47,8 +47,8 @@ class BroadcastCreateView(APIView):
         return Response(BroadcastOptionsSerializer({'plans': list(plans), 'machine_types': list(machine_types)}).data)
 
     @extend_schema(tags=['Member communication'], request=BroadcastInputSerializer,
-                   description='Identical title and message from the same sender in this space within '
-                               '10 minutes return the existing broadcast and original recipient count.',
+                   description='Identical title, message and audience segment from the same sender in this space '
+                               'within 10 minutes return the existing broadcast and original recipient count.',
                    responses={201: BroadcastResultSerializer, **errors(400, 401, 403, 404, 423, 503)})
     def post(self, request, makerspace_id):
         space = gate_local_action(request.user, rbac.Action.MANAGE_MEMBERS, Makerspace.objects.all(), field='pk',

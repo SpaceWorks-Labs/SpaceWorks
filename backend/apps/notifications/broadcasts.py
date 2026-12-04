@@ -76,6 +76,8 @@ def send_broadcast(space, *, actor, title, body, include_replay=False, **segment
                 makerspace=space, actor=actor, action='notification.broadcast_created',
                 target_type=MemberBroadcast._meta.label_lower, target_id=str(broadcast.pk),
             )
+            if entry.meta.get('segment') != segment:
+                continue
             count = entry.meta['recipient_count']
             return (broadcast, count, True) if include_replay else (broadcast, count)
     # Explicit cap prevents one HTTP transaction from enqueueing an unbounded roster.
@@ -84,7 +86,7 @@ def send_broadcast(space, *, actor, title, body, include_replay=False, **segment
         raise ValidationError({'segment': gettext('Choose a segment of at most 2000 members.')})
     broadcast = MemberBroadcast.objects.create(makerspace=space, created_by=actor, title=title, body=body)
     audit.record(actor, 'notification.broadcast_created', makerspace=space, target=broadcast,
-                 meta={'recipient_count': len(ids)})
+                 meta={'recipient_count': len(ids), 'segment': segment})
     from apps.makerspaces.notifications_p2_broadcasts import notify_broadcast
     for user_id in ids:
         notify_broadcast(broadcast, user_id=user_id, segment=segment)

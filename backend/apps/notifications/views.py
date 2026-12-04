@@ -158,10 +158,12 @@ class NotificationMarkAllReadView(APIView):
     def post(self, request, makerspace_id, *args, **kwargs):
         makerspace = _makerspace_for_manager(request.user, makerspace_id)
         with tenant_write(makerspace.pk):
-            rows = scope_feed(request.user, makerspace.pk, Notification.objects.filter(
-                makerspace=makerspace, read_at__isnull=True,
-            ))
-            updated = rows.update(read_at=timezone.now())
+            unread = Notification.objects.filter(makerspace=makerspace, read_at__isnull=True)
+            # Freeze candidates before scope_feed takes its machine-provenance snapshot.
+            candidates = list(unread.order_by().values_list("pk", flat=True))
+            rows = scope_feed(request.user, makerspace.pk, unread.filter(pk__in=candidates))
+            ids = list(rows.values_list("pk", flat=True))
+            updated = Notification.objects.filter(pk__in=ids, read_at__isnull=True).update(read_at=timezone.now())
             if updated:
                 audit.record(request.user, "notification.read_all", makerspace=makerspace, target=makerspace,
                              meta={"updated": updated})

@@ -9,6 +9,7 @@ from apps.machines.models import (
     MachineServiceRequest,
     MachineType,
 )
+from apps.makerspaces.models import MakerspaceMembership
 from tests.handout_roles import make_handout_member
 from tests.return_helpers import authenticated_client, make_member, make_space
 
@@ -38,12 +39,15 @@ def test_revoked_member_with_stale_operator_cannot_read_private_machine_surfaces
     space = make_space("p4-revoked-operator")
     operator = make_handout_member("p4-revoked-operator-user", space)
     machine = _machine(space, "p4-revoked-operator")
-    MachineOperator.objects.create(
+    stale_operator = MachineOperator.objects.create(
         machine=machine,
         user=operator,
         access_level=MachineOperator.AccessLevel.MANAGE,
     )
     _revoke(operator, space)
+    staff_membership = MakerspaceMembership.staff_tracks.get(makerspace=space, user=operator)
+    staff_membership.status = "revoked"
+    staff_membership.save(update_fields=["status"])
     client = authenticated_client(operator)
 
     responses = [
@@ -53,6 +57,11 @@ def test_revoked_member_with_stale_operator_cannot_read_private_machine_surfaces
     ]
 
     assert [response.status_code for response in responses] == [404, 404, 404]
+    for response in responses:
+        body = getattr(response, "data", None)
+        if isinstance(body, dict) and "code" in body:
+            assert body["code"] == "not_found"
+    assert MachineOperator.objects.filter(pk=stale_operator.pk).exists()
     assert not access.scope_machines_for_actor(
         operator, Machine.objects.filter(pk=machine.pk)
     ).exists()

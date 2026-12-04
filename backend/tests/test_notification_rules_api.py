@@ -67,8 +67,7 @@ def test_manager_gets_catalog_and_empty_mutes():
 
     assert response.status_code == 200
     catalog = response.data["catalog"]
-    # Hardware and printing (requester + staff each) plus the staff-only events and
-    # bookings streams, which have their own built-in managers.
+    # Programme updates and booking outcomes add requester entries after the base catalogue.
     assert [(entry["stream"], entry["audience"]) for entry in catalog] == [
         ("events", "staff"),
         ("bookings", "staff"),
@@ -76,6 +75,8 @@ def test_manager_gets_catalog_and_empty_mutes():
         ("hardware", "staff"),
         ("printing", "requester"),
         ("printing", "staff"),
+        ("events", "requester"),
+        ("bookings", "requester"),
     ]
     assert response.data["mutes"] == []
     assert response.data["channels"] == [

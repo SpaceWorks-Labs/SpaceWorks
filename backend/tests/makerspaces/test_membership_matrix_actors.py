@@ -129,13 +129,14 @@ def test_approving_into_a_priced_plan_opens_a_term_and_charges_its_start():
 def test_dues_and_a_plan_together_raise_two_independent_charges():
     makerspace = space(
         "actors-dues-and-plan", membership_dues_amount=Decimal("25.00"),
-        enabled_features=_features(TRACKING),
+        # Decisions 1148 and 1179 require both the space and the plan to opt in.
+        enabled_features=_features([*TRACKING, "membership.auto_renew"]),
     )
     boss = manager(makerspace, "actors-dues-and-plan-manager")
     joiner = user("actors-dues-and-plan-joiner")
     join = membership_services.request_membership(joiner, makerspace)
     plan = MembershipPlan.objects.create(
-        makerspace=makerspace, name="Monthly", interval="monthly", amount=Decimal("10"),
+        makerspace=makerspace, name="Monthly", interval="monthly", amount=Decimal("10"), auto_renew=True,
     )
     assert _approve(boss, join.id, member_role(makerspace), plan_id=plan.pk).status_code == 200
     MembershipTerm.objects.filter(membership__user=joiner).update(ends_at=timezone.now() + timedelta(days=3))

@@ -110,7 +110,8 @@ def test_manager_invitation_claim_remains_approval_gated_and_unverified_escape_h
     invitee = user("manager-invitee")
     invite = membership_services.invite_membership(actor, makerspace, invitee.email, member_role(makerspace))
     claimed = membership_services.claim_invitation(invitee, invite.id)
-    assert claimed.state == MembershipRequest.State.INVITED
+    # Decision 1227: claiming consumes the invitation and leaves it pending approval.
+    assert claimed.state == MembershipRequest.State.REQUESTED
     assert membership_services.approve_request(actor, claimed, member_role(makerspace)).status == "active"
 
     unverified = user("manual-invitee", verified=False)

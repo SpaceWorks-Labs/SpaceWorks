@@ -127,7 +127,7 @@ class TeammateSearchView(AccountOwnerView):
         ).exclude(pk=user.pk).distinct().select_related("account_profile")[:60]
         results = []
         for person in people:
-            row = _person(person, with_id=True) if account_is_listable(person) else None
+            row = _person(person, audience="owner") if account_is_listable(person) else None
             if row is not None:
                 results.append(row)
             if len(results) == 20:

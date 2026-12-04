@@ -88,7 +88,7 @@ def test_self_checkout_follows_the_lapsed_rule(status, ends_in_days, refused):
 def test_a_lapsed_member_cannot_presign_issue_evidence_but_can_presign_a_return(monkeypatch):
     monkeypatch.setattr(
         "apps.hardware_requests.self_checkout_contact.presigned_upload",
-        lambda key, content_type: {"url": "https://storage.test/upload", "fields": {}},
+        lambda key, content_type, **options: {"url": "https://storage.test/upload", "fields": {}},
     )
     makerspace = make_space("lapsed-presign")
     user = eligible_member(makerspace)

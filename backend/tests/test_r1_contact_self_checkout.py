@@ -31,7 +31,7 @@ def _fresh():
 @pytest.fixture
 def _storage(monkeypatch):
     monkeypatch.setattr("apps.hardware_requests.self_checkout_contact.presigned_upload",
-                        lambda key, content_type: {"url": "http://minio/evidence", "fields": {"key": key}})
+                        lambda key, content_type, **options: {"url": "http://minio/evidence", "fields": {"key": key}})
     monkeypatch.setattr("apps.evidence.storage.finalize_upload",
                         lambda evidence, max_bytes: EvidenceValidationResult(size=10, content_type="image/png"))
 

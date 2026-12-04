@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.audit import services as audit
 from apps.accounts import rbac
@@ -39,7 +40,8 @@ def assign_box(actor, request, box_code):
         locked = locked_request(request)
         if locked.status != HardwareRequest.Status.ACCEPTED:
             raise InvalidTransition(
-                f"Cannot assign box for hardware request with status {locked.status}."
+                gettext("Cannot assign box for hardware request with status {status}.").format(
+                    status=gettext(locked.get_status_display()).lower())
             )
 
         box = Box.objects.select_for_update().filter(
@@ -48,7 +50,7 @@ def assign_box(actor, request, box_code):
             is_active=True,
         ).first()
         if box is None:
-            raise BoxValidationError("Unknown or inactive box.")
+            raise BoxValidationError(gettext("Unknown or inactive box."))
 
         occupied = HardwareRequest.objects.filter(
             assigned_box=box,
@@ -58,7 +60,7 @@ def assign_box(actor, request, box_code):
             ],
         ).exclude(pk=locked.pk)
         if occupied.exists() or _active_public_container_loan_exists(box):
-            raise BoxUnavailable("Box is already out on another loan.")
+            raise BoxUnavailable(gettext("Box is already out on another loan."))
 
         locked.assigned_box = box
         locked.save(update_fields=["assigned_box", "updated_at"])
@@ -109,32 +111,34 @@ def issue_request(actor, request, evidence_id, remark="", asset_qr_payloads=None
         evidence_type=EvidencePhoto.EvidenceType.ISSUE,
     ).first()
     if evidence is None:
-        raise RequestValidationError("Invalid issue evidence.")
+        raise RequestValidationError(gettext("Invalid issue evidence."))
     if request.status != HardwareRequest.Status.ACCEPTED:
         raise InvalidTransition(
-            f"Cannot issue hardware request with status {request.status}."
+            gettext("Cannot issue hardware request with status {status}.").format(
+                status=gettext(request.get_status_display()).lower())
         )
 
     try:
         finalized = storage.finalize_upload(evidence, settings.EVIDENCE_MAX_BYTES)
     except storage.EvidenceObjectValidationError as exc:
         if exc.code == "missing":
-            raise EvidenceNotUploaded("Issue evidence has not been uploaded.") from exc
+            raise EvidenceNotUploaded(gettext("Issue evidence has not been uploaded.")) from exc
         raise RequestValidationError(
-            "Issue evidence is invalid or exceeds the size limit."
+            gettext("Issue evidence is invalid or exceeds the size limit.")
         ) from exc
     if finalized is None:
-        raise EvidenceNotUploaded("Issue evidence has not been uploaded.")
+        raise EvidenceNotUploaded(gettext("Issue evidence has not been uploaded."))
 
     with transaction.atomic():
         Makerspace.objects.select_for_update().get(pk=request.makerspace_id)
         locked = locked_request(request)
         if locked.status != HardwareRequest.Status.ACCEPTED:
             raise InvalidTransition(
-                f"Cannot issue hardware request with status {locked.status}."
+                gettext("Cannot issue hardware request with status {status}.").format(
+                    status=gettext(locked.get_status_display()).lower())
             )
         if not lock_evidence_for_attachment(evidence.pk):
-            raise RequestValidationError("Evidence has expired under the retention policy.")
+            raise RequestValidationError(gettext("Evidence has expired under the retention policy."))
         # Promotion and byte validation happen before this domain transaction so its
         # request/evidence row locks never span S3 I/O. Quota remains charged at the
         # consuming workflow boundary and only for PUT-backed managed storage.
@@ -145,10 +149,10 @@ def issue_request(actor, request, evidence_id, remark="", asset_qr_payloads=None
             box_id=locked.assigned_box_id,
             context=BoxScan.Context.ISSUE,
         ).exists():
-            raise RequestValidationError("Box scan required before issue.")
+            raise RequestValidationError(gettext("Box scan required before issue."))
         assigned_box = Box.objects.select_for_update().get(pk=locked.assigned_box_id)
         if _active_public_container_loan_exists(assigned_box):
-            raise BoxUnavailable("Box is already out on another loan.")
+            raise BoxUnavailable(gettext("Box is already out on another loan."))
 
         if rejects_by_item:
             validate_broken_rejects(locked, rejects_by_item)
@@ -220,7 +224,8 @@ def set_return_due(actor, request, return_due_at):
             HardwareRequest.Status.PARTIALLY_RETURNED,
         }:
             raise InvalidTransition(
-                f"Cannot set return due time for hardware request with status {locked.status}."
+                gettext("Cannot set return due time for hardware request with status {status}.").format(
+                    status=gettext(locked.get_status_display()).lower())
             )
         previous = locked.return_due_at
         effective = guest_lending.cap_due(locked.makerspace, locked.requester, return_due_at, staff_entered=True)
@@ -258,7 +263,7 @@ def _active_public_container_loan_exists(box):
 def _raise_issue_conflict(exc):
     constraint = constraint_name(exc)
     if constraint == "uniq_active_loan_per_box":
-        raise BoxUnavailable("Box is already out on another loan.") from exc
+        raise BoxUnavailable(gettext("Box is already out on another loan.")) from exc
     if constraint and "issue_evidence" in constraint:
-        raise RequestValidationError("Evidence already used.") from exc
-    raise InvalidTransition("Could not issue request due to a conflict.") from exc
+        raise RequestValidationError(gettext("Evidence already used.")) from exc
+    raise InvalidTransition(gettext("Could not issue request due to a conflict.")) from exc

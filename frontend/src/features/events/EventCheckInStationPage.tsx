@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 
 import { KioskLayout } from "../../components/layouts";
+import { StructuredApiError } from "../../lib/api/errors";
 import { useStationConnection } from "../kiosk/useStationConnection";
 import {
   downloadStationRoster,
@@ -25,7 +26,11 @@ export function EventCheckInStationPage() {
 
   async function submit(pin: string) { setPending(true); setError(null);
     try { await startStationSession(stationToken, pin); setActive(true); }
-    catch { setError(t`The station credential is invalid or outside its event window.`); }
+    catch (failure) {
+      if (failure instanceof TypeError) setError(t`Can't reach the server. Check the connection and try again.`);
+      else if (failure instanceof StructuredApiError && failure.status === 429) setError(t`Too many attempts. Wait a minute and try again.`);
+      else setError(t`The station credential is invalid or outside its event window.`);
+    }
     finally { setPending(false); }
   }
 

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
+import { StructuredApiError } from "../../lib/api/errors";
 import { EventCheckInStationPage } from "./EventCheckInStationPage";
 import { endStationSession, startStationSession } from "../staff/eventCheckInOfflineApi";
 import { loadOfflineState, wipeOfflineState, type OfflineCheckInState } from "../staff/eventCheckInOfflineStore";
@@ -14,13 +15,27 @@ beforeEach(() => {
   vi.mocked(wipeOfflineState).mockResolvedValue(undefined);
   vi.mocked(endStationSession).mockResolvedValue(undefined);
 });
-async function unlock() {
+function submitPin() {
   render(<MemoryRouter initialEntries={["/event-check-in/token"]}><Routes><Route path="/event-check-in/:stationToken" element={<EventCheckInStationPage />} /></Routes></MemoryRouter>);
   fireEvent.change(screen.getByLabelText("Station PIN"), { target: { value: "12345678" } });
   fireEvent.click(screen.getByRole("button", { name: "Unlock station" }));
+}
+async function unlock() {
+  submitPin();
   await screen.findByText("Offline operator ready");
   expect(startStationSession).toHaveBeenCalledWith("token", "12345678");
 }
+it.each([
+  [new TypeError("Failed to fetch"), "Can't reach the server. Check the connection and try again."],
+  [new StructuredApiError(429, { code: "throttled" }), "Too many attempts. Wait a minute and try again."],
+  [new StructuredApiError(423, { code: "tenant_migration_quiesced" }), "The station credential is invalid or outside its event window."],
+])("explains an unlock failure %s", async (failure, message) => {
+  vi.mocked(startStationSession).mockRejectedValueOnce(failure);
+  submitPin();
+  expect(await screen.findByText(message)).toBeVisible();
+  expect(screen.queryByText("Offline operator ready")).toBeNull();
+});
+
 it("keeps unsynced check-ins until explicit discard, then destroys local data before ending the session", async () => {
   vi.mocked(loadOfflineState).mockResolvedValue({ operations: [{ operation_id: "queued" }] } as unknown as OfflineCheckInState);
   await unlock();

@@ -9,9 +9,9 @@ import { reportCommands } from "./reportCommands";
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("../../lib/api", () => ({ staffRequest: request }));
 
-const mount = (allowedTabs: string[], actions: string[] = []) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+const mount = (allowedTabs: string[], actions: string[] = [], space?: Parameters<typeof CommandPalette>[0]["space"]) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
   <MemoryRouter><CommandPalette makerspaceId={7} makerspaceSlug="forge" allowedTabs={allowedTabs} guestOnly={false} singleTenantLocked={false}
-    ownerName="sam" actions={actions} open onOpenChange={vi.fn()} /></MemoryRouter></QueryClientProvider>);
+    ownerName="sam" actions={actions} space={space} open onOpenChange={vi.fn()} /></MemoryRouter></QueryClientProvider>);
 
 beforeEach(() => { request.mockReset(); request.mockResolvedValue({ results: [] }); });
 
@@ -39,6 +39,19 @@ describe("decision 248: new reports are findable by the roles that can open them
     expect(keys(["manage_members"])).toEqual(["roster-export", "guest-passes-export", "volunteer-hours-export", "minors-consent-export"]);
     expect(reportCommands(["manage_members"], ["members"], false)).toEqual([]);
     expect(reportCommands([], ["reports"], true)).toHaveLength(10);
+  });
+
+  it("uses the active space's switches even for a superadmin", () => {
+    const enabled_modules = ["reports", "membership", "machines", "public_inventory"];
+    const enabled_features = ["membership.guest_passes"];
+    const keys = reportCommands([], ["reports"], true, { enabled_modules, enabled_features }).map(command => command.query.report);
+    expect(keys).toEqual(["roster-export", "guest-passes-export", "staff-roster-export"]);
+  });
+
+  it("omits a report command when its source is off", () => {
+    mount(["reports"], ["edit_inventory", "view_inventory"], { enabled_modules: ["reports", "public_inventory"], enabled_features: [] });
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "valuation" } });
+    expect(screen.queryByRole("option", { name: "Report: Inventory valuation" })).toBeNull();
   });
 
   it("shows a report command once the person types", async () => {

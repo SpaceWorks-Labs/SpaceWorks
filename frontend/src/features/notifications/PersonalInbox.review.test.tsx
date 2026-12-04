@@ -2,6 +2,8 @@ import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { i18n } from "@lingui/core";
+import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 import { PersonalInbox } from "./PersonalInbox";
 
 const { memberRequest } = vi.hoisted(() => ({ memberRequest: vi.fn() }));
@@ -25,6 +27,31 @@ describe("member inbox", () => {
       expect(memberRequest).toHaveBeenCalledWith("/notifications/inbox/7/1/read", { method: "POST" });
       expect(screen.queryByRole("button", { name: "Mark read" })).not.toBeInTheDocument();
     } finally { rendered.unmount(); client.clear(); memberRequest.mockReset(); }
+  });
+
+  it("marks only the selected family and refreshes the global unread count", async () => {
+    let unread = 2;
+    const locale = i18n.locale;
+    i18n.loadAndActivate({ locale: "fr", messages: { [generateMessageId("Bookings")]: "Réservations" } });
+    memberRequest.mockImplementation(async (path: string, options?: RequestInit) => {
+      if (options?.method === "POST") { unread -= 1; return { updated: 1 }; }
+      if (path.endsWith("/unread-count")) return { count: unread };
+      if (path.endsWith("/families")) return { families: ["bookings", "events"] };
+      return { count: 0, next: null, previous: null, results: [] };
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const rendered = render(<QueryClientProvider client={client}><MemoryRouter><PersonalInbox makerspaceId={7} member /></MemoryRouter></QueryClientProvider>);
+    try {
+      expect(await screen.findByText("(2 unread)")).toBeVisible();
+      fireEvent.click(await screen.findByRole("button", { name: "Filters" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Réservations" }));
+      fireEvent.click(screen.getByRole("button", { name: "Show results" }));
+      fireEvent.click(screen.getByRole("button", { name: "Mark all read" }));
+      expect(await screen.findByText("(1 unread)")).toBeVisible();
+      expect(memberRequest.mock.calls.filter(([, options]) => options?.method === "POST")).toEqual([
+        ["/notifications/inbox/7/read-all?feature=bookings", { method: "POST" }],
+      ]);
+    } finally { rendered.unmount(); client.clear(); memberRequest.mockReset(); i18n.activate(locale); }
   });
 
   it.each(["//external.test", "/\\external.test", "/\t/external.test", "/\n/external.test", "/\x7fpath"])(

@@ -20,6 +20,7 @@ from django.db import connection, transaction
 
 from apps.audit import services as audit
 from apps.integrations.notification_cutover import guarded
+from config.locale_resolution import display
 
 from .capability_purge_plans import BY_KEY, PLANS
 from .module_purge import (
@@ -33,7 +34,7 @@ def purgeable_capabilities(makerspace):
     """Every plan with its switch state and preview counts, for the console."""
     stored = set(makerspace.enabled_features or [])
     return [
-        {"key": plan.key, "summary": plan.summary, "switched_on": plan.key in stored,
+        {"key": plan.key, "summary": display(plan.summary), "switched_on": plan.key in stored,
          "counts": plan.preview(makerspace)}
         for plan in PLANS
     ]

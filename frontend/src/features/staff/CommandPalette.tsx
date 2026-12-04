@@ -67,7 +67,7 @@ export function CommandPalette({ makerspaceId, makerspaceSlug, allowedTabs, gues
     .map((tab) => ({ key: `tab-${tab}`, label: t`Go to ${TAB_LABELS[tab] ?? tab}`, tab }));
   commands.push(...quickCreateCommands(actions, allowedTabs, isSuperadmin).filter(command => command.label.toLowerCase().includes(search.toLowerCase().trim())));
   // Reports are listed only once something is typed, so the empty palette stays a short list of pages.
-  if (needle) commands.push(...reportCommands(actions, allowedTabs, isSuperadmin).filter(command => command.label.toLowerCase().includes(needle)));
+  if (needle) commands.push(...reportCommands(actions, allowedTabs, isSuperadmin, space).filter(command => command.label.toLowerCase().includes(needle)));
   // Decision 1093: settings from the one shared catalog, each only when this actor may open it.
   if (needle) commands.push(...searchHub(settingsSearchEntries({ actions, isSuperadmin, allowedTabs, space, platformHosting }), needle)
     .slice(0, SETTINGS_LIMIT).map(settingCommand));

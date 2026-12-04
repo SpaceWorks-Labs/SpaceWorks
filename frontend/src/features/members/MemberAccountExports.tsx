@@ -16,6 +16,15 @@ const exportStatusLabel = (status: string) => {
     default: return t`Unknown`;
   }
 };
+function exportFailureLabel(code?: string) {
+  switch (code) {
+    case "deadline_exceeded": return t`This export took too long. Request a new export to try again.`;
+    case "storage_error": return t`Export storage was unavailable. Request a new export to try again.`;
+    case "quota_exceeded": return t`This space reached its data export limit.`;
+    default: return t`Could not prepare your records.`;
+  }
+}
+
 const exportStatusTone = (status: string) => (status === "available" ? "success" : status === "failed" ? "danger" : "warn");
 
 export function MemberAccountExports({ makerspaceId }: { makerspaceId: number }) {
@@ -35,7 +44,7 @@ export function MemberAccountExports({ makerspaceId }: { makerspaceId: number })
     <ErrorBlock error={create.error} onRetry={dailyLimit ? undefined : () => { if (!create.isPending) create.mutate(); }} />
     <ErrorBlock error={download.error} onRetry={() => { if (!download.isPending && download.variables) download.mutate(download.variables); }} />
     {rows.data?.results.map((job) => <div key={job.id} className="border-t border-line pt-3"><p className="flex flex-wrap items-center gap-2 break-words text-sm text-ink">{t`Requested ${formatDateTime(job.created_at)}`}<StatusPill tone={exportStatusTone(job.status)} label={exportStatusLabel(job.status)} /></p>
-      {job.status === "failed" ? <p role="alert" className="text-sm text-danger">{job.failure_detail}</p> : null}
+      {job.status === "failed" ? <p role="alert" className="text-sm text-danger">{exportFailureLabel(job.failure_code)}</p> : null}
       {job.status === "available" && new Date(job.expires_at).getTime() > Date.now() ? <button type="button" className="desk-button mt-2" disabled={download.isPending} onClick={() => download.mutate(job.id)}>{t`Prepare download link`}</button> : null}
     </div>)}
     {download.data ? <p className="flex flex-wrap items-center gap-3 text-sm text-muted"><a className="desk-button-primary w-full sm:w-auto" href={download.data.url} rel="noreferrer">{t`Download ZIP`}</a><span>{t`This link expires at ${formatTime(download.data.expires_at)}.`}</span></p> : null}

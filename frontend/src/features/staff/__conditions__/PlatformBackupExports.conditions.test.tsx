@@ -101,7 +101,7 @@ describe("backup and restore by role and deployment mode", () => {
 });
 
 const job = (over: object = {}) => ({ id: "j1", fidelity: "REDACTED", status: "available", manifest: { total_rows: 12 }, failure_code: "", failure_detail: "",
-  snapshot_at: null, completed_at: null, expires_at: "2026-12-01T00:00:00Z", created_at: "2026-11-01T00:00:00Z", ...over });
+  snapshot_at: null, completed_at: null, expires_at: "2999-01-01T00:00:00Z", created_at: "2026-11-01T00:00:00Z", ...over });
 function exportsPanel(rows: object[]) {
   mocks.exportsList.mockResolvedValue(rows);
   const { qc, invalidate } = client();

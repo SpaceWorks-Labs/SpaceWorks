@@ -12,8 +12,6 @@ export type PublicSurfaceFields = {
   delivery_mode?: DeliveryMode | null;
 };
 
-export const DELIVERY_LABELS: Record<DeliveryMode, string> = { in_person: t`In person`, online: t`Online`, hybrid: t`Hybrid` };
-
 export function surfaceOf(event: object | undefined | null): PublicSurfaceFields {
   return (event ?? {}) as PublicSurfaceFields;
 }
@@ -21,5 +19,6 @@ export function surfaceOf(event: object | undefined | null): PublicSurfaceFields
 /** The mode chip text, or null when the space does not use online events. */
 export function deliveryLabel(event: object | undefined | null) {
   const mode = surfaceOf(event).delivery_mode;
-  return mode ? DELIVERY_LABELS[mode] : null;
+  const labels: Record<DeliveryMode, string> = { in_person: t`In person`, online: t`Online`, hybrid: t`Hybrid` };
+  return mode ? labels[mode] : null;
 }

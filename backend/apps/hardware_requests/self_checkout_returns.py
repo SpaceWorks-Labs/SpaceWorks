@@ -42,12 +42,12 @@ def return_tool(
     """
     remark = str(remark or "").strip()
     if not remark:
-        raise RequestValidationError("Return remark is required.")
+        raise RequestValidationError(gettext("Return remark is required."))
     # Same ordering rule as checkout_tool: an unservable makerspace must not reach
     # evidence handling. Re-read for the same stale-instance reason; the locked recheck
     # inside the transaction remains the authority.
     if not is_servable(Makerspace.objects.get(pk=makerspace.pk)):
-        raise RequestValidationError("Makerspace is not available.")
+        raise RequestValidationError(gettext("Makerspace is not available."))
     evidence = _public_evidence(
         makerspace, requester, evidence_id, EvidencePhoto.EvidenceType.RETURN
     )
@@ -55,7 +55,7 @@ def return_tool(
     with transaction.atomic():
         makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
         if not is_servable(makerspace):
-            raise RequestValidationError("Makerspace is not available.")
+            raise RequestValidationError(gettext("Makerspace is not available."))
         _lock_unused_evidence(evidence, issue=False)
         charge_storage_once(evidence, finalized.size)
         mark_consumed(evidence)
@@ -67,11 +67,11 @@ def return_tool(
             .first()
         )
         if loan is None:
-            raise InvalidTransition("This QR code is not currently checked out.")
+            raise InvalidTransition(gettext("This QR code is not currently checked out."))
         if loan.requester_id != requester.id or (
             contact is not None and loan.request.anonymous_payload_fingerprint != contact.key
         ):
-            raise RequesterBlocked("This tool was checked out by a different user.")
+            raise RequesterBlocked(gettext("This tool was checked out by a different user."))
 
         resolutions = [{"item": item, "returned": remaining_quantity(item), "damaged": 0, "missing": 0}
                        for item in loan.request.items.all() if remaining_quantity(item) > 0]

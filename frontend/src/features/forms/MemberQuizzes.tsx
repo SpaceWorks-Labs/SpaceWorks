@@ -1,9 +1,9 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
 import { LogoLoader } from "../../components/LogoLoader";
-import { ErrorText, StatusPill } from "../../components/ui";
+import { ConfirmDialog, ErrorText, StatusPill } from "../../components/ui";
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { isRetryable, StructuredApiError } from "../../lib/api/errors";
 import { isSurfaceOff } from "../../lib/api";
@@ -34,6 +34,7 @@ function TestTaker({ makerspaceId, quizId, onDone }: { makerspaceId: number; qui
   const quiz = useQuery({ queryKey: quizKeys.memberOne(makerspaceId, quizId), queryFn: () => quizMemberApi.get(makerspaceId, quizId) });
   const history = useQuery({ queryKey: quizKeys.memberAttempts(makerspaceId, quizId), queryFn: () => quizMemberApi.attempts(makerspaceId, quizId) });
   const [state, setState] = useState<FormState>(EMPTY);
+  const [confirming, setConfirming] = useState(false);
   const submit = useMutation({
     mutationFn: () => quizMemberApi.submit(makerspaceId, quizId, memberFormInput(quiz.data!.schema!, state).answers, quiz.data!.revision),
     onSuccess: async () => { setState(EMPTY); await client.invalidateQueries({ queryKey: quizKeys.member(makerspaceId) }); },
@@ -43,25 +44,42 @@ function TestTaker({ makerspaceId, quizId, onDone }: { makerspaceId: number; qui
       if (error instanceof StructuredApiError && error.code === "quiz_changed") {
         setState(EMPTY);
         await client.invalidateQueries({ queryKey: quizKeys.memberOne(makerspaceId, quizId) });
+      } else if (error instanceof StructuredApiError && error.code === "awaiting_review") {
+        await client.invalidateQueries({ queryKey: quizKeys.memberAttempts(makerspaceId, quizId) });
       }
     },
   });
   const changed = submit.error instanceof StructuredApiError && submit.error.code === "quiz_changed";
+  const reviewConflict = submit.error instanceof StructuredApiError && submit.error.code === "awaiting_review";
   const left = history.data?.attempts_left;
   const passed = history.data?.results.some(row => row.status === "passed");
-  const locked = left === 0 || passed;
+  const awaitingReview = history.data?.results.some(row => row.status === "pending_review") ?? false;
+  const locked = !awaitingReview && (left === 0 || passed);
+  const maxAttempts = quiz.data?.schema?.quiz?.max_attempts;
+  const submitDisabled = !history.isSuccess || awaitingReview || locked || submit.isPending;
+  const commit = () => { if (!submitDisabled) submit.mutate(); };
   return <section aria-label={quiz.data?.title ?? t`Test`} className="grid gap-3">
     {quiz.isLoading || history.isLoading ? <LogoLoader label={t`Loading test…`} size={48} className="min-h-16 py-3" /> : null}
     <QueryErrors queries={[quiz, history]} />
     {quiz.data ? <><h3 className="title-section">{quiz.data.title}</h3>{quiz.data.description ? <p className="text-sm text-muted">{quiz.data.description}</p> : null}</> : null}
     {left != null ? <p className="text-sm text-muted" role="status">{t`Attempts left`}: {left}</p> : null}
+    {awaitingReview ? <p className="text-sm" role="status">{t`Your last attempt is waiting for staff to grade it.`}</p> : null}
     {locked ? <p className="text-sm" role="status">{passed ? t`You have passed this test.` : t`You have used every attempt.`}</p>
-      : quiz.data?.schema ? <form className="grid gap-4" onSubmit={e => { e.preventDefault(); if (!submit.isPending) submit.mutate(); }}>
+      : quiz.data?.schema ? <form className="grid gap-4" onSubmit={e => {
+        e.preventDefault();
+        if (submitDisabled) return;
+        if (maxAttempts != null) setConfirming(true);
+        else commit();
+      }}>
         <FormV2Fields schema={quiz.data.schema} value={state} onChange={setState} allowSavedDetails={false} showDisclosure={false} />
-        <button className="desk-button-primary min-h-11 justify-self-start" type="submit" disabled={submit.isPending}>{t`Submit answers`}</button>
+        <button className="desk-button-primary min-h-11 justify-self-start" type="submit" disabled={submitDisabled}>{t`Submit answers`}</button>
       </form> : null}
+    {confirming && maxAttempts != null ? <ConfirmDialog open title={t`Submit this attempt?`}
+      message={plural(maxAttempts, { one: "This uses your only attempt.", other: "This uses 1 of your # attempts." })}
+      confirmLabel={t`Submit answers`} onCancel={() => setConfirming(false)}
+      onConfirm={() => { setConfirming(false); commit(); }} /> : null}
     {changed ? <p role="alert" className="text-sm text-danger">{t`This test was edited while you were answering. The new questions are loaded. Your answers were cleared and no attempt was used, so answer again.`}</p>
-      : submit.error ? <p role="alert" className="text-sm text-danger">{guestErrorText(submit.error)}</p> : null}
+      : submit.error && !(awaitingReview && reviewConflict) ? <p role="alert" className="text-sm text-danger">{guestErrorText(submit.error)}</p> : null}
     {submit.data ? <ul aria-label={t`Your result`} className="grid gap-2"><AttemptSummary attempt={submit.data} /></ul> : null}
     {history.data?.results.length ? <><h4 className="text-sm font-semibold">{t`Your attempts`}</h4>
       <ul className="grid gap-2">{history.data.results.map(row => <AttemptSummary key={row.id} attempt={row} />)}</ul></> : null}

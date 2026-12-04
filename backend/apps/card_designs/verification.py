@@ -84,8 +84,10 @@ def check(token, request=None):
               "timezone": getattr(row.makerspace, "timezone", "") or "UTC"}
     if standing == "revoked":
         if row.retired_reason == CardVerifyToken.Retired.REISSUED:
-            result["note"] = "A newer card was issued."
+            result["note"] = gettext("A newer card was issued.")
         return result
+    if kind == "staff_card":
+        result["staff_card"] = True
     values = spec.snapshot(card)
     result["label"] = _label(kind, card, values)
     result["number"] = values.get("number") or None

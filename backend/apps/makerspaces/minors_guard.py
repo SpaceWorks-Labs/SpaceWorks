@@ -13,6 +13,7 @@ at the desk check them in, and that staff check-in is the attestation that the g
 is not part of this (owner, 2026-11-10).
 """
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.makerspaces.community_policy import CommunityError, minors_on, policy_for
 from apps.makerspaces.minors import active_terms, age_of, current_consent, is_minor, profile_for
@@ -23,11 +24,11 @@ PURPOSES = ("membership", "event", "guest_pass", "presence", "borrow", "machine"
 
 def _consent_code(profile, makerspace):
     if active_terms(makerspace) is None:
-        return "guardian_terms_missing", "This space has not published guardian consent terms yet.", 409
+        return "guardian_terms_missing", gettext("This space has not published guardian consent terms yet."), 409
     if GuardianConsent.objects.filter(profile=profile).exists():
         return ("guardian_consent_expired",
-                "The guardian's consent has expired, been withdrawn, or was given for older terms.", 403)
-    return "guardian_consent_required", "A guardian must sign the consent before this person can take part.", 403
+                gettext("The guardian's consent has expired, been withdrawn, or was given for older terms."), 403)
+    return "guardian_consent_required", gettext("A guardian must sign the consent before this person can take part."), 403
 
 
 def evaluate(user, makerspace, purpose, *, staff_present=False, now=None):
@@ -39,18 +40,18 @@ def evaluate(user, makerspace, purpose, *, staff_present=False, now=None):
     if not is_minor(profile, policy):
         return None
     if not policy.minors_admitted:
-        return "minor_not_admitted", "This space does not admit people under the age of majority.", 403
+        return "minor_not_admitted", gettext("This space does not admit people under the age of majority."), 403
     age = age_of(profile)
     if age is not None and age < policy.minors_minimum_age:
-        return "minor_below_minimum_age", "This person is under the minimum age for this space.", 403
+        return "minor_below_minimum_age", gettext("This person is under the minimum age for this space."), 403
     if current_consent(profile, now or timezone.now()) is None:
         return _consent_code(profile, makerspace)
     if purpose == "presence" and policy.guardian_must_be_present and not staff_present:
-        return "guardian_presence_required", "A guardian must be present: ask staff at the desk to check in.", 403
+        return "guardian_presence_required", gettext("A guardian must be present: ask staff at the desk to check in."), 403
     if purpose == "borrow" and not policy.minors_may_borrow:
-        return "minor_borrowing_not_allowed", "This space does not lend to people under the age of majority.", 403
+        return "minor_borrowing_not_allowed", gettext("This space does not lend to people under the age of majority."), 403
     if purpose == "machine" and not policy.minors_may_use_machines:
-        return "minor_machines_not_allowed", "This space does not let people under the age of majority use machines.", 403
+        return "minor_machines_not_allowed", gettext("This space does not let people under the age of majority use machines."), 403
     return None
 
 

@@ -8,8 +8,6 @@ import { previewReminder, useReminderSettings, useSaveReminderSettings, type Rem
   type ReminderSettingsWrite, type ReminderWording } from "./reminderMessagingApi";
 import { countSms } from "./smsSegments";
 
-const CHANNEL_LABELS: Record<string, string> = { whatsapp: t`WhatsApp`, sms: t`SMS`, telegram: t`Telegram`,
-  slack: t`Slack`, mattermost: t`Mattermost`, discord: t`Discord` };
 const BLANK: ReminderWording = { email_subject: "", email_body: "", short_text: "" };
 
 /** Edits one reminder kind's copy; blank fields fall back to the default shown as the placeholder. */
@@ -86,7 +84,9 @@ export function ReminderMessagingPanel({ makerspaceId }: { makerspaceId: number 
     }
   };
   const attempted = save.variables;
-  const name = (channel: string) => CHANNEL_LABELS[channel] ?? channel;
+  const channelLabels: Record<string, string> = { whatsapp: t`WhatsApp`, sms: t`SMS`, telegram: t`Telegram`,
+    slack: t`Slack`, mattermost: t`Mattermost`, discord: t`Discord` };
+  const name = (channel: string) => channelLabels[channel] ?? channel;
   return <div className="grid min-w-0 gap-4 py-4">
     <p className="text-sm text-muted">{t`Each reminder is sent once per member: on the channel they prefer, then the order below, then email. Quiet hours delay a reminder, never drop it, and a member who replies STOP is skipped on that channel.`}</p>
     <p className="text-sm text-muted">{data.whatsapp_note}</p>

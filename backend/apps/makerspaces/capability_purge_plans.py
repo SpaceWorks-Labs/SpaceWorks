@@ -13,6 +13,8 @@ only what this capability owns, model imports function-local.
 from dataclasses import dataclass
 from typing import Callable
 
+from django.utils.translation import gettext_noop
+
 from .module_purge_collectors import (
     maintenance_delete,
     maintenance_private_key_sizes,
@@ -143,30 +145,33 @@ _machine_warranty, _inventory_warranty = _warranty("machine"), _warranty("asset"
 
 PLANS = (
     CapabilityPurgePlan(
-        "machines.maintenance", "Machine maintenance schedules, logs, log documents, calendar feeds, machine "
-        "work orders and the downtime ledger.",
+        "machines.maintenance", gettext_noop(
+            "Machine maintenance schedules, logs, log documents, calendar feeds, machine work orders and the downtime ledger."
+        ),
         _maintenance_delete, _maintenance_preview_all, maintenance_private_keys,
         maintenance_private_key_sizes, rollback_module="maintenance",
     ),
     CapabilityPurgePlan(
-        "machines.tobuy", "Machine-consumable (printing) To-Buy rows and their receipts. Inventory rows stay.",
+        "machines.tobuy", gettext_noop("Machine-consumable (printing) To-Buy rows and their receipts. Inventory rows stay."),
         _machine_tobuy[0], _machine_tobuy[1], _machine_tobuy[2],
     ),
     CapabilityPurgePlan(
-        "inventory.tobuy", "Inventory (hardware) To-Buy rows and their receipts. Machine-consumable rows stay.",
+        "inventory.tobuy", gettext_noop("Inventory (hardware) To-Buy rows and their receipts. Machine-consumable rows stay."),
         _inventory_tobuy[0], _inventory_tobuy[1], _inventory_tobuy[2],
     ),
     CapabilityPurgePlan(
-        "machines.warranty", "Warranty records and documents on machines. Asset warranties stay.",
+        "machines.warranty", gettext_noop("Warranty records and documents on machines. Asset warranties stay."),
         _machine_warranty[0], _machine_warranty[1], _machine_warranty[2],
     ),
     CapabilityPurgePlan(
-        "inventory.warranty", "Warranty records and documents on inventory assets. Machine warranties stay.",
+        "inventory.warranty", gettext_noop("Warranty records and documents on inventory assets. Machine warranties stay."),
         _inventory_warranty[0], _inventory_warranty[1], _inventory_warranty[2],
     ),
     CapabilityPurgePlan(
-        "machines.sessions", "Machine sessions and their staff corrections. Charges they raised stay in the "
-        "ledger, and the machine-usage entries they wrote stay with the machine.",
+        "machines.sessions", gettext_noop(
+            "Machine sessions and their staff corrections. Charges they raised stay in the "
+            "ledger, and the machine-usage entries they wrote stay with the machine."
+        ),
         _sessions_delete, _sessions_preview,
     ),
 )

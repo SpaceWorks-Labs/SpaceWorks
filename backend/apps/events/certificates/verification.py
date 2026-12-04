@@ -1,5 +1,7 @@
 from zoneinfo import ZoneInfo
 
+from django.utils.translation import gettext, gettext_noop
+
 from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -15,9 +17,9 @@ from apps.makerspaces.servability import is_servable
 from .models import EventCertificatePublicationPolicy
 from .output_serializers import VerificationSerializer
 
-NOTES = {"attendance_corrected": "It was withdrawn after the organisers corrected their records.",
-         "event_cancelled": "It was withdrawn because the event was cancelled.",
-         "staff_revoked": "It was withdrawn by the organisers."}
+NOTES = {"attendance_corrected": gettext_noop("It was withdrawn after the organisers corrected their records."),
+         "event_cancelled": gettext_noop("It was withdrawn because the event was cancelled."),
+         "staff_revoked": gettext_noop("It was withdrawn by the organisers.")}
 
 
 class VerifyThrottle(AnonRateThrottle):
@@ -30,8 +32,11 @@ def project(verification_id, request=None):
     row = verified_row(verification_id, request)
     from .merge import frozen_merge, kind_title
     valid = row.status == "active"
-    note = (f"This certificate is valid. It was issued by {row.issuer_name}." if valid
-            else "This certificate is no longer valid. " + NOTES.get(row.revocation_reason, NOTES["staff_revoked"]))
+    if valid:
+        note = gettext("This certificate is valid. It was issued by {issuer}.").format(issuer=row.issuer_name)
+    else:
+        reason = gettext(NOTES.get(row.revocation_reason, NOTES["staff_revoked"]))
+        note = gettext("This certificate is no longer valid. {reason}").format(reason=reason)
     return {"event": row.event_title, "date": row.event_starts_at.astimezone(ZoneInfo(row.event_timezone_name)).date(),
             "status": "valid" if valid else "revoked", "issuer": row.issuer_name, "kind": row.kind,
             "kind_title": kind_title(row.kind), "award": frozen_merge(row).get("award", ""),

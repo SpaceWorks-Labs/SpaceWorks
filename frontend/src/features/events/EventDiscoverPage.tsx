@@ -51,6 +51,7 @@ export function EventDiscoverPage() {
   const query = useQuery({ queryKey: ["event-discover", filters, page], staleTime: 0,
     queryFn: () => publicV1Request<Results>(`/discover/events/?${new URLSearchParams(Object.fromEntries(Object.entries({ ...filters, page: String(page) }).filter(([, value]) => value)))}`),
   });
+  const availabilityLabels: Record<string, string> = { Available: t`Available`, Limited: t`Limited`, Full: t`Full` };
   return <PublicLayout makerspace={{ name: "Space Works", slug: "", homeHref: "/" }}
     nav={[{ label: t`Home`, href: "/" }, { label: t`Discover resources`, href: "/discover/bookings" }]}
     headerAction={{ label: t`Sign in`, href: "/member" }} liveStatus={<ThemeToggle />}
@@ -83,8 +84,8 @@ export function EventDiscoverPage() {
             {row.description ? <span className="mt-1 block line-clamp-2">{row.description}</span> : null}</>}
           right={<div className="flex flex-wrap items-center gap-2">
             {row.audience_label ? <StatusPill label={row.audience_label} tone="info" /> : null}
-            <StatusPill label={row.availability} tone={row.availability === "Full" ? "warn" : "success"} />
-            {row.registration_count != null ? <span className="text-sm tabular-nums text-muted">{t`${row.registration_count} registered`}</span> : null}
+            {availabilityLabels[row.availability] ? <StatusPill label={availabilityLabels[row.availability]} tone={row.availability === "Full" ? "warn" : "success"} /> : null}
+            {row.registration_count != null ? <span className="text-sm tabular-nums text-muted">{plural(row.registration_count, { one: "# registered", other: "# registered" })}</span> : null}
           </div>} />)}
         {!query.data.results.length ? <EmptyState message={t`No events match. Try another search or date, or check back soon.`} /> : null}
         <PagePager page={page} setPage={setPage} next={query.data.next} />

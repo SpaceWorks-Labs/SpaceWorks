@@ -50,13 +50,17 @@ export function DataExportsPanel({ makerspaceId }: { makerspaceId: number }) {
     empty={{ message: t`No exports yet. Request one when you need a copy of your records.` }}
     callout={{ size: "banner", tone: "warn", lead: t`Exports include member names, emails and phone numbers.`, body: t`Handle the file like any personal data.`,
       action: { label: disclosureOpen ? t`Hide what's included` : t`Read what's included`, onClick: () => setDisclosureOpen(!disclosureOpen) } }}
-    body={{ kind: "rows", rows: rows.map(job => <ListRow key={job.id} title={t`Export`} identity={{ kind: "date", date: job.created_at }}
-      meta={<><RelativeTime date={job.created_at} /> · <StatusPill label={statusLabel(job)} tone={job.status === "failed" ? "danger" : job.status === "available" ? "success" : "warn"} />
-        {typeof job.manifest.total_rows === "number" ? ` · ${plural(job.manifest.total_rows, { one: "# row", other: "# rows" })}` : ""}
-        {job.status === "failed" ? <span className="mt-2 block text-danger" role="alert">{job.failure_code === "deadline_exceeded" ? t`This export took too long. Try again at a quieter time.` : job.failure_detail || t`The export failed. Request a new export to try again.`}</span> : null}
-      </>} right={job.status === "available" ? <button className="desk-button" type="button" disabled={download.isPending && download.variables === job.id} onClick={() => download.mutate(job.id)}>
-        {download.isPending && download.variables === job.id ? t`Preparing link…` : t`Download`}
-      </button> : undefined} />) }}
+    body={{ kind: "rows", rows: rows.map(job => {
+      const available = job.status === "available" && new Date(job.expires_at).getTime() > Date.now();
+      return <ListRow key={job.id} title={t`Export`} identity={{ kind: "date", date: job.created_at }}
+        meta={<><RelativeTime date={job.created_at} /> · <StatusPill label={statusLabel(job, available)}
+          tone={job.status === "failed" ? "danger" : available ? "success" : "warn"} />
+          {typeof job.manifest.total_rows === "number" ? ` · ${plural(job.manifest.total_rows, { one: "# row", other: "# rows" })}` : ""}
+          {job.status === "failed" ? <span className="mt-2 block text-danger" role="alert">{job.failure_code === "deadline_exceeded" ? t`This export took too long. Try again at a quieter time.` : job.failure_detail || t`The export failed. Request a new export to try again.`}</span> : null}
+        </>} right={available ? <button className="desk-button" type="button" disabled={download.isPending && download.variables === job.id} onClick={() => download.mutate(job.id)}>
+          {download.isPending && download.variables === job.id ? t`Preparing link…` : t`Download`}
+        </button> : undefined} />;
+    }) }}
     detail={<div className="mt-6 grid gap-3">
       {disclosureOpen ? <div className="rounded-xl border border-line bg-surface p-5 text-sm text-ink">
           <p className="font-semibold">{t`Read this disclosure before requesting an export`}</p>
@@ -76,8 +80,8 @@ function isRunning(job: DataExportJob) {
   return job.status === "pending" || job.status === "running";
 }
 
-function statusLabel(job: DataExportJob) {
-  if (job.status === "available") return t`Ready`;
+function statusLabel(job: DataExportJob, available: boolean) {
+  if (job.status === "available") return available ? t`Ready` : t`Expired`;
   if (job.status === "failed") return job.failure_code === "deadline_exceeded" ? t`Deadline exceeded` : t`Failed`;
   return job.status === "pending" ? t`Queued` : t`Building snapshot`;
 }

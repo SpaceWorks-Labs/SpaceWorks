@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.audit import services as audit
 from apps.accounts.account_obligations import lock_obligation_owner
@@ -75,7 +76,8 @@ def accept_request(actor, request, accepted=None):
         locked = locked_request(request)
         if locked.status != HardwareRequest.Status.PENDING_APPROVAL:
             raise InvalidTransition(
-                f"Cannot accept hardware request with status {locked.status}."
+                gettext("Cannot accept hardware request with status {status}.").format(
+                    status=gettext(locked.get_status_display()).lower())
             )
 
         items = list(locked.items.select_related("product").order_by("product_id"))
@@ -83,7 +85,7 @@ def accept_request(actor, request, accepted=None):
             unknown = set(accepted) - {item.pk for item in items}
             if unknown:
                 raise RequestValidationError(
-                    "Accepted quantities reference items that are not in this request."
+                    gettext("Accepted quantities reference items that are not in this request.")
                 )
         total = 0
         for item in items:
@@ -96,7 +98,7 @@ def accept_request(actor, request, accepted=None):
             )
             if qty < 0 or qty > item.requested_quantity:
                 raise RequestValidationError(
-                    "Accepted quantity must be between 0 and the requested quantity."
+                    gettext("Accepted quantity must be between 0 and the requested quantity.")
                 )
             item.accepted_quantity = qty
             item.save(update_fields=["accepted_quantity"])
@@ -104,7 +106,7 @@ def accept_request(actor, request, accepted=None):
 
         if total == 0:
             raise RequestValidationError(
-                "Accept at least one unit, or reject the request instead."
+                gettext("Accept at least one unit, or reject the request instead.")
             )
 
         # A claimed waitlist offer's held units become this reservation in the same
@@ -137,13 +139,14 @@ def accept_request(actor, request, accepted=None):
 def reject_request(actor, request, reason):
     reason = str(reason or "").strip()
     if not reason:
-        raise RequestValidationError("Rejection reason is required.")
+        raise RequestValidationError(gettext("Rejection reason is required."))
 
     with transaction.atomic():
         locked = locked_request(request)
         if locked.status != HardwareRequest.Status.PENDING_APPROVAL:
             raise InvalidTransition(
-                f"Cannot reject hardware request with status {locked.status}."
+                gettext("Cannot reject hardware request with status {status}.").format(
+                    status=gettext(locked.get_status_display()).lower())
             )
 
         from apps.hardware_requests import waitlist

@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { PositionedLayoutEditor } from "../../components/print-layout/PositionedLayoutEditor";
 import { layoutFits, syncElements } from "../../components/print-layout/positionedLayout";
@@ -15,12 +15,6 @@ import { DeskBadgeSwitch } from "./eventBadges/DeskBadgeSwitch";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
-
-const BASE_FIELDS = [
-  ["name", "Name"], ["event_title", "Event"], ["date_time", "Date and time"],
-  ["location", "Location"], ["registration_number", "Registration number"],
-  ["crew_role", "Crew role (blank for participants)"],
-] as const;
 
 function safeFilename(title: string) {
   return `${title.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-|-$/g, "") || "event"}-badges.pdf`;
@@ -41,10 +35,12 @@ export function EventBadgeActions({ event, makerspaceId, selectedIds, includeAtt
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   useEffect(() => { if (templateQuery.data) setDraft(templateQuery.data); }, [templateQuery.data]);
   useEffect(() => () => { if (previewUrl) URL.revokeObjectURL(previewUrl); }, [previewUrl]);
-  const options = useMemo(() => [
-    ...BASE_FIELDS,
+  const options = [
+    ["name", t`Name`], ["event_title", t`Event`], ["date_time", t`Date and time`],
+    ["location", t`Location`], ["registration_number", t`Registration number`],
+    ["crew_role", t`Crew role (blank for participants)`],
     ...(event.custom_form ?? []).filter((question) => event.badge_sensitive_fields_allowed || draft?.fields.includes(`custom:${question.id}`)).map((question) => [`custom:${question.id}`, question.label] as const),
-  ], [event.custom_form, event.badge_sensitive_fields_allowed, draft?.fields]);
+  ] as const;
   const error = templateQuery.error || save.error || generate.error;
 
   function toggleField(selector: string) {

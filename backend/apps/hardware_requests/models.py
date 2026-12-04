@@ -8,19 +8,19 @@ from apps.encryption.mappers import ScopedPiiModelMixin
 
 class HardwareRequest(ScopedPiiModelMixin, models.Model):
     class Status(models.TextChoices):
-        DRAFT = "draft", "Draft"
+        DRAFT = "draft", gettext_noop("Draft")
         PENDING_APPROVAL = "pending_approval", gettext_noop("Pending Approval")
-        REJECTED = "rejected", "Rejected"
-        ACCEPTED = "accepted", "Accepted"
-        ISSUED = "issued", "Issued"
+        REJECTED = "rejected", gettext_noop("Rejected")
+        ACCEPTED = "accepted", gettext_noop("Accepted")
+        ISSUED = "issued", gettext_noop("Issued")
         PARTIALLY_RETURNED = "partially_returned", gettext_noop("Partially Returned")
-        RETURNED = "returned", "Returned"
+        RETURNED = "returned", gettext_noop("Returned")
         CLOSED_WITH_ISSUE = "closed_with_issue", gettext_noop("Closed with Issue")
         # Terminal exits from pending/accepted (inventory D1, #77): the borrower or staff
         # withdrew it, or an accepted request was not collected in time. Both release any
         # reservation through the availability module.
-        CANCELLED = "cancelled", "Cancelled"
-        EXPIRED = "expired", "Expired"
+        CANCELLED = "cancelled", gettext_noop("Cancelled")
+        EXPIRED = "expired", gettext_noop("Expired")
 
     makerspace = models.ForeignKey(
         "makerspaces.Makerspace",

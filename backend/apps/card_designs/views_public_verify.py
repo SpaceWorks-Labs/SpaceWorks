@@ -35,6 +35,7 @@ class CardVerificationSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=("valid", "expired", "revoked"))
     valid = serializers.BooleanField()
     issuer = IssuerSerializer()
+    staff_card = serializers.BooleanField(required=False, help_text="Present and true for a visible, non-revoked staff card.")
     label = serializers.CharField(allow_null=True)
     number = serializers.CharField(allow_null=True)
     valid_until = serializers.CharField(allow_null=True)

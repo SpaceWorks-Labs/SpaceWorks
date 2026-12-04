@@ -22,16 +22,10 @@ type Verification = {
   // `space_noun` (decision 295) says whether a space issuer is a makerspace or an organization
   // workspace; typed here until the verify serializer sends it (absent = no kind line).
   issuer: { kind: "space" | "organisation" | "event"; name: string; logo_url: string | null; space_noun?: SpaceKind };
+  staff_card?: boolean;
   label: string | null; number: string | null; valid_until: string | null;
   holder: { name: string | null; photo_url: string | null } | null; note: string; checked_at: string; timezone?: string;
 };
-
-const BANDS: Record<Verification["status"], { icon: LucideIcon; title: string; body: string; className: string }> = {
-  valid: { icon: BadgeCheck, title: t`Valid card`, body: t`This card is genuine and in date.`, className: "bg-success text-on-success" },
-  expired: { icon: CalendarX, title: t`Expired card`, body: t`This card was genuine but is no longer in date.`, className: "bg-warn-soft text-warn-ink" },
-  revoked: { icon: ShieldOff, title: t`Revoked card`, body: t`This card has been cancelled by its issuer.`, className: "border-b border-danger-line bg-panel text-danger" },
-};
-const LABELS = { space: t`Plan`, organisation: t`Programme`, event: t`Event` } as const;
 
 function useNoIndex() {
   useEffect(() => {
@@ -85,12 +79,18 @@ export function CardVerifyPage() {
     {isRetryable(check.error) ? <button type="button" className="desk-button min-h-11" onClick={() => void check.refetch()}>{t`Check again`}</button> : null}
   </section></Shell>;
 
-  const band = BANDS[data.status];
+  const bands: Record<Verification["status"], { icon: LucideIcon; title: string; body: string; className: string }> = {
+    valid: { icon: BadgeCheck, title: t`Valid card`, body: t`This card is genuine and in date.`, className: "bg-success text-on-success" },
+    expired: { icon: CalendarX, title: t`Expired card`, body: t`This card was genuine but is no longer in date.`, className: "bg-warn-soft text-warn-ink" },
+    revoked: { icon: ShieldOff, title: t`Revoked card`, body: t`This card has been cancelled by its issuer.`, className: "border-b border-danger-line bg-panel text-danger" },
+  };
+  const labels = { space: t`Plan`, organisation: t`Programme`, event: t`Event` } as const;
+  const band = bands[data.status];
   const Icon = band.icon;
   const stamp = data.valid && delight.enabled && !reduced;
   const holderName = data.status === "revoked" ? null : data.holder?.name ?? null;
   // A revoked card shows its issuer alone (SPEC §7), whatever else arrives.
-  const facts = data.status === "revoked" ? [] : [[LABELS[data.issuer.kind], data.label], [t`Number`, data.number],
+  const facts = data.status === "revoked" ? [] : [[data.staff_card ? t`Card type` : labels[data.issuer.kind], data.label], [t`Number`, data.number],
     [t`Valid until`, data.valid_until]].filter((row): row is [string, string] => Boolean(row[1]));
   return <Shell><section className="overflow-hidden rounded-card border border-line bg-panel" aria-labelledby="card-check-title">
     <div className={`grid justify-items-center gap-2 px-6 py-6 text-center ${band.className}`}>

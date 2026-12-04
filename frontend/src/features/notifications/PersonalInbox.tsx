@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -10,7 +10,7 @@ import { opsQueryState, useOpsTabs } from "../staff/opsPresentation";
 import { inboxUnreadKey, personalRecipientKey } from "./personalQueryKeys";
 import { useOptionalTenant } from "../../lib/tenant";
 import { inboxRoute, isInboxLink } from "./inboxLinks";
-import { NOTIFICATION_FAMILIES, familyLabel } from "./notificationFamilies";
+import { notificationFamilyLabels, familyLabel } from "./notificationFamilies";
 import { InboxRowActions } from "./InboxRowActions";
 export { inboxUnreadKey } from "./personalQueryKeys";
 export { isInboxLink } from "./inboxLinks";
@@ -20,7 +20,6 @@ export type InboxRow = {
   read_at: string | null; created_at: string;
 };
 export type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] };
-const families = NOTIFICATION_FAMILIES;
 
 const familyIcons: Record<string, IconName> = { hardware_requests: "Wrench", printing: "Settings", events: "Calendar",
   bookings: "Calendar", maintenance: "Wrench", members: "User", payments: "Info", stock: "Wrench",
@@ -49,6 +48,7 @@ function serverPageSize(data: Page<unknown>, page: number) {
 export function PersonalInbox({ makerspaceId, makerspaceSlug, member = false, announcement, overflow, snooze = false }: {
   makerspaceId: number; makerspaceSlug?: string; member?: boolean; announcement?: Action; overflow?: Action[]; snooze?: boolean;
 }) {
+  const families = notificationFamilyLabels();
   const tenant = useOptionalTenant();
   const { slug } = useParams();
   const linkSlug = makerspaceSlug || slug || tenant?.slug || "";
@@ -82,7 +82,7 @@ export function PersonalInbox({ makerspaceId, makerspaceSlug, member = false, an
     client.invalidateQueries({ queryKey: inboxUnreadKey(makerspaceId, mode) });
   };
   const read = useMutation({ mutationFn: (id: number) => send(`${path}/${id}/read`, { method: "POST" }), onSuccess: refresh });
-  const readAll = useMutation({ mutationFn: () => send(`${path}/read-all`, { method: "POST" }), onSuccess: refresh });
+  const readAll = useMutation({ mutationFn: (family: string) => send(`${path}/read-all${family ? `?${new URLSearchParams({ feature: family })}` : ""}`, { method: "POST" }), onSuccess: refresh });
   const writesPending = read.isPending || readAll.isPending;
   const markRead = (id: number) => { if (!writesPending) read.mutate(id); };
   const unreadCount = count.data?.count ?? 0;
@@ -91,14 +91,14 @@ export function PersonalInbox({ makerspaceId, makerspaceSlug, member = false, an
   let previousGroup = "";
   return <section aria-label={t`Personal notifications`} onClickCapture={tabs.onClickCapture}>
     <ListLayout header={{ title: member ? t`Your inbox` : t`Notifications`, subtitle: t`Activity from your Space Works community.`,
-      meta: <span aria-live="polite">({unreadCount} unread)</span>,
-      primary: { label: t`Mark all read`, onClick: () => readAll.mutate(), pending: readAll.isPending, pendingLabel: t`Marking read…`,
+      meta: <span aria-live="polite">{plural(unreadCount, { one: "(# unread)", other: "(# unread)" })}</span>,
+      primary: { label: t`Mark all read`, onClick: () => readAll.mutate(feature), pending: readAll.isPending, pendingLabel: t`Marking read…`,
         disabled: !unreadCount || writesPending, disabledReason: !unreadCount ? t`You're all caught up.` : undefined }, secondary: announcement, overflow }}
       tabs={tabs.tabs.map(tab => tab.key === "unread" ? { ...tab, count: unreadCount } : tab)} activeTab={tabs.active}
       filters={{ controls: familyKeys.length > 1 || feature ? <div role="group" aria-label={t`Family`} className="flex flex-wrap gap-2">
         {["", ...familyKeys].map(key => <button key={key || "all"} type="button" aria-pressed={feature === key}
           className={`min-h-11 rounded-full border px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${feature === key ? "border-outline bg-panel text-ink" : "border-line text-muted hover:text-ink"}`}
-          onClick={() => { setFeature(key); setPage({ page: 1, tab: tabs.active }); }}>{key ? familyLabel(key) : t`All families`}</button>)}
+          onClick={() => { setFeature(key); setPage({ page: 1, tab: tabs.active }); }}>{key ? familyLabel(key, families) : t`All families`}</button>)}
       </div> : undefined }} state={state} isEmpty={rows.data?.results.length === 0}
       empty={{ message: unread ? t`You're all caught up.` : t`No notifications yet. Activity from your space shows up here.` }}
       filtered={Boolean(feature)} filteredEmpty={{ message: t`No notifications in this family. Try another family.`, action: { label: t`Clear filters`, onClick: () => setFeature("") } }}
@@ -111,7 +111,7 @@ export function PersonalInbox({ makerspaceId, makerspaceSlug, member = false, an
           <div className={row.read_at ? "min-w-0" : "min-w-0 rounded-xl border-l-4 border-accent"}>
             <ListRow title={row.title} identity={{ kind: "icon", icon: familyIcons[row.feature] ?? "Info", tone: "neutral" }}
               onClick={!row.read_at && !writesPending ? () => markRead(row.id) : undefined}
-              meta={<><span>{families[row.feature] ?? row.feature.replace(/_/g, " ")} · <RelativeTime date={row.created_at} /></span>
+              meta={<><span>{familyLabel(row.feature, families)} · <RelativeTime date={row.created_at} /></span>
                 <span className="mt-1 block line-clamp-2 whitespace-pre-wrap [overflow-wrap:anywhere]">{row.summary}</span></>}
               right={<div className="flex flex-wrap items-center gap-2">{!row.read_at ? <StatusPill label={t`Unread`} tone="accent" /> : null}
                 {isInboxLink(link) ? <RouteLink className="desk-button" href={link} onClick={() => { if (!row.read_at) markRead(row.id); }}>{t`Open`}</RouteLink> : null}
@@ -129,7 +129,7 @@ export function PersonalInbox({ makerspaceId, makerspaceSlug, member = false, an
         onChange: next => setPage({ page: next, tab: tabs.active }) } : undefined}
       detail={read.error || readAll.error ? <ErrorBlock error={read.error ?? readAll.error} onRetry={writesPending ? undefined : () => {
         if (read.error && read.variables !== undefined) markRead(read.variables);
-        else readAll.mutate();
+        else if (readAll.variables !== undefined) readAll.mutate(readAll.variables);
       }} /> : undefined} />
   </section>;
 }

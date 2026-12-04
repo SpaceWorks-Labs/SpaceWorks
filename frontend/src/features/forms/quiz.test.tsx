@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -188,6 +188,13 @@ describe("member tests", () => {
     expect(screen.queryByText(/Shared with/)).not.toBeInTheDocument();
     fireEvent.click(await screen.findByLabelText("Option B"));
     fireEvent.click(screen.getByRole("button", { name: "Submit answers" }));
+    const confirm = await screen.findByRole("dialog", { name: "Submit this attempt?" });
+    expect(within(confirm).getByText("This uses 1 of your 2 attempts.")).toBeVisible();
+    expect(vi.mocked(memberRequest).mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+    fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    expect(vi.mocked(memberRequest).mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Submit answers" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Submit answers" }));
     expect(await screen.findByText(/Score/)).toHaveTextContent("1/3");
     const call = vi.mocked(memberRequest).mock.calls.find(([, init]) => init?.method === "POST");
     expect(call?.[0]).toBe("/member/makerspaces/3/quizzes/7/attempts");

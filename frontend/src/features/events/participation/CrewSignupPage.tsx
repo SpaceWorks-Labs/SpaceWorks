@@ -15,11 +15,11 @@ const MemberAuthPanel = lazy(() => import("../../members/MemberAuthPanel").then(
 type Crew = { id: number; version: number; crew_role: string; state: string; show_publicly: boolean };
 type State = { event_id: number; event_title: string; starts_at: string; open: boolean; approval_required: boolean; crew: Crew | null };
 
-const LABELS: Record<string, string> = { applied: t`Waiting for review`, approved: t`You are on the crew`,
-  declined: t`Not this time`, withdrawn: t`You withdrew`, removed: t`Removed by the organisers` };
 
 /** The crew sign-up link (#128 C-36). A crew place is free; dietary needs stay private (#28). */
 export function CrewSignupPage() {
+  const labels: Record<string, string> = { applied: t`Waiting for review`, approved: t`You are on the crew`,
+    declined: t`Not this time`, withdrawn: t`You withdrew`, removed: t`Removed by the organisers` };
   const { eventId, slug } = useParams();
   const url = `/member/events/${Number(eventId)}/crew-signup/`;
   const client = useQueryClient();
@@ -51,7 +51,7 @@ export function CrewSignupPage() {
     <p className="text-ink">{data.event_title}, {formatDateTime(data.starts_at)}</p>
     {signup.error || withdraw.error ? <ErrorText message={(signup.error ?? withdraw.error)!.message} /> : null}
     {data.crew ? <Card><div className="flex flex-wrap items-center justify-between gap-3">
-      <StatusBadge status={data.crew.state} label={LABELS[data.crew.state] ?? data.crew.state} />
+      <StatusBadge status={data.crew.state} label={labels[data.crew.state] ?? data.crew.state} />
       {live ? <ActionControl action={{ label: t`Withdraw`, tone: "danger", pending: withdraw.isPending,
         confirm: { title: t`Withdraw from the crew?`, message: t`The organisers are told you can no longer help. You can sign up again while the crew list is open.`, confirmLabel: t`Withdraw` },
         onClick: () => withdraw.mutate() }} /> : null}

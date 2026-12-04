@@ -11,6 +11,7 @@ what makes uninstall safe enough to not need a destructive-confirmation prompt.
 """
 
 from django.db import transaction
+from django.utils.translation import gettext
 
 from apps.audit import services as audit
 from apps.makerspaces.capabilities import prune_features, validate_capabilities
@@ -38,7 +39,7 @@ def replace_modules(makerspace, modules, actor=None):
     """Apply an explicitly reviewed complete set through the same uninstall guards."""
     modules = canonical_module_keys(modules)
     if set(modules) - BY_KEY.keys() or any(not module_available(key) for key in modules):
-        raise ModuleInstallError("Unknown or unavailable module.")
+        raise ModuleInstallError(gettext("Unknown or unavailable module."))
     with transaction.atomic():
         locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
         _apply(locked, set(modules), actor)
@@ -73,7 +74,7 @@ def install_module(makerspace, key, actor=None):
     """
     key = canonical_module_key(key)
     if key not in BY_KEY:
-        raise ModuleInstallError(f"Unknown module {key!r}.")
+        raise ModuleInstallError(gettext("Unknown module {key!r}.").format(key=key))
     # Refused rather than silently accepted: installing a module this deployment does
     # not ship would write the key, report success and change nothing an operator can
     # see. Includes the dependency closure, since pulling in an unavailable
@@ -81,15 +82,15 @@ def install_module(makerspace, key, actor=None):
     unavailable = sorted(k for k in with_dependencies({key}) if not module_available(k))
     if unavailable:
         raise ModuleInstallError(
-            f"{', '.join(unavailable)} is not shipped by this deployment "
-            "(TOMBSTONED_APPS). Enabling it would have no effect."
+            gettext("{modules} is not shipped by this deployment "
+                    "(TOMBSTONED_APPS). Enabling it would have no effect.").format(modules=", ".join(unavailable))
         )
     from apps.managed_hosting.enforcement import disallowed_modules
     blocked = disallowed_modules(makerspace, with_dependencies({key}))  # #187A; [] with plans off
     if blocked:
         raise ModuleInstallError(
-            f"{', '.join(blocked)} is not included in this space's hosting plan. "
-            "Ask the platform operator to change the plan."
+            gettext("{modules} is not included in this space's hosting plan. "
+                    "Ask the platform operator to change the plan.").format(modules=", ".join(blocked))
         )
     with transaction.atomic():
         locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
@@ -125,14 +126,14 @@ def uninstall_module(makerspace, key, actor=None):
     """
     if key in RETIRED_MODULE_ALIASES:
         raise ModuleInstallError(
-            f"{key} is no longer a separate module; it is part of {RETIRED_MODULE_ALIASES[key]}. "
-            f"Uninstall {RETIRED_MODULE_ALIASES[key]} to switch it off."
+            gettext("{key} is no longer a separate module; it is part of {replacement}. "
+                    "Uninstall {replacement} to switch it off.").format(key=key, replacement=RETIRED_MODULE_ALIASES[key])
         )
     if key not in BY_KEY:
-        raise ModuleInstallError(f"Unknown module {key!r}.")
+        raise ModuleInstallError(gettext("Unknown module {key!r}.").format(key=key))
     if key in core_module_keys():
         raise ModuleInstallError(
-            f"{key} is a core module and cannot be uninstalled."
+            gettext("{key} is a core module and cannot be uninstalled.").format(key=key)
         )
     with transaction.atomic():
         locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
@@ -142,7 +143,8 @@ def uninstall_module(makerspace, key, actor=None):
         blockers = dependents_of(key, before - {key})
         if blockers:
             raise ModuleInstallError(
-                f"{key} is required by {', '.join(blockers)}. Uninstall those first."
+                gettext("{key} is required by {blockers}. Uninstall those first.").format(
+                    key=key, blockers=", ".join(blockers))
             )
         # A stored retired alias of `key` (e.g. `printing` for `machine_service`) reads as `key`,
         # so leaving it behind would canonicalize the module straight back on (decision 340b).

@@ -40,8 +40,10 @@ class BulkFailed(APIException):
 
     def __init__(self, failed_id, cause):
         detail = getattr(cause, "detail", None)
+        if not isinstance(detail, (dict, list, str)):
+            detail = "not_found" if cause == "not_found" else gettext(str(cause))
         self.detail = {"detail": gettext("Nothing was changed: one item could not be decided."), "code": "bulk_failed",
-                       "failed_id": failed_id, "cause": detail if isinstance(detail, (dict, list, str)) else str(cause)}
+                       "failed_id": failed_id, "cause": detail}
 
 
 class BulkIds(serializers.Serializer):

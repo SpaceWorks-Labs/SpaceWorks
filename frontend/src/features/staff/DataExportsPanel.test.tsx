@@ -10,8 +10,8 @@ vi.mock("../../lib/api", () => ({ staffRequest }));
 
 beforeEach(() => { staffRequest.mockReset(); });
 
-function renderPanel() {
-  staffRequest.mockResolvedValue([]);
+function renderPanel(rows: object[] = []) {
+  staffRequest.mockResolvedValue(rows);
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <DataExportsPanel makerspaceId={7} />
@@ -28,6 +28,17 @@ describe("DataExportsPanel", () => {
     expect(screen.getByRole("button", { name: /Hide what's included/ })).toBeInTheDocument();
     expect(screen.getByText(/not a migration backup/i)).toBeVisible();
     expect(await screen.findByRole("button", { name: "Request export" })).toBeEnabled();
+  });
+
+  it("labels expired jobs and offers a download only for the live job", async () => {
+    const available = { status: "available", created_at: "2026-10-01T00:00:00Z", manifest: {} };
+    renderPanel([
+      { ...available, id: "old", expires_at: "2000-01-01T00:00:00Z" },
+      { ...available, id: "live", expires_at: "2999-01-01T00:00:00Z" },
+    ]);
+    expect(await screen.findByText("Expired")).toBeVisible();
+    expect(screen.getByText("Ready")).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "Download" })).toHaveLength(1);
   });
 
   it("requests only REDACTED fidelity", async () => {

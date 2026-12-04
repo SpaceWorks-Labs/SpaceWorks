@@ -1,5 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { i18n } from "@lingui/core";
+import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 import { ReminderMessagingPanel } from "./ReminderMessagingPanel";
 
 const h = vi.hoisted(() => ({ save: vi.fn(), preview: vi.fn() }));
@@ -25,6 +27,14 @@ describe("ReminderMessagingPanel", () => {
     expect(screen.getByText(/170 characters, 2 SMS segment/)).toBeInTheDocument();
     fireEvent.change(short, { target: { value: "café \u{1F600}" } });
     expect(screen.getByText(/Unicode encoding/)).toBeInTheDocument();
+  });
+
+  it("translates channel labels with the active locale", () => {
+    const locale = i18n.locale;
+    i18n.loadAndActivate({ locale: "fr", messages: { [generateMessageId("WhatsApp")]: "Canal WhatsApp" } });
+    const view = render(<ReminderMessagingPanel makerspaceId={7} />);
+    try { expect(screen.getByRole("button", { name: "Move Canal WhatsApp down" })).toBeVisible(); }
+    finally { view.unmount(); i18n.activate(locale); }
   });
 
   it("saves one kind's wording and reorders the fallback", () => {

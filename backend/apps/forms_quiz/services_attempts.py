@@ -35,6 +35,15 @@ class QuizChanged(APIException):
             "This test was edited while you were taking it. Reload it and answer again; no attempt was used.")})
 
 
+class AwaitingReview(APIException):
+    status_code = 409
+    default_code = "awaiting_review"
+
+    def __init__(self):
+        super().__init__({"code": self.default_code, "detail": gettext(
+            "Your last attempt is waiting for staff to grade it.")})
+
+
 def attempts_left(quiz, membership):
     limit = quiz.schema["quiz"]["max_attempts"]
     used = QuizAttempt.objects.filter(quiz=quiz, membership=membership).count()
@@ -51,6 +60,8 @@ def submit_attempt(user, quiz, answers, revision=None):
     if membership is None or quiz.archived_at is not None or user.access_status != "active":
         raise NotFound()
     quiz = Quiz.objects.select_for_update().get(pk=quiz.pk)
+    if QuizAttempt.objects.filter(quiz=quiz, membership=membership, status=QuizAttempt.Status.PENDING_REVIEW).exists():
+        raise AwaitingReview()
     if revision is not None and revision != quiz.revision:
         raise QuizChanged(quiz.revision)  # FLOW-MEMBER: never grade answers to one revision against another's key
     if attempts_left(quiz, membership) == 0:

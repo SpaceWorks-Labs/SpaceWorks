@@ -23,10 +23,17 @@ ERRORS = errors(400, 401, 403, 404)
 WRITE_ERRORS = errors(400, 401, 403, 404, 423, 503)
 
 
-class InboxFilters(serializers.Serializer):
+FAMILY_FILTER = OpenApiParameter("feature", str, enum=[*FEATURE_EVENTS, *VIRTUAL],
+                                 description="A display family: `shop` and `safety` are carved out of payments and maintenance.")
+
+
+class InboxFamilyFilter(serializers.Serializer):
+    feature = serializers.ChoiceField(choices=(*tuple(FEATURE_EVENTS), *VIRTUAL), required=False)
+
+
+class InboxFilters(InboxFamilyFilter):
     unread = serializers.BooleanField(required=False, default=False)
     archived = serializers.BooleanField(required=False, default=False)
-    feature = serializers.ChoiceField(choices=(*tuple(FEATURE_EVENTS), *VIRTUAL), required=False)
 
 
 class InboxBase(APIView):
@@ -49,8 +56,7 @@ class InboxListView(InboxBase):
     @extend_schema(tags=["Personal notifications"], parameters=[
         OpenApiParameter("page", int), OpenApiParameter("unread", bool),
         OpenApiParameter("archived", bool, description="Archived messages only (notifications.inbox_snooze)."),
-        OpenApiParameter("feature", str, enum=[*FEATURE_EVENTS, *VIRTUAL],
-                         description="A display family: `shop` and `safety` are carved out of payments and maintenance."),
+        FAMILY_FILTER,
     ], responses={200: InboxPageSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         space, rows = self.rows(request, makerspace_id)
@@ -108,11 +114,18 @@ class InboxReadView(InboxBase):
 
 
 class InboxReadAllView(InboxBase):
-    @extend_schema(tags=["Personal notifications"], request=None,
+    @extend_schema(tags=["Personal notifications"], request=None, parameters=[FAMILY_FILTER],
+                   description="Mark visible unread messages read, optionally limited to one display family.",
                    responses={200: ReadAllSerializer, **WRITE_ERRORS})
     def post(self, request, makerspace_id):
         space, rows = self.rows(request, makerspace_id)
         with tenant_write(space.pk):
+            filters = InboxFamilyFilter(data=request.query_params)
+            filters.is_valid(raise_exception=True)
+            from .views_inbox_snooze import visible
+            rows = visible(rows, space)
+            if feature := filters.validated_data.get("feature"):
+                rows = filter_family(rows, feature)
             count = rows.filter(read_at__isnull=True).update(read_at=timezone.now())
             audit.record(request.user, "notification.inbox_read_all", makerspace=space,
                          target=space, meta={"count": count})

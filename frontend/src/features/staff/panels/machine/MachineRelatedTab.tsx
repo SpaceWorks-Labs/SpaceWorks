@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useContext } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { ListRow, StatusPill } from "../../../../components/ui";
+import { ErrorBlock, ListRow, StatusPill } from "../../../../components/ui";
 import { staffRequest } from "../../../../lib/api";
 import { formatDate, formatDateTime } from "../../../../lib/format";
 import { opsStatusLabel } from "../../opsPresentation";
@@ -46,7 +46,8 @@ export function MachineRelatedTab({ machine, makerspaceId, canManageMachines, ju
   const jobRows = (jobs.data ?? []).filter(job => job.machine?.id === machine.id || job.assigned_machine?.id === machine.id);
   const incidents = useSubjectIncidents(makerspaceId, "machine", machine.id);
   // MC11: machine-time bookings, read-only here (a Machine Manager may not manage bookings).
-  const timeBooking = canManageMachines && (makerspace?.enabled_features ?? []).includes("machines.time_booking");
+  const timeBooking = canManageMachines && (makerspace?.enabled_modules ?? []).includes("bookings")
+    && (makerspace?.enabled_features ?? []).includes("machines.time_booking");
   const bookings = useQuery({
     queryKey: ["machine-related-bookings", makerspaceId, machine.id],
     enabled: timeBooking,
@@ -83,9 +84,10 @@ export function MachineRelatedTab({ machine, makerspaceId, canManageMachines, ju
           meta={[job.requester_name, formatDate(job.created_at)].filter(Boolean).join(" · ")}
           right={<StatusPill tone={isOpen(job.status) ? "accent" : "neutral"} label={serviceStatusLabel(job.status)} />} />)}</div>}
     </section> : null}
-    {timeBooking && !bookings.isError ? <section className="grid gap-2" aria-label={t`Machine bookings`}>
+    {timeBooking ? <section className="grid gap-2" aria-label={t`Machine bookings`}>
       <h3 className="title-section">{t`Machine bookings`}</h3>
       {bookings.isLoading ? <LogoLoader label={t`Loading bookings…`} size={48} className="min-h-16 py-3" />
+        : bookings.isError ? <ErrorBlock error={bookings.error} onRetry={() => { void bookings.refetch(); }} />
         : !bookingRows.length ? <p className="text-sm text-muted">{t`No bookings for this machine.`}</p>
         : <div className="grid gap-2">{bookingRows.slice(0, 10).map(row => <ListRow key={row.id} title={row.member_name || t`Booking #${row.id}`}
           identity={{ kind: "date", date: row.starts_at }} meta={`${formatDateTime(row.starts_at)} – ${formatDateTime(row.ends_at)}`}

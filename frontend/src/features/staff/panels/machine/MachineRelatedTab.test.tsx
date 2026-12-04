@@ -3,6 +3,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../../../lib/api/errors";
 import { AllowedTabsContext } from "../../areaOverview/allowedTabsContext";
 import type { Machine } from "../../machinesApi";
 import { StaffListContext } from "../../StaffListContext";
@@ -62,11 +63,35 @@ describe("MachineRelatedTab (MC11)", () => {
       ? { count: 2, results: [{ id: 70, machine_id: 12, machine_name: "Laser A", member_name: "Ravi", starts_at: "2026-11-12T10:00:00Z", ends_at: "2026-11-12T11:00:00Z", status: "confirmed" },
         { id: 71, machine_id: 99, machine_name: "Other", member_name: "Not here", starts_at: "2026-11-12T10:00:00Z", ends_at: "2026-11-12T11:00:00Z", status: "confirmed" }] }
       : path.includes("machine-service") ? [] : { count: 0, next: null, previous: null, results: [] }));
-    show(["machines"], [], true, vi.fn(), ["machines.time_booking"]);
+    show(["machines"], ["bookings"], true, vi.fn(), ["machines.time_booking"]);
     expect(await screen.findByText("Ravi")).toBeInTheDocument();
     expect(screen.queryByText("Not here")).toBeNull();
     expect(api.staffRequest).toHaveBeenCalledWith("/admin/makerspaces/4/machine-bookings?machine=12", expect.anything());
     expect(screen.queryByRole("button", { name: /cancel|approve/i })).toBeNull();
+  });
+
+  it("skips the booking query when its module is off", async () => {
+    show(["machines"], ["machine_service"], true, vi.fn(), ["machines.time_booking"]);
+    await screen.findByText("Job 1");
+    expect(screen.queryByRole("region", { name: "Machine bookings" })).toBeNull();
+    expect(api.staffRequest).not.toHaveBeenCalledWith(expect.stringContaining("machine-bookings"), expect.anything());
+  });
+
+  it("shows a booking outage and retries the query in place", async () => {
+    let failures = 1;
+    api.staffRequest.mockImplementation(async (path: string) => {
+      if (path.includes("machine-bookings") && failures-- > 0) {
+        throw new StructuredApiError(503, { code: "storage_unavailable", detail: "Bookings are unavailable." });
+      }
+      return { count: 0, next: null, previous: null, results: [] };
+    });
+    show(["machines"], ["bookings"], true, vi.fn(), ["machines.time_booking"]);
+    const section = await screen.findByRole("region", { name: "Machine bookings" });
+    expect(await within(section).findByRole("alert")).toHaveTextContent("Bookings are unavailable.");
+    fireEvent.click(within(section).getByRole("button", { name: "Retry" }));
+    expect(await within(section).findByText("No bookings for this machine.")).toBeVisible();
+    const calls = api.staffRequest.mock.calls.filter(([path]) => path.includes("machine-bookings"));
+    expect(calls).toHaveLength(2);
   });
 
   it("jumps to the drawer's own tabs", () => {

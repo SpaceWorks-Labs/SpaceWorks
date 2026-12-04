@@ -22,7 +22,7 @@ const row = (id: string, status: string, expires = "2999-01-01T00:00:00Z") => ({
   id, status, expires_at: expires, created_at: "2026-10-01T00:00:00Z", failure_detail: "Could not prepare your records.",
 });
 const ready = row("ready", "available");
-const page = (...results: ReturnType<typeof row>[]) => ({ count: results.length, next: null, previous: null, results });
+const page = (...results: (ReturnType<typeof row> & { failure_code?: string })[]) => ({ count: results.length, next: null, previous: null, results });
 
 it("requests an export once and refreshes its status", async () => {
   let finish!: () => void;
@@ -53,6 +53,18 @@ it("shows queued, preparing and failed exports and hides unavailable download co
   expect(screen.getByText("Failed")).toBeVisible();
   expect(screen.getByText("Could not prepare your records.")).toBeVisible();
   expect(screen.queryByRole("button", { name: "Prepare download link" })).toBeNull();
+});
+
+it("maps known and unknown failure codes without displaying the server's detail", async () => {
+  request.mockResolvedValue(page(
+    { ...row("timed-out", "failed"), failure_code: "deadline_exceeded", failure_detail: "Worker timed out" },
+    { ...row("unknown", "failed"), failure_code: "future_code", failure_detail: "Unknown provider error" },
+  ));
+  show(<MemberAccountExports makerspaceId={7} />);
+  expect(await screen.findByText("This export took too long. Request a new export to try again.")).toBeVisible();
+  expect(screen.getByText("Could not prepare your records.")).toBeVisible();
+  expect(screen.queryByText("Worker timed out")).toBeNull();
+  expect(screen.queryByText("Unknown provider error")).toBeNull();
 });
 
 it("retries unavailable download storage and opens the private link", async () => {

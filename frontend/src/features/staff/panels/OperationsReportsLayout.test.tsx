@@ -63,6 +63,18 @@ it("leads the report with a picker below xl and keeps the grouped list for xl on
   expect(screen.getByRole("navigation", { name: "Reports" })).toHaveClass("hidden", "xl:block");
 });
 
+it("shows readable grain labels and keeps the API values", async () => {
+  request.mockImplementation((url: string) => Promise.resolve(url.endsWith("/catalog")
+    ? { results: [{ ...report, grains: ["day", "week", "month"] }] } : { rows: [], typed_rows: [] }));
+  panel();
+  const grain = await screen.findByRole("combobox", { name: "Grain" });
+  expect(screen.getByRole("option", { name: "Day" })).toHaveValue("day");
+  expect(screen.getByRole("option", { name: "Week" })).toHaveValue("week");
+  expect(screen.getByRole("option", { name: "Month" })).toHaveValue("month");
+  fireEvent.change(grain, { target: { value: "week" } });
+  expect(grain).toHaveValue("week");
+});
+
 it("opens on the Summary report when the catalog lists it", async () => {
   request.mockImplementation((url: string) => Promise.resolve(url.endsWith("/catalog") ? { results: [report, { ...report, key: "summary", title: "Summary", summary: true, exportable: false }] }
     : url.endsWith("/report-schedules") || url.endsWith("/notification-destinations") ? [] : { rows: [], typed_rows: [] }));

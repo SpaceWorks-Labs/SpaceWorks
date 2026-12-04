@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { memberRequest } from "../../../lib/api";
@@ -27,6 +27,7 @@ describe("member test edited while it is open (decision 1133, quiz_changed)", ()
     fireEvent.click(await screen.findByRole("button", { name: "Open Laser safety" }));
     fireEvent.click(await screen.findByLabelText("Option B"));
     fireEvent.click(screen.getByRole("button", { name: "Submit answers" }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Submit answers" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/no attempt was used, so answer again/);
     const post = vi.mocked(memberRequest).mock.calls.find(([, init]) => init?.method === "POST");
     expect(JSON.parse(String(post?.[1]?.body)).revision).toBe(2);

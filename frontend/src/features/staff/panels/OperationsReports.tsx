@@ -79,6 +79,7 @@ export function OperationsReports({
   const scopeLabel = aggregate ? t`all makerspaces` : makerspace.name;
   const availableExports = reportsEnabled ? catalogEntries.filter((report) => report.exportable && report.available !== false) : [];
   const selected = catalogEntries.find((report) => report.key === selectedReport);
+  const grainLabels: Record<string, string> = { day: t`Day`, week: t`Week`, month: t`Month` };
   const effectiveGrain = (selected?.grains ?? ["day"]).includes(grain) ? grain : selected?.grains[0] ?? "day";
   const savedState: ReportViewState = {
     report_key: selectedReport, grain: effectiveGrain, columns,
@@ -152,7 +153,7 @@ export function OperationsReports({
             {selected?.grains.length ? <label className="eyebrow grid gap-1">
               <span>{t`Grain`}</span>
               <select className="desk-input max-w-full" value={effectiveGrain} onChange={(event) => setGrain(event.target.value)}>
-                {(selected?.grains ?? ["day"]).map((value) => <option key={value} value={value}>{value}</option>)}
+                {(selected?.grains ?? ["day"]).map((value) => <option key={value} value={value}>{grainLabels[value]}</option>)}
               </select>
             </label> : null}
             {isSuperadmin ? (

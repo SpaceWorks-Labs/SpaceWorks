@@ -1,6 +1,9 @@
 """Capability normalization, dependencies and feature pruning."""
 from django.utils.translation import gettext
 from django.core.exceptions import ValidationError
+
+from config.locale_resolution import display
+
 from .module_aliases import canonical_module_keys
 from .module_registry import BY_KEY, core_module_keys, module_dependencies
 from .capability_definitions import FEATURE_DEFINITIONS, FEATURES, FEATURE_MODULES
@@ -79,9 +82,9 @@ def validate_capabilities(enabled_modules, enabled_features, *, dormant_defaults
         missing = [module for module in required if module not in module_set]
         if missing:
             errors.setdefault("enabled_modules", []).append(
-                f"{BY_KEY[key].label} requires "
-                f"{', '.join(BY_KEY[module].label.lower() for module in missing)} "
-                "to be enabled."
+                gettext("{module} requires {requirements} to be enabled.").format(
+                    module=display(BY_KEY[key].label),
+                    requirements=", ".join(display(BY_KEY[module].label).lower() for module in missing))
             )
     for key in features:
         definition = FEATURES[key]
@@ -103,7 +106,8 @@ def validate_capabilities(enabled_modules, enabled_features, *, dormant_defaults
             missing_features = []
         if missing_modules or missing_features:
             errors.setdefault("enabled_features", []).append(
-                f"{key} requires {', '.join(missing_modules + missing_features)} to be enabled."
+                gettext("{module} requires {requirements} to be enabled.").format(
+                    module=key, requirements=", ".join(missing_modules + missing_features))
             )
     if errors:
         raise ValidationError(errors)

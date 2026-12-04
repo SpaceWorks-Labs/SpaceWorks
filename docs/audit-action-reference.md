@@ -4,7 +4,7 @@ The English labels below come from the audit presentation catalogue and reviewed
 The platform and makerspace audit screens apply the same metadata policy.
 Entries with withheld metadata show the action label and omit the stored metadata.
 
-The table lists 1,429 actions: 1,390 presentation-catalogue entries, 20 reviewed wrapper actions that
+The table lists 1,431 actions: 1,392 presentation-catalogue entries, 20 reviewed wrapper actions that
 show a label built from the key, and 19 dynamic actions under the deny policy. A further 60 shared-service
 prefixes are listed at the end. The sources are `backend/apps/audit/presentation_catalog.py`,
 `presentation_fallback_labels.py` and `presentation_catalog_dynamic.py`.
@@ -47,12 +47,14 @@ prefixes are listed at the end. The sources are `backend/apps/audit/presentation
 | `account.saved_detail_updated` | Account saved detail updated | None declared |
 | `account.saved_details_erased` | Account saved details erased | None declared |
 | `account.saved_details_export_completed` | Account saved details export completed | None declared |
+| `account.saved_details_export_downloaded` | Account saved details export downloaded | None declared |
 | `account.saved_details_export_expired` | Account saved details export expired | None declared |
 | `account.saved_details_export_requested` | Account saved details export requested | None declared |
 | `account.saved_details_export_started` | Account saved details export started | None declared |
 | `account.saved_resume_cleanup_completed` | Account saved resume cleanup completed | None declared |
 | `account.saved_resume_created` | Account saved resume created | None declared |
 | `account.saved_resume_deleted` | Account saved resume deleted | None declared |
+| `account.saved_resume_downloaded` | Account saved resume downloaded | None declared |
 | `account.saved_resume_retired` | Account saved resume retired | None declared |
 | `account.saved_resume_validation_claimed` | Account saved resume validation claimed | None declared |
 | `account.saved_resume_validation_completed` | Account saved resume validation completed | None declared |

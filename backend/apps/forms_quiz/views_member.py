@@ -80,7 +80,8 @@ class MemberAttemptsView(APIView):
                        400, 401, 403, 404, 409,
                        e400="Validation failed, the member has no attempts left, or the member already passed.",
                        e403="This operation requires a personal account (`member_account_required`).",
-                       e409="The test changed since the member read it (`quiz_changed`).")})
+                       e409="The member has an attempt waiting for grading (`awaiting_review`), or the test changed "
+                            "since the member read it (`quiz_changed`).")})
     def post(self, request, makerspace_id, pk):
         require_member_account(request.user)
         membership = _membership(request, makerspace_id)

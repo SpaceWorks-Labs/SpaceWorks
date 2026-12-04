@@ -162,7 +162,7 @@ EOF
     have=$(tr -d '[:space:]' < "$INSTALL_DIR/.spaceworks-version")
     vkey() { printf '%s' "$1" | awk -F'[.-]' '{ printf "%06d%06d%06d%09d", $1, $2, $3, ($4 == "main" ? $5 : 0) }'; }
     cut=18; case $have in *-main.*) cut=27 ;; esac
-    if awk -v a="$(vkey "$have" | cut -c1-$cut)" -v b="$(vkey "$VER" | cut -c1-$cut)" 'BEGIN { exit !(b < a) }'; then
+    if awk -v a="$(vkey "$have" | cut -c1-$cut)" -v b="$(vkey "$VER" | cut -c1-$cut)" 'BEGIN { exit !((b "") < (a "")) }'; then
       fail "Refusing $VER: $have is installed and upgrades are forward-only. To go back, restore the pre-upgrade backup in $INSTALL_DIR/backups. Nothing was changed."
     fi
   fi

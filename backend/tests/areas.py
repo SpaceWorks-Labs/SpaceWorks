@@ -42,7 +42,8 @@ AREAS = {
                      "tests/test_*request*.py", "tests/test_*return*.py", "tests/test_*issue*.py",
                      "tests/test_*box*.py", "tests/test_*qr*.py", "tests/test_*evidence*.py"),
                     ("hardware_requests", "evidence", "boxes")),
-    "audit": Area(("tests/audit/**", "tests/test_audit*.py"), ("audit",)),
+    "audit": Area(("tests/audit/**", "tests/test_audit*.py",
+                   "tests/census/test_discovery_census_D11.py"), ("audit",)),
     "payments_ledger": Area(("tests/payments/**", "tests/billing_docs/**", "tests/money_modes/**",
                              "tests/hackmoney_local/**", "tests/test_reports_ledger.py"), ("payments",)),
     "data_export": Area(("tests/data_export/**",), ("data_export",)),
@@ -50,6 +51,7 @@ AREAS = {
     "tenant_migration": Area(("tests/tenant_migration/**",), ("tenant_migration",)),
     "platform": Area(("tests/cloud/**", "tests/config/**", "tests/docs/**", "tests/deep_migrations/**",
                       "tests/control_restructure_local/**", "tests/hosting_requests/**",
+                      "tests/managed_hosting/**", "tests/space_controls/**",
                       "tests/platform_overview_local/**", "tests/r2_superadmin_local/**",
                       "tests/test_*host*.py", "tests/test_*deploy*.py", "tests/test_*release*.py",
                       "tests/test_*control*.py", "tests/test_*platform*.py", "tests/test_*docker*.py",
@@ -59,15 +61,25 @@ AREAS = {
                       "tests/test_*probe*.py", "tests/_diag/**", "tests/r2_tidy_local/test_check_*.py",
                       "tests/r4_local/test_check_deploy.py", "tests/r4_local/test_edge_headers.py",
                       "tests/l1_local/test_migration_diff.py", "tests/test_object_storage.py",
-                      "tests/test_org_rename_migration.py"),
+                      "tests/test_org_rename_migration.py", "tests/test_fp_ab2_cors_headers.py",
+                      "tests/census/test_calendar_derivation_census_D04.py",
+                      "tests/census/test_credit_guard_census_D04.py",
+                      "tests/census/test_inert_derivation_census_D04.py"),
                      ("managed_hosting", "hosting_requests", "space_controls", "storage_capabilities")),
     "api_contract": Area(("tests/api_r2/**", "tests/adapter_conformance/**", "tests/completeness/**", "tests/modules/**",
                           "tests/parity_0120/**", "tests/test_*openapi*.py", "tests/test_*contract*.py",
                           "tests/test_phase9_code_quality.py", "tests/test_areas*.py",
-                          "tests/l1_local/test_generate_openapi.py"), ("openapi_contract",)),
+                          "tests/l1_local/test_generate_openapi.py",
+                          "tests/census/test_callers_census_D03.py", "tests/census/test_choices_census_D03.py",
+                          "tests/census/test_closure_census_D03.py", "tests/census/test_fingerprint_census_D03.py",
+                          "tests/census/test_lock_helpers_census_D03.py", "tests/census/test_proof_census_D03.py",
+                          "tests/census/test_review_policy_census_D03.py", "tests/census/test_xfail_audit_census_D02.py"),
+                         ("openapi_contract",)),
     "frontend_shell": Area(("tests/i18n/**", "tests/test_frontend*.py", "tests/test_*theme*.py")),
     "organizations": Area(("tests/organizations/**", "tests/governance/**"), ("organizations",)),
     "forms": Area(("tests/forms_schema/**",), ("forms_schema",)),
+    "membership": Area(("tests/review_join/test_project_teammate_consent.py",)),
+    "notifications": Area(("tests/census/test_notifications_census_D15_*.py",)),
 }
 for module in MODULES:
     derived = Area((f"tests/{module.app_label}/**", f"tests/test_{module.key}*.py",
@@ -86,6 +98,8 @@ EXTRA_APPS = {
     "warranty": ("machines", "bookings"), "card_designs": ("membership",),
     "id_programmes": ("membership",), "maker_formats": ("inventory", "machines"),
     "roadmap": ("platform",),
+    "core": ("platform", "api_contract"), "forms_quiz": ("forms", "membership"),
+    "groupings": ("membership", "auth"), "member_answers": ("membership", "forms"),
 }
 APP_AREAS: dict[str, set[str]] = {}
 for app, names in EXTRA_APPS.items():
@@ -111,6 +125,8 @@ FRONTEND = {
     "messaging": ("notifications",), "organizationLeave": ("organizations",),
     "printing": ("machine_service",), "supervised-sessions": ("machines",),
     "spaceDisplay": ("presence",), "stats": ("reports", "analytics"),
+    "requestsHub": ("staff_admin", "lending", "bookings", "events", "payments_ledger"),
+    "safety": ("machines",), "showcase": ("membership",),
 }
 SHELL_FEATURES = {"discover", "discovery", "docs", "help", "hub", "landing", "legal", "public", "publicPages"}
 

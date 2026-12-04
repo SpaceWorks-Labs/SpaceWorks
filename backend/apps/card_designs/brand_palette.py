@@ -39,10 +39,10 @@ def _decode(data):
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
-            with Image.open(BytesIO(data)) as source:
-                if source.width * source.height > MAX_PIXELS:
+            with Image.open(BytesIO(data)) as picture:
+                if picture.width * picture.height > MAX_PIXELS:
                     return None
-                image = source.convert("RGBA")
+                image = picture.convert("RGBA")
     except (OSError, ValueError, SyntaxError, MemoryError, Image.DecompressionBombError, Image.DecompressionBombWarning):
         return None
     image.thumbnail((SAMPLE_EDGE, SAMPLE_EDGE), Image.Resampling.NEAREST)  # nearest: no blended edge colours

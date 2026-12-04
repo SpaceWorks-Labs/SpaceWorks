@@ -146,7 +146,9 @@ def test_delivery_send_runs_inside_the_recipient_locale():
 def test_fanouts_accept_builders():
     from apps.hardware_requests.notifications_p2 import _annotated, _plain
     assert _annotated(None, None, lambda *_: None) is None
-    built = _annotated(lambda: {"subject": "a"}, {"title": "x"}, lambda body, event: {**body, "event": event["title"]})
+    built = _annotated(
+        lambda: {"subject": "a"}, {"title": "x"}, lambda body, event, _space: {**body, "event": event["title"]},
+    )
     assert built() == {"subject": "a", "event": "x"}
     assert _plain({"text": "t"}, None) == {"text": "t"}
 

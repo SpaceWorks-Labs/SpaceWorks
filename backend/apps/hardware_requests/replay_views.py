@@ -3,7 +3,9 @@
 import logging
 
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
-from rest_framework.exceptions import APIException, ParseError, PermissionDenied, Throttled, UnsupportedMediaType, ValidationError
+from rest_framework.exceptions import (
+    APIException, NotFound, ParseError, PermissionDenied, Throttled, UnsupportedMediaType, ValidationError,
+)
 from rest_framework.parsers import JSONParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -42,6 +44,25 @@ class _ReplayView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = [KioskStationCookieAuthentication]
     parser_classes = [JSONParser]
+
+    def locked_admission_actor(self, targets):
+        """Resolve the live operator for a lock notice without dispatching replay."""
+        public_token = self.kwargs["public_token"]
+        station = observed_station(public_token)
+        if station is None or targets != (station.makerspace_id,):
+            raise NotFound()
+        try:
+            identity = authenticate(self.request, station, public_token)
+            serializer = ReplayEnvelopeSerializer(data=self.request.data)
+            serializer.is_valid(raise_exception=True)
+            envelope = serializer.validated_data
+            client_command_id = self.kwargs.get("client_command_id")
+            if client_command_id is not None and client_command_id != envelope["client_command_id"]:
+                raise NotFound()
+            _, _, actor = identity.live(envelope["kind"])
+        except (ReplayFailure, ParseError, UnsupportedMediaType):
+            raise NotFound() from None
+        return actor
 
     def handle_exception(self, exc):
         if isinstance(exc, SourceMigrationGateError):

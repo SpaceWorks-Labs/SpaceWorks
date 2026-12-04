@@ -32,9 +32,11 @@ def test_imported_event_shift_entry_keeps_description_and_local_day(monkeypatch)
         monkeypatch.setattr(adapter, name, lambda *_: True)
 
     class Rows(list):
-        def filter(self, **kwargs):
+        def exclude(self, **kwargs):
             return self
-        exclude = select_related = filter
+
+        def select_related(self, *fields):
+            return self
 
     shift = NS(task="Man the front desk " + "x" * 300, starts_at=datetime(2024, 3, 11, 3, 30, tzinfo=dt_timezone.utc))
     row = NS(pk=41, minutes=90, signup=NS(member_id=7, member=None, shift=shift))

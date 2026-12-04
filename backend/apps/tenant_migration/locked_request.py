@@ -11,6 +11,7 @@ from rest_framework.response import Response
 from apps.accounts.authentication import SpaceWorksJWTAuthentication
 from apps.accounts.authentication_device import staff_grant_matches_targets
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from apps.makerspaces.origin_scope_routes import REPLAY_TOKEN_ROUTES
 from apps.makerspaces.servability import public_availability_queryset, servable_queryset
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 from apps.tenant_migration.locked_authentication import (
@@ -233,6 +234,8 @@ def _locked_api_response(raw_request, match, targets, refusal, payload, original
             try:
                 _admit(actual)
                 actor = actual.request.user
+                if match.url_name in REPLAY_TOKEN_ROUTES:
+                    actor = actual.locked_admission_actor(targets)
                 binding = getattr(actual.request, "credential_makerspace_id", None)
                 if binding is not None and set(targets) != {binding}:
                     raise NotFound()

@@ -130,13 +130,20 @@ def test_supporters_are_named_only_when_they_opt_in(django_capture_on_commit_cal
     from apps.payments.models import DonationCampaign
 
     space, manager, donor = setup("np-wall")
+    donor.display_name = "Laser Workshop Supporter"
+    donor.save(update_fields=["display_name"])
     campaign = DonationCampaign.objects.create(makerspace=space, name="Laser", slug="laser", currency="inr",
                                                goal_amount=Decimal("1000"))
     named, _ = gift(space, donor, amount="100", campaign=campaign.pk, recognize_publicly=True)
+    assert named.donor_name == donor.display_name
+    donor.display_name = "Updated Profile Name"
+    donor.save(update_fields=["display_name"])
     with django_capture_on_commit_callbacks(execute=True):
         settle_offline(manager, charge_for(named))
     from tests.payments.account_helpers import make_payer
     quiet = make_payer("np-wall-quiet", space)
+    quiet.display_name = "Private Workshop Supporter"
+    quiet.save(update_fields=["display_name"])
     anonymous, _ = gift(space, quiet, amount="100", campaign=campaign.pk)
     with django_capture_on_commit_callbacks(execute=True):
         settle_offline(manager, charge_for(anonymous), reference="DESK-2")

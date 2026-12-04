@@ -226,7 +226,7 @@ def test_bookings_on_accepts_an_active_present_member():
 
 
 def test_events_on_accepts_an_active_member():
-    space = _space("facilities-events-on", "events", "membership")
+    space = _space("facilities-events-on", "events", "membership", "member_accounts")
     user, client = _active_member_client(space, "facilities-events-on-member")
 
     event, response = _post_event_registration(space, client)

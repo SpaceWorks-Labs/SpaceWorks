@@ -259,14 +259,20 @@ def test_current_presence_and_inventory_refusals_are_typed(replay_env, monkeypat
     assert execute(env, another).data["code"] == "inventory_unavailable"
 
 
-def test_source_gate_refuses_prepare_and_execute_without_mutation(replay_env):
+def test_source_gate_refuses_prepare_and_execute_without_mutation(replay_env, monkeypatch):
     from tests.tenant_migration.source_gate_helpers import close_gate, make_actor
     env = replay_env
     data = envelope(env)
     assert prepare(env, data).status_code == 200
     close_gate(env.space, make_actor())
-    assert prepare(env, envelope(env)).status_code == 423
-    assert execute(env, data).status_code == 423
+    prepared = prepare(env, envelope(env))
+    executed = execute(env, data)
+    assert (prepared.status_code, prepared.json()["code"]) == (423, "tenant_migration_quiesced")
+    assert (executed.status_code, executed.json()["code"]) == (423, "tenant_migration_quiesced")
+
+    monkeypatch.delitem(env.headers, "HTTP_X_KIOSK_OPERATOR_LEASE")
+    concealed = prepare(env, envelope(env))
+    assert (concealed.status_code, concealed.json()["code"]) == (404, "not_found")
     assert ReplayCommand.objects.get().state == "prepared"
     assert not BoxScan.objects.exists()
 

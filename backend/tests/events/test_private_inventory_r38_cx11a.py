@@ -30,7 +30,7 @@ def test_metadata_preflight_rejects_every_registered_answer_or_explicit_crypto_r
 def test_role_answers_moved_before_shared_admission_are_rejected():
     relative = "contributions/role_workflow.py"
     original = (EVENTS / relative).read_text(encoding="utf-8-sig")
-    anchor = '    ports().require_role_audience(actor_id=actor.pk, event_id=event_id, posting_id=row.posting_id)'
+    anchor = '    admit_capabilities(row.event, "contributions.role_workflow.edit",'
     changed = original.replace(anchor, '    row.answers\n' + anchor, 1)
     assert changed != original
     ast.parse(changed)

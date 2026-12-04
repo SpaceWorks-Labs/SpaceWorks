@@ -49,11 +49,11 @@ def observe_preparation(monkeypatch, space, event):
     real_boundary = boundary.write_boundary
 
     @contextmanager
-    def tenants(ids):
+    def tenants(ids, **options):
         if not pii_preparation.active_preparation():
             assert connection.get_autocommit() and not connection.in_atomic_block
             entries.append(("pii", tuple(ids)))
-        with real_tenants(ids):
+        with real_tenants(ids, **options):
             yield
 
     @contextmanager

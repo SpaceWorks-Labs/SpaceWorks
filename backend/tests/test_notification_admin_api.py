@@ -203,7 +203,8 @@ def test_scope_saves_replace_and_reject_foreign_ids():
     )
     # A silent drop would leave the operator believing the room is scoped when it is not.
     assert foreign.status_code == 400
-    assert foreign.data["unknown"] == [foreign_type.pk]
+    assert [str(item) for item in foreign.data["unknown"]] == [str(foreign_type.pk)]
+    assert all(item.code == "invalid" for item in foreign.data["unknown"])
 
     replaced = client.put(
         f"{destinations_url(space)}/{created['id']}",

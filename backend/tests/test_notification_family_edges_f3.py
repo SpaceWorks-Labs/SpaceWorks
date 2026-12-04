@@ -222,13 +222,17 @@ def test_low_stock_emits_once_per_existing_restock_edge(monkeypatch, django_capt
         correct_pool(pool, manager, quantity_delta="-50", reason="Usage")
         correct_pool(pool, manager, quantity_delta="-1", reason="More usage")
         assert events == []
-    assert events == [("stock", "low_stock")]
+    assert events == [("stock", "consumable_low"), ("stock", "low_stock")]
     item = ToBuyItem.objects.get(source_pool=pool)
     with django_capture_on_commit_callbacks(execute=True):
         response = authenticated_client(manager).patch(f"/api/v1/procurement/to-buy/{item.pk}",
                                                        {"status": "received"}, format="json")
         assert response.status_code == 200, response.data
-    assert events == [("stock", "low_stock"), ("stock", "procurement_received")]
+    assert events == [
+        ("stock", "consumable_low"),
+        ("stock", "low_stock"),
+        ("stock", "procurement_received"),
+    ]
     with django_capture_on_commit_callbacks(execute=True):
         response = authenticated_client(manager).patch(f"/api/v1/procurement/to-buy/{item.pk}",
                                                        {"status": "received"}, format="json")

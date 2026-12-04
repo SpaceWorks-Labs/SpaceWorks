@@ -22,7 +22,9 @@ def apply_import(actor, makerspace, rows, mapping, progress_callback=None, allow
     created = 0
     updated = 0
     # The columns the sheet really carries (the preview resolved the default mapping when none was sent).
-    mapped = {field for field, column in (mapping or preview.get("mapping") or {}).items() if column}
+    resolved_mapping = mapping or preview.get("mapping") or {}
+    mapped = {field for field, column in resolved_mapping.items() if column}
+    mode_mapped = "tracking_mode" in mapped
     with transaction.atomic():
         # Serialize imports even when the space has no product limit.
         Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
@@ -48,7 +50,7 @@ def apply_import(actor, makerspace, rows, mapping, progress_callback=None, allow
                 continue
             try:
                 with transaction.atomic():
-                    was_created = _apply_import_row(actor, makerspace, item, bool(mapping.get("tracking_mode")), mapped)
+                    was_created = _apply_import_row(actor, makerspace, item, mode_mapped, mapped)
             except IntegrityError as exc:
                 _record_row_integrity_error(preview, item, exc)
                 continue

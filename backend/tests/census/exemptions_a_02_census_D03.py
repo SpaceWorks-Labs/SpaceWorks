@@ -219,9 +219,10 @@ EXEMPTIONS = {
     'apps/boxes/api_views_qr.py::CreateBoxQrView.post::save#1': (
         'bb98fb293a89f1808f2646bbf18efece6039d9025482da08bcdabc02a45edbda',
         '@transaction.atomic with require_module_locked (makerspace row lock); the box label is guarded by uniq_box_label_per_makerspace and the QrCode row is created for the box created in this request'),
+    # 1290 sweep: re-pin QR creation; reviewed guard still holds at apps/boxes/models.py:170 (partial unique constraint for the active target)
     'apps/boxes/api_views_qr.py::CreateToolQrView.post::get_or_create#1': (
-        '5eae7d5666f7f46afbc409ef9f3599c9f69af8f9578a27e8edd2f8a2b04e1541',
-        'QrCode.get_or_create(makerspace, target_type, target_id, status=active) is backed by the partial unique constraint uniq_active_qr_per_target, so concurrent callers converge on one row'),
+        '3f15a857f73bd7c62c9afb35410e2d2601930924eeee0ffcae0d1885091042c5',
+        'The atomic view locks the makerspace and the selected asset or product at apps/boxes/api_views_qr.py:110, apps/boxes/api_views_qr.py:113 and apps/boxes/api_views_qr.py:118. The active-only get_or_create is backed by uniq_active_qr_per_target (apps/boxes/models.py:170)'),
     'apps/boxes/asset_rebind.py::_resolve_destination_product::create#1': (
         '95af922af6de6dd424f2214a4862b57a2d67b0b3814217570a45ad98acecaeed',
         'only called from move_asset_across_makerspaces, which holds require_module_locked on the destination makerspace (row lock) and select_for_update on the candidate products, so the find-or-create of the destination product is serialised per destination'),

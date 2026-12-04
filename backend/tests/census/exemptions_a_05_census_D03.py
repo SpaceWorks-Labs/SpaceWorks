@@ -213,9 +213,10 @@ EXEMPTIONS = {
     'apps/events/programme/providers.py::append_stage_revision_locked::create#1': (
         '0ed836613cacd8b9ac92a697232c5978229d735cd16eef8cf4f58767929f97f6',
         'call-chain proof: every caller path ends inside a lock-taking context (append_locked <- events/staged_forms/stage_workflow.py:configure [with command]); that context takes the programme fences/event row locks (write_boundary, command or locked_asset) before any write, so the mutation is serialised per event'),
+    # 1290 sweep: re-pin promo redemption; reviewed guard still holds at apps/events/promos.py:57 (EventPromoCode row lock)
     'apps/events/promos.py::redeem_promo::save#1': (
-        '5f1f06d1a651dacb5199e11c2ff8eae8ccd0b0da7b90b1500cd9909e5e3f4a0d',
-        'the function takes select_for_update (promo = EventPromoCode.objects.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
+        'b8362c61eda00a2ba82efe5c1add6fccef234f518de44aaf770455c76aa65d67',
+        'The registration transaction locks the promo row before checking kind, ticket scope, revocation, expiry and the usage cap, then increments uses while still holding the lock (apps/events/promos.py:57)'),
     'apps/events/reminders_payments.py::_expire_locked::save#1': (
         'a116f0ec47cc51c4e26a7e96200168c0ab6f2afdec646c0d70398a14f12ef6b8',
         'the function takes select_for_update (order = EventOrder.objects.select_for_update().get(pk=order_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),

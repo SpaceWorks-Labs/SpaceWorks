@@ -3,12 +3,14 @@ EXEMPTIONS = {
     'apps/card_designs/designs.py::reset::save#1': (
         '16c6149a034f1e33701033245dab89db710f40b2faaa0b0f47ff6383c3b68f9c',
         '@transaction.atomic; CardDesign fetched select_for_update and delegated to the locked save() with expected_revision'),
+    # 1290 sweep: re-pin design revision creation; reviewed guard still holds at apps/card_designs/designs.py:55 (CardDesign row lock)
     'apps/card_designs/designs.py::save::create#1': (
-        '2e79461ad9abe572ca4e989b6ab06b1bbeb18fb0b5d3cc3f874928bbf40b4be8',
-        '@transaction.atomic; CardDesign fetched select_for_update and expected_revision is checked on the locked row before revision += 1 (DesignConflict otherwise)'),
+        'b9bd21e2a24cf65a610c53a2e592708ef625ad2a80523d504c8414abdc80d8d9',
+        'The atomic save locks the CardDesign and compares expected_revision before incrementing the revision and inserting its history row (apps/card_designs/designs.py:55)'),
+    # 1290 sweep: re-pin pending approval withdrawal; reviewed guard still holds at apps/card_designs/designs.py:55 (CardDesign row lock)
     'apps/card_designs/designs.py::save::save#1': (
-        '2e79461ad9abe572ca4e989b6ab06b1bbeb18fb0b5d3cc3f874928bbf40b4be8',
-        '@transaction.atomic; CardDesign fetched select_for_update and expected_revision is checked on the locked row before revision += 1 (DesignConflict otherwise)'),
+        'b9bd21e2a24cf65a610c53a2e592708ef625ad2a80523d504c8414abdc80d8d9',
+        'The atomic save locks the parent CardDesign and checks the expected revision before withdrawing a pending approval. Submit and decide also take the parent lock (apps/card_designs/designs.py:55)'),
     'apps/card_designs/designs.py::submit::create#1': (
         '7c971243b5a37bb8bc3019c90895e63873abe8936dde1827d79b5ff189b56ce0',
         '@transaction.atomic; CardDesign fetched select_for_update before the pending-approval check and the approval insert'),
@@ -27,33 +29,29 @@ EXEMPTIONS = {
     'apps/card_designs/history.py::restore::save#1': (
         '38ff2adc5ee24aba3c8582bfa0f70bcf5d0bc5d1a31590f805f1886231d95541',
         'false positive for a write: save() is designs.save, which is @transaction.atomic and fetches the design select_for_update with an expected_revision check'),
-    'apps/card_designs/job_runner.py::_finish::save#1': (
-        'f2704eee427465b3ad94151d4d7bd378b9cd0a8a035f6a25541e19b53348c2b9',
-        'writes terminal constants for a job this worker holds the lease for; _claim takes it with select_for_update(skip_locked) and refuses a job whose lease_until is still in the future'),
+    # 1290 sweep: remove terminal save superseded by _finish::update#1; reviewed guard still holds at apps/card_designs/job_runner.py:51 (compare-and-set on job ID, running state and held lease)
     'apps/card_designs/job_runner.py::_finish::update#1': (
         'cf2fa5a913cd1a2817b6c042757db54671f133b8245a06cce5e5a930c1e55c54',
         'compare-and-set on pk, state=RUNNING and lease_until=job.lease_until (apps/card_designs/job_runner.py:51); a superseded worker writes 0 rows and records no audit or schedules part cleanup; race test tests/card_designs/test_job_runner_lease_cas.py::test_reclaimed_lease_rejects_stale_failure'),
     'apps/card_designs/job_runner.py::_process_chunk::update#1': (
         '8d62368ab43d386b21cc4a3c2842d8f605e99cd0e5839a3b42d85f5644b1aafd',
         'compare-and-set on pk, state=RUNNING and lease_until=<claimed lease> (apps/card_designs/job_runner.py:148); a superseded worker writes 0 rows and discards only its new part; race test tests/card_designs/test_job_runner_lease_cas.py::test_reclaimed_lease_rejects_stale_progress_and_discards_its_part'),
-    'apps/card_designs/job_runner.py::run_chunk::save#1': (
-        '8eaafc7f26f77802559ceef8ff815aafd01dc506e5f1770fd36cc692eec24073',
-        'the job is obtained from _claim (select_for_update skip_locked, lease check), so only the lease holder advances done/failed/attempts'),
-    'apps/card_designs/job_runner.py::run_chunk::save#2': (
-        '8eaafc7f26f77802559ceef8ff815aafd01dc506e5f1770fd36cc692eec24073',
-        'the job is obtained from _claim (select_for_update skip_locked, lease check), so only the lease holder advances done/failed/attempts'),
+    # 1290 sweep: remove progress save superseded by _process_chunk::update#1; reviewed guard still holds at apps/card_designs/job_runner.py:148 (compare-and-set on job ID, running state and claimed lease)
+    # 1290 sweep: remove retry save superseded by run_chunk::update#1; reviewed guard still holds at apps/card_designs/job_runner.py:139 (compare-and-set on job ID, running state and claimed lease)
     'apps/card_designs/job_runner.py::run_chunk::update#1': (
         '9bc799b25a8a8c25b11d685c4a967a8d80a8e85f5cbaab84900571f2197655d6',
         'compare-and-set on pk, state=RUNNING and lease_until=claimed_lease (apps/card_designs/job_runner.py:139); a superseded worker leaves attempts and the new lease intact and records no audit; race test tests/card_designs/test_job_runner_lease_cas.py::test_reclaimed_lease_rejects_stale_failure'),
+    # 1290 sweep: re-pin card job enqueue; reviewed guard still holds at apps/card_designs/models_jobs.py:65 (makerspace, kind and idempotency key uniqueness)
     'apps/card_designs/jobs.py::enqueue::create#1': (
-        '3d84ef07d9ddb9e86c64532da14f4c4bb94abd7db7f0dbc7bea099155ae1b05a',
-        '@transaction.atomic; idempotency_key is unique per makerspace/kind and the insert runs in a savepoint whose IntegrityError is mapped to a refusal'),
+        'b74dc367929c40fc8b8750696e435bd34af5a1ff419175ba3b8c907312f0f2fc',
+        'The job insert runs in a savepoint and maps IntegrityError to a refusal. The bulk-job constraint covers queued and running jobs at apps/card_designs/models_jobs.py:66, and uniq_card_job_idempotency rejects duplicate makerspace, kind and key tuples (apps/card_designs/models_jobs.py:65)'),
     'apps/card_designs/org_default.py::create::get_or_create#1': (
         '16534a80e5382d11175f7a46ed6bc7c64756fe6cc1b23532ae67fd96a3bab9ea',
         'get_or_create delegates to resolution.get_or_create; the design insert is guarded by uniq_card_design_org_default with an IntegrityError re-read'),
+    # 1290 sweep: re-pin photo batch creation; reviewed guard still holds at apps/card_designs/photo_batch.py:60 (Makerspace row lock)
     'apps/card_designs/photo_batch.py::create::create#1': (
-        '87a12e22919b81b8a70e2e3d1d8a0aff80bca5c74f19fb5c1c2e546111fad58c',
-        '@transaction.atomic; Makerspace row taken select_for_update so the open-batch count and the new CardPhotoBatch insert are serialised per space'),
+        '0b47745155d0a32280d323ead446b63539da000911558a5244905a93533d5587',
+        'The atomic creator locks the Makerspace before counting draft batches and inserting a new one, serializing the open-batch cap per space (apps/card_designs/photo_batch.py:60)'),
     'apps/card_designs/photo_cleanup.py::accept::update#1': (
         '876043075e44c112f09a62a3d4ea5c08c24d814ec5baa7f319d0d8913db724fe',
         '@transaction.atomic; the CardJob update sets constants (result_key empty, size 0) and is idempotent'),

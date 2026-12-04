@@ -63,9 +63,10 @@ EXEMPTIONS = {
     'apps/hosting_requests/workflow.py::resubmit::save#1': (
         '3be48a4f2e93d614e5c474651b27e345c0401f19d3add45ac67c2465b3e11f1f',
         '@transaction.atomic and the row comes from _locked (select_for_update); status must still be CHANGES_REQUESTED under the lock'),
+    # 1290 sweep: re-pin ID programme card insertion; reviewed guard still holds at apps/id_programmes/models.py:128 (partial unique constraint for programme and user)
     'apps/id_programmes/cards.py::add::create#1': (
-        '7815915644688ff11a4850621508340c306a75a7644b107065ea2416bcb4ede8',
-        '@transaction.atomic; the pre-checks are backed by uniq_id_programme_card_email and uniq_id_programme_card_user so a concurrent duplicate raises IntegrityError instead of inserting a second card'),
+        'b2a7d558cb1ec81fddb3fb6d4a0d7de219e04883b379dd4b913cf746c6123513',
+        'The atomic insert checks programme email and user duplicates. The partial unique constraints reject a concurrent duplicate for a nonempty email digest at apps/id_programmes/models.py:124 or a non-null user (apps/id_programmes/models.py:128)'),
     'apps/id_programmes/cards.py::decide::save#1': (
         '0a1a23c24ee482bb026522a78161e4a9db3aa6300cfcf9514b26a6e3f464c398',
         '@transaction.atomic; IdProgramme and the selected IdProgrammeCard rows are taken select_for_update before _apply/assign/save'),

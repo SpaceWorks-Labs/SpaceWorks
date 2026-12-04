@@ -1,16 +1,15 @@
 import { t } from "@lingui/core/macro";
 import { PanelLeft, Search, X } from "lucide-react";
+import { focusFirstDialogElement, trapDialogFocus } from "../../components/ui/dialogFocus";
 import { usePresence } from "../../lib/motion";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { HubFooter } from "../hub/HubFooter";
 import { HubHeader } from "../hub/HubHeader";
-import { DocsSearchPalette, usePaletteShortcut } from "./DocsSearchPalette";
+import { DocsSearchPalette, docsSearchShortcut, usePaletteShortcut } from "./DocsSearchPalette";
 import { DocsSidebar } from "./DocsSidebar";
 import "../hub/hub.css";
 import "./docs.css";
-
-const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 /** Header with the search trigger, a sticky sidebar on desktop and a drawer on phones, then the page. */
 export function DocsLayout({ currentId, children }: { currentId: string; children: (openPalette: () => void) => ReactNode }) {
@@ -27,11 +26,10 @@ export function DocsLayout({ currentId, children }: { currentId: string; childre
   useEffect(() => { if (queryParam) setPalette(true); }, [queryParam]);
   useEffect(() => { setDrawer(false); }, [pathname]);
   useEffect(() => {
-    if (!drawer) return;
-    drawerPanel.current?.querySelector<HTMLElement>("a,button")?.focus();
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") { setDrawer(false); drawerButton.current?.focus(); } };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    if (!drawer || !drawerPanel.current) return;
+    const toggle = drawerButton.current;
+    focusFirstDialogElement(drawerPanel.current);
+    return () => toggle?.focus();
   }, [drawer]);
   const closePalette = () => {
     setPalette(false);
@@ -39,7 +37,7 @@ export function DocsLayout({ currentId, children }: { currentId: string; childre
   };
   const searchButton = <button type="button" className="sw-doc-search-trigger" onClick={openPalette} aria-label={t`Search the documentation`}>
     <Search size={18} aria-hidden="true" /><span className="hidden md:inline">{t`Search docs`}</span>
-    <kbd className="sw-doc-kbd">{isMac ? t`⌘K` : t`Ctrl K`}</kbd>
+    <kbd className="sw-doc-kbd">{docsSearchShortcut()}</kbd>
   </button>;
   return <div className="sw-hub sw-doc-root">
     <a href="#docs-main" className="skip-link">{t`Skip to content`}</a>
@@ -55,10 +53,14 @@ export function DocsLayout({ currentId, children }: { currentId: string; childre
       </div>
     </div>
     {drawerPresence.present ? <div className="sw-doc-drawer-scrim" data-state={drawerPresence.state} inert={drawerPresence.closing} onMouseDown={event => { if (event.target === event.currentTarget) setDrawer(false); }}>
-      <div id="docs-drawer" ref={drawerPanel} role="dialog" aria-modal="true" aria-label={t`Documentation sections`} data-state={drawerPresence.state} data-edge="left" onAnimationEnd={drawerPresence.onAnimationEnd} className="sw-doc-drawer sw-fx-drawer">
+      <div id="docs-drawer" ref={drawerPanel} role="dialog" aria-modal="true" aria-label={t`Documentation sections`} data-state={drawerPresence.state} data-edge="left" onAnimationEnd={drawerPresence.onAnimationEnd} className="sw-doc-drawer sw-fx-drawer" tabIndex={-1}
+        onKeyDown={event => {
+          if (event.key === "Escape" && !event.defaultPrevented) setDrawer(false);
+          trapDialogFocus(event.nativeEvent, event.currentTarget);
+        }}>
         <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
           <span className="font-extrabold">{t`Documentation`}</span>
-          <button type="button" className="desk-button min-w-11 px-2" onClick={() => { setDrawer(false); drawerButton.current?.focus(); }}>
+          <button type="button" className="desk-button min-w-11 px-2" onClick={() => setDrawer(false)}>
             <X size={20} aria-hidden="true" /><span className="sr-only">{t`Close`}</span></button>
         </div>
         <div className="overflow-y-auto p-3"><DocsSidebar currentId={currentId} onNavigate={() => setDrawer(false)} /></div>

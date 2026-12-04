@@ -22,7 +22,9 @@ export function ShowcaseModeration({ makerspaceId }: { makerspaceId: number }) {
   const { hide, restore } = useHideMutations(makerspaceId);
   const query = kind === "skills" ? skills : projects;
   const count = query.data?.count ?? 0;
-  const act = (target: HideTarget) => hide.mutate({ ...target, ...(reason.trim() ? { reason: reason.trim() } : {}) });
+  const act = (target: HideTarget) => hide.mutate({ ...target, ...(reason.trim() ? { reason: reason.trim() } : {}) }, {
+    onSuccess: () => setReason(current => current === reason ? "" : current),
+  });
   const toggle = (hidden: boolean | undefined, hideId: number | undefined, target: HideTarget, label: string) => hidden
     ? (hideId !== undefined ? <button type="button" className="desk-button" disabled={restore.isPending} onClick={() => restore.mutate(hideId)}>{t`Restore ${label}`}</button> : <span className="chip">{t`Hidden`}</span>)
     : <button type="button" className="desk-button-danger" disabled={hide.isPending} onClick={() => act(target)}>{t`Hide ${label}`}</button>;

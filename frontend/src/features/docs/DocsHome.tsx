@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { PageMetadata } from "../../components/PageMetadata";
 import { API_REFERENCE_PATH, DOCS_VERSION, docGroups, groupAnchor, groupLabel } from "./docsIndex";
+import { docsSearchShortcut } from "./DocsSearchPalette";
 import type { DocEntry } from "./docsTypes";
 
 function groupBlurb(group: string) {
@@ -45,7 +46,7 @@ export function DocsHome({ source, onSearch }: { source?: readonly DocEntry[]; o
       <h1 className="sw-hub-h2">{t`Space Works documentation`}</h1>
       <p className="sw-hub-lede">{t`How to install it, run a space with it and build on it. Written for organisers, staff, members and the people who keep the server running.`}</p>
       <button type="button" className="sw-doc-search-hero" onClick={onSearch}>
-        <span>{t`Search pages, sections and API endpoints…`}</span><kbd className="sw-doc-kbd">{t`Ctrl K`}</kbd></button>
+        <span>{t`Search pages, sections and API endpoints…`}</span><kbd className="sw-doc-kbd">{docsSearchShortcut()}</kbd></button>
     </header>
     <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {doors.map(({ icon: Icon, title, body, to }) => <li key={title}>

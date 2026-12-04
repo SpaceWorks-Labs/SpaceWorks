@@ -16,11 +16,11 @@ const qs = (params: Record<string, string | number | undefined>) => {
 };
 
 /** What the form sends. Empty dates become null, blank link rows are dropped, tags are already trimmed. */
-export function draftBody(draft: ProjectDraft) {
+export function draftBody(draft: ProjectDraft, includePublication = true) {
   return {
     title: draft.title.trim(), subtitle: draft.subtitle.trim(), description: draft.description, tags: draft.tags,
     links: draft.links.filter(link => link.label.trim() && link.url.trim()).map(link => ({ label: link.label.trim(), url: link.url.trim() })),
-    public_visible: draft.public_visible, status: draft.status,
+    ...(includePublication ? { public_visible: draft.public_visible } : {}), status: draft.status,
     started_on: draft.started_on || null, finished_on: draft.finished_on || null,
   };
 }
@@ -52,8 +52,8 @@ export function useProjectMutation<V>(run: (variables: V) => Promise<unknown>) {
 }
 
 export const createProject = (draft: ProjectDraft) => memberRequest<ShowcaseProject>(ROOT, { method: "POST", body: json(draftBody(draft)) });
-export const updateProject = ({ id, draft }: { id: number; draft: ProjectDraft }) =>
-  memberRequest<ShowcaseProject>(`${ROOT}/${id}`, { method: "PATCH", body: json(draftBody(draft)) });
+export const updateProject = ({ id, draft, includePublication }: { id: number; draft: ProjectDraft; includePublication?: boolean }) =>
+  memberRequest<ShowcaseProject>(`${ROOT}/${id}`, { method: "PATCH", body: json(draftBody(draft, includePublication)) });
 export const deleteProject = (id: number) => memberRequest<void>(`${ROOT}/${id}`, { method: "DELETE" });
 export const addTeammate = ({ id, accountId }: { id: number; accountId: number }) =>
   memberRequest<ShowcaseProject>(`${ROOT}/${id}/teammates`, { method: "POST", body: json({ account_id: accountId }) });

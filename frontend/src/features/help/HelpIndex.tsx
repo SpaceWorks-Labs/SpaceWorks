@@ -1,4 +1,5 @@
 import { plural, t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { useId, useMemo, useState } from "react";
 import { PublicLayout, type PublicLayoutProps } from "../../components/layouts";
 import { ListRow } from "../../components/ui";
@@ -14,7 +15,8 @@ const LINK = "rounded-control text-accent-ink underline-offset-4 hover:underline
 
 function SignInNote({ memberHref }: { memberHref: string }) {
   return <p className="rounded-2xl border border-line bg-surface p-4 text-sm text-muted">
-    {t`Guides for staff roles appear here once you `}<RouteLink className={`${LINK} font-semibold underline`} href={memberHref}>{t`sign in`}</RouteLink> {t` with an account that holds one.`}</p>;
+    <Trans>Guides for staff roles appear here once you <RouteLink className={`${LINK} font-semibold underline`} href={memberHref}>sign in</RouteLink> with an account that holds one.</Trans>
+  </p>;
 }
 
 type Props = { chrome: HelpChrome; articles: HelpArticle[]; sectionId: string; loading: boolean; signedIn: boolean;
@@ -54,13 +56,15 @@ export function HelpIndex({ chrome, articles, sectionId, loading, signedIn, memb
       </ul> : <div className="grid gap-4 md:grid-cols-2">
         {sections.map(item => {
           const own = articles.filter(article => article.section === item.id);
+          const count = own.length;
+          const { title } = item;
           return <section key={item.id} aria-labelledby={`help-section-${item.id}`} className="grid content-start gap-3 rounded-2xl border border-line bg-panel p-5">
             <h2 id={`help-section-${item.id}`} className="title-section"><RouteLink className={LINK} href={hrefFor(item.id)}>{item.title}</RouteLink></h2>
             <p className="text-sm text-muted">{item.summary}</p>
             <ul className="grid gap-1.5 text-sm">
               {own.slice(0, 6).map(article => <li key={article.id}><RouteLink className={LINK} href={hrefFor(article.id)}>{article.title}</RouteLink></li>)}
             </ul>
-            {own.length > 6 ? <RouteLink className={`${LINK} text-sm font-semibold`} href={hrefFor(item.id)}>{t`All ${own.length} ${item.title} articles →`}</RouteLink> : null}
+            {count > 6 ? <RouteLink className={`${LINK} text-sm font-semibold`} href={hrefFor(item.id)}>{plural(count, { one: `All # ${title} article →`, other: `All # ${title} articles →` })}</RouteLink> : null}
           </section>;
         })}
       </div>}

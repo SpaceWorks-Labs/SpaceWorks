@@ -41,7 +41,7 @@ export function HelpPage() {
     headerAction: reader.signedIn ? { label: t`Your account`, href: memberHref } : { label: t`Sign in`, href: memberHref },
     liveStatus: <ThemeToggle variant="icon" />,
     width: "narrow" as const,
-    footer: { credit: "Space Works help centre", links: [{ label: t`About Space Works`, href: "/about" }] },
+    footer: { credit: t`Space Works help centre`, links: [{ label: t`About Space Works`, href: "/about" }] },
   };
 
   if (routeSlug && bootstrapQuery.isError) return <NotFoundPage />;
@@ -67,7 +67,7 @@ export function HelpPage() {
     </>;
   }
   return <>
-    <PageMetadata title={`${spaceName} help`} description={t`Guides for members, staff and operators.`} path={hrefFor(sectionId)} />
+    <PageMetadata title={t`${spaceName} help`} description={t`Guides for members, staff and operators.`} path={hrefFor(sectionId)} />
     <HelpIndex chrome={chrome} articles={articles} sectionId={sectionId} loading={readerLoading} signedIn={reader.signedIn}
       memberHref={memberHref} hrefFor={hrefFor} spaceName={bootstrap ? spaceName : null} />
   </>;

@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useState } from "react";
 
+import { ConfirmDialog } from "../../components/ui";
 import { addTeammate, removeTeammate, useProjectMutation, useTeammateSearch } from "./api";
 import { StructuredApiError } from "../../lib/api";
 import { errorText } from "./errorText";
@@ -22,6 +23,8 @@ function addFailure(error: unknown): string {
  */
 export function ProjectTeam({ project, selfId, onLeft }: { project: ShowcaseProject & { id: number }; selfId: number | null; onLeft: () => void }) {
   const [query, setQuery] = useState("");
+  const [removing, setRemoving] = useState<{ userId: number; name: string } | null>(null);
+  const [leaving, setLeaving] = useState(false);
   const search = useTeammateSearch(query);
   const add = useProjectMutation(addTeammate);
   const remove = useProjectMutation(removeTeammate);
@@ -34,7 +37,7 @@ export function ProjectTeam({ project, selfId, onLeft }: { project: ShowcaseProj
     {project.teammates.length ? <ul className="grid gap-2">{project.teammates.map(person => <li key={person.account_id ?? person.display_name} className="flex flex-wrap items-center justify-between gap-2">
       <span className="break-words font-semibold text-ink">{person.display_name}{person.handle ? <span className="font-normal text-muted"> @{person.handle}</span> : null}</span>
       {isOwner && person.account_id !== undefined ? <button type="button" className="desk-button-ghost" disabled={remove.isPending}
-        onClick={() => remove.mutate({ id: project.id, userId: person.account_id! })}>{t`Remove ${person.display_name}`}</button> : null}
+        onClick={() => { remove.reset(); setRemoving({ userId: person.account_id!, name: person.display_name }); }}>{t`Remove ${person.display_name}`}</button> : null}
     </li>)}</ul> : <p className="text-sm text-muted">{t`No teammates yet.`}</p>}
     {isOwner ? <div className="grid gap-2">
       <label className="grid gap-1 text-sm">{t`Add a teammate by name or handle`}
@@ -47,9 +50,16 @@ export function ProjectTeam({ project, selfId, onLeft }: { project: ShowcaseProj
         <button type="button" className="desk-button" disabled={add.isPending} onClick={() => person.account_id !== undefined && add.mutate({ id: project.id, accountId: person.account_id }, { onSuccess: saved => { setQuery(""); setInvited(!(saved as ShowcaseProject).teammates.some((mate: { account_id?: number }) => mate.account_id === person.account_id)); } })}>{t`Add ${person.display_name}`}</button>
       </li>)}</ul>
     </div> : selfId !== null ? <div><button type="button" className="desk-button-danger" disabled={remove.isPending}
-      onClick={() => remove.mutate({ id: project.id, userId: selfId }, { onSuccess: onLeft })}>{t`Leave project`}</button></div> : null}
+      onClick={() => { remove.reset(); setLeaving(true); }}>{t`Leave project`}</button></div> : null}
     {invited ? <p role="status" className="text-sm text-ink">{t`Invitation sent. This person is under 18, so they are not on the project until they and their guardian accept.`}</p> : null}
     {add.error ? <p role="alert" className="text-sm text-danger">{addFailure(add.error)}</p> : null}
-    {remove.error ? <p role="alert" className="text-sm text-danger">{errorText(remove.error)}</p> : null}
+    <ConfirmDialog open={removing !== null} tone="danger" title={t`Remove teammate?`} confirmLabel={t`Remove`}
+      message={removing ? t`Remove ${removing.name} from ${project.title}?` : ""} pending={remove.isPending}
+      error={remove.error ? new Error(errorText(remove.error)) : undefined} onCancel={() => setRemoving(null)}
+      onConfirm={() => removing && remove.mutate({ id: project.id, userId: removing.userId }, { onSuccess: () => setRemoving(null) })} />
+    <ConfirmDialog open={leaving} tone="danger" title={t`Leave this project?`} confirmLabel={t`Leave project`}
+      message={t`You will be removed from ${project.title} and it leaves your profile. The project owner will not be able to add you to any project again until you unblock them under "Blocked from adding you".`}
+      pending={remove.isPending} error={remove.error ? new Error(errorText(remove.error)) : undefined} onCancel={() => setLeaving(false)}
+      onConfirm={() => selfId !== null && remove.mutate({ id: project.id, userId: selfId }, { onSuccess: onLeft })} />
   </div>;
 }

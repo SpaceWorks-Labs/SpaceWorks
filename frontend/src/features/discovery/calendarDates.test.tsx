@@ -32,5 +32,6 @@ it("places a UTC October interval on the makerspace's November first", () => {
   ]} />);
   expect(screen.getByRole("table")).toHaveAccessibleName(/Asia\/Kolkata/);
   const cell = screen.getByText("First-day workshop").closest("td")!;
-  expect(within(cell).getByLabelText(/(?:1 November|November 1).*2026/)).toHaveTextContent("1");
+  expect(within(cell).getByText(/(?:1 November|November 1).*2026/)).toHaveClass("sr-only");
+  expect(within(cell).getByText("1")).toHaveAttribute("aria-hidden", "true");
 });

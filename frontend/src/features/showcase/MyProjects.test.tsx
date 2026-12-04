@@ -77,6 +77,13 @@ describe("project editor", () => {
     await waitFor(() => expect(calls()).toContain("POST /member/projects/1/teammates"));
     expect(bodyOf("POST /member/projects/1/teammates")).toEqual({ account_id: 7 });
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove Grace" }));
+    const confirm = screen.getByRole("dialog", { name: "Remove teammate?" });
+    expect(confirm).toHaveAccessibleDescription("Remove Grace from Robot arm?");
+    expect(calls()).not.toContain("DELETE /member/projects/1/teammates/5");
+    fireEvent.click(within(confirm).getByRole("button", { name: "Cancel" }));
+    expect(calls()).not.toContain("DELETE /member/projects/1/teammates/5");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove Grace" }));
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Remove teammate?" })).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(calls()).toContain("DELETE /member/projects/1/teammates/5"));
   });
 
@@ -88,6 +95,10 @@ describe("project editor", () => {
     expect(within(dialog).queryByRole("button", { name: "Delete project" })).toBeNull();
     expect(within(dialog).queryByLabelText("Add a teammate by name or handle")).toBeNull();
     fireEvent.click(within(dialog).getByRole("button", { name: "Leave project" }));
+    const confirm = screen.getByRole("dialog", { name: "Leave this project?" });
+    expect(confirm).toHaveAccessibleDescription(/Robot arm.*until you unblock them/);
+    expect(calls()).not.toContain("DELETE /member/projects/1/teammates/9");
+    fireEvent.click(within(confirm).getByRole("button", { name: "Leave project" }));
     await waitFor(() => expect(calls()).toContain("DELETE /member/projects/1/teammates/9"));
   });
 
@@ -111,10 +122,78 @@ describe("project editor", () => {
     await open();
     const dialog = await editRow();
     fireEvent.click(within(dialog).getByRole("button", { name: "Remove image: Side" }));
+    const confirm = screen.getByRole("dialog", { name: "Remove project image?" });
+    expect(confirm).toHaveAccessibleDescription("Remove Side from the gallery?");
+    expect(calls()).not.toContain("DELETE /member/projects/1/gallery/4");
+    fireEvent.click(within(confirm).getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(calls()).toContain("DELETE /member/projects/1/gallery/4"));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Remove project image?" })).toBeNull());
     fireEvent.click(within(dialog).getByRole("button", { name: "Delete project" }));
     await waitFor(() => expect(screen.getAllByRole("dialog")).toHaveLength(2));
     fireEvent.click(within(screen.getAllByRole("dialog")[1]).getByRole("button", { name: "Delete project" }));
     await waitFor(() => expect(calls()).toContain("DELETE /member/projects/1"));
   });
+});
+
+it("lets a teammate save content without sending the owner's publication setting", async () => {
+  rows = [project({ is_owner: false, public_visible: true })];
+  await open(5);
+  const dialog = await editRow();
+  const published = within(dialog).getByRole("checkbox", { name: /Published/ });
+  expect(published).toBeDisabled();
+  expect(published).toBeChecked();
+  expect(within(dialog).getByText("Only the project owner can change whether it is published.")).toBeVisible();
+  fireEvent.change(within(dialog).getByLabelText("Project title"), { target: { value: "Robot arm v2" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save project" }));
+  await waitFor(() => expect(calls()).toContain("PATCH /member/projects/1"));
+  expect(bodyOf("PATCH /member/projects/1")).toMatchObject({ title: "Robot arm v2" });
+  expect(bodyOf("PATCH /member/projects/1")).not.toHaveProperty("public_visible");
+});
+
+it("requires confirmation before removing the project banner", async () => {
+  rows = [project({ image_url: "https://img.test/banner.png" })];
+  await open();
+  const dialog = await editRow();
+  fireEvent.click(within(dialog).getByRole("button", { name: "Remove banner" }));
+  const confirm = screen.getByRole("dialog", { name: "Remove project image?" });
+  expect(confirm).toHaveAccessibleDescription("Remove the banner image from Robot arm?");
+  expect(calls()).not.toContain("DELETE /member/projects/1/banner");
+  fireEvent.click(within(confirm).getByRole("button", { name: "Remove" }));
+  await waitFor(() => expect(calls()).toContain("DELETE /member/projects/1/banner"));
+});
+
+it.each(["Close", "Escape", "backdrop"])("asks before discarding an edited draft via %s", async (trigger) => {
+  rows = [project()];
+  await open();
+  const dialog = await editRow();
+  const tags = within(dialog).getByLabelText("Project tags");
+  fireEvent.change(tags, { target: { value: "laser cutting" } });
+  const close = () => {
+    if (trigger === "Escape") fireEvent.keyDown(document, { key: "Escape" });
+    else if (trigger === "backdrop") {
+      const backdrop = dialog.parentElement!;
+      fireEvent.mouseDown(backdrop);
+      fireEvent.click(backdrop);
+    } else fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+  };
+  close();
+  const confirm = screen.getByRole("dialog", { name: "Discard your changes?" });
+  fireEvent.click(within(confirm).getByRole("button", { name: "Keep editing" }));
+  expect(tags).toHaveValue("laser cutting");
+  close();
+  fireEvent.click(within(screen.getByRole("dialog", { name: "Discard your changes?" })).getByRole("button", { name: "Discard" }));
+  expect(screen.queryByRole("dialog", { name: "Edit project" })).toBeNull();
+  expect(calls()).not.toContain("PATCH /member/projects/1");
+});
+
+it("closes directly after the current draft has been saved", async () => {
+  rows = [project()];
+  await open();
+  const dialog = await editRow();
+  fireEvent.change(within(dialog).getByLabelText("Project title"), { target: { value: "Robot arm v2" } });
+  fireEvent.click(within(dialog).getByRole("button", { name: "Save project" }));
+  await within(dialog).findByText("Project saved.");
+  fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+  expect(screen.queryByRole("dialog", { name: "Discard your changes?" })).toBeNull();
+  expect(screen.queryByRole("dialog", { name: "Edit project" })).toBeNull();
 });

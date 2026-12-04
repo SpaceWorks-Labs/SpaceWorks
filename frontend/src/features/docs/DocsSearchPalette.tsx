@@ -6,6 +6,11 @@ import { useTransitionNavigate } from "../../lib/motion";
 import { searchDocs } from "./docsIndex";
 import type { DocsSearchHit } from "./docsTypes";
 
+export function docsSearchShortcut() {
+  const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  return isMac ? t`⌘K` : t`Ctrl K`;
+}
+
 const ICONS = { page: FileText, heading: Hash, operation: SquareTerminal } as const;
 
 /** API operations come from their own lazily loaded index; doc pages and headings are searched at once. */

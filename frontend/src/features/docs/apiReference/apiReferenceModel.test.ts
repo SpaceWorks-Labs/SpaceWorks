@@ -70,3 +70,12 @@ describe("apiReference vite plugin", () => {
     expect(() => load("virtual:spaceworks-api-tag/nope")).toThrow(/Unknown API reference tag/);
   });
 });
+
+it("indexes a multi-tag operation once while keeping it in each tag payload", () => {
+  const ref = buildApiReference({ ...fixtureSpec, paths: {
+    "/shared/": { get: { operationId: "shared", tags: ["Stock", "Loans"], responses: {} } },
+  } });
+  expect(ref.index).toEqual([{ operationId: "shared", tag: "loans", method: "GET", path: "/shared/", summary: "" }]);
+  expect(ref.payloads.loans.operations.map(op => op.operationId)).toEqual(["shared"]);
+  expect(ref.payloads.stock.operations.map(op => op.operationId)).toEqual(["shared"]);
+});

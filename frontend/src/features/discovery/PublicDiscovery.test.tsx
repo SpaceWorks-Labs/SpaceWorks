@@ -15,12 +15,12 @@ vi.mock("../../components/layouts/useLayoutMedia", () => ({ useLayoutMedia: () =
 
 function Location() {
   const location = useLocation(); const navigate = useNavigate();
-  return <><output>{location.search}</output><button onClick={() => navigate(-1)}>Back</button></>;
+  return <><output>{location.search}</output><output data-testid="discovery-hash">{location.hash}</output><button onClick={() => navigate(-1)}>Back</button></>;
 }
-function show(path: string) {
+function show(path: string, previous?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return { client, ...render(<QueryClientProvider client={client}>
-    <MemoryRouter initialEntries={[path]}><TenantProvider><Routes>
+    <MemoryRouter initialEntries={previous ? [previous, path] : [path]}><TenantProvider><Routes>
       <Route path="/m/:slug/events" element={<PublicEventsPage />} />
       <Route path="/m/:slug/bookings" element={<PublicBookingsPage />} />
     </Routes><Location /></TenantProvider></MemoryRouter>
@@ -51,19 +51,23 @@ it("restores event search/free/month filters from a deep link and renders the mo
   expect(screen.getByRole("searchbox", { name: "Search events" })).toHaveValue("wood");
   expect(screen.getByRole("table")).toHaveAccessibleName(/Upcoming public events/);
   const eventLink = within(screen.getByRole("table")).getByRole("link", { name: "Woodwork" });
-  expect(eventLink).toHaveAttribute("href", "#event-Woodwork");
+  expect(eventLink).toHaveAttribute("href", "/m/lab/events?q=wood&filter=free&view=calendar&month=2026-11#event-Woodwork");
   expect(document.querySelector("#event-Woodwork")).toHaveAttribute("tabindex", "-1");
   await expectNoA11yViolations(view.container);
 });
 
-it("changing discovery filters updates the URL and Back restores prior results", async () => {
+it("replaces the history entry for search and month edits and preserves Back to the prior page", async () => {
   request.mockResolvedValue([event("Woodwork"), event("Electronics")]);
-  show("/m/lab/events");
+  show("/m/lab/events", "/m/lab/events?q=wood");
   await screen.findByText("Woodwork", { selector: ".title-section" });
-  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "no-match" } });
+  const search = screen.getByRole("searchbox");
+  fireEvent.change(search, { target: { value: "no" } });
+  fireEvent.change(search, { target: { value: "no-match" } });
+  fireEvent.change(screen.getByLabelText("Month"), { target: { value: "2026-12" } });
   expect(screen.getByText("No matching events. Try another search, filter or month.")).toBeVisible();
-  expect(screen.getByText("?q=no-match")).toBeVisible();
+  expect(screen.getByText("?q=no-match&month=2026-12")).toBeVisible();
   fireEvent.click(screen.getByText("Back"));
+  expect(screen.getByText("?q=wood")).toBeVisible();
   expect(screen.getByText("Woodwork", { selector: ".title-section" })).toBeVisible();
 });
 
@@ -117,4 +121,14 @@ it.each(["events", "bookings"])("shows a %s refresh error without claiming there
   await waitFor(() => expect(screen.getByText(`${surface === "events" ? "Events" : "Bookings"} aren't turned on at this makerspace.`)).toBeVisible());
   expect(screen.queryByText(/No matching/)).toBeNull();
   expect(screen.queryByText(surface === "events" ? "Workshop" : "Bench A", { selector: ".title-section" })).toBeNull();
+});
+
+it("routes an event link from the calendar without dropping the active filters", async () => {
+  request.mockResolvedValue([event("Woodwork")]);
+  show("/m/lab/events?q=wood&view=calendar&month=2026-11");
+  const calendar = await screen.findByRole("table");
+  fireEvent.click(within(calendar).getByRole("link", { name: "Woodwork" }));
+  expect(screen.getByTestId("discovery-hash")).toHaveTextContent("#event-Woodwork");
+  expect(screen.getByText("?q=wood&view=calendar&month=2026-11")).toBeVisible();
+  expect(screen.getByRole("table")).toBeInTheDocument();
 });

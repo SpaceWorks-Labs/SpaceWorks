@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -40,8 +40,14 @@ describe("skills directory", () => {
     await waitFor(() => expect(urls().some(url => url.includes("skill=laser+cutting"))).toBe(true));
     fireEvent.change(screen.getByLabelText("Level"), { target: { value: "3" } });
     await waitFor(() => expect(urls().some(url => url.includes("level=3"))).toBe(true));
-    fireEvent.change(screen.getByLabelText("Search skills or people"), { target: { value: "las" } });
-    await waitFor(() => expect(urls().some(url => url.includes("/skills/suggestions?q=las"))).toBe(true));
+    vi.useFakeTimers();
+    try {
+      fireEvent.change(screen.getByLabelText("Search skills or people"), { target: { value: "las" } });
+      await act(async () => { await vi.advanceTimersByTimeAsync(250); });
+      expect(urls()).toContain("/member/makerspaces/4/skills/suggestions?q=las");
+    } finally {
+      vi.useRealTimers();
+    }
     fireEvent.submit(screen.getByRole("search"));
     await waitFor(() => expect(urls().some(url => url.includes("q=las") && url.includes("/skills?"))).toBe(true));
     expect(urls().every(url => url.startsWith("/member/makerspaces/4/"))).toBe(true);
@@ -105,6 +111,7 @@ describe("staff moderation", () => {
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/4/showcase/hides", expect.objectContaining({ method: "POST" })));
     const post = staffRequest.mock.calls.find(([, init]) => init?.method === "POST")!;
     expect(JSON.parse(post[1].body)).toEqual({ kind: "skill", membership_id: 1, skill_key: "rude entry", reason: "abusive" });
+    await waitFor(() => expect(screen.getByLabelText("Reason (optional)")).toHaveValue(""));
     fireEvent.click(screen.getByRole("button", { name: "Restore Laser" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/4/showcase/hides/8", { method: "DELETE" }));
   });
@@ -126,4 +133,43 @@ describe("staff moderation", () => {
     expect(await screen.findByText("Hidden")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Restore/ })).toBeNull();
   });
+});
+
+it("sends a single trimmed project tag after typing a multi-word tag", async () => {
+  memberRequest.mockResolvedValue(page([]));
+  wrap(<ProjectsGallery makerspaceId={4} />);
+  const input = screen.getByLabelText("Tag");
+  vi.useFakeTimers();
+  try {
+    fireEvent.change(input, { target: { value: "Laser" } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    fireEvent.change(input, { target: { value: "Laser " } });
+    expect(input).toHaveValue("Laser ");
+    fireEvent.change(input, { target: { value: "Laser cutting " } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(249); });
+    expect(urls().filter(url => url.includes("tag="))).toEqual([]);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(urls().filter(url => url.includes("tag="))).toEqual(["/member/makerspaces/4/projects?tag=Laser+cutting&page=1"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("debounces only skill suggestions while keeping the typed value", async () => {
+  memberRequest.mockResolvedValue(page([], { facets: [] }));
+  wrap(<SkillsDirectory makerspaceId={4} />);
+  const input = screen.getByLabelText("Search skills or people");
+  vi.useFakeTimers();
+  try {
+    fireEvent.change(input, { target: { value: "la" } });
+    await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+    fireEvent.change(input, { target: { value: " laser " } });
+    expect(input).toHaveValue(" laser ");
+    await act(async () => { await vi.advanceTimersByTimeAsync(249); });
+    expect(urls().filter(url => /suggestions\?q=/.test(url))).toEqual([]);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    expect(urls().filter(url => /suggestions\?q=/.test(url))).toEqual(["/member/makerspaces/4/skills/suggestions?q=laser"]);
+  } finally {
+    vi.useRealTimers();
+  }
 });

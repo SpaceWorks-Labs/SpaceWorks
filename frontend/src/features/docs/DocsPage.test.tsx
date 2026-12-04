@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { formatCalendarDate } from "../../lib/format";
+import { DocArticle } from "./DocArticle";
 import { DocsPage } from "./DocsPage";
 import { allDocs, neighbours } from "./docsIndex";
 vi.mock("../organizations/publicDirectoryApi", () => ({ useOrganizationDirectoryEnabled: () => false,
@@ -90,4 +92,39 @@ describe("DocsPage", () => {
     fireEvent.click(operation);
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/docs/api/reference/admin-loans#list"));
   }, 20000);
+});
+
+it("shows the Mac shortcut on both docs search buttons", () => {
+  const platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");
+  try {
+    renderAt("/docs");
+    expect(screen.getByRole("button", { name: "Search the documentation" })).toHaveTextContent("⌘K");
+    expect(screen.getByRole("button", { name: /Search pages, sections and API endpoints/ })).toHaveTextContent("⌘K");
+  } finally {
+    platform.mockRestore();
+  }
+});
+
+it("formats an article's updated date as a local calendar date", () => {
+  const updated = "2026-11-10";
+  render(<MemoryRouter><DocArticle entry={{ ...install, updated }} /></MemoryRouter>);
+  expect(screen.getByText(`Updated ${formatCalendarDate(updated)}`)).toBeVisible();
+});
+
+it("traps Tab inside the mobile docs drawer and restores the toggle on Escape", () => {
+  renderAt("/docs");
+  const toggle = screen.getByRole("button", { name: "Browse docs" });
+  fireEvent.click(toggle);
+  const drawer = screen.getByRole("dialog", { name: "Documentation sections" });
+  const close = within(drawer).getByRole("button", { name: "Close" });
+  const last = within(drawer).getAllByRole("button").at(-1)!;
+  expect(drawer).toHaveAttribute("aria-modal", "true");
+  expect(close).toHaveFocus();
+  fireEvent.keyDown(close, { key: "Tab", shiftKey: true });
+  expect(last).toHaveFocus();
+  fireEvent.keyDown(last, { key: "Tab" });
+  expect(close).toHaveFocus();
+  fireEvent.keyDown(close, { key: "Escape" });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(toggle).toHaveFocus();
 });

@@ -1,8 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { generateMessageId } from "@lingui/message-utils/generateMessageId";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { StaffAuthUser } from "../../lib/api";
+import { i18n } from "../../lib/i18n";
 import { expectNoA11yViolations } from "../../test/axe";
 import { HelpPage } from "./HelpPage";
 
@@ -102,4 +104,47 @@ describe("/help", () => {
     open("/help/member/no-such-article");
     expect(await screen.findByRole("heading", { name: "We couldn't find that article" })).toBeInTheDocument();
   });
+});
+
+it("translates help metadata and lets the sign-in link move within the sentence", async () => {
+  state.bootstrap = bootstrap(["platform.help_centre"], []);
+  const previousLocale = i18n.locale;
+  i18n.loadAndActivate({ locale: "fr", messages: {
+    [generateMessageId("{spaceName} help")]: "Aide de {spaceName}",
+    [generateMessageId("Space Works help centre")]: "Centre d’aide Space Works",
+    [generateMessageId("Guides for staff roles appear here once you <0>sign in</0> with an account that holds one.")]:
+      "<0>Connectez-vous</0> pour voir les guides de votre rôle.",
+  } });
+  const view = open("/m/tinkerspace/help");
+  try {
+    expect(document.title).toBe("Aide de Tinkerspace");
+    expect(screen.getByText("Centre d’aide Space Works")).toBeVisible();
+    const link = await screen.findByRole("link", { name: "Connectez-vous" });
+    expect(link).toHaveAttribute("href", "/m/tinkerspace/member");
+    expect(link.closest("p")).toHaveTextContent("Connectez-vous pour voir les guides de votre rôle.");
+  } finally {
+    view.unmount();
+    i18n.activate(previousLocale);
+  }
+});
+
+it("links to the full article list with its count", async () => {
+  open("/help");
+  const more = await screen.findByRole("link", { name: /^All \d+ Members and visitors articles →$/ });
+  expect(more).toHaveAttribute("href", "/help/member");
+});
+
+it("keeps the guide link in the missing-article sentence", async () => {
+  open("/help/member/missing");
+  const browse = await screen.findByRole("link", { name: "Browse the guide" });
+  expect(browse).toHaveAttribute("href", "/help");
+  expect(browse.closest("p")).toHaveTextContent("The link may be old, or the article moved. Browse the guide or search it.");
+});
+
+it("keeps the role name and sign-in link with the restricted-article explanation", async () => {
+  open("/help/finance/refunds");
+  const note = await screen.findByText(/If you hold that role/);
+  expect(within(note).getByRole("link", { name: "sign in" })).toHaveAttribute("href", "/member");
+  expect(note).toHaveTextContent("If you hold that role, sign in and open this link again.");
+  expect(screen.getByText(/This article is written for/)).toHaveTextContent("This article is written for Finance, or for a feature this space has not switched on.");
 });

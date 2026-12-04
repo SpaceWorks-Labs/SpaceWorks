@@ -5,6 +5,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { Avatar, EmptyState, ErrorBlock } from "../../components/ui";
 import { Pagination } from "../../components/ui/Pagination";
 import { RouteLink } from "../../components/ui/RouteLink";
+import { useDebouncedValue } from "../../lib/useDebouncedValue";
 import { useSkillDirectory, useSkillSuggestions } from "./api";
 import { PAGE_SIZE, type DirectoryMember, type SkillFacet } from "./types";
 
@@ -32,7 +33,8 @@ export function SkillsDirectory({ makerspaceId }: { makerspaceId: number }) {
   const [page, setPage] = useState(1);
   const listId = useId();
   const directory = useSkillDirectory(makerspaceId, { q, skill, level, page });
-  const suggestions = useSkillSuggestions(makerspaceId, text.trim());
+  const suggestionQuery = useDebouncedValue(text.trim());
+  const suggestions = useSkillSuggestions(makerspaceId, suggestionQuery);
   const refine = (apply: () => void) => { apply(); setPage(1); };
   const facets: SkillFacet[] = directory.data?.facets ?? [];
   return <section className="desk-panel grid gap-4 p-5" aria-label={t`Skills directory`}>

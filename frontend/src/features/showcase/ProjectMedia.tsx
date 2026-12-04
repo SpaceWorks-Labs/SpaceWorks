@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 
+import { ConfirmDialog } from "../../components/ui";
 import { clearBanner, removeGalleryImage, uploadProjectImage, useProjectMutation } from "./api";
 import { errorText } from "./errorText";
 import type { ShowcaseProject } from "./types";
@@ -10,11 +11,17 @@ export function ProjectMedia({ project }: { project: ShowcaseProject & { id: num
   const bannerInput = useRef<HTMLInputElement>(null);
   const galleryInput = useRef<HTMLInputElement>(null);
   const [caption, setCaption] = useState("");
+  const [removing, setRemoving] = useState<"banner" | { id: number; label: string } | null>(null);
   const upload = useProjectMutation(uploadProjectImage);
   const clear = useProjectMutation(clearBanner);
   const remove = useProjectMutation(removeGalleryImage);
   const busy = upload.isPending || clear.isPending || remove.isPending;
-  const failure = upload.error ?? clear.error ?? remove.error;
+  const removalError = removing === "banner" ? clear.error : remove.error;
+  const confirmRemoval = () => {
+    const onSuccess = () => setRemoving(null);
+    if (removing === "banner") clear.mutate(project.id, { onSuccess });
+    else if (removing) remove.mutate({ id: project.id, imageId: removing.id }, { onSuccess });
+  };
   const pick = (as: "banner" | "gallery", input: React.RefObject<HTMLInputElement | null>) => {
     const file = input.current?.files?.[0];
     if (!file) return;
@@ -30,16 +37,20 @@ export function ProjectMedia({ project }: { project: ShowcaseProject & { id: num
       <div className="flex flex-wrap gap-2">
         <label className="desk-button cursor-pointer">{project.image_url ? t`Replace banner` : t`Upload banner`}
           <input ref={bannerInput} type="file" accept="image/*" className="sr-only" disabled={busy} onChange={() => pick("banner", bannerInput)} /></label>
-        {project.image_url ? <button type="button" className="desk-button-ghost" disabled={busy} onClick={() => clear.mutate(project.id)}>{t`Remove banner`}</button> : null}
+        {project.image_url ? <button type="button" className="desk-button-ghost" disabled={busy} onClick={() => { clear.reset(); setRemoving("banner"); }}>{t`Remove banner`}</button> : null}
       </div>
     </div>
     <div className="grid gap-2">
       <span className="text-sm font-semibold text-ink">{t`Gallery`}</span>
-      {project.gallery.length ? <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">{project.gallery.map(image => <li key={image.id} className="grid gap-1">
+      {project.gallery.length ? <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">{project.gallery.map((image, index) => <li key={image.id} className="grid gap-1">
         <img src={image.image_url} alt={image.caption} className="aspect-square w-full rounded-lg bg-hover object-cover" />
         {image.caption ? <span className="break-words text-xs text-muted">{image.caption}</span> : null}
         <button type="button" className="desk-button-ghost" disabled={busy || image.id === undefined}
-          onClick={() => image.id !== undefined && remove.mutate({ id: project.id, imageId: image.id })}>{image.caption ? t`Remove image: ${image.caption}` : t`Remove image`}</button>
+          onClick={() => {
+            if (image.id === undefined) return;
+            remove.reset();
+            setRemoving({ id: image.id, label: image.caption || t`Gallery image ${index + 1}` });
+          }}>{image.caption ? t`Remove image: ${image.caption}` : t`Remove image`}</button>
       </li>)}</ul> : <p className="text-sm text-muted">{t`No gallery images yet.`}</p>}
       {project.gallery.length < 12 ? <div className="flex flex-wrap items-end gap-2">
         <label className="grid gap-1 text-sm">{t`Caption for the next image`}
@@ -48,6 +59,10 @@ export function ProjectMedia({ project }: { project: ShowcaseProject & { id: num
           <input ref={galleryInput} type="file" accept="image/*" className="sr-only" disabled={busy} onChange={() => pick("gallery", galleryInput)} /></label>
       </div> : <p className="text-sm text-muted">{t`The gallery is full (12 images).`}</p>}
     </div>
-    {failure ? <p role="alert" className="text-sm text-danger">{errorText(failure)}</p> : null}
+    {upload.error ? <p role="alert" className="text-sm text-danger">{errorText(upload.error)}</p> : null}
+    <ConfirmDialog open={removing !== null} tone="danger" title={t`Remove project image?`} confirmLabel={t`Remove`}
+      message={removing === "banner" ? t`Remove the banner image from ${project.title}?` : removing ? t`Remove ${removing.label} from the gallery?` : ""}
+      pending={clear.isPending || remove.isPending} error={removalError ? new Error(errorText(removalError)) : undefined}
+      onCancel={() => setRemoving(null)} onConfirm={confirmRemoval} />
   </div>;
 }

@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, Pencil } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { TransitionLink as Link } from "../../lib/motion";
+import { formatCalendarDate } from "../../lib/format";
 import { PageMetadata } from "../../components/PageMetadata";
 import { DocsToc } from "./DocsToc";
 import { articleBody } from "./docsSource";
@@ -63,7 +64,7 @@ export function DocArticle({ entry }: { entry: DocEntry }) {
       {entry.summary ? <p className="sw-doc-summary">{entry.summary}</p> : null}
       <div className="sw-doc-meta">
         <span className="sw-doc-version">{t`Version ${DOCS_VERSION}`}</span>
-        {entry.updated ? <span>{t`Updated ${entry.updated}`}</span> : null}
+        {entry.updated ? <span>{t`Updated ${formatCalendarDate(entry.updated)}`}</span> : null}
         <a href={editUrl(entry.source)} target="_blank" rel="noreferrer noopener" className="sw-doc-edit">
           <Pencil size={14} aria-hidden="true" />{t`Edit this page on GitHub`}<span className="sr-only">{t`(opens in a new tab)`}</span></a>
       </div>

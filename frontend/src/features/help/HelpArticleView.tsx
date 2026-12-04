@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { Trans } from "@lingui/react/macro";
 import { PublicLayout } from "../../components/layouts";
 import { RouteLink } from "../../components/ui/RouteLink";
 import { HelpArticleBody } from "./HelpArticleBody";
@@ -25,7 +26,7 @@ export function HelpArticleView({ chrome, article, section, visible, loading, si
   const home = { label: t`Help`, href: hrefFor("") };
   if (!article || !section) {
     return <PublicLayout {...chrome} header={{ title: t`We couldn't find that article` }} breadcrumb={[home]} state={{ status: "ready" }}>
-      <p className="text-muted">{t`The link may be old, or the article moved. `}<RouteLink className={`${LINK} font-semibold underline`} href={hrefFor("")}>{t`Browse the guide`}</RouteLink> {t` or search it.`}</p>
+      <p className="text-muted"><Trans>The link may be old, or the article moved. <RouteLink className={`${LINK} font-semibold underline`} href={hrefFor("")}>Browse the guide</RouteLink> or search it.</Trans></p>
     </PublicLayout>;
   }
   const crumbs = [home, { label: section.title, href: hrefFor(section.id) }, { label: article.title }];
@@ -33,10 +34,10 @@ export function HelpArticleView({ chrome, article, section, visible, loading, si
   if (!visible) {
     return <PublicLayout {...chrome} header={{ eyebrow: section.title, title: article.title }} breadcrumb={crumbs} state={{ status: "ready" }}>
       <div className="grid gap-3 rounded-2xl border border-line bg-surface p-5">
-        <p>{t`This article is written for `}<strong>{section.title}</strong>{t`, or for a feature this space has not switched on.`}</p>
+        <p><Trans>This article is written for <strong>{section.title}</strong>, or for a feature this space has not switched on.</Trans></p>
         <p className="text-muted">{signedIn
           ? t`Your account doesn't hold that role here. Ask your Space Manager if you think it should.`
-          : <>{t`If you hold that role, `}<RouteLink className={`${LINK} font-semibold underline`} href={memberHref}>{t`sign in`}</RouteLink> {t` and open this link again.`}</>}</p>
+          : <Trans>If you hold that role, <RouteLink className={`${LINK} font-semibold underline`} href={memberHref}>sign in</RouteLink> and open this link again.</Trans>}</p>
       </div>
     </PublicLayout>;
   }

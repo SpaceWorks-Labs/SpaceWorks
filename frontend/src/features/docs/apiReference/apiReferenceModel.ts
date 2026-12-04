@@ -154,14 +154,16 @@ export function buildApiReference(spec: SchemaNode): ApiReference {
     return { slug, name: item.name, description: item.description, group: item.group, count: byTag.get(item.name)!.length };
   });
   const payloads: { [slug: string]: ApiTagPayload } = {};
-  const index: ApiIndexEntry[] = [];
+  const index = new Map<string, ApiIndexEntry>();
   for (const tag of tags) {
     const operations = byTag.get(tag.name)!;
     const used = new Set(operations.flatMap(op => op.security));
     const securitySchemes: { [name: string]: ApiSecurityScheme } = {};
     [...used].sort().forEach(name => { if (schemes[name]) securitySchemes[name] = schemes[name]; });
     payloads[tag.slug] = { tag, operations, schemas: reachableSchemas(operations, schemas), securitySchemes };
-    operations.forEach(op => index.push({ tag: tag.slug, operationId: op.operationId, method: op.method, path: op.path, summary: op.summary }));
+    for (const { operationId, method, path, summary } of operations) {
+      if (!index.has(operationId)) index.set(operationId, { tag: tag.slug, operationId, method, path, summary });
+    }
   }
-  return { version: String(((spec.info ?? {}) as SchemaNode).version ?? ""), index, tags, payloads };
+  return { version: String(((spec.info ?? {}) as SchemaNode).version ?? ""), index: [...index.values()], tags, payloads };
 }

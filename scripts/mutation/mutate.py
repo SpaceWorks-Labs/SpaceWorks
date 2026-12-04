@@ -343,7 +343,8 @@ class Engine:
         # cached map nothing ran, so derive the name. Mutant sessions skip pytest-django's migrate check and use this.
         for conn in connections.all():
             name = conn.settings_dict["NAME"]
-            _TEST_DB_NAMES[conn.alias] = name if (name != connections.databases[conn.alias]["NAME"] or conn.settings_dict.get("TEST", {}).get("NAME")) else conn.creation._get_test_db_name()
+            # A settings_dict that already carries the test name must not be prefixed again ("test_test_..." is an empty DB).
+            _TEST_DB_NAMES[conn.alias] = name if (name != connections.databases[conn.alias]["NAME"] or conn.settings_dict.get("TEST", {}).get("NAME") or name.startswith("test_")) else conn.creation._get_test_db_name()
         self.save_map(mapfile, cov, files, final=True)
         slow = sorted(self.durations.items(), key=lambda kv: -kv[1])[:5]
         print("[mutation] slowest baseline tests: " + "; ".join(f"{k} {v:.0f}s" for k, v in slow), flush=True)

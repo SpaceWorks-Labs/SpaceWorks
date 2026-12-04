@@ -483,7 +483,10 @@ def test_public_self_checkout_evidence_upload_url_is_audited(monkeypatch):
     user = eligible_member(makerspace)
     monkeypatch.setattr(
         "apps.hardware_requests.self_checkout_contact.presigned_upload",
-        lambda object_key, content_type: {"url": "https://storage.test/upload", "fields": {"key": object_key}},
+        lambda object_key, content_type, **options: {
+            "url": "https://storage.test/upload",
+            "fields": {"key": object_key},
+        },
     )
 
     response = member_client(user).post(
@@ -505,7 +508,11 @@ def test_public_self_checkout_evidence_upload_url_is_audited(monkeypatch):
     assert event.actor == photo.uploaded_by
     assert event.target_type == "evidence.evidencephoto"
     assert event.target_id == str(photo.id)
-    assert event.meta == {"surface": "public_self_checkout", "type": EvidencePhoto.EvidenceType.ISSUE}
+    assert event.meta == {
+        "surface": "public_self_checkout",
+        "type": EvidencePhoto.EvidenceType.ISSUE,
+        "evidence_id": photo.id,
+    }
 
 
 # --- Phase 5: public report-a-problem (one-tap return stays unchanged) ---

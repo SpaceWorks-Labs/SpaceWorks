@@ -17,7 +17,7 @@ def test_directory_and_embed_key_follow_site_while_catalogue_has_its_own_gate(si
     space.save(update_fields=["public_site_enabled", "public_inventory_enabled", "cors_allowed_origins"])
     directory = client().get(reverse("public-makerspaces"))
     assert directory.status_code == 200
-    assert (space.slug in {row["slug"] for row in directory.data}) is site
+    assert (space.slug in {row["slug"] for row in directory.data["results"]}) is site
     catalogue_response = client().get(reverse("public-inventory", args=[space.slug]))
     assert catalogue_response.status_code == (200 if site and catalogue else 404)
     machines = client().get(reverse("public-machines", args=[space.slug]))

@@ -1,4 +1,4 @@
-from tests.p3_fixbe_helpers import prove_owner_mailbox, staff_presence
+from tests.p3_fixbe_helpers import prove_owner_mailbox, staff_presence, wire_outbox_worker
 from tests.account_split.sweep_helpers import (
     configured_membership as _configured_membership,
     create_test_user as _create_test_user,
@@ -38,6 +38,12 @@ pytestmark = pytest.mark.django_db
 @pytest.fixture(autouse=True)
 def clear_cache_between_tests():
     cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def personal_outbox_worker(monkeypatch, settings):
+    settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+    wire_outbox_worker(monkeypatch)
 
 
 def make_user(username, role=User.Role.REQUESTER, **kw):
@@ -318,24 +324,19 @@ def test_submission_requires_name_email_and_phone(missing_field):
     assert saved.requester_contact_phone == requester.phone
 
 
-@override_settings(
-    API_CLIENT_AUTH_REQUIRED=False,
-    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
-)
-def test_submission_sends_confirmation_email_to_contact(
-    django_capture_on_commit_callbacks,
-    mailoutbox,
-):
+# Canonical mail delivery requires the notification transaction to commit.
+@pytest.mark.django_db(transaction=True)
+@override_settings(API_CLIENT_AUTH_REQUIRED=False)
+def test_submission_sends_confirmation_email_to_contact(mailoutbox):
     makerspace = make_space("email-confirm")
     product = make_product(makerspace)
     requester = make_present_member("email-confirm-member", makerspace)
 
-    with django_capture_on_commit_callbacks(execute=True):
-        response = authenticated_client(requester).post(
-            public_submit_url(makerspace),
-            legacy_submit_payload("ext-email", product),
-            format="json",
-        )
+    response = authenticated_client(requester).post(
+        public_submit_url(makerspace),
+        legacy_submit_payload("ext-email", product),
+        format="json",
+    )
 
     assert response.status_code == 201
     assert len(mailoutbox) == 1
@@ -598,8 +599,8 @@ def test_pending_requests_search_filters_by_requester_identity():
     assert grace.id not in ids
 
 
-@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-def test_accept_and_reject_send_contact_email(django_capture_on_commit_callbacks, mailoutbox):
+@pytest.mark.django_db(transaction=True)
+def test_accept_and_reject_send_contact_email(mailoutbox):
     makerspace = make_space("request-status-email")
     product = make_product(makerspace)
     accepted_request = make_hardware_request(
@@ -617,14 +618,12 @@ def test_accept_and_reject_send_contact_email(django_capture_on_commit_callbacks
     admin = make_member("status-email-admin", makerspace)
     client = authenticated_client(admin)
 
-    with django_capture_on_commit_callbacks(execute=True):
-        accept_response = client.post(accept_url(accepted_request), format="json")
-    with django_capture_on_commit_callbacks(execute=True):
-        reject_response = client.post(
-            reject_url(rejected_request),
-            {"reason": "Not available today."},
-            format="json",
-        )
+    accept_response = client.post(accept_url(accepted_request), format="json")
+    reject_response = client.post(
+        reject_url(rejected_request),
+        {"reason": "Not available today."},
+        format="json",
+    )
 
     assert accept_response.status_code == 200
     assert reject_response.status_code == 200
@@ -641,11 +640,8 @@ def test_accept_and_reject_send_contact_email(django_capture_on_commit_callbacks
     assert "rejected" in mailoutbox[3].subject
 
 
-@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-def test_accept_email_uses_admin_configured_template(
-    django_capture_on_commit_callbacks,
-    mailoutbox,
-):
+@pytest.mark.django_db(transaction=True)
+def test_accept_email_uses_admin_configured_template(mailoutbox):
     makerspace = make_space("request-template-email")
     product = make_product(makerspace)
     EmailTemplate.objects.create(
@@ -664,11 +660,10 @@ def test_accept_email_uses_admin_configured_template(
     prove_owner_mailbox(hardware_request)
     admin = make_member("template-email-admin", makerspace)
 
-    with django_capture_on_commit_callbacks(execute=True):
-        response = authenticated_client(admin).post(
-            accept_url(hardware_request),
-            format="json",
-        )
+    response = authenticated_client(admin).post(
+        accept_url(hardware_request),
+        format="json",
+    )
 
     assert response.status_code == 200
     assert len(mailoutbox) == 2
@@ -705,7 +700,9 @@ def test_lending_managers_can_edit_return_policy_and_inventory_can_set_due_time(
         {"default_loan_days": 10},
         format="json",
     )
-    assert response.status_code == 404
+    # Decisions 593/1069 give local staff a 403 when they lack the policy actions.
+    assert response.status_code == 403
+    assert response.data["code"] == "permission_denied"
     makerspace.refresh_from_db()
     assert makerspace.default_loan_days != 10
 

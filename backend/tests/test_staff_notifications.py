@@ -18,7 +18,7 @@ from apps.hardware_requests.models import HardwareRequest
 from apps.integrations.staff_notifications import staff_emails_for_stream
 from apps.makerspaces.models import MakerspaceMembership
 from apps.presence import services as presence
-from tests.p3_fixbe_helpers import staff_presence, prove_owner_mailbox, drain_outbox, wire_outbox_worker
+from tests.p3_fixbe_helpers import staff_presence, prove_owner_mailbox, wire_outbox_worker
 from tests.return_helpers import (
     authenticated_client as hardware_authenticated_client,
     make_issued_request,
@@ -38,7 +38,8 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture(autouse=True)
-def personal_outbox_worker(monkeypatch):
+def personal_outbox_worker(monkeypatch, settings):
+    settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
     wire_outbox_worker(monkeypatch)
 
 
@@ -227,13 +228,10 @@ def test_staff_emails_for_stream_returns_empty_when_disabled():
     assert staff_emails_for_stream(makerspace, "hardware") == []
 
 
-@override_settings(
-    API_CLIENT_AUTH_REQUIRED=False,
-    EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
-)
-def test_hardware_submitted_emails_requester_and_staff(
-    django_capture_on_commit_callbacks,
-):
+# Mail delivery tests commit for real because canonical sends require autocommit.
+@pytest.mark.django_db(transaction=True)
+@override_settings(API_CLIENT_AUTH_REQUIRED=False)
+def test_hardware_submitted_emails_requester_and_staff():
     reset_outbox()
     makerspace = make_space("staff-hardware-submitted")
     product = make_product(makerspace)
@@ -249,30 +247,26 @@ def test_hardware_submitted_emails_requester_and_staff(
         email="hardware-submitted-requester@example.com",
     )
 
-    with django_capture_on_commit_callbacks(execute=True):
-        response = hardware_authenticated_client(requester).post(
-            public_hardware_submit_url(makerspace),
-            {
-                "requester_name": "Hardware Requester",
-                "contact_email": "hardware-submitted-requester@example.com",
-                "contact_phone": "+15550101010",
-                "requested_for": "Staff notification coverage",
-                "items": [{"product_id": product.id, "quantity": 1}],
-            },
-            format="json",
-        )
+    response = hardware_authenticated_client(requester).post(
+        public_hardware_submit_url(makerspace),
+        {
+            "requester_name": "Hardware Requester",
+            "contact_email": "hardware-submitted-requester@example.com",
+            "contact_phone": "+15550101010",
+            "requested_for": "Staff notification coverage",
+            "items": [{"product_id": product.id, "quantity": 1}],
+        },
+        format="json",
+    )
 
     assert response.status_code == 201
     assert_address_sent("hardware-submitted-requester@example.com")
     assert_address_sent(staff.email)
 
 
-@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+@pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("event", ["accepted", "rejected"])
-def test_hardware_review_events_email_requester_and_staff(
-    event,
-    django_capture_on_commit_callbacks,
-):
+def test_hardware_review_events_email_requester_and_staff(event):
     reset_outbox()
     makerspace = make_space(f"staff-hardware-{event}")
     product = make_product(makerspace)
@@ -300,29 +294,25 @@ def test_hardware_review_events_email_requester_and_staff(
     product.reserved_quantity -= 1
     product.save(update_fields=["available_quantity", "reserved_quantity", "updated_at"])
 
-    with django_capture_on_commit_callbacks(execute=True):
-        if event == "accepted":
-            response = hardware_authenticated_client(admin).post(
-                accept_url(hardware_request),
-                format="json",
-            )
-        else:
-            response = hardware_authenticated_client(admin).post(
-                reject_url(hardware_request),
-                {"reason": "Not available today."},
-                format="json",
-            )
+    if event == "accepted":
+        response = hardware_authenticated_client(admin).post(
+            accept_url(hardware_request),
+            format="json",
+        )
+    else:
+        response = hardware_authenticated_client(admin).post(
+            reject_url(hardware_request),
+            {"reason": "Not available today."},
+            format="json",
+        )
 
     assert response.status_code == 200
     assert_address_sent(f"hardware-{event}-requester@example.com")
     assert_address_sent(staff.email)
 
 
-@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-def test_hardware_issued_emails_requester_and_staff(
-    monkeypatch,
-    django_capture_on_commit_callbacks,
-):
+@pytest.mark.django_db(transaction=True)
+def test_hardware_issued_emails_requester_and_staff(monkeypatch):
     reset_outbox()
     makerspace = make_space("staff-hardware-issued")
     admin = make_member("staff-hardware-issued-admin", makerspace)
@@ -342,19 +332,18 @@ def test_hardware_issued_emails_requester_and_staff(
     evidence = make_issue_evidence(makerspace, admin)
     monkeypatch.setattr("apps.evidence.storage.object_exists", Mock(return_value=True))
 
-    with django_capture_on_commit_callbacks(execute=True):
-        response = hardware_authenticated_client(admin).post(
-            issue_url(hardware_request),
-            issue_payload(evidence),
-            format="json",
-        )
+    response = hardware_authenticated_client(admin).post(
+        issue_url(hardware_request),
+        issue_payload(evidence),
+        format="json",
+    )
 
     assert response.status_code == 200
     assert_address_sent("hardware-issued-requester@example.com")
     assert_address_sent(staff.email)
 
 
-@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+@pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize(
     ("status", "subject_text", "body_text"),
     [
@@ -379,7 +368,6 @@ def test_hardware_return_staff_email_has_status_specific_wording(
     status,
     subject_text,
     body_text,
-    django_capture_on_commit_callbacks,
 ):
     reset_outbox()
     makerspace = make_space(f"staff-hardware-return-{status}")
@@ -398,10 +386,7 @@ def test_hardware_return_staff_email_has_status_specific_wording(
     hardware_request.status = status
     hardware_request.save(update_fields=["status", "updated_at"])
 
-    # Return notifications deliver async (dispatch_email -> on_commit -> Celery task);
-    # fire the commit hooks so the eager task actually sends.
-    with django_capture_on_commit_callbacks(execute=True):
-        hardware_notifications.notify_request_returned(hardware_request)
+    hardware_notifications.notify_request_returned(hardware_request)
 
     assert len(mail.outbox) == 1
     assert mail.outbox[0].to == [staff.email]
@@ -409,7 +394,7 @@ def test_hardware_return_staff_email_has_status_specific_wording(
     assert body_text in mail.outbox[0].body
 
 
-@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+@pytest.mark.django_db(transaction=True)
 def test_notify_return_due_returns_original_boolean_and_emails_staff():
     reset_outbox()
     makerspace = make_space("staff-hardware-return-due")
@@ -430,11 +415,11 @@ def test_notify_return_due_returns_original_boolean_and_emails_staff():
 
     prove_owner_mailbox(hardware_request)
     assert hardware_notifications.notify_return_due(hardware_request) is True
-    drain_outbox()
     assert_address_sent("hardware-return-due-requester@example.com")
     assert_address_sent(staff.email)
 
 
+@pytest.mark.django_db(transaction=True)
 def test_notify_return_due_true_when_only_staff_reminded_no_borrower_email():
     # Regression (Codex Stage-4 P2): when staff notifications are on but the borrower has
     # no reachable email, the staff reminder is sent — and notify_return_due must report
@@ -459,10 +444,10 @@ def test_notify_return_due_true_when_only_staff_reminded_no_borrower_email():
 
     prove_owner_mailbox(hardware_request)
     assert hardware_notifications.notify_return_due(hardware_request) is True
-    drain_outbox()
     assert_address_sent(staff.email)
 
 
+@pytest.mark.django_db(transaction=True)
 def test_notify_return_due_reserves_intent_when_no_mailbox_is_reachable():
     # A durable intent is accepted before transport selection. No reachable email
     # still sends no mail; the outbox, rather than the reminder cron, owns delivery.
@@ -480,14 +465,12 @@ def test_notify_return_due_reserves_intent_when_no_mailbox_is_reachable():
     )
 
     assert hardware_notifications.notify_return_due(hardware_request) is True
-    drain_outbox()
     assert mail.outbox == []
 
 
-@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+@pytest.mark.django_db(transaction=True)
 def test_hardware_staff_send_failure_does_not_block_transition_or_requester_email(
     monkeypatch,
-    django_capture_on_commit_callbacks,
 ):
     reset_outbox()
     makerspace = make_space("staff-hardware-fail-safe")
@@ -517,11 +500,10 @@ def test_hardware_staff_send_failure_does_not_block_transition_or_requester_emai
 
     monkeypatch.setattr("apps.integrations.dispatch.dispatch_email", fail_staff_send)
 
-    with django_capture_on_commit_callbacks(execute=True):
-        response = hardware_authenticated_client(admin).post(
-            accept_url(hardware_request),
-            format="json",
-        )
+    response = hardware_authenticated_client(admin).post(
+        accept_url(hardware_request),
+        format="json",
+    )
 
     assert response.status_code == 200
     hardware_request.refresh_from_db()
@@ -529,7 +511,7 @@ def test_hardware_staff_send_failure_does_not_block_transition_or_requester_emai
     assert recipient_addresses() == ["hardware-fail-safe-requester@example.com"]
 
 
-@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+@pytest.mark.django_db(transaction=True)
 def test_notify_return_due_keeps_boolean_when_staff_send_fails(monkeypatch):
     reset_outbox()
     makerspace = make_space("staff-return-due-fail-safe")
@@ -557,15 +539,12 @@ def test_notify_return_due_keeps_boolean_when_staff_send_fails(monkeypatch):
 
     prove_owner_mailbox(hardware_request)
     assert hardware_notifications.notify_return_due(hardware_request) is True
-    drain_outbox()
     assert recipient_addresses() == ["return-due-fail-safe-requester@example.com"]
     assert staff.email not in recipient_addresses()
 
 
-@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-def test_staff_notification_toggle_disables_staff_but_keeps_requester_email(
-    django_capture_on_commit_callbacks,
-):
+@pytest.mark.django_db(transaction=True)
+def test_staff_notification_toggle_disables_staff_but_keeps_requester_email():
     reset_outbox()
     makerspace = make_space("staff-toggle-disabled")
     makerspace.staff_notifications_enabled = False
@@ -587,11 +566,10 @@ def test_staff_notification_toggle_disables_staff_but_keeps_requester_email(
     product.reserved_quantity -= 1
     product.save(update_fields=["available_quantity", "reserved_quantity", "updated_at"])
 
-    with django_capture_on_commit_callbacks(execute=True):
-        response = hardware_authenticated_client(admin).post(
-            accept_url(hardware_request),
-            format="json",
-        )
+    response = hardware_authenticated_client(admin).post(
+        accept_url(hardware_request),
+        format="json",
+    )
 
     assert response.status_code == 200
     assert recipient_addresses() == ["toggle-disabled-requester@example.com"]

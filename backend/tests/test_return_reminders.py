@@ -14,7 +14,7 @@ from apps.hardware_requests.services_return_reminders import run_return_reminder
 from apps.inventory.models import InventoryProduct
 from apps.makerspaces.models import Makerspace
 from tests.tenant_migration.source_gate_helpers import close_gate, make_actor
-from tests.p3_fixbe_helpers import prove_owner_mailbox, drain_outbox
+from tests.p3_fixbe_helpers import prove_owner_mailbox, wire_outbox_worker
 
 pytestmark = pytest.mark.django_db
 
@@ -64,8 +64,10 @@ def make_request(makerspace, product, *, status, contact_email, due_at):
     return hardware_request
 
 
+@pytest.mark.django_db(transaction=True)
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
-def test_send_return_reminders_emails_only_overdue_active_unreminded_requests(mailoutbox):
+def test_send_return_reminders_emails_only_overdue_active_unreminded_requests(mailoutbox, monkeypatch):
+    wire_outbox_worker(monkeypatch)
     now = timezone.now()
     makerspace = make_space("return-reminders")
     product = make_product(makerspace)
@@ -104,7 +106,6 @@ def test_send_return_reminders_emails_only_overdue_active_unreminded_requests(ma
 
     out = StringIO()
     call_command("send_return_reminders", stdout=out)
-    drain_outbox()
 
     assert "Return reminders sent: 1" in out.getvalue()
     assert [message.to for message in mailoutbox] == [["overdue@example.com"]]
@@ -119,7 +120,6 @@ def test_send_return_reminders_emails_only_overdue_active_unreminded_requests(ma
     assert archived.return_reminder_sent_at is None
 
     call_command("send_return_reminders", stdout=StringIO())
-    drain_outbox()
     assert len(mailoutbox) == 1
 
 

@@ -68,6 +68,11 @@ export function protocolFor(row: RouteCase): BrowserCommand | undefined {
     fragment: `#token=${PROOF}&space=lab`, button: "Email me a code",
     idle: "The staff role is added to the account you're signed in to. We'll email a code to the invited address to confirm it's yours.",
   };
+  if (row.screen === "BookingStaffInvitePage") return {
+    path: "/admin/booking-staff-invites/redeem", body: { token: PROOF },
+    fragment: `#token=${PROOF}`, button: "Accept staff invitation",
+    idle: "Sign in with the invited account and verify its email before accepting. This invitation can be used once.",
+  };
   if (row.screen === "InviteAcceptPage") return {
     path: "/member/id-programme-invites/accept", body: { card: 1, invite: PROOF }, fragment: "", search: { card: "1", invite: PROOF },
     button: "Accept the invite", idle: "This links the card to the account you're signed in with. Use the account whose email received the invite.",

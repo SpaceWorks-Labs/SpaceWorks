@@ -61,8 +61,10 @@ describe("MemberClaimSession", () => {
     show(["presence"]);
     fireEvent.click(await screen.findByRole("button", { name: "Check in" }));
     const sheet = screen.getByRole("dialog", { name: "Check in" });
-    expect(within(sheet).getByRole("button", { name: "Check in" })).toBeDisabled();
+    expect(within(sheet).queryByRole("button", { name: "Check in" })).not.toBeInTheDocument();
     expect(within(sheet).getByText("Self check-in isn't set up here.")).toBeVisible();
+    expect(within(sheet).getByText("Ask staff at the desk or use the check-in kiosk instead.")).toBeVisible();
+    expect(locationPermission).not.toHaveBeenCalled();
     expect(readLocation).not.toHaveBeenCalled();
     expect(vi.mocked(memberRequest).mock.calls.some(([, options]) => options?.method === "POST")).toBe(false);
   });

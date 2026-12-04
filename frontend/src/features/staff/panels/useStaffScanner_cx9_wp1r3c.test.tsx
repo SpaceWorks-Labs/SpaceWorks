@@ -32,7 +32,7 @@ it("censuses all mutations in the actual scanner hook", () => {
 
 for (const operation of discovered as Operation[]) {
   for (const outcome of ["success", "refusal"] as const) {
-    it(`${operation}: exact request, pending state, ${outcome} and refresh`, async () => {
+    it(`${operation}: exact request, pending state and ${outcome} effects`, async () => {
       const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
       const invalidated = vi.spyOn(client, "invalidateQueries");
       const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
@@ -68,6 +68,7 @@ for (const operation of discovered as Operation[]) {
       const refusal = new Error("This command is not permitted.");
       await act(async () => {
         if (outcome === "refusal") reject(refusal);
+        else if (operation === "revoke") resolve({ ...resolved.qr, status: "revoked" });
         else resolve(operation === "loadContents" ? { products: [], assets: [] } : resolved);
       });
       await waitFor(() => expect(result.current[operation].status).toBe(outcome === "success" ? "success" : "error"));
@@ -76,7 +77,15 @@ for (const operation of discovered as Operation[]) {
         expect(invalidated).not.toHaveBeenCalled();
         expect(result.current.resolved?.qr.id).toBe(9);
         expect(request.mock.calls).toEqual([expected[operation]]);
-      } else if (["revoke", "rebind", "moveAsset"].includes(operation)) {
+      } else if (operation === "revoke") {
+        expect(request.mock.calls).toEqual([expected.revoke]);
+        expect(invalidated).toHaveBeenCalledWith({ queryKey: ["qr-batches", 7] });
+        expect(invalidated).toHaveBeenCalledWith({ queryKey: ["qr-image", 9] });
+        expect(result.current.confirmRevoke).toBe(false);
+        expect(result.current.resolved).toBeNull();
+        expect(result.current.actions).toEqual([]);
+        expect(result.current.successNote).toBe("QR code revoked.");
+      } else if (operation === "rebind" || operation === "moveAsset") {
         expect(invalidated).toHaveBeenCalled();
         await waitFor(() => expect(request.mock.calls).toEqual([
           expected[operation], ["/admin/qr/resolve", { method: "POST", body: '{"payload":"token","makerspace_id":7}' }],

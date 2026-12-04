@@ -1,7 +1,9 @@
 """MOD-2B: event ID-card, card-job, door-scan and badge-desk routes, every refusal with its exact status and code.
 
-Order of refusal (decision 183B/221e): a foreign or signed-out caller never learns which switches are off, so
-visibility and role are decided before the module or capability answers `module_disabled` / `feature_disabled`.
+Signed-out callers receive 401 `not_authenticated`. Signed-in callers without staff or event standing
+receive the concealment 404 `not_found` (decisions 593/733/1204/1236). With the relevant switches on,
+staff with standing who lack the required action receive 403 `permission_denied`.
+Event authority is checked before the ID-card capability can answer `feature_disabled` (183B/221e).
 """
 from uuid import uuid4
 
@@ -20,7 +22,7 @@ pytestmark = pytest.mark.django_db
 API = "/api/v1/admin"
 SIGNED_OUT = (401, "not_authenticated")
 FOREIGN = (404, "not_found")
-PLAIN_MEMBER = (403, "permission_denied")
+CONCEALED_MEMBER = (404, "not_found")
 NAMES = ["list", "issue", "extras", "jobs-list", "jobs-create", "scan", "role", "revoke", "download",
          "photo-presign", "photo-finalize", "desk", "receipts"]
 
@@ -101,7 +103,7 @@ def test_signed_out_foreign_tenant_and_plain_member_are_refused_with_exact_codes
     route = routes(w)[name]
     refused(call(None, route), *SIGNED_OUT)
     refused(call(w.outsider, route), *FOREIGN)
-    refused(call(w.attendee, route), *PLAIN_MEMBER)
+    refused(call(w.attendee, route), *CONCEALED_MEMBER)
     w.card.refresh_from_db()
     assert w.card.status == "active" and w.card.role != "mentor"
     assert not AuditLog.objects.filter(action__in=("event_card.revoked", "event_card.role_changed")).exists()
@@ -125,7 +127,7 @@ def test_id_cards_capability_off_is_a_typed_feature_disabled_404_and_back_on_res
     set_features(w.space, off=("events.id_cards",))
     feature_off(call(w.sm, route))
     refused(call(w.outsider, route), *FOREIGN)
-    refused(call(w.attendee, route), *PLAIN_MEMBER)
+    refused(call(w.attendee, route), *CONCEALED_MEMBER)
     set_features(w.space, on=("events.id_cards",))
     assert_restored(w, name, route)
 
@@ -254,7 +256,12 @@ def test_badge_receipts_reject_more_than_two_hundred_and_record_one_exactly_once
     one = {"operation_id": str(uuid4()), "registration_id": w.registration.pk, "stock": "a6-portrait",
            "role": "attendee", "printed_at": timezone.now().isoformat()}
     too_many = [{**one, "operation_id": str(uuid4())} for _ in range(201)]
-    field_error(client(w.sm).post(url, {"receipts": too_many}, format="json"), "receipts", "invalid")
+    response = client(w.sm).post(url, {"receipts": too_many}, format="json")
+    assert response.status_code == 400, response.content
+    assert response.data.keys() == {"receipts"}, response.data
+    errors = response.data["receipts"]
+    assert errors.keys() == {"non_field_errors"}, response.data
+    assert [error.code for error in errors["non_field_errors"]] == ["max_length"], response.data
     assert EventBadgePrint.objects.filter(event=w.event).count() == 0
     assert client(w.sm).post(url, {"receipts": [one]}, format="json").json() == {"recorded": 1, "duplicates": 0}
     assert client(w.sm).post(url, {"receipts": [one]}, format="json").json() == {"recorded": 0, "duplicates": 1}

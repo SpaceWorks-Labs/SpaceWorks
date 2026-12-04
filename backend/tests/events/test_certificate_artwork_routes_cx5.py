@@ -89,8 +89,7 @@ def test_artwork_refusals_do_not_reserve_promote_or_audit(artwork, operation, ro
     before = AuditLog.objects.filter(makerspace=space).count()
     url = reserve_url(event) if operation == "presign" else finalize_url(event, row.pk)
     body = {"content_type": "image/png", "content_length": 12} if operation == "presign" else {}
-    status, code = (401, "not_authenticated") if actor is None else (
-        (403, "permission_denied") if role == "member" else (404, "not_found"))
+    status, code = (401, "not_authenticated") if actor is None else (404, "not_found")
     refused(api.post(url, body, format="json"), status, code)
     assert EventCertificateArtwork.objects.filter(event=event).count() == 1
     assert AuditLog.objects.filter(makerspace=space).count() == before

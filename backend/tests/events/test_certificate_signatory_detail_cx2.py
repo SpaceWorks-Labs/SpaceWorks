@@ -60,7 +60,8 @@ def test_detail_post_is_405_for_every_body_and_writes_nothing(world, body):
     assert AuditLog.objects.filter(makerspace=space).count() == before
 
 
-@pytest.mark.parametrize("actor_kind,expected", [("member", (403, "permission_denied")),
+# Members without staff or event standing receive a concealment 404 (decisions 593/733/1204/1236).
+@pytest.mark.parametrize("actor_kind,expected", [("member", (404, "not_found")),
                                                 ("inventory_manager", (403, "permission_denied")),
                                                 ("machine_manager", (403, "permission_denied")),
                                                 ("booking_manager", (403, "permission_denied")),

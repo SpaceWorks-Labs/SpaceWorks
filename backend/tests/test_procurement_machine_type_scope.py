@@ -1,4 +1,5 @@
 from django.db import IntegrityError, connection, transaction
+from django.db.models import Max
 from tests.accounts.account_factories import make_staff as staff_account
 import pytest
 
@@ -239,13 +240,20 @@ def test_restricted_creation_requires_a_reachable_local_or_global_type():
     cross_tenant = client.post(
         list_url(space), {"name": "Foreign", "machine_type": foreign.pk}, format="json"
     )
+    nonexistent_pk = MachineType.objects.aggregate(max_pk=Max("pk"))["max_pk"] + 1000
+    nonexistent = client.post(
+        list_url(space), {"name": "Nonexistent", "machine_type": nonexistent_pk}, format="json"
+    )
     accepted = client.post(
         list_url(space), {"name": "Reachable", "machine_type": reachable.pk}, format="json"
     )
 
     assert missing.status_code == 400 and "machine_type" in missing.data
     assert unreachable.status_code == 400 and "machine_type" in unreachable.data
-    assert cross_tenant.status_code == 400 and "machine_type" in cross_tenant.data
+    assert cross_tenant.status_code == 404
+    assert nonexistent.status_code == 404
+    assert cross_tenant.data["code"] == "not_found"
+    assert cross_tenant.data == nonexistent.data
     assert accepted.status_code == 201
     assert ToBuyItem.objects.get(pk=accepted.data["id"]).machine_type == reachable
     assert not ToBuyItem.objects.filter(name__in=["Missing", "Hidden", "Foreign"]).exists()

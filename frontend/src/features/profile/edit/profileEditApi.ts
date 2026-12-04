@@ -51,7 +51,10 @@ export function useReleaseHandle() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: () => memberRequest<void>(`${ROOT}/handle`, { method: "DELETE" }),
-    onSuccess: () => client.invalidateQueries({ queryKey: ownProfileKey }),
+    onSuccess: () => Promise.all([
+      client.invalidateQueries({ queryKey: ownProfileKey }),
+      client.invalidateQueries({ queryKey: ["public-profile"] }),
+    ]),
   });
 }
 

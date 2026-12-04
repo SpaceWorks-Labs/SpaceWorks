@@ -38,7 +38,7 @@ export function EventsHistory({ handle }: { handle: string }) {
 /** Counts-only activity across the person's spaces, plus their own GitHub calendar, labelled separately (different sources). */
 export function ActivitySection({ profile }: { profile: AccountProfile }) {
   const handle = profile.handle ?? "";
-  const on = Boolean(handle) && Boolean(profile.activity_shown);
+  const on = Boolean(handle) && Boolean(profile.activity_shown?.activity_graph);
   const activity = usePublicProfileActivity(handle, on);
   const github = usePublicProfileGithub(handle, on && Boolean(profile.github_username) && Boolean(profile.github_verified));
   const identity = Boolean(profile.github_username);

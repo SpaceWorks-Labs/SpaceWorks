@@ -3,6 +3,7 @@ from django.utils.translation import gettext
 from django.http import StreamingHttpResponse
 from django.utils import timezone
 
+from apps.audit.services import record
 from apps.encryption.account_readiness import assert_ready
 from apps.makerspaces.private_upload_transport import (
     ObjectLocator, PrivateTransportError, bounded_not_after, resolve_range, stream_private,
@@ -62,8 +63,11 @@ def resume_download(request, asset_id):
         require_ready(current)
         if current.state != "ready" or current.version != asset.version:
             raise SavedDetailsError("asset_not_ready", gettext("This résumé is no longer available."), 409)
-    return stream_response(request, key=asset.object_key, version_id=asset.final_version_id,
+    response = stream_response(request, key=asset.object_key, version_id=asset.final_version_id,
         size=asset.size_bytes, mime="application/pdf", filename="resume.pdf", authorize=authorize)
+    if request.method == "GET" and response.status_code in (200, 206):
+        record(request.user, "account.saved_resume_downloaded", target=asset)
+    return response
 
 
 def own_export(actor_id, job_uuid):
@@ -84,5 +88,8 @@ def export_download(request, job_uuid):
         authorize_owner()
         if own_export(request.user.pk, job_uuid).state != "ready":
             raise SavedDetailsError("export_not_ready", gettext("Your export is still being prepared."), 409)
-    return stream_response(request, key=job.object_key, version_id=None, size=job.size_bytes,
+    response = stream_response(request, key=job.object_key, version_id=None, size=job.size_bytes,
         mime="application/zip", filename="saved-details.zip", authorize=authorize, expires_at=job.expires_at)
+    if request.method == "GET" and response.status_code in (200, 206):
+        record(request.user, "account.saved_details_export_downloaded", target=job)
+    return response

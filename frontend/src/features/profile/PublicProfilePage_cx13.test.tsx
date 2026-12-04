@@ -1,3 +1,5 @@
+import { i18n } from "@lingui/core";
+import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
@@ -71,6 +73,24 @@ describe("always-on public profile (549 / CX13)", () => {
     expect(otherRow.getByText(`Member since ${formatDate("2024-03-04", { dateStyle: "medium", timeZone: "UTC" })}`)).toBeVisible();
     expect(screen.queryByRole("link", { name: "Other lab" })).toBeNull();
     expect(otherRow.queryByRole("link")).toBeNull();
+  });
+
+  it("translates the default brand name and footer credit", async () => {
+    vi.mocked(publicAnonymousRequest).mockResolvedValue(profile);
+    const previousLocale = i18n.locale;
+    i18n.loadAndActivate({ locale: "fr", messages: {
+      [generateMessageId("Space Works")]: "Les Ateliers",
+      [generateMessageId("Powered by Space Works")]: "Propulsé par Les Ateliers",
+    } });
+    const view = show();
+    try {
+      await screen.findByRole("heading", { name: "Maker 名" });
+      expect(screen.getByText("Les Ateliers")).toBeVisible();
+      expect(screen.getByText("Propulsé par Les Ateliers")).toBeVisible();
+    } finally {
+      view.unmount();
+      i18n.activate(previousLocale);
+    }
   });
 
   it("renders only a name and avatar for a minimal card", async () => {

@@ -10,6 +10,14 @@ import { savedDetailsKey, type ResumeAsset, type SavedCommand, type SavedField }
 type Attempt = { file: File; epoch: number; session: number; createId: string; completeId: string; uploaded: boolean; asset?: ResumeAsset; abort: AbortController };
 type PreviousUpload = ResumeAsset & { filename: string };
 
+function resumeStateLabel(state: ResumeAsset["state"]) {
+  const labels = {
+    uploading: t`upload in progress`, validating: t`checking file safety`, ready: t`ready to download`,
+    failed: t`upload failed`, deleting: t`deleting`, deleted: t`deleted`,
+  };
+  return labels[state] ?? t`status unavailable`;
+}
+
 /** Key the private component even when its caller reuses an account route. */
 export function ResumeVault(props: { actorId: number; saved?: SavedField }) {
   return <OwnerResumeVault key={props.actorId} {...props} />;
@@ -112,6 +120,7 @@ function OwnerResumeVault({ actorId, saved }: { actorId: number; saved?: SavedFi
     setFile(next); setAsset(null); setConsent(false); upload.reset(); save.reset();
   };
   const error = upload.error || status.error || save.error || remove.error || download.error;
+  const stateLabel = current ? resumeStateLabel(current.state) : "";
   const changing = upload.isPending || save.isPending || remove.isPending;
   const uploadStale = isVersionConflict(upload.error) || (upload.error instanceof StructuredApiError && upload.error.code === "upload_generation_changed");
   return <div className="grid gap-3 rounded-card border border-line p-4">
@@ -120,7 +129,7 @@ function OwnerResumeVault({ actorId, saved }: { actorId: number; saved?: SavedFi
     </Field>
     <button className="desk-button" disabled={!file || changing || uploadStale} onClick={() => upload.mutate()}>{work.current?.uploaded ? t`Check or finish PDF upload` : t`Upload PDF`}</button>
     {status.error && isRetryable(status.error) ? <button type="button" className="desk-button" disabled={status.isFetching} onClick={() => void status.refetch()}>{t`Retry`}</button> : null}
-    {current ? <p role="status">{file && !asset ? t`Previously saved résumé` : t`Résumé`}: {current.state === "validating" ? t`checking file safety` : current.state}</p> : null}
+    {current ? <p role="status">{file && !asset ? t`Previously saved résumé: ${stateLabel}` : t`Résumé: ${stateLabel}`}</p> : null}
     {current?.state === "ready" && (!file || asset) ? <><label className="flex min-h-11 items-center gap-3"><input type="checkbox" checked={consent} disabled={changing} onChange={e => setConsent(e.target.checked)} />{t`Save this résumé to my private details`}</label>
       <div className="flex flex-wrap gap-2"><button className="desk-button-primary" disabled={!consent || changing} onClick={() => save.mutate()}>{t`Save résumé`}</button>
         <button className="desk-button" disabled={download.isPending || changing} onClick={() => download.mutate()}>{t`Download PDF`}</button></div></> : null}

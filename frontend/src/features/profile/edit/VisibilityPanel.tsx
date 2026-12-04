@@ -13,7 +13,7 @@ export function VisibilityPanel({ profile }: { profile: AccountProfile }) {
   return <SettingsSection title={t`Public profile`}
     description={t`Your profile is always public when you have a handle. It shows your name, avatar, bio, published projects and active memberships in public spaces.`}>
     <SettingsRow label={t`Handle`} helper={t`Your username and profile address. One per account.`} htmlFor="profile-handle">
-      <HandleField handle={profile.handle} />
+      <HandleField key={profile.handle ?? ""} handle={profile.handle} />
     </SettingsRow>
     <p className="py-3 text-sm text-muted">{t`Minors and restricted or suspended accounts show only their name and avatar. Contact details and private activity are never shown.`}</p>
     {profile.handle ? <RouteLink href={`/@${profile.handle}`} className="desk-button w-fit">{t`View public profile`}</RouteLink> : null}

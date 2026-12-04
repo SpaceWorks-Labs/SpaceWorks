@@ -4,7 +4,7 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import { ConfirmDialog, ErrorBlock, IconButton, SettingsRow, SettingsSection } from "../../../components/ui";
 import type { TimelineKind } from "../publicProfileApi";
 import { timelineRange } from "../profileFormat";
-import { TIMELINE_COPY } from "../timelineCopy";
+import { timelineCopy } from "../timelineCopy";
 import { fieldError, useTimeline, useTimelineMutations, type TimelineEntry } from "./profileEditApi";
 import { SectionToggle } from "./SectionToggle";
 import { TimelineEntryForm } from "./TimelineEntryForm";
@@ -21,6 +21,7 @@ export function TimelineEditor() {
   const [editing, setEditing] = useState<Editing>(null);
   const [deleting, setDeleting] = useState<TimelineEntry | null>(null);
   const rows = timeline.data ?? [];
+  const copyByKind = timelineCopy();
   const open = (next: Editing) => { save.reset(); setEditing(next); };
   return <SettingsSection title={t`Experience, education and volunteering`} description={t`Shown on your profile. Hide the whole section with its switch.`}>
     <SettingsRow label={t`Visibility`} helper={t`Volunteering follows the experience switch.`}>
@@ -30,7 +31,7 @@ export function TimelineEditor() {
     {timeline.isLoading ? <LogoLoader size={48} className="min-h-24 py-3" /> : null}
     {timeline.error ? <div className="py-4"><ErrorBlock error={isRetryable(timeline.error) ? (new Error(t`Couldn't load your timeline. Try again.`)) : timeline.error} onRetry={isRetryable(timeline.error) ? () => { void timeline.refetch(); } : undefined} /></div> : null}
     {!timeline.isLoading && !timeline.error ? KINDS.map(kind => {
-      const copy = TIMELINE_COPY[kind];
+      const copy = copyByKind[kind];
       const entries = rows.filter(row => row.kind === kind);
       return <SettingsRow key={kind} label={copy.title} helper={entries.length ? undefined : copy.owner}>
         <div className="grid gap-3">
@@ -45,7 +46,7 @@ export function TimelineEditor() {
             </div>
           </li>)}</ul> : null}
           <button type="button" className="desk-button w-fit gap-2" onClick={() => open({ kind })}>
-            <Plus aria-hidden="true" className="h-4 w-4" />{t`Add ${copy.title.toLowerCase()}`}</button>
+            <Plus aria-hidden="true" className="h-4 w-4" />{copy.add}</button>
         </div>
       </SettingsRow>;
     }) : null}

@@ -3,7 +3,7 @@ import { Award, Building2, ShieldCheck, Users } from "lucide-react";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import type { AccountProfile, TimelineKind, TimelineRow } from "../accountProfileTypes";
 import { safeProfileHref, timelineRange } from "../profileFormat";
-import { TIMELINE_COPY } from "../timelineCopy";
+import { timelineCopy } from "../timelineCopy";
 import { ProfileSection } from "./ProfileSection";
 import { monthYear, statusLabel, verifiedSentence } from "./profileCopy";
 
@@ -60,8 +60,9 @@ export function SpacesSection({ profile }: Props) {
 }
 
 function Timeline({ rows }: { rows: TimelineRow[] }) {
+  const copyByKind = timelineCopy();
   return <ol className="grid gap-6">{rows.map((entry, index) => {
-    const { Icon, tone, title } = TIMELINE_COPY[entry.kind];
+    const { Icon, tone, title } = copyByKind[entry.kind];
     return <li key={entry.id ?? index} className="grid grid-cols-[2.25rem_1fr] gap-x-3 gap-y-1">
       <span aria-hidden="true" className={`inline-flex h-9 w-9 items-center justify-center rounded-full ${tone}`}><Icon className="h-4 w-4" /></span>
       <p className="self-center text-sm text-muted">{timelineRange(entry.start, entry.end)}{entry.kind === "volunteering" ? ` · ${title}` : ""}</p>

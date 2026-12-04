@@ -1,3 +1,5 @@
+import { i18n } from "@lingui/core";
+import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -96,6 +98,16 @@ describe("layouts and themes", () => {
 });
 
 describe("privacy preview only narrows", () => {
+  it("translates sample cards when the preview is opened in another language", () => {
+    const previousLocale = i18n.locale;
+    i18n.loadAndActivate({ locale: "fr", messages: { [generateMessageId("Woodworker")]: "Menuisière" } });
+    try {
+      expect(previewHereNow("profiles").people[0].headline).toBe("Menuisière");
+    } finally {
+      i18n.activate(previousLocale);
+    }
+  });
+
   it("first names and counts hide handles, avatars and skills", () => {
     expect(previewHereNow("profiles").people[0].display_name).toBe("Asha Verma");
     const first = previewHereNow("first_names");

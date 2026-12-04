@@ -10,14 +10,17 @@ import type { AccountProfile } from "../accountProfileTypes";
 import { ActivityFields } from "./ActivityFields";
 import { AchievementsEditor } from "./AchievementsEditor";
 import { draftToPatch, seedDraft, type ProfileDraft } from "./profileDraft";
-import { fieldError, ownProfileKey, useOwnProfile, usePatchProfile } from "./profileEditApi";
+import { ownProfileKey, useOwnProfile, usePatchProfile } from "./profileEditApi";
 import { ProjectsFields } from "./ProjectsFields";
 import { SkillsLinksFields } from "./SkillsLinksFields";
 import { StatusAboutFields } from "./StatusAboutFields";
 import { TimelineEditor } from "./TimelineEditor";
 import { VisibilityPanel } from "./VisibilityPanel";
 import { LogoLoader } from "../../../components/LogoLoader";
-import { isRetryable } from "../../../lib/api/errors";
+import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
+
+const PROFILE_FIELDS = ["status", "status_note", "headline", "institution", "bio", "domains",
+  "skills", "links", "interests", "languages", "github_username"] as const;
 
 /** The text fields share one "Save changes" form; switches, handle, timeline and achievements save on their own. */
 function ProfileForm({ profile }: { profile: AccountProfile }) {
@@ -28,6 +31,7 @@ function ProfileForm({ profile }: { profile: AccountProfile }) {
   const [dirty, setDirty] = useState(false);
   useEffect(() => { if (!dirty) setDraft(seedDraft(profile)); }, [profile, dirty]);
   const edit = (changes: Partial<ProfileDraft>) => { setDirty(true); setDraft(current => ({ ...current, ...changes })); };
+  const errors = placeFieldErrors(patch.error, PROFILE_FIELDS);
   const badLink = draft.links.some(link => link.url.trim() !== "" && !isPublicLink(link.url.trim()));
   const save = () => patch.mutate(draftToPatch(draft), { onSuccess: () => setDirty(false) });
   return <div className="grid gap-5">
@@ -36,11 +40,11 @@ function ProfileForm({ profile }: { profile: AccountProfile }) {
         onChanged={() => { void client.invalidateQueries({ queryKey: ownProfileKey }); }} /></div>
     </SettingsSection>
     <ProfilePhotoPanel />
-    <StatusAboutFields draft={draft} onChange={edit} />
+    <StatusAboutFields draft={draft} onChange={edit} errorFor={errors.on} />
     <ProjectsFields selfId={profile.account_id} />
-    <SkillsLinksFields draft={draft} onChange={edit} />
-    <ActivityFields draft={draft} onChange={edit} githubVerified={Boolean(profile.github_verified)} savedGithub={profile.github_username ?? ""} />
-    {patch.error ? <p role="alert" className="text-sm text-danger">{fieldError(patch.error, "detail")}</p> : null}
+    <SkillsLinksFields draft={draft} onChange={edit} errorFor={errors.on} />
+    <ActivityFields draft={draft} onChange={edit} githubVerified={Boolean(profile.github_verified)} savedGithub={profile.github_username ?? ""} githubError={errors.on("github_username")} />
+    {errors.general ? <p role="alert" className="text-sm text-danger">{errors.general}</p> : null}
     {dirty || patch.isPending ? <SettingsActions pending={patch.isPending} disabled={badLink} onSave={save}
       onDiscard={() => { setDirty(false); setDraft(seedDraft(profile)); patch.reset(); }} /> : null}
   </div>;

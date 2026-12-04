@@ -53,7 +53,7 @@ export function DisplayConfigFields({ draft, setDraft }: { draft: Draft; setDraf
     {draft.layout === "playlist" ? <fieldset className="grid gap-2 sm:col-span-2"><legend className="text-sm font-semibold text-ink">{t`Seconds per slide`}</legend>
       <div className="grid gap-2 sm:grid-cols-3">
         {draft.panels.map((panel) => <Field key={panel} label={panelLabel(panel)}>
-          <input className="desk-input" inputMode="numeric" aria-label={t`Slides for ${panelLabel(panel)}`} placeholder={draft.rotation} value={draft.slides[panel] ?? ""}
+          <input className="desk-input" inputMode="numeric" placeholder={draft.rotation} value={draft.slides[panel] ?? ""}
             onChange={(e) => set({ slides: { ...draft.slides, [panel]: digits(e.target.value) } })} /></Field>)}
       </div>
       <Field label={t`Default seconds per slide`} hint={t`Between 5 and 120. Used where a slide has no number.`}>

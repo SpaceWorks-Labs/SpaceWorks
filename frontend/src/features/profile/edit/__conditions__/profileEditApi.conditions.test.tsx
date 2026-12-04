@@ -62,7 +62,7 @@ it("posts a handle claim and removes it through the same owner route", async () 
   expect(request.mock.calls).toEqual([
     [root + "/handle", { method: "POST", body: '{"handle":"maker"}' }], [root + "/handle", { method: "DELETE" }],
   ]);
-  expect(invalidate.mock.calls).toEqual([[{ queryKey: ownProfileKey }], [{ queryKey: ownProfileKey }]]);
+  expect(invalidate.mock.calls).toEqual([[{ queryKey: ownProfileKey }], [{ queryKey: ownProfileKey }], [{ queryKey: ["public-profile"] }]]);
 });
 
 it("creates, edits and deletes a timeline entry and refreshes both dependent views", async () => {

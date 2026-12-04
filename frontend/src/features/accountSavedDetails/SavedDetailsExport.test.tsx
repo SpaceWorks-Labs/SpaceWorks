@@ -29,6 +29,7 @@ it("retains the existing job across a status failure and offers explicit status 
   fixture(); fireEvent.click(screen.getByRole("button", { name: "Create saved details archive" }));
   fireEvent.click(await screen.findByRole("button", { name: "Retry archive status" }));
   expect(await screen.findByRole("button", { name: "Download archive" })).toBeVisible();
+  expect(screen.getByText("Archive: ready to download")).toBeVisible();
   expect(requestExport).toHaveBeenCalledOnce();
   expect(vi.mocked(exportStatus).mock.calls.map(call => call[0])).toEqual(["job-one", "job-one"]);
 });

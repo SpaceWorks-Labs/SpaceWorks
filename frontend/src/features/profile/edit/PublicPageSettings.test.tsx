@@ -1,7 +1,10 @@
+import { i18n } from "@lingui/core";
+import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { memberRequest, publicV1Request, StructuredApiError } from "../../../lib/api";
+import { formatCalendarDate } from "../../../lib/format";
 import type { AccountProfile } from "../accountProfileTypes";
 import { GlobalProfileEditor } from "./GlobalProfileEditor";
 
@@ -27,7 +30,8 @@ let current: AccountProfile;
 let availability: { available: boolean; reason?: string };
 
 function show(node: React.ReactNode = <GlobalProfileEditor />) {
-  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{node}</QueryClientProvider>);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return { ...render(<QueryClientProvider client={client}>{node}</QueryClientProvider>), client };
 }
 
 beforeEach(() => {
@@ -51,7 +55,30 @@ beforeEach(() => {
   });
 });
 
-describe("handle claim", () => {
+describe("handle claim and release", () => {
+  it("cancels or confirms release, then refreshes the owner view", async () => {
+    const base = vi.mocked(memberRequest).getMockImplementation()!;
+    vi.mocked(memberRequest).mockImplementation(async (path: string, options?: RequestInit) => {
+      if (path === "/member/profile/handle" && options?.method === "DELETE") {
+        current = { ...current, handle: null };
+        return undefined;
+      }
+      return base(path, options);
+    });
+    show();
+    const launch = await screen.findByRole("button", { name: "Release handle" });
+    fireEvent.click(launch);
+    const dialog = () => within(screen.getByRole("dialog", { name: "Release your handle?" }));
+    expect(dialog().getByText("Your public profile page will go away. After 30 days, someone else may take this handle.")).toBeVisible();
+    fireEvent.click(dialog().getByRole("button", { name: "Cancel" }));
+    expect(mutations()).toEqual([]);
+    fireEvent.click(launch);
+    fireEvent.click(dialog().getByRole("button", { name: "Release handle" }));
+    expect(await screen.findByText("Choose your handle")).toBeVisible();
+    expect(screen.queryByRole("link", { name: "View public profile" })).toBeNull();
+    expect(mutations()).toEqual([["/member/profile/handle", { method: "DELETE" }]]);
+  });
+
   it("shows the current handle and the 30-day change and redirect rules", async () => {
     show(); fireEvent.click(await screen.findByRole("button", { name: "Change handle" }));
     expect(screen.getByText(/once every 30 days. Your old link keeps redirecting/)).toBeVisible();
@@ -100,12 +127,15 @@ describe("publication", () => {
     for (const name of ["Show my status", "Show my bio", "Show my projects", "Show my skills", "Show my links", "Show my achievements", "Show education"]) expect(screen.getByRole("switch", { name })).toBeChecked();
   });
 
-  it("starts the activity graph and its projects/events families on, and speaking, machine jobs, bookings and loans off", async () => {
+  it("keeps project and event visibility in their own sections and starts the other activity families off", async () => {
     current = { ...profile, toggles: { ...toggles, show_activity_graph: true } };
     show();
     expect(await screen.findByRole("switch", { name: "Show my activity graph" })).toBeChecked();
-    expect(screen.getByRole("switch", { name: "Count projects" })).toBeChecked();
-    expect(screen.getByRole("switch", { name: "Count events" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Show my projects" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Events I attended" })).toBeChecked();
+    expect(screen.queryByRole("switch", { name: "Count projects" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Count events" })).toBeNull();
+    expect(screen.getByText(/Showing projects or events on your profile also counts them/)).toBeVisible();
     for (const name of ["Count speaking", "Count machine jobs", "Count bookings", "Count loans"]) expect(screen.getByRole("switch", { name })).not.toBeChecked();
   });
 
@@ -172,6 +202,27 @@ describe("publication", () => {
 });
 
 describe("profile form", () => {
+  it("attaches DRF field errors and preserves a non-field error and the draft", async () => {
+    const base = vi.mocked(memberRequest).getMockImplementation()!;
+    const refusal = new StructuredApiError(400, { code: "invalid_input", github_username: ["Enter a valid username."],
+      headline: ["Keep this under 200 characters."], links: [{ url: ["This link is unavailable."] }],
+      non_field_errors: ["Check these values."] });
+    vi.mocked(memberRequest).mockImplementation((path: string, options?: RequestInit) =>
+      path === "/member/profile" && options?.method === "PATCH" ? Promise.reject(refusal) : base(path, options));
+    const { client } = show();
+    const github = await screen.findByRole("textbox", { name: "GitHub username" });
+    fireEvent.change(github, { target: { value: "ada!" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(github).toHaveAccessibleDescription(/Enter a valid username\./));
+    expect(github).toHaveValue("ada!");
+    expect(github).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByRole("textbox", { name: "Headline" })).toHaveAccessibleDescription("Keep this under 200 characters.");
+    expect(screen.getAllByRole("group", { name: "Links" })).toHaveLength(1);
+    expect(within(screen.getByRole("region", { name: "Links" })).getByRole("alert")).toHaveTextContent(/^This link is unavailable\.$/);
+    expect(screen.getByText("Check these values.")).toHaveAttribute("role", "alert");
+    expect(client.getMutationCache().getAll()[0]?.state.error).toMatchObject({ status: 400, code: "invalid_input" });
+  });
+
   it("saves the status preset and a note capped at 120 characters", async () => {
     show();
     fireEvent.change(await screen.findByRole("combobox", { name: "Status" }), { target: { value: "open_to_collaborate" } });
@@ -232,12 +283,13 @@ describe("achievements", () => {
   it("lists verified ones read-only with their space, and self-reported ones as CRUD", async () => {
     const base = vi.mocked(memberRequest).getMockImplementation()!;
     vi.mocked(memberRequest).mockImplementation(async (path: string, options?: RequestInit) => path === "/member/profile/achievements" && !options?.method
-      ? [{ id: 4, title: "Club lead", issuer: "CUSAT", achieved_on: null, url: "", description: "", order: 0 }] : base(path, options));
+      ? [{ id: 4, title: "Club lead", issuer: "CUSAT", achieved_on: "2025-02-12", url: "", description: "", order: 0 }] : base(path, options));
     show();
     expect(await screen.findByText("Spoke at MakerConf")).toBeVisible();
     expect(screen.getByText("Verified by Space A")).toBeVisible();
     expect(screen.queryByRole("button", { name: "Edit Spoke at MakerConf" })).toBeNull();
     expect(await screen.findByText("Club lead")).toBeVisible();
+    expect(screen.getByText(`CUSAT · ${formatCalendarDate("2025-02-12")}`)).toBeVisible();
     expect(screen.getAllByText("Self-reported").length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "Delete Club lead" }));
     fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
@@ -258,6 +310,23 @@ describe("achievements", () => {
 });
 
 describe("timeline editor", () => {
+  it("uses localized action copy and placeholders when opened", async () => {
+    const previousLocale = i18n.locale;
+    i18n.loadAndActivate({ locale: "fr", messages: {
+      [generateMessageId("Add experience")]: "Ajouter une expérience",
+      [generateMessageId("Role, e.g. Hardware intern")]: "Poste, par exemple stagiaire",
+    } });
+    const view = show();
+    try {
+      fireEvent.click(await screen.findByRole("button", { name: "Ajouter une expérience" }));
+      const dialog = within(await screen.findByRole("dialog", { name: "Ajouter une expérience" }));
+      expect(dialog.getByPlaceholderText("Poste, par exemple stagiaire")).toBeVisible();
+    } finally {
+      view.unmount();
+      i18n.activate(previousLocale);
+    }
+  });
+
   it("adds an entry with an open end date and deletes one after confirming", async () => {
     show(); fireEvent.click(await screen.findByRole("button", { name: "Add experience" }));
     const dialog = within(await screen.findByRole("dialog"));

@@ -123,5 +123,5 @@ it("keeps a lost résumé save command stable and does not treat a newly selecte
   await waitFor(() => expect(screen.getByRole("button", { name: "Save résumé" })).toBeEnabled());
   select("different.pdf");
   expect(screen.queryByRole("checkbox")).toBeNull();
-  expect(screen.getByText("Previously saved résumé: ready")).toBeVisible();
+  expect(screen.getByText("Previously saved résumé: ready to download")).toBeVisible();
 });

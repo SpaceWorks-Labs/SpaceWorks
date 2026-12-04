@@ -68,11 +68,14 @@ it("explains an archive already in progress without an automatic retry", async (
   expect(request).toHaveBeenCalledOnce();
 });
 
-it.each(["queued", "building", "failed", "expired"] as const)("keeps a %s archive unavailable for download", async (state) => {
+it.each([
+  ["queued", "waiting to be prepared"], ["building", "being prepared"],
+  ["failed", "preparation failed"], ["expired", "expired"],
+] as const)("keeps a %s archive unavailable for download", async (state, label) => {
   request.mockResolvedValueOnce({ job_id, state: "queued" }).mockResolvedValueOnce({ job_id, state });
   mount();
   fireEvent.click(create());
-  expect(await screen.findByText("Archive: " + state)).toBeVisible();
+  expect(await screen.findByText("Archive: " + label)).toBeVisible();
   expect(screen.queryByRole("button", { name: "Download archive" })).toBeNull();
   expect(create()).toHaveProperty("disabled", state === "queued" || state === "building");
   expect(blob).not.toHaveBeenCalled();

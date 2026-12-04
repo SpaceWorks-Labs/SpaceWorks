@@ -48,7 +48,7 @@ it("presigns a PDF, uploads only to staging and completes the exact generation o
   const { client, invalidate } = mount();
   const file = new File(["pdf"], "example.pdf", { type: "application/pdf" });
   select(file);
-  expect(await screen.findByText("Résumé: ready")).toBeVisible();
+  expect(await screen.findByText("Résumé: ready to download")).toBeVisible();
   const writes = request.mock.calls.filter(([, options]) => options?.method === "POST");
   expect(writes).toHaveLength(2);
   const [start, complete] = writes;
@@ -91,7 +91,7 @@ it("requires separate save consent and reloads without losing the PDF on a stale
   }]);
   expect(consent).not.toBeChecked();
   expect(save).toBeDisabled();
-  expect(screen.getByText("Résumé: ready")).toBeVisible();
+  expect(screen.getByText("Résumé: ready to download")).toBeVisible();
   expect(invalidate).toHaveBeenCalledWith({ queryKey: savedDetailsKey(actorId) });
 });
 
@@ -136,11 +136,13 @@ it("explains the account PDF budget without attempting storage or completion", a
   expect(transport).not.toHaveBeenCalled();
 });
 
-it.each(["uploading", "validating", "failed", "deleting", "deleted"] as const)(
-  "withholds the ready-only actions while a résumé is %s", async (state) => {
+it.each([
+  ["uploading", "upload in progress"], ["validating", "checking file safety"], ["failed", "upload failed"],
+  ["deleting", "deleting"], ["deleted", "deleted"],
+] as const)(
+  "withholds the ready-only actions while a résumé is %s", async (state, display) => {
     request.mockResolvedValueOnce({ ...asset, state });
     mount(saved);
-    const display = state === "validating" ? "checking file safety" : state;
     expect(await screen.findByText("Résumé: " + display)).toBeVisible();
     expect(screen.queryByRole("button", { name: "Download PDF" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Save résumé" })).toBeNull();

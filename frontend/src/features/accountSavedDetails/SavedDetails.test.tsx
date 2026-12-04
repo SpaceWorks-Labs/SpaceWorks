@@ -20,7 +20,7 @@ const initial: SavedField = { field_key: "institution", value: "Saved college", 
 it("keeps sensitive save choices off and other choices on", () => {
   const result = render(wrapper(<SavedDetailEditor actorId={17} presentation={fields.find(f => f.key === "date_of_birth")!} version={0} />));
   expect(screen.getByRole("checkbox")).not.toBeChecked();
-  expect(screen.getByRole("button", { name: "Save date of birth" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Save “Date of birth”" })).toBeDisabled();
   result.unmount();
   render(wrapper(<SavedDetailEditor actorId={17} presentation={institution} version={0} />));
   expect(screen.getByRole("checkbox")).toBeChecked();
@@ -32,7 +32,7 @@ it("preserves a draft and its old base version after conflict until explicit rev
   const ui = (saved: SavedField) => <QueryClientProvider client={client}><SavedDetailEditor actorId={17} presentation={institution} saved={saved} version={saved.version} /></QueryClientProvider>;
   const result = render(ui(initial));
   fireEvent.change(screen.getByRole("textbox", { name: "School or college" }), { target: { value: "My unsaved draft" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save school or college" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save “School or college”" }));
   await screen.findByRole("alert");
   result.rerender(ui({ ...initial, value: "New server value", version: 2 }));
   expect(screen.getByRole("textbox", { name: "School or college" })).toHaveValue("My unsaved draft");
@@ -47,8 +47,8 @@ it("retries a lost delete response with the same operation ID", async () => {
   render(wrapper(<SavedDetailEditor actorId={17} presentation={institution} saved={initial} version={1} />));
   // UX-PRO M2: each delete asks first, naming the detail.
   const confirmDelete = async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Delete school or college…" }));
-    fireEvent.click(within(await screen.findByRole("dialog", { name: "Delete your saved school or college?" })).getByRole("button", { name: "Delete" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete “School or college”…" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Delete “School or college” from your saved details?" })).getByRole("button", { name: "Delete" }));
   };
   await confirmDelete();
   await screen.findByRole("alert");

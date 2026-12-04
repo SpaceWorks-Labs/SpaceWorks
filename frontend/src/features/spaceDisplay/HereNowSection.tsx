@@ -3,7 +3,7 @@ import { isRetryable } from "../../lib/api/errors";
 import { t } from "@lingui/core/macro";
 import { PatchMoment } from "../../components/delight/PatchMoment";
 import { MakerspaceSection } from "../public/MakerspaceSection";
-import { useHereNow } from "./api";
+import { useHereNow, type DisplayPrivacy } from "./api";
 import { othersLabel, PersonCard } from "./PersonCard";
 
 /**
@@ -11,8 +11,10 @@ import { othersLabel, PersonCard } from "./PersonCard";
  * viewer; this component only draws it. Hidden entirely when the presence module is off or the
  * request fails, because an absent section is better than a wrong count.
  */
-export function HereNowSection({ slug, enabled }: { slug: string; enabled: boolean }) {
-  const query = useHereNow(slug, enabled);
+export function HereNowSection({ slug, enabled, privacy, refreshMs }: {
+  slug: string; enabled: boolean; privacy?: DisplayPrivacy; refreshMs?: number;
+}) {
+  const query = useHereNow(slug, enabled, refreshMs);
   if (enabled && query.error && isRetryable(query.error)) return <QueryErrors queries={[query]} />;
   if (!enabled || !query.data) return null;
   const { people, others_count: others, total } = query.data;
@@ -28,7 +30,7 @@ export function HereNowSection({ slug, enabled }: { slug: string; enabled: boole
           {people.map((card) => <li key={`${card.handle ?? card.display_name}-${card.since}`}><PersonCard card={card} /></li>)}
         </ul> : null}
         {others ? <p role="status" className="text-sm font-semibold text-ink">{othersLabel(others, people.length > 0)}</p> : null}
-        {query.data.audience === "public" && others ? <p className="text-sm text-muted">{t`Sign in to see more of who is here.`}</p> : null}
+        {privacy === "profiles" && query.data.audience === "public" && others ? <p className="text-sm text-muted">{t`Sign in to see more of who is here.`}</p> : null}
       </div>}
   </MakerspaceSection>;
 }

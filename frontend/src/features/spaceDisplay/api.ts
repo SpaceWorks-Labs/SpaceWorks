@@ -86,16 +86,16 @@ const publicBase = (slug: string) => `/public/makerspaces/${encodeURIComponent(s
 export const NOW_REFRESH_MS = 30_000;
 
 /** Optional session: the same URL answers a signed-in viewer with more cards than a visitor. */
-export function useHereNow(slug: string, enabled: boolean) {
+export function useHereNow(slug: string, enabled: boolean, refreshMs = NOW_REFRESH_MS) {
   return useQuery({ queryKey: spaceNowKeys.hereNow(slug), enabled: enabled && Boolean(slug),
     queryFn: () => tenantPublicRequest<HereNow>(slug, `${publicBase(slug)}/presence/here-now/`),
-    refetchInterval: NOW_REFRESH_MS, refetchIntervalInBackground: false, retry: 1 });
+    refetchInterval: refreshMs, refetchIntervalInBackground: false, retry: 1 });
 }
 
-export function useMachinesNow(slug: string, enabled: boolean) {
+export function useMachinesNow(slug: string, enabled: boolean, refreshMs = NOW_REFRESH_MS) {
   return useQuery({ queryKey: spaceNowKeys.machines(slug), enabled: enabled && Boolean(slug),
     queryFn: () => tenantPublicRequest<MachinesNow>(slug, `${publicBase(slug)}/machines/now/`),
-    refetchInterval: NOW_REFRESH_MS, refetchIntervalInBackground: false, retry: 1 });
+    refetchInterval: refreshMs, refetchIntervalInBackground: false, retry: 1 });
 }
 
 const adminBase = (id: number) => `/admin/makerspace/${id}/presence-displays`;

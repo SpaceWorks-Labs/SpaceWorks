@@ -2,6 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useState } from "react";
 import { Pencil, Plus, ShieldCheck, Trash2 } from "lucide-react";
 import { ConfirmDialog, ErrorBlock, Field, IconButton, Modal, SettingsRow, SettingsSection } from "../../../components/ui";
+import { formatCalendarDate } from "../../../lib/format";
 import type { AccountProfile, SelfReportedAchievement } from "../accountProfileTypes";
 import { verifiedSentence } from "../view/profileCopy";
 import { useAchievementMutations, useAchievements, type AchievementDraft } from "./achievementsApi";
@@ -74,7 +75,7 @@ export function AchievementsEditor({ profile }: { profile: AccountProfile }) {
         {list.error ? <ErrorBlock error={isRetryable(list.error) ? (new Error(t`Couldn't load your achievements. Try again.`)) : list.error} onRetry={isRetryable(list.error) ? () => { void list.refetch(); } : undefined} /> : null}
         {own.length ? <ul className="grid gap-2">{own.map(row => <li key={row.id} className="flex items-start justify-between gap-3 rounded-control border border-line p-3">
           <div className="min-w-0"><p className="break-words font-semibold text-ink">{row.title}</p>
-            <p className="text-sm text-muted">{[row.issuer, row.achieved_on].filter(Boolean).join(" · ")} <span className="chip">{t`Self-reported`}</span></p></div>
+            <p className="text-sm text-muted">{[row.issuer, row.achieved_on && formatCalendarDate(row.achieved_on)].filter(Boolean).join(" · ")} <span className="chip">{t`Self-reported`}</span></p></div>
           <div className="flex shrink-0 gap-1">
             <IconButton label={t`Edit ${row.title}`} onClick={() => { save.reset(); setEditing({ entry: row }); }}><Pencil aria-hidden="true" className="h-4 w-4" /></IconButton>
             <IconButton label={t`Delete ${row.title}`} onClick={() => { remove.reset(); setDeleting(row); }}><Trash2 aria-hidden="true" className="h-4 w-4" /></IconButton>

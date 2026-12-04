@@ -1,3 +1,5 @@
+import { i18n } from "@lingui/core";
+import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 import { expect, it } from "vitest";
 import profiles from "../../../../backend/tests/events/programme/contracts/fixtures/profile-fields-v3.json";
 import bootstrap from "../../../../backend/tests/events/programme/contracts/fixtures/public-url-bootstrap-v3.json";
@@ -11,6 +13,17 @@ it("represents every persistable standard key with matching sensitive choice met
     const field = fields.find(item => item.key === descriptor.field_key);
     expect(field).toBeDefined();
     expect(Boolean(field?.sensitive)).toBe(descriptor.sensitive);
+  }
+});
+
+it("resolves field labels in the active locale when read", () => {
+  const field = fields.find(item => item.key === "institution")!;
+  const previousLocale = i18n.locale;
+  i18n.loadAndActivate({ locale: "fr", messages: { [generateMessageId("School or college")]: "École" } });
+  try {
+    expect(field.label).toBe("École");
+  } finally {
+    i18n.activate(previousLocale);
   }
 });
 

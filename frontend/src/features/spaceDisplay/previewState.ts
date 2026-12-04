@@ -3,7 +3,7 @@ import type { DisplayConfigInput, DisplayState, HereNow, PersonCard } from "./ap
 
 type Paired = Extract<DisplayState, { state: "paired" }>;
 
-const PEOPLE: PersonCard[] = [
+const samplePeople = (): PersonCard[] => [
   { handle: "sample-a", display_name: t`Asha Verma`, avatar_url: null, headline: t`Woodworker`, status: { preset: "working", note: t`Cutting a table top` },
     skills: ["CNC", "Joinery"], presence_status: "working", since: "2026-01-01T09:00:00Z" },
   { handle: "sample-b", display_name: t`Tomas Berg`, avatar_url: null, headline: t`Electronics`, status: null,
@@ -14,11 +14,12 @@ const PEOPLE: PersonCard[] = [
 export function previewHereNow(privacy: DisplayConfigInput["privacy"]): HereNow {
   const total = 6;
   if (privacy === "counts") return { audience: "public", people: [], others_count: total, total };
+  const people = samplePeople();
   if (privacy === "first_names") {
-    return { audience: "public", total, others_count: total - PEOPLE.length,
-      people: PEOPLE.map((p) => ({ ...p, handle: null, display_name: p.display_name.split(" ")[0], headline: "", status: null, skills: [] })) };
+    return { audience: "public", total, others_count: total - people.length,
+      people: people.map((p) => ({ ...p, handle: null, display_name: p.display_name.split(" ")[0], headline: "", status: null, skills: [] })) };
   }
-  return { audience: "public", people: PEOPLE, others_count: total - PEOPLE.length, total };
+  return { audience: "public", people, others_count: total - people.length, total };
 }
 
 export function sampleState(input: DisplayConfigInput, spaceName: string): Paired {

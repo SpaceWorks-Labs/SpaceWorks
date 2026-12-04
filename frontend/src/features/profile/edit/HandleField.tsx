@@ -1,8 +1,9 @@
 import { t } from "@lingui/core/macro";
 import { useCallback, useState } from "react";
+import { ConfirmDialog } from "../../../components/ui";
 import { UsernameField, usernameUsable } from "../username/UsernameField";
 import type { UsernameStatus } from "../username/usernameApi";
-import { fieldError, useClaimHandle } from "./profileEditApi";
+import { fieldError, useClaimHandle, useReleaseHandle } from "./profileEditApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 
 /**
@@ -12,6 +13,8 @@ import { BoxArt } from "../../../components/BoxSpinner";
  */
 export function HandleField({ handle }: { handle: string | null }) {
   const claim = useClaimHandle();
+  const release = useReleaseHandle();
+  const [releasing, setReleasing] = useState(false);
   const [editing, setEditing] = useState(!handle);
   const [value, setValue] = useState(handle ?? "");
   const [status, setStatus] = useState<UsernameStatus>("idle");
@@ -22,6 +25,11 @@ export function HandleField({ handle }: { handle: string | null }) {
   if (handle && !editing) return <div className="flex flex-wrap items-center gap-2">
     <span className="chip text-sm">@{handle}</span>
     <button type="button" className="desk-button" onClick={() => { setValue(handle); claim.reset(); setEditing(true); }}>{t`Change handle`}</button>
+    <button type="button" className="desk-button-danger-outline" onClick={() => { release.reset(); setReleasing(true); }}>{t`Release handle`}</button>
+    <ConfirmDialog open={releasing} tone="danger" title={t`Release your handle?`} confirmLabel={t`Release handle`}
+      message={t`Your public profile page will go away. After 30 days, someone else may take this handle.`}
+      pending={release.isPending} error={release.error} onCancel={() => setReleasing(false)}
+      onConfirm={() => { if (!release.isPending) release.mutate(undefined, { onSuccess: () => setReleasing(false) }); }} />
   </div>;
   return <form className="grid gap-2" onSubmit={event => { event.preventDefault(); submit(); }}>
     {handle ? null : <p className="text-sm font-semibold text-ink">{t`Choose your handle`}</p>}

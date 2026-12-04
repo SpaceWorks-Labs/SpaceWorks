@@ -4,8 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { getSessionGeneration } from "../../lib/api/sessionTokens";
 import { downloadExport, exportStatus, requestExport, saveBlob } from "./api";
-import { savedDetailsKey } from "./types";
+import { savedDetailsKey, type ExportJob } from "./types";
 import { isRetryable, StructuredApiError } from "../../lib/api/errors";
+
+function exportStateLabel(state: ExportJob["state"]) {
+  const labels = {
+    queued: t`waiting to be prepared`, building: t`being prepared`, ready: t`ready to download`,
+    failed: t`preparation failed`, expired: t`expired`,
+  };
+  return labels[state] ?? t`status unavailable`;
+}
 
 export function SavedDetailsExport(props: { actorId: number }) {
   return <OwnerExport key={props.actorId} {...props} />;
@@ -26,6 +34,7 @@ function OwnerExport({ actorId }: { actorId: number }) {
     const session = getSessionGeneration("person"), blob = await downloadExport(jobId);
     if (mounted.current && session === getSessionGeneration("person")) saveBlob(blob, "saved-details.zip");
   } });
+  const stateLabel = status.data ? exportStateLabel(status.data.state) : "";
   const error = create.error || status.error || download.error;
   const statusRefused = Boolean(status.error) && !isRetryable(status.error);
   const downloadExpired = download.error instanceof StructuredApiError && download.error.code === "export_expired";
@@ -35,7 +44,7 @@ function OwnerExport({ actorId }: { actorId: number }) {
       {!statusRefused && !downloadExpired && status.data?.state === "ready" ? <button className="desk-button-primary" disabled={create.isPending || download.isPending} onClick={() => download.mutate()}>{t`Download archive`}</button> : null}
       {jobId && status.error && isRetryable(status.error) ? <button type="button" className="desk-button" disabled={status.isFetching} onClick={() => void status.refetch()}>{t`Retry archive status`}</button> : null}</div>
     {jobId && !status.data && !status.error ? <p role="status">{t`Archive: checking status`}</p> : null}
-    {status.data ? <p role="status">{status.data.expires_at ? t`Archive: ${status.data.state} · expires ${new Date(status.data.expires_at).toLocaleString(formatLocale())}` : t`Archive: ${status.data.state}`}</p> : null}
+    {status.data ? <p role="status">{status.data.expires_at ? t`Archive: ${stateLabel} · expires ${new Date(status.data.expires_at).toLocaleString(formatLocale())}` : t`Archive: ${stateLabel}`}</p> : null}
     {error && error.name !== "AbortError" ? <p role="alert" className="text-danger">{error.message}</p> : null}
   </div>;
 }

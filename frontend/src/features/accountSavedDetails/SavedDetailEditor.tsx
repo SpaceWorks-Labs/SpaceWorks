@@ -46,11 +46,11 @@ export function SavedDetailEditor({ actorId, presentation, saved, version }: {
         {presentation.multiline ? <textarea className="desk-input" value={text} disabled={pending} onChange={e => { setText(e.target.value); changed(); }} /> : <input className="desk-input" type={presentation.type || "text"} value={text} disabled={pending} onChange={e => { setText(e.target.value); changed(); }} />}
       </Field>}
     <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={consent} disabled={pending} onChange={e => { setConsent(e.target.checked); changed(); }} />{t`Save to my private details`}</label>
-    <div className="flex flex-wrap gap-2"><button className="desk-button-primary" disabled={pending || !consent || stale} type="submit">{t`Save ${presentation.label.toLowerCase()}`}</button>
-      {saved?.value != null ? <button className="desk-button-danger-outline" disabled={pending || stale} type="button" onClick={() => setConfirmDelete(true)}>{t`Delete ${presentation.label.toLowerCase()}…`}</button> : null}</div>
+    <div className="flex flex-wrap gap-2"><button className="desk-button-primary" disabled={pending || !consent || stale} type="submit">{t`Save “${presentation.label}”`}</button>
+      {saved?.value != null ? <button className="desk-button-danger-outline" disabled={pending || stale} type="button" onClick={() => setConfirmDelete(true)}>{t`Delete “${presentation.label}”…`}</button> : null}</div>
     {generalError ? <p role="alert" className="text-danger">{generalError.message}</p> : null}
     {/* UX-PRO M2: a saved detail is deleted only after a confirm that names it. */}
-    <ConfirmDialog open={confirmDelete} tone="danger" title={t`Delete your saved ${presentation.label.toLowerCase()}?`}
+    <ConfirmDialog open={confirmDelete} tone="danger" title={t`Delete “${presentation.label}” from your saved details?`}
       message={t`It is removed from your private details. Answers you already submitted to events are not changed.`} confirmLabel={t`Delete`}
       pending={remove.isPending} onCancel={() => setConfirmDelete(false)} onConfirm={() => {
         if (stale) { setConfirmDelete(false); return; }

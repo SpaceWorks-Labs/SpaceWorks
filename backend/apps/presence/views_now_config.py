@@ -10,7 +10,7 @@ from apps.makerspaces.lookup import get_public_makerspace
 from apps.tenant_migration.gate_runtime import tenant_write
 from .display_config import clean_refresh
 from .models_anthias import SpaceNowConfig
-from .policy import PresenceError, require_staff
+from .policy import PresenceError, require_enabled, require_staff
 from .schema import ERRORS
 from .serializers_anthias import NowConfigResponseSerializer, NowConfigSerializer
 from .views_public import PresenceTVThrottle, PresenceTVUserThrottle, check_origin
@@ -68,5 +68,6 @@ class PublicNowConfigView(APIView):
                    description="Which sections the space's public page shows, in order, and how Here now is shown.")
     def get(self, request, makerspace_slug):
         space = get_public_makerspace(makerspace_slug)
+        require_enabled(space)
         check_origin(request, space)
         return Response(read(space))

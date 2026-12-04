@@ -70,6 +70,42 @@ it("shows the player test outcome, syncs and confirms removal before deleting", 
   ]);
 });
 
+it("edits a player without prefilling or sending its stored password", async () => {
+  let finish!: (value: AnthiasPlayer) => void;
+  staffRequest.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+  const { container, invalidate } = mount(<AnthiasSettings makerspaceId={5} players={[player]} allowPrivate={false} />);
+  const row = within(screen.getByRole("listitem"));
+  fireEvent.click(row.getByRole("button", { name: "Edit player" }));
+  expect(row.getByLabelText("Password (optional)")).toHaveValue("");
+  expect(container.innerHTML).not.toContain(savedSecret);
+  fireEvent.change(row.getByRole("textbox", { name: "Player name" }), { target: { value: "Upstairs" } });
+  const save = row.getByRole("button", { name: "Save player" });
+  fireEvent.click(save);
+  await waitFor(() => expect(save).toBeDisabled());
+  fireEvent.click(save);
+  expect(staffRequest).toHaveBeenCalledExactlyOnceWith(path + "/7", { method: "PATCH",
+    body: JSON.stringify({ name: "Upstairs", host_url: player.host_url, username: player.username }) });
+  finish({ ...player, name: "Upstairs" });
+  await waitFor(() => expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: anthiasKeys.players(5) }));
+  expect(await row.findByRole("button", { name: "Edit player" })).toBeEnabled();
+});
+
+it("keeps the edit open on a typed refusal and replaces unknown player error codes with plain language", async () => {
+  staffRequest.mockRejectedValue(apiError(400, { code: "invalid_host", detail: "Check the player address." }));
+  const { client, invalidate } = mount(<AnthiasSettings makerspaceId={5}
+    players={[{ ...player, status: "error", last_error: "unknown_failure" }]} allowPrivate={false} />);
+  expect(screen.getByText("Error: The player did not answer as expected. Check the address, username and password.")).toBeVisible();
+  expect(screen.queryByText(/unknown_failure/)).toBeNull();
+  const row = within(screen.getByRole("listitem"));
+  fireEvent.click(row.getByRole("button", { name: "Edit player" }));
+  fireEvent.change(row.getByRole("textbox", { name: "Player address" }), { target: { value: "invalid" } });
+  fireEvent.click(row.getByRole("button", { name: "Save player" }));
+  expect(await row.findByRole("alert")).toHaveTextContent("Check the player address.");
+  expect(client.getMutationCache().getAll()[0]?.state.error).toMatchObject({ status: 400, code: "invalid_host" });
+  expect(row.getByRole("textbox", { name: "Player address" })).toHaveValue("invalid");
+  expect(invalidate).not.toHaveBeenCalled();
+});
+
 it.each([
   [404, "feature_disabled", "Anthias is switched off.", "Anthias is switched off.", false],
   [404, "not_found", "Not found.", "This item doesn't exist or you can't access it.", false],

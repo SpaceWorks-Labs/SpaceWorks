@@ -15,10 +15,10 @@ import { isRetryable } from "../../lib/api/errors";
 export function ProfileFrame({ state, children }: { state: Parameters<typeof PublicLayout>[0]["state"]; children: React.ReactNode }) {
   const tenant = useOptionalTenant();
   const single = tenant?.mode === "single" ? tenant : null;
-  const spaceName = single?.bootstrap?.branding?.display_name || single?.bootstrap?.makerspace.name || "Space Works";
+  const spaceName = single?.bootstrap?.branding?.display_name || single?.bootstrap?.makerspace.name || t`Space Works`;
   return <PublicLayout chrome="bar" width="narrow" makerspace={{ name: spaceName, slug: single?.slug ?? "", homeHref: "/" }}
     nav={[]} headerAction={{ label: t`Sign in`, href: "/member" }} liveStatus={<ThemeToggle />} state={state}
-    footer={{ credit: "Powered by Space Works", links: [{ label: t`About`, href: "/about" }, { label: t`License`, href: LICENSE_URL, external: true }] }}>
+    footer={{ credit: t`Powered by Space Works`, links: [{ label: t`About`, href: "/about" }, { label: t`License`, href: LICENSE_URL, external: true }] }}>
     {/* Chrome-only body: QueryContent inherits the layout's loading and error state. */}
     <QueryContent state={{ status: "ready" }}>{children}</QueryContent>
   </PublicLayout>;

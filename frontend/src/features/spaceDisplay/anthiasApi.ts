@@ -36,7 +36,7 @@ export const nowConfigApi = {
 };
 
 /** The public page's section list, order and privacy; falls back to the built-in default while loading or on error. */
-export function usePublicNowConfig(slug: string) {
-  return useQuery({ queryKey: spaceNowKeys.config(slug), enabled: Boolean(slug), staleTime: 60_000, retry: 1,
+export function usePublicNowConfig(slug: string, enabled = true) {
+  return useQuery({ queryKey: spaceNowKeys.config(slug), enabled: enabled && Boolean(slug), staleTime: 60_000, retry: 1,
     queryFn: () => tenantPublicRequest<NowConfig>(slug, `/public/makerspaces/${encodeURIComponent(slug)}/presence/now-config/`) });
 }

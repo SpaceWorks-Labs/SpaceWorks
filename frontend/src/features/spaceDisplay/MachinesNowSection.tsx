@@ -17,8 +17,8 @@ export function MachineChip({ status }: { status: MachineNowStatus }) {
   return <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-semibold ${TONE[status]}`}>{machineStatusLabel(status)}</span>;
 }
 
-export function MachinesNowSection({ slug, enabled }: { slug: string; enabled: boolean }) {
-  const query = useMachinesNow(slug, enabled);
+export function MachinesNowSection({ slug, enabled, refreshMs }: { slug: string; enabled: boolean; refreshMs?: number }) {
+  const query = useMachinesNow(slug, enabled, refreshMs);
   if (enabled && query.error && isRetryable(query.error)) return <QueryErrors queries={[query]} />;
   if (!enabled || !query.data || query.data.items.length === 0) return null;
   const { in_use: inUse, free, out_of_service: out, items } = query.data;

@@ -1,6 +1,8 @@
+from django.utils.translation import gettext, gettext_lazy
 from rest_framework import serializers
 
 from .models_display import LAYOUTS, PRIVACY_LEVELS
+from .policy import PresenceError
 from .serializers import StrictSerializer
 
 
@@ -48,9 +50,17 @@ class DisplayPlayersSerializer(StrictSerializer):
 
 
 class NowConfigSerializer(StrictSerializer):
-    sections = serializers.ListField(child=serializers.CharField(max_length=24), required=False, max_length=8)
+    sections = serializers.ListField(
+        child=serializers.CharField(max_length=24), required=False, max_length=8,
+        help_text=gettext_lazy("Choose at least one section, or turn the public page off."),
+    )
     privacy = serializers.ChoiceField(choices=PRIVACY_LEVELS, required=False)
     refresh_seconds = serializers.IntegerField(required=False, min_value=0, max_value=32767)
+
+    def validate_sections(self, sections):
+        if not sections:
+            raise PresenceError("sections_required", gettext("Choose at least one section, or turn the public page off."))
+        return sections
 
 
 class NowConfigResponseSerializer(serializers.Serializer):

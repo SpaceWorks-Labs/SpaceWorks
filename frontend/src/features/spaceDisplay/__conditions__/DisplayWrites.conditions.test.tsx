@@ -48,6 +48,7 @@ it("pairs a typed code, guards the pending write and refreshes the screen and pl
   const pair = screen.getByRole("button", { name: /Pair screen/ });
   expect(pair).toBeDisabled();
   fireEvent.change(code, { target: { value: "ab1234" } });
+  await waitFor(() => expect(pair).toBeEnabled());
   fireEvent.click(pair);
   await waitFor(() => expect(pair).toBeDisabled());
   fireEvent.click(pair);
@@ -67,7 +68,9 @@ it("provisions a link without posting a pairing code and reveals only the newly 
     return { displays: rows, enabled: true };
   });
   mount(<DisplaysSettings makerspaceId={5} />);
-  fireEvent.click(screen.getByRole("button", { name: "Make a screen link" }));
+  const makeLink = screen.getByRole("button", { name: "Make a screen link" });
+  await waitFor(() => expect(makeLink).toBeEnabled());
+  fireEvent.click(makeLink);
   expect(await screen.findByRole("textbox", { name: "Screen address" })).toHaveValue(issued);
   expect(screen.queryByDisplayValue(row.url)).not.toBeInTheDocument();
   expect(writes()).toEqual([[path + "/link", { method: "POST", body: JSON.stringify(config) }]]);
@@ -89,13 +92,45 @@ it.each([
   const { client, invalidate } = mount(<DisplaysSettings makerspaceId={5} />);
   const input = screen.getByRole("textbox", { name: "Pairing code" });
   fireEvent.change(input, { target: { value: "AB1234" } });
-  fireEvent.click(screen.getByRole("button", { name: /Pair screen/ }));
+  const pair = screen.getByRole("button", { name: /Pair screen/ });
+  await waitFor(() => expect(pair).toBeEnabled());
+  fireEvent.click(pair);
   expect(await screen.findByText(copy)).toBeVisible();
   expect(client.getMutationCache().getAll()[0]?.state.error).toMatchObject({ status, code });
   expect(input).toHaveValue("AB1234");
   if (retry) expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
   else expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   expect(invalidate).not.toHaveBeenCalled();
+});
+
+it("shows loading and empty states, and blocks screen creation when public displays are off", async () => {
+  let finish!: (value: unknown) => void;
+  staffRequest.mockImplementation(async (url) => {
+    if (url === path) return new Promise(resolve => { finish = resolve; });
+    if (url.endsWith("/presence-now-config")) return now;
+    return { players: [], enabled: false };
+  });
+  mount(<DisplaysSettings makerspaceId={5} />);
+  expect(screen.getByLabelText("Loading screens…")).toBeVisible();
+  expect(screen.queryByText("No screens yet")).toBeNull();
+  fireEvent.change(screen.getByRole("textbox", { name: "Pairing code" }), { target: { value: "AB1234" } });
+  await waitFor(() => expect(finish).toBeTypeOf("function"));
+  finish({ displays: [], enabled: false });
+  expect(await screen.findByText("No screens yet")).toBeVisible();
+  expect(screen.getByText("Turn on public displays to pair a screen or make a screen link.", { selector: "p" })).toBeVisible();
+  for (const name of ["Pair screen", "Make a screen link"]) {
+    const button = screen.getByRole("button", { name });
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+  }
+  expect(writes()).toEqual([]);
+});
+
+it("uses the visible slide label as the input’s accessible name", async () => {
+  staffRequest.mockResolvedValue(now);
+  mount(<ul><DisplayRow makerspaceId={5} spaceName="Lab" row={row} players={[]} onChanged={vi.fn()} /></ul>);
+  const slides = within(screen.getByRole("group", { name: "Seconds per slide" }));
+  expect(slides.getByRole("textbox", { name: "Here now" })).toHaveAccessibleName("Here now");
 });
 
 it("updates a screen and its players with separate requests", async () => {

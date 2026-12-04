@@ -14,7 +14,7 @@ const initial: SavedField = { field_key: "institution", value: "Saved college", 
 const presentation = fields.find(field => field.key === "institution")!;
 const actorId = 17;
 const field = () => screen.getByRole("textbox", { name: "School or college" });
-const save = () => screen.getByRole("button", { name: "Save school or college" });
+const save = () => screen.getByRole("button", { name: "Save “School or college”" });
 const path = "/member/saved-details/institution/";
 function mount() {
   const client = new QueryClient();
@@ -72,7 +72,7 @@ it("retains the draft and reloads on a stale saved detail", async () => {
 it("cancels deletion without sending and refreshes only after a confirmed delete", async () => {
   request.mockResolvedValueOnce({ field_key: "institution", version: 2 });
   const { invalidate } = mount();
-  const remove = () => fireEvent.click(screen.getByRole("button", { name: "Delete school or college…" }));
+  const remove = () => fireEvent.click(screen.getByRole("button", { name: "Delete “School or college”…" }));
   remove();
   const dialog = screen.getByRole("dialog");
   expect(dialog).toHaveAccessibleDescription("It is removed from your private details. Answers you already submitted to events are not changed.");

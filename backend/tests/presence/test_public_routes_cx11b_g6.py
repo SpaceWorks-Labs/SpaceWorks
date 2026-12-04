@@ -36,7 +36,7 @@ def test_public_read_returns_seeded_projection_without_tenant_standing(route, ke
     for caller in (client, anon, foreign):
         caller.defaults["HTTP_HOST"] = urlsplit(settings.PUBLIC_APP_BASE_URL).netloc
     fallback = (route == "public-presence-now" and key == "events" or
-                route == "public-machines-now" and key == "presence" or route == "public-presence-now-config")
+                route == "public-machines-now" and key == "presence")
     def check(response, disabled=False):
         if route == "public-presence-now":
             expected = {"display_name": "G6 public maker", "status": "attending_event", "since": row.started_at.isoformat()}

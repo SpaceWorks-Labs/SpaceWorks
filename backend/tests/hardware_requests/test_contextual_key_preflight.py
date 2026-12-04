@@ -7,6 +7,7 @@ from django.http import Http404
 
 from apps.events.models import EventRegistration
 from apps.hardware_requests import contextual_equipment_service as service
+from apps.makerspaces.guards import SurfaceOff
 from apps.accounts.models import User
 from tests.events.staff_grant_helpers import grant_fixture
 from tests.events.ticketing_helpers import account
@@ -26,7 +27,8 @@ def test_disabled_event_source_cannot_provision_key(monkeypatch):
     maker.save(update_fields=["enabled_modules"])
     prepare = Mock(side_effect=AssertionError("key must not be provisioned"))
     monkeypatch.setattr(service, "prepare_tenant_key", prepare)
-    with pytest.raises(Http404):
+    # The module switch answers first (decisions 673/675): an off events module is a 404 SurfaceOff.
+    with pytest.raises(SurfaceOff) as caught:
         service.create_pending(
             makerspace_id=maker.pk, actor=actor, borrower=None, intent_kind="staff", operation_id=uuid4(),
             event_registration_id=registration.pk, booking_id=None, booking_token=None, borrower_id=None,
@@ -34,6 +36,7 @@ def test_disabled_event_source_cannot_provision_key(monkeypatch):
             pickup_from=None, pickup_until=None, waitlist_entry_id=None,
             canonical_fields={"items": [{"product_id": product.pk, "quantity": 1}]},
         )
+    assert caught.value.status_code == 404
     prepare.assert_not_called()
 
 

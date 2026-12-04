@@ -9,6 +9,7 @@ import pytest
 from django.http import Http404
 from django.utils import timezone
 
+from apps.events import services_capabilities
 from apps.events.judging import sponsor_consent_workflow as consent
 from apps.events.judging import sponsors
 from apps.events.judging.errors import ProgrammeError
@@ -43,6 +44,17 @@ def setup_live(monkeypatch):
     monkeypatch.setattr(consent, "runtime", lambda: ports)
     monkeypatch.setattr(sponsors, "runtime", lambda: ports)
     monkeypatch.setattr(sponsors.event_authority, "can", lambda *args: True)
+
+    ports.admission_calls = []
+
+    def admit_capabilities(target, command, **kwargs):
+        ports.admission_calls.append((command, kwargs.get("actor")))
+        revalidate = kwargs.get("revalidate")
+        if revalidate is not None:
+            revalidate(target)
+        return target
+
+    monkeypatch.setattr(services_capabilities, "admit_capabilities", admit_capabilities)
     return ports, row, asset, snapshot, event, member
 
 
@@ -103,11 +115,15 @@ def test_preissued_stream_stops_after_owner_revocation(monkeypatch):
                 yield chunk
         return chunks()
     ports.stream_asset.side_effect = stream
+    admission = ("services_capabilities.authority_read", member)
     download = sponsors.resume_download(member, event, 6, 301, object())
+    assert ports.admission_calls == [admission]
     assert next(download) == b"first"
+    assert ports.admission_calls == [admission] * 2
     row.state = "revoked"
     with pytest.raises(Http404):
         next(download)
+    assert ports.admission_calls == [admission] * 3
 
 
 def test_rep_track_revocation_blocks_a_url_issued_while_consent_was_valid(monkeypatch):

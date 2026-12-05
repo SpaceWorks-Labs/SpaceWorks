@@ -24,6 +24,7 @@ from .serializers_website import (
 )
 from .services_website import save_content, set_release, set_delay
 from .services_website_assets import upload_asset, delete_asset
+from .views_ticketing_money import feature_event
 from .website_projection import project
 
 ERRORS = {code: OpenApiResponse(ErrorSerializer, description=label) for code, label in (
@@ -37,10 +38,7 @@ ERRORS = {code: OpenApiResponse(ErrorSerializer, description=label) for code, la
 def target_for(request, pk, series=False, permission=VIEW):
     from apps.makerspaces.public_page_authority import reject_platform
     reject_platform(request.user, tenant=True)
-    target = event_authority.get_event(request.user, pk, permission, series=series)
-    from .feature_gates import require_feature
-    require_feature(target, "events.website")
-    return target
+    return feature_event(request.user, pk, "events.website", permission, series=series)
 
 
 def payload(request, target):

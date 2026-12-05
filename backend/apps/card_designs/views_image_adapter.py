@@ -8,16 +8,17 @@ The shared secret is write-only (never returned). A space with none of its own u
 opted out. The contract a provider implements is in `docs/image-adapters/`.
 """
 from django.utils.translation import gettext
-from django.http import Http404
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.accounts.bare_lookup import get_or_bare_404
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
-from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin
-from apps.admin_api.views_member_memberships import _makerspace
-from apps.makerspaces.platform import feature_enabled
+from apps.accounts.tenant_refusal import has_staff_standing
+from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, require_action
+from apps.makerspaces.guards import require_feature
+from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
 from apps.outbound_throttles import IMAGE_ADAPTER_TEST_THROTTLES
 
@@ -30,9 +31,12 @@ TAG = "Card photo eraser"
 
 
 def _space(user, makerspace_id):
-    space = _makerspace(user, makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
-    if not feature_enabled(space, PHOTO_CUTOUT):
-        raise Http404()
+    spaces = servable_queryset()
+    if not has_staff_standing(user, makerspace_id):
+        spaces = rbac.scope_by_visibility_or_action(user, rbac.Action.MANAGE_MAKERSPACE, spaces, field="id")
+    space = get_or_bare_404(spaces, pk=makerspace_id)
+    require_feature(space, PHOTO_CUTOUT)
+    require_action(user, rbac.Action.MANAGE_MAKERSPACE, space.pk)
     return space
 
 

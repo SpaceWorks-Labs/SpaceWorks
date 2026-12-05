@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.accounts.tenant_refusal import has_staff_standing
 from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.machines import role_scope
@@ -17,7 +18,16 @@ from apps.payments.serializers_reconciliation import PaymentOfflineSerializer
 
 
 def _manageable_payment(actor, pk):
-    payment = get_or_bare_404(rbac.scope_by_action(actor, rbac.Action.MANAGE_MACHINES, Payment.objects.select_related("makerspace"), field="makerspace_id"), pk=pk)
+    payments = Payment.objects.select_related("makerspace")
+    try:
+        payment = get_or_bare_404(rbac.scope_by_action(actor, rbac.Action.MANAGE_MACHINES, payments), pk=pk)
+    except Http404:
+        space_id = Payment.objects.filter(pk=pk, subject_type__in=(
+            Payment.SubjectType.MACHINE_SERVICE_REQUEST, Payment.SubjectType.MACHINE_SESSION,
+        )).values_list("makerspace_id", flat=True).first()
+        if space_id is not None and has_staff_standing(actor, space_id):
+            raise PermissionDenied() from None
+        raise
     if payment.subject_type == Payment.SubjectType.MACHINE_SESSION:
         # Lane L23: a session charge follows its machine's scope, like a job's.
         from apps.machines.models import MachineSession

@@ -17,9 +17,8 @@ from .booking_decision_access import authorized_booking, authorized_event
 
 
 def authorized_workshop_event(actor, makerspace, event_id):
-    event = authorized_event(actor, makerspace, event_id)
     require_module(makerspace, "machines")
-    return event
+    return authorized_event(actor, makerspace, event_id)
 
 
 def machine_of(space):

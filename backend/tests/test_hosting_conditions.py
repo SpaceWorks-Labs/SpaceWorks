@@ -88,7 +88,7 @@ def test_a_subdomain_request_is_audited_and_refused_to_non_managers():
         url, {"requested_label": "audit-lab"}, format="json", HTTP_HOST="testserver"
     )
 
-    assert refused.status_code in {403, 404}  # the view hides the space from non-managers
+    assert (refused.status_code, refused.data["code"]) == (403, "permission_denied")
     assert anonymous.status_code == 401
     assert created.status_code == 201
     row = SubdomainRequest.objects.get(makerspace=space)

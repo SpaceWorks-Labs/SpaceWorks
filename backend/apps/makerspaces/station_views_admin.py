@@ -72,8 +72,8 @@ def _no_store(response):
 
 def _managed_makerspace(user, makerspace_id):
     makerspace = get_object_or_404(Makerspace, pk=makerspace_id)
-    require_action(user, rbac.Action.MANAGE_MAKERSPACE, makerspace.pk)
     require_feature(makerspace, services.KIOSK_FEATURE)
+    require_action(user, rbac.Action.MANAGE_MAKERSPACE, makerspace.pk)
     return makerspace
 
 

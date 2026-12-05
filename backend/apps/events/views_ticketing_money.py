@@ -14,10 +14,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.accounts.bare_lookup import get_or_bare_404
+from apps.accounts.tenant_refusal import has_staff_standing
 from apps.admin_api.permissions import IsActiveStaff
+from apps.makerspaces.guards import require_module
+from apps.makerspaces.servability import servable_queryset
 
+from . import event_authority
+from .event_permissions import VIEW
 from .feature_gates import require_feature
-from .models import EventPassType, EventVenueFee
+from .models import Event, EventPassType, EventSeries, EventVenueFee
 from .serializers_admin import EmptyActionSerializer
 from .serializers_ticketing_staff import (
     EventRefundPolicyInputSerializer, EventRefundPolicySerializer, PassTypeListSerializer, PassTypeStaffSerializer,
@@ -26,9 +32,24 @@ from .serializers_ticketing_staff import (
 from .views_invites import ERRORS, PAGE_PARAMETERS, paginated
 
 
-def money_event(actor, pk, *, series=False):
-    from . import event_authority
-    target = event_authority.get_event(actor, pk, None, series=series)
+def feature_event(actor, pk, feature, permission=None, *, series=False):
+    """Resolve the switch for local staff and event viewers before requiring the route permission."""
+    model = EventSeries if series else Event
+    rows = servable_queryset(model.objects.select_related("makerspace"), relation="makerspace")
+    target = get_or_bare_404(rows, pk=pk)
+    if not has_staff_standing(actor, target.makerspace_id):
+        if not event_authority.events_for(actor, VIEW, rows).filter(pk=pk).exists():
+            raise Http404
+    require_module(target.makerspace, "events")
+    require_feature(target, feature)
+    return event_authority.get_event(actor, pk, permission, series=series)
+
+
+def money_event(actor, pk, *, series=False, feature=None):
+    if feature is None:
+        target = event_authority.get_event(actor, pk, None, series=series)
+    else:
+        target = feature_event(actor, pk, feature, series=series)
     if not rbac.can(actor, rbac.Action.MANAGE_EVENTS, target.makerspace_id):
         raise PermissionDenied()
     return target
@@ -69,8 +90,7 @@ class EventVenueFeeView(APIView):
 
     @extend_schema(tags=["Admin events"], request=None, responses={200: VenueFeeSerializer, **ERRORS})
     def get(self, request, pk):
-        event = money_event(request.user, pk)
-        require_feature(event, "events.venue_fees")
+        event = money_event(request.user, pk, feature="events.venue_fees")
         fee = get_object_or_404(EventVenueFee.objects.select_related("payer", "event__makerspace"), event=event)
         return Response(VenueFeeSerializer(fee, context={"request": request}).data)
 
@@ -81,7 +101,7 @@ class EventVenueFeeView(APIView):
         from apps.bookings.models import BookableSpace
         from apps.organizations.models import Organization
         from .venue_fees import configure
-        event = money_event(request.user, pk)
+        event = money_event(request.user, pk, feature="events.venue_fees")
         body = VenueFeeInputSerializer(data=request.data)
         body.is_valid(raise_exception=True)
         values = body.validated_data
@@ -102,7 +122,7 @@ class EventVenueFeeChargeView(APIView):
                    request=EmptyActionSerializer, responses={200: VenueFeeSerializer, **ERRORS})
     def post(self, request, pk):
         from .venue_fees import charge
-        event = money_event(request.user, pk)
+        event = money_event(request.user, pk, feature="events.venue_fees")
         fee, _payment = charge(event, actor=request.user)
         return Response(VenueFeeSerializer(fee, context={"request": request}).data)
 

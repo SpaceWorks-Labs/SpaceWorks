@@ -1,6 +1,5 @@
 from django.utils.translation import gettext
 from django.db import transaction
-from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.response import Response
@@ -127,14 +126,10 @@ class StripeConnectOnboardingView(APIView):
             return Response(
                 {"detail": gettext("Not found.")}, status=status.HTTP_404_NOT_FOUND
             )
-        makerspace = get_object_or_404(
-            rbac.scope_by_action(
-                request.user,
-                rbac.Action.MANAGE_MAKERSPACE,
-                servable_queryset(),
-                field="id",
-            ),
-            pk=makerspace_id,
+        makerspace = gate_local_action(
+            request.user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(),
+            field="id", pk=makerspace_id,
+            before=lambda space_id: require_module(space_id, "payments"),
         )
         require_module(makerspace, "payments")
         try:

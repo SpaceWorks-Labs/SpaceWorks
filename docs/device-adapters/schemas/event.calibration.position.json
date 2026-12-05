@@ -4,6 +4,18 @@
   "additionalProperties": false,
   "properties": {
     "pose": {
+      "additionalProperties": {
+        "maxLength": 512,
+        "maximum": 1000000000,
+        "minimum": -1000000000,
+        "type": [
+          "string",
+          "number",
+          "boolean",
+          "null"
+        ]
+      },
+      "maxProperties": 20,
       "type": "object"
     },
     "session_id": {

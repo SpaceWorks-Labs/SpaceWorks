@@ -11,7 +11,8 @@ Responses are OPEN objects naming the documented fields: adapters must ignore re
 from apps.devices.adapters import registry
 from apps.devices.adapters.capability import TARGET_TYPES
 from apps.devices.adapters.caps import (access_authorize, access_cache, artifact_upload, checkout_kiosk, config_push,
-                                        job_dispatch, media_snapshot, media_stream, session, time_sync, usage_log)
+                                        job_dispatch, locate_calibrate, media_snapshot, media_stream, session,
+                                        time_sync, usage_log)
 from apps.devices.adapters.hello import CAPABILITY_DECLARATION, HELLO
 from apps.devices.adapters.schema import EPOCH, UUID, obj
 from apps.devices.services_adapter_commands import ACK as COMMAND_ACK
@@ -78,6 +79,15 @@ def _nullable(schema):
 
 S, I, B, OBJ = {"type": "string"}, {"type": "integer"}, {"type": "boolean"}, {"type": "object"}
 STATUS_ITEM = registry.status_schema(list(registry.CAPABILITIES))
+# The event envelope admits several capabilities. A pose is specific to calibration.position.
+_EVENT_PROPERTIES = EVENT_ITEM["properties"]
+_DOCUMENTED_EVENT_ITEM = {
+    **EVENT_ITEM,
+    "properties": {
+        **_EVENT_PROPERTIES,
+        "data": {**_EVENT_PROPERTIES["data"], "properties": {"pose": locate_calibrate.POSE}},
+    },
+}
 RESULT = answer({"operation_id": UUID, "result": {"type": "string", "enum": ["stored", "duplicate"]}},
                 ["operation_id", "result"])
 OFFLINE_RESULT = answer({"operation_id": UUID, "result": {"type": "string", "enum": ["stored", "duplicate", "rejected"]},
@@ -90,7 +100,7 @@ UPLOAD = answer({"url": S, "fields": OBJ, "method": S, "headers": OBJ}, ["url"])
 REQUESTS = {
     "hello": body(HELLO),
     "status": body(obj({"items": _array(STATUS_ITEM, MAX_ITEMS)}, ["items"])),
-    "events": body(obj({"events": _array(EVENT_ITEM, MAX_ITEMS)}, ["events"])),
+    "events": body(obj({"events": _array(_DOCUMENTED_EVENT_ITEM, MAX_ITEMS)}, ["events"])),
     "command_ack": body(COMMAND_ACK),
     "access": body(access_authorize.REQUEST),
     "session_start": body(session.START),

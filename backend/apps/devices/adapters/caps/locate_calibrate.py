@@ -1,9 +1,17 @@
 from ..capability import Capability
 from ..schema import UUID, obj, text
 
-# The pose is device-specific coordinates: opaque JSON validated against the schema the adapter
-# declares in its hello (`calibration_schema`). Poses are staff data and never leave staff surfaces.
-POSE = {"type": "object"}
+# The adapter defines the coordinate names. The server bounds the pose to a flat map of scalars.
+POSE = {
+    "type": "object",
+    "maxProperties": 20,
+    "additionalProperties": {
+        "type": ["string", "number", "boolean", "null"],
+        "maxLength": 512,
+        "minimum": -10**9,
+        "maximum": 10**9,
+    },
+}
 CAPABILITY = Capability(
     "locate.calibrate", "Calibrate a pointer: jog/aim, stream position, save a pose per location, bin or item.",
     targets=("space", "storage_location", "item", "box"),  # a pointer is bound to the area it covers

@@ -69,10 +69,10 @@ class ClaimDetailView(PrivateView):
     @extend_schema(tags=TAGS, responses={200: CLAIM_DETAIL, **ERRORS})
     def get(self, request, pk, claim_id):
         event, finance = admin_event(request, pk)
-        row = get_object_or_404(ReimbursementClaim, pk=claim_id, event=event)
+        claims = ReimbursementClaim.objects.filter(event=event)
         if not finance:
-            from apps.payments.event_payouts.errors import require
-            require(row.state not in ("draft", "open"), "not_found", status=404)
+            claims = claims.exclude(state__in=("draft", "open"))
+        row = get_object_or_404(claims, pk=claim_id)
         return Response(claim_detail(row, finance=finance))
 
 

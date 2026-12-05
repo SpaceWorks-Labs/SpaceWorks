@@ -2,18 +2,22 @@
 
 `GET/PATCH .../makerspace/<id>/organizations/<org>/hours-bank/` reads and sets the allowance;
 `GET/POST .../hours-bank/ledger/` lists the append-only ledger and appends a manual grant or adjustment.
-Needs `manage_bookings` or `manage_members` in the space (scoped through `rbac`); a foreign space, an
-organization that is not linked to the space, or an organization without bookings.organization_bookings all read
-as not found / feature off. Organization admins read their own balance through `views_organization_hours_org`.
+An unservable space or a caller without staff standing there receives 404 `not_found`. For staff with standing,
+the `bookings` module and `bookings.organization_bookings` feature are checked first and return 404
+`module_disabled` or `feature_disabled` when off. An unlinked or missing organization returns 404 `not_found`.
+For a linked pair, staff with neither `manage_bookings` nor `manage_members` receive 403 `permission_denied`.
+Staff with either action may proceed. Organization admins read their own balance through
+`views_organization_hours_org`.
 """
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
-from rest_framework.exceptions import NotFound
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.accounts.tenant_refusal import has_staff_standing
 from apps.admin_api.permissions import IsActiveStaff
 from apps.makerspaces.guards import feature_off, require_module
 from apps.makerspaces.models import Makerspace
@@ -30,8 +34,11 @@ from .views_admin_booking_create import ERRORS
 from .views_grant_pagination import PAGE_PARAMETERS
 
 TAG = "Admin bookings"
-CONTRACT = ("Requires manage_bookings or manage_members in the space and bookings.organization_bookings. A "
-            "foreign space, or an organization not linked to the space, reads as not found.")
+CONTRACT = ("An unservable space or a caller without staff standing there receives 404 not_found. For staff "
+            "with standing, the bookings module and bookings.organization_bookings feature are checked first. "
+            "An off switch returns 404 module_disabled or feature_disabled. An unlinked or missing organization "
+            "returns 404 not_found. For a linked pair, either manage_bookings or manage_members grants access. "
+            "Staff with neither action receive 403 permission_denied.")
 
 
 def linked_target(makerspace_id, organization_id):
@@ -48,10 +55,13 @@ def linked_target(makerspace_id, organization_id):
 
 
 def staff_target(request, makerspace_id, organization_id):
+    if not has_staff_standing(request.user, makerspace_id):
+        raise NotFound()
+    target = linked_target(makerspace_id, organization_id)
     allowed = rbac.makerspaces_for_actions(request.user, rbac.Action.MANAGE_BOOKINGS, rbac.Action.MANAGE_MEMBERS)
     if allowed is not rbac.ALL and makerspace_id not in allowed:
-        raise NotFound()
-    return linked_target(makerspace_id, organization_id)
+        raise PermissionDenied()
+    return target
 
 
 def ledger_page(request, rows, *, staff):

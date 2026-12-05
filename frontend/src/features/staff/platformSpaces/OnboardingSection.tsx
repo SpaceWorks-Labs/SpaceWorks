@@ -1,6 +1,6 @@
 import { plural, t } from "@lingui/core/macro";
 import { useState } from "react";
-import { EmptyState, ErrorText, Field, ListRow, Pagination, RelativeTime, StatusPill } from "../../../components/ui";
+import { EmptyState, ErrorText, Field, ListRow, Pagination, RelativeTime, SearchField, StatusPill } from "../../../components/ui";
 import { HostingRequestDrawer } from "./HostingRequestDrawer";
 import { hostingStatusLabels, isSelfHost, requestedKind, useHostingRequests, type HostingRequestState } from "./onboardingApi";
 import { spaceNounTitle, type SpaceKind } from "../../../lib/spaceNoun";
@@ -26,7 +26,7 @@ export function OnboardingSection() {
   return <div className="grid gap-4">
     <div className="flex flex-wrap gap-4">
       <Field label={t`Search by applicant, email or space name`} className="w-full max-w-xs">
-        <input type="search" className="desk-input" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
+        <SearchField className="desk-input" value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
       </Field>
       <Field label={t`Status`} className="w-full max-w-xs">
         <select className="desk-input" value={status} onChange={event => { setStatus(event.target.value); setPage(1); }}>

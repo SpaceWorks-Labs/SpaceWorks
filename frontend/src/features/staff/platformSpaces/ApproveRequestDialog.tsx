@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Field } from "../../../components/ui";
+import { Field, SearchField } from "../../../components/ui";
 import { toast } from "../../../components/ui/toastStore";
 import { staffRequest } from "../../../lib/api";
 import { useDebouncedValue } from "../../../lib/useDebouncedValue";
@@ -62,7 +62,7 @@ export function ApproveRequestDialog({ request, onClose }: { request: HostingReq
       <input className="desk-input" value={orgName} maxLength={200} onChange={event => setOrgName(event.target.value)} />
     </Field> : owner === "existing" ? <>
       <Field label={t`Search organizations`}>
-        <input className="desk-input" type="search" value={orgSearch} onChange={event => { setOrgSearch(event.target.value); setOrgId(""); }} />
+        <SearchField className="desk-input" value={orgSearch} onChange={event => { setOrgSearch(event.target.value); setOrgId(""); }} />
       </Field>
       <Field label={t`Existing organization`} hint={organizations.isError ? t`Couldn't load organizations.` : undefined} error={errors.on("organization_id")}>
         <select className="desk-input" value={orgId} disabled={searching} onChange={event => setOrgId(event.target.value)}>

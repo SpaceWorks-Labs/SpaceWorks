@@ -741,7 +741,7 @@ export const registry: AreaRegistry = {
       "states": {
         "every action x outcome": [
           "features/staff/panels/useStaffScanner_cx9_wp1r3c.test.tsx > censuses all mutations in the actual scanner hook",
-          "features/staff/panels/useStaffScanner_cx9_wp1r3c.test.tsx > ${operation}: exact request, pending state, ${outcome} and refresh"
+          "features/staff/panels/useStaffScanner_cx9_wp1r3c.test.tsx > ${operation}: exact request, pending state and ${outcome} effects"
         ],
         "rebind": [
           "features/staff/panels/useStaffScanner.rebind.test.tsx > never pre-selects a rebind target, so Save cannot point a label at whatever product sorted first (UX-B 1.0.0)"

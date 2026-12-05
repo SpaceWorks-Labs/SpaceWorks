@@ -298,3 +298,18 @@ def test_window_availability_floors_zero_and_negative_outstanding_units():
         overcounted.pk: {"free": 2, "committed": 5, "back_before_window": 0, "lendable": 7},
         outstanding.pk: {"free": 5, "committed": 2, "back_before_window": 3, "lendable": 7},
     }
+
+
+def test_individual_asset_guard_treats_missing_reserved_quantity_as_zero():
+    product = make_individual(make_space("mf-asset-missing-reserved"), available=1)
+    make_asset(product, "only-unit", AVAILABLE)
+    stand_in = SimpleNamespace(pk=product.pk, tracking_mode=TrackingMode.INDIVIDUAL)
+
+    assert requests.assert_individual_assets_available(stand_in, required_qty=1) is None
+    with pytest.raises(InsufficientStock) as caught:
+        requests.assert_individual_assets_available(stand_in, required_qty=2)
+
+    assert type(caught.value) is InsufficientStock
+    assert str(caught.value) == (
+        f"Insufficient available assets for product {product.pk}: requested 2, already reserved 0, available assets 1."
+    )

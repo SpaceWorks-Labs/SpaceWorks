@@ -17,7 +17,7 @@ from apps.accounts.reauthentication import require_recent_reauth
 from apps.makerspaces.guards import SurfaceOff, require_module
 from apps.makerspaces.servability import servable_queryset
 from .models_endpoints import ChannelConfiguration
-from .notification_api_access import contract_space
+from .notification_api_access import contract_space, require_positive_makerspace_id
 from .notification_api_errors import REAUTH_403, errors
 from .notification_slack_http import ProviderFailure
 from .notification_slack_installation import (
@@ -38,6 +38,7 @@ class ChatUserThrottle(UserRateThrottle):
 
 def configuration(makerspace_id, channel):
     from apps.makerspaces.models import Makerspace
+    require_positive_makerspace_id(makerspace_id)
     space = get_object_or_404(rbac.scope_notification_policy(servable_queryset(Makerspace.objects.all()),
                              makerspace_id=makerspace_id, field="pk"))
     require_module(space, "notifications")

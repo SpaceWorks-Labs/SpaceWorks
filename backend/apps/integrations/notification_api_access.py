@@ -1,5 +1,6 @@
 from django.utils.translation import gettext
 from django.apps import apps
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import PermissionDenied, NotFound
 
@@ -9,7 +10,13 @@ from apps.makerspaces.servability import servable_queryset
 from apps.makerspaces.guards import require_module
 
 
+def require_positive_makerspace_id(makerspace_id):
+    if makerspace_id < 1:
+        raise Http404()
+
+
 def contract_space(user, makerspace_id, *, manager=False):
+    require_positive_makerspace_id(makerspace_id)
     space = get_object_or_404(rbac.scope_notification_policy(servable_queryset(), makerspace_id=makerspace_id, field="pk"))
     if (not user.is_active or user.access_status != "active" or user.is_tenant_dump_stub
             or rbac.personal_notification_membership_refused(user, space.pk)):

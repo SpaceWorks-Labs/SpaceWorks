@@ -25,7 +25,9 @@ from apps.tenant_migration.gate_runtime import tenant_write
 def _signed_callback_space(makerspace_id):
     """Decision 1119(c): an unknown or unservable space refuses exactly like a bad signature, so an anonymous caller
     cannot tell which makerspace ids exist or have this callback configured."""
-    space = rbac.scope_notification_policy(servable_queryset(), makerspace_id=makerspace_id, field='pk').first()
+    space = None
+    if makerspace_id > 0:
+        space = rbac.scope_notification_policy(servable_queryset(), makerspace_id=makerspace_id, field='pk').first()
     if space is None:
         raise PermissionDenied(gettext('Invalid webhook signature.'))
     return space

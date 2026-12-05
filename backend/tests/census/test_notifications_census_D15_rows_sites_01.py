@@ -75,7 +75,8 @@ SITES = (
     ('apps/hardware_requests/notifications_p2_contact.py::notify_owner', ('87b6247e4a3e82976c8bc32e16a61d88cb2a037296ce30ce4408ec619a609f85', ('apps.integrations.dispatch_outbox.dispatch_email',))),
     ('apps/hardware_requests/notifications_p2_rooms.py::queue_rooms', ('65a0546ef973f62e64a7c10c154ce08b3f04aa125d0975cc4a621506731ca7f5', ('apps.integrations.dispatch_channels.dispatch_channel',))),
     ('apps/hardware_requests/request_submission_locked.py::submit_locked', ('2ac2c80f5165d957eab7eff9349b5ad32bf2c0bb802d2b89f6ba2de00b5eda71', ('apps.notifications.emit.emit_notification',))),
-    ('apps/hardware_requests/self_checkout_returns.py::return_tool', ('56d51be8f8145e97c24963d8e317772f9fff7a77f60b48d02be1747ad8131672', ('apps.notifications.emit.emit_notification',))),
+    # 1290 sweep: localizes return errors and problem-alert copy; its reviewed guard still holds at backend/apps/hardware_requests/self_checkout_returns.py:123 (the problem alert still emits inside the return transaction only when a problem is reported)
+    ('apps/hardware_requests/self_checkout_returns.py::return_tool', ('3cf767264f78aecdac0617bcbd3a03b78fa3aca42fd9fe6958348f60e82b0bde', ('apps.notifications.emit.emit_notification',))),
     ('apps/hardware_requests/services_return_reminders.py::_run_legacy_return_reminders', ('f1b8e44cc52c057b322c319fafbc3af25155675489f5e32615fa061e993f2579', ('apps.notifications.emit.emit_notification',))),
     ('apps/hosting_requests/notifications.py::_send', ('ac6d51ba29496d504c47f129297ce25aa574a8212f4bdc9bac2c4431ed592405', ('apps.integrations.dispatch_outbox.dispatch_email',))),
     # Transient programme_invite email goes to card.email with audience="requester" (invites.py:103-105).

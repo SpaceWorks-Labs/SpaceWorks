@@ -170,7 +170,8 @@ STATES = (
     ('apps/forms_quiz/models.py::QuizAttempt.Status', '0b4e336a6f108f50bf5a9d4709c40d87f48b12d53e12a415f342a2fd9ba3ea8f'),
     ('apps/groupings/models.py::GroupingDimension.Kind', '2b302cd1a2bf1f8c86487420068bb9f6dc7e9e6c8e88b39d67c844fed3b08913'),
     ('apps/hardware_requests/asset_link_models.py::HardwareRequestItemAsset.Outcome', '9d30968bec986492be0ef26717e534e5e2ac02d9660cc269ba7699cd68674cf5'),
-    ('apps/hardware_requests/models.py::HardwareRequest.Status', '055a7b1708fd3f11eef51a8ddcee136f6fd4def67e862b9b25b62020f463be92'),
+    # 1290 sweep: marks status labels for translation; its reviewed guard still holds at backend/apps/hardware_requests/models.py:11 (the stored TextChoices values remain identical)
+    ('apps/hardware_requests/models.py::HardwareRequest.Status', '333280568464949c4fe486cd1e0e1fcb05f26cb44746f859cb087e5500b19e29'),
     ('apps/hardware_requests/models_loans.py::LoanWaitlistEntry.Status', '588ca8b5e799c0f3f5ce28b59069b0d0991e06e4a1acc0b08909ebeadc2599da'),
     ('apps/hardware_requests/models_replay.py::ReplayCommand.Resolution', '73b5e8d632129a08588322161bd22ec333f9aeca08b61209ccc6f59afc4763fb'),
     ('apps/hardware_requests/models_replay.py::ReplayCommand.State', '65a3df927b3407ec3dd09f77df97e68b785792cdbb7dbb4ffc68a6aa6c63ded8'),

@@ -42,7 +42,8 @@ WRITERS = (
     ('apps/managed_hosting/views_platform.py::BillingSettingsView.patch', 'fa37c06e10db3103fb9a5f58c7de2cde393487d3213e86d77e0cce44db3284c1'),
     ('apps/managed_hosting/views_switch.py::HostingSwitchView.put', '844944010c510986f9da044cc2dd4682274a3dd1073813a6b5031c8615e4b610'),
     # 1290 sweep: matches broadcast replays by segment; its reviewed guard still holds at backend/apps/notifications/broadcasts.py:79 (replay requires matching title, body, and segment, which the creation audit records at lines 88-89)
-    ('apps/notifications/broadcasts.py::send_broadcast', 'e393ec06ec4157b580837b55cd7d5cfad238e04c478f4ba275099b447777eecc'),
+    # 1290 sweep: passes the locked makerspace ID to the broadcast permission check; its reviewed guard still holds at backend/apps/notifications/broadcasts.py:62 (MANAGE_MEMBERS is required for the same makerspace before any creation or audit)
+    ('apps/notifications/broadcasts.py::send_broadcast', 'cd0d9d70a6aed9277f693896afb0aa5712c6859a8830fd8b524efe4216429831'),
     ('apps/notifications/browser_firebase_challenge.py::confirm', '4b7bd6813bdb34e110472490a7d0389484a86f9d1f1b70d7d8bda5142009766b'),
     ('apps/notifications/envelope_push_leases.py::claim', 'beae191a533a911f91dc08c3cf29ed5a4b28a01e08eafeda2fc83bcdf787f856'),
     ('apps/notifications/envelope_push_leases.py::hold_expired', '2750047e9d3b854cfdd3ebe5dbae0f9498825359ef12f8c0d481f2c4b2b197f5'),
@@ -67,7 +68,8 @@ WRITERS = (
     ('apps/notifications/views_browser_alerts.py::BrowserAlertSubscriptionView.post', '192b2363a12ac87309b999825d8451f13602fadffd41e846f863a59f04fbb862'),
     ('apps/notifications/views_browser_firebase.py::BrowserFirebaseBeginView.delete', '572928d6da8bf07e8131bb96eb85fa57e37bd0fba16426182deb349d04a4b8c3'),
     ('apps/notifications/views_browser_firebase.py::BrowserFirebaseBeginView.post', 'f6723a8349f8660c2d6b8407bed897ef3f859a4fea9d0946e8f5eeb3ca9fca98'),
-    ('apps/notifications/views_inbox.py::InboxReadAllView.post', '68e3e82e58efd073efcc5889f9dba18ccebc6bc3f810d04f1ffa87dc1e593599'),
+    # 1290 sweep: limits read-all to visible unread rows and an optional display family; its reviewed guard still holds at backend/apps/notifications/views_inbox.py:122 (the update and audit still share the tenant write gate over the actor's personal rows scoped at lines 48-52)
+    ('apps/notifications/views_inbox.py::InboxReadAllView.post', '4230cc79b3b5e4c5a2186e7162879c9456d5946bf88bebace77b819aa612f375'),
     ('apps/notifications/views_inbox.py::InboxReadView.post', 'a35105b5018dfd43aebeae6f21b13d9572e09a6a3a2d11ee128b1f85c7c5ea90'),
     ('apps/notifications/views_inbox_snooze.py::_audit_change', 'c91a2c70fb7cc45aca23d72e1c0908d35c8c1a7b3617eabe3ef461fbb9c6fa10'),
     ('apps/notifications/views_preferences.py::save_preference', 'd8796145621a8bf521bafa6aa761a71ce4a4301171ba06dafa8453f1506dbd85'),
@@ -109,7 +111,8 @@ WRITERS = (
     ('apps/operations/management/commands/seed_e2e.py::Command._seed', '2744f18232d011c057c70375be932cca5599beea6b50390e5ebb080d95777cfa'),
     ('apps/operations/reminder_services.py::claim_reminders', 'ffd96ea32678a91c776736cbd80709c144b82097a60553aae0540d67a3af0384'),
     ('apps/operations/reminder_services.py::complete_reminder', '2d9c8bfef33edb203f0e6511087136c5e31fa2703f0da945a478b5ff17b8528e'),
-    ('apps/operations/report_download.py::_export_response', 'f743d48a29b384456069676383dc4601fadd2cd58bd89a0b82b2f2099a97a704'),
+    # 1290 sweep: rejects missing PDF renderers before building or auditing an export; its reviewed guard still holds at backend/apps/operations/report_download.py:49 (the export route still checks report authority and the tenant download audit remains inside the write gate)
+    ('apps/operations/report_download.py::_export_response', 'd4fd00cd2c36e76636a2074f62e9ab5999eb972614c81aa49eee8828a751c897'),
     ('apps/operations/report_rollups.py::_append_revision', '1487ba9c16f9bcbded20bfa278845168bc900dc606e34b4bc13211f160ba940c'),
     ('apps/operations/report_rollups.py::_finalize_bucket', '31178e1c6192576878e38551c4d9863240073da7b016e81bb931b8a7f03de3d5'),
     ('apps/operations/report_rollups.py::satisfy_retention_fence', 'ad200aa41646a04fa47c30bd78999118e75b4d6fe03bd6c6317349d1e731e08d'),

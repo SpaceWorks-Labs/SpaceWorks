@@ -151,13 +151,20 @@ CALLERS = (
     ('apps/hardware_requests/request_workflow.py::submit_request', '6362e5582aaac481e803d31c51f675f55c6006fb84b20528461dfe4d9c92f410'),
     ('apps/hardware_requests/self_checkout_views.py::PublicToolReturnView.post', 'd2b91a3d50a7de6b86346ab349e74b1fd33f4a90050ce81cb71e1a0a96da3f97'),
     ('apps/hardware_requests/services_return_reminders.py::run_return_reminders', '7bf8e18f69cdace9bd135d8ee0a9c9b6b6b95c886ee37117f23bdfebad3c3422'),
-    ('apps/hosting_requests/notifications.py::_send_new', '262c9daf1f336e71b6611a6f6ac3060daac8480e3e4a71b636e3ed2dad959555'),
-    ('apps/hosting_requests/notifications.py::schedule_accepted', 'cc94c7ffa4d1cf67fcc32bec0c9b89cdb214155ad8099315543c1a68f4878749'),
-    ('apps/hosting_requests/notifications.py::schedule_changes_requested', 'd8e9aa6ca74a841dca49e234c2f659d4133ec884ff922535731660541d7c66b2'),
-    ('apps/hosting_requests/notifications.py::schedule_created', '7d572c0caf315700e0412a95161321cbed6b2853e50fc9fa528f36648f1e88fe'),
-    ('apps/hosting_requests/notifications.py::schedule_rejected', '2bcfaee16d56349895796858fccfbd39fc0975585e527141e470df91f2761fe4'),
-    ('apps/hosting_requests/notifications.py::schedule_verify', '750343a235dd9be6165ac25dc03ed2dde243a29f6ceec3b388863a119d702415'),
-    ('apps/hosting_requests/notifications.py::send_invitation', 'fe26a09032701a865f4ac1397cc171e4f65166a07b1f5fa6c9d24dafbcd57a32'),
+    # 1290 sweep: localizes review mail per recipient; its reviewed guard still holds at backend/apps/hosting_requests/notifications.py:93 (recipient selection still requires an active superuser and schedule_new defers delivery until commit at line 86)
+    ('apps/hosting_requests/notifications.py::_send_new', 'a4b83a0cda479e621c15b59a09adb476a78617eb49fa6ea8d19aa5a90b1dce27'),
+    # 1290 sweep: renders acceptance mail in the platform locale; its reviewed guard still holds at backend/apps/hosting_requests/notifications.py:117 (the applicant send remains deferred until commit)
+    ('apps/hosting_requests/notifications.py::schedule_accepted', '6153ccb82ad34e89a8e6f8036b1fdfaaa9d96dad3c976e4ac8025374af65b986'),
+    # 1290 sweep: localizes the changes-requested email; its reviewed guard still holds at backend/apps/hosting_requests/notifications.py:169 (the applicant send with the status link remains deferred until commit)
+    ('apps/hosting_requests/notifications.py::schedule_changes_requested', '4d5356de523fd95cebd1dae55d476a8f7c4006cfd56f472073cb09c19ae247d3'),
+    # 1290 sweep: renders workspace-ready mail in the platform locale; its reviewed guard still holds at backend/apps/hosting_requests/notifications.py:140 (the applicant send remains deferred until commit)
+    ('apps/hosting_requests/notifications.py::schedule_created', '066dd8dae8e6b509ef2fd7114923b745ffafeb58fb4a284328b218fb421f386b'),
+    # 1290 sweep: renders rejection mail in the platform locale; its reviewed guard still holds at backend/apps/hosting_requests/notifications.py:155 (the applicant send remains deferred until commit)
+    ('apps/hosting_requests/notifications.py::schedule_rejected', 'cfa5a1eaca1e51224e2650aa28183c5eaa5533088ef9570527ad9ac162e2341e'),
+    # 1290 sweep: localizes the verification email; its reviewed guard still holds at backend/apps/hosting_requests/notifications.py:78 (the generic body interpolates only the confirmation link at line 77 and the send remains deferred until commit)
+    ('apps/hosting_requests/notifications.py::schedule_verify', 'aeac13833a6274c4c8210cc31f7aef81270d965b7e3be6185a60991b8cd5f8d1'),
+    # 1290 sweep: localizes invitation copy and the expiry date; its reviewed guard still holds at backend/apps/hosting_requests/notifications.py:191 (the send still targets the applicant, with bearer-link body persistence disabled at line 54)
+    ('apps/hosting_requests/notifications.py::send_invitation', '77a6cfec6e07401dce0292332deb8da9d87fb15e6125f4c959e00374c429bf9b'),
     ('apps/hosting_requests/provision.py::_invite_governor', '3f14df2cfd6add76384c43f2c467750b3522187521a59a2323208dd49aaaa07a'),
     ('apps/id_programmes/invites.py::_send_invite', 'b259f6ce0ee587285fdfec4cc11d0157e2bad72ab0656d6bae413a28e30c0996'),
 )

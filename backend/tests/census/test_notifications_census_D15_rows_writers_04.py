@@ -73,7 +73,8 @@ WRITERS = (
     ('apps/events/services_registration_state.py::cancel_registration', 'd5846b803d13c15fce51545b6a11716f6a85cbeb59951177649ad66183678d53'),
     ('apps/events/services_registration_state.py::reaccept_registration', '9adfd2ea9aa6ebcbe90cee3a133749ad3e5a5e68d569e4fcb792b8c53661e830'),
     ('apps/events/services_registration_state.py::reject_registration', '0f44a25dd5235ed51713904e885813187ebc605a95a192b28f6c45ff463c1f5d'),
-    ('apps/events/services_registration_tools.py::restore_registration', '1eb8d556ae419ee701c2a0c8985a4136fab33a8e42febe53bdd8f76971f5c01d'),
+    # 1290 sweep: reissues the credential for a restored confirmed registration; its reviewed guard still holds at backend/apps/events/services_registration_tools.py:120 (the event and registration are locked and registration authority is required at line 81 before restore or its audit)
+    ('apps/events/services_registration_tools.py::restore_registration', '31bb3b90f9b51c94950d49d93e8a1ca79e765bae3fdf2cfa611b61ec3cbe02b3'),
     ('apps/events/services_series_collaboration.py::invite_collaborators', '593ec9d81b99e37ee08b5ff394f1b5e25dc8d7bcbd0bd2e3888c5a6a0a0d643d'),
     ('apps/events/services_series_collaboration.py::remove_collaborator', 'b410d0bfe086145243ec9c16e3078837d667251e978585f10f539f172abe38f8'),
     ('apps/events/services_series_collaboration.py::respond', '54ad7c793a2f66548560d3021d160b5582e6d9bc42f692ac5cc36b926c269a53'),
@@ -190,7 +191,8 @@ WRITERS = (
     # 1290 sweep: returns a typed missing-upload response and localizes storage errors; its reviewed guard still holds at backend/apps/evidence/views.py:149 (expired evidence returns before storage access)
     ('apps/evidence/views.py::EvidenceDetailView.retrieve', 'bc1d166fe934c2313395d9c07ac76ba0a5ea3790404d99321df7a5985e84c7f5'),
     ('apps/forms_quiz/services_attempts.py::grade_attempt', '6d2fa8068b76e044f5be00e3e25578bd90c2066158b12696d20c460c3de0d6fd'),
-    ('apps/forms_quiz/services_attempts.py::submit_attempt', '36d96055da05c1e6ace37a809baa5f1549f99b8c1859d7f9539c97e30d2c30fa'),
+    # 1290 sweep: blocks new attempts while an earlier attempt awaits review; its reviewed guard still holds at backend/apps/forms_quiz/services_attempts.py:62 (the quiz is locked after the active membership check and before attempt creation and its audit)
+    ('apps/forms_quiz/services_attempts.py::submit_attempt', '0c86c5d3d8ed8862ec1c71fd8529002caa7577583158b4a83122e1b73ae84ee8'),
     ('apps/forms_quiz/services_quiz.py::create_quiz', 'cad982f414d089f638d55a3b7930e756b4fbddd3cdc96749cc3cd122c86cb8d2'),
     ('apps/forms_quiz/services_quiz.py::set_archived', 'c2a4e0b0765fe41f58e71b8e93fac535fb0e1c353f081ea1a3927a9e8e21337f'),
     ('apps/forms_quiz/services_quiz.py::update_quiz', '45747b4dc7e82b93613952e0baaa5045829a6876c478ac25e70ac2948355e975'),
@@ -218,9 +220,12 @@ WRITERS = (
     ('apps/hardware_requests/direct_loan_returns.py::return_direct_loan', '2b9dc78f2b13a3698d8d6eb4e8573af750b4aba618333a3805cfb81c2e1203f3'),
     ('apps/hardware_requests/direct_loan_workflow.py::issue_direct_loan', 'cbe13c01706acdb928df7e5cb166c7982ee6a735675b228c72aa2ed872d14f33'),
     ('apps/hardware_requests/handover_issue_helpers.py::issue_individual_assets', 'f1775c0802a55ef62c3b9bea62eb26b7ca3cfb4f358bf29fe6a8879cf7d3e171'),
-    ('apps/hardware_requests/handover_workflow.py::assign_box', '5da912e9f05ecc6b5bce1dffe40792d9c811f9e27640bbcda073e46fa052a7c5'),
-    ('apps/hardware_requests/handover_workflow.py::issue_request', 'c9ad846a3b980d8c89e8b46c83a755f84789fc92085d0201fbc9f2b988ce733f'),
-    ('apps/hardware_requests/handover_workflow.py::set_return_due', 'f78e7096f01827a631be88c0d0f5b3938163d0dfedb8842e3a44352254a5a63a'),
+    # 1290 sweep: localizes box assignment errors; its reviewed guard still holds at backend/apps/hardware_requests/handover_workflow.py:41 (the locked request must still be accepted before assigning an active box from the same makerspace)
+    ('apps/hardware_requests/handover_workflow.py::assign_box', '56eca0bcbb642121a52b2c8088e9d45e003098a3a0aa4a180162d96758f33dc1'),
+    # 1290 sweep: localizes issue validation errors; its reviewed guard still holds at backend/apps/hardware_requests/handover_workflow.py:147 (the locked accepted request still requires attachable issue evidence and a matching issue scan before issue and audit)
+    ('apps/hardware_requests/handover_workflow.py::issue_request', '897e4415009a87c19e3f5bd7d6eaf31fdf1c890ad98ce391b54d9edc7fcf66f5'),
+    # 1290 sweep: localizes the due-date transition error; its reviewed guard still holds at backend/apps/hardware_requests/handover_workflow.py:221 (the locked request must still be accepted, issued, or partially returned before its due date changes)
+    ('apps/hardware_requests/handover_workflow.py::set_return_due', '8815c4e6a7131dc573237e7a693a8c289ac7c2b261a4be00c1868253bf69ab94'),
     ('apps/hardware_requests/kiosk_online_commands.py::execute', 'e0b902e4104293bd5f1dc1e1867fb946414b496a23f70e67ebc64b0e02af10de'),
     ('apps/hardware_requests/kiosk_online_commands.py::work_package', 'fe16c0a914053fc412227fc189642e1c33c509d9e3426a5ebb4f1a16753b281d'),
     ('apps/hardware_requests/kit_checklists.py::record_issue', 'd96a5b3fcfb3e72bcafbbcd4f1e7feb72a0249ce758d3fc04ed1d5264f5a574a'),
@@ -234,7 +239,8 @@ WRITERS = (
     ('apps/hardware_requests/notification_loan_lifecycle.py::notify', 'a92b04cb59f0ba9f3a4a1bbbf84ae43122368a36c322060e77623adbdbdf2b68'),
     ('apps/hardware_requests/problem_report_workflow.py::_write_accountability', '257624000ed097a4b6add66bd659ae5bca959ca67164ed5e29b257bcf85f3a68'),
     ('apps/hardware_requests/problem_report_workflow.py::triage_problem_report', '6f8e858869e8d0b0a45136a460bf72968c7af9d98a23c3577f06efd23718d5ed'),
-    ('apps/hardware_requests/renewal_workflow.py::renew_loan', 'b83149e4a62d904aa39fb48e78c12e6628b8857ba187f9c9dcb3cd5f2f01438f'),
+    # 1290 sweep: supports configured account-only renewals; its reviewed guard still holds at backend/apps/hardware_requests/renewal_workflow.py:117 (the loan lookup still locks the named makerspace's row after exact borrower ownership at lines 47-49 or staff action scoping)
+    ('apps/hardware_requests/renewal_workflow.py::renew_loan', '34127047adcf40a79d261ced205782bc14c5843316030d9c129ed1635f7ff2ca'),
     ('apps/hardware_requests/replay_claims.py::claim_locked', 'b4116808da4b9850e412cba68b66ceefadc241e96ec8186054af4d945a7753fb'),
     ('apps/hardware_requests/replay_claims.py::complete_locked', '8d795acb91e7248f83dee756667284f9db5f6cd4dfa4996d9e7a169278d48d05'),
     ('apps/hardware_requests/replay_claims.py::fail_locked', 'fcbf1b2cd6c70d5e2dafd466ae19cfeabf3b8a2dea42466a6aa4bd4b603661f1'),

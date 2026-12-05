@@ -3,8 +3,10 @@ WRITERS = (
     ('apps/hardware_requests/request_lifecycle.py::cancel_request', '4e05d984acab6e25d328a8007440082c3e0c922ed1688c287ac9baa9066edf08'),
     ('apps/hardware_requests/request_lifecycle.py::expire_request', '4218c2c1b74b827b9af213ed622a349ecc5974d6be63f644d4432a4bf8962cd0'),
     ('apps/hardware_requests/request_submission_locked.py::submit_locked', '2ac2c80f5165d957eab7eff9349b5ad32bf2c0bb802d2b89f6ba2de00b5eda71'),
-    ('apps/hardware_requests/request_workflow.py::accept_request', '8428e82058c4d909987813717d40050344413e70241c76e5ae4ded46119b5fbc'),
-    ('apps/hardware_requests/request_workflow.py::reject_request', '9989558954e1af3d499ba18cacacd775afe26b58c09c5a312e5011f6ead19ff3'),
+    # 1290 sweep: localizes acceptance validation errors; its reviewed guard still holds at backend/apps/hardware_requests/request_workflow.py:77 (the locked request must still be pending approval before reserve, accept, and audit)
+    ('apps/hardware_requests/request_workflow.py::accept_request', 'ef37d0c23b13b256586585572b9c9d59ad663d14c861b84c0083b4f473be922d'),
+    # 1290 sweep: localizes rejection validation errors; its reviewed guard still holds at backend/apps/hardware_requests/request_workflow.py:146 (the locked request must still be pending approval before rejection and audit)
+    ('apps/hardware_requests/request_workflow.py::reject_request', 'f418cd44fd8d8a2985f3877198d0ee1f6bde412416cf1bdc58ead73ca778ca0d'),
     ('apps/hardware_requests/return_helpers.py::_set_link_outcome', 'f669c9cf6d86e177130cf593061ab6428eefd7a579864afb4abe5ba0a7a8721f'),
     ('apps/hardware_requests/return_helpers.py::_write_issue', 'ede90777848497d4cfa5cbd1b33dbc614d0a6a592bd45d865618fde92960679e'),
     ('apps/hardware_requests/return_helpers.py::finalize_return_status', 'fffe312fe9077ee9f8865044263a03ae348bf0baf7b8e748b462bbd893df80a4'),
@@ -13,7 +15,8 @@ WRITERS = (
     ('apps/hardware_requests/self_checkout_helpers.py::_checkout_target', '21c919ff84ae706bf93184e5d3b074536f324aa57c7831c3cd82614f1d1fa537'),
     ('apps/hardware_requests/self_checkout_helpers.py::_create_issued_request', '5a84b0ecd550c5003fdf97bda0425a277cf8063369f8e1350b156dc3966f54d5'),
     ('apps/hardware_requests/self_checkout_issue.py::checkout_tool', '5e977d292f7b5ff96304de2b515bf2ea2a166cd7ab112c252a6263acc0ec8719'),
-    ('apps/hardware_requests/self_checkout_returns.py::return_tool', '56d51be8f8145e97c24963d8e317772f9fff7a77f60b48d02be1747ad8131672'),
+    # 1290 sweep: localizes return errors and problem-alert copy; its reviewed guard still holds at backend/apps/hardware_requests/self_checkout_returns.py:71 (the locked checkout must still match the borrower and any confirmed-contact fingerprint before return and audit)
+    ('apps/hardware_requests/self_checkout_returns.py::return_tool', '3cf767264f78aecdac0617bcbd3a03b78fa3aca42fd9fe6958348f60e82b0bde'),
     ('apps/hardware_requests/waitlist.py::_release', '6e4e2390e1750eb67f26022be8eb398257c5f76fd03b18ad494c96f23135219a'),
     ('apps/hardware_requests/waitlist.py::bind_claim', '0c092b3a536fd299c1631f72ec936718d65034b30cd24f12e97224f693bf93f6'),
     ('apps/hardware_requests/waitlist.py::convert_claim', '5c1ab9864f7aa86be1eb043bdd64dadafac6b2d01c3c520d9ba0c434e2b5cac0'),

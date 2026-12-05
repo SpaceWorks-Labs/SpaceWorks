@@ -59,6 +59,10 @@ WRITERS = (
     ('apps/accounts/saved_details/assets.py::create_resume', '13bdcb0f314a29ced38d489940a1e0c29f4476747cf319bf0e95d53b63ddcbac'),
     ('apps/accounts/saved_details/assets.py::delete_resume', 'e86a9f54f4f69ec27681d065756211b7f4be81ce16e008df8180d8040e42c5c3'),
     ('apps/accounts/saved_details/assets.py::validate_resume', 'd6e914ddf927714cc0a3ff9a62a9c5ae0a5e1603463982467d9408508d5e548e'),
+    # 1290 sweep: adds the account.saved_details_export_downloaded audit; its reviewed guard still holds at backend/apps/accounts/saved_details/downloads.py:93 (only a GET with a 200 or 206 response is audited after the live owner and ready unexpired job checks at lines 73-79 and 87-90)
+    ('apps/accounts/saved_details/downloads.py::export_download', '0e2c4c5bec54276467a19e771e77b62579a9bf6c7ce5d70009ba9e8823fd7625'),
+    # 1290 sweep: adds the account.saved_resume_downloaded audit; its reviewed guard still holds at backend/apps/accounts/saved_details/downloads.py:68 (only a GET with a 200 or 206 response is audited after the live owner and ready asset version checks at lines 59-65)
+    ('apps/accounts/saved_details/downloads.py::resume_download', '2aa36a8a25b5f782c96c12b74332fac487eb56948edded3115add41bfe875139'),
     ('apps/accounts/saved_details/exports.py::build_export', '5c03eab0a1662052bca0d323d013a435918d292829931b7e55ddd4c017438d44'),
     ('apps/accounts/saved_details/exports.py::create_export', '430b116f696694c90f57150d323f87615f466270830b14460d46986fa9a6dfc2'),
     ('apps/accounts/saved_details/intents.py::apply_intent', '6c8a6d353a0d0614fa70341e756a78e55d16ae2136520f5214c7228872fbf4f6'),
@@ -177,7 +181,8 @@ WRITERS = (
     ('apps/admin_api/views_notification_rules.py::NotificationRulesView.patch', '6c1928f6422b1cc82803dcd2f79b384d10bc34a42bebe471d0cb9bc42a10f382'),
     ('apps/admin_api/views_payment_settings.py::MakerspacePaymentSettingsView.patch', 'fa1c1bed09a30b015f7e821f0f41bb9010fc1ae705de9aaa2da96d1895145e7e'),
     ('apps/admin_api/views_payment_settings.py::StripeConnectOnboardingView.post', '2438cd02b07631d36909b8a0115da9c0f7691f900e1ae36e40c02ee7a2cf9364'),
-    ('apps/admin_api/views_platform.py::PlatformEmailSettingsView.perform_update', '93eac5ab781d45d0bf7619ad0681e30192c6f97360b019a75d9624626a5b05d9'),
+    # 1290 sweep: records changed setting names in the audit; its reviewed guard still holds at backend/apps/admin_api/views_platform.py:111 (the singleton is locked and the save and audit share one transaction under the superadmin and reauthentication checks at lines 103-105)
+    ('apps/admin_api/views_platform.py::PlatformEmailSettingsView.perform_update', 'e976c61cc6ff9402364688e494133f0c049483715c85300f5fca1e638a7576be'),
     ('apps/admin_api/views_platform_cross_space.py::PlatformInboxView.get', '6826f965d28b212c953e1fbd1582ea057354f33dc0f6e5ea14efa85fbd9e0497'),
     ('apps/admin_api/views_platform_cross_space.py::PlatformSearchView.get', '4dc2b4d04f504c878eacc62060ff7ab0576740907964872459e86aba97602701'),
     ('apps/admin_api/views_platform_defaults.py::PlatformAdminListView.get', '121f3866398cfefeaa01fc44d5707451843fb067ccb6d756be99f644b9b22ee9'),

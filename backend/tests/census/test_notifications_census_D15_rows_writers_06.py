@@ -241,7 +241,8 @@ WRITERS = (
     ('apps/makerspaces/showcase_teammate_consent.py::decline_invite', '75c8927eac9cb51bb42934dd489b52266237c6b3c87a49d5e6d524b850c2164c'),
     ('apps/makerspaces/showcase_teammate_consent.py::invite_minor', '42594607a1c557503efd20081cc0178564184f91277d067966132ab6b4d167dd'),
     ('apps/makerspaces/showcase_teammate_consent.py::lift_block', '3b7399528480b970eca5fe450bbb0308ac4fb6bdff14d9646a4328c6d5649029'),
-    ('apps/makerspaces/showcase_views_space.py::AdminHideDetailView.delete', 'eb62ae2b73d347096773cc88144f3d5a4b3e585227836bee1db3d833d197f362'),
+    # 1290 sweep: adds project unit-scope filtering to unhide; its reviewed guard still holds at backend/apps/makerspaces/showcase_views_space.py:216 (the hide lookup remains makerspace-scoped and out-of-unit projects are refused at lines 220-223 before delete and audit)
+    ('apps/makerspaces/showcase_views_space.py::AdminHideDetailView.delete', '03042e27cf3ff750cac9e731f05bd00ccc6ffe3a958249e3dedecb14f9c332e8'),
     ('apps/makerspaces/showcase_views_space.py::AdminHideListView.post', 'dd54ad87951738c46906b64c4b8a128155cb1fda38197701c151e9b8333aba54'),
     ('apps/makerspaces/space_pack_mutations.py::write_section', '09a27b5b51916c9380497070a427f5abb9612f1eeb4cbce61b0c00c324c1bee1'),
     ('apps/makerspaces/space_pack_services.py::_apply_pack_locked', '98366bb20897fbace422e5c8a86e966691c6528fde3520cc06bc516c4f8f17d5'),

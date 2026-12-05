@@ -1,7 +1,7 @@
 """MOD-3B: real-mail proof for the membership broadcast footer and the payment dunning recipients.
 
-Everything runs through the real outbox, the real EmailLog and the locmem backend; only the broker
-enqueue is a no-op. Assertions name the exact URL shape, token contents, recipient and tenant.
+Everything runs through the real outbox, the real EmailLog and the locmem backend.
+The tests drain the committed outbox directly.
 """
 from urllib.parse import quote, urlsplit
 
@@ -20,7 +20,8 @@ from tests.notifications.test_broadcasts import url, world
 from tests.return_helpers import authenticated_client, make_member
 from tests.test_notification_families_f3 import family_world
 
-pytestmark = pytest.mark.django_db
+# Canonical envelope mail can only be delivered after commit.
+pytestmark = pytest.mark.django_db(transaction=True)
 BASE = "https://makers.example"
 
 
@@ -28,22 +29,24 @@ BASE = "https://makers.example"
 def _locmem(settings, monkeypatch):
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
     settings.PUBLIC_APP_BASE_URL = BASE
+    settings.NOTIFICATION_FANOUT_VIA_CELERY = False
+    monkeypatch.setattr("apps.integrations.notification_outbox.enqueue", lambda pk: None)
     monkeypatch.setattr("apps.integrations.dispatch_outbox._enqueue", lambda pk: None)
+    mail.get_connection()
     mail.outbox.clear()
 
 
 def _send_queued(space):
     for envelope in NotificationEnvelope.objects.filter(makerspace=space).order_by("pk"):
         deliver_envelope(envelope.pk)
-    for log in EmailLog.objects.filter(makerspace=space, status="queued").order_by("pk"):
+    for log in EmailLog.objects.filter(makerspace=space, status=EmailLog.Status.PENDING).order_by("pk"):
         _deliver(log)
 
 
-def test_membership_broadcast_mail_carries_a_tenant_scoped_working_unsubscribe(django_capture_on_commit_callbacks):
+def test_membership_broadcast_mail_carries_a_tenant_scoped_working_unsubscribe():
     space, manager, member = world("mod3b-bcast")
     other_space, _m, _o = world("mod3b-bcast-other")
-    with django_capture_on_commit_callbacks(execute=True):
-        created = authenticated_client(manager).post(url(space), {"title": "Room change", "body": "Annex."}, format="json")
+    created = authenticated_client(manager).post(url(space), {"title": "Room change", "body": "Annex."}, format="json")
     assert created.status_code == 201
     _send_queued(space)
     sent = [m for m in mail.outbox if m.to == [member.email]]

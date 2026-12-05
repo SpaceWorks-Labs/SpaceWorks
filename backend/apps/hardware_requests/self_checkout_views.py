@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny
@@ -65,7 +67,8 @@ class PublicToolEvidenceUploadUrlView(_PublicToolView):
     def post(self, request, makerspace_slug, *args, **kwargs):
         makerspace = _public_tool_makerspace(makerspace_slug)
         require_feature(makerspace, "inventory.self_checkout")
-        taking = str(request.data.get("evidence_type", "")) == EvidencePhoto.EvidenceType.ISSUE
+        data = request.data
+        taking = isinstance(data, Mapping) and str(data.get("evidence_type", "")) == EvidencePhoto.EvidenceType.ISSUE
         if contact_flow.contact_mode(request, makerspace, taking=taking):
             serializer = ContactEvidenceUrlRequestSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)

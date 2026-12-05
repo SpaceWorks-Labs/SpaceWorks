@@ -15,6 +15,7 @@ from rest_framework.views import APIView
 
 from apps.admin_api.import_sources import SHEET_ERRORS, source_of
 from apps.accounts.pii_presentation import require_pii_access
+from apps.admin_api.request_parsing import require_object
 from apps.openapi_errors import errors
 from apps.card_designs.serializers import CardJobCreateSerializer, CardJobSerializer
 from apps.card_designs.serializers_openapi import CreatedIdSerializer, QueuedSerializer, ReasonSerializer
@@ -191,7 +192,8 @@ class ProgrammeCardPhotoRequestView(APIView):
     def post(self, request, pk):
         from apps.card_designs.photos import request_update
         card = card_for(request.user, pk, MANAGE)
-        row = request_update(request.user, "programme_card", card, str(request.data.get("reason", ""))[:300])
+        body = require_object(request.data, "reason")
+        row = request_update(request.user, "programme_card", card, str(body.get("reason", ""))[:300])
         return Response({"id": row.pk}, status=201)
 
 

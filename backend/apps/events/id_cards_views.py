@@ -17,6 +17,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts.pii_presentation import PiiMaskingSerializerMixin, require_pii_access
+from apps.admin_api.request_parsing import require_object
 from apps.openapi_errors import errors
 from apps.card_designs.serializers import CardJobCreateSerializer, CardJobSerializer
 from apps.card_designs.serializers_openapi import CardDesignPairSerializer, ReasonSerializer
@@ -119,7 +120,9 @@ class EventIdCardRevokeView(APIView):
     @extend_schema(tags=TAGS, summary="Revoke an event card with a reason", request=ReasonSerializer,
                    responses={200: EventIdCardSerializer, **errors(400, 401, 403, 404)})
     def post(self, request, pk):
-        card = id_cards.revoke(request.user, organiser_card(request.user, pk), str(request.data.get("reason", "")))
+        card = organiser_card(request.user, pk)
+        body = require_object(request.data, "reason", gettext("Give a reason (it stays private to the organisers)."))
+        card = id_cards.revoke(request.user, card, str(body.get("reason", "")))
         return Response(EventIdCardSerializer(card, context={"request": request}).data)
 
 
@@ -129,8 +132,9 @@ class EventIdCardDetailView(APIView):
     @extend_schema(tags=TAGS, summary="Set a card's role by hand (locks it), or release the lock to re-detect it",
                    request=CardRoleRequestSerializer, responses={200: EventIdCardSerializer, **errors(400, 401, 403, 404)})
     def patch(self, request, pk):
-        card = id_cards.set_role(request.user, organiser_card(request.user, pk), request.data.get("role"),
-                                  request.data.get("role_locked"))
+        card = organiser_card(request.user, pk)
+        body = require_object(request.data, "role", gettext("Choose a role, or release the lock."))
+        card = id_cards.set_role(request.user, card, body.get("role"), body.get("role_locked"))
         return Response(EventIdCardSerializer(card, context={"request": request}).data)
 
 
@@ -203,10 +207,11 @@ class EventCardScanView(APIView):
         # Door scanning needs only the events module and check-in authority: a member card
         # identifies its holder whether or not this space issues event ID cards. `get_event` hides a foreign id (404).
         event = event_authority.get_event(request.user, pk, CHECK_IN)
-        rows = candidates(event, str(request.data.get("payload", ""))[:300], request.user)
+        body = require_object(request.data, "payload")
+        rows = candidates(event, str(body.get("payload", ""))[:300], request.user)
         confirmable = [row for row in rows if row.status == "registered"]
         checked = None
-        if request.data.get("check_in") is True and len(confirmable) == 1:
+        if body.get("check_in") is True and len(confirmable) == 1:
             updated = check_in(event, confirmable[0], request.user)[0]
             checked = updated.pk
             rows = [updated if row.pk == checked else row for row in rows]

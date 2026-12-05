@@ -10,6 +10,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.admin_api.request_parsing import require_object
 from apps.audit import services as audit
 from apps.openapi_errors import errors
 
@@ -49,12 +50,14 @@ class EventCardSettingsView(APIView):
         from apps.card_designs.approval import set_level
         from apps.makerspaces.settings_authority import assert_setting_write
         event = organiser_event(request.user, pk)
-        extras = request.data.get("extras_visible_to_organizers")
-        clear_approval = "design_approval_required" in request.data
-        approval = request.data.get("design_approval_required")
+        extras_error = gettext("Use true or false.")
+        body = require_object(request.data, "extras_visible_to_organizers", extras_error)
+        extras = body.get("extras_visible_to_organizers")
+        clear_approval = "design_approval_required" in body
+        approval = body.get("design_approval_required")
         if extras is not None:
             if type(extras) is not bool:
-                raise ValidationError({"extras_visible_to_organizers": gettext("Use true or false.")})
+                raise ValidationError({"extras_visible_to_organizers": extras_error})
             row, _ = EventCardSettings.objects.get_or_create(event=event)
             if row.extras_visible_to_organizers != extras:
                 row.extras_visible_to_organizers = extras

@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from types import SimpleNamespace
 import uuid
 
@@ -91,12 +92,14 @@ class PublicPrinterRequestView(APIView):
     throttle_scope = "print_request_submit"
 
     @extend_schema(tags=["Public machine service"], request=PublicPrinterSubmitSerializer,
-                   responses={201: PublicPrinterSubmitResponseSerializer, 403: OpenApiResponse(ErrorSerializer),
+                   responses={201: PublicPrinterSubmitResponseSerializer, 400: OpenApiResponse(description="Invalid request."),
+                              403: OpenApiResponse(ErrorSerializer),
                               404: OpenApiResponse(ErrorSerializer, description="Public machine intake unavailable or module off.")})
     def post(self, request, makerspace_slug):
         makerspace = get_public_makerspace(makerspace_slug)
         _require_printer_module(makerspace)
-        if str(request.data.get("website", "")).strip():
+        data = request.data
+        if isinstance(data, Mapping) and str(data.get("website", "")).strip():
             decoy = SimpleNamespace(public_token=uuid.uuid4(), status=MachineServiceRequest.Status.PENDING)
             return Response(PublicPrinterSubmitResponseSerializer(decoy).data, status=status.HTTP_201_CREATED)
         require_public_machine_requester(request.user, makerspace)

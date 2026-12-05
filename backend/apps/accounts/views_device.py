@@ -32,6 +32,7 @@ from apps.accounts.services_device_grants import (
     audit_grant_refusal,
 )
 from apps.accounts.throttles import DeviceLoginThrottle, DeviceLoginUserThrottle
+from apps.admin_api.request_parsing import require_object
 from apps.accounts.native_app_version import assert_supported
 from apps.accounts.staff_identity import is_person
 from apps.hardware_requests.exceptions import ErrorSerializer
@@ -105,14 +106,15 @@ class DeviceLoginView(APIView):
 
     @extend_schema(tags=["Device auth"], auth=[], request=DeviceLoginSerializer,
         description="Attested password sign-in for a person (one account per person; there is no account context). authority=member (default) issues a member grant. authority=staff with a makerspace slug is a step-up fixed to that makerspace: the person must hold a staff role there and always passes the authenticator (or enrols), and the grant is attested. A platform account is refused with device_superadmin_not_supported (403). An app older than MIN_NATIVE_APP_VERSION_* is refused with 426 native_app_update_required. " + ATTESTATION_DESCRIPTION,
-        responses={200: PolymorphicProxySerializer(component_name="DeviceLoginResult", serializers=[DeviceTokenResponseSerializer, MFAChallengeResponseSerializer], resource_type_field_name=None), 401: OpenApiResponse(ErrorSerializer), 403: OpenApiResponse(ErrorSerializer), 426: OpenApiResponse(ErrorSerializer, description="native_app_update_required"), 503: OpenApiResponse(ErrorSerializer)})
+        responses={200: PolymorphicProxySerializer(component_name="DeviceLoginResult", serializers=[DeviceTokenResponseSerializer, MFAChallengeResponseSerializer], resource_type_field_name=None), 400: OpenApiResponse(description="Invalid request."), 401: OpenApiResponse(ErrorSerializer), 403: OpenApiResponse(ErrorSerializer), 426: OpenApiResponse(ErrorSerializer, description="native_app_update_required"), 503: OpenApiResponse(ErrorSerializer)})
     def post(self, request):
         _reject_browser_headers(request)
-        serializer = DeviceLoginSerializer(data=request.data)
+        body = require_object(request.data, "non_field_errors")
+        serializer = DeviceLoginSerializer(data=body)
         try:
             serializer.is_valid(raise_exception=True)
         except Exception:
-            _audit_login_failure(request.data, 'invalid_request')
+            _audit_login_failure(body, 'invalid_request')
             raise
         data = serializer.validated_data
         assert_supported(data["platform"], data.get("app_version"))

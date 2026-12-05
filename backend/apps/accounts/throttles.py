@@ -65,7 +65,8 @@ class PhoneOtpNumberThrottle(SimpleRateThrottle):
         from apps.accounts.audit_events import fingerprint
         from apps.accounts.phone_numbers import normalize_or_none
 
-        phone = normalize_or_none(request.data.get("phone"))
+        data = request.data
+        phone = normalize_or_none(data.get("phone")) if isinstance(data, Mapping) else None
         return None if not phone else self.cache_format % {
             "scope": self.scope, "ident": fingerprint(phone)
         }
@@ -125,7 +126,8 @@ class DeviceLoginUserThrottle(SimpleRateThrottle):
     def get_cache_key(self, request, view):
         from apps.accounts.audit_events import fingerprint
 
-        username = str(request.data.get("username") or "").strip().lower()
+        data = request.data
+        username = str(data.get("username") or "").strip().lower() if isinstance(data, Mapping) else ""
         return None if not username else self.cache_format % {
             "scope": self.scope, "ident": fingerprint(username)
         }

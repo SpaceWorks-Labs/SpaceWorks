@@ -8,6 +8,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.admin_api.request_parsing import require_object
 from apps.openapi_errors import errors
 from apps.card_designs.serializers import CardDesignSerializer
 from apps.card_designs.serializers_openapi import ApprovalLevelRequestSerializer, ApprovalLevelSerializer
@@ -127,11 +128,13 @@ class ProgrammeApprovalView(APIView):
         from apps.card_designs.approval import set_level
         from apps.makerspaces.settings_authority import assert_setting_write
         programme = programme_for(request.user, pk, MANAGE)
-        if "required" not in request.data:
-            raise ValidationError({"required": gettext("Use true, false or null.")})
-        required = request.data.get("required")
+        message = gettext("Use true, false or null.")
+        body = require_object(request.data, "required", message)
+        if "required" not in body:
+            raise ValidationError({"required": message})
+        required = body.get("required")
         if required is not None and type(required) is not bool:
-            raise ValidationError({"required": gettext("Use true, false or null.")})
+            raise ValidationError({"required": message})
         assert_setting_write(request.user, programme.makerspace, "membership", "card_designs.approval")
         set_level(request.user, programme.makerspace, "membership", required, programme=programme)
         return Response(_approval(programme))

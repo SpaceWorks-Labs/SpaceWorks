@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+
 from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
@@ -126,7 +128,9 @@ class MemberKitPreviewView(APIView):
     def post(self, request, makerspace_slug):
         space = _public_tool_makerspace(makerspace_slug)
         require_feature(space, "inventory.self_checkout")
-        if contact_mode(request, space, taking=str(request.data.get("phase", "")) == "issue"):
+        data = request.data
+        taking = isinstance(data, Mapping) and str(data.get("phase", "")) == "issue"
+        if contact_mode(request, space, taking=taking):
             serializer = ContactKitPreviewInputSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
             rows = contact_kit_rows(space, serializer.validated_data)

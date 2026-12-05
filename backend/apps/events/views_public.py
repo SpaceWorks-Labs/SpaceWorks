@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+
 from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -144,7 +146,8 @@ class PublicEventRegistrationView(APIView):
         from .registration_access import require_registration_access
         require_registration_access(event, request.user)
 
-        website = request.data.get('website')
+        data = request.data
+        website = data.get('website') if isinstance(data, Mapping) else None
         if website and str(website).strip():
             return Response(
                 {'status': EventRegistration.Status.REGISTERED},

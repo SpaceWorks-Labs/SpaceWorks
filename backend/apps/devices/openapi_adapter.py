@@ -3,8 +3,10 @@
 Request bodies are the validator's own schema dicts (the ones exported to ``docs/device-adapters/schemas``), so the
 OpenAPI document, the published JSON Schemas and the runtime check cannot drift. ``openapi`` translates the few
 draft 2020-12 spellings OpenAPI 3.0 does not accept: an empty ``required`` list is dropped and a ``type`` list such
-as ``["boolean", "null"]`` becomes ``type`` plus ``nullable``. Responses are OPEN objects naming the documented
-fields: adapters must ignore response fields they do not know (docs/device-adapters/versioning.md).
+as ``["boolean", "null"]`` becomes ``type`` plus ``nullable``. Lists with multiple non-null types become ``oneOf``
+branches with type-specific constraints, with ``nullable`` on the outer schema if the list includes ``null``.
+Responses are OPEN objects naming the documented fields: adapters must ignore response fields they do not know
+(docs/device-adapters/versioning.md).
 """
 from apps.devices.adapters import registry
 from apps.devices.adapters.capability import TARGET_TYPES
@@ -17,9 +19,21 @@ from apps.devices.services_adapter_core import MAX_ITEMS
 from apps.devices.services_adapter_status import EVENT_ITEM
 
 
+_NUMERIC_KEYWORDS = ("minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum")
+_TYPE_KEYWORDS = {
+    "string": ("maxLength", "minLength", "pattern", "format"),
+    "number": _NUMERIC_KEYWORDS,
+    "integer": _NUMERIC_KEYWORDS,
+    "object": ("maxProperties", "minProperties", "properties", "additionalProperties"),
+    "array": ("items", "maxItems", "minItems"),
+}
+_UNION_KEYWORDS = frozenset().union(*_TYPE_KEYWORDS.values())
+
+
 def openapi(schema):
     """A deep copy of ``schema`` that OpenAPI 3.0 accepts (the validator keeps using the original)."""
     out = {}
+    kinds = []
     for key, value in schema.items():
         if key == "required" and not value:
             continue
@@ -35,6 +49,12 @@ def openapi(schema):
             out[key] = openapi(value)
         else:
             out[key] = value
+    if len(kinds) > 1:
+        constraints = {key: out.pop(key) for key in _UNION_KEYWORDS if key in out}
+        out["oneOf"] = [
+            {"type": kind, **{key: constraints[key] for key in _TYPE_KEYWORDS.get(kind, ()) if key in constraints}}
+            for kind in kinds
+        ]
     return out
 
 

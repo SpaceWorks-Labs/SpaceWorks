@@ -12,6 +12,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.accounts.models import User
+from apps.admin_api.request_parsing import require_object
 from apps.audit import services as audit
 from apps.integrations.email_preferences import decode_unsubscribe, unsubscribe_page_url
 from apps.notifications import unsubscribe_landing as landing
@@ -99,8 +100,10 @@ class OneClickUnsubscribeView(APIView):
             data = decode_unsubscribe(token)
         except (signing.BadSignature, TypeError, ValueError):
             raise ValidationError({"token": gettext("Invalid or expired unsubscribe token.")})
+        message = gettext("Expected One-Click.")
+        require_object(request.data, "List-Unsubscribe", message)
         if request.data.get("List-Unsubscribe") != "One-Click":
-            raise ValidationError({"List-Unsubscribe": gettext("Expected One-Click.")})
+            raise ValidationError({"List-Unsubscribe": message})
         space = get_object_or_404(rbac.scope_notification_policy(
             servable_queryset(), makerspace_id=data["space"], field="pk",
         ))

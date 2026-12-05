@@ -1,5 +1,7 @@
 """Designer resources reached through a design the caller may edit: artwork uploads and
 the card font library (list, prepare a family, and the font bytes the canvas loads)."""
+from collections.abc import Mapping
+
 from django.utils.translation import gettext
 from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
@@ -111,7 +113,8 @@ class CardFontPrepareView(APIView):
     def post(self, request, pk):
         design = design_for(request.user, pk)
         require_edit(request.user, design)
-        family = request.data.get("family")
+        data = request.data
+        family = data.get("family") if isinstance(data, Mapping) else None
         if not isinstance(family, str) or not fonts.family_weights(family):
             raise ValidationError({"family": gettext("That family is not in the card font library.")})
         pending = font_fetch.request_family(family)

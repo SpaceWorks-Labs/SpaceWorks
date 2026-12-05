@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+
 from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import serializers
@@ -45,7 +47,8 @@ class MemberSignUpView(APIView):
         },
     )
     def post(self, request):
-        if request.data.get("website"):
+        data = request.data
+        if isinstance(data, Mapping) and data.get("website"):
             return _generic_ack()
         # Two switches, two different questions: `accounts` says this deployment runs a
         # member-account ecosystem at all, `self_registration_enabled` says whether

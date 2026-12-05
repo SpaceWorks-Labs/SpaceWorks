@@ -13,13 +13,13 @@ from django.utils import timezone
 
 from apps.accounts.staff_identity import is_person
 from apps.audit import services as audit
-from apps.makerspaces.platform import module_enabled
+from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.makerspaces.servability import is_servable
 
 from .admission_errors import fail
 from .admission_models import HackathonConfig
 from .admission_stage_models import AdmissionStage, AdmissionStageAssignment, AdmissionStageReview, AdmissionStageReviewer
-from .admission_stages import require_feature
+from .admission_stages import STAGES, require_feature
 from .review_projection import alias, reviewer_answers
 
 
@@ -35,12 +35,12 @@ def on_panel(actor, stage):
 def authorize_panel(actor, stage):
     """Refuse a non-panel caller BEFORE the body is read: 403 with staff standing in the space, 404 without.
 
-    Decisions 593(1), 733, 1204. A caller the service would hide anyway (inactive, space off, module off) falls
-    through to ``require_panel``'s own 404, so the module gate still answers first (673).
+    Decisions 593(1), 733, 1204. Inactive callers, unavailable spaces and disabled review surfaces fall
+    through to the service's existing 404 (673).
     """
     event = stage.event
     if (_active(actor) and is_servable(event.makerspace) and module_enabled(event.makerspace, "events")
-            and not on_panel(actor, stage)):
+            and feature_enabled(event.makerspace, STAGES) and not on_panel(actor, stage)):
         from apps.admin_api.permissions import deny_local
         deny_local(actor, event.makerspace_id)
 

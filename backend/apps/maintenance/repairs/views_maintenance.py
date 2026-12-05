@@ -10,6 +10,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
+from apps.makerspaces.folded_capabilities import MACHINES_MAINTENANCE, require_capability
 from apps.maintenance.serializers_cost import MaintenanceCostFields
 
 from . import areas, authority, maintenance_subjects as svc
@@ -164,8 +165,9 @@ class MachineScheduleRunView(APIView):
     def post(self, request, pk):
         from apps.maintenance.models import MaintenanceSchedule
         schedule = get_object_or_404(rbac.scope_by_makerspace(
-            request.user, MaintenanceSchedule.objects.select_related("machine"),
+            request.user, MaintenanceSchedule.objects.select_related("machine__makerspace"),
             makerspace_field="machine__makerspace_id"), pk=pk)
+        require_capability(schedule.machine.makerspace, MACHINES_MAINTENANCE)
         try:
             _require_schedule_authority(request.user, schedule.machine)
         except Http404:  # the exact wording a missing id gets, so an existing schedule is not distinguishable (733)

@@ -26,6 +26,8 @@ EXEMPTIONS = {
     'apps/storage_capabilities/presigning.py:_sign:signing_client.generate_presigned_url#1': 'Computes a local signature with configured credentials; remote use is a separate HTTP/SDK site.',
     'apps/storage_capabilities/upload_probes.py:probe_upload_methods:client.generate_presigned_post#1': 'Computes a local signature with configured credentials; remote use is a separate HTTP/SDK site.',
     'apps/storage_capabilities/upload_probes.py:probe_upload_methods:client.generate_presigned_url#1': 'Computes a local signature with configured credentials; remote use is a separate HTTP/SDK site.',
+    # 1290 sweep: record why this scoped lookup needs no outbound adapter; backend/apps/tenant_migration/locked_request.py:63
+    'apps/tenant_migration/locked_request.py:_check_target_authority:view.get_object#1': "Runs the view's scoped ORM lookup and object permission on the already-refused write path; a database fault returns 500 without mutation.",
     'apps/warranty/storage.py:presigned_get_url:_public_client().generate_presigned_url#1': 'Computes a local signature with configured credentials; remote use is a separate HTTP/SDK site.',
 }
 

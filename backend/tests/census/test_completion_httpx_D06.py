@@ -20,7 +20,8 @@ OWNERS = {
     "apps/accounts/turnstile.py": ("verify",),
     "apps/admin_api/import_sources_sheets.py": ("fetch_sheet",),
     "apps/analytics/grafana_client.py": ("fetch",),
-    "apps/card_designs/font_fetch.py": ("_css", "_download"),
+    # 1290 sweep: the catalogue CSS request still uses HTTPX; backend/apps/card_designs/font_fetch.py:67
+    "apps/card_designs/font_fetch.py": ("_css",),
     "apps/card_designs/segmentation.py": ("fetch_model",),
     "apps/card_designs/wallet/apple_push.py": ("notify",),
     "apps/card_designs/wallet/google.py": ("_access_token", "push_update"),
@@ -75,8 +76,6 @@ def _prepare(site, fault, monkeypatch, settings, tmp_path):
     elif site.path.endswith("font_fetch.py"):
         from apps.card_designs.models import CardFont
         row = CardFont.objects.create(family="Census D06", weight=400)
-        if site.owner == "_download":
-            monkeypatch.setattr(module, "_css", lambda *a: {400: "https://provider.invalid/font.ttf"})
         call = lambda: module.fetch_family(row.family)
         value = 0
     elif site.owner == "fetch_model":
@@ -149,7 +148,7 @@ def test_httpx_completion_keeps_failure_boundary(site, fault, monkeypatch, setti
         if site.path.endswith("font_fetch.py"):
             from apps.card_designs.models import CardFont
             assert list(CardFont.objects.filter(family="Census D06").values_list("state", "error", "font_key")) == [
-                ("failed", "catalogue_unreachable" if site.owner == "_css" else "download_failed", "")]
+                ("failed", "catalogue_unreachable", "")]
     if site.owner == "fetch_model":
         assert not (tmp_path / "model.onnx").exists()
     assert_no_secret(caplog.records)

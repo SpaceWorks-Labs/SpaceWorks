@@ -51,9 +51,11 @@ COMPLETION_BINDINGS = {
     'apps/bookings/services_images.py:cleanup_unattached_space_image:storage.delete_object#1': 'domain_storage_completion',
     'apps/bookings/services_images.py:cleanup_unattached_space_image:storage.delete_object#2': 'domain_storage_completion',
     'apps/card_designs/font_fetch.py:_css:httpx.get#1': 'httpx_completion',
-    'apps/card_designs/font_fetch.py:_download:httpx.stream#1': 'httpx_completion',
+    # 1290 sweep: route the font download fault through the pinned exchange; backend/apps/card_designs/font_fetch.py:78
+    'apps/card_designs/font_fetch.py:_download:apps.outbound_http.send#1': 'pinned_completion',
     'apps/card_designs/image_adapter/client.py:_exchange:apps.outbound_http.send#1': 'pinned_completion',
-    'apps/card_designs/images.py:read_public_image:_s3_client().get_object#1': 'artifact_storage_completion',
+    # 1290 sweep: bind the optional logo fault to the new SDK call owner; backend/apps/card_designs/images.py:66
+    'apps/card_designs/images.py:_read_public_image:_s3_client().get_object#1': 'artifact_storage_completion',
     'apps/card_designs/segmentation.py:fetch_model:httpx.get#1': 'httpx_completion',
     'apps/card_designs/wallet/apple_push.py:notify:httpx.Client().post#1': 'httpx_completion',
     'apps/card_designs/wallet/google.py:_access_token:httpx.post#1': 'httpx_completion',

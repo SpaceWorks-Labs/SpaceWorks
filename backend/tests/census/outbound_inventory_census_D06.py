@@ -126,7 +126,13 @@ class Inventory(ast.NodeVisitor):
             owner = ".".join(self.stack) or "<module>"
             key = (owner, callee)
             self.ordinals[key] += 1
-            self.sites.append(Site(self.path, owner, callee, node.lineno, kind, self.ordinals[key]))
+            ordinal = self.ordinals[key]
+            # 1290 sweep: keep the scoped refusal read in the exact inventory; backend/apps/tenant_migration/locked_request.py:63
+            if (self.path == "apps/tenant_migration/locked_request.py"
+                    and key == ("_check_target_authority", "view.get_object") and ordinal == 1
+                    and not node.args and not node.keywords):
+                kind = "internal_read"
+            self.sites.append(Site(self.path, owner, callee, node.lineno, kind, ordinal))
         self.generic_visit(node)
 
     def classify(self, callee, method):

@@ -15,7 +15,8 @@ OWNERS = {
     "apps/events/certificate_storage.py": ("_digest_or_none", "store_immutable_pdf"),
     "apps/events/profile_photos/snapshot.py": ("read_public_png",),
     "apps/events/programme/cover_finalize.py": ("_read",),
-    "apps/card_designs/images.py": ("read_public_image",),
+    # 1290 sweep: track the SDK call reached through read_public_image; backend/apps/card_designs/images.py:57,66
+    "apps/card_designs/images.py": ("_read_public_image",),
     "apps/makerspaces/member_card_storage.py": ("_read_photo",),
     "apps/makerspaces/website_assets.py": ("_put",),
     "apps/makerspaces/website_serving.py": ("private_image_response",),

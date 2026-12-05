@@ -79,7 +79,11 @@ def test_every_exemption_is_specific_live_and_explained():
     assert EXEMPTIONS.keys() <= sites.keys()
     for key, reason in EXEMPTIONS.items():
         assert len(reason.strip()) > 30 and "\n" not in reason
-        assert sites[key].kind == "local_sdk"
+        # 1290 sweep: keep the refusal lookup exempt only at its exact identity; backend/apps/tenant_migration/locked_request.py:63
+        if key == "apps/tenant_migration/locked_request.py:_check_target_authority:view.get_object#1":
+            assert sites[key].kind == "internal_read"
+        else:
+            assert sites[key].kind == "local_sdk"
         assert runner_for(sites[key]) is None
     for (key, fault), reason in FAULT_EXEMPTIONS.items():
         assert key in sites and fault in FAULTS
@@ -155,6 +159,21 @@ def test_completion_bindings_are_exact_live_nonexempt_sites():
 ])
 def test_detector_recognizes_aliases_sessions_sdk_and_local_lookup(source, expected):
     assert tuple(site.kind for site in scan_source("fixture.py", source)) == expected
+
+
+# 1290 sweep: keep other object reads subject to outbound review; backend/apps/tenant_migration/locked_request.py:63
+def test_only_the_reviewed_locked_lookup_is_an_internal_read():
+    source = """\
+def _check_target_authority(view):
+    view.get_object()
+    view.get_object()
+
+def other(view):
+    view.get_object()
+"""
+    path = "apps/tenant_migration/locked_request.py"
+    assert tuple(site.kind for site in scan_source(path, source)) == ("internal_read", "storage", "storage")
+    assert tuple(site.kind for site in scan_source("fixture.py", source)) == ("storage", "storage", "storage")
 
 
 def test_conditional_client_id_is_independent_of_ast_dump_python_version():

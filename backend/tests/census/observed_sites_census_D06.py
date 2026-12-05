@@ -59,9 +59,11 @@ OBSERVED_SITES = {
     'apps/bookings/storage.py:object_size:_client().head_object#1': 'storage',
     'apps/bookings/storage.py:sniff_is_valid_image:_client().get_object#1': 'storage',
     'apps/card_designs/font_fetch.py:_css:httpx.get#1': 'http',
-    'apps/card_designs/font_fetch.py:_download:httpx.stream#1': 'http',
+    # 1290 sweep: font bytes now use pinned HTTP; backend/apps/card_designs/font_fetch.py:78
+    'apps/card_designs/font_fetch.py:_download:apps.outbound_http.send#1': 'pinned_http',
     'apps/card_designs/image_adapter/client.py:_exchange:apps.outbound_http.send#1': 'pinned_http',
-    'apps/card_designs/images.py:read_public_image:_s3_client().get_object#1': 'storage',
+    # 1290 sweep: the memoized wrapper delegates the bucket read; backend/apps/card_designs/images.py:66
+    'apps/card_designs/images.py:_read_public_image:_s3_client().get_object#1': 'storage',
     'apps/card_designs/segmentation.py:fetch_model:httpx.get#1': 'http',
     'apps/card_designs/storage.py:get_bytes:_client().get_object#1': 'storage',
     'apps/card_designs/storage.py:put_bytes:_client().put_object#1': 'storage',
@@ -276,6 +278,8 @@ OBSERVED_SITES = {
     'apps/storage_capabilities/upload_probes.py:_request:urllib.request.urlopen#1': 'urllib',
     'apps/storage_capabilities/upload_probes.py:probe_upload_methods:client.generate_presigned_post#1': 'local_sdk',
     'apps/storage_capabilities/upload_probes.py:probe_upload_methods:client.generate_presigned_url#1': 'local_sdk',
+    # 1290 sweep: classify the scoped ORM lookup on the locked-write refusal path; backend/apps/tenant_migration/locked_request.py:63
+    'apps/tenant_migration/locked_request.py:_check_target_authority:view.get_object#1': 'internal_read',
     'apps/tenant_migration/object_storage.py:copy_from_staging:client().copy_object#1': 'storage',
     'apps/tenant_migration/object_storage.py:digest_object:client().get_object#1': 'storage',
     'apps/tenant_migration/object_storage.py:list_staging_keys:client().list_objects_v2#1': 'storage',

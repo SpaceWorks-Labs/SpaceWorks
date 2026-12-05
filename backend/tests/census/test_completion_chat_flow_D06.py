@@ -46,6 +46,10 @@ def test_chat_worker_retains_retry_and_domain(family, contract, monkeypatch, cap
     caplog.set_level(logging.WARNING)
     send(row.pk)
     selected.assert_called_once()
-    assert_failed_attempt(row, state="retrying", code="timeout", ambiguous=True, retryable=True, before=before)
+    # notification_delivery.settle: an ambiguous result on an addressed chat channel is HELD, never retried, so a
+    # timeout cannot double-send private content (same contract as the Twilio/Meta flows).
+    assert_failed_attempt(row, state="held", code="timeout", ambiguous=True, retryable=False, before=before)
     assert [r.__dict__.get("error_code") for r in caplog.records if r.name == transport.__name__] == ["timeout"]
+    send(row.pk)
+    selected.assert_called_once()  # A held addressed message has no replay authority.
     assert_sanitized(caplog.records)

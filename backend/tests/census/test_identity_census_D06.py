@@ -34,7 +34,7 @@ def test_oidc_pinned_transport_failure(site, fault, monkeypatch):
     """The Clerk pin (decision 1054) fails closed exactly like the plain request: provider unavailable, the pooled response closed."""
     from apps.accounts import oidc_pinned_http
     import requests
-    session = SimpleNamespace(mount=lambda *args: None, Timeout=requests.Timeout, ConnectionError=requests.ConnectionError)
+    session = SimpleNamespace(mount=lambda *args: None, request=None, Timeout=requests.Timeout, ConnectionError=requests.ConnectionError)
     send, reply = requests_fault(monkeypatch, session, "request", fault)
     monkeypatch.setattr(oidc_pinned_http, "resolve_public", lambda host: "93.184.216.34")
     monkeypatch.setattr(oidc_pinned_http.requests, "Session", lambda: session)

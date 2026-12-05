@@ -40,11 +40,13 @@ def test_telegram_transport_failure(site, method, fault, monkeypatch, caplog):
     send, reply = urllib_fault(monkeypatch, telegram.request, fault, opener=method == "sendDocument")
     payload = {} if method == "getMe" else {"chat_id": "123", "text" if method == "sendMessage" else "caption": "Test"}
     result, data = telegram.call("123:token", method, payload, filename="test.pdf", pdf_bytes=b"%PDF-1.4\n")
+    # notification_telegram_transport.call: every failed SEND (sendMessage/sendDocument) may already have reached the
+    # chat, so it is ambiguous (the worker then holds it instead of replaying); getMe changes nothing and never is.
+    # A 200 whose body is not a Bot API result is an unknown acceptance ("timeout") for a send, provider_error for getMe.
     code = {"timeout": "timeout", "connection": "unavailable", "http_503": "unavailable",
-            "malformed": "timeout" if method == "sendDocument" else "provider_error"}[fault]
-    retryable = fault != "malformed" or method == "sendDocument"
-    ambiguous = ((fault == "timeout" and method != "getMe")
-                 or (fault in {"connection", "malformed"} and method == "sendDocument"))
+            "malformed": "provider_error" if method == "getMe" else "timeout"}[fault]
+    retryable = fault != "malformed" or method != "getMe"
+    ambiguous = method != "getMe"
     _assert_result(result, code, retryable, ambiguous)
     assert data is None
     send.assert_called_once()
@@ -63,8 +65,8 @@ def test_shared_chat_transport_failure(site, method, fault, monkeypatch, caplog)
     result = chat.failure_result("slack", lambda: chat.api(method, "https://provider.invalid/api", target=target))
     code = "timeout" if fault in {"timeout", "connection"} else (
         "unavailable" if fault == "http_503" else "provider_error")
-    _assert_result(result, code, fault != "malformed" or method == "POST",
-                   method == "POST" and fault != "http_503")
+    # notification_slack_http.api: a 5xx after a POST may already have been applied, so a POST failure is always ambiguous.
+    _assert_result(result, code, fault != "malformed" or method == "POST", method == "POST")
     connection.request.assert_called_once()
     connection.close.assert_called_once()
     _assert_diagnostic(caplog, code)

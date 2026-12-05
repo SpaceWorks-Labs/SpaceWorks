@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 import logging
 
 from django.conf import settings
@@ -8,6 +9,7 @@ from rest_framework.permissions import BasePermission, IsAuthenticated
 from rest_framework.response import Response
 
 from apps.accounts import rbac
+from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.accounts.permissions import (
     HasMakerspaceAction,
     StaffAPIView,
@@ -32,6 +34,7 @@ from apps.evidence.storage import (
 )
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.guards import require_module
+from apps.openapi_errors import errors
 
 logger = logging.getLogger(__name__)
 
@@ -54,9 +57,10 @@ class EvidenceUploadUrlView(StaffAPIView):
         request=EvidenceUrlRequestSerializer,
         responses={
             201: EvidenceUrlResponseSerializer,
-            400: OpenApiResponse(description="Invalid evidence upload request."),
-            403: OpenApiResponse(description="Insufficient makerspace permission."),
-            503: OpenApiResponse(description="Evidence storage is unavailable."),
+            400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+            **errors(401, 403, 404, e403="Insufficient makerspace permission."),
+            409: OpenApiResponse(ErrorSerializer, description="storage_evidence_bytes_quota_reached."),
+            503: OpenApiResponse(ErrorSerializer, description="storage_unavailable."),
         },
     )
     def post(self, request, *args, **kwargs):
@@ -66,7 +70,7 @@ class EvidenceUploadUrlView(StaffAPIView):
         serializer.is_valid(raise_exception=True)
         evidence_type = serializer.validated_data["evidence_type"]
         content_type = serializer.validated_data["content_type"]
-        size_bytes = serializer.validated_data.get("size_bytes")
+        size_bytes = serializer.validated_data.get("size", serializer.validated_data.get("size_bytes"))
         makerspace = get_object_or_404(Makerspace, pk=makerspace_id)
         try:
             _photo, data = issue_upload(
@@ -84,7 +88,7 @@ class EvidenceUploadUrlView(StaffAPIView):
                 extra={"makerspace_id": makerspace_id, "evidence_type": evidence_type},
                 exc_info=True,
             )
-            return storage_unavailable_response()
+            return storage_unavailable_response(gettext("Storage is unavailable."))
         return Response(EvidenceUrlResponseSerializer(data).data, status=201)
 
 
@@ -95,26 +99,26 @@ class EvidenceDetailView(generics.RetrieveAPIView):
 
     def get_queryset(self):
         qs = super().get_queryset()
-        qs = rbac.scope_by_action(
+        return rbac.scope_by_action(
             self.request.user,
             rbac.Action.UPLOAD_EVIDENCE,
             qs,
         )
-        return rbac.hide_from_superadmin(self.request.user, qs, "makerspace_id")
 
     @extend_schema(
         responses={
             200: EvidenceGetResponseSerializer,
+            **errors(401, 403),
             404: OpenApiResponse(description="Evidence was not found."),
             409: OpenApiResponse(
                 EvidenceCleaningResponseSerializer,
                 description=(
-                    "Evidence object has not been uploaded, or an abandoned upload "
-                    "is being cleaned (code evidence_cleanup_in_progress)."
+                    "The evidence object is missing (evidence_not_uploaded), or an abandoned "
+                    "upload is being cleaned (evidence_cleanup_in_progress)."
                 ),
             ),
             410: EvidenceExpiredResponseSerializer,
-            503: OpenApiResponse(description="Evidence storage is unavailable."),
+            503: OpenApiResponse(ErrorSerializer, description="storage_unavailable."),
         },
     )
     def retrieve(self, request, *args, **kwargs):
@@ -137,7 +141,7 @@ class EvidenceDetailView(generics.RetrieveAPIView):
                 EvidenceCleaningResponseSerializer(
                     {
                         "code": "evidence_cleanup_in_progress",
-                        "detail": "This never-used upload is being cleaned up.",
+                        "detail": gettext("This never-used upload is being cleaned up."),
                     }
                 ).data,
                 status=status.HTTP_409_CONFLICT,
@@ -148,8 +152,8 @@ class EvidenceDetailView(generics.RetrieveAPIView):
                     {
                         "code": "evidence_expired",
                         "detail": (
-                            "The evidence object expired under the makerspace "
-                            "retention policy."
+                            gettext("The evidence object expired under the makerspace "
+                            "retention policy.")
                         ),
                         "object_expired_at": retention_state.object_expired_at,
                     }
@@ -173,9 +177,15 @@ class EvidenceDetailView(generics.RetrieveAPIView):
                 extra={"evidence_id": photo.pk, "makerspace_id": photo.makerspace_id},
                 exc_info=True,
             )
-            return storage_unavailable_response()
+            return storage_unavailable_response(gettext("Storage is unavailable."))
         if readable_key is None:
-            return Response(status=409)
+            return Response(
+                {
+                    "code": "evidence_not_uploaded",
+                    "detail": gettext("Evidence has not been uploaded."),
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
 
         try:
             url = presigned_get_url(readable_key)
@@ -185,7 +195,7 @@ class EvidenceDetailView(generics.RetrieveAPIView):
                 extra={"evidence_id": photo.pk, "makerspace_id": photo.makerspace_id},
                 exc_info=True,
             )
-            return storage_unavailable_response()
+            return storage_unavailable_response(gettext("Storage is unavailable."))
 
         audit.record(
             request.user,

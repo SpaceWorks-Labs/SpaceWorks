@@ -1,12 +1,12 @@
+from django.utils.translation import gettext
 from django.db import transaction
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.serializers_notification_rules import (
     NotificationRulesPatchSerializer,
     NotificationRulesResponseSerializer,
@@ -22,6 +22,7 @@ from apps.integrations.models import (
 )
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
+from config.locale_resolution import display
 
 
 @extend_schema(tags=["Makerspaces"], summary="List or update makerspace notification rules")
@@ -30,14 +31,8 @@ class NotificationRulesView(APIView):
     http_method_names = ["get", "patch", "head", "options"]
 
     def _makerspace(self, request, makerspace_id):
-        return get_object_or_404(
-            rbac.scope_by_action(
-                request.user,
-                rbac.Action.MANAGE_MAKERSPACE,
-                servable_queryset(),
-                field="id",
-            ),
-            pk=makerspace_id,
+        return gate_local_action(  # 593: local staff without MANAGE_MAKERSPACE get 403
+            request.user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(), field="id", pk=makerspace_id,
         )
 
     def _catalog(self):
@@ -90,7 +85,7 @@ class NotificationRulesView(APIView):
         features = [
             {
                 "key": feature.value,
-                "label": feature.label,
+                "label": display(feature.label),
                 "events": list(notification_catalog.FEATURE_EVENTS[feature]),
             }
             for feature in NotificationFeature
@@ -180,7 +175,7 @@ class NotificationRulesView(APIView):
         for (_feature, channel), enabled in desired_preferences.items():
             if enabled and channel_module_blocks(makerspace, channel):
                 return Response(
-                    {"detail": f"The {channel} module is not installed."},
+                    {"detail": gettext('The {channel} module is not installed.').format(channel=channel)},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 

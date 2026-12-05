@@ -3,6 +3,9 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.machines.service_queue_eta_serializers import ServiceRequestEtaSerializer, eta_for
+from apps.core.input_bounds import MaxItemsValidator
+
 
 class PublicPrinterQueueSerializer(serializers.Serializer):
     machine_type_id = serializers.IntegerField()
@@ -18,7 +21,9 @@ class PublicPrinterPoolSerializer(serializers.Serializer):
 
 
 class PublicPrinterUploadSerializer(serializers.Serializer):
-    queue_id = serializers.IntegerField(required=False, allow_null=True)
+    """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
+    size = serializers.IntegerField(required=False, min_value=1)
+    queue_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     kind = serializers.ChoiceField(choices=["stl", "screenshot"])
     filename = serializers.CharField(max_length=255)
     content_type = serializers.CharField(required=False, allow_blank=True, max_length=128)
@@ -26,18 +31,18 @@ class PublicPrinterUploadSerializer(serializers.Serializer):
 
 class PublicPrinterSubmitSerializer(serializers.Serializer):
     certification_override_reason = serializers.CharField(required=False, allow_blank=True, max_length=1000, write_only=True)
-    website = serializers.CharField(required=False, allow_blank=True)
-    queue_id = serializers.IntegerField(required=False, allow_null=True)
+    website = serializers.CharField(required=False, allow_blank=True, max_length=200)
+    queue_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     title = serializers.CharField(max_length=200)
-    project_brief = serializers.CharField(required=False, allow_blank=True)
-    preferred_settings = serializers.JSONField(required=False, allow_null=True)
+    project_brief = serializers.CharField(required=False, allow_blank=True, max_length=5000)
+    preferred_settings = serializers.JSONField(required=False, allow_null=True, validators=[MaxItemsValidator(100)])
     material = serializers.CharField(required=False, allow_blank=True, max_length=100)
     color = serializers.CharField(required=False, allow_blank=True, max_length=100)
-    consumable_pool_id = serializers.IntegerField(required=False, allow_null=True)
+    consumable_pool_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     estimated_filament_grams = serializers.DecimalField(max_digits=8, decimal_places=2, min_value=0, required=False, allow_null=True)
     quantity = serializers.IntegerField(min_value=1, default=1)
     source_link = serializers.URLField(required=False, allow_blank=True, max_length=200)
-    file_ids = serializers.ListField(child=serializers.IntegerField(), required=False, allow_empty=True, default=list)
+    file_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), required=False, allow_empty=True, default=list, max_length=1000)
 
 
 class PublicPrinterSubmitResponseSerializer(serializers.Serializer):
@@ -55,10 +60,18 @@ class PublicPrinterStatusSerializer(serializers.Serializer):
     accepted_at = serializers.DateTimeField(allow_null=True)
     started_at = serializers.DateTimeField(allow_null=True)
     completed_at = serializers.DateTimeField(allow_null=True)
+    cancelled_at = serializers.DateTimeField(allow_null=True)
     estimated_minutes = serializers.IntegerField()
     queue_position = serializers.SerializerMethodField()
     queue_approved_ahead = serializers.SerializerMethodField()
     queue_awaiting_review_ahead = serializers.SerializerMethodField()
+
+    eta = serializers.SerializerMethodField()
+
+    @extend_schema_field(ServiceRequestEtaSerializer(allow_null=True))
+    def get_eta(self, obj):
+        # Context-only: the view/projection built ONE snapshot; no ORM work per object.
+        return eta_for(self, getattr(obj, "_row", obj))
 
     @extend_schema_field({"type": "integer", "nullable": True})
     def get_queue_position(self, obj):

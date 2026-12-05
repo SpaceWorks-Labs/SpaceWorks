@@ -1,0 +1,4072 @@
+{
+ "pins": {
+  "admin-event-booking-link|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "admin-event-booking-replacement|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "admin-event-broadcast-cancel|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "admin-event-broadcast-queue|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "admin-event-card-scan|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-event-category-detail|DELETE": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    204,
+    null
+   ]
+  },
+  "admin-event-category-detail|PATCH": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    200,
+    null
+   ]
+  },
+  "admin-event-certificate-artwork-finalize|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "admin-event-certificate-reissue|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-event-certificate-revoke|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "admin-event-collaboration-remove|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    204,
+    null
+   ]
+  },
+  "admin-event-id-card-revoke|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "admin-event-id-card|PATCH": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "admin-event-series-collaboration-remove|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    204,
+    null
+   ]
+  },
+  "admin-event-series-collaboration-respond|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "admin-event-staff-grant-detail|PATCH": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "admin-event-staff-grant-revoke|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    200,
+    null
+   ]
+  },
+  "admin-event-staff-invites|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "admin-event-website-asset-detail|DELETE": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "admin-event-workshop-machines|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "admin-series-staff-invites|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "admin-series-website-asset-detail|DELETE": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "event-equipment-desk|PATCH": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "event-equipment-plan|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-admin-application-decisions-cancel|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-admin-application-decisions-preview|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-admin-application-decisions-release|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-admin-application-decisions-stage|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-admin-application-review-assign|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-admin-application-stage-assignment-apply|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-admin-application-stage-assignment-preview|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    200,
+    null
+   ]
+  },
+  "events-programme-admin-application-stage-detail|PATCH": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-admin-application-stage-panel|PUT": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-admin-application-stage-review-submit|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    403,
+    "permission_denied"
+   ]
+  },
+  "events-programme-admin-application-stages|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-admin-applications-extend-rsvp|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-admin-applications-rsvp-on-behalf|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-admin-broadcasts-detail|DELETE": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    204,
+    null
+   ]
+  },
+  "events-programme-admin-broadcasts-detail|PATCH": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-admin-broadcasts-preview|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-admin-broadcasts-schedule|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-admin-broadcasts-send|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-admin-broadcasts-test|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-admin-checkin-list-scan-undo|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    200,
+    null
+   ]
+  },
+  "events-programme-admin-crew-remove|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    200,
+    null
+   ]
+  },
+  "events-programme-admin-deposits-settle|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-admin-form-detail|PUT": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-admin-form-validate|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-admin-help-comments|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-admin-peoples-choice-payouts|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-admin-prize-claim-reveal|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-admin-prize-claim-verify|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-admin-prize-forfeit|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-admin-prize-fulfil|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-admin-prize-payouts|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-admin-prize-recovery-resolve|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-admin-prize-split|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-admin-registration-reaccept|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    409,
+    "hackathon_admission_required"
+   ]
+  },
+  "events-programme-admin-team-delete|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-admin-team-move-member|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-admin-team-rename|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-admin-team-restore|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-library-artwork-finalize|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-member-application-date-review|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "foreign": [
+    403,
+    "membership_required"
+   ],
+   "member": [
+    400,
+    "invalid_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    400,
+    "invalid_input"
+   ],
+   "missing": [
+    403,
+    "membership_required"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-application-detail|PATCH": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "foreign": [
+    403,
+    "membership_required"
+   ],
+   "member": [
+    400,
+    "invalid_admission_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    400,
+    "invalid_admission_input"
+   ],
+   "missing": [
+    403,
+    "membership_required"
+   ],
+   "own": [
+    400,
+    "invalid_admission_input"
+   ]
+  },
+  "events-programme-member-application-rsvp|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "foreign": [
+    403,
+    "membership_required"
+   ],
+   "member": [
+    400,
+    "invalid_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    400,
+    "invalid_input"
+   ],
+   "missing": [
+    403,
+    "membership_required"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-application-submit|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "foreign": [
+    403,
+    "membership_required"
+   ],
+   "member": [
+    400,
+    "invalid_admission_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    400,
+    "invalid_admission_input"
+   ],
+   "missing": [
+    403,
+    "membership_required"
+   ],
+   "own": [
+    400,
+    "invalid_admission_input"
+   ]
+  },
+  "events-programme-member-application-withdraw|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "foreign": [
+    403,
+    "membership_required"
+   ],
+   "member": [
+    400,
+    "invalid_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    400,
+    "invalid_input"
+   ],
+   "missing": [
+    403,
+    "membership_required"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-attendance|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    404,
+    "not_found"
+   ]
+  },
+  "events-programme-member-certificate-holder-name|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    404,
+    "not_found"
+   ]
+  },
+  "events-programme-member-gallery-consent-grant|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "member": [
+    400,
+    null
+   ],
+   "member_sub": [
+    400,
+    null
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-member-gallery-consent-withdraw|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "member": [
+    400,
+    null
+   ],
+   "member_sub": [
+    400,
+    null
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-member-help-cancel|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    409,
+    "team_ineligible"
+   ]
+  },
+  "events-programme-member-help-collection|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "member": [
+    400,
+    "invalid_input"
+   ],
+   "member_sub": [
+    400,
+    "invalid_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-help-comments|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    409,
+    "team_ineligible"
+   ]
+  },
+  "events-programme-member-help-reopen|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    409,
+    "team_ineligible"
+   ]
+  },
+  "events-programme-member-participant-resume-from-saved|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "member": [
+    400,
+    null
+   ],
+   "member_sub": [
+    400,
+    null
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-member-participant-resumes|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "member": [
+    400,
+    null
+   ],
+   "member_sub": [
+    400,
+    null
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-member-peoples-choice-vote|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "member": [
+    400,
+    null
+   ],
+   "member_sub": [
+    400,
+    null
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    400,
+    null
+   ],
+   "missing": [
+    400,
+    null
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-member-prize-claim-remove|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "member": [
+    400,
+    null
+   ],
+   "member_sub": [
+    400,
+    null
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-member-prize-claim|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "member": [
+    400,
+    null
+   ],
+   "member_sub": [
+    400,
+    null
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-member-prize-share-confirm|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "member": [
+    400,
+    null
+   ],
+   "member_sub": [
+    400,
+    null
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-member-prize-share-decline|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "member": [
+    400,
+    null
+   ],
+   "member_sub": [
+    400,
+    null
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-member-prize-split|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "member": [
+    400,
+    null
+   ],
+   "member_sub": [
+    400,
+    null
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-member-resume-consents|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    404,
+    "not_found"
+   ]
+  },
+  "events-programme-member-role-application-create|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "member": [
+    400,
+    "invalid_input"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    400,
+    "invalid_input"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-role-application-date-review|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-role-application-decline|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-role-application-detail|PATCH": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-role-application-submit|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-role-application-withdraw|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-shift-apply|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "member": [
+    400,
+    "invalid_input"
+   ],
+   "member_sub": [
+    400,
+    "invalid_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-shift-signup-check-in|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-shift-signup-check-out|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-shift-signup-withdraw|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-team-cancel|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "foreign": [
+    403,
+    "membership_required"
+   ],
+   "member": [
+    400,
+    "invalid_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    400,
+    "invalid_input"
+   ],
+   "missing": [
+    403,
+    "membership_required"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-team-comments|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "foreign": [
+    403,
+    "membership_required"
+   ],
+   "member": [
+    400,
+    "invalid_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    400,
+    "invalid_input"
+   ],
+   "missing": [
+    403,
+    "membership_required"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-team-decline-request|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "foreign": [
+    403,
+    "membership_required"
+   ],
+   "member": [
+    400,
+    "invalid_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    400,
+    "invalid_input"
+   ],
+   "missing": [
+    403,
+    "membership_required"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-team-finder-me|PATCH": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "foreign": [
+    403,
+    "membership_required"
+   ],
+   "member": [
+    400,
+    "invalid_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    400,
+    "invalid_input"
+   ],
+   "missing": [
+    403,
+    "membership_required"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-team-handover|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "foreign": [
+    403,
+    "membership_required"
+   ],
+   "member": [
+    400,
+    "invalid_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    400,
+    "invalid_input"
+   ],
+   "missing": [
+    403,
+    "membership_required"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-team-remove-member|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "foreign": [
+    403,
+    "membership_required"
+   ],
+   "member": [
+    400,
+    "invalid_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    400,
+    "invalid_input"
+   ],
+   "missing": [
+    403,
+    "membership_required"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-teams-accept|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "foreign": [
+    403,
+    "membership_required"
+   ],
+   "member": [
+    400,
+    "invalid_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    400,
+    "invalid_input"
+   ],
+   "missing": [
+    403,
+    "membership_required"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-teams-assets-list|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "member": [
+    400,
+    null
+   ],
+   "member_sub": [
+    400,
+    null
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-member-teams-detail|PATCH": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "foreign": [
+    403,
+    "membership_required"
+   ],
+   "member": [
+    400,
+    "invalid_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    400,
+    "invalid_input"
+   ],
+   "missing": [
+    403,
+    "membership_required"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-teams-entry-fee|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    409,
+    "team_ineligible"
+   ]
+  },
+  "events-programme-member-teams-invite|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "foreign": [
+    403,
+    "membership_required"
+   ],
+   "member": [
+    400,
+    "invalid_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    400,
+    "invalid_input"
+   ],
+   "missing": [
+    403,
+    "membership_required"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-teams-join-request|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "foreign": [
+    403,
+    "membership_required"
+   ],
+   "member": [
+    400,
+    "invalid_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    400,
+    "invalid_input"
+   ],
+   "missing": [
+    403,
+    "membership_required"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-teams-leave|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "foreign": [
+    403,
+    "membership_required"
+   ],
+   "member": [
+    400,
+    "invalid_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    400,
+    "invalid_input"
+   ],
+   "missing": [
+    403,
+    "membership_required"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-teams-list|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "foreign": [
+    403,
+    "membership_required"
+   ],
+   "member": [
+    400,
+    "invalid_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    400,
+    "invalid_input"
+   ],
+   "missing": [
+    403,
+    "membership_required"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-teams-lock|POST": {
+   "anon": [
+    401,
+    "authentication_required"
+   ],
+   "foreign": [
+    403,
+    "membership_required"
+   ],
+   "member": [
+    400,
+    "invalid_input"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    400,
+    "invalid_input"
+   ],
+   "missing": [
+    403,
+    "membership_required"
+   ],
+   "own": [
+    400,
+    "invalid_input"
+   ]
+  },
+  "events-programme-member-teams-submission-submit|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "member": [
+    400,
+    null
+   ],
+   "member_sub": [
+    400,
+    null
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-member-teams-submission-withdraw|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "member": [
+    400,
+    null
+   ],
+   "member_sub": [
+    400,
+    null
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-member-teams-submission|PATCH": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "member": [
+    400,
+    null
+   ],
+   "member_sub": [
+    400,
+    null
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "events-programme-tenant-admin-detail|PATCH": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "machine": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "member-event-calendar-feed|DELETE": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    204,
+    null
+   ],
+   "member_missing": [
+    403,
+    "permission_denied"
+   ],
+   "member_sub": [
+    204,
+    null
+   ],
+   "missing": [
+    403,
+    "permission_denied"
+   ],
+   "own": [
+    204,
+    null
+   ]
+  },
+  "member-event-feedback|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    404,
+    "not_found"
+   ]
+  },
+  "member-event-order-quote|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    403,
+    "membership_required"
+   ],
+   "member": [
+    400,
+    "order_limit"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    400,
+    "order_limit"
+   ],
+   "missing": [
+    403,
+    "membership_required"
+   ],
+   "own": [
+    400,
+    "order_limit"
+   ]
+  },
+  "member-event-registration-cancel|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    409,
+    "admission_mapping_conflict"
+   ]
+  },
+  "member-event-speaker-claim|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    400,
+    null
+   ],
+   "member": [
+    400,
+    null
+   ],
+   "member_missing": [
+    400,
+    null
+   ],
+   "member_sub": [
+    400,
+    null
+   ],
+   "missing": [
+    400,
+    null
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "member-event-stage-draft|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "member": [
+    400,
+    null
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "member-event-stage-file-create|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    404,
+    "not_found"
+   ]
+  },
+  "member-event-stage-response-submit|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "member-event-stage-response|PUT": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "member-series-passes|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    404,
+    "not_found"
+   ]
+  },
+  "member-ticket-change-type|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  },
+  "member-ticket-transfer|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "member_missing": [
+    404,
+    "not_found"
+   ],
+   "member_sub": [
+    404,
+    "not_found"
+   ],
+   "missing": [
+    404,
+    "not_found"
+   ],
+   "own": [
+    400,
+    null
+   ]
+  }
+ },
+ "unbuilt": {
+  "admin-direct-loan-event-context|DELETE": "loan_id",
+  "admin-direct-loan-event-context|PUT": "loan_id",
+  "admin-event-machine-use-cost|POST": "link_id",
+  "admin-event-staff-invite-revoke|POST": "pk",
+  "admin-event-workshop-machine-link|DELETE": "link_id",
+  "admin-event-workshop-machine-replacement|POST": "link_id",
+  "admin-machine-use-event|PUT": "kind",
+  "admin-request-event-context|DELETE": "request_id",
+  "admin-request-event-context|PUT": "request_id",
+  "events-programme-admin-application-reviews|PATCH": "review_id",
+  "events-programme-admin-prize-payouts-reverse|POST": "payout_id",
+  "events-programme-member-certificate-approve|POST": "signatory_id",
+  "events-programme-member-office-hours-booking-cancel|POST": "booking_id",
+  "events-programme-member-office-hours-booking-create|POST": "slot_id",
+  "events-programme-member-participant-resume-abort|POST": "asset_id",
+  "events-programme-member-participant-resume-complete|POST": "asset_id",
+  "events-programme-member-participant-resume-detail|DELETE": "asset_id",
+  "events-programme-member-resume-consent-revoke|POST": "consent_id",
+  "events-programme-member-teams-assets-abort|POST": "asset_id",
+  "events-programme-member-teams-assets-complete|POST": "asset_id",
+  "events-programme-member-teams-assets-parts|POST": "asset_id",
+  "events-programme-member-teams-assets-resume|POST": "asset_id",
+  "member-event-stage-file-complete|POST": "asset_id",
+  "member-event-stage-file-detail|DELETE": "asset_id",
+  "member-order-attendees|POST": "order_id",
+  "member-order-cancel|POST": "order_id",
+  "member-order-chase|POST": "order_id",
+  "member-order-seat-claim|POST": "order_id",
+  "member-personal-calendar-feed|DELETE": "kind",
+  "member-ticket-transfer-accept|POST": "token"
+ }
+}

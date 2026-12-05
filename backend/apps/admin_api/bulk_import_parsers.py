@@ -20,7 +20,7 @@ def rows_from_upload(uploaded_file):
     data = uploaded_file.read()
     if name.endswith(".json"):
         parsed = json.loads(data.decode("utf-8-sig"))
-        if not isinstance(parsed, list):
+        if not isinstance(parsed, list) or any(not isinstance(row, dict) for row in parsed):
             raise ValueError("JSON import must be a list of row objects.")
         validate_row_count(parsed)
         return parsed
@@ -52,7 +52,11 @@ def xlsx_rows(data):
         raise ValueError("XLSX import requires openpyxl to be installed.") from exc
     try:
         workbook = openpyxl.load_workbook(io.BytesIO(data), read_only=True, data_only=True)
-        sheet = workbook.active
+        # The first sheet in tab order, never `workbook.active`: the column-matching
+        # preview (bulk_import_sheet.py) reads this one, and the import must agree.
+        if not workbook.worksheets:
+            return []
+        sheet = workbook.worksheets[0]
         rows = sheet.iter_rows(values_only=True)
         header_row = next(rows, None)
         if not header_row:

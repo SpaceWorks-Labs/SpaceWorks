@@ -1,11 +1,12 @@
 from django.contrib.auth import get_user_model
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.admin_api.machine_access import resolve_machine
 from apps.admin_api.permissions import IsActiveStaff
 from apps.machines import access, services
@@ -14,6 +15,7 @@ from apps.machines.serializers import (
     MachineOperatorSerializer,
 )
 from apps.makerspaces.guards import require_module
+from apps.openapi_errors import errors
 
 User = get_user_model()
 
@@ -24,14 +26,14 @@ def _resolved_machine(user, pk):
     return machine
 
 
-class MachineOperatorsView(APIView):
+class MachineOperatorsView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(
         tags=['Admin machines'],
         summary='List machine operators',
         request=None,
-        responses={200: MachineOperatorSerializer(many=True)},
+        responses={200: MachineOperatorSerializer(many=True), **errors(401, 403, 404)},
     )
     def get(self, request, pk, *args, **kwargs):
         machine = _resolved_machine(request.user, pk)
@@ -43,10 +45,11 @@ class MachineOperatorsView(APIView):
     @extend_schema(
         tags=['Admin machines'],
         summary='Assign a machine operator',
+        description='Requires current machine assignment authority and recent reauthentication. Gains queue an optional private notice; reducing manage/full authority queues a mandatory security confirmation.',
         request=AssignOperatorSerializer,
         responses={
             201: MachineOperatorSerializer,
-            400: OpenApiResponse(description='Invalid operator assignment.'),
+            **errors(400, 401, 403, 404, 423, 503),
         },
     )
     def post(self, request, pk, *args, **kwargs):
@@ -67,16 +70,17 @@ class MachineOperatorsView(APIView):
         )
 
 
-class MachineOperatorDetailView(APIView):
+class MachineOperatorDetailView(RecentReauthenticationMixin, APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(
         tags=['Admin machines'],
         summary='Update a machine operator',
+        description='Requires current machine assignment authority and recent reauthentication. No-op assignments do not notify. Reducing manage/full authority queues a mandatory security confirmation.',
         request=AssignOperatorSerializer,
         responses={
             200: MachineOperatorSerializer,
-            400: OpenApiResponse(description='Invalid operator assignment.'),
+            **errors(400, 401, 403, 404, 423, 503),
         },
     )
     def patch(self, request, pk, user_pk, *args, **kwargs):
@@ -97,8 +101,9 @@ class MachineOperatorDetailView(APIView):
     @extend_schema(
         tags=['Admin machines'],
         summary='Remove a machine operator',
+        description='Requires current machine assignment authority and recent reauthentication. Removing manage/full authority queues a mandatory security receipt. Replayed removal is silent.',
         request=None,
-        responses={204: None},
+        responses={204: None, **errors(401, 403, 404, 423, 503)},
     )
     def delete(self, request, pk, user_pk, *args, **kwargs):
         machine = _resolved_machine(request.user, pk)

@@ -1,9 +1,12 @@
+from django.utils.translation import gettext
 from django.http import Http404
+from django.shortcuts import get_object_or_404
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 from django.core.exceptions import ValidationError as ModelValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
-from apps.accounts import rbac
+from apps.accounts import concealed_fields, rbac
 from apps.boxes.models import Box, QrCode, QrScanEvent
 from apps.inventory.models import InventoryAsset, InventoryProduct
 from apps.inventory.kit_serializers import KitDefinitionField
@@ -31,13 +34,14 @@ class BoxSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "makerspace", "code", "created_at", "updated_at"]
+        extra_kwargs = {"description": {"max_length": 10000}}  # TextField: same bound as CreateBoxQrSerializer
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         request = self.context.get("request")
-        if request:
-            self.fields["parent"].queryset = rbac.scope_by_action(
-                request.user, rbac.Action.MANAGE_QR, Box.objects.all())
+        # No request in context: no parent resolves (fail closed); a foreign or missing id answers the same 404.
+        scoped = rbac.scope_by_action(request.user, rbac.Action.MANAGE_QR, Box.objects.all()) if request else Box.objects.none()
+        self.fields["parent"] = concealed_fields.ConcealedPrimaryKeyRelatedField(queryset=scoped, required=False, allow_null=True)
 
     @transaction.atomic
     def update(self, instance, validated_data):
@@ -80,6 +84,8 @@ class QrCodeSerializer(serializers.ModelSerializer):
             "id",
             "makerspace",
             "payload",
+            "source",
+            "external_value",
             "target_type",
             "target_id",
             "status",
@@ -87,36 +93,57 @@ class QrCodeSerializer(serializers.ModelSerializer):
             "updated_at",
             "revoked_at",
         ]
-        read_only_fields = ["id", "payload", "status", "created_at", "updated_at", "revoked_at"]
+        read_only_fields = [
+            "id", "payload", "source", "external_value", "status", "created_at", "updated_at", "revoked_at",
+        ]
 
 
 class CreateBoxQrSerializer(serializers.Serializer):
-    makerspace_id = serializers.IntegerField()
-    label = serializers.CharField()
-    location = serializers.CharField(required=False, allow_blank=True)
-    description = serializers.CharField(required=False, allow_blank=True)
-    parent_id = serializers.IntegerField(required=False, allow_null=True)
+    makerspace_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
+    label = serializers.CharField(max_length=200)
+    location = serializers.CharField(required=False, allow_blank=True, max_length=200)
+    description = serializers.CharField(required=False, allow_blank=True, max_length=10000)
+    parent_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+
+    def create(self, validated_data):
+        validated_data.pop("makerspace_id", None)
+        validated_data.pop("parent_id", None)
+        duplicates = rbac.scope_by_action(
+            self.context["request"].user, rbac.Action.MANAGE_QR, Box.objects.all(),
+        ).filter(makerspace=validated_data["makerspace"], label=validated_data["label"])
+        if duplicates.exists():
+            raise serializers.ValidationError({"label": [UniqueValidator.message]}, code="unique")
+        try:
+            with transaction.atomic():
+                return Box.objects.create(**validated_data)
+        except IntegrityError as exc:
+            if getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None) != "uniq_box_label_per_makerspace":
+                raise
+            raise serializers.ValidationError({"label": [UniqueValidator.message]}, code="unique") from exc
 
 
 class CreateToolQrSerializer(serializers.Serializer):
-    makerspace_id = serializers.IntegerField()
-    product_id = serializers.IntegerField(required=False)
-    asset_id = serializers.IntegerField(required=False)
+    makerspace_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
+    product_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
+    asset_id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
 
     def validate(self, attrs):
         if bool(attrs.get("product_id")) == bool(attrs.get("asset_id")):
-            raise serializers.ValidationError("Provide exactly one of product_id or asset_id.")
+            raise serializers.ValidationError(gettext("Provide exactly one of product_id or asset_id."))
         return attrs
 
 
 class QrScanSerializer(serializers.Serializer):
-    payload = serializers.CharField()
+    payload = serializers.CharField(max_length=2048)
     context = serializers.ChoiceField(choices=[
         QrScanEvent.Context.ISSUE,
         QrScanEvent.Context.RETURN,
         QrScanEvent.Context.INVENTORY_CHECK,
     ])
-    request_id = serializers.IntegerField(required=False, allow_null=True)
+    request_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+    makerspace_id = serializers.IntegerField(
+        required=False, help_text="Disambiguates an external label value held by several of your spaces.", min_value=1, max_value=9223372036854775807,
+    )
 
 
 class QrScanResultSerializer(serializers.Serializer):
@@ -126,7 +153,14 @@ class QrScanResultSerializer(serializers.Serializer):
 
 
 class QrResolveSerializer(serializers.Serializer):
-    payload = serializers.CharField()
+    payload = serializers.CharField(max_length=2048)
+    makerspace_id = serializers.IntegerField(
+        required=False,
+        help_text=(
+            "The makerspace being scanned in. External label values are unique only per "
+            "makerspace, so a staff member with several spaces sends this to disambiguate."
+        ), min_value=1, max_value=9223372036854775807,
+    )
 
 
 class QrResolveResultSerializer(serializers.Serializer):
@@ -139,9 +173,9 @@ class QrRebindTargetSerializer(serializers.Serializer):
     target_type = serializers.ChoiceField(
         choices=[QrCode.TargetType.PRODUCT, QrCode.TargetType.ASSET]
     )
-    target_id = serializers.IntegerField()
-    destination_makerspace_id = serializers.IntegerField(required=False, allow_null=True)
-    destination_product_id = serializers.IntegerField(required=False, allow_null=True)
+    target_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
+    destination_makerspace_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+    destination_product_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
     # Cap to the smaller target column (asset_tag is 100, product name 200) so an
     # overlong rename returns a clean 400 instead of a DB-level error at save.
     new_name = serializers.CharField(required=False, allow_blank=True, max_length=100)
@@ -157,10 +191,12 @@ def qr_target_payload(qr):
         # Never a person from the generic scanner: VIEW_INVENTORY must not resolve identity.
         raise Http404
     if qr.target_type == QrCode.TargetType.BOX:
-        box = Box.objects.get(pk=qr.target_id)
+        box = get_object_or_404(Box, pk=qr.target_id, makerspace_id=qr.makerspace_id)
         return {"type": "box", "id": box.id, "label": box.label, "code": box.code}
     if qr.target_type == QrCode.TargetType.ASSET:
-        asset = InventoryAsset.objects.select_related("product").get(pk=qr.target_id)
+        asset = get_object_or_404(
+            InventoryAsset.objects.select_related("product"), pk=qr.target_id, makerspace_id=qr.makerspace_id,
+        )
         return {
             "type": "asset",
             "id": asset.id,
@@ -168,5 +204,5 @@ def qr_target_payload(qr):
             "product": asset.product.name,
             "status": asset.status,
         }
-    product = InventoryProduct.objects.get(pk=qr.target_id)
+    product = get_object_or_404(InventoryProduct, pk=qr.target_id, makerspace_id=qr.makerspace_id)
     return {"type": "product", "id": product.id, "name": product.name}

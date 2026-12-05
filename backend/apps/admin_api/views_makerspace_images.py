@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
@@ -17,8 +18,9 @@ from apps.admin_api.serializers_makerspaces import MakerspaceSerializer
 from apps.audit import services as audit
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
+from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.inventory import public_image_storage
-from apps.makerspaces.limits import add_storage
+from apps.makerspaces.limits import charge_upload
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import servable_queryset
 
@@ -39,7 +41,7 @@ class MakerspaceImageView(APIView):
 
     def _makerspace(self, request, makerspace_id):
         makerspace = get_object_or_404(
-            rbac.scope_by_action(
+            rbac.scope_by_action_or_local_staff(  # 593: require_action below answers 403
                 request.user,
                 rbac.Action.MANAGE_MAKERSPACE,
                 servable_queryset(),
@@ -56,7 +58,8 @@ class MakerspaceImageView(APIView):
         request=PublicImageUploadRequestSerializer,
         responses={
             201: PublicImageUploadResponseSerializer,
-            400: OpenApiResponse(description="Invalid image upload request."),
+            400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+            409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
             **_SCOPE_ERRORS,
             503: OpenApiResponse(description="Public image storage is unavailable."),
         },
@@ -73,8 +76,10 @@ class MakerspaceImageView(APIView):
         object_key = public_image_storage.build_object_key(
             "makerspace", makerspace.id, ext
         )
+        from apps.makerspaces.limits import check_upload_headroom
+        check_upload_headroom(makerspace)  # #234: refuse before the upload when storage is full
         try:
-            upload = public_image_storage.presigned_upload(object_key, content_type)
+            upload = public_image_storage.presigned_upload(object_key, content_type, **({"exact_bytes": serializer.validated_data.get("size")} if serializer.validated_data.get("size") is not None else {}))
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response(
@@ -90,7 +95,8 @@ class MakerspaceImageView(APIView):
         request=PublicImageAttachRequestSerializer,
         responses={
             200: MakerspaceSerializer,
-            400: OpenApiResponse(description="Invalid image object key or size."),
+            400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+            409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
             **_SCOPE_ERRORS,
             503: OpenApiResponse(description="Public image storage is unavailable."),
         },
@@ -104,16 +110,16 @@ class MakerspaceImageView(APIView):
         expected_prefix = f"makerspace/{makerspace.id}/"
         if not object_key.startswith(expected_prefix):
             raise ValidationError(
-                {"object_key": "Image object key is outside this makerspace."}
+                {"object_key": gettext("Image object key is outside this makerspace.")}
             )
         if not public_image_storage.is_safe_object_key(object_key):
-            raise ValidationError({"object_key": "Invalid image object key."})
+            raise ValidationError({"object_key": gettext("Invalid image object key.")})
         if object_key and public_image_storage.public_image_key_in_use(
             makerspace.id,
             object_key,
             makerspace_field=self.image_field,
         ):
-            raise ValidationError({"object_key": "This image is already in use."})
+            raise ValidationError({"object_key": gettext("This image is already in use.")})
         try:
             result = public_image_storage.finalize_upload(object_key)
         except StorageUnavailable:
@@ -137,7 +143,7 @@ class MakerspaceImageView(APIView):
                 public_image_storage.staging_key(object_key)
             )
             raise ValidationError(
-                {"object_key": "Uploaded file is not a valid image."}
+                {"object_key": gettext("Uploaded file is not a valid image.")}
             )
         makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
         if object_key and public_image_storage.public_image_key_in_use(
@@ -145,10 +151,10 @@ class MakerspaceImageView(APIView):
             object_key,
             makerspace_field=self.image_field,
         ):
-            raise ValidationError({"object_key": "This image is already in use."})
+            raise ValidationError({"object_key": gettext("This image is already in use.")})
         old_key = getattr(makerspace, self.image_field)
         if object_key != old_key:
-            add_storage(makerspace, result.size)
+            charge_upload(makerspace, result.size, object_key=object_key)
         if old_key and old_key != object_key:
             public_image_storage.release_public_image_on_commit(makerspace, old_key)
         setattr(makerspace, self.image_field, object_key)
@@ -166,6 +172,7 @@ class MakerspaceImageView(APIView):
     @extend_schema(
         tags=["Admin makerspaces"],
         summary="Clear a makerspace public image",
+        request=None,
         responses={200: MakerspaceSerializer, **_SCOPE_ERRORS},
     )
     @transaction.atomic

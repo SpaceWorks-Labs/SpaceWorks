@@ -9,12 +9,16 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.audit import services as audit
 from apps.admin_api.permissions import IsActiveStaff
 from apps.machines import role_scope
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.servability import servable_queryset
+from apps.notifications.legacy_feed_scope import scope_feed
 from apps.notifications.models import Notification
 from apps.notifications.serializers import NotificationSerializer
+from apps.openapi_errors import errors
+from apps.tenant_migration.gate_runtime import tenant_write
 
 
 class NotificationPagination(PageNumberPagination):
@@ -30,10 +34,10 @@ class NotificationMarkAllReadSerializer(serializers.Serializer):
 
 
 NOTIFICATION_ERROR_RESPONSES = {
-    400: OpenApiResponse(description="Notifications module is disabled."),
     403: OpenApiResponse(description="Permission denied."),
-    404: OpenApiResponse(description="Not found."),
+    404: OpenApiResponse(description="Not found, or the notifications module is turned off."),
 }
+NOTIFICATION_WRITE_RESPONSES = {**NOTIFICATION_ERROR_RESPONSES, **errors(423, 503)}
 
 
 def _makerspace_for_manager(user, makerspace_id):
@@ -86,7 +90,7 @@ class NotificationListView(APIView):
     )
     def get(self, request, makerspace_id, *args, **kwargs):
         makerspace = _makerspace_for_manager(request.user, makerspace_id)
-        queryset = Notification.objects.filter(makerspace=makerspace).order_by("-created_at")
+        queryset = scope_feed(request.user, makerspace.id, Notification.objects.filter(makerspace=makerspace)).order_by("-created_at")
         if request.query_params.get("unread") == "true":
             queryset = queryset.filter(read_at__isnull=True)
         paginator = self.pagination_class()
@@ -109,10 +113,10 @@ class NotificationUnreadCountView(APIView):
     )
     def get(self, request, makerspace_id, *args, **kwargs):
         makerspace = _makerspace_for_manager(request.user, makerspace_id)
-        count = Notification.objects.filter(
+        count = scope_feed(request.user, makerspace.id, Notification.objects.filter(
             makerspace=makerspace,
             read_at__isnull=True,
-        ).count()
+        )).count()
         return Response({"count": count})
 
 
@@ -124,14 +128,17 @@ class NotificationMarkReadView(APIView):
     @extend_schema(
         summary="Mark a makerspace notification read",
         request=None,
-        responses={200: NotificationSerializer, **NOTIFICATION_ERROR_RESPONSES},
+        responses={200: NotificationSerializer, **NOTIFICATION_WRITE_RESPONSES},
     )
     def post(self, request, makerspace_id, pk, *args, **kwargs):
         makerspace = _makerspace_for_manager(request.user, makerspace_id)
-        notification = get_object_or_404(Notification, pk=pk, makerspace=makerspace)
-        if notification.read_at is None:
-            notification.read_at = timezone.now()
-            notification.save(update_fields=["read_at"])
+        with tenant_write(makerspace.pk):
+            rows = scope_feed(request.user, makerspace.pk, Notification.objects.filter(makerspace=makerspace))
+            notification = get_object_or_404(rows.select_for_update(), pk=pk)
+            if notification.read_at is None:
+                notification.read_at = timezone.now()
+                notification.save(update_fields=["read_at"])
+                audit.record(request.user, "notification.read", makerspace=makerspace, target=notification)
         return Response(NotificationSerializer(notification).data)
 
 
@@ -145,15 +152,21 @@ class NotificationMarkAllReadView(APIView):
         request=None,
         responses={
             200: NotificationMarkAllReadSerializer,
-            **NOTIFICATION_ERROR_RESPONSES,
+            **NOTIFICATION_WRITE_RESPONSES,
         },
     )
     def post(self, request, makerspace_id, *args, **kwargs):
         makerspace = _makerspace_for_manager(request.user, makerspace_id)
-        updated = Notification.objects.filter(
-            makerspace=makerspace,
-            read_at__isnull=True,
-        ).update(read_at=timezone.now())
+        with tenant_write(makerspace.pk):
+            unread = Notification.objects.filter(makerspace=makerspace, read_at__isnull=True)
+            # Freeze candidates before scope_feed takes its machine-provenance snapshot.
+            candidates = list(unread.order_by().values_list("pk", flat=True))
+            rows = scope_feed(request.user, makerspace.pk, unread.filter(pk__in=candidates))
+            ids = list(rows.values_list("pk", flat=True))
+            updated = Notification.objects.filter(pk__in=ids, read_at__isnull=True).update(read_at=timezone.now())
+            if updated:
+                audit.record(request.user, "notification.read_all", makerspace=makerspace, target=makerspace,
+                             meta={"updated": updated})
         return Response({"updated": updated})
 
 def _is_guest_only(user, makerspace_id):

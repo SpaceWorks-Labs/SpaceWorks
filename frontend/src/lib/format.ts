@@ -1,0 +1,86 @@
+// Central date, time, number, percent and currency formatting (phase 8 i18n).
+//
+// Every formatter reads the active app locale; none passes `undefined` to Intl. The
+// formatting locale keeps the browser's regional variant when it is the same language
+// (an en-GB browser in the English app still sees day-first dates), so routing formatting
+// through here changes nothing for today's English-only deployments.
+// Machine-readable values (CSV, API timestamps, ISO strings) never go through this module.
+import { activeLocale } from "./i18n";
+
+export function formatLocale(): string {
+  const active = activeLocale();
+  const preferred = typeof navigator === "undefined" ? [] : navigator.languages ?? [navigator.language];
+  return preferred.find((tag) => tag && tag.toLowerCase().split("-")[0] === active.split("-")[0]) ?? active;
+}
+
+type DateInput = Date | string | number;
+const asDate = (value: DateInput) => (value instanceof Date ? value : new Date(value));
+
+export function formatDate(value: DateInput, options: Intl.DateTimeFormatOptions = { dateStyle: "medium" }): string {
+  return asDate(value).toLocaleDateString(formatLocale(), options);
+}
+
+export function formatTime(value: DateInput, options: Intl.DateTimeFormatOptions = { timeStyle: "short" }): string {
+  return asDate(value).toLocaleTimeString(formatLocale(), options);
+}
+
+export function formatDateTime(
+  value: DateInput,
+  options: Intl.DateTimeFormatOptions = { dateStyle: "medium", timeStyle: "short" },
+): string {
+  return asDate(value).toLocaleString(formatLocale(), options);
+}
+
+export function formatNumber(value: number, options?: Intl.NumberFormatOptions): string {
+  return new Intl.NumberFormat(formatLocale(), options).format(value);
+}
+
+export function formatPercent(value: number, options?: Intl.NumberFormatOptions): string {
+  return new Intl.NumberFormat(formatLocale(), { style: "percent", ...options }).format(value);
+}
+
+/**
+ * A date-only value ("2026-12-01") as that calendar day. `new Date("2026-12-01")` is UTC midnight, which shows
+ * as the previous day anywhere west of UTC; this reads it at local midnight instead. Any other input is
+ * formatted as given.
+ */
+export function formatCalendarDate(value: string, options: Intl.DateTimeFormatOptions = { dateStyle: "medium" }): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  return formatDate(match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : value, options);
+}
+
+/** Today as YYYY-MM-DD on the clock of `timeZone` (the space's zone), not the browser's or UTC. */
+export function localDateIn(timeZone?: string, now: Date = new Date()): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+  } catch {
+    return now.toISOString().slice(0, 10);
+  }
+}
+
+/**
+ * A `datetime-local` value ("2026-12-01T09:30") read as wall-clock time in `timeZone` (the space's
+ * zone), as a UTC ISO string. Without a zone, or with an unknown one, the browser's zone is used.
+ * Decision 627: a member booking from another zone picks the space's 09:30, not their own.
+ */
+export function wallTimeToIso(value: string, timeZone?: string): string | undefined {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(value);
+  if (!match) return undefined;
+  const [, y, mo, d, h, mi] = match.map(Number);
+  const local = new Date(y, mo - 1, d, h, mi);
+  if (!timeZone) return Number.isNaN(local.getTime()) ? undefined : local.toISOString();
+  const offsetAt = (instant: number) => {
+    const parts = new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", second: "2-digit" }).formatToParts(new Date(instant));
+    const get = (type: string) => Number(parts.find((part) => part.type === type)?.value);
+    return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second")) - instant;
+  };
+  try {
+    const wall = Date.UTC(y, mo - 1, d, h, mi);
+    let instant = wall - offsetAt(wall);
+    instant = wall - offsetAt(instant); // a second pass settles a daylight-saving boundary
+    return new Date(instant).toISOString();
+  } catch {
+    return local.toISOString();
+  }
+}

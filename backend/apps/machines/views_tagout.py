@@ -1,0 +1,102 @@
+"""Lockout/tag-out routes for staff (safety.tagout). Off = 404; operate to tag out and read, manage to release."""
+from drf_spectacular.utils import extend_schema
+from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.admin_api.machine_access import refuse_if_retired, resolve_machine
+from apps.admin_api.permissions import IsActiveStaff
+from apps.makerspaces.folded_capabilities import require_capability
+from apps.openapi_errors import errors
+
+from . import access, tagout
+from .models import MachineDowntime
+
+ERRORS = errors(400, 401, 403, 404, 409)
+
+
+def _name(user):
+    return (user.display_name or user.get_full_name().strip() or user.username) if user else None
+
+
+class TagOutRowSerializer(serializers.ModelSerializer):
+    started_by_name = serializers.SerializerMethodField()
+    ended_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = MachineDowntime
+        fields = ["id", "reason", "started_at", "ended_at", "started_by_name", "ended_by_name"]
+
+    def get_started_by_name(self, row) -> str | None:
+        return _name(row.started_by)
+
+    def get_ended_by_name(self, row) -> str | None:
+        return _name(row.ended_by)
+
+
+class TagOutStateSerializer(serializers.Serializer):
+    tagged_out = serializers.BooleanField()
+    current = TagOutRowSerializer(allow_null=True)
+    history = TagOutRowSerializer(many=True)
+    can_tag_out = serializers.BooleanField()
+    can_release = serializers.BooleanField()
+
+
+class TagOutRequestSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=300, trim_whitespace=True)
+
+
+class TagOutReleaseSerializer(serializers.Serializer):
+    note = serializers.CharField(max_length=300, trim_whitespace=True)
+
+
+def _state(machine, user):
+    current = tagout.open_tagout(machine)
+    history = MachineDowntime.objects.select_related("started_by", "ended_by").filter(
+        machine=machine, kind=tagout.KIND)[:50]
+    return TagOutStateSerializer({
+        "tagged_out": current is not None, "current": current, "history": list(history),
+        "can_tag_out": access.can_operate_machine(user, machine),
+        "can_release": access.can_manage_machine(user, machine)}).data
+
+
+def _machine(request, pk, *, operate=True):
+    machine = resolve_machine(request.user, pk)
+    require_capability(machine.makerspace_id, tagout.FEATURE)
+    check = access.can_operate_machine if operate else access.can_manage_machine
+    if not check(request.user, machine):
+        raise PermissionDenied()
+    return machine
+
+
+class MachineTagOutView(APIView):
+    permission_classes = [IsActiveStaff]
+
+    @extend_schema(tags=["Admin machines"], summary="A machine's tag-out state and history",
+                   responses={200: TagOutStateSerializer, **ERRORS})
+    def get(self, request, pk):
+        return Response(_state(_machine(request, pk), request.user))
+
+    @extend_schema(tags=["Admin machines"], summary="Tag a machine out for safety",
+                   request=TagOutRequestSerializer, responses={201: TagOutStateSerializer, **ERRORS})
+    def post(self, request, pk):
+        machine = _machine(request, pk)
+        refuse_if_retired(machine)  # 1136(a), 1190
+        payload = TagOutRequestSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        tagout.tag_out(machine, request.user, payload.validated_data["reason"])
+        return Response(_state(machine, request.user), status=201)
+
+
+class MachineTagOutReleaseView(APIView):
+    permission_classes = [IsActiveStaff]
+
+    @extend_schema(tags=["Admin machines"], summary="Sign off and release a tag-out",
+                   request=TagOutReleaseSerializer, responses={200: TagOutStateSerializer, **ERRORS})
+    def post(self, request, pk):
+        machine = _machine(request, pk, operate=False)
+        payload = TagOutReleaseSerializer(data=request.data)
+        payload.is_valid(raise_exception=True)
+        tagout.release(machine, request.user, payload.validated_data["note"])
+        return Response(_state(machine, request.user))

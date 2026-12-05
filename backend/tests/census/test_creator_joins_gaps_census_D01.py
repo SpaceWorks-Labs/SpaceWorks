@@ -1,0 +1,119 @@
+"""D01 creator-join gaps closed by real creator calls (CX9 C4): zero refuses, last slot admits, next refuses.
+
+Each case drives the mounted creator route (web session and native device grant), never the shared
+gate alone: at a limit of the current usage the request is refused with the exact typed 409
+``<key>_quota_reached`` and writes no row and no audit; at usage + 1 it is admitted and writes exactly
+one counted row; the next request is refused again with the same code and nothing new.
+"""
+import pytest
+from django.urls import reverse
+
+from apps.audit.models import AuditLog
+from tests.modules.switch_matrix_object_helpers import object_world, response_pair
+from tests.operations.route_support_cx11b_g4 import send
+from tests.census.creator_observations_census_D01 import quota_attempt
+
+pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_reports, pytest.mark.area_membership, pytest.mark.area_platform]
+
+
+@pytest.fixture(autouse=True)
+def independent_limits(settings):
+    settings.MANAGED_PLANS_ENABLED = False
+    settings.PLATFORM_DOMAIN_SUFFIX = ""
+
+
+def _limit(space, key, value):
+    space.resource_limit_overrides = {**(space.resource_limit_overrides or {}), key: value}
+    space.save(update_fields=["resource_limit_overrides"])
+
+
+def _counted(space, action):
+    return AuditLog.objects.filter(makerspace=space, action=action).count()
+
+
+@pytest.mark.parametrize("native", [False, True], ids=["web", "native"])
+def test_report_export_creator_zero_last_slot_and_next_are_exact(native):
+    space, client, _ = object_world(native)
+    url = reverse("report-export", kwargs={"makerspace_id": space.pk, "report_key": "active-loans"}) + "?format=csv"
+    used = _counted(space, "report.downloaded")
+    _limit(space, "report_exports_monthly", used)
+    audits = AuditLog.objects.count()
+    rows = (AuditLog.objects.all(),)
+    call = lambda: send(client, "GET", url)
+    refused = quota_attempt(call, key="report_exports_monthly", phase="refused", querysets=rows,
+        status=409, code="report_exports_monthly_quota_reached")
+    assert response_pair(refused) == (409, "report_exports_monthly_quota_reached")
+    assert str(refused.data["limit"]) == str(used) and AuditLog.objects.count() == audits
+    _limit(space, "report_exports_monthly", used + 1)
+    def check_export(response):
+        assert _counted(space, "report.downloaded") == used + 1
+        assert response["Content-Type"].startswith("text/csv")
+    admitted = quota_attempt(call, key="report_exports_monthly", phase="last_slot", querysets=rows,
+        status=200, check=check_export)
+    assert admitted.status_code == 200
+    assert _counted(space, "report.downloaded") == used + 1
+    audits = AuditLog.objects.count()
+    again = quota_attempt(call, key="report_exports_monthly", phase="refused", querysets=rows,
+        status=409, code="report_exports_monthly_quota_reached")
+    assert response_pair(again) == (409, "report_exports_monthly_quota_reached")
+    assert AuditLog.objects.count() == audits
+
+
+@pytest.mark.parametrize("native", [False, True], ids=["web", "native"])
+def test_member_card_manual_issue_creator_zero_last_slot_and_next_are_exact(native):
+    from apps.makerspaces.models import MemberCard
+    from tests.accounts.account_factories import make_membership
+    from tests.return_helpers import make_user
+    space, client, _ = object_world(native)
+    first = make_membership(make_user("recon-card-first"), space)
+    second = make_membership(make_user("recon-card-second"), space)
+    from apps.managed_hosting.extra_quotas import extra_used
+    used = extra_used(space, "member_cards_issued_monthly")
+    _limit(space, "member_cards_issued_monthly", used)
+    cards, audits = MemberCard.objects.count(), AuditLog.objects.count()
+    issue = lambda membership: send(client, "POST", reverse("admin-member-card-issue", kwargs={  # noqa: E731
+        "makerspace_id": space.pk, "membership_id": membership.pk}), {})
+    rows = (MemberCard.objects.all(), AuditLog.objects.all())
+    refused = quota_attempt(lambda: issue(first), key="member_cards_issued_monthly", phase="refused",
+        querysets=rows, status=409, code="member_cards_issued_monthly_quota_reached")
+    assert response_pair(refused) == (409, "member_cards_issued_monthly_quota_reached")
+    assert (MemberCard.objects.count(), AuditLog.objects.count()) == (cards, audits)
+    _limit(space, "member_cards_issued_monthly", used + 1)
+    def check_card(response):
+        assert MemberCard.objects.filter(membership=first).count() == 1
+        assert MemberCard.objects.count() == cards + 1
+    admitted = quota_attempt(lambda: issue(first), key="member_cards_issued_monthly", phase="last_slot",
+        querysets=rows, status=201, check=check_card)
+    assert admitted.status_code == 201 and MemberCard.objects.filter(membership=first).count() == 1
+    cards, audits = MemberCard.objects.count(), AuditLog.objects.count()
+    again = quota_attempt(lambda: issue(second), key="member_cards_issued_monthly", phase="refused",
+        querysets=rows, status=409, code="member_cards_issued_monthly_quota_reached")
+    assert response_pair(again) == (409, "member_cards_issued_monthly_quota_reached")
+    assert (MemberCard.objects.count(), AuditLog.objects.count()) == (cards, audits)
+
+
+@pytest.mark.parametrize("surface", ["browser", "apple", "android"])
+def test_analytics_connection_creator_zero_last_slot_and_next_are_exact(surface, settings, monkeypatch):
+    from apps.analytics.models import AnalyticsConnection
+    from tests.inventory.test_creator_limit_concurrency_cx7 import callers
+    from tests.return_helpers import make_space
+    space = make_space(f"recon-analytics-{surface}")
+    space.enabled_modules = sorted(set(space.enabled_modules) | {"analytics"})
+    space.save(update_fields=["enabled_modules"])
+    client = callers(space, surface, settings, monkeypatch)[0]
+    url = reverse("admin-makerspace-analytics-connection", args=[space.pk])
+    _limit(space, "analytics_connections", 0)
+    before = (list(AnalyticsConnection.objects.filter(makerspace=space).values()), AuditLog.objects.count())
+    rows = (AnalyticsConnection.objects.all(), AuditLog.objects.all())
+    call = lambda: client.patch(url, {"metabase_url": "https://analytics.example.test"}, format="json")
+    refused = quota_attempt(call, key="analytics_connections", phase="refused", querysets=rows,
+        status=409, code="analytics_connections_quota_reached")
+    assert response_pair(refused) == (409, "analytics_connections_quota_reached")
+    assert (list(AnalyticsConnection.objects.filter(makerspace=space).values()), AuditLog.objects.count()) == before
+    _limit(space, "analytics_connections", 1)
+    def check_connection(response):
+        assert AnalyticsConnection.objects.get(makerspace=space).metabase_url == "https://analytics.example.test"
+    admitted = quota_attempt(call, key="analytics_connections", phase="last_slot", querysets=rows,
+        status=200, check=check_connection)
+    assert admitted.status_code == 200, admitted.data
+    assert AnalyticsConnection.objects.get(makerspace=space).metabase_url == "https://analytics.example.test"

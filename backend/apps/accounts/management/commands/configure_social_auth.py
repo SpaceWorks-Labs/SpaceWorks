@@ -12,6 +12,7 @@ file and is left to /control/.
 """
 
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
 from apps.accounts.models_social import PlatformSocialAuthSettings
 
@@ -42,13 +43,15 @@ class Command(BaseCommand):
                 "Pass at least one --google-*-client-id, or --clear to remove them."
             )
 
-        row = PlatformSocialAuthSettings.load()
-        for name, value in fields.items():
-            # Only overwrite what was actually supplied, so setting the iOS id later
-            # does not wipe the web id an operator configured during setup.
-            if value or options["clear"]:
-                setattr(row, name, value)
-        row.save()
+        PlatformSocialAuthSettings.load()  # make sure the singleton exists before it is locked
+        with transaction.atomic():
+            row = PlatformSocialAuthSettings.objects.select_for_update().get(pk=1)
+            for name, value in fields.items():
+                # Only overwrite what was actually supplied, so setting the iOS id later
+                # does not wipe the web id an operator configured during setup.
+                if value or options["clear"]:
+                    setattr(row, name, value)
+            row.save()
 
         if options["clear"]:
             self.stdout.write(self.style.WARNING("Google sign-in credentials cleared."))

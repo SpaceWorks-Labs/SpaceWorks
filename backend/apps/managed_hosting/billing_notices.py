@@ -1,0 +1,158 @@
+"""Platform-owned hosting invoice notices and civil-date reminders (decision 605(b))."""
+from decimal import Decimal
+from zoneinfo import ZoneInfo
+
+from django.db import transaction
+from django.utils import timezone
+from django.utils.translation import gettext, gettext_noop
+
+from apps.accounts import rbac
+from apps.accounts.models import User
+from apps.audit import services as audit
+from apps.audit.models import AuditLog
+from apps.integrations.notification_sources import NotificationSource
+from .availability import plans_enabled
+from .hosting_type import is_hosted
+from .models import HostingInvoice
+
+SOURCE = "platform.hosting_invoice"
+ACTION = "platform.hosting_invoice_notice"
+KINDS = ("issued", "paid", "voided", "due_soon", "overdue")
+SUBJECT = gettext_noop("Hosting invoice {number}: {kind}")
+BODY = gettext_noop("Hosting invoice {number}: {amount} {currency}. Due: {due_on}. Sign in to review billing.")
+LABELS = {"issued": gettext_noop("issued"), "paid": gettext_noop("paid"), "voided": gettext_noop("voided"),
+          "due_soon": gettext_noop("due soon"), "overdue": gettext_noop("overdue")}
+
+
+def recipients(invoice):
+    from apps.makerspaces.models import MakerspaceMembership
+    rows = rbac.scope_notification_policy(MakerspaceMembership.staff_tracks.all(), makerspace_id=invoice.makerspace_id)
+    ids = set(rows.filter(status="active", assigned_role__slug="space_manager",
+        user__is_active=True, user__access_status="active", user__is_tenant_dump_stub=False)
+        .values_list("user_id", flat=True))
+    # An operator-specified contact must still hold current authority in this space.
+    for user in User.objects.filter(pk__in=invoice.billing_contact_ids, is_active=True, access_status="active"):
+        if rbac.can(user, rbac.Action.MANAGE_MAKERSPACE, invoice.makerspace_id) or rbac.can(user, rbac.Action.VIEW_FINANCE, invoice.makerspace_id):
+            ids.add(user.pk)
+    operators = set(User.objects.filter(is_superuser=True, is_active=True, access_status="active",
+        retired_at__isnull=True, is_tenant_dump_stub=False).values_list("pk", flat=True))
+    return ids, operators
+
+
+def _live(invoice, kind):
+    if not plans_enabled() or not invoice.makerspace_id or not is_hosted(invoice.makerspace_id):
+        return False
+    expected = "paid" if kind == "paid" else "void" if kind == "voided" else "open"
+    return invoice.status == expected
+
+
+def notify(invoice, kind, *, slot=None):
+    if not plans_enabled():
+        return None
+    if kind not in KINDS:
+        raise ValueError("Unknown invoice notice")
+    with transaction.atomic():
+        row = HostingInvoice.objects.select_for_update().get(pk=invoice.pk)
+        if not _live(row, kind):
+            return None
+        revision = f"{row.due_on}:{slot or kind}"
+        existing = AuditLog.objects.filter(action=ACTION, target_type="managed_hosting.hostinginvoice",
+            target_id=str(row.pk), meta__revision=revision).first()
+        if existing:
+            return existing
+        managers, operators = recipients(row)
+        receipt = audit.record(None, ACTION, target=row, meta={"kind": kind, "revision": revision,
+            "makerspace_id": row.makerspace_id, "manager_ids": sorted(managers), "operator_ids": sorted(operators),
+            "skip_reason": "" if managers or operators else "no_authorized_recipients"})
+        from apps.integrations.platform_mail_intents import queue
+        from apps.integrations.notification_outbox import emit
+        for user in User.objects.filter(pk__in=managers | operators):
+            queue(receipt, user, source_kind=SOURCE, stream="platform", event="hosting_invoice_" + kind)
+            if user.pk in managers:
+                emit(makerspace=row.makerspace, recipient=user, feature="api_access", stream="platform",
+                    event="hosting_invoice_" + kind, audience="staff", source_kind=SOURCE,
+                    source_id=str(row.pk), revision=revision, subject=row,
+                    dedup_key=f"hosting-invoice:{receipt.pk}:{user.pk}", context={"receipt_id": receipt.pk})
+        return receipt
+
+
+def _receipt(receipt_id):
+    return AuditLog.objects.filter(pk=receipt_id, action=ACTION).first()
+
+
+def eligible(envelope):
+    receipt = _receipt(envelope.context.get("receipt_id"))
+    row = HostingInvoice.objects.filter(pk=envelope.source_id, makerspace_id=envelope.makerspace_id).first()
+    return bool(receipt and row and receipt.target_id == str(row.pk) and _live(row, receipt.meta["kind"])
+        and receipt.meta["revision"].startswith(str(row.due_on) + ":")
+        and envelope.recipient_id in receipt.meta["manager_ids"]
+        and envelope.recipient_id in recipients(row)[0])
+
+
+def render(envelope):
+    return {"subject": gettext("Hosting billing update"), "text": gettext("Sign in to review your hosting invoice."),
+            "link": f"/m/{envelope.makerspace.slug}/admin/usage?invoice={envelope.source_id}"}
+
+
+def prepare(log):
+    receipt = _receipt(log.source_id)
+    if receipt is None:
+        return False
+    row = HostingInvoice.objects.filter(pk=receipt.target_id).first()
+    if (row is None or not _live(row, receipt.meta["kind"])
+            or not receipt.meta["revision"].startswith(str(row.due_on) + ":")):
+        return False
+    managers, operators = recipients(row)
+    allowed = (managers & set(receipt.meta["manager_ids"])) | (operators & set(receipt.meta["operator_ids"]))
+    user = User.objects.filter(pk=log.recipient_id, email_verified_at__isnull=False).first()
+    if log.recipient_id not in allowed or user is None or not user.email:
+        return False
+    from apps.payments.currencies import supported_minor_unit_exponent
+    from apps.integrations.delivery_content import render as mail_content
+    from config.locale_resolution import override_for
+    from .models import PlatformHostingBillingSettings
+    exponent = supported_minor_unit_exponent(row.currency)
+    values = {"number": row.number, "currency": row.currency,
+        "amount": format(Decimal(row.amount_minor) / 10 ** exponent, f".{exponent}f"), "due_on": str(row.due_on)}
+    configured = PlatformHostingBillingSettings.load().notice_templates
+    variant = "operator" if user.pk in operators else "tenant"
+    templates = configured.get(variant, configured).get(receipt.meta["kind"], {})
+    with override_for(user=user):
+        values["kind"] = gettext(LABELS[receipt.meta["kind"]])
+        mail_content(log, to_email=user.email, subject=templates.get("subject", gettext(SUBJECT)).format(**values),
+            text_body=templates.get("body", gettext("Platform billing: hosting invoice {number}: {amount} {currency}. "
+                "Due: {due_on}. Open platform billing to review.") if variant == "operator" else gettext(BODY)).format(**values))
+    return True
+
+
+def sweep(now=None):
+    if not plans_enabled():
+        return 0
+    now = now or timezone.now()
+    count = 0
+    from apps.operations.cloud_jobs import bounded
+    rows = HostingInvoice.objects.select_related("makerspace").filter(status="open", makerspace__isnull=False)
+    for row in bounded.page(rows, "hosting_invoice_notices"):
+        if not is_hosted(row.makerspace):
+            continue
+        today = now.astimezone(ZoneInfo(row.makerspace.timezone)).date()
+        days = (row.due_on - today).days
+        # A missed hourly tick catches up only the latest applicable milestone.
+        # Never send an obsolete stack of reminders after a worker outage.
+        created_day = row.created_at.astimezone(ZoneInfo(row.makerspace.timezone)).date()
+        existed_for_week = (row.due_on - created_day).days >= 7
+        existed_for_tomorrow = (row.due_on - created_day).days >= 1
+        if days in (7, 1) or 1 < days < 7 and existed_for_week or days == 0 and existed_for_tomorrow:
+            lead = 1 if days <= 1 else 7
+            count += int(notify(row, "due_soon", slot=f"due:{lead}") is not None)
+        elif days < 0:
+            milestone = max(offset for offset in (1, 8, 15, 22, 29) if offset <= -days)
+            count += int(notify(row, "overdue", slot=f"overdue:{milestone}") is not None)
+    return count
+
+
+def register():
+    from apps.integrations.delivery_sources import DeliverySource, register as register_mail
+    from apps.integrations.notification_sources import register_source
+    register_mail(SOURCE, DeliverySource(prepare, digestible=False))
+    register_source(SOURCE, NotificationSource(eligible, render))

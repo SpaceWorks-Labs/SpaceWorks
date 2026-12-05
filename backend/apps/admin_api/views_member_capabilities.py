@@ -1,11 +1,12 @@
 from django.db.models import Q
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.serializers_member_memberships import (
     AdminMembershipSerializer,
     MembershipCapabilitiesSerializer,
@@ -13,18 +14,24 @@ from apps.admin_api.serializers_member_memberships import (
 from apps.admin_api.views_roles import ERRORS
 from apps.makerspaces import membership_services
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import require_member_in_scope
 from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.servability import servable_queryset
 
 
 def _membership_for_manager(actor, pk):
+    # 593: local staff without MANAGE_MEMBERS get 403; no-standing actors and missing rows keep 404.
+    gate_local_action(actor, rbac.Action.MANAGE_MEMBERS, MakerspaceMembership.objects.all(), pk=pk,
+                      before=lambda sid: require_module(sid, "membership"))
     queryset = rbac.scope_by_action(
         actor,
         rbac.Action.MANAGE_MEMBERS,
         MakerspaceMembership.objects.select_related("makerspace", "user", "assigned_role"),
         field="makerspace_id",
     )
-    return get_object_or_404(queryset, pk=pk)
+    membership = get_object_or_404(queryset, pk=pk)
+    require_member_in_scope(actor, membership, rbac.Action.MANAGE_MEMBERS)  # decision 963: unit/grouping scope
+    return membership
 
 
 def _membership_for_verifier(actor, pk):
@@ -46,12 +53,20 @@ def _membership_for_verifier(actor, pk):
         # space only their membership's role may authorize verification; a
         # delegation flag must not restore withheld global authority.
         delegate_scope = delegate_scope.none()
-    return get_object_or_404(
-        MakerspaceMembership.objects.select_related("makerspace", "user", "assigned_role").filter(
-            Q(makerspace_id__in=manager_scope) | Q(makerspace_id__in=delegate_scope)
-        ),
-        pk=pk,
-    )
+    try:
+        membership = get_object_or_404(
+            MakerspaceMembership.objects.select_related("makerspace", "user", "assigned_role").filter(
+                Q(makerspace_id__in=manager_scope) | Q(makerspace_id__in=delegate_scope)
+            ),
+            pk=pk,
+        )
+    except Http404:
+        # 593: neither manager nor delegate, but local staff -> 403; no standing -> the original 404.
+        gate_local_action(actor, rbac.Action.MANAGE_MEMBERS, MakerspaceMembership.objects.all(), pk=pk,
+                      before=lambda sid: require_module(sid, "membership"))
+        raise
+    require_member_in_scope(actor, membership, rbac.Action.MANAGE_MEMBERS)  # decision 963: unit/grouping scope
+    return membership
 
 
 class AdminMembershipCapabilitiesView(APIView):

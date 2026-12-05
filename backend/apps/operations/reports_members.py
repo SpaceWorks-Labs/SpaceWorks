@@ -2,6 +2,7 @@ from django.db.models import Count, F, IntegerField, OuterRef, Q, Subquery, Valu
 from django.db.models.functions import Coalesce
 
 from apps.makerspaces.models import Makerspace, MakerspaceMembership, MembershipRequest
+from apps.operations.report_member_scope import member_ids, scope_meta
 from apps.operations.report_registry import ReportResult
 from apps.operations.report_scope import scoped_ids
 
@@ -13,11 +14,18 @@ FIELDS = (
 )
 
 
-def build_member_activity(makerspace_id, *, limit=None, date_range=None):
+def build_member_activity(makerspace_id, *, limit=None, date_range=None, actor=None):
     """Report membership snapshots; range metrics use the current lifecycle timestamps."""
     aggregate = makerspace_id is None
     memberships = MakerspaceMembership.objects.filter(makerspace_id=OuterRef("pk"))
     requests = MembershipRequest.objects.filter(makerspace_id=OuterRef("pk"))
+    ids = member_ids(actor, makerspace_id)  # decision 963: a scoped viewer counts only their own members
+    if ids is not None:
+        from apps.makerspaces.member_unit_scope import narrow_by_unit_lookup
+        memberships = memberships.filter(pk__in=ids)
+        requests = requests.filter(pk__in=list(narrow_by_unit_lookup(
+            MembershipRequest.objects.filter(makerspace_id=makerspace_id), actor, makerspace_id,
+            "unit_choice__unit__path", "manage_members").values_list("pk", flat=True)))
     queryset = Makerspace.objects.filter(id__in=scoped_ids(makerspace_id, "membership")).annotate(
         makerspace_id=F("id"),
         makerspace_name=F("name"),
@@ -42,7 +50,7 @@ def build_member_activity(makerspace_id, *, limit=None, date_range=None):
     rows = queryset.values(*fields).order_by("id")
     if limit is not None:
         rows = rows[:limit]
-    return ReportResult(fields, list(rows))
+    return ReportResult(fields, list(rows), scope_meta(ids))
 
 
 def _count(queryset):

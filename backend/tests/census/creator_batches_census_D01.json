@@ -1,0 +1,346 @@
+{
+    "selection":  "quota_reached|limit_reached|upload_limit|quota_exceeded|resource_limit_overrides in test*.py",
+    "file_count":  225,
+    "batches":  [
+                    {
+                        "id":  "C4-B01",
+                        "files":  [
+                                      "tests/admin_api/test_staff_roles_api.py",
+                                      "tests/analytics/test_messaging_reports_m1h.py",
+                                      "tests/apiclients/test_cross_audit_creator_authority_cx9_wp4.py",
+                                      "tests/apiclients/test_cross_audit_mixed_creators_cx9_wp4.py",
+                                      "tests/apiclients/test_key_lifecycle_quotas_cx7_p4a.py",
+                                      "tests/apiclients/test_origin_rate_edges_cx6.py",
+                                      "tests/apiclients/test_quota_http_boundary_cx7.py",
+                                      "tests/backup/test_storage_reservation_retention_cx7_r1.py",
+                                      "tests/billing_docs/test_document_email_legacy_owners.py",
+                                      "tests/billing_docs/test_document_email_producers.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B02",
+                        "files":  [
+                                      "tests/billing_docs/test_email_recovery_concurrency.py",
+                                      "tests/billing_docs/test_email_recovery_ownership.py",
+                                      "tests/billing_docs/test_email_recovery_quota.py",
+                                      "tests/bookings/test_admin_api.py",
+                                      "tests/bookings/test_booking_limits_cx7_p4b.py",
+                                      "tests/bookings/test_cross_audit_creator_edges_cx9_wp2.py",
+                                      "tests/bookings/test_image_upload_quotas_cx7_p4a.py",
+                                      "tests/bookings/test_j2_workflow.py",
+                                      "tests/bookings/test_pack_resource_census_cx9_wp2r3a.py",
+                                      "tests/bookings/test_public_booking_limits_cx7_p4b.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B03",
+                        "files":  [
+                                      "tests/bookings/test_recurring_limits_cx7_p4b.py",
+                                      "tests/bookings/test_resource_census_cx9_wp2r3a.py",
+                                      "tests/bookings/test_resource_creator_quotas_cx7.py",
+                                      "tests/bookings/test_space_images.py",
+                                      "tests/bookings/test_staff_tools_restore_quota.py",
+                                      "tests/card_designs/test_artwork_upload_quota_cx7_p4a.py",
+                                      "tests/card_designs/test_batch_consumption_cx7_r1.py",
+                                      "tests/card_designs/test_batch_storage_quota_cx7_p5.py",
+                                      "tests/card_designs/test_cross_audit_upload_writers_cx9_wp4.py",
+                                      "tests/card_designs/test_holder_photo_quotas_cx7_p4a.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B04",
+                        "files":  [
+                                      "tests/card_designs/test_wallet_month_rollover_cx7_r5.py",
+                                      "tests/card_designs/test_wallet_request_quota_cx7_r4.py",
+                                      "tests/card_designs/test_wallet_worker_limits_cx7_p4b.py",
+                                      "tests/census/test_creator_joins_gaps_census_D01.py",
+                                      "tests/census/test_creator_observations_census_D01.py",
+                                      "tests/census/test_http_observer_census_D01.py",
+                                      "tests/census/test_quotas_census_D01.py",
+                                      "tests/census/test_races_census_D03.py",
+                                      "tests/census/test_special_limits_census_D01.py",
+                                      "tests/cloud/storage/test_contracts.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B05",
+                        "files":  [
+                                      "tests/cloud/storage/test_transport_accounting.py",
+                                      "tests/data_export/test_coverage_be_services.py",
+                                      "tests/data_export/test_creator_quotas_cx7.py",
+                                      "tests/data_export/test_cross_audit_export_conditions_cx9_wp6.py",
+                                      "tests/data_export/test_runner.py",
+                                      "tests/data_export/test_subject_access.py",
+                                      "tests/devices/test_artifact_reserved_signer_wp_prodfix1.py",
+                                      "tests/devices/test_cross_audit_creator_capacity_cx9_wp2.py",
+                                      "tests/devices/test_cross_audit_media_limits_cx9_wp2.py",
+                                      "tests/devices/test_cross_audit_telemetry_ingestion_cx9_wp2.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B06",
+                        "files":  [
+                                      "tests/devices/test_quota_admissions_cx9_wp2r3b.py",
+                                      "tests/devices/test_shelf_census_cx9_wp2r3b.py",
+                                      "tests/devices/test_snapshot_creator_quota_cx7.py",
+                                      "tests/devices/test_telemetry_census_cx9_wp2r3b.py",
+                                      "tests/devices/test_telemetry_contention_cx9_wp2r3b.py",
+                                      "tests/events/test_active_invitation_quota_r27_cx11a.py",
+                                      "tests/events/test_broadcast_routes_cx11a_a3.py",
+                                      "tests/events/test_clone_creator_quota_cx7.py",
+                                      "tests/events/test_cover_presign_transport_cx7_r7.py",
+                                      "tests/events/test_cover_reservations_cx7_r1.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B07",
+                        "files":  [
+                                      "tests/events/test_creator_quotas_cx7.py",
+                                      "tests/events/test_invitation_credential_quota_r30_cx11a.py",
+                                      "tests/events/test_invitation_quota_recovery_r26_cx11a.py",
+                                      "tests/events/test_released_invitation_quota_r28_cx11a.py",
+                                      "tests/events/test_series_limits_cx7_p4b.py",
+                                      "tests/events/test_services.py",
+                                      "tests/events/test_website_upload_quota_cx7_p4a.py",
+                                      "tests/evidence/test_required_evidence_limits_cx7_p5.py",
+                                      "tests/evidence/test_storage_reservations_cx7_p5.py",
+                                      "tests/evidence/test_upload_authorization_bounds_cx7_r1.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B08",
+                        "files":  [
+                                      "tests/evidence/test_upload_transport_quotas_cx7_p4a.py",
+                                      "tests/gap_crew_local/test_mentor_drop_in.py",
+                                      "tests/hardware_requests/test_creator_quota_census_cx9_wp1r3b.py",
+                                      "tests/hardware_requests/test_kiosk_free_upload_retry_cx7_r5.py",
+                                      "tests/hardware_requests/test_kiosk_upload_initial_legacy_cx7_r4.py",
+                                      "tests/hardware_requests/test_kiosk_upload_retry_cx7_r3.py",
+                                      "tests/hardware_requests/test_request_lifecycle_mutation_pins_0120.py",
+                                      "tests/hardware_requests/test_resource_limits_cx9_wp1r3b.py",
+                                      "tests/integrations/test_cross_audit_endpoint_creators_cx9_wp6.py",
+                                      "tests/integrations/test_destination_label_races_wpfix8.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B09",
+                        "files":  [
+                                      "tests/integrations/test_destination_quota_branches_cx4.py",
+                                      "tests/integrations/test_webhook_lifecycle_quotas_cx7_p4a.py",
+                                      "tests/inventory/test_alternative_creators_cx7_p4a.py",
+                                      "tests/inventory/test_asset_move_quotas_cx7.py",
+                                      "tests/inventory/test_asset_restore_races_cx7_p4a.py",
+                                      "tests/inventory/test_bulk_import_worker_quotas_cx7_p4a.py",
+                                      "tests/inventory/test_control_capacity_lifecycle_cx7.py",
+                                      "tests/inventory/test_control_quota_errors_cx7.py",
+                                      "tests/inventory/test_control_transfer_creator_race_cx7.py",
+                                      "tests/inventory/test_creator_limit_concurrency_cx7.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B10",
+                        "files":  [
+                                      "tests/inventory/test_creator_limits_cx7.py",
+                                      "tests/inventory/test_cross_audit_asset_creators_cx9_wp1.py",
+                                      "tests/inventory/test_external_qr_census_cx9_wp1r3c.py",
+                                      "tests/inventory/test_hosted_native_creator_setup_cx7_r5.py",
+                                      "tests/inventory/test_mixed_product_creators_cx7_p5.py",
+                                      "tests/inventory/test_qr_control_limits_cx9_wp1r3c.py",
+                                      "tests/inventory/test_qr_input_limits_cx9_wp1r3c.py",
+                                      "tests/inventory/test_qr_product_fixes_wpfix8.py",
+                                      "tests/inventory/test_restore_limit_boundaries_cx7.py",
+                                      "tests/inventory/test_satellite_creator_quotas_cx7_p4a.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B11",
+                        "files":  [
+                                      "tests/inventory/test_scanner_and_asset_creator_quotas_cx7.py",
+                                      "tests/inventory/test_transfer_product_quota_cx7.py",
+                                      "tests/legacy_worktree_imports/public_pages/test_review_r3_restore.py",
+                                      "tests/limits_0120/test_limit_error_contract_cx7.py",
+                                      "tests/limits_0120/test_limit_services_and_last_known.py",
+                                      "tests/limits_0120/test_monthly_boundaries_cx7.py",
+                                      "tests/limits_0120/test_new_enforcement_points.py",
+                                      "tests/limits_0120/test_payment_amount_boundaries_cx7.py",
+                                      "tests/limits_0120/test_platform_defaults.py",
+                                      "tests/machines/test_creator_limit_concurrency_cx7.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B12",
+                        "files":  [
+                                      "tests/machines/test_creator_limits_cx7.py",
+                                      "tests/machines/test_cross_audit_intake_limits_cx9_wp2.py",
+                                      "tests/machines/test_cross_audit_session_capacity_cx9_wp2.py",
+                                      "tests/machines/test_intake_limits_cx7_p4b.py",
+                                      "tests/machines/test_job_intake.py",
+                                      "tests/machines/test_print_counter_cx7_p5.py",
+                                      "tests/machines/test_printer_bucket_limits_cx7_p4b.py",
+                                      "tests/machines/test_procurement_limits_cx7_p4b.py",
+                                      "tests/machines/test_reprint_quota_creators_cx7.py",
+                                      "tests/machines/test_session_capacity_refresh_wpfix9.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B13",
+                        "files":  [
+                                      "tests/machines/test_session_census_cx9_wp2r3a.py",
+                                      "tests/machines/test_signed_session_census_cx9_wp2r3a.py",
+                                      "tests/machines/test_submission_quota_creators_cx7.py",
+                                      "tests/maintenance/test_repair_photo_promotion_cx7_r3.py",
+                                      "tests/makerspaces/test_admission_http_limits_cx7_p4b.py",
+                                      "tests/makerspaces/test_admission_limits_cx7_p4b.py",
+                                      "tests/makerspaces/test_asset_quota.py",
+                                      "tests/makerspaces/test_control_capacity_cx7.py",
+                                      "tests/makerspaces/test_control_capacity_http_cx7.py",
+                                      "tests/makerspaces/test_control_upload_limits_cx7.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B14",
+                        "files":  [
+                                      "tests/makerspaces/test_cross_audit_admission_creators_cx9_wp4.py",
+                                      "tests/makerspaces/test_custom_domain_boundary_cx7.py",
+                                      "tests/makerspaces/test_daily_delivery_creator_races_cx7.py",
+                                      "tests/makerspaces/test_import_adoption.py",
+                                      "tests/makerspaces/test_legacy_upload_bounds_cx7_r1.py",
+                                      "tests/makerspaces/test_makerspace_settings_contract.py",
+                                      "tests/makerspaces/test_membership_j1.py",
+                                      "tests/makerspaces/test_messaging_fanout_limits_cx7_p4b.py",
+                                      "tests/makerspaces/test_module_lock_reason.py",
+                                      "tests/makerspaces/test_module_switch_authority.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B15",
+                        "files":  [
+                                      "tests/makerspaces/test_notification_limits_cx7.py",
+                                      "tests/makerspaces/test_notification_quotas.py",
+                                      "tests/makerspaces/test_people_creator_quotas_cx7.py",
+                                      "tests/makerspaces/test_presign_writers_cx7_p5.py",
+                                      "tests/makerspaces/test_print_quota.py",
+                                      "tests/makerspaces/test_public_upload_routes_cx7_p4a.py",
+                                      "tests/makerspaces/test_push_worker_limits_cx7_p4b.py",
+                                      "tests/makerspaces/test_restoration_limits_cx7_p4b.py",
+                                      "tests/makerspaces/test_staff_creator_quota_routes_cx7.py",
+                                      "tests/makerspaces/test_staff_restore_limits_cx7_p5.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B16",
+                        "files":  [
+                                      "tests/makerspaces/test_upload_creator_quotas_cx7.py",
+                                      "tests/makerspaces/test_upload_error_contracts_cx7_r1.py",
+                                      "tests/makerspaces/test_upload_put_http_cx7_r2.py",
+                                      "tests/managed_hosting/test_cross_audit_limit_contract_cx9_wp6.py",
+                                      "tests/messaging/test_addressed_reservations_cx7_p5.py",
+                                      "tests/messaging/test_pipeline_m1h_b.py",
+                                      "tests/notifications/test_cross_audit_upstream_fanout_cx9_wp6.py",
+                                      "tests/open_items_0120/test_control_admin_0120.py",
+                                      "tests/open_items_0120/test_limits_every_resource.py",
+                                      "tests/open_items_0120/test_limits_polish.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B17",
+                        "files":  [
+                                      "tests/open_items_0120/test_notifications_audit_0120.py",
+                                      "tests/open_items_0120/test_platform_credential_limits.py",
+                                      "tests/open_items_0120/test_space_quotas_events_bookings_payments.py",
+                                      "tests/operations/test_cross_audit_schedule_limits_cx9_wp6.py",
+                                      "tests/operations/test_cross_audit_transfer_limits_cx9_wp1.py",
+                                      "tests/operations/test_scheduled_stocktake_quota_cx7.py",
+                                      "tests/operations/test_stocktake_creator_interconnections_cx7_p4a.py",
+                                      "tests/operations/test_stocktake_creators_cx9_wp1r3a.py",
+                                      "tests/operations/test_stocktake_quota_cx9_wp1r3a.py",
+                                      "tests/operations/test_transfer_census_cx9_wp1r3d.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B18",
+                        "files":  [
+                                      "tests/organizations/test_control_link_quota_cx7.py",
+                                      "tests/organizations/test_cross_audit_link_creators_cx9_wp4.py",
+                                      "tests/p2_bookings/test_gallery.py",
+                                      "tests/parity_0120/adapter_api/test_auth_and_gating.py",
+                                      "tests/parity_0120/adapter_media/test_audio_artifacts_detections.py",
+                                      "tests/parity_0120/bg_eraser/test_card_studio_2_photo_fixes.py",
+                                      "tests/parity_0120/bg_eraser/test_cutouts.py",
+                                      "tests/parity_0120/card_engine/test_templates_api.py",
+                                      "tests/parity_0120/e_b2/test_prints.py",
+                                      "tests/parity_0120/e_b5/test_checkin_list_upkeep.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B19",
+                        "files":  [
+                                      "tests/parity_0120/e_b5/test_guest_list_and_saved_views.py",
+                                      "tests/parity_0120/e_b5/test_series_invites.py",
+                                      "tests/parity_0120/hackathon_flow/test_stage_count.py",
+                                      "tests/parity_0120/o_b1/test_member_units_tree.py",
+                                      "tests/parity_0120/o_b3/test_collection_sheet.py",
+                                      "tests/parity_0120/o_b4b/test_staff_cards.py",
+                                      "tests/parity_0120/space_display/test_pairing.py",
+                                      "tests/payments/test_campaign_census_cx9_wp5r3a.py",
+                                      "tests/payments/test_collection_sheet_cx9_wp5r3a.py",
+                                      "tests/payments/test_creator_limits_cx7_p4b.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B20",
+                        "files":  [
+                                      "tests/payments/test_cross_audit_decision_races_cx9_wp5.py",
+                                      "tests/payments/test_cross_audit_money_creators_cx9_wp5.py",
+                                      "tests/payments/test_rail_limits_cx7_p4b.py",
+                                      "tests/payments_rail/test_cross_audit_mixed_rails_cx9_wp5.py",
+                                      "tests/presence/test_cross_audit_display_creators_cx9_wp4.py",
+                                      "tests/presence/test_display_capacity_wpfix8.py",
+                                      "tests/procurement/test_private_upload_quotas_cx7_p4a.py",
+                                      "tests/public_pages/test_l1c_failures.py",
+                                      "tests/public_pages/test_review_r3_restore.py",
+                                      "tests/public_pages/test_upload_writer_quotas_cx7_p4a.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B21",
+                        "files":  [
+                                      "tests/r2_superadmin_local/test_allowances_234.py",
+                                      "tests/r2_superadmin_local/test_allowances_areas_a29.py",
+                                      "tests/r2_superadmin_local/test_health_card.py",
+                                      "tests/r2_superadmin_local/test_hosting_isolation_conditions_246.py",
+                                      "tests/r2_superadmin_local/test_hosting_switch_and_limits.py",
+                                      "tests/r2_superadmin_local/test_hosting_type_236.py",
+                                      "tests/r2_superadmin_local/test_managed_hosting.py",
+                                      "tests/shelf_pointer/test_gaps2_shelf_check_limit.py",
+                                      "tests/shop/test_catalogue_limit_concurrency_cx7.py",
+                                      "tests/shop/test_native_shop_limits_cx7.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B22",
+                        "files":  [
+                                      "tests/tenant_migration/test_import_key_quota_cx7_p4a.py",
+                                      "tests/tenant_migration/test_object_quota_atomicity.py",
+                                      "tests/tenant_migration/test_projection_values_d8.py",
+                                      "tests/test_domain_verification.py",
+                                      "tests/test_machine_service_member_n6.py",
+                                      "tests/test_machine_service_models.py",
+                                      "tests/test_machine_service_workflow.py",
+                                      "tests/test_managed_limits.py",
+                                      "tests/test_managed_limits_enforcement.py",
+                                      "tests/test_managed_quota_check_fail_open.py"
+                                  ]
+                    },
+                    {
+                        "id":  "C4-B23",
+                        "files":  [
+                                      "tests/test_notification_dispatch.py",
+                                      "tests/test_part_l3b_memberships.py",
+                                      "tests/test_platform_bootstrap.py",
+                                      "tests/test_platform_monitoring_api.py",
+                                      "tests/test_saas_hosting.py"
+                                  ]
+                    }
+                ]
+}

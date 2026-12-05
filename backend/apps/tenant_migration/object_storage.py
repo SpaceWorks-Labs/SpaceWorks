@@ -5,10 +5,13 @@ from pathlib import Path
 import uuid
 
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
+from django.apps import apps
 from django.conf import settings
 
 from apps.backup.storage import client
 from apps.object_storage import delete_all_versions
+from apps.backup.capture_managers import every_row
 
 
 CHUNK_SIZE = 1024 * 1024
@@ -35,7 +38,7 @@ def upload_staged(staging_key, path):
                 staging_key,
                 ExtraArgs={"ContentType": "application/octet-stream"},
             )
-    except (BotoCoreError, ClientError, OSError) as exc:
+    except (ResponseParserError, BotoCoreError, ClientError, OSError) as exc:
         raise TenantObjectStorageError(
             f"Could not stage tenant import object {staging_key!r}."
         ) from exc
@@ -61,7 +64,7 @@ def copy_from_staging(staging_key, bucket_kind, target_key, content_type=""):
         client().copy_object(
             **params,
         )
-    except (BotoCoreError, ClientError) as exc:
+    except (ResponseParserError, BotoCoreError, ClientError) as exc:
         raise TenantObjectStorageError(
             f"Could not promote tenant import object {target_key!r}."
         ) from exc
@@ -75,7 +78,9 @@ def digest_object(bucket_kind, object_key):
         )
         digest = hashlib.sha256()
         size = 0
-        body = response["Body"]
+        body = response.get("Body") if isinstance(response, dict) else None
+        if not callable(getattr(body, "read", None)) or not callable(getattr(body, "close", None)):
+            raise TenantObjectStorageError(f"Could not verify tenant import object {object_key!r}.")
         try:
             while chunk := body.read(CHUNK_SIZE):
                 size += len(chunk)
@@ -83,7 +88,7 @@ def digest_object(bucket_kind, object_key):
         finally:
             body.close()
         return size, digest.hexdigest()
-    except (BotoCoreError, ClientError, OSError) as exc:
+    except (ResponseParserError, BotoCoreError, ClientError, OSError) as exc:
         raise TenantObjectStorageError(
             f"Could not verify tenant import object {object_key!r}."
         ) from exc
@@ -101,7 +106,7 @@ def object_exists(bucket_kind, object_key):
         raise TenantObjectStorageError(
             f"Could not inspect target object {object_key!r}."
         ) from exc
-    except BotoCoreError as exc:
+    except (BotoCoreError, ResponseParserError) as exc:
         raise TenantObjectStorageError(
             f"Could not inspect target object {object_key!r}."
         ) from exc
@@ -113,11 +118,50 @@ def _receipt_reserved(bucket_kind, key):
         return False
     from apps.evidence.models import EvidenceAbandonedUploadReceipt
 
-    return EvidenceAbandonedUploadReceipt.objects.filter(object_key=key).exists()
+    from django.db.models import Q
+    evidence_keys = [key]
+    if key.startswith("staging/"):
+        evidence_keys.append(key[len("staging/"):])
+    if EvidenceAbandonedUploadReceipt.objects.filter(object_key__in=evidence_keys).exists():
+        return True
+    for label, fields in (("events.EventAssetObligation", ("object_key", "staging_key", "verification_key")),
+                          ("events.BadgePrintCleanupReceipt", ("object_key",))):
+        try:
+            model = apps.get_model(label)
+        except LookupError:
+            continue
+        predicate = Q(pk__in=[])
+        for field in fields:
+            predicate |= Q(**{field: key})
+        if every_row(model).filter(predicate).exists():
+            return True
+    return False
 
 
 def _occupied(bucket_kind, key):
-    return _receipt_reserved(bucket_kind, key) or object_exists(bucket_kind, key)
+    from django.db.models import Q
+    if _receipt_reserved(bucket_kind, key):
+        return True
+    reservations = every_row(apps.get_model("makerspaces.StorageQuotaReservation"))
+    if reservations.filter(Q(object_key=key) | Q(final_key=key) | Q(staging_key=key)).exists():
+        return True  # A source receipt may re-delete this key after tenant purge.
+    # A pending or repairing page cleanup will delete this exact key (private page
+    # bytes, or a public event cover), so an import must never be handed it.
+    if every_row(apps.get_model("makerspaces.PublicPageObjectCleanup")).filter(object_key=key).exists():
+        return True
+    if bucket_kind == "private":
+        # A row reserves its unique key even when its bytes are missing. Allocate
+        # here so promotion and imported rows share one key. Removed domain apps
+        # have no rows to reserve and must not be imported just to inspect storage.
+        for label in ("makerspaces.MakerspacePublicPageAsset", "organizations.OrganizationPublicPageAsset",
+                      "events.EventCertificateArtwork", "events.EventPageAsset", "bookings.BookingResourcePageAsset"):
+            try:
+                model = apps.get_model(label)
+            except LookupError:
+                continue
+            if every_row(model).filter(object_key=key).exists():
+                return True
+    return object_exists(bucket_kind, key)
 
 
 def choose_target_key(bucket_kind, source_key, job_id):
@@ -138,7 +182,7 @@ def delete_object(bucket_kind, object_key):
         delete_all_versions(
             client(), bucket=bucket_name(bucket_kind), key=object_key
         )
-    except (BotoCoreError, ClientError) as exc:
+    except (ResponseParserError, BotoCoreError, ClientError) as exc:
         raise TenantObjectStorageError(
             f"Could not delete tenant import object {object_key!r}."
         ) from exc
@@ -158,7 +202,7 @@ def list_staging_keys(job_id):
             if not page.get("IsTruncated"):
                 return set(keys)
             token = page.get("NextContinuationToken")
-    except (BotoCoreError, ClientError) as exc:
+    except (ResponseParserError, BotoCoreError, ClientError) as exc:
         raise TenantObjectStorageError(
             f"Could not enumerate staging namespace for import {job_id}."
         ) from exc

@@ -5,9 +5,10 @@ from rest_framework import generics
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.admin_api.permissions import IsActiveStaff
+from apps.accounts import rbac
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.devices.models import PrinterDeviceBinding, PrinterJob
-from apps.devices.printer_access import authorize_staff, scope_printers
+from apps.devices.printer_access import authorize_staff, require_adapter, scope_printers
 from apps.devices.serializers_printers import (
     BindingCreateSerializer, BindingSerializer, BindingUpdateSerializer,
     JobCreateSerializer, JobSerializer, StrictSerializer,
@@ -19,6 +20,8 @@ from apps.devices.views_printer_common import PRINTER_ERRORS
 
 
 def scoped_object(actor, model, pk):
+    gate_local_action(actor, rbac.Action.MANAGE_DEVICES, model.objects.all(), pk=pk,
+                      before=require_adapter)  # 593: 403 after the adapter module gate
     row = get_object_or_404(scope_printers(actor, model.objects.all()), pk=pk)
     authorize_staff(actor, row.makerspace_id, row.machine)
     return row

@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from django.db import transaction
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
@@ -5,7 +6,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.admin_api.machine_access import resolve_machine
+from apps.admin_api.machine_access import refuse_if_retired, resolve_machine
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_inventory import (
     PublicImageAttachRequestSerializer,
@@ -14,11 +15,12 @@ from apps.admin_api.serializers_inventory import (
 )
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
+from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.inventory import public_image_storage
 from apps.machines import access, services
 from apps.machines.serializers import MachineSerializer
 from apps.makerspaces.guards import require_module
-from apps.makerspaces.limits import add_storage
+from apps.makerspaces.limits import charge_upload
 
 
 class MachineImageView(APIView):
@@ -40,7 +42,8 @@ class MachineImageView(APIView):
         request=PublicImageUploadRequestSerializer,
         responses={
             201: PublicImageUploadResponseSerializer,
-            400: OpenApiResponse(description="Invalid image upload request."),
+            400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+            409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached, or machine_retired (1136, 1190)."),
             403: OpenApiResponse(description="Machine management access is required."),
             404: OpenApiResponse(description="Machine not found."),
             503: OpenApiResponse(description="Public image storage is unavailable."),
@@ -48,6 +51,7 @@ class MachineImageView(APIView):
     )
     def post(self, request, pk, *args, **kwargs):
         machine = self._machine(request, pk)
+        refuse_if_retired(machine)  # 1136(a), 1190(6)
         serializer = PublicImageUploadRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         content_type = serializer.validated_data["content_type"]
@@ -60,8 +64,10 @@ class MachineImageView(APIView):
             machine.makerspace_id,
             ext,
         )
+        from apps.makerspaces.limits import check_upload_headroom
+        check_upload_headroom(machine.makerspace)  # #234: refuse before the upload when storage is full
         try:
-            upload = public_image_storage.presigned_upload(object_key, content_type)
+            upload = public_image_storage.presigned_upload(object_key, content_type, **({"exact_bytes": serializer.validated_data.get("size")} if serializer.validated_data.get("size") is not None else {}))
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response(
@@ -75,7 +81,8 @@ class MachineImageView(APIView):
         request=PublicImageAttachRequestSerializer,
         responses={
             200: MachineSerializer,
-            400: OpenApiResponse(description="Invalid image object key or size."),
+            400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+            409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
             403: OpenApiResponse(description="Machine management access is required."),
             404: OpenApiResponse(description="Machine not found."),
             503: OpenApiResponse(description="Public image storage is unavailable."),
@@ -89,16 +96,16 @@ class MachineImageView(APIView):
         object_key = serializer.validated_data["object_key"]
         if not object_key.startswith(f"machine/{machine.makerspace_id}/"):
             raise ValidationError(
-                {"object_key": "Image object key is outside this makerspace."}
+                {"object_key": gettext("Image object key is outside this makerspace.")}
             )
         if not public_image_storage.is_safe_object_key(object_key):
-            raise ValidationError({"object_key": "Invalid image object key."})
+            raise ValidationError({"object_key": gettext("Invalid image object key.")})
         if object_key and public_image_storage.public_image_key_in_use(
             machine.makerspace_id,
             object_key,
             machine_id=machine.pk,
         ):
-            raise ValidationError({"object_key": "This image is already in use."})
+            raise ValidationError({"object_key": gettext("This image is already in use.")})
         try:
             result = public_image_storage.finalize_upload(object_key)
         except StorageUnavailable:
@@ -119,23 +126,25 @@ class MachineImageView(APIView):
         if not is_valid_image:
             public_image_storage.delete_object(object_key)
             public_image_storage.delete_object(public_image_storage.staging_key(object_key))
-            raise ValidationError({"object_key": "Uploaded file is not a valid image."})
+            raise ValidationError({"object_key": gettext("Uploaded file is not a valid image.")})
         old_key = machine.image_key
         if object_key != old_key:
-            add_storage(machine.makerspace, result.size)
+            charge_upload(machine.makerspace, result.size, object_key=object_key)
         machine = services.update_image(machine, request.user, object_key)
         return self._response(request, machine)
 
-    @extend_schema(
+    @extend_schema(request=None,
         tags=["Admin machines"],
         summary="Clear a machine image",
         responses={
             200: MachineSerializer,
             403: OpenApiResponse(description="Machine management access is required."),
             404: OpenApiResponse(description="Machine not found."),
+            409: OpenApiResponse(description="machine_retired: the machine is retired (1136, 1190)."),
         },
     )
     def delete(self, request, pk, *args, **kwargs):
         machine = self._machine(request, pk)
+        refuse_if_retired(machine)  # 1136(a), 1190
         machine = services.remove_image(machine, request.user)
         return self._response(request, machine)

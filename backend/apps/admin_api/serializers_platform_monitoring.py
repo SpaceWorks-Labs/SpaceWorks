@@ -1,12 +1,16 @@
 from rest_framework import serializers
 
+from apps.managed_hosting.serializers import CurrencyLimitUsageSerializer
+
 
 class UsageResourceSerializer(serializers.Serializer):
-    key = serializers.CharField()
+    amounts = CurrencyLimitUsageSerializer(many=True, required=False, allow_null=True)
+    key = serializers.CharField(help_text="Resource limit key, including daily sms and whatsapp logical messages.")
     label = serializers.CharField()
     used = serializers.IntegerField(allow_null=True)
     limit = serializers.IntegerField(allow_null=True)
-    unit = serializers.ChoiceField(choices=("bytes", "count"))
+    unit = serializers.ChoiceField(choices=("bytes", "count", "amount"))
+    area = serializers.CharField(required=False, help_text="Console area of the key; resources are grouped by it.")
 
 
 class MakerspaceUsageSerializer(serializers.Serializer):
@@ -19,6 +23,7 @@ class PlatformTenantUsageSerializer(serializers.Serializer):
     id = serializers.IntegerField()
     name = serializers.CharField()
     slug = serializers.CharField()
+    reports_enabled = serializers.BooleanField()
     usage = MakerspaceUsageSerializer()
 
 
@@ -26,6 +31,7 @@ class PlatformBackupHealthSerializer(serializers.Serializer):
     automatic_enabled = serializers.BooleanField()
     last_success_at = serializers.DateTimeField(allow_null=True)
     status = serializers.CharField()
+    status_label = serializers.CharField(help_text="Translated display label for `status`.")
     started_at = serializers.DateTimeField(allow_null=True)
     finished_at = serializers.DateTimeField(allow_null=True)
     has_error = serializers.BooleanField()
@@ -52,7 +58,11 @@ class FailedDeliveriesSerializer(serializers.Serializer):
     notifications = serializers.IntegerField()
 
 
+from .serializers_deployment import DeploymentSummarySerializer
+
+
 class PlatformDashboardSerializer(serializers.Serializer):
+    deployment = DeploymentSummarySerializer(required=False)
     checked_at = serializers.DateTimeField()
     tenants_by_state = serializers.DictField(child=serializers.IntegerField())
     usage_totals = serializers.DictField(child=serializers.IntegerField())

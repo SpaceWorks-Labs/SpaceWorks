@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from django.db import transaction
 from django.http import Http404
 from django.utils import timezone
@@ -8,6 +9,7 @@ from apps.admin_api.views_inventory import _assert_box_in_makerspace, _assert_ca
 from apps.audit import services as audit
 from apps.inventory import availability
 from apps.inventory.models import InventoryProduct
+from apps.inventory.tracking_conversion import add_units
 from apps.procurement.models import ToBuyItem
 from apps.procurement.services_drafts import create_hardware_draft, create_reorder_draft
 
@@ -60,19 +62,25 @@ def move_to_inventory(
         elif mode == MoveMode.TOPUP:
             product = _topup_product(locked, product_id)
         else:
-            raise ValidationError({"mode": "Use create or topup."})
+            raise ValidationError({"mode": gettext("Use create or topup.")})
 
-        try:
-            product = availability.adjust_quantities(
-                product,
-                delta_available=quantity,
-                delta_damaged=0,
-                delta_lost=0,
-                reason=f"Received from to-buy #{locked.id}",
-                actor=actor,
-            )
-        except availability.InsufficientStock as exc:
-            raise ValidationError({"quantity": str(exc)}) from exc
+        if product.tracking_mode == "individual":
+            # Decision 1091: an individual item's stock is its units. Received hardware becomes units, never a bare
+            # bucket credit that would leave stock without units to issue.
+            product = InventoryProduct.objects.select_for_update().select_related("makerspace").get(pk=product.pk)
+            add_units(product, quantity)
+        else:
+            try:
+                product = availability.adjust_quantities(
+                    product,
+                    delta_available=quantity,
+                    delta_damaged=0,
+                    delta_lost=0,
+                    reason=f"Received from to-buy #{locked.id}",
+                    actor=actor,
+                )
+            except availability.InsufficientStock as exc:
+                raise ValidationError({"quantity": str(exc)}) from exc
 
         locked.moved_to_inventory_at = timezone.now()
         locked.resulting_product = product
@@ -111,6 +119,7 @@ def move_to_printing(actor, item, *, target, data):
             target=target,
             data=data,
             machine_type=locked.machine_type,
+            source_pool=locked.source_pool,
         )
         if target == PrintingTarget.SPOOL:
             locked.resulting_pool = result
@@ -119,7 +128,7 @@ def move_to_printing(actor, item, *, target, data):
             locked.resulting_machine = result
             update_fields = ["moved_to_inventory_at", "resulting_machine", "updated_at"]
         else:
-            raise ValidationError({"target": "Use spool or printer."})
+            raise ValidationError({"target": gettext("Use spool or printer.")})
         locked.moved_to_inventory_at = timezone.now()
         locked.save(update_fields=update_fields)
         audit.record(actor, "procurement.moved_to_printing", makerspace=locked.makerspace, target=locked, meta={"item_id": locked.id, "target": target, "result_id": result.id, "kernel": True})
@@ -127,20 +136,20 @@ def move_to_printing(actor, item, *, target, data):
 
 def _assert_move_allowed(item, expected_kind):
     if item.kind != expected_kind:
-        raise ValidationError({"kind": f"Item must be {expected_kind}."})
+        raise ValidationError({"kind": gettext('Item must be {expected_kind}.').format(expected_kind=expected_kind)})
     if item.status != ToBuyItem.Status.RECEIVED:
-        raise ValidationError({"status": "Item must be received before it can be moved."})
+        raise ValidationError({"status": gettext("Item must be received before it can be moved.")})
     if item.moved_to_inventory_at is not None:
-        raise ValidationError({"detail": "Already moved to inventory."})
+        raise ValidationError({"detail": gettext("Already moved to inventory.")})
 
 
 def _positive_quantity(value):
     try:
         quantity = int(value)
     except (TypeError, ValueError) as exc:
-        raise ValidationError({"quantity": "Quantity must be a positive integer."}) from exc
+        raise ValidationError({"quantity": gettext("Quantity must be a positive integer.")}) from exc
     if quantity < 1:
-        raise ValidationError({"quantity": "Quantity must be at least 1."})
+        raise ValidationError({"quantity": gettext("Quantity must be at least 1.")})
     return quantity
 
 
@@ -176,12 +185,22 @@ def _create_inventory_product(
 
 
 def _topup_product(item, product_id):
+    # A reorder or auto To-Buy refills its origin product (MI-40): the origin is the
+    # default target and no other product may be credited with it.
+    if item.source_product_id:
+        if product_id and int(product_id) != item.source_product_id:
+            raise ValidationError({"product_id": gettext("This item restocks its source product.")})
+        product_id = item.source_product_id
     if not product_id:
-        raise ValidationError({"product_id": "This field is required for topup."})
+        raise ValidationError({"product_id": gettext("This field is required for topup.")})
     try:
-        return InventoryProduct.objects.select_related("makerspace").get(
+        product = InventoryProduct.objects.select_related("makerspace").get(
             pk=product_id,
             makerspace_id=item.makerspace_id,
         )
     except InventoryProduct.DoesNotExist as exc:
         raise Http404() from exc
+    if product.is_archived:
+        # Stock credited to an archived item would sit invisible; restore the item first.
+        raise ValidationError({"product_id": gettext("This item is archived; restore it before receiving stock into it.")})
+    return product

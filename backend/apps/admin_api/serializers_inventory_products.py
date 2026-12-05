@@ -1,5 +1,6 @@
+from django.utils.translation import gettext
 from django.db import transaction
-from django.utils.text import slugify
+from django.utils.text import slugify  # noqa: F401  (kept in place so file:line pins do not shift)
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from apps.accounts import rbac
@@ -59,8 +60,9 @@ class InventoryProductAdminSerializer(serializers.ModelSerializer):
             "category",
             "name",
             "manufacturer", "model", "sku", "barcode", "supplier",
-            "reorder_point", "reorder_quantity", "kit_components",
+            "reorder_point", "reorder_quantity", "is_consumable", "public_show_expected_back", "event_only", "kit_components",
             "description",
+            "unit_cost", "cost_currency", "cost_unit",
             "borrowing_terms",
             "image_key",
             "image_url",
@@ -97,19 +99,30 @@ class InventoryProductAdminSerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
+        extra_kwargs = {"description": {"max_length": 10000}}  # TextField column has no length of its own
 
     @extend_schema_field({"type": "string", "format": "uri", "nullable": True})
     def get_image_url(self, obj):
         return public_image_storage.public_url(obj.image_key) or None
 
+    def validate_price(self, attrs):
+        from apps.inventory.cost_basis import validate_price
+        values = {name: attrs.get(name, getattr(self.instance, name, default))
+                  for name, default in (("unit_cost", None), ("cost_currency", ""), ("cost_unit", ""))}
+        validate_price(values["unit_cost"], values["cost_currency"], values["cost_unit"], "count")
+        consumable = attrs.get("is_consumable", getattr(self.instance, "is_consumable", False))
+        mode = attrs.get("tracking_mode", getattr(self.instance, "tracking_mode", TrackingMode.QUANTITY))
+        if consumable and mode != TrackingMode.QUANTITY:
+            raise serializers.ValidationError({"is_consumable": gettext("Only quantity-tracked items can be consumables.")})
+
     def validate_tracking_mode(self, value):
         if value not in TrackingMode.values:
-            raise serializers.ValidationError("Invalid tracking mode.")
+            raise serializers.ValidationError(gettext("Invalid tracking mode."))
         return value
 
     def validate_public_availability_mode(self, value):
         if value not in PublicAvailabilityMode.values:
-            raise serializers.ValidationError("Invalid public availability mode.")
+            raise serializers.ValidationError(gettext("Invalid public availability mode."))
         return value
 
 
@@ -128,11 +141,16 @@ class InventoryProductAdminCreateSerializer(InventoryProductAdminSerializer):
         }
         if rejected:
             raise serializers.ValidationError(rejected)
+        self.validate_price(attrs)
         total = attrs.get("total_quantity", 0)
         available = attrs.get("available_quantity", 0)
+        if attrs.get("tracking_mode") == TrackingMode.INDIVIDUAL and available != total:
+            raise serializers.ValidationError(
+                {"available_quantity": gettext("Individual-tracked items start with all stock available.")}
+            )
         if available > total:
             raise serializers.ValidationError(
-                {"available_quantity": "Available quantity cannot exceed total quantity."}
+                {"available_quantity": gettext("Available quantity cannot exceed total quantity.")}
             )
         return attrs
 
@@ -147,8 +165,15 @@ class InventoryProductAdminCreateSerializer(InventoryProductAdminSerializer):
             makerspace = require_module_locked(makerspace, "staff_admin")
             if validated_data.get("kit_components"):
                 require_feature(makerspace, "loans.kit_checklist")
+            if validated_data.get("is_consumable"):
+                require_feature(makerspace, "inventory.consumables")
             limits.check_quota(makerspace, "products", adding=1)
-            return super().create(validated_data)
+            product = super().create(validated_data)
+            if product.tracking_mode == TrackingMode.INDIVIDUAL and product.total_quantity:
+                # Decision 1091: an individual item's stock is its units, so starting stock becomes units.
+                from apps.inventory.tracking_conversion import add_units
+                add_units(product, product.total_quantity)
+            return product
 
 
 class InventoryProductAdminUpdateSerializer(InventoryProductAdminSerializer):
@@ -166,6 +191,13 @@ class InventoryProductAdminUpdateSerializer(InventoryProductAdminSerializer):
         }
         if rejected:
             raise serializers.ValidationError(rejected)
+        if attrs.get("tracking_mode", self.instance.tracking_mode) != self.instance.tracking_mode:
+            from apps.inventory.tracking_conversion_blockers import TrackingConversionRefused
+            raise TrackingConversionRefused(
+                "use_conversion_action",
+                gettext("Tracking mode cannot be edited directly. Use the convert-tracking action so units are created or collapsed safely."),
+            )
+        self.validate_price(attrs)
         return attrs
 
     def update(self, instance, validated_data):
@@ -174,66 +206,35 @@ class InventoryProductAdminUpdateSerializer(InventoryProductAdminSerializer):
             instance = InventoryProduct.objects.select_for_update().get(pk=instance.pk)
             if "kit_components" in validated_data:
                 require_feature(space, "loans.kit_checklist")
+            if "is_consumable" in validated_data and validated_data["is_consumable"] != instance.is_consumable:
+                require_feature(space, "inventory.consumables")
+                if instance.issued_quantity or instance.reserved_quantity:
+                    # Decision 1138: a consumable is logged as used, never lent; flipping while stock is out would
+                    # strand the open loan/reservation under the other rules.
+                    from apps.inventory.tracking_conversion_blockers import TrackingConversionRefused
+                    raise TrackingConversionRefused(
+                        "consumable_toggle_blocked",
+                        gettext("Stock of this item is issued or reserved. Return or release it before changing whether it is a consumable."),
+                        [{"code": "issued", "detail": "", "count": instance.issued_quantity},
+                         {"code": "reserved", "detail": "", "count": instance.reserved_quantity}],
+                    )
+            if validated_data.get("is_archived") is True and not instance.is_archived:
+                from apps.inventory.tracking_conversion_blockers import TrackingConversionRefused, archive_blockers
+                blockers = archive_blockers(instance)
+                if blockers:
+                    raise TrackingConversionRefused(
+                        "archive_blocked",
+                        gettext("This item is still in use. Resolve the listed loans, reservations or requests before archiving."),
+                        blockers,
+                    )
             if validated_data.get("is_archived") is False and instance.is_archived:
-                limits.check_quota(instance.makerspace, "products", adding=1)
+                limits.check_quota(space, "products", adding=1)
+                # Restoring a product also restores its assets to the counter.
+                # The same tenant lock covers both checks and the update.
+                assets = instance.assets.filter(makerspace=space).count()
+                if assets:
+                    limits.check_quota(space, "assets", adding=assets)
             return super().update(instance, validated_data)
 
 
-class CategoryAdminSerializer(serializers.ModelSerializer):
-    slug = serializers.SlugField(required=False, allow_blank=True)
-    product_count = serializers.IntegerField(read_only=True, default=0)
-
-    class Meta:
-        model = Category
-        fields = [
-            "id",
-            "makerspace",
-            "name",
-            "slug",
-            "display_order",
-            "loan_days",
-            "max_renewals",
-            "icon",
-            "product_count",
-            "created_at",
-            "updated_at",
-        ]
-        read_only_fields = [
-            "id",
-            "makerspace",
-            "product_count",
-            "created_at",
-            "updated_at",
-        ]
-
-    def validate(self, attrs):
-        makerspace_id = self.context.get("makerspace_id") or getattr(
-            self.instance, "makerspace_id", None
-        )
-        name = attrs.get("name", getattr(self.instance, "name", None))
-        provided_slug = (attrs.get("slug") or "").strip()
-        if provided_slug:
-            slug = provided_slug
-        elif self.instance is not None and self.instance.slug:
-            # PATCH that omits slug: keep the existing (possibly custom) slug
-            # instead of silently re-deriving it from the name.
-            slug = self.instance.slug
-        else:
-            slug = slugify(name or "")
-        if not slug:
-            raise serializers.ValidationError(
-                {"slug": "Provide a name that yields a valid slug."}
-            )
-        duplicate = (
-            Category.objects.filter(makerspace_id=makerspace_id, slug=slug)
-            .exclude(pk=getattr(self.instance, "pk", None))
-            .exists()
-        )
-        if duplicate:
-            raise serializers.ValidationError(
-                {
-                    "slug": "A category with this slug already exists in this makerspace."
-                }
-            )
-        attrs["slug"] = slug
-        return attrs
+from .serializers_inventory_categories import CategoryAdminSerializer  # noqa: E402,F401  (re-export)

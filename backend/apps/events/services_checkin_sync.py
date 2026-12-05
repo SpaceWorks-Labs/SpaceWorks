@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from collections import Counter
 from uuid import UUID
 
@@ -15,6 +16,8 @@ from apps.events.exceptions import (
 )
 from apps.events.models import Event, EventCheckInEvent, EventRegistration
 from apps.events.services_checkin import mark_attended_with_event
+from apps.makerspaces.community_policy import CommunityError
+from apps.payments.event_payouts.errors import PayoutError
 
 
 def validated_lease(
@@ -29,7 +32,7 @@ def validated_lease(
     try:
         lease = read_lease(token)
     except (signing.BadSignature, TypeError, ValueError, KeyError):
-        raise AuthenticationFailed("Invalid check-in lease.") from None
+        raise AuthenticationFailed(gettext("Invalid check-in lease.")) from None
     expected = (
         lease.get("kind") == kind
         and lease.get("event_id") == event.pk
@@ -39,7 +42,7 @@ def validated_lease(
         and (session_id is None or lease.get("lease_id") == str(session_id))
     )
     if not expected:
-        raise PermissionDenied("Check-in lease authority changed.")
+        raise PermissionDenied(gettext("Check-in lease authority changed."))
     if not sync_is_open(lease):
         raise CheckInLeaseExpired()
     return lease
@@ -54,7 +57,29 @@ def synchronize(
     source,
     session_id,
     station_version=None,
+    badge_receipts=None,
+    source_revalidate=None,
 ):
+    from .services_capabilities import admit_capabilities
+    from .services_checkin import attendance_admission
+    from .services_write_boundary import write_boundary
+    def revalidate(fresh):
+        from apps.makerspaces.guards import require_module
+        from .services_preflight import fresh_actor
+        from .services_station import credential_for_event
+        if actor is not None:
+            from .event_authority import require
+            require(fresh_actor(actor), fresh, "check_in")
+        else:
+            from apps.transaction_guards import in_domain_transaction
+            credential = credential_for_event(fresh, lock=in_domain_transaction(), enabled=True)
+            if credential is None or credential.version != station_version:
+                raise PermissionDenied()
+        require_module(fresh.makerspace, "events")
+        attendance_admission(fresh, actor=actor, source=source, lease=lease,
+            session_id=session_id, station_version=station_version, source_revalidate=source_revalidate)
+    event = Event.objects.select_related("makerspace").get(pk=event.pk)
+    admit_capabilities(event, "services_checkin_sync.synchronize", actor=actor, revalidate=revalidate)
     results = [
         _process(
             event,
@@ -64,28 +89,60 @@ def synchronize(
             source=source,
             session_id=session_id,
             station_version=station_version,
+            source_revalidate=source_revalidate,
         )
         for item in operations
     ]
     from apps.events import services
 
     counts = Counter(result["outcome"] for result in results)
-    services._audit(
-        event,
-        actor,
-        "event.checkin_sync_processed",
-        event,
-        {
-            "lease_id": lease["lease_id"],
-            "station_version": station_version,
-            "operation_count": len(results),
-            "outcomes": dict(sorted(counts.items())),
-        },
-    )
-    return {"recorded_at": timezone.now(), "results": results}
+    payload = {"recorded_at": timezone.now(), "results": results}
+    if badge_receipts:
+        from .badge_prints import desk_print_on, record_receipts, offline_receipt_admission
+        if desk_print_on(event.makerspace):
+            # Offline prints are never blocked by the monthly limit; they count when they sync (E-B2).
+            def receipt_source(fresh):
+                offline_receipt_admission(fresh, actor=actor, lease=lease, source=source,
+                    session_id=session_id, station_version=station_version)
+                if source_revalidate is not None:
+                    source_revalidate(fresh)
+            recorded, duplicates = record_receipts(event, badge_receipts, actor=actor, method="offline",
+                source_revalidate=receipt_source)
+            payload["badge_receipts"] = {"recorded": recorded, "duplicates": duplicates}
+    # No-op outcomes still write a summary. Re-admit their signed source under
+    # the canonical locks, without opening PII keys merely to append this audit.
+    with write_boundary(event, actor=actor, command="services_checkin_sync.synchronize",
+                        revalidate=revalidate, prepare_private=False):
+        services._audit(event, actor, "event.checkin_sync_processed", event, {
+            "lease_id": lease["lease_id"], "station_version": station_version,
+            "operation_count": len(results), "outcomes": dict(sorted(counts.items())),
+        })
+    return payload
 
 
-def _process(event, item, *, lease, actor, source, session_id, station_version):
+def _registration_for(event, raw):
+    """The registration a scanned code belongs to: a legacy UUID, or (badge desk print on) a live SWEC2 code."""
+    raw = str(raw or "")
+    if raw.startswith("SWEC2."):
+        from apps.events.badge_prints import desk_print_on
+        if not desk_print_on(event.makerspace):
+            return None
+        from apps.events.credentials.crypto import token_digest
+        from apps.events.credentials.models import EventRegistrationCredential
+        digest = token_digest(event.pk, raw)
+        credential = EventRegistrationCredential.objects.filter(
+            token_digest=digest, registration__event=event, registration__credential_mode="v2",
+            revoked_at__isnull=True, expires_at__gt=timezone.now(),
+        ).select_related("registration").first() if digest else None
+        return credential.registration if credential is not None else None
+    try:
+        token = UUID(raw)
+    except (TypeError, ValueError, AttributeError):
+        return None
+    return EventRegistration.objects.filter(event=event, checkin_token=token, credential_mode="legacy").first()
+
+
+def _process(event, item, *, lease, actor, source, session_id, station_version, source_revalidate=None):
     operation_id = item["operation_id"]
     base = {"operation_id": operation_id}
     if EventCheckInEvent.objects.filter(
@@ -97,14 +154,7 @@ def _process(event, item, *, lease, actor, source, session_id, station_version):
         return {**base, "outcome": "event_unavailable"}
     if not reported_time_is_valid(item["reported_occurred_at"], lease):
         return {**base, "outcome": "outside_window"}
-    try:
-        token = UUID(str(item["checkin_token"]))
-    except (TypeError, ValueError, AttributeError):
-        return {**base, "outcome": "invalid_token"}
-    registration = EventRegistration.objects.filter(
-        event=event,
-        checkin_token=token,
-    ).first()
+    registration = _registration_for(event, item["checkin_token"])
     if registration is None:
         return {**base, "outcome": "invalid_token"}
     if registration.status == EventRegistration.Status.ATTENDED:
@@ -120,9 +170,18 @@ def _process(event, item, *, lease, actor, source, session_id, station_version):
             attended_at=item["reported_occurred_at"],
             session_id=session_id,
             station_version=station_version,
+            lease=lease,
+            source_revalidate=source_revalidate,
         )
     except DuplicateCheckInOperation:
         return {**base, "outcome": "duplicate_operation"}
+    except PayoutError as exc:
+        if exc.detail.get("code") != "stage_incomplete":
+            raise
+        return {**base, "outcome": "stage_incomplete"}
+    except CommunityError as exc:
+        # EV-27: a minor's guardian consent is missing, expired or withdrawn; report the typed code.
+        return {**base, "outcome": exc.error_code}
     except IntegrityError:
         # With the event and registration locked, the remaining expected race is the
         # globally unique operation UUID. Do not query another tenant to prove that

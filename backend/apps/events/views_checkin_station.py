@@ -167,6 +167,11 @@ class EventStationRosterView(_StationCookieView):
     )
     def get(self, request, public_token, *args, **kwargs):
         event, credential, session_id = self.station_session(request, public_token)
+        def source_revalidate(fresh):
+            current, live, session = self.station_session(request, public_token)
+            if (current.pk != fresh.pk or session != session_id
+                    or (live.pk, live.version) != (credential.pk, credential.version)):
+                raise PermissionDenied()
         try:
             payload = issue_roster(
                 event,
@@ -174,6 +179,7 @@ class EventStationRosterView(_StationCookieView):
                 kind="station",
                 session_id=session_id,
                 station_version=credential.version,
+                source_revalidate=source_revalidate,
             )
         except ValidationError:
             raise PermissionDenied(STATION_REFUSAL) from None
@@ -191,6 +197,7 @@ class EventStationSyncView(_StationCookieView):
             200: OfflineCheckInSyncResponseSerializer,
             400: GENERIC_ERROR,
             403: GENERIC_ERROR,
+            409: OpenApiResponse(ErrorSerializer, description="operation_conflict: receipt intent changed for this operation_id."),
             410: GENERIC_ERROR,
             429: GENERIC_ERROR,
         },
@@ -206,6 +213,11 @@ class EventStationSyncView(_StationCookieView):
             session_id=session_id,
             station_version=credential.version,
         )
+        def source_revalidate(fresh):
+            current, live, session = self.station_session(request, public_token)
+            if (current.pk != fresh.pk or session != session_id
+                    or (live.pk, live.version) != (credential.pk, credential.version)):
+                raise PermissionDenied()
         try:
             payload = synchronize(
                 event,
@@ -215,6 +227,8 @@ class EventStationSyncView(_StationCookieView):
                 source=EventCheckInEvent.Source.VENUE_STATION,
                 session_id=session_id,
                 station_version=credential.version,
+                badge_receipts=serializer.validated_data.get("badge_receipts"),
+                source_revalidate=source_revalidate,
             )
         except ValidationError:
             raise PermissionDenied(STATION_REFUSAL) from None

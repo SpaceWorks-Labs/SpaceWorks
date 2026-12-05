@@ -1,0 +1,16 @@
+"""`*_key` fields added after the main classification list that are NOT object-storage pointers.
+
+Kept beside `archive_objects.NON_OBJECT_KEY_FIELDS` (which unions this set) so that file stays under the size ceiling.
+`tests/backup/test_object_field_coverage.py` fails until every new `*_key` field is classified here or there.
+"""
+
+EXTRA_NON_OBJECT_KEY_FIELDS = frozenset({
+    # A Firebase web API key typed into the OIDC provider form: a public client identifier, never a bucket locator.
+    ("accounts.OidcProvider", "firebase_api_key"),
+    # Logical identity strings: a form's stable identity, an eligibility rule's item selector (empty = the space
+    # default), a hidden skill's name and a member answer's question id. None names a stored object.
+    ("forms_quiz.FormVersion", "form_key"),
+    ("groupings.EligibilityPolicy", "item_key"),
+    ("makerspaces.ShowcaseHide", "skill_key"),
+    ("member_answers.MemberAnswer", "question_key"),
+})

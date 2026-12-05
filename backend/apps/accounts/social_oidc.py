@@ -23,12 +23,15 @@ def verify_oidc_token(raw_token, *, nonce, provider_row):
         # two only because Google genuinely issues both.
         issuer=provider_row.issuer,
         audience=provider_row.client_id,
+        # Clerk fetches its keys through the pinned, public-address-only client (decision 1054, V1).
+        **({"pinned": True} if getattr(provider_row, "kind", None) == "clerk" else {}),
     )
     token_nonce = str(claims.get("nonce") or "")
     subject = str(claims.get("sub") or "")
     if not token_nonce or not hmac.compare_digest(token_nonce, nonce) or not subject:
         raise SocialTokenError("Invalid social identity token.")
     return {
+        "auth_time": claims.get("auth_time"),
         "sub": subject,
         "email": str(claims.get("email") or "").strip().lower(),
         # Only a literal true counts. Some IdPs omit the claim entirely, and a missing

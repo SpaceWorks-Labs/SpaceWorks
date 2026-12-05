@@ -1,0 +1,85 @@
+"""Exact additional callback/verb contracts, reviewed independently of HTTP/profiling.
+
+Authority: fixed_roles/test_role_access_matrix.py (217), AGENTS inventory ownership,
+INVARIANTS Presence identity (:2884), Shop ownership (:9468-9520), settings and
+API-client management. FILTER denotes an action-scoped lookup, not a license
+to return an empty list without its base action (593). No path-prefix inference.
+"""
+
+# (module, class, methods, clauses). Explicit verbs: inherited/new verbs never
+# acquire coverage silently. The matrix asserts that every exact key is live.
+ROWS = (
+    # INVARIANTS :4444: MANAGE_MACHINES is the base; machine-type links narrow rows.
+    ("apps.admin_api.views_machine_sessions", "MachineSessionListView", "GET", (("all", ("manage_machines",)),)),
+    ("apps.admin_api.views_categories", "CategoryListCreateView", "GET", (("all", ("view_inventory",)),)),
+    ("apps.admin_api.views_categories", "CategoryListCreateView", "POST", (("all", ("edit_inventory",)),)),
+    ("apps.admin_api.views_categories", "CategoryDetailView", "GET", (("filter", ("view_inventory",)),)),
+    ("apps.admin_api.views_categories", "CategoryDetailView", "PATCH DELETE", (
+        ("filter", ("view_inventory",)), ("all", ("edit_inventory",)))),
+    ("apps.admin_api.views_inventory_products", "InventoryQuantityAdjustmentView", "POST", (
+        ("filter", ("view_inventory",)), ("all", ("edit_inventory",)))),
+    ("apps.admin_api.views_assets", "InventoryAssetListView", "GET", (("filter", ("view_inventory",)),)),
+    ("apps.admin_api.views_assets", "InventoryAssetStatusActionView", "POST", (
+        ("filter", ("view_inventory",)), ("all", ("edit_inventory",)))),
+    ("apps.admin_api.views_inventory_images", "InventoryProductImageView", "POST PUT DELETE", (
+        ("filter", ("view_inventory",)), ("all", ("edit_inventory",)))),
+    ("apps.admin_api.views_qr_history", "ProductQrHistoryView", "GET", (("filter", ("view_inventory",)),)),
+    ("apps.admin_api.views_qr_history", "AssetQrHistoryView", "GET", (("filter", ("view_inventory",)),)),
+    ("apps.admin_api.api_client_views", "ApiClientListCreateView", "GET POST", (("all", ("manage_makerspace",)),)),
+    ("apps.admin_api.api_client_views", "ApiClientDetailView", "GET PATCH DELETE", (("all", ("manage_makerspace",)),)),
+    ("apps.admin_api.api_client_views", "ApiClientRotateSecretView", "POST", (("all", ("manage_makerspace",)),)),
+    ("apps.presence.views_staff", "PresenceRosterView", "GET", (("all", ("manage_members",)),)),
+    ("apps.presence.views_staff", "StaffPresenceStartView", "POST", (("all", ("manage_members",)),)),
+    ("apps.presence.views_staff", "StaffPresenceEndView", "POST", (("all", ("manage_members",)),)),
+    ("apps.presence.views_staff", "PresencePrivacyView", "GET PATCH", (("all", ("manage_makerspace",)),)),
+    ("apps.shop.views_staff_catalogue", "ShopProductListView", "GET", (("filter", ("view_shop",)),)),
+    ("apps.shop.views_staff_catalogue", "ShopProductListView", "POST", (("filter", ("manage_shop",)),)),
+    ("apps.shop.views_staff_catalogue", "ShopProductDetailView", "GET", (("filter", ("view_shop",)),)),
+    ("apps.shop.views_staff_catalogue", "ShopProductDetailView", "PATCH DELETE", (("filter", ("manage_shop",)),)),
+    ("apps.shop.views_staff_catalogue", "ShopVariantDetailView", "DELETE", (("filter", ("manage_shop",)),)),
+    ("apps.shop.views_staff_catalogue", "ShopVariantStockView", "POST", (("filter", ("manage_shop",)),)),
+    ("apps.shop.views_staff_catalogue", "ShopMovementListView", "GET", (("filter", ("view_shop",)),)),
+    ("apps.shop.views_staff_catalogue", "ShopSettingsView", "GET", (("filter", ("view_shop",)),)),
+    ("apps.shop.views_staff_pos", "ShopPosQuoteView", "POST", (("filter", ("sell_shop",)),)),
+    ("apps.shop.views_staff_pos", "ShopPosSaleView", "POST", (("filter", ("sell_shop",)),)),
+    ("apps.shop.views_staff_pos", "ShopMemberLookupView", "GET", (("filter", ("sell_shop",)),)),
+    ("apps.shop.views_staff_pos", "ShopCashSessionListView", "GET POST", (("filter", ("sell_shop",)),)),
+    ("apps.shop.views_staff_pos", "ShopCashSessionCloseView", "POST", (("filter", ("sell_shop",)),)),
+    ("apps.shop.views_staff_pos", "ShopCashSessionConfirmView", "POST", (("filter", ("sell_shop",)),)),
+    ("apps.shop.views_staff_pos", "ShopReportView", "GET", (("filter", ("manage_shop",)),)),
+    ("apps.shop.views_staff_orders", "ShopOrderListView", "GET", (("filter", ("view_shop",)),)),
+    ("apps.shop.views_staff_orders", "ShopOrderDetailView", "GET", (("filter", ("view_shop",)),)),
+    ("apps.shop.views_staff_orders", "ShopOrderReadyView", "POST", (("filter", ("sell_shop",)),)),
+    ("apps.shop.views_staff_orders", "ShopOrderMovePickupView", "POST", (("filter", ("sell_shop",)),)),
+    ("apps.shop.views_staff_orders", "ShopOrderCollectView", "POST", (("filter", ("sell_shop",)),)),
+    ("apps.shop.views_staff_orders", "ShopOrderTakePaymentView", "POST", (("filter", ("sell_shop",)),)),
+    ("apps.shop.views_staff_orders", "ShopOrderCancelView", "POST", (("filter", ("sell_shop",)),)),
+    ("apps.shop.views_staff_orders", "ShopOrderReturnView", "POST", (("filter", ("manage_shop",)),)),
+    ("apps.shop.views_staff_orders", "ShopOrderReceiptView", "GET", (("filter", ("view_shop",)),)),
+    ("apps.shop.views_staff_orders", "ShopOrderReceiptView", "POST", (("filter", ("sell_shop",)),)),
+    ("apps.shop.views_event_offers", "ShopEventOfferListView", "GET", (("filter", ("view_shop",)),)),
+    ("apps.shop.views_event_offers", "ShopEventOfferDetailView", "PUT", (("filter", ("manage_shop",)),)),
+)
+
+ADDITIONAL_POLICY = {(module + "." + cls, method): clauses
+                     for module, cls, methods, clauses in ROWS for method in methods.split()}
+assert len(ADDITIONAL_POLICY) == sum(len(methods.split()) for _, _, methods, _ in ROWS), "Duplicate policy key"
+from tests.census.role_contracts_r3_census_D07 import POLICY as R3_POLICY  # noqa: E402
+assert not ADDITIONAL_POLICY.keys() & R3_POLICY.keys(), "Duplicate reviewed policy (R3)"
+ADDITIONAL_POLICY.update(R3_POLICY)
+from tests.census.role_contracts_r4_census_D07 import POLICY as R4_POLICY  # noqa: E402
+assert not ADDITIONAL_POLICY.keys() & R4_POLICY.keys(), "Duplicate reviewed policy (R4)"
+ADDITIONAL_POLICY.update(R4_POLICY)
+from tests.census.role_contracts_r5_census_D07 import POLICY as R5_POLICY  # noqa: E402
+assert not ADDITIONAL_POLICY.keys() & R5_POLICY.keys(), "Duplicate reviewed policy (R5)"
+ADDITIONAL_POLICY.update(R5_POLICY)
+
+# Hand-built page responses use the repository's pagination contract even when
+# an APIView's schema annotates only the list element (AGENTS pagination rule).
+MANUAL_PAGES = frozenset({
+    ("apps.admin_api.views_machine_sessions.MachineSessionListView", "GET"),
+    ("apps.shop.views_staff_catalogue.ShopProductListView", "GET"),
+    ("apps.shop.views_staff_catalogue.ShopMovementListView", "GET"),
+    ("apps.shop.views_staff_orders.ShopOrderListView", "GET"),
+    ("apps.shop.views_staff_pos.ShopCashSessionListView", "GET"),
+})

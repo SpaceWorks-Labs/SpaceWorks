@@ -1,0 +1,107 @@
+"""CX9 C6 cell 148 (member_accounts): identity Hard Rules, enumerated from source.
+
+* Email identity matches (drift-guarded): every ``email__iexact`` lookup in ``apps/accounts`` is
+  classified. Only verified-provider/verified-local auto-link and registration collision may tie an
+  identity to an existing account by email; each is cited with its exact proof. Lookups for login,
+  reset, deletion and recovery never create or merge an identity.
+* Contact (account-less) handover seams (drift-guarded): every caller of the contact OTP
+  ``consume_code``/``check_code`` is pinned; fresh-proof expiry and no-spend preview are cited.
+* Contact PII at rest: every email/phone/contact/name column of a lending model is in the scoped-PII
+  registry (encryption is dormant unless enabled; the enabled envelope-at-rest proof is cited).
+* Borrower history is owner-only and staff PII reads are windowed: cited exact proofs.
+"""
+import ast
+from pathlib import Path
+
+import pytest
+from django.apps import apps
+
+from apps.encryption import registry
+from tests.census.cited_proofs_cx9_recon import assert_cited
+from tests.census.creator_sites_census_D01 import scan
+
+pytestmark = [pytest.mark.area_member_accounts]
+ACCOUNTS = Path(__file__).resolve().parents[2] / "apps" / "accounts"
+LINKING = {  # email lookups that may tie an identity to an existing account -> exact proofs
+    "oidc_browser_resolution.py": ("tests/accounts/test_oidc_auth.py::test_an_unverified_provider_email_never_auto_links",
+                                   "tests/accounts/test_oidc_auth.py::test_a_provider_that_forbids_auto_link_demands_an_explicit_link"),
+    "services_social_identity.py": ("tests/accounts/test_social_auth.py::test_verified_provider_only_auto_links_verified_local_account",
+                                    "tests/accounts/test_social_auth.py::test_explicit_link_never_email_matches_and_last_credential_is_protected",
+                                    "tests/accounts/test_github_auth.py::test_unverified_local_email_is_not_auto_linked"),
+    "services_registration.py": ("tests/accounts/test_merge_refusals.py::test_claim_sessions_never_reach_merge_routes",),
+}
+NON_LINKING = {  # lookups that read an account but never create, link or merge one
+    "account_deletion_discovery.py": "Deletion: is the address exclusive to this account.",
+    "account_merge_eligibility.py": "Explicit merge candidate lookup; merge itself needs recent proof (auth cell 142).",
+    "account_purge_scrub.py": "Purge scrub of an address being erased.",
+    "auth_backends.py": "Password login identifier.",
+    "login_context.py": "Login identifier resolution.",
+    "login_risk_signals.py": "Risk signal attribution for a login attempt.",
+    "oidc_browser_attempts.py": "Attempt throttling bucket by address.",
+    "password_reset_context.py": "Password reset target (mail goes to the stored address).",
+    "recovery_locks.py": "Recovery attempt lock by address.",
+    "services_device_login.py": "Device login identifier.",
+}
+CONTACT_SEAMS = {  # caller of contact OTP consume/check -> what it hands over
+    "hardware_requests.contact_identity::confirm_contact": "Every account-less checkout/return/request (one fresh code).",
+    "hardware_requests.kit_contact_preview::contact_kit_rows": "Kit preview checks the code without spending it.",
+    "maintenance.repairs.views_public::PublicIssueReportView.post": "Account-less problem report (not a handover).",
+    "payments.donations.identity::donor_for": "Account-less donor identity (not a handover).",
+    "shop.checkout::buyer_for": "Account-less shop buyer identity (not a handover).",
+}
+CITED = (
+    ("tests/hardware_requests/test_cross_audit_contact_kiosk_cx9_wp1.py::test_contact_proof_expiry_is_exclusive_and_preview_does_not_spend", ()),
+    ("tests/test_r1_contact_self_checkout.py::test_a_signed_in_caller_also_needs_the_contact_details", ()),
+    ("tests/test_r1_contact_self_checkout.py::test_account_less_kit_preview_refuses_a_wrong_code_and_needs_the_switch_to_take", ()),
+    ("tests/test_r1_contact_self_checkout.py::test_another_borrower_cannot_return_the_tool", ()),
+    ("tests/hardware_requests/test_member_borrowing_history.py::test_a_different_account_gets_no_owner_history_even_with_matching_contact", ()),
+    ("tests/hardware_requests/test_member_borrowing_history.py::test_account_only_owner_gets_all_own_states_and_no_contact_or_cross_tenant_matches", ()),
+    ("tests/accounts/test_pii_presentation.py::test_superadmin_without_a_window_sees_registry_pii_masked", ()),
+    ("tests/accounts/test_platform_pii_access.py::test_opening_needs_recent_reauth_and_a_real_reason", ()),
+    ("tests/encryption/test_binding_census_cx9_wp4r3a.py::test_every_registered_field_roundtrips_unicode_and_refuses_all_binding_substitutions", ()),
+    # Encryption is dormant unless enabled (INVARIANTS "Scoped PII encryption"); once enabled every
+    # registered value is stored as an envelope, never plaintext:
+    ("tests/encryption/test_leak_sweep.py::test_every_mapped_value_is_an_envelope_and_not_a_raw_database_leak", ()),
+)
+PII_WORDS = ("email", "phone", "contact", "requester_name", "borrower_name")
+LENDING_APPS = ("hardware_requests",)
+
+
+def _email_lookup_files():
+    found = set()
+    for path in ACCOUNTS.rglob("*.py"):
+        if "migrations" in path.parts:
+            continue
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.keyword) and (node.arg or "").endswith("email__iexact"):
+                found.add(path.relative_to(ACCOUNTS).as_posix())
+    return found
+
+
+def test_every_email_identity_lookup_is_classified_and_linking_ones_are_proved():
+    assert _email_lookup_files() == set(LINKING) | set(NON_LINKING)
+    for proofs in LINKING.values():
+        for citation in proofs:
+            assert_cited(citation)
+    for citation, oracles in CITED:
+        assert_cited(citation, *oracles)
+
+
+def test_every_contact_handover_seam_is_pinned():
+    _, calls = scan()
+    live = set()
+    for (module, name), callers in calls.items():
+        if module == "apps.hardware_requests.contact_verification" and name in {"consume_code", "check_code"}:
+            live |= {f"{m.removeprefix('apps.')}::{q}" for m, q in callers if m != module}
+    assert live == set(CONTACT_SEAMS), "A new contact-OTP seam must prove fresh-code handover"
+
+
+def test_every_lending_contact_column_is_scoped_pii():
+    registered = {(entry.model_label, entry.field_name) for entry in registry.all_fields()}
+    for app in LENDING_APPS:
+        for model in apps.get_app_config(app).get_models():
+            for field in model._meta.concrete_fields:
+                if field.is_relation or field.get_internal_type() not in {"TextField", "CharField"}:
+                    continue
+                if any(word in field.name for word in PII_WORDS) and not field.name.endswith(("_verified", "_key", "_hash")):
+                    assert (model._meta.label, field.name) in registered, f"{model._meta.label}.{field.name} is unencrypted PII"

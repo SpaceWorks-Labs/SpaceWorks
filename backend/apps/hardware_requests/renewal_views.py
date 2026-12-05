@@ -12,6 +12,8 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.models import HardwareRequest
 from apps.makerspaces.guards import require_feature, require_module
 from apps.makerspaces.models import Makerspace
+from apps.makerspaces.servability import servable_queryset
+from .renewal_workflow import scope_member_renewal
 
 
 class LoanRenewalSerializer(serializers.Serializer):
@@ -21,7 +23,13 @@ class LoanRenewalSerializer(serializers.Serializer):
 
 
 class EmptyRenewalSerializer(serializers.Serializer):
-    pass
+    """A renewal takes no input: the policy decides the new due date, so any field is refused (decision 1231)."""
+
+    def to_internal_value(self, data):
+        value = super().to_internal_value(data)
+        if data:
+            raise serializers.ValidationError({field: "Unexpected field." for field in data})
+        return value
 
 
 class MemberLoanRenewView(APIView):
@@ -29,25 +37,30 @@ class MemberLoanRenewView(APIView):
     staff = False
 
     @extend_schema(tags=["Loans"], summary="Extend an issued loan within its policy",
-                   request={"type": "object", "properties": {}}, responses={
+                   request=EmptyRenewalSerializer, responses={
                        200: LoanRenewalSerializer, 400: ErrorSerializer,
                        401: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer,
                    })
     def post(self, request, makerspace_id, pk):
-        payload = EmptyRenewalSerializer(data=request.data)
-        payload.is_valid(raise_exception=True)
         if self.staff:
+            from apps.admin_api.permissions import gate_local_action
+            # 593(1)/733: staff standing without ACCEPT_REQUEST is 403 (the module's 404 answers first, 673); no standing is 404.
+            gate_local_action(request.user, rbac.Action.ACCEPT_REQUEST, Makerspace.objects.all(), field="pk",
+                              before=lambda space_id: require_module(space_id, "request_workflow"), pk=makerspace_id)
             spaces = rbac.scope_by_action(request.user, rbac.Action.ACCEPT_REQUEST, Makerspace.objects.all(), field="pk")
             rows = rbac.scope_by_action(request.user, rbac.Action.ACCEPT_REQUEST, HardwareRequest.objects.all())
+            makerspace = get_object_or_404(spaces, pk=makerspace_id)
         else:
-            spaces = rbac.scope_by_makerspace(request.user, Makerspace.objects.all(), makerspace_field="pk")
-            rows = rbac.scope_by_makerspace(request.user, HardwareRequest.objects.all()).filter(requester=request.user)
-        makerspace = get_object_or_404(spaces, pk=makerspace_id)
-        require_module(makerspace, "request_workflow")
-        if not self.staff:
-            require_module(makerspace, "membership")
-        require_feature(makerspace, "loans.renewals")
+            makerspace = get_object_or_404(servable_queryset(), pk=makerspace_id)
+            rows = scope_member_renewal(request.user, makerspace)
         loan = get_object_or_404(rows, pk=pk, makerspace=makerspace)
+        require_module(makerspace, "request_workflow")
+        if not self.staff:  # membership module, or the account-only switch (dec 221a)
+            from apps.hardware_requests.renewal_workflow import require_self_renewal_allowed
+            from apps.makerspaces.models_loan_policy import MakerspaceLoanPolicy
+            require_self_renewal_allowed(makerspace, MakerspaceLoanPolicy.for_makerspace(makerspace))
+        require_feature(makerspace, "loans.renewals")
+        EmptyRenewalSerializer(data=request.data).is_valid(raise_exception=True)  # authorize before validate (1169)
         updated = workflow.renew_loan(request.user, loan, staff=self.staff)
         return Response(LoanRenewalSerializer(updated).data)
 

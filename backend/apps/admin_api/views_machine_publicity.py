@@ -6,8 +6,8 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.accounts.rbac import Action
-from apps.admin_api.machine_access import resolve_machine
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.machine_access import refuse_if_retired, resolve_machine
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import services as audit
 from apps.machines import role_scope
 from apps.machines.models import Machine
@@ -20,6 +20,8 @@ class MachinePublicityView(APIView):
     permission_classes = [IsActiveStaff]
 
     def _resolve(self, user, pk):
+        gate_local_action(user, Action.MANAGE_MACHINES, Machine.objects.all(), pk=pk,
+                          before=lambda sid: require_module(sid, 'machines'))  # 593: 403 after the module gate
         machine = resolve_machine(user, pk)
         # Publishing a machine to the public catalogue is machine administration, so it
         # follows the role's machine scope rather than the bare makerspace-wide grant.
@@ -34,7 +36,7 @@ class MachinePublicityView(APIView):
         tags=['Admin machines'],
         summary='Preview a machine public listing',
         request=None,
-        responses={200: PublicMachineSerializer},
+        responses={403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."), 200: PublicMachineSerializer},
     )
     def get(self, request, pk, *args, **kwargs):
         machine = self._resolve(request.user, pk)
@@ -49,10 +51,12 @@ class MachinePublicityView(APIView):
             400: OpenApiResponse(description='Invalid publicity setting.'),
             403: OpenApiResponse(description='MANAGE_MACHINES is required.'),
             404: OpenApiResponse(description='Machine not found.'),
+            409: OpenApiResponse(description="machine_retired: the machine is retired (1136, 1190)."),
         },
     )
     def patch(self, request, pk, *args, **kwargs):
         machine = self._resolve(request.user, pk)
+        refuse_if_retired(machine)  # 1136(a), 1190
         serializer = MachinePublicitySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         is_public = serializer.validated_data['is_public']

@@ -1,0 +1,2350 @@
+{
+"anon|admin-adapter-aim|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-binding-command|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-binding-config|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-binding-create|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-binding-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-config-versions|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-credential-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-credentials|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-indicate|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-job-create|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-jog|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-log-bundle|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-poses|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-poses|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-type-profile|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-watch-create|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-watch-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-watch-snapshot|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-webhook-rotate|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-webhook|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-adapter-webhook|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-anthias-player-sync|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-anthias-player-test|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-anthias-players|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-anthias-player|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-anthias-player|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-bookable-space-booking-rules|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-bookable-space-clone|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-bookable-space-image-delete|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-bookable-space-image-finalize|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-bookable-space-image-presign|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-bookable-space-list-create|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-bookable-space-photo-order|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-bookable-space-photo-presign|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-bookable-space-photos|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-bookable-space-photo|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-bookable-space-photo|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-approve|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-arrival-confirm|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-arrival-depart|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-arrival-resolve|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-arrival-reverse|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-broadcast-cancel|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-broadcast-queue|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-broadcasts|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-cancel|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-complete|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-details-edit|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-issue-resolve|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-no-show|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-pass-preview|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-pass-template|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-pass|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-reject|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-restore|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-staff-grant-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-staff-grant-revoke|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-staff-invite-revoke|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-staff-invites|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-time-edit|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-website-assets|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-website-asset|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-website-release|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-booking-website|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-certification-grant-renew|POST": [
+410,
+"certifications_retired"
+],
+"anon|admin-certification-grant-revoke|POST": [
+410,
+"certifications_retired"
+],
+"anon|admin-certification-type-detail|DELETE": [
+410,
+"certifications_retired"
+],
+"anon|admin-certification-type-detail|PATCH": [
+410,
+"certifications_retired"
+],
+"anon|admin-certification-type-grants|POST": [
+410,
+"certifications_retired"
+],
+"anon|admin-certification-types|POST": [
+410,
+"certifications_retired"
+],
+"anon|admin-device-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-device-enrollment-create|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-device-list|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-device-revoke|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-direct-loan-booking-context|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-direct-loan-booking-context|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-guest-certification-revoke|POST": [
+410,
+"certifications_retired"
+],
+"anon|admin-incident-action-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-incident-actions|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-incident-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-incidents|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-issue-approve|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-issue-assign|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-issue-close|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-issue-dispatch|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-issue-fix|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-issue-parts|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-issue-payout|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-issue-photo-upload|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-issue-quote|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-issue-reject|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-issue-start|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-issue-triage|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-issue-unassign|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-issue-work-log|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-issues|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-label-command-list|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-loan-repairs|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-access-revoke|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-access|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-consumable-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-consumables|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-consumption-log|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-document-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-document-presign|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-documents|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-downtime|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-error-logs|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-image|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-image|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-image|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-job-assign|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-job-batch-complete|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-job-batch-start|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-job-consumables|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-job-queue-now|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-job-quote|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-job-reorder|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-job-request-changes|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-job-uncollected|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-job-urgent|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-maintenance-run|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-open-access|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-operator-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-operator-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-operators|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-publicity|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-service-file-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-service-file-finalize|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-service-file-presign|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-service-payment-mark-offline|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-service-payment-waive|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-service-printer-pool-adjustments|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-service-printer-pool-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-service-printer-pools|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-service-printer-typed-manual-usage|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-service-request-accept|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-service-request-cancel|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-service-request-collect|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-service-request-complete|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-service-request-fail|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-service-request-list-create|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-service-request-reject|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-service-request-reprint|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-service-request-start|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-session-amend|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-session-assign|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-session-confirm|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-session-stop|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-sessions|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-set-status|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-tagout-release|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-tagout|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-type-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-type-email-template-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-type-email-template-reset|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-type-integration-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-type-integration-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-type-integration-list|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-type-job-settings|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-type-policy|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-type-pricing-detail|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-type-session-settings|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-types|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-unretire|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-usage|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-warranty|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-machines|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-maintenance-log-document-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-maintenance-log-document-finalize|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-maintenance-log-document-presign|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-maintenance-log-list-create|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-maintenance-schedule-deactivate|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-maintenance-schedule-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-maintenance-schedule-list-create|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-org-hours-bank-ledger|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-org-hours-bank|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-platform-announcement-cancel|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-platform-announcements|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-platform-hosting-request-approve|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-platform-hosting-request-changes|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-platform-hosting-request-reject|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-presence-display-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-presence-display-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-presence-display-link|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-presence-display-players|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-presence-display-rotate|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-presence-displays|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-presence-end|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-presence-now-config|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-presence-privacy|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-presence-start|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-printer-binding-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-printer-binding-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-printer-binding-list|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-printer-job-apply|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-printer-job-list|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-recurring-bookings|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-request-booking-context|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-request-booking-context|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-service-state|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-shelf-checks|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-shelf-clear|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-shelf-coverage|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-shelf-show|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-space-archive|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-space-booking-list|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-space-booking-quote|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-space-organization-booking|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-space-purge|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-space-read-only-lift|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-space-read-only|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-space-schedule-cancel|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-space-schedule|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-space-suspend|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-space-transfer-ownership|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-space-unarchive|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-space-unsuspend|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-subject-maintenance-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-subject-maintenance-run|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-subject-maintenance|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-technician-consent|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-technician-defaults|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-technician-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-technician-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-technician-opt-in-link|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-technicians|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-warranty-document-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-warranty-document-presign|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-warranty-documents|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-work-order-assign|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-work-orders|POST": [
+401,
+"not_authenticated"
+],
+"anon|booking-staff-invite-redeem|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-access|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-artifact-complete|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-artifact-request|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-command-ack|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-command-lease|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-config-ack|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-events|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-hello|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-job-ack|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-job-lease|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-job-progress|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-job-report|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-kiosk-end|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-kiosk-evidence|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-kiosk-issue|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-kiosk-return|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-kiosk-scan|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-kiosk-start|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-media-recording|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-media-signal|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-media-snapshot|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-offline-decisions|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-session-start|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-session-stop|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-status|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-adapter-usage|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-command-ack|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-command-lease|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-enrollment-challenge|POST": [
+400,
+null
+],
+"anon|device-enrollment-complete|POST": [
+400,
+null
+],
+"anon|device-heartbeat|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-integration-job-report|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-label-command-result|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-printer-job-result|POST": [
+401,
+"not_authenticated"
+],
+"anon|device-printer-job-telemetry|POST": [
+401,
+"not_authenticated"
+],
+"anon|machine-material-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|machine-material-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|machine-materials|POST": [
+401,
+"not_authenticated"
+],
+"anon|machine-type-booking-defaults-apply|POST": [
+401,
+"not_authenticated"
+],
+"anon|machine-type-consumable-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|machine-type-consumable-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|machine-type-consumables|POST": [
+401,
+"not_authenticated"
+],
+"anon|machine-type-document-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|machine-type-document-presign|POST": [
+401,
+"not_authenticated"
+],
+"anon|machine-type-documents|POST": [
+401,
+"not_authenticated"
+],
+"anon|machine-type-intake|PUT": [
+401,
+"not_authenticated"
+],
+"anon|machine-type-setup|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|machine-type-template-apply|POST": [
+401,
+"not_authenticated"
+],
+"anon|machine-type-template-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|machine-type-templates|POST": [
+401,
+"not_authenticated"
+],
+"anon|maintenance-feed|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|maintenance-feed|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-adapter-watch-end|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|member-adapter-watch-signal|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-adapter-watch-start|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-adapter-watch-talk|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-booking-cancel|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-booking-checkout|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-booking-feed-settings|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|member-booking-feed-settings|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-booking-reschedule|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-booking-rotate-checkin|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-incidents|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-issue-photo-upload|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-issues|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-machine-job-approve-quote|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-machine-job-consumables|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-machine-job-decline-quote|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-machine-job-resubmit|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-machine-service-cancel|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-machine-session-start|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-machine-session-stop|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-supervised-session-close|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-supervised-session-open|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-supervised-supervisee-remove|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|member-supervised-supervisees|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-supervised-use-end|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-supervised-use-start|POST": [
+401,
+"not_authenticated"
+],
+"anon|presence-end|POST": [
+401,
+"not_authenticated"
+],
+"anon|presence-preferences|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|presence-renew|POST": [
+401,
+"not_authenticated"
+],
+"anon|presence-start|POST": [
+401,
+"not_authenticated"
+],
+"anon|public-booking-submit|POST": [
+401,
+"not_authenticated"
+],
+"anon|public-issue-photo-upload|POST": [
+404,
+"not_found"
+],
+"anon|public-issue-report|POST": [
+404,
+"not_found"
+],
+"anon|public-machine-job-submit|POST": [
+401,
+"not_authenticated"
+],
+"anon|public-machine-job-upload|POST": [
+401,
+"not_authenticated"
+],
+"anon|public-machine-service-request-submit|POST": [
+401,
+"not_authenticated"
+],
+"anon|public-printer-service-request|POST": [
+401,
+"not_authenticated"
+],
+"anon|public-printer-service-upload|POST": [
+401,
+"not_authenticated"
+],
+"anon|public-technician-opt-in|POST": [
+400,
+null
+],
+"anon|space-display-register|POST": [
+201,
+null
+],
+"member|admin-adapter-aim|POST": [
+404,
+"not_found"
+],
+"member|admin-adapter-binding-command|POST": [
+404,
+"not_found"
+],
+"member|admin-adapter-binding-config|PUT": [
+404,
+"not_found"
+],
+"member|admin-adapter-binding-create|POST": [
+404,
+"not_found"
+],
+"member|admin-adapter-binding-detail|DELETE": [
+404,
+"not_found"
+],
+"member|admin-adapter-config-versions|POST": [
+404,
+"not_found"
+],
+"member|admin-adapter-credential-detail|DELETE": [
+404,
+"not_found"
+],
+"member|admin-adapter-credentials|POST": [
+404,
+"not_found"
+],
+"member|admin-adapter-indicate|POST": [
+404,
+"not_found"
+],
+"member|admin-adapter-job-create|POST": [
+404,
+"not_found"
+],
+"member|admin-adapter-jog|POST": [
+404,
+"not_found"
+],
+"member|admin-adapter-log-bundle|POST": [
+404,
+"not_found"
+],
+"member|admin-adapter-poses|DELETE": [
+404,
+"not_found"
+],
+"member|admin-adapter-poses|PUT": [
+404,
+"not_found"
+],
+"member|admin-adapter-type-profile|PUT": [
+404,
+"not_found"
+],
+"member|admin-adapter-watch-create|POST": [
+404,
+"not_found"
+],
+"member|admin-adapter-watch-detail|DELETE": [
+404,
+"not_found"
+],
+"member|admin-adapter-watch-snapshot|POST": [
+404,
+"not_found"
+],
+"member|admin-adapter-webhook-rotate|POST": [
+404,
+"not_found"
+],
+"member|admin-adapter-webhook|DELETE": [
+404,
+"not_found"
+],
+"member|admin-adapter-webhook|PUT": [
+404,
+"not_found"
+],
+"member|admin-anthias-player-sync|POST": [
+404,
+"not_found"
+],
+"member|admin-anthias-player-test|POST": [
+404,
+"not_found"
+],
+"member|admin-anthias-players|POST": [
+404,
+"not_found"
+],
+"member|admin-anthias-player|DELETE": [
+404,
+"not_found"
+],
+"member|admin-anthias-player|PATCH": [
+404,
+"not_found"
+],
+"member|admin-bookable-space-booking-rules|PATCH": [
+404,
+"not_found"
+],
+"member|admin-bookable-space-clone|POST": [
+404,
+"not_found"
+],
+"member|admin-bookable-space-image-delete|DELETE": [
+404,
+"not_found"
+],
+"member|admin-bookable-space-image-finalize|POST": [
+404,
+"not_found"
+],
+"member|admin-bookable-space-image-presign|POST": [
+404,
+"not_found"
+],
+"member|admin-bookable-space-list-create|POST": [
+404,
+"not_found"
+],
+"member|admin-bookable-space-photo-order|PUT": [
+404,
+"not_found"
+],
+"member|admin-bookable-space-photo-presign|POST": [
+404,
+"not_found"
+],
+"member|admin-bookable-space-photos|POST": [
+404,
+"not_found"
+],
+"member|admin-bookable-space-photo|DELETE": [
+404,
+"not_found"
+],
+"member|admin-bookable-space-photo|PATCH": [
+404,
+"not_found"
+],
+"member|admin-booking-approve|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-arrival-confirm|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-arrival-depart|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-arrival-resolve|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-arrival-reverse|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-broadcast-cancel|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-broadcast-queue|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-broadcasts|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-cancel|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-complete|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-details-edit|PATCH": [
+404,
+"not_found"
+],
+"member|admin-booking-issue-resolve|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-no-show|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-pass-preview|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-pass-template|PUT": [
+404,
+"not_found"
+],
+"member|admin-booking-pass|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-reject|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-restore|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-staff-grant-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-booking-staff-grant-revoke|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-staff-invite-revoke|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-staff-invites|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-time-edit|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-website-assets|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-website-asset|DELETE": [
+404,
+"not_found"
+],
+"member|admin-booking-website-release|POST": [
+404,
+"not_found"
+],
+"member|admin-booking-website|PUT": [
+404,
+"not_found"
+],
+"member|admin-certification-grant-renew|POST": [
+410,
+"certifications_retired"
+],
+"member|admin-certification-grant-revoke|POST": [
+410,
+"certifications_retired"
+],
+"member|admin-certification-type-detail|DELETE": [
+410,
+"certifications_retired"
+],
+"member|admin-certification-type-detail|PATCH": [
+410,
+"certifications_retired"
+],
+"member|admin-certification-type-grants|POST": [
+410,
+"certifications_retired"
+],
+"member|admin-certification-types|POST": [
+410,
+"certifications_retired"
+],
+"member|admin-device-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-device-enrollment-create|POST": [
+404,
+"not_found"
+],
+"member|admin-device-list|POST": [
+404,
+"not_found"
+],
+"member|admin-device-revoke|POST": [
+404,
+"not_found"
+],
+"member|admin-direct-loan-booking-context|DELETE": [
+404,
+"not_found"
+],
+"member|admin-direct-loan-booking-context|PUT": [
+404,
+"not_found"
+],
+"member|admin-guest-certification-revoke|POST": [
+410,
+"certifications_retired"
+],
+"member|admin-incident-action-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-incident-actions|POST": [
+404,
+"not_found"
+],
+"member|admin-incident-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-incidents|POST": [
+404,
+"not_found"
+],
+"member|admin-issue-approve|POST": [
+404,
+"not_found"
+],
+"member|admin-issue-assign|POST": [
+404,
+"not_found"
+],
+"member|admin-issue-close|POST": [
+404,
+"not_found"
+],
+"member|admin-issue-dispatch|POST": [
+404,
+"not_found"
+],
+"member|admin-issue-fix|POST": [
+404,
+"not_found"
+],
+"member|admin-issue-parts|POST": [
+404,
+"not_found"
+],
+"member|admin-issue-payout|POST": [
+404,
+"not_found"
+],
+"member|admin-issue-photo-upload|POST": [
+404,
+"not_found"
+],
+"member|admin-issue-quote|POST": [
+404,
+"not_found"
+],
+"member|admin-issue-reject|POST": [
+404,
+"not_found"
+],
+"member|admin-issue-start|POST": [
+404,
+"not_found"
+],
+"member|admin-issue-triage|POST": [
+404,
+"not_found"
+],
+"member|admin-issue-unassign|POST": [
+404,
+"not_found"
+],
+"member|admin-issue-work-log|POST": [
+404,
+"not_found"
+],
+"member|admin-issues|POST": [
+404,
+"not_found"
+],
+"member|admin-label-command-list|POST": [
+404,
+"not_found"
+],
+"member|admin-loan-repairs|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-access-revoke|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-access|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-consumable-detail|DELETE": [
+404,
+"not_found"
+],
+"member|admin-machine-consumables|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-consumption-log|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-document-detail|DELETE": [
+404,
+"not_found"
+],
+"member|admin-machine-document-presign|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-documents|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-downtime|PATCH": [
+404,
+"not_found"
+],
+"member|admin-machine-error-logs|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-image|DELETE": [
+404,
+"not_found"
+],
+"member|admin-machine-image|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-image|PUT": [
+404,
+"not_found"
+],
+"member|admin-machine-job-assign|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-job-batch-complete|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-job-batch-start|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-job-consumables|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-job-queue-now|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-job-quote|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-job-reorder|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-job-request-changes|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-job-uncollected|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-job-urgent|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-maintenance-run|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-open-access|PATCH": [
+404,
+"not_found"
+],
+"member|admin-machine-operator-detail|DELETE": [
+404,
+"not_found"
+],
+"member|admin-machine-operator-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-machine-operators|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-publicity|PATCH": [
+404,
+"not_found"
+],
+"member|admin-machine-service-file-detail|DELETE": [
+404,
+"not_found"
+],
+"member|admin-machine-service-file-finalize|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-service-file-presign|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-service-payment-mark-offline|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-service-payment-waive|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-service-printer-pool-adjustments|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-service-printer-pool-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-machine-service-printer-pools|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-service-printer-typed-manual-usage|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-service-request-accept|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-service-request-cancel|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-service-request-collect|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-service-request-complete|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-service-request-fail|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-service-request-list-create|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-service-request-reject|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-service-request-reprint|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-service-request-start|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-session-amend|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-session-assign|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-session-confirm|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-session-stop|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-sessions|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-set-status|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-tagout-release|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-tagout|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-type-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-machine-type-email-template-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-machine-type-email-template-reset|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-type-integration-detail|DELETE": [
+404,
+"not_found"
+],
+"member|admin-machine-type-integration-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-machine-type-integration-list|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-type-job-settings|PUT": [
+404,
+"not_found"
+],
+"member|admin-machine-type-policy|PUT": [
+404,
+"not_found"
+],
+"member|admin-machine-type-pricing-detail|PUT": [
+404,
+"not_found"
+],
+"member|admin-machine-type-session-settings|PUT": [
+404,
+"not_found"
+],
+"member|admin-machine-types|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-unretire|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-usage|POST": [
+404,
+"not_found"
+],
+"member|admin-machine-warranty|PUT": [
+404,
+"not_found"
+],
+"member|admin-machines|POST": [
+404,
+"not_found"
+],
+"member|admin-maintenance-log-document-detail|DELETE": [
+404,
+"not_found"
+],
+"member|admin-maintenance-log-document-finalize|POST": [
+404,
+"not_found"
+],
+"member|admin-maintenance-log-document-presign|POST": [
+404,
+"not_found"
+],
+"member|admin-maintenance-log-list-create|POST": [
+404,
+"not_found"
+],
+"member|admin-maintenance-schedule-deactivate|POST": [
+404,
+"not_found"
+],
+"member|admin-maintenance-schedule-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-maintenance-schedule-list-create|POST": [
+404,
+"not_found"
+],
+"member|admin-org-hours-bank-ledger|POST": [
+404,
+"not_found"
+],
+"member|admin-org-hours-bank|PATCH": [
+404,
+"not_found"
+],
+"member|admin-platform-announcement-cancel|POST": [
+403,
+"permission_denied"
+],
+"member|admin-platform-announcements|POST": [
+403,
+"permission_denied"
+],
+"member|admin-platform-hosting-request-approve|POST": [
+403,
+"permission_denied"
+],
+"member|admin-platform-hosting-request-changes|POST": [
+403,
+"permission_denied"
+],
+"member|admin-platform-hosting-request-reject|POST": [
+403,
+"permission_denied"
+],
+"member|admin-presence-display-detail|DELETE": [
+404,
+"not_found"
+],
+"member|admin-presence-display-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-presence-display-link|POST": [
+404,
+"not_found"
+],
+"member|admin-presence-display-players|PUT": [
+404,
+"not_found"
+],
+"member|admin-presence-display-rotate|POST": [
+404,
+"not_found"
+],
+"member|admin-presence-displays|POST": [
+404,
+"not_found"
+],
+"member|admin-presence-end|POST": [
+404,
+"not_found"
+],
+"member|admin-presence-now-config|PUT": [
+404,
+"not_found"
+],
+"member|admin-presence-privacy|PATCH": [
+404,
+"not_found"
+],
+"member|admin-presence-start|POST": [
+404,
+"not_found"
+],
+"member|admin-printer-binding-detail|DELETE": [
+404,
+"not_found"
+],
+"member|admin-printer-binding-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-printer-binding-list|POST": [
+404,
+"not_found"
+],
+"member|admin-printer-job-apply|POST": [
+404,
+"not_found"
+],
+"member|admin-printer-job-list|POST": [
+404,
+"not_found"
+],
+"member|admin-recurring-bookings|POST": [
+404,
+"not_found"
+],
+"member|admin-request-booking-context|DELETE": [
+404,
+"not_found"
+],
+"member|admin-request-booking-context|PUT": [
+404,
+"not_found"
+],
+"member|admin-service-state|POST": [
+404,
+"not_found"
+],
+"member|admin-shelf-checks|POST": [
+404,
+"not_found"
+],
+"member|admin-shelf-clear|POST": [
+404,
+"not_found"
+],
+"member|admin-shelf-coverage|POST": [
+404,
+"not_found"
+],
+"member|admin-shelf-show|POST": [
+404,
+"not_found"
+],
+"member|admin-space-archive|POST": [
+404,
+"not_found"
+],
+"member|admin-space-booking-list|POST": [
+404,
+"not_found"
+],
+"member|admin-space-booking-quote|POST": [
+404,
+"not_found"
+],
+"member|admin-space-organization-booking|POST": [
+404,
+"not_found"
+],
+"member|admin-space-purge|POST": [
+404,
+"not_found"
+],
+"member|admin-space-read-only-lift|POST": [
+404,
+"not_found"
+],
+"member|admin-space-read-only|POST": [
+404,
+"not_found"
+],
+"member|admin-space-schedule-cancel|POST": [
+404,
+"not_found"
+],
+"member|admin-space-schedule|POST": [
+404,
+"not_found"
+],
+"member|admin-space-suspend|POST": [
+404,
+"not_found"
+],
+"member|admin-space-transfer-ownership|POST": [
+404,
+"not_found"
+],
+"member|admin-space-unarchive|POST": [
+404,
+"not_found"
+],
+"member|admin-space-unsuspend|POST": [
+404,
+"not_found"
+],
+"member|admin-subject-maintenance-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-subject-maintenance-run|POST": [
+404,
+"not_found"
+],
+"member|admin-subject-maintenance|POST": [
+404,
+"not_found"
+],
+"member|admin-technician-consent|POST": [
+404,
+"not_found"
+],
+"member|admin-technician-defaults|POST": [
+404,
+"not_found"
+],
+"member|admin-technician-detail|DELETE": [
+404,
+"not_found"
+],
+"member|admin-technician-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-technician-opt-in-link|POST": [
+404,
+"not_found"
+],
+"member|admin-technicians|POST": [
+404,
+"not_found"
+],
+"member|admin-warranty-document-detail|DELETE": [
+404,
+"not_found"
+],
+"member|admin-warranty-document-presign|POST": [
+404,
+"not_found"
+],
+"member|admin-warranty-documents|POST": [
+404,
+"not_found"
+],
+"member|admin-work-order-assign|POST": [
+404,
+"not_found"
+],
+"member|admin-work-orders|POST": [
+404,
+"not_found"
+],
+"member|booking-staff-invite-redeem|POST": [
+400,
+null
+],
+"member|machine-material-detail|DELETE": [
+404,
+"not_found"
+],
+"member|machine-material-detail|PATCH": [
+404,
+"not_found"
+],
+"member|machine-materials|POST": [
+404,
+"not_found"
+],
+"member|machine-type-booking-defaults-apply|POST": [
+404,
+"not_found"
+],
+"member|machine-type-consumable-detail|DELETE": [
+404,
+"not_found"
+],
+"member|machine-type-consumable-detail|PATCH": [
+404,
+"not_found"
+],
+"member|machine-type-consumables|POST": [
+404,
+"not_found"
+],
+"member|machine-type-document-detail|DELETE": [
+404,
+"not_found"
+],
+"member|machine-type-document-presign|POST": [
+404,
+"not_found"
+],
+"member|machine-type-documents|POST": [
+404,
+"not_found"
+],
+"member|machine-type-intake|PUT": [
+404,
+"not_found"
+],
+"member|machine-type-setup|PATCH": [
+404,
+"not_found"
+],
+"member|machine-type-template-apply|POST": [
+404,
+"not_found"
+],
+"member|machine-type-template-detail|DELETE": [
+404,
+"not_found"
+],
+"member|machine-type-templates|POST": [
+404,
+"not_found"
+],
+"member|maintenance-feed|DELETE": [
+404,
+"not_found"
+],
+"member|maintenance-feed|POST": [
+404,
+"not_found"
+],
+"anon|admin-machine-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"member|admin-machine-detail|PATCH": [
+404,
+"not_found"
+],
+"anon|admin-machine-retire|POST": [
+401,
+"not_authenticated"
+],
+"member|admin-machine-retire|POST": [
+404,
+"not_found"
+],
+"anon|admin-asset-warranty|PUT": [
+401,
+"not_authenticated"
+],
+"member|admin-asset-warranty|PUT": [
+404,
+"not_found"
+],
+"anon|admin-bookable-space-deactivate|POST": [
+401,
+"not_authenticated"
+],
+"member|admin-bookable-space-deactivate|POST": [
+404,
+"not_found"
+],
+"anon|admin-bookable-space-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"member|admin-bookable-space-detail|PATCH": [
+404,
+"not_found"
+],
+"anon|admin-work-order-status|POST": [
+401,
+"not_authenticated"
+],
+"member|admin-work-order-status|POST": [
+404,
+"not_found"
+]
+}

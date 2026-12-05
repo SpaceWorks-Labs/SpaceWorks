@@ -1,6 +1,9 @@
+import { t } from "@lingui/core/macro";
+import { useId } from "react";
 import { Modal } from "./Modal";
+import { ErrorBlock } from "./ErrorBlock";
 
-type ConfirmDialogProps = {
+export type ConfirmDialogProps = {
   open: boolean;
   title: string;
   message: string;
@@ -10,31 +13,41 @@ type ConfirmDialogProps = {
   onConfirm: () => void;
   onCancel: () => void;
   pending?: boolean;
+  safePrimary?: boolean;
+  /** A failed confirm shows its refusal inside the dialog, not behind the modal (UX-B 1.0.0). */
+  error?: unknown;
 };
 
 export function ConfirmDialog({
   open,
   title,
   message,
-  confirmLabel = "Confirm",
-  cancelLabel = "Cancel",
+  confirmLabel = t`Confirm`,
+  cancelLabel = t`Cancel`,
   tone = "default",
   onConfirm,
   onCancel,
   pending = false,
+  safePrimary = false,
+  error,
 }: ConfirmDialogProps) {
+  const messageId = useId();
+  // The consequence is read with the title, and an in-flight confirm cannot be dismissed by
+  // Escape or the backdrop. (role stays "dialog": every screen and test finds confirms by it.)
   return (
     <Modal
       open={open}
       onClose={onCancel}
       title={title}
+      busy={pending}
+      describedBy={messageId}
       footer={(
-        <div className="desk-actions flex flex-wrap justify-end gap-2">
-          <button className="desk-button" type="button" disabled={pending} onClick={onCancel}>
+        <div className="desk-actions flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+          <button className={`${safePrimary ? "desk-button-primary" : "desk-button"} w-full sm:w-auto`} type="button" disabled={pending} onClick={onCancel}>
             {cancelLabel}
           </button>
           <button
-            className={tone === "danger" ? "desk-button-danger" : "desk-button"}
+            className={`${safePrimary ? "desk-button-danger-outline" : tone === "danger" ? "desk-button-danger" : "desk-button-primary"} w-full sm:w-auto`}
             type="button"
             disabled={pending}
             onClick={onConfirm}
@@ -44,7 +57,8 @@ export function ConfirmDialog({
         </div>
       )}
     >
-      <p className="text-sm text-muted">{message}</p>
+      <p id={messageId} className={tone === "danger" ? "break-words rounded-control border border-danger-line bg-panel p-4 text-sm text-danger" : "break-words text-sm text-muted"}>{message}</p>
+      {error ? <ErrorBlock className="mt-3" error={error} /> : null}
     </Modal>
   );
 }

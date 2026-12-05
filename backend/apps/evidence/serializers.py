@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from django.conf import settings
 from rest_framework import serializers
 
@@ -5,18 +6,20 @@ from apps.evidence.models import EvidencePhoto
 
 
 class EvidenceUrlRequestSerializer(serializers.Serializer):
+    """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
+    size = serializers.IntegerField(required=False, min_value=1)
     evidence_type = serializers.ChoiceField(choices=EvidencePhoto.EvidenceType.choices)
-    content_type = serializers.CharField()
+    content_type = serializers.CharField(max_length=127)
     size_bytes = serializers.IntegerField(required=False, allow_null=True, min_value=0)
 
     def validate_content_type(self, value):
         if value not in settings.EVIDENCE_ALLOWED_MIME:
-            raise serializers.ValidationError("Unsupported evidence content type.")
+            raise serializers.ValidationError(gettext("Unsupported evidence content type."))
         return value
 
 
 class EvidenceUrlResponseSerializer(serializers.Serializer):
-    evidence_id = serializers.IntegerField()
+    evidence_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     upload_url = serializers.URLField()
     fields = serializers.DictField()
     object_key = serializers.CharField()
@@ -68,13 +71,13 @@ class EvidenceRetentionPatchSerializer(serializers.Serializer):
         # Checked against the CURRENT presign TTL, so a stale value can never be saved.
         if value is not None and value * 86400 <= settings.EVIDENCE_URL_TTL_SECONDS:
             raise serializers.ValidationError(
-                "Abandoned-upload age must be longer than the evidence upload URL lifetime."
+                gettext("Abandoned-upload age must be longer than the evidence upload URL lifetime.")
             )
         return value
 
     def validate(self, attrs):
         if not attrs:
-            raise serializers.ValidationError("Provide at least one policy field.")
+            raise serializers.ValidationError(gettext("Provide at least one policy field."))
         return attrs
 
 

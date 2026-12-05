@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -5,6 +6,7 @@ from apps.data_export.models import DataExportJob
 
 from .models_import_job import ImportIdentityDecision, TenantImportJob
 from .models_protocol import DisclosureClosureApproval, MigrationPairing
+from apps.core.input_bounds import MaxItemsValidator, bounded_json_dict
 
 
 class TypedErrorSerializer(serializers.Serializer):
@@ -23,6 +25,7 @@ class FieldValidationErrorSerializer(serializers.Serializer):
     approval_id = serializers.ListField(child=serializers.CharField(), required=False)
     target_age_recipient = serializers.ListField(child=serializers.CharField(), required=False)
     archive = serializers.ListField(child=serializers.CharField(), required=False)
+    archive_bytes = serializers.ListField(child=serializers.CharField(), required=False)
     source_archive_digest = serializers.ListField(child=serializers.CharField(), required=False)
     target_identity = serializers.ListField(child=serializers.CharField(), required=False)
     receipt = serializers.ListField(child=serializers.CharField(), required=False)
@@ -37,6 +40,26 @@ class ClosureIdentitySerializer(serializers.Serializer):
     display_name = serializers.CharField(allow_blank=True)
     phone = serializers.CharField(allow_blank=True)
     date_joined = serializers.DateTimeField()
+    account_kind = serializers.CharField(
+        required=False, help_text="member (a person), platform, or staff (an inert merged shell).")
+    holds_staff_roles = serializers.BooleanField(
+        required=False, help_text="Import review only: the person holds staff-track roles in the archived space.")
+    pii_masked = serializers.BooleanField(read_only=True, required=False)
+
+    def to_representation(self, instance):
+        """Mask email, phone and name for a superadmin with no PII window (#114).
+
+        The closure digest is computed from the real values and never from this output,
+        so approving a masked closure still binds the exact identities it names.
+        """
+        data = super().to_representation(instance)
+        request = self.context.get("request")
+        from apps.accounts.pii_presentation import ACCOUNT_PII_FIELDS, mask_data, pii_visible
+        if request is not None and not pii_visible(
+            request.user, self.context.get("makerspace_id"), subject=instance["id"]
+        ) and mask_data(data, ACCOUNT_PII_FIELDS):
+            data["pii_masked"] = True
+        return data
 
 
 class PendingClosureSerializer(serializers.Serializer):
@@ -45,18 +68,18 @@ class PendingClosureSerializer(serializers.Serializer):
 
 
 class IdentityDisclosureDecisionSerializer(serializers.Serializer):
-    user_id = serializers.IntegerField()
+    user_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     approved = serializers.BooleanField()
 
 
 class ClosureApprovalCreateSerializer(serializers.Serializer):
     digest = serializers.CharField(min_length=64, max_length=64)
-    decisions = IdentityDisclosureDecisionSerializer(many=True)
+    decisions = IdentityDisclosureDecisionSerializer(many=True, max_length=20000)
 
     def validate_decisions(self, values):
         ids = [item["user_id"] for item in values]
         if len(ids) != len(set(ids)):
-            raise serializers.ValidationError("Each closure identity may appear only once.")
+            raise serializers.ValidationError(gettext("Each closure identity may appear only once."))
         return values
 
 
@@ -71,10 +94,10 @@ class ClosureApprovalSerializer(serializers.ModelSerializer):
             "approved_at", "revoked_at",
         )
 
-    def get_identity_count(self, obj):
+    def get_identity_count(self, obj) -> int:
         return len(obj.identity_ids)
 
-    def get_approved_count(self, obj):
+    def get_approved_count(self, obj) -> int:
         return len(obj.approved_identity_ids)
 
 
@@ -98,7 +121,7 @@ class MigrationExportJobSerializer(serializers.ModelSerializer):
             "created_at", "started_at", "completed_at", "expires_at",
         )
 
-    def get_source_retention_notice(self, obj):
+    def get_source_retention_notice(self, obj) -> str:
         return (
             "Migration does not delete the source tenant. Cutover archives it through "
             "the two-key receipt flow, and archives are outside the purge guarantee."
@@ -106,12 +129,12 @@ class MigrationExportJobSerializer(serializers.ModelSerializer):
 
 
 class ImportCreateSerializer(serializers.Serializer):
-    archive = serializers.FileField(write_only=True)
+    archive = serializers.FileField(write_only=True, max_length=255)
     source_archive_digest = serializers.RegexField(r"^[0-9a-f]{64}$")
 
     def validate_archive(self, value):
         if value.size <= 0:
-            raise serializers.ValidationError("The encrypted archive is empty.")
+            raise serializers.ValidationError(gettext("The encrypted archive is empty."))
         return value
 
 
@@ -131,9 +154,11 @@ class ImportJobSerializer(serializers.ModelSerializer):
             "aggregate_outcome", "failure_code", "failure_detail", "created_at",
             "updated_at", "expires_at", "terminal_at", "scrubbed_at",
             "source_retention_notice",
+            "upload_total_bytes", "upload_received_bytes",
         )
+        read_only_fields = ("upload_total_bytes", "upload_received_bytes")
 
-    def get_identity_count(self, obj):
+    def get_identity_count(self, obj) -> int:
         return obj.identity_decisions.count()
 
     @extend_schema_field(serializers.CharField(allow_null=True))
@@ -141,7 +166,7 @@ class ImportJobSerializer(serializers.ModelSerializer):
         target = obj.target_makerspace
         return target.lifecycle_state if target is not None else None
 
-    def get_source_retention_notice(self, obj):
+    def get_source_retention_notice(self, obj) -> str:
         return (
             "Migration does not delete the source tenant. Cutover archives it, and "
             "archives are outside the purge guarantee."
@@ -156,42 +181,51 @@ class ImportIdentityDecisionSerializer(serializers.Serializer):
     membership_disposition = serializers.ChoiceField(
         choices=ImportIdentityDecision.MembershipDisposition.choices
     )
-    target_user_id = serializers.IntegerField(required=False, allow_null=True)
+    target_user_id = serializers.IntegerField(required=False, allow_null=True, min_value=1, max_value=9223372036854775807)
+    grant_staff_roles = serializers.BooleanField(
+        required=False, default=False,
+        help_text="link_existing only: keep the person's staff-track roles ACTIVE. Without it a "
+                  "linked person's staff roles arrive revoked (audited tenant_migration.staff_roles_granted).",
+    )
 
     def validate(self, attrs):
         target = attrs.get("target_user_id")
         linked = attrs["identity_resolution"] == "link_existing"
         if linked != (target is not None):
             raise serializers.ValidationError(
-                {"target_user_id": "Required only for link_existing decisions."}
+                {"target_user_id": gettext("Required only for link_existing decisions.")}
+            )
+        if attrs.get("grant_staff_roles") and not linked:
+            raise serializers.ValidationError(
+                {"grant_staff_roles": gettext("Only a linked person's staff roles take an explicit grant.")}
             )
         return attrs
 
 
 class ImportDecisionListSerializer(serializers.Serializer):
-    decisions = ImportIdentityDecisionSerializer(many=True)
+    decisions = ImportIdentityDecisionSerializer(many=True, max_length=20000)
 
     def validate_decisions(self, values):
         source_ids = [item["source_user_id"] for item in values]
         targets = [item["target_user_id"] for item in values if item.get("target_user_id")]
         if len(source_ids) != len(set(source_ids)):
-            raise serializers.ValidationError("Each source identity may appear only once.")
+            raise serializers.ValidationError(gettext("Each source identity may appear only once."))
         if len(targets) != len(set(targets)):
-            raise serializers.ValidationError("A target account may be linked only once.")
+            raise serializers.ValidationError(gettext("A target account may be linked only once."))
         from apps.accounts.models import User
 
         existing = set(User.objects.filter(pk__in=targets).values_list("pk", flat=True))
         if existing != set(targets):
-            raise serializers.ValidationError("A linked target account does not exist.")
+            raise serializers.ValidationError(gettext("A linked target account does not exist."))
         return values
 
 
 class ImportRunSerializer(serializers.Serializer):
-    target_identity = serializers.DictField(required=False, default=dict)
+    target_identity = serializers.DictField(required=False, default=dict, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
 
     def validate_target_identity(self, value):
         if set(value) - {"name", "slug"}:
-            raise serializers.ValidationError("Only name and slug may be overridden.")
+            raise serializers.ValidationError(gettext("Only name and slug may be overridden."))
         return value
 
 
@@ -210,12 +244,12 @@ class PairingCreateSerializer(serializers.Serializer):
     migration_id = serializers.UUIDField()
     source_tenant_id = serializers.CharField(max_length=64)
     archive_digest = serializers.RegexField(r"^[0-9a-f]{64}$")
-    source = serializers.DictField()
-    target = serializers.DictField()
+    source = serializers.DictField(child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
+    target = serializers.DictField(child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
 
 
 class ReceiptEnvelopeSerializer(serializers.Serializer):
-    payload = serializers.DictField()
+    payload = bounded_json_dict(500)
     signer_fingerprint = serializers.CharField(max_length=64)
     signature = serializers.CharField(max_length=88)
 

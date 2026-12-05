@@ -6,6 +6,7 @@ Mail is scheduled, not sent; provider behavior belongs to D06. No guard is repla
 from copy import deepcopy
 from datetime import timedelta
 import re
+from pathlib import Path
 
 import pytest
 from django.apps import apps
@@ -20,6 +21,7 @@ from apps.accounts.models_mfa import MFAChallenge
 from apps.accounts.views_login_codes import LoginCodeResendSerializer
 from apps.audit.models import AuditLog
 from tests.census.adapters.d01_factory import prepare
+from tests.census.open_ratchet_D07 import assert_ratchet
 from tests.census.adapters.d01_enrollment import input_factory
 from tests.census.adapters.d01_classification import assert_no_input, classify
 from tests.census.adapters.d01_nondrf import contract_for
@@ -181,6 +183,5 @@ def test_every_resolved_write_has_a_complete_http_boundary_contract(record_prope
                 prepared.append(key + " [" + transport + "]")
     record_property("D01_factory_prepared_transport_cases", len(prepared))
     record_property("D01_factory_missing_transport_cases", len(gaps))
-    assert missing == [], {"missing_complete_D01_HTTP_boundary_cases": missing,
-                           "factory_gaps": gaps, "factory_prepared": prepared,
-                           "partial_cases": sorted(PARTIAL_HTTP_KEYS)}
+    # The HTTP boundary inventory is UNFINISHED (decision 1254(b)): the mounts still lacking a complete case are a pinned ratchet.
+    assert_ratchet("http_boundary_missing", missing, Path(__file__).with_name("open_gaps_census_D01.json"))

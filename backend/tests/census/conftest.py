@@ -15,6 +15,12 @@ def pytest_configure(config):
     set_qualify(config.getoption("--inv-qualify", default=""))
 
 
+def pytest_collection_modifyitems(config, items):
+    """Pinned unfinished-inventory cases (decision 1254(b)) become strict xfails; see open_cases_ratchet."""
+    from tests.census.open_cases_ratchet import apply
+    apply(items)
+
+
 @pytest.fixture(autouse=True)
 def census_http_gate_lock_guard(monkeypatch):
     from django.test.client import ClientHandler

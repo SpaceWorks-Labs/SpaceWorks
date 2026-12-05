@@ -154,9 +154,10 @@ def round2_registry():
         LoanReminderOffsetsField: _json(
             "Pass-through JSON list; size bound is default_validators (service validates the hours).",
             ("apps.admin_api.serializers_loan_policy:LoanReminderOffsetsField", "d3b94e757226e973")),
+        # 1290 sweep: pin the expanded policy schema and retained 100-item decoder bound; backend/apps/integrations/serializers_timing.py:8-25
         MoneyTimingOptionsField: _json(
-            "Pass-through JSON object; size bound is default_validators (service validates the policy).",
-            ("apps.integrations.serializers_timing:MoneyTimingOptionsField", "4b11cca44ed8a98e")),
+            "JSON input capped at 100 items; validate_event_options checks allowed keys, offsets and digest values.",
+            ("apps.integrations.serializers_timing:MoneyTimingOptionsField", "4d52c6f5be18dfff")),
         PackConfigurationField: _json(
             "Pass-through JSON object (signed pack); size bound is default_validators.",
             ("apps.admin_api.serializers_space_packs:PackConfigurationField", "f258783c06c33b25")),

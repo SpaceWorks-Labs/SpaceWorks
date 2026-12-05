@@ -56,10 +56,13 @@ RAW_INPUTS = {
     ("ApplePassLogView", "POST"): raw(
         (), "Apple device diagnostics: the handler reads nothing from the request and stores or logs nothing.",
         markers=("nothing is stored or logged",)),
+    # 1290 sweep: pin the typed, bounded push token check before registration; backend/apps/card_designs/wallet/views_apple.py:55-63
     ("ApplePassRegistrationView", "POST"): raw(
-        {"data"}, "Apple PassKit registration: one optional pushToken read by hand, authenticated by the "
-        "ApplePass authorization header and truncated to PUSH_TOKEN_MAX by register_device.",
-        markers=('(request.data or {}).get("pushToken", "")',)),
+        {"data"}, "Apple PassKit registration: the ApplePass authorization header is checked first. "
+        "A JSON object must supply a nonblank string token of at most PUSH_TOKEN_MAX characters.",
+        markers=('request.data.get("pushToken") if isinstance(request.data, dict) else None',
+                 'if not isinstance(push, str) or not push.strip() or len(push) > PUSH_TOKEN_MAX:',
+                 'raise ValidationError({"detail": gettext("Send a valid push token.")})')),
     ("OneClickUnsubscribeView", "POST"): raw(
         {"data"}, "RFC 8058 one-click unsubscribe: the signed path token is the authority and the only body key is "
         "the literal List-Unsubscribe=One-Click, compared by hand (anything else is a 400).",

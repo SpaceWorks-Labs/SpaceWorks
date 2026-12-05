@@ -107,6 +107,7 @@ def refusal_contract(root, path, case, ordinary):
     from apps.events.hackathons.admission_inputs import ApplicationInput
     from apps.events.hackathons.admission_errors import ProgrammeError
     from apps.events.staged_forms.serializers import StageCommand
+    from apps.id_programmes.serializers import ImportCommitSerializer, ImportPreviewSerializer
 
     # serializers_arrival.py:13-17 deliberately conceals all malformed tokens.
     if type(root) is BookingCredentialSerializer:
@@ -114,6 +115,9 @@ def refusal_contract(root, path, case, ordinary):
     # admission_inputs.py wraps field failures in a stable typed envelope.
     if isinstance(root, ApplicationInput):
         return ProgrammeError, 400, ordinary, "invalid_admission_input"
+    # 1290 sweep: both CSV text decoders map the oversized content error to file/invalid; backend/apps/id_programmes/serializers.py:107-119
+    if type(root) in (ImportPreviewSerializer, ImportCommitSerializer) and path == ("content",) and case.code == "max_length":
+        return ValidationError, 400, {"file": "invalid"}, None
     # StageCommand.to_internal_value checks JSON type before DRF conversion.
     if isinstance(root, StageCommand) and len(path) == 1:
         from rest_framework import serializers as s

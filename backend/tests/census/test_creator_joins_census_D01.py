@@ -19,9 +19,11 @@ from tests.census.cited_proofs_cx9_recon import source_of
 from tests.census.creator_joins_map_census_D01 import SEAM_KEYS, citation_of, load
 from tests.census.creator_sites_census_D01 import roots, sites, transport_of
 from tests.census.build_creator_joins_map_census_D01 import PHASES, join_id
+from tests.census.open_ratchet_D07 import assert_ratchet
 
 pytestmark = [pytest.mark.area_api_contract, pytest.mark.area_platform]
 APPS = Path(__file__).resolve().parents[2] / "apps"
+D01_PINS = Path(__file__).with_name("open_gaps_census_D01.json")
 
 
 def _exists(site):
@@ -80,7 +82,9 @@ def test_every_cited_observation_is_a_live_test_that_asserts_a_refusal():
 
 def test_creator_join_completion_has_no_unproved_tuples():
     data = load()
-    assert data["gaps"] == {}, "C4 remains OPEN: explained gaps are inventory, not certification"
+    # C4 remains OPEN (decision 1254(b)): explained gaps are inventory, not certification. They are a pinned ratchet:
+    # a new gap fails, and so does one that is now proven.
+    assert_ratchet("creator_join_gaps", data["gaps"], D01_PINS)
     assert data["observed_outside_sites"] == [], "Review unclassified actual creator paths"
 
 

@@ -68,7 +68,10 @@ def snapshot(querysets):
 # apps/accounts/device_activity.py inserts the per-day activity row, see support_census_D10). Nothing else
 # about the grant, and nothing in any other table, is allowed to change.
 GRANT_BOOKKEEPING_COLUMNS = {"accounts.DeviceGrant": ("last_used_at",)}
-ACTIVITY_BOOKKEEPING_TABLES = frozenset({"accounts.DeviceActivityDay"})
+# accounts.ChannelUsageDay is the same kind of row: per-channel API-call COUNTS (no person, session or path;
+# apps/accounts/models_activity.py:39-43) that apps/accounts/channel_usage.py:75-90 flushes from an in-process
+# buffer on a timer, so a flush can land inside a refused call on any channel (observed on android).
+ACTIVITY_BOOKKEEPING_TABLES = frozenset({"accounts.DeviceActivityDay", "accounts.ChannelUsageDay"})
 
 
 def database_snapshot(*, settings_space=None, omit_audit=False):

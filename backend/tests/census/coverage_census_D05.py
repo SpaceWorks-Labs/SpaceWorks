@@ -62,6 +62,8 @@ PROOFS = {
     "payments/pricing/quotes.py:money": A,
     "payments/tax/apportion.py:apportion_figures": "test_tax_census_D05.py::test_partial_full_and_zero_credit_note_figures",
     "payments/tax/snapshot.py:freeze_for_charge": "test_tax_census_D05.py::test_charge_freezes_the_computed_figures_without_repricing",
+    # 1290 sweep: join purchase unit-cost rounding to its ledger case; backend/apps/procurement/services_bought.py:89-98
+    "procurement/services_bought.py:mark_bought": "test_domain_math_census_D05.py::test_mark_bought_rounds_unit_cost_and_preserves_expense_total",
     "shop/orders_core.py:create_order": S,
     "shop/services_returns.py:_share": "test_arithmetic_census_D05.py::test_event_seat_and_shop_unit_refund_shares_floor_without_overpaying",
     "shop/tax_lines.py:line_taxes": "test_tax_census_D05.py::test_shop_line_tax_and_frozen_charge_totals_agree",

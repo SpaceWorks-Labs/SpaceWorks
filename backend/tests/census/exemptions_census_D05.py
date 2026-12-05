@@ -106,7 +106,7 @@ QUANTIZER_EXEMPTIONS = {
     "payments/document_pdf_assets.py:normalize_logo": "Image scale uses Decimal.quantize; no monetary calculation.",
     "payments/donations/reports.py:_per_month": "Analytical pledge equivalent uses ISO precision, not the provider charge grid.",
     "payments/donations/reports.py:_campaign_rows": "Local quantize is percent_of_goal only; amounts stay currency-grouped.",
-    "payments/donations/services.py:clean_amount": "Thousandth input normalization is followed by a currency-aware q equality check.",
+    # 1290 sweep: clean_amount delegates to quantize_money and rejects unequal input, so its case lives in PROOFS; backend/apps/payments/donations/services.py:42-45
     "payments/event_payouts/decision_snapshots.py:line": "Revalidates FX integer-minor-unit snapshot, not a major-unit charge.",
     "payments/money.py:to_minor_units": "Canonical ISO minor-unit conversion primitive.",
     "payments/money.py:quantize_money": "The canonical major-unit quantizer itself.",
@@ -125,5 +125,5 @@ QUANTIZER_DEFECTS = {
     "operations/reports_membership_revenue.py:_space_rows": "CENSUS-D05-4: membership MRR ARR ARPU round every currency to hundredths",
     "payments/refund_policy.py:round_down": "CENSUS-D05-5: refund floor duplicates quantize_money instead of delegating ROUND_DOWN",
     "payments/tax/engine.py:q": "CENSUS-D05-6: tax q duplicates quantize_money instead of delegating HALF_UP",
-    "procurement/services_bought.py:mark_bought": "CENSUS-D05-7: backend/apps/procurement/services_bought.py:96; delegate unit-cost rounding to a shared three-place rate helper with explicit HALF_UP",
+    # 1290 sweep: retire CENSUS-D05-7's local-quantizer xfail after delegation to quantize_money; backend/apps/procurement/services_bought.py:97
 }

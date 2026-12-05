@@ -7,6 +7,7 @@ import pytest
 from apps.audit.models import AuditLog
 from apps.events.invites import code_digest
 from apps.events.models import EventOrder, EventOrderLine, EventPromoCode, EventTicketType
+from apps.events.orders_errors import OrderRefused
 from apps.events.orders_quote import build_quote
 from apps.events.orders_refunds import policy_share
 from apps.events.orders_type_change import change_type
@@ -43,21 +44,42 @@ def use_currency(world, currency):
     settings.save()
 
 
-@pytest.mark.parametrize("currency,raw,expected", [
-    ("usd", "1.235", "1.24"), ("kwd", "1.235", "1.24"), ("jpy", "9.500", "10"),
-    ("usd", "0", "0"), ("kwd", "0", "0"), ("jpy", "0", "0"),
+@pytest.mark.parametrize("pricing_mode,currency,raw,expected", [
+    ("fixed", "usd", "1.235", "1.24"), ("fixed", "kwd", "1.235", "1.24"), ("fixed", "jpy", "9.500", "10"),
+    ("fixed", "usd", "0", "0"), ("fixed", "kwd", "0", "0"), ("fixed", "jpy", "0", "0"),
+    # 1290 sweep: refuse a sub-cent USD bid; backend/apps/events/orders_quote.py:88-90
+    pytest.param("pwyw", "usd", "1.235", None, id="pwyw-usd-1.235-1.24"),
+    ("pwyw", "kwd", "1.235", "1.24"),
+    # 1290 sweep: refuse a fractional JPY bid; backend/apps/events/orders_quote.py:88-90
+    pytest.param("pwyw", "jpy", "9.500", None, id="pwyw-jpy-9.500-10"),
+    ("pwyw", "usd", "0", "0"), ("pwyw", "kwd", "0", "0"), ("pwyw", "jpy", "0", "0"),
+    # 1290 sweep: accept a bid at USD precision; backend/apps/events/orders_quote.py:87-94
+    ("pwyw", "usd", "1.24", "1.24"),
+    # 1290 sweep: accept a bid at JPY precision; backend/apps/events/orders_quote.py:87-94
+    ("pwyw", "jpy", "10", "10"),
+    # 1290 sweep: accept a zero bid expressed at USD precision; backend/apps/events/orders_quote.py:87-94
+    ("pwyw", "usd", "0.00", "0"),
 ])
-@pytest.mark.parametrize("pricing_mode", ["fixed", "pwyw"])
 def test_real_order_quote_zero_and_minor_unit_rounding(events_world, currency, raw, expected, pricing_mode):
     w = events_world
     use_currency(w, currency)
     ticket = EventTicketType.objects.create(makerspace=w.space, event=w.event, name="Census ticket",
                                             amount=Decimal(raw), pricing_mode=pricing_mode)
     before = AuditLog.objects.count()
-    priced = build_quote(w.event, None, {"tickets": [{"ticket_type_id": ticket.pk, "quantity": 1, "amount": raw}]})
-    assert (priced.quote.currency, priced.quote.total, priced.seats) == (currency, Decimal(expected), 1)
-    assert [(row.gross, row.discount, row.net) for row in priced.quote.lines] == [
-        (Decimal(expected), Decimal(0), Decimal(expected))]
+    body = {"tickets": [{"ticket_type_id": ticket.pk, "quantity": 1, "amount": raw}]}
+    # 1290 sweep: pin the typed 400 and ticket identity for over-precise bids; backend/apps/events/orders_errors.py:14,25-28
+    if expected is None:
+        with pytest.raises(OrderRefused) as refused:
+            build_quote(w.event, None, body)
+        error = refused.value
+        assert (type(error), error.status_code, error.code) == (OrderRefused, 400, "invalid_amount_precision")
+        assert set(error.detail) == {"detail", "code", "ticket_type_id"}
+        assert (error.detail["code"], error.detail["ticket_type_id"]) == ("invalid_amount_precision", str(ticket.pk))
+    else:
+        priced = build_quote(w.event, None, body)
+        assert (priced.quote.currency, priced.quote.total, priced.seats) == (currency, Decimal(expected), 1)
+        assert [(row.gross, row.discount, row.net) for row in priced.quote.lines] == [
+            (Decimal(expected), Decimal(0), Decimal(expected))]
     assert Payment.objects.filter(makerspace=w.space).count() == 0
     assert AuditLog.objects.count() == before
 

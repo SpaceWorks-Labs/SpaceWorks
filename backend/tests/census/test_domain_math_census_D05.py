@@ -80,6 +80,44 @@ def test_donation_amount_requires_positive_currency_precision(money_world, curre
     assert AuditLog.objects.count() == before
 
 
+# 1290 sweep: prove purchase unit-cost rounding, exact expense totals and zero refusal; backend/apps/procurement/services_bought.py:84-102
+@pytest.mark.parametrize("currency,amount,unit_cost", [
+    ("usd", "2.47", "1.24"), ("kwd", "2.47", "1.24"), ("jpy", "19", "10"),
+])
+def test_mark_bought_rounds_unit_cost_and_preserves_expense_total(currency, amount, unit_cost):
+    from apps.makerspaces.models import MakerspaceMembership
+    from apps.payments.models import Payment
+    from apps.payments.models_ledger_entries import LedgerEntry
+    from apps.procurement.models import ToBuyItem
+    from apps.procurement.services_bought import mark_bought
+    from tests.procurement.test_mark_bought import space_with
+    from tests.return_helpers import make_member
+
+    space = space_with("census-d05-bought")
+    actor = make_member("census-d05-buyer", space, MakerspaceMembership.Role.INVENTORY_MANAGER)
+    item = ToBuyItem.objects.create(makerspace=space, kind="hardware", name="Glue", quantity=2)
+    expenses = LedgerEntry.objects.filter(makerspace=space)
+    audits = AuditLog.objects.filter(makerspace=space).order_by("pk")
+    before = list(audits.values_list("pk", flat=True))
+
+    with pytest.raises(ValidationError) as refused:
+        mark_bought(actor, item, amount=Decimal(0), currency=currency, method="cash")
+    assert (refused.value.status_code, refused.value.get_codes()) == (400, {"amount": "invalid"})
+    item.refresh_from_db()
+    assert (item.status, item.actual_unit_cost, item.purchaser_id) == ("requested", None, None)
+    assert expenses.count() == 0
+    assert list(audits.values_list("pk", flat=True)) == before
+
+    mark_bought(actor, item, amount=Decimal(amount), currency=currency, method="cash")
+    item.refresh_from_db()
+    assert (item.status, item.actual_unit_cost, item.purchaser_id) == ("received", Decimal(unit_cost), actor.pk)
+    assert list(expenses.values_list("kind", "domain", "category", "amount", "currency", "source_kind", "source_id")) == [
+        ("expense", "inventory", "to_buy", Decimal(amount), currency, "procurement.to_buy", str(item.pk))]
+    assert Payment.objects.filter(makerspace=space).count() == 0
+    assert list(audits.exclude(pk__in=before).values_list("action", "actor_id")) == [
+        ("ledger.expense_recorded", actor.pk), ("procurement.bought", actor.pk)]
+
+
 @pytest.mark.parametrize("currency,kind,expected", [("usd", "discount", "7"),
     ("kwd", "discount", "7"), ("jpy", "discount", "7"),
     ("usd", "free_days", "6.67"), ("kwd", "free_days", "6.67"), ("jpy", "free_days", "7")])

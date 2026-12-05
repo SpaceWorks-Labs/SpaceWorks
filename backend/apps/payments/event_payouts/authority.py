@@ -7,6 +7,7 @@ from apps.makerspaces.servability import is_servable
 from apps.makerspaces.origin_scope import origin_scoped_makerspace_id
 from apps.accounts.claim_sessions import claim_context
 from apps.makerspaces.models import MakerspaceMembership
+from apps.payments.payout_session import full_session
 from .errors import require
 from django.utils import timezone
 
@@ -15,7 +16,11 @@ def authorize(request, space, *, owner_id=None, payout=False, mutation=False, ow
     actor = request.user
     require(is_person(actor) or is_platform(actor), "full_session_required", status=403)
     require(claim_context(actor) is None, "full_session_required", status=403)
-    binding(request)  # Reject API clients, native/device grants and partial sessions.
+    # A person credential is a token model, whereas binding expects session claims.
+    require(getattr(request, "api_client", None) is None and getattr(request, "person_credential", None) is None,
+            "full_session_required", status=403)
+    binding(request)  # Validate the current session, including any device grant.
+    require(full_session(request), "full_session_required", status=403)
     token = getattr(request, "auth", None)
     if token is not None and token.get("exp") is not None:
         require(type(token["exp"]) is int and token["exp"] > timezone.now().timestamp(), "session_expired", status=403)

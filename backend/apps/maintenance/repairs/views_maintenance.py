@@ -11,6 +11,7 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.makerspaces.folded_capabilities import MACHINES_MAINTENANCE, require_capability
+from apps.makerspaces.origin_scope_concealment import is_object_addressed, uniform_object_refusal
 from apps.maintenance.serializers_cost import MaintenanceCostFields
 
 from . import areas, authority, maintenance_subjects as svc
@@ -170,7 +171,10 @@ class MachineScheduleRunView(APIView):
         require_capability(schedule.machine.makerspace, MACHINES_MAINTENANCE)
         try:
             _require_schedule_authority(request.user, schedule.machine)
-        except Http404:  # the exact wording a missing id gets, so an existing schedule is not distinguishable (733)
+        except Http404:
+            grant = getattr(request, "device_grant", None)
+            if getattr(grant, "authority", None) == "staff" and is_object_addressed(request):
+                raise uniform_object_refusal() from None
             raise Http404("No MaintenanceSchedule matches the given query.") from None
         body = MaintenanceRunSerializer(data=request.data)  # authorize before validating (593/733)
         body.is_valid(raise_exception=True)

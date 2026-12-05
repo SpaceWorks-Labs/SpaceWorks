@@ -45,12 +45,10 @@ class MakerspaceMachineServiceReportView(APIView):
 
     @extend_schema(tags=["Admin machine service"], summary="Retrieve makerspace machine-service report", request=None, parameters=DATE_RANGE_PARAMETERS, responses={200: REPORT_RESPONSE, **ERROR_RESPONSES})
     def get(self, request, makerspace_id, *args, **kwargs):
-        # Authorize before the module check so a foreign makerspace returns a
-        # uniform 403 and never leaks its module state via a 400-vs-403 difference.
-        if not rbac.can(request.user, rbac.Action.MANAGE_MACHINES, makerspace_id):
-            raise PermissionDenied()
         require_module(makerspace_id, "reports")
         require_module(makerspace_id, "machine_service")
+        if not rbac.can(request.user, rbac.Action.MANAGE_MACHINES, makerspace_id):
+            raise PermissionDenied()
         # The report carries per-machine hours, consumption and payment snapshots, so it
         # is narrowed to the machines this role actually runs. An exempt actor (space
         # manager, superadmin) resolves to an empty filter and sees the whole lab.

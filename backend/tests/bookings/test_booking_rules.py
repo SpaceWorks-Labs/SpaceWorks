@@ -198,7 +198,7 @@ def test_booking_rules_api_scopes_updates_and_general_patch():
         space.max_booking_duration_minutes,
         space.approval_mode,
     ) == (45, 120, BookableSpace.ApprovalMode.APPROVE)
-    assert client_for(inventory_manager).get(rules_url).status_code == 404
+    assert client_for(inventory_manager).get(rules_url).status_code == 403  # 1465: standing staff without manage_bookings (593)
     assert client_for(other_manager).get(rules_url).status_code == 404
 
     detail_url = reverse('admin-bookable-space-detail', kwargs={'pk': space.pk})

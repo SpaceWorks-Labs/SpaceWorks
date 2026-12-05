@@ -175,6 +175,7 @@ class PhoneLoginConfirmView(APIView):
         response = Response(
             {
                 "access": str(refresh.access_token),
+                "surface": "member",
                 "user": user_payload(user, request=request, session_authority="member"),
             }
         )

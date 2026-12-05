@@ -9,15 +9,17 @@ EXEMPTIONS = {
     'apps/hardware_requests/handover_issue_helpers.py::issue_individual_assets::save#1': (
         'f1775c0802a55ef62c3b9bea62eb26b7ca3cfb4f358bf29fe6a8879cf7d3e171',
         'the function takes select_for_update (QrCode.objects.select_for_update()) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
+    # 1290 sweep: translated box assignment errors; reviewed guard still holds at apps/hardware_requests/handover_workflow.py:39 (makerspace row lock)
     'apps/hardware_requests/handover_workflow.py::assign_box::create#1': (
-        '5da912e9f05ecc6b5bce1dffe40792d9c811f9e27640bbcda073e46fa052a7c5',
-        'the function takes select_for_update (Makerspace.objects.select_for_update().get(pk=request.makerspace_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
+        '56eca0bcbb642121a52b2c8088e9d45e003098a3a0aa4a180162d96758f33dc1',
+        'The transaction locks the makerspace and request before checking ACCEPTED, then locks the active box before checking occupancy. The BoxScan insert records the assignment under those same locks (apps/hardware_requests/handover_workflow.py:39)'),
     'apps/hardware_requests/notification_loan_lifecycle.py::notify::save#1': (
         'a92b04cb59f0ba9f3a4a1bbbf84ae43122368a36c322060e77623adbdbdf2b68',
         'the function takes select_for_update (row = rbac.scope_notification_policy(HardwareRequest.objects.select_for_update(),) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
+    # 1290 sweep: added account-only renewal scoping; reviewed guard still holds at apps/hardware_requests/renewal_workflow.py:117 (tenant-scoped loan row lock)
     'apps/hardware_requests/renewal_workflow.py::renew_loan::save#1': (
-        'b83149e4a62d904aa39fb48e78c12e6628b8857ba187f9c9dcb3cd5f2f01438f',
-        'the function takes select_for_update (loan = scoped.select_for_update().filter(pk=request.pk, makerspace=makerspace).first()) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
+        '34127047adcf40a79d261ced205782bc14c5843316030d9c129ed1635f7ff2ca',
+        'Renewal locks the scoped loan FOR UPDATE in the locked makerspace. Member scope requires the exact requester and staff scope is checked for the loan source before eligibility is rechecked and the renewal count and due date are saved (apps/hardware_requests/renewal_workflow.py:117)'),
     'apps/hardware_requests/replay_prepare.py::prepare::create#1': (
         '3ec09b57b5727367332226e221d850532c9fe7e36cd39b22c31a56a39ea7300d',
         'the function takes select_for_update (existing = ReplayCommand.objects.select_for_update().filter(**owner).first()) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
@@ -27,15 +29,18 @@ EXEMPTIONS = {
     'apps/hardware_requests/self_checkout_helpers.py::_return_request_items::save#1': (
         '0f387e3f1851dbbf5e54e05a25c5e5cc0cdd1fe755305bf4e778f596ebc65466',
         'the function takes select_for_update (items = list(request.items.select_for_update())) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
+    # 1290 sweep: translated return validation errors; reviewed guard still holds at apps/hardware_requests/self_checkout_returns.py:56 (makerspace row lock)
     'apps/hardware_requests/self_checkout_returns.py::return_tool::create#1': (
-        '56d51be8f8145e97c24963d8e317772f9fff7a77f60b48d02be1747ad8131672',
-        'the function takes select_for_update (makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
+        '3cf767264f78aecdac0617bcbd3a03b78fa3aca42fd9fe6958348f60e82b0bde',
+        'The transaction locks the makerspace, then reads the CHECKED_OUT loan FOR UPDATE and checks the requester and any contact key. The ReturnEvent insert and returned-state save commit together under those locks (apps/hardware_requests/self_checkout_returns.py:56)'),
+    # 1290 sweep: translated return validation errors; reviewed guard still holds at apps/hardware_requests/self_checkout_returns.py:56 (makerspace row lock)
     'apps/hardware_requests/self_checkout_returns.py::return_tool::create#2': (
-        '56d51be8f8145e97c24963d8e317772f9fff7a77f60b48d02be1747ad8131672',
-        'the function takes select_for_update (makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
+        '3cf767264f78aecdac0617bcbd3a03b78fa3aca42fd9fe6958348f60e82b0bde',
+        'The transaction locks the makerspace and the CHECKED_OUT loan and verifies the borrower. The return QrScanEvent is inserted after the returned-state save under those same locks (apps/hardware_requests/self_checkout_returns.py:56)'),
+    # 1290 sweep: translated return validation errors; reviewed guard still holds at apps/hardware_requests/self_checkout_returns.py:56 (makerspace row lock)
     'apps/hardware_requests/self_checkout_returns.py::return_tool::create#3': (
-        '56d51be8f8145e97c24963d8e317772f9fff7a77f60b48d02be1747ad8131672',
-        'the function takes select_for_update (makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
+        '3cf767264f78aecdac0617bcbd3a03b78fa3aca42fd9fe6958348f60e82b0bde',
+        'The transaction locks the makerspace and the CHECKED_OUT loan and verifies the borrower. When requested, the PublicProblemReport is inserted after the returned-state save in the same transaction (apps/hardware_requests/self_checkout_returns.py:56)'),
     'apps/hardware_requests/waitlist.py::join::create#1': (
         '2b02164adeec7d110bc2583c498469ab5139b2aaceb8999be99b1476bfee38c8',
         'the function takes select_for_update (product = type(product).objects.select_for_update().get(pk=product.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),

@@ -103,8 +103,15 @@ jobs:
 
       # One rewind (DB build + full-graph replay) can pass the 50-min faulthandler_timeout in pytest.ini, and the
       # stack dump itself segfaulted the process (exit 139, decision 1495); the job's own timeout bounds it instead.
+      # Fewer rewind files than slices leaves some slices empty, and pytest given an empty @file collects the
+      # WHOLE suite, which ran for the full job timeout and was cancelled (decision 1528). An empty slice is done.
       - name: Run the slice in the isolated test runner
-        run: bash scripts/dev.sh test -q -o faulthandler_timeout=0 @.ci-deep-slice.txt
+        run: |
+          if [ ! -s backend/.ci-deep-slice.txt ]; then
+            echo "Slice ${{ matrix.slice }} has no rewind files; nothing to run."
+            exit 0
+          fi
+          bash scripts/dev.sh test -q -o faulthandler_timeout=0 @.ci-deep-slice.txt
 
   backend-tombstone:
     if: ${{ !inputs.areas }}

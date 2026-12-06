@@ -11,6 +11,7 @@ from tests.census.guard_census_D07 import domain_audit_count, no_domain_writes
 from tests.census.inventory_census_D07 import MISSING, PARAM, answer, operations, send, staff
 from tests.census.test_objects_census_D07 import OBJECT_HTTP_CASES, object_world
 from tests.census.defects_census_D07 import consumable_refusals, object_marks, operator_refusals
+from tests.census.test_role_matrix_census_D07 import matrix_external_doubles, role_matrix_world  # noqa: F401  (storage/provider doubles and the role roster)
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_tenancy]
 
@@ -45,35 +46,83 @@ GENERATED_PATH_CASES = ({(op.key, selector) for op, _conv, selector, _model, _pr
                  marks=object_marks(case[0], case[2])) for case in generated_cases()])
 @pytest.mark.parametrize("transport", ["browser", "native"])
 def test_generated_object_selector_has_real_foreign_and_missing_probes(
-        op, converter, selector, model, primary, transport, object_world, request):
-    from tests.census.assertions_census_D07 import identical_native_refusals
-    from tests.census.oracles_census_D07 import foreign_answer
+        op, converter, selector, model, primary, transport, object_world, role_matrix_world, settings, request):
+    from django.db import transaction
+    from tests.census.adapters import d07_generated_sweep as sweep
+    from tests.census.adapters.d07_workflow_rows import forget_seeds
+    from tests.census.assertions_census_D07 import home_control, rollback_block
+    from tests.census.oracles_census_D07 import early_answer
 
-    worlds = [from_objects(tenant, object_world.rows[tenant.pk]["makerspaces.MakerspaceMembership"].user,
-                          object_world.rows[tenant.pk], object_world.clients)
-              for tenant in (object_world.home, object_world.away)]
+    def world_of(tenant):
+        return from_objects(tenant, object_world.rows[tenant.pk]["makerspaces.MakerspaceMembership"].user,
+                            object_world.rows[tenant.pk], object_world.clients)
+    worlds = [world_of(tenant) for tenant in (object_world.home, object_world.away)]
     # Both identities exist before the write detector. Preparation validates the
     # entire LOCAL command; all other parent/child path slots remain local.
     local, foreign = [local_row(model, world) for world in worlds]
-    prepared = prepare(op, worlds[0], transport=transport)
     assert local.pk != foreign.pk
     missing = UUID(int=MISSING) if converter == "uuid" else MISSING
     assert model._base_manager.filter(pk=missing).exists() is False
+    from tests.census.test_objects_census_D07 import platform_only
+    gated = not platform_only(op) and early_answer(op) is None
+    probes = (op, selector, primary, transport, foreign, missing, worlds)
+    savepoint = transaction.savepoint()
+    try:
+        prepared = prepare(op, worlds[0], transport=transport)
+        if gated:
+            # Review R1 finding 3: the identical local request is admitted first (rolled back).
+            home_control(object_world.clients[transport], op, transport, body=prepared.body,
+                         bindings=prepared.bindings)
+    except Exception as generic:
+        # The generic aggregate cannot reach the state this route needs. Its seeds are discarded with the savepoint, and
+        # the role matrix's reviewed subject for the same route (if it has one) is tried instead.
+        transaction.savepoint_rollback(savepoint)
+        forget_seeds(worlds[0])
+        worlds[0] = world_of(object_world.home)  # its aggregates were rolled back with the seeds
+        if not gated or sweep.committed(op):
+            raise
+        failure = generic
+    else:
+        transaction.savepoint_commit(savepoint)
+        _probe_foreign_and_missing(*probes, object_world.clients[transport], prepared, None)
+        return
+    with rollback_block():
+        try:
+            with sweep.sweep_world(op, worlds[0], transport, role_matrix_world, settings) as (prepared, storage):
+                client = sweep.control_client(op, role_matrix_world, transport)
+                _admit_home(op, client, prepared, storage)
+                _probe_foreign_and_missing(*probes, client, prepared, getattr(prepared, "query", None))
+        except Exception as exc:
+            raise exc from failure
+        transaction.set_rollback(True)
+
+
+def _admit_home(op, client, prepared, storage):
+    """The matrix's admitted control: the home request succeeds (declared result) and is rolled back, staged bytes kept."""
+    from django.db import transaction
+    from tests.census.adapters import d07_generated_sweep as sweep
+    from tests.census.assertions_census_D07 import require_success, rollback_block, success_contract
+
+    contract = success_contract(op)
+    with sweep.restored_storage(op, storage), rollback_block():
+        response = send(client, op, body=prepared.body, bindings=prepared.bindings,
+                        query=getattr(prepared, "query", None))
+        transaction.set_rollback(True)
+    require_success(op, response, contract)
+
+
+def _probe_foreign_and_missing(op, selector, primary, transport, foreign, missing, worlds, client, prepared, query):
+    from tests.census.assertions_census_D07 import identical_native_refusals
+    from tests.census.oracles_census_D07 import foreign_answer
+
     def retained():
         return ([type(row)._base_manager.filter(pk=row.pk).values().get()
-                 for world in worlds for row in world.objects.values()], domain_audit_count())
-    from tests.census.assertions_census_D07 import home_control
-    from tests.census.test_objects_census_D07 import platform_only
-    from tests.census.oracles_census_D07 import early_answer
-    if not platform_only(op) and early_answer(op) is None:
-        # Review R1 finding 3: the identical local request is admitted first (rolled back).
-        home_control(object_world.clients[transport], op, transport, body=prepared.body,
-                     bindings=prepared.bindings)
+                 for world in worlds for row in world.objects.values() if hasattr(row, "_meta")], domain_audit_count())
     before, responses = retained(), []
     for target in (foreign.pk, missing):
         with no_domain_writes(route_name=op.bare_name):
-            response = send(object_world.clients[transport], op, body=prepared.body,
-                            bindings={**prepared.bindings, selector: target})
+            response = send(client, op, body=prepared.body,
+                            bindings={**prepared.bindings, selector: target}, query=query)
         assert retained() == before
         responses.append(response)
     from tests.census.guard_census_D07 import RECEIPT_FIRST_ROUTES

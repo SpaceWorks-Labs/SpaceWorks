@@ -112,6 +112,41 @@ def activate_event(world):
     event.save(update_fields=["starts_at", "ends_at"])
 
 
+_MARKER_TEST = {}
+
+
+def _seed_token():
+    import os
+    return os.environ.get("PYTEST_CURRENT_TEST", "").rsplit(" (", 1)[0]
+
+
+def _same_world(marker, world):
+    event = world.objects.get("event")
+    return marker[:3] == (world.space.pk, world.actor.pk, getattr(event, "pk", None))
+
+
+def _drop_rolled_back_seeds(world, seeded):
+    token = _seed_token()
+    for marker in [m for m in seeded if _same_world(m, world) and _MARKER_TEST.get(m) != token]:
+        seeded.discard(marker)
+        _MARKER_TEST.pop(marker, None)
+
+
+def forget_seeds(world):
+    """A caller rolled its savepoint back: every D02 seed of this world vanished with it."""
+    from tests.census.adapters.d02_workflow_worlds import _SEEDED
+    for marker in [m for m in _SEEDED if _same_world(m, world)]:
+        _SEEDED.discard(marker)
+        _MARKER_TEST.pop(marker, None)
+
+
+def _record_seed_owner(world, seeded):
+    token = _seed_token()
+    for marker in seeded:
+        if _same_world(marker, world):
+            _MARKER_TEST.setdefault(marker, token)
+
+
 def prepare_family(operation, world):
     """Give a programme route the programmed event its view needs, via D02's own state seeds.
 
@@ -130,6 +165,9 @@ def prepare_family(operation, world):
     shim = SimpleNamespace(view_key=owner, callback=operation.callback, method=operation.method,
                            path=operation.path, name=operation.name, key=operation.key, cls=cls,
                            bare_name=operation.bare_name)
+    # pytest-django rolls every test back, but D02 remembers its seeds in the module-level `_SEEDED`; a marker written by an
+    # earlier test (any class sharing this event) would make this test skip the seed and read vanished or half-built rows.
+    _drop_rolled_back_seeds(world, _SEEDED)
     with boundary_tenant_write(world.space.pk):
         if owner.startswith(ACTIVE_FAMILIES) or operation.bare_name in SHIFT_ATTENDANCE:
             activate_event(world)
@@ -145,6 +183,7 @@ def prepare_family(operation, world):
             _SEEDED.discard((world.space.pk, world.actor.pk, scratch.objects["event"].pk, owner))
         for_operation(shim, scratch)
         world.objects.update({name: row for name, row in scratch.objects.items() if hasattr(row, "_meta")})
+        _record_seed_owner(world, _SEEDED)
 
 
 def constructed_row(model, world):

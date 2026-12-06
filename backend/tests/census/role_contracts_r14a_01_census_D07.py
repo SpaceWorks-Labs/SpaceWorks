@@ -85,6 +85,9 @@ ROWS = (
     ("apps.procurement.views_vendors", "ToBuyMarkBoughtView", "POST", _HW_ITEM),
     ("apps.procurement.views_move", "ToBuyMoveToInventoryView", "POST", _HW_ITEM),
     ("apps.procurement.views_move", "ToBuyMoveToPrintingView", "POST", (("area_object", _PROC_BASE + ("area:manage_printing",)),)),
+    # 593: the refusal-shaping pre-gate (`can(manage_machines)` else stream holder with authority on the source machine) is conditional,
+    # so the derivation can no longer read it; the authority is unchanged: manage_machines or a per-machine grant on the source machine.
+    ("apps.procurement.views_move", "ToBuyRefillConsumableView", "POST", (("machine", ("manage_machines",)),)),
     ("apps.procurement.views_receipts", "ToBuyReceiptListCreateView", "GET", (("area_object", _PROC_BASE + ("area:manage_makerspace", "area:edit_inventory")),)),
     ("apps.procurement.views_receipts", "ToBuyReceiptListCreateView", "POST", _HW_ITEM),
     ("apps.procurement.views_receipts", "ToBuyReceiptPresignView", "POST", _HW_ITEM),

@@ -2412,7 +2412,7 @@
     ]
    ],
    [
-    "filter",
+    "all",
     [
      "view_inventory"
     ]
@@ -11633,16 +11633,6 @@
      "edit_inventory",
      "manage_makerspace",
      "manage_printing"
-    ]
-   ]
-  ]
- },
- "apps.procurement.views_move.ToBuyRefillConsumableView": {
-  "POST": [
-   [
-    "machine",
-    [
-     "manage_machines"
     ]
    ]
   ]

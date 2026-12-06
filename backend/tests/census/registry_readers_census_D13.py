@@ -58,6 +58,15 @@ def registry_vocabulary(path, function, kind, expression):
         return dictionary_values(path, 'AREAS', field='switch')
     if path == 'apps/integrations/dispatch_channels.py' and expression == 'key':
         return dictionary_values('apps/integrations/notification_enums.py', 'CHANNEL_MODULE_KEYS')
+    if (path, function, expression) == ('apps/hardware_requests/handover_views.py', '_scoped_action_request', 'module'):
+        # `module = handover_surface_module(request)` is the function's only binding of the name (checked), so both reads
+        # (the 403-path `before` lambda and the admission read) are the surface lookup's values.
+        definition = next(n for n in _tree(BACKEND / path).body
+                          if isinstance(n, ast.FunctionDef) and n.name == '_scoped_action_request')
+        bindings = [ast.unparse(n.value) for n in ast.walk(definition) if isinstance(n, ast.Assign)
+                    and any(isinstance(t, ast.Name) and t.id == 'module' for t in n.targets)]
+        if bindings == ['handover_surface_module(request)']:
+            return dictionary_values('apps/hardware_requests/view_helpers.py', 'HANDOVER_SURFACE_MODULE_KEYS')
     if path.startswith('apps/hardware_requests/') and expression.startswith('handover_surface_module('):
         return dictionary_values('apps/hardware_requests/view_helpers.py', 'HANDOVER_SURFACE_MODULE_KEYS')
     from tests.census.round4_vocabulary_census_D13 import round4_keys

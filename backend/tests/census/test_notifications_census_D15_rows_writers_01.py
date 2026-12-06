@@ -172,7 +172,7 @@ WRITERS = (
     ('apps/admin_api/views_membership_plans.py::MembershipPlanDetailView.patch', 'e61dd5c6d1d33323d2b43aa8cdf6f0d8103cccf8d1100fb410f19af26b2d72eb'),
     ('apps/admin_api/views_membership_plans.py::MembershipPlanListCreateView.post', 'df8ad454ea327e85b736d0adb8c41c21a1e0137f8e667c8505633946ec203846'),
     ('apps/admin_api/views_memberships.py::MembershipListCreateView.post', '47f17d5c5c1d5f57bc703cd5ac7138b4ad6b08da4b140914942252b8bf081def'),
-    ('apps/admin_api/views_needs_fix.py::NeedsFixActionView.post', 'cd74b9e47ddade539dadfd13c736c47910d4bb2b9b0325c0bdb898cc8c963577'),
+    ('apps/admin_api/views_needs_fix.py::NeedsFixActionView.post', '3782e90cd1d27b825ed4fc4d528a3f51bebf24f8d89fb1903f6e329cd6a3e83d'),
     ('apps/admin_api/views_notification_destination_secret.py::NotificationDestinationRotateSecretView.post', 'a46bc5db50192cffc1ddb169eab757ef721dfd0a1bfdab53578efac79b829d98'),
     ('apps/admin_api/views_notification_destinations.py::NotificationDestinationDetailView.delete', '1c2c4f64d2139c4caeb9a54488104cf1f797c52c36472b0361277c91f0932454'),
     ('apps/admin_api/views_notification_destinations.py::NotificationDestinationDetailView.put', '05a2702140f06799379cd3f68087546808a15c2ac567e3a2752ef42e2237fe9c'),

@@ -189,7 +189,7 @@ WRITERS = (
     ('apps/evidence/services_retention.py::_complete', '9805d1cc498bbd50570259c911c1d8749accd17ac2776fc02807381967859883'),
     ('apps/evidence/services_upload.py::issue_upload', 'b11529e87a77e0058a637edcb8abd1262a33f36c5f7d67d4551f146e382b7c79'),
     # 1290 sweep: returns a typed missing-upload response and localizes storage errors; its reviewed guard still holds at backend/apps/evidence/views.py:149 (expired evidence returns before storage access)
-    ('apps/evidence/views.py::EvidenceDetailView.retrieve', 'bc1d166fe934c2313395d9c07ac76ba0a5ea3790404d99321df7a5985e84c7f5'),
+    ('apps/evidence/views.py::EvidenceDetailView.retrieve', '1d0c29b53ff6195ef93d8378053c5b4e4da4e556a6fd869c0b9531d4d62b1307'),
     ('apps/forms_quiz/services_attempts.py::grade_attempt', '6d2fa8068b76e044f5be00e3e25578bd90c2066158b12696d20c460c3de0d6fd'),
     # 1290 sweep: blocks new attempts while an earlier attempt awaits review; its reviewed guard still holds at backend/apps/forms_quiz/services_attempts.py:62 (the quiz is locked after the active membership check and before attempt creation and its audit)
     ('apps/forms_quiz/services_attempts.py::submit_attempt', '0c86c5d3d8ed8862ec1c71fd8529002caa7577583158b4a83122e1b73ae84ee8'),

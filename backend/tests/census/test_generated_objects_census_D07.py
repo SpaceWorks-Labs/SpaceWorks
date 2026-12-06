@@ -16,6 +16,11 @@ from tests.census.test_role_matrix_census_D07 import matrix_external_doubles, ro
 pytestmark = [pytest.mark.django_db, pytest.mark.area_tenancy]
 
 
+# The URL's makerspace_id binds the tenant and the view does a scoped lookup inside it, so the owner registry no longer
+# lists these routes; the pk slot is still a real foreign-object probe (a report of another space vs a missing pk).
+EXPLICIT_SLOTS = {"problem-report-triage": "hardware_requests.PublicProblemReport"}
+
+
 def generated_cases():
     """Only explicit registry or ORM lookup evidence binds a selector to a model."""
     for op in operations():
@@ -33,6 +38,9 @@ def generated_cases():
                 models = selector_models(handler, selector, op.cls)
                 if len(models) == 1 and converter in {"int", "uuid"}:
                     yield op, converter, selector, next(iter(models)), False
+    for op in operations():
+        if staff(op) and getattr(op.callback, "cls", None) is not None and op.bare_name in EXPLICIT_SLOTS:
+            yield op, "int", "pk", apps.get_model(EXPLICIT_SLOTS[op.bare_name]), False
 
 
 from tests.census.inv_pins_D07 import slot_pairs  # D07 inventory programme: pinned (proven) slot probes
@@ -68,7 +76,8 @@ def test_generated_object_selector_has_real_foreign_and_missing_probes(
     probes = (op, selector, primary, transport, foreign, missing, worlds)
     savepoint = transaction.savepoint()
     try:
-        prepared = prepare(op, worlds[0], transport=transport)
+        explicit = {"pk": local.pk} if op.bare_name in EXPLICIT_SLOTS else None
+        prepared = prepare(op, worlds[0], transport=transport, bindings=explicit)
         if gated:
             # Review R1 finding 3: the identical local request is admitted first (rolled back).
             home_control(object_world.clients[transport], op, transport, body=prepared.body,

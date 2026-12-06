@@ -19,7 +19,8 @@ def test_access_credentials_switch_retains_the_same_private_digest(key, native):
     row = set_credential(case["manager"], case["space"].pk, member.pk, "nfc", "04A1B2C3D4")
     path = reverse("devices:admin-adapter-credentials", args=[case["space"].pk])
     prove_route(case["space"], client_for(case["manager"], case["space"], native),
-                {"credential": row, "device": case["device"]}, key, lambda c: c.get(path), off=(404, "not_found"),
+                {"credential": row, "device": case["device"]}, key, lambda c: c.get(path),
+                off=(404, "feature_disabled" if "." in key else "module_disabled"),
                 check=lambda r: _same_credential(r, row), outsiders=staff_outsiders(native))
 
 

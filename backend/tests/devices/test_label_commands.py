@@ -95,7 +95,8 @@ def test_manage_qr_without_manage_devices_can_send_but_staff_without_manage_qr_c
     assert send(case).status_code == 201
     handover = make_handout_member("label-handover-role", case["space"])
     case["client"] = authenticated_client(handover)
-    assert send(case).status_code in (403, 404)
+    refused = send(case)
+    assert (refused.status_code, refused.json()["code"]) == (403, "permission_denied")
 
 
 def test_cross_tenant_device_and_batch_are_not_disclosed():

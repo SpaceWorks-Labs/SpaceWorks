@@ -170,5 +170,6 @@ def run(op, key, native, monkeypatch):
     # Object routes conceal via scoped_adapter/binding; space routes via 481/494.
     prove(w.space, w.objects, key, lambda c: send(c or w.client, "devices:" + name, args, method, body),
           check, status=status, outsiders=[(w.foreign, foreign_refusal(native, space_path=op in {"list", "profile", "profile_set", "credentials", "credential_set"}))],
+          off=(404, "feature_disabled" if "." in key else "module_disabled"),
           audits={audit: 1} if audit else {},
           after_off=(403, "permission_denied") if native and op == "unbind" else None)

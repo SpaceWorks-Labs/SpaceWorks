@@ -75,6 +75,7 @@ def test_pointer_or_watch_effect_standing_and_switch(op, key, native):
             assert AdapterCommand.objects.filter(binding=w.binding).count() == 1
 
     prove(w.space, w.objects, key, lambda c: send(c or w.client, "devices:" + name, args, method, body), check,
+          off=(404, "feature_disabled" if "." in key else "module_disabled"),
           status=status, outsiders=[(w.foreign, foreign_refusal(native))], audits={audit: 1} if audit else {})
 
 
@@ -101,6 +102,7 @@ def test_watch_opt_in_child_switches_are_independent(branch, key, native):
         audits["devices.adapter_audio_started"] = 1
     prove(w.space, w.objects, key,
           lambda c: send(c or w.client, "devices:admin-adapter-watch-create", [w.binding.pk], "post", body), check,
+          off=(404, "feature_disabled" if branch == "record" else "not_found"),
           status=201, outsiders=[(w.foreign, foreign_refusal(native))], audits=audits)
 
 pytestmark = ([pytestmark] if not isinstance(pytestmark, list) else pytestmark) + [

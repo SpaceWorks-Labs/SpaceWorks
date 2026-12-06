@@ -94,8 +94,8 @@ def test_switching_integrations_off_refuses_rotate_and_deliveries_and_on_restore
     space = case["space"]
     features = list(space.enabled_features)
     _feature_off(case)
-    refused(_rotate(case["client"], case), 404, "not_found")
-    refused(_deliveries(case["client"], case), 404, "not_found")
+    refused(_rotate(case["client"], case), 404, "feature_disabled")
+    refused(_deliveries(case["client"], case), 404, "feature_disabled")
     space.enabled_features = features
     space.save(update_fields=["enabled_features"])
     assert _rotate(case["client"], case).status_code == 200
@@ -147,7 +147,7 @@ def test_jog_is_refused_for_plain_members_other_tenants_and_when_off():
                              (APIClient(), (401, "not_authenticated"))):
         refused(client.post(url, {"dx": 1}, format="json"), *expected)
     _feature_off(case)
-    refused(case["client"].post(url, {"dx": 1}, format="json"), 404, "not_found")
+    refused(case["client"].post(url, {"dx": 1}, format="json"), 404, "feature_disabled")
     assert not AdapterCommand.objects.filter(binding_id=case["binding_id"], command="jog").exists()
 
 

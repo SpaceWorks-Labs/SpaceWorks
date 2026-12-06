@@ -33,7 +33,7 @@ class CommandContext:
 
     def finish(self, kind, pk, *, status=200, **metadata):
         self.receipt.response_reference = {**metadata, "kind": kind, "id": pk, "status": status, "input_sha256": self.input_sha256}
-        self.receipt.save(update_fields=["response_reference"])
+        self.receipt.save(update_fields=["response_reference"] if self.receipt.pk is not None else None)
 
 
 def require_member(actor):
@@ -53,6 +53,11 @@ def require_programme(event):
         fail("not_found", gettext("Not found."), status=404)
     config = get_object_or_404(HackathonConfig, event=event, enabled=True)
     return config
+
+
+def require_review_owner(event, review_id, actor):
+    from .review_models import ApplicationReviewAssignment
+    return get_object_or_404(ApplicationReviewAssignment, event=event, pk=review_id, reviewer=actor)
 
 
 def member_event(actor, event_id, makerspace_id):
@@ -122,6 +127,8 @@ def command(*, event_id, actor, data, action, permission=None, owner=False, acco
                                          separators=(",", ":"), default=str).encode()).hexdigest()
     input_digest = hashed(data)
     digest = hashed(data if normalized_body is None else normalized_body)
+    verb, _, target = action.partition(":")
+    review_submit = verb == "reviews.submit"
     from apps.events.services_write_boundary import write_boundary
     from apps.events.programme_locks import current_locks
     def revalidate(fresh):
@@ -137,6 +144,8 @@ def command(*, event_id, actor, data, action, permission=None, owner=False, acco
             fail("not_found", gettext("Not found."), status=404)
         if gate is not None:
             gate(fresh)
+        if review_submit:
+            require_review_owner(fresh, target, live)
 
     with ExitStack() as stack:
         stack.enter_context(write_boundary(event, actor=actor, tenant_ids=tenants, account_ids=accounts,
@@ -176,8 +185,10 @@ def command(*, event_id, actor, data, action, permission=None, owner=False, acco
         if receipt and receipt.request_sha256 != digest and (receipt.response_reference or {}).get("input_sha256") != input_digest:
             fail("idempotency_conflict", gettext("This operation was already used for different input."))
         if receipt is None:
-            receipt = receipt_model.objects.create(event_id=event_id, actor_id=actor.pk,
+            # The review may still fail its locked ownership or conflict check.
+            receipt_fields = dict(event_id=event_id, actor_id=actor.pk,
                 operation_uuid=data["operation_id"], request_sha256=digest, response_reference=None)
+            receipt = receipt_model(**receipt_fields) if review_submit else receipt_model.objects.create(**receipt_fields)
         ctx = CommandContext(locked, config, actor,
             LockedContext(event_id=event_id, tenant_ids=tenants, account_ids=accounts),
             receipt, receipt.response_reference, created_config, input_digest)

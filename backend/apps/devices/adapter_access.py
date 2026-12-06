@@ -11,9 +11,10 @@ from rest_framework.exceptions import NotFound, PermissionDenied
 from apps.accounts import rbac
 from apps.admin_api.permissions import gate_local_action
 from apps.devices.adapters.registry import CAPABILITIES
-from apps.devices.integration_access import FEATURE_KEY, REQUIRED_MODULES
+from apps.devices.integration_access import FEATURE_KEY, REQUIRED_MODULES, require_integrations
 from apps.devices.models import AdapterBinding, AdapterProfile, Device
 from apps.devices.services_locks import lock_tenant
+from apps.makerspaces.guards import require_feature
 
 ACCESS_SWITCH = "machines.integrations.access"
 USAGE_SWITCH = "machines.integrations.usage_billing"
@@ -45,6 +46,12 @@ def adapters_enabled(makerspace_id, child=None):
 def require_adapters(makerspace_id, child=None):
     if not adapters_enabled(makerspace_id, child):
         raise NotFound()
+
+
+def _require_staff_surface(makerspace_id, child=None):
+    space = require_integrations(makerspace_id)
+    if child is not None:
+        require_feature(space, child)
 
 
 def switch_for(capability):
@@ -85,7 +92,7 @@ def binding_for(device, binding_id, capability=None):
 
 def authorize_staff(actor, makerspace_id, machine=None, child=None):
     """MANAGE_DEVICES in the space plus, for a machine target, the actor's machine scope."""
-    require_adapters(makerspace_id, child)
+    _require_staff_surface(makerspace_id, child)
     if not rbac.can(actor, rbac.Action.MANAGE_DEVICES, makerspace_id):
         raise PermissionDenied()
     if machine is not None:
@@ -101,7 +108,7 @@ def scoped_adapter(actor, pk, *, whole=False):
     adapter serves, so every machine binding must be inside the actor's machine scope (decision 336i, fails closed).
     """
     gate_local_action(actor, rbac.Action.MANAGE_DEVICES, Device.objects.filter(kind=Device.Kind.ADAPTER), pk=pk,
-                      before=require_adapters)  # 593: 403 after the adapter module/feature gate
+                      before=_require_staff_surface)  # 593: 403 after the adapter module/feature gate
     device = rbac.scope_by_action(actor, rbac.Action.MANAGE_DEVICES, Device.objects.all()).filter(
         pk=pk, kind=Device.Kind.ADAPTER).first()
     if device is None:
@@ -142,7 +149,7 @@ def visible_rows(actor, device, queryset):
 
 def scoped_binding(actor, pk, child=None):
     gate_local_action(actor, rbac.Action.MANAGE_DEVICES, AdapterBinding.objects.all(), pk=pk,
-                      before=lambda sid: require_adapters(sid, child))  # 593
+                      before=lambda sid: _require_staff_surface(sid, child))  # 593
     binding = rbac.scope_by_action(actor, rbac.Action.MANAGE_DEVICES, AdapterBinding.objects.all()).select_related(
         "device", "machine").filter(pk=pk).first()
     if binding is None:

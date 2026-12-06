@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from apps.events import event_authority
 from . import review_workflow
 from .admission_models import HackathonApplication
+from .admission_transactions import require_review_owner
 from .api_base import AdminView, ProgrammeCommandThrottle, paginated
 from .api_schema import ERRORS, ReviewSerializer
 from .api_schema_staff import AssignmentResultSerializer, ReviewApplicationSerializer
@@ -76,5 +77,6 @@ class ReviewView(AdminView):
     @extend_schema(tags=["Event programme review"], request=ReviewInput, responses={200: ReviewSerializer, **ERRORS})
     def patch(self, request, pk, review_id):
         event, config = self.admin_target(request, pk)
+        require_review_owner(event, review_id, request.user)
         row = review_workflow.submit(event_id=pk, review_id=review_id, actor=request.user, data=self.command_data(request, ReviewInput))
         return Response(project_review_result(row, actor=request.user, config=config))

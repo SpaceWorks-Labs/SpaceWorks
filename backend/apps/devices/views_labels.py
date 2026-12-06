@@ -1,5 +1,4 @@
 from django.http import HttpResponse
-from django.shortcuts import get_object_or_404
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics
@@ -7,10 +6,10 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.devices.authentication import DeviceAuthentication
 from apps.devices.errors import DeviceErrorSerializer
-from apps.devices.label_access import authorize_staff, scoped_batches
+from apps.devices.label_access import require_adapter
 from apps.devices.models import LabelPrintCommand
 from apps.devices.permissions import DeviceRoutePermission
 from apps.devices.serializers_labels import (
@@ -19,6 +18,7 @@ from apps.devices.serializers_labels import (
 from apps.devices.services_label_commands import create_label_command
 from apps.devices.services_label_delivery import command_content
 from apps.devices.services_label_results import report_result
+from apps.operations.models import QrPrintBatch
 
 LABEL_ERRORS = {code: OpenApiResponse(DeviceErrorSerializer, description=text)
     for code, text in [(400, "Invalid request."),
@@ -37,8 +37,9 @@ class LabelCommandListView(generics.ListAPIView):
     serializer_class = LabelCommandSerializer
 
     def batch(self):
-        batch = get_object_or_404(scoped_batches(self.request.user), pk=self.kwargs["pk"])
-        authorize_staff(self.request.user, batch.makerspace_id)
+        batch = gate_local_action(self.request.user, rbac.Action.MANAGE_QR, QrPrintBatch.objects.all(),
+                                  pk=self.kwargs["pk"], before=require_adapter)
+        require_adapter(batch.makerspace_id)
         self.check_object_permissions(self.request, batch)
         return batch
 

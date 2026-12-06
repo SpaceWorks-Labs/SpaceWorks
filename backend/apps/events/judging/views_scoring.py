@@ -14,7 +14,7 @@ from .boundary import envelope
 from .conflicts import require_assignment
 from .models_scoring import JudgeAssignment, JudgeScore
 from .ports import runtime
-from .scoring_workflow import rank, recuse_or_skip, score
+from .scoring_workflow import rank, recuse_or_skip, require_withdrawal_target, score
 from .serializers import RankInput, ReasonInput, ResultEnvelope, ScoreInput
 from .serializers_read import AssignmentRead
 
@@ -107,6 +107,10 @@ class AssignmentRank(PrivateView):
 class AssignmentReason(PrivateView):
     command_permission = "judge"
     action = "recuse"
+
+    def authorize_command(self, request, kwargs):
+        event = admin_event(request, kwargs["pk"], self.command_permission)
+        require_withdrawal_target(event.pk, kwargs["assignment_id"], request.user)
 
     def post(self, request, pk, assignment_id):
         return Response(recuse_or_skip(pk, assignment_id, actor=request.user, action=self.action, data=request.data))

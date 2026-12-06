@@ -64,7 +64,10 @@ def test_bound_adapter_switch_refuses_without_writes_and_restores_data(kind, key
         if kind in {"recording", "audio_recording"}:
             body.update(record=True, notice_ack=True)
         call = lambda c: c.post(url, body, format="json")
-    prove_route(space, client, objects, key, call, off=(404, "not_found"),
+    off_code = ("not_found" if key in {"machines.integrations.audio", "machines.integrations.talk",
+                                      "machines.integrations.audio_recording"}
+                else "feature_disabled" if "." in key else "module_disabled")
+    prove_route(space, client, objects, key, call, off=(404, off_code),
                 on=(201 if kind in {"video", "audio", "talk", "recording", "audio_recording", "diagnostics"} else 200, None),
                 check=lambda response: _normal(response, kind, objects), outsiders=staff_outsiders(native))
 

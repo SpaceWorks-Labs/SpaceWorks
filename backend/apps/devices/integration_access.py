@@ -10,12 +10,15 @@ the same makerspace. That chain is resolved under the caller's locks every time.
 """
 
 from django.utils.translation import gettext
+from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import NotFound, PermissionDenied
 
 from apps.accounts import rbac
 from apps.devices.models import Device, MachineTypeIntegration, PrinterDeviceBinding
 from apps.machines.models import Machine
 from apps.machines.role_scope import covers_type
+from apps.makerspaces.guards import require_feature, require_module
+from apps.makerspaces.models import Makerspace
 
 FEATURE_KEY = "machines.integrations"
 REQUIRED_MODULES = ("devices", "machines", "machine_service")
@@ -32,17 +35,19 @@ def integrations_enabled(makerspace_id):
 
 
 def require_integrations(makerspace_id):
-    if not integrations_enabled(makerspace_id):
-        raise NotFound()
+    space = get_object_or_404(Makerspace, pk=makerspace_id)
+    for key in REQUIRED_MODULES:
+        require_module(space, key)
+    return require_feature(space, FEATURE_KEY)
 
 
 def authorize_type_staff(actor, makerspace_id, machine_type):
     """Staff need MANAGE_DEVICES in the space and a machine scope that covers the type."""
+    if machine_type.makerspace_id not in (None, makerspace_id):
+        raise NotFound()
     require_integrations(makerspace_id)
     if not rbac.can(actor, rbac.Action.MANAGE_DEVICES, makerspace_id):
         raise PermissionDenied()
-    if machine_type.makerspace_id not in (None, makerspace_id):
-        raise NotFound()
     if not covers_type(actor, makerspace_id, machine_type):
         raise PermissionDenied(gettext("Machine type is outside your management scope."))
 

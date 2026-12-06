@@ -11,7 +11,7 @@ from .boundary import audit, changed, command, envelope, mutation, owned
 from .ballot_invalidation import invalidate_pairwise_locked, invalidate_peers_locked
 from .calculations import Criterion, top3_points, weighted_value
 from .conflicts import require_assignment
-from .errors import invalid
+from .errors import invalid, require_version
 from .models_definitions import JudgingRound
 from .models_scoring import (
     JudgeAssignment, JudgeConflict, JudgeRankingBallot, JudgeRankingChoice, JudgeScore, JudgingReason,
@@ -20,7 +20,7 @@ from .ports import runtime
 from .serializers import RankInput, ReasonInput, ScoreInput, validated
 
 
-def _locked_assignment(event_id, assignment_id, expected):
+def _locked_assignment(event_id, assignment_id, expected=None):
     # Resolve parent without locking, then lock round→assignment. Event already serialized scope.
     parent_id = JudgeAssignment.objects.filter(event_id=event_id, pk=assignment_id).values_list("round_id", flat=True).first()
     if parent_id is None:
@@ -110,22 +110,39 @@ def rank(event_id, assignment_id, *, actor, data):
         return command(event, actor, values, path=f"judge-assignments/{assignment_id}/rank", run=run)
 
 
+def require_withdrawal_target(event_id, assignment_id, actor):
+    role_id = JudgeAssignment.objects.filter(event_id=event_id, pk=assignment_id).values_list(
+        "judge_role_assignment_id", flat=True).first()
+    if role_id is None:
+        raise Http404
+    _require_withdrawal_owner(event_id, role_id, actor)
+
+
+def _require_withdrawal_owner(event_id, role_id, actor):
+    judge = runtime().judge(role_id)
+    if judge.member_id != actor.pk or judge.event_id != event_id or not judge.active:
+        raise Http404
+
+
 def recuse_or_skip(event_id, assignment_id, *, actor, action, data):
     if action not in ("recuse", "skip"):
         raise ValueError("Unknown judging action.")
     values = validated(ReasonInput, data)
-    with mutation(event_id, actor, permission="judge", account_ids=(actor.pk,), capability_command="judging.scoring_workflow.recuse_or_skip", capability_context={'data': data}) as (event, locks):
+    with mutation(event_id, actor, permission="judge", account_ids=(actor.pk,),
+                  gate=lambda event: require_withdrawal_target(event.pk, assignment_id, actor),
+                  capability_command="judging.scoring_workflow.recuse_or_skip", capability_context={'data': data}) as (event, locks):
         def run():
-            round, assignment = _locked_assignment(event_id, assignment_id, values["expected_version"])
-            return withdraw_locked(event, actor, round, assignment, action=action, text=values["reason"], locks=locks)
+            round, assignment = _locked_assignment(event_id, assignment_id)
+            return withdraw_locked(event, actor, round, assignment, action=action, text=values["reason"],
+                                   locks=locks, expected_version=values["expected_version"])
         return command(event, actor, values, path=f"judge-assignments/{assignment_id}/{action}", run=run)
 
 
-def withdraw_locked(event, actor, round, assignment, *, action, text, locks):
+def withdraw_locked(event, actor, round, assignment, *, action, text, locks, expected_version=None):
     """Recuse or skip one locked assignment; shared by the assignment and pairwise routes."""
-    judge = runtime().judge(assignment.judge_role_assignment_id)
-    if judge.member_id != actor.pk or judge.event_id != event.pk or not judge.active:
-        raise Http404
+    _require_withdrawal_owner(event.pk, assignment.judge_role_assignment_id, actor)
+    if expected_version is not None:
+        require_version(assignment, expected_version)
     _open(round)
     if assignment.state not in ("assigned", "scored"):
         invalid()

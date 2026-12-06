@@ -35,7 +35,7 @@ def test_every_snapshot_writer_refuses_off_then_queues_exactly_once_after_restor
         before = rows()
         with no_domain_writes():
             refused = send(prepared)
-        assert response_pair(refused) == (404, "not_found"), refused.data
+        assert response_pair(refused) == (404, "feature_disabled" if "." in switch else "module_disabled"), refused.data
         assert rows() == before
         setattr(w.space, field, original)
         w.space.save(update_fields=[field])
@@ -54,7 +54,7 @@ def test_every_snapshot_writer_refuses_off_then_queues_exactly_once_after_restor
         cache.clear()
         with no_domain_writes():
             refused = send(prepared)
-        assert response_pair(refused) == (404, "not_found")
+        assert response_pair(refused) == (404, "feature_disabled" if "." in switch else "module_disabled")
         assert rows() == after
         setattr(w.space, field, original)
         w.space.save(update_fields=[field])

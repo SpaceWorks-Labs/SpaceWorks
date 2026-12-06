@@ -171,7 +171,7 @@ def test_aim_refuses_signed_out_plain_member_and_other_tenant_and_the_switch_off
             "not_found")  # 733: a plain member has no STAFF standing, so the pointer is concealed (not 403)
     refused(other["client"].post(url, body, format="json"), *FOREIGN)
     off(case, "machines.integrations")
-    refused(case["client"].post(url, body, format="json"), 404, "not_found")  # the binding is hidden while off
+    refused(case["client"].post(url, body, format="json"), 404, "feature_disabled")
     on(case, "machines.integrations")
     assert case["client"].post(url, body, format="json").status_code == 201
     assert AdapterCommand.objects.filter(command="aim").count() == 1
@@ -221,7 +221,7 @@ def test_credential_detail_refuses_signed_out_plain_member_other_tenant_and_the_
     refused(authenticated_client(member).delete(url), 404, "not_found")
     refused(other["client"].delete(url), *FOREIGN)
     off(case, "machines.integrations.access")
-    refused(case["client"].delete(url), 404, "not_found")  # hidden while the switch is off
+    refused(case["client"].delete(url), 404, "feature_disabled")
     assert AdapterCredential.objects.get(pk=row.pk).disabled_at is None
     on(case, "machines.integrations.access")
     assert case["client"].delete(url).status_code == 200

@@ -46,7 +46,7 @@ class NeedsFixShelfListView(generics.ListAPIView):
             space = gate_local_action(
                 actor, action, Makerspace.objects.all(), field="id", pk=makerspace_id, before=_require_inventory,
             )
-            _require_inventory(space)
+            require_module(space, "public_inventory")
             qs = qs.filter(makerspace=space)
         elif not rbac.makerspaces_for_action(actor, action):
             # The unfiltered list has no target tenant. Check standing across spaces.
@@ -77,7 +77,7 @@ class NeedsFixActionView(APIView):
             request.user, rbac.Action.VIEW_INVENTORY, InventoryProduct.objects.select_related("makerspace"),
             pk=pk, before=_require_inventory,
         )
-        _require_inventory(product.makerspace)
+        require_module(product.makerspace, "public_inventory")
         if not rbac.can(request.user, rbac.Action.EDIT_INVENTORY, product.makerspace_id):
             deny_local(request.user, product.makerspace_id)
         serializer = NeedsFixActionSerializer(data=request.data)

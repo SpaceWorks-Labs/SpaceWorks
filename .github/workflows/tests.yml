@@ -38,7 +38,9 @@ jobs:
     if: ${{ !inputs.areas }}
     name: backend tests (${{ matrix.shard }}/24)
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    # Shard 7 reached only 45% in 240 min on f76629bd3 (one file ran ~10 min per percent; decision 1508). 350 stays
+    # under the hosted runner's 6 h cap while that file is found and moved.
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
@@ -59,8 +61,10 @@ jobs:
             | awk -v shard=${{ matrix.shard }} -v total=24 '(NR - 1) % total == shard - 1' > .ci-shard-tests.txt
           echo "Shard ${{ matrix.shard }}: $(wc -l < .ci-shard-tests.txt) test files"
 
+      # -v names every test with its file and --durations lists the slowest, so a shard that runs long or is
+      # cancelled shows which file to rebalance (decision 1508).
       - name: Run the shard in the isolated test runner
-        run: bash scripts/dev.sh test -q @.ci-shard-tests.txt
+        run: bash scripts/dev.sh test -v --durations=40 @.ci-shard-tests.txt
 
   backend-migrations:
     if: ${{ !inputs.areas }}

@@ -11,9 +11,10 @@ from rest_framework.exceptions import PermissionDenied
 
 
 def _names_the_tenant(key):
-    # Any makerspace_* kwarg, or a bare `slug` (the makerspace's own). An object's slug such as the card-design
-    # font route's `family_slug` names no tenant, so it must not make a foreign id look like a visible mismatch.
-    return "makerspace" in key or key == "slug"
+    # Only a makerspace_* kwarg names the tenant. Every `slug` on a native staff route belongs to an object (the website
+    # session delay's `slug`, the card-design font's `family_slug`), so it must not make a foreign id look like a visible
+    # mismatch (decisions 733/1204/1543).
+    return "makerspace" in key
 
 
 def is_object_addressed(request):

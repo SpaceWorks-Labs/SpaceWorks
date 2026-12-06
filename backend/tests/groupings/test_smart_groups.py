@@ -43,6 +43,9 @@ def world():
             MembershipRequest.objects.create(makerspace=space, user=user, kind="request", state="active",
                                              requested_by=user, admission_managed=True,
                                              application_answers=json.dumps(snapshot))
+        # NOW is fixed at import; in a long shard the row is created after it, outside "joined within 1 day".
+        MakerspaceMembership.objects.filter(pk=row.pk).update(created_at=NOW - timedelta(hours=1))
+        row.refresh_from_db()
         rows[key] = row
     return space, admin, region, north, south, plan_a, plan_b, rows
 

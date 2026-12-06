@@ -824,10 +824,6 @@
    "native-PUT:/api/v1/admin/spaces/<int:pk>/pass-template/",
    "native-PUT:/api/v1/admin/spaces/<int:pk>/photos/order/",
    "native-PUT:/api/v1/admin/spaces/<int:pk>/website/"
-  ],
-  "test_inv_lane_f_04_D07::test_scalar_request_id_read_has_foreign_and_missing_probes": [
-   "browser-views_l21b.py:31:snapshot_ids",
-   "native-views_l21b.py:31:snapshot_ids"
   ]
  },
  "lenient": [

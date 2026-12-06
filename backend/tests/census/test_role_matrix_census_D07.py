@@ -892,7 +892,10 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
         for role in ROLE_CATALOG:
             response = refused_request(clients[role.slug], prepared)
             got = (*answer(response), response.data.get("detail"))
-            assert got == (*REFUSAL, "Makerspace target could not be resolved."), (op.key, role.slug, got)
+            # a native member session is refused earlier still, by surface_policy (same text batch11.assert_native_refusals pins)
+            wanted = ("Native member sessions cannot use delegated authority." if role.slug == "member"
+                      else "Makerspace target could not be resolved.")
+            assert got == (*REFUSAL, wanted), (op.key, role.slug, got)
         return
     early = early_answer(op)
     if early is not None:

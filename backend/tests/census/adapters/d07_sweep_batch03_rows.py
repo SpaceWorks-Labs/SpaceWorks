@@ -205,6 +205,11 @@ def sponsor_resume(world, objects):
         judging(world, finalized=False, published=False, round_state="draft")
         track = HackathonTrack.objects.get(pk=save_definition(
             event.pk, actor=world.actor, kind="tracks", data=envelope(name="D07 sponsor track"))["id"])
+        # 1273 lane 5: judging() now links the prize and track to the snapshot itself; sponsor_world creates both links again
+        # (snapshot_prize_unique / snapshot_track_unique), so clear the seeded pair and let it write the same rows.
+        from apps.events.submissions.models_projects import SnapshotPrize, SnapshotTrack
+        SnapshotPrize.objects.filter(snapshot=world.objects["snapshot"], prize=world.objects["prize"]).delete()
+        SnapshotTrack.objects.filter(snapshot=world.objects["snapshot"], track=track).delete()
         membership = MakerspaceMembership.objects.get(makerspace=world.space, user=world.actor)
         sponsor, asset, _consent, content = sponsor_world({
             "event": event, "space": world.space, "role": SimpleNamespace(member=world.actor),

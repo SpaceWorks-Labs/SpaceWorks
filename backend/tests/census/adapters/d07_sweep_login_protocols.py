@@ -40,7 +40,7 @@ def require_declared_result(op, response, fields):
     raise AssertionError((op.key, type(view).__name__, "sign-in witness is absent from the declared 200 branches", fields))
 
 
-def assert_result(op, response, actor, *, staff, device=False, extra=()):
+def assert_result(op, response, actor, *, staff, device=False, extra=(), declared=None):
     # 1290 sweep: witness a stored challenge or the account-bound session from the appropriate declared branch; backend/apps/accounts/serializers_mfa.py:11-24, serializers_social.py:139-147 and serializers_device.py:101-110
     from rest_framework_simplejwt.tokens import AccessToken
     from apps.accounts.mfa_challenges import digest
@@ -57,7 +57,9 @@ def assert_result(op, response, actor, *, staff, device=False, extra=()):
     fields = ("access", "user", *extra)
     if device:
         fields += ("refresh", "device_grant")
-    require_declared_result(op, response, fields)
+    # 1273 lane 5: the web branch of PhoneLoginResult is documented as MFACompletedSerializer (access, surface; no `user` field), so `declared`
+    # names the documented required fields while `user` is still asserted on the body below
+    require_declared_result(op, response, declared or fields)
     data = response.data
     assert data["user"]["id"] == actor.pk and AccessToken(data["access"])["surface"] == "member"
     if device:
@@ -209,7 +211,7 @@ def phone_login(op, client, actor, *, staff, device=True):
             response = send(client, op, body=body)
     else:
         response = send(client, op, body=body)
-    assert_result(op, response, actor, staff=staff, device=device)
+    assert_result(op, response, actor, staff=staff, device=device, declared=None if device else ("access", "surface"))
     assert PhoneVerificationChallenge.objects.get(user=actor, purpose="login").consumed_at is not None
 
 

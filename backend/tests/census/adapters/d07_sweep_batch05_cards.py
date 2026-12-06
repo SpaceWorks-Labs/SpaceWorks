@@ -78,7 +78,12 @@ def storage():
     def delete(_client, *, bucket, key):
         objects.pop(key, None)
 
-    client = Mock(get_object=get, put_object=put, generate_presigned_url=sign)
+    def head(*, Bucket, Key):  # 1273 lane 5: evidence.storage.object_size reads the staged size (member_card_storage.finalize_photo)
+        if Key not in objects:
+            raise ClientError({"Error": {"Code": "404"}, "ResponseMetadata": {"HTTPStatusCode": 404}}, "HeadObject")
+        return {"ContentLength": len(objects[Key]), "VersionId": "d07-version"}
+
+    client = Mock(get_object=get, put_object=put, head_object=head, generate_presigned_url=sign)
     with patch.object(certificate_artwork_storage, "_client", return_value=client), \
             patch.object(certificate_storage, "_client", return_value=client), \
             patch.object(cards, "_client", return_value=client), \

@@ -127,8 +127,10 @@ def success_contract(op):
     schema = schema() if isinstance(schema, type) else schema
     if status == 204 and schema is None:
         return status, None, ("__no_content__",)
-    from rest_framework.mixins import ListModelMixin
-    if op.method == "GET" and isinstance(view, ListModelMixin) and isinstance(schema, serializers.Serializer):
+    from rest_framework.mixins import ListModelMixin, RetrieveModelMixin
+    # a detail GET (final path segment is an id) that inherits the list mixin through its list view still answers ONE object
+    detail_get = isinstance(view, RetrieveModelMixin) and op.path.rstrip("/").rsplit("/", 1)[-1].startswith("<")
+    if op.method == "GET" and isinstance(view, ListModelMixin) and not detail_get and isinstance(schema, serializers.Serializer):
         schema = serializers.ListSerializer(child=schema)
     if isinstance(schema, serializers.ListSerializer):
         pagination = getattr(view, "pagination_class", None)
@@ -172,6 +174,11 @@ def success_contract(op):
     return status, None, fields
 
 
+#: 1273 lane 5: assigning reviewers with full coverage answers `{"missing_coverage": []}` (apps/events/hackathons/review_workflow.py);
+#: the empty list IS the result, and tests/census/adapters/d07_sweep_batch15_admission.py asserts the exact body.
+EMPTY_IS_THE_RESULT = frozenset({"events-programme-admin-application-review-assign"})
+
+
 def require_success(op, response, contract=None):
     from tests.census.success_codes_census_D07 import control_answer
     expected_status, expected_code, fields = contract or success_contract(op)
@@ -191,8 +198,11 @@ def require_success(op, response, contract=None):
                  and isinstance(data["count"], int) and data["count"] >= len(data["results"]))
     else:
         valid = isinstance(data, dict) and bool(fields) and set(fields) <= data.keys()
-        valid = valid and any(data[key] is not None and data[key] != "" and data[key] != [] and data[key] != {}
-                              for key in fields)
+        if op.bare_name in EMPTY_IS_THE_RESULT:  # the declared field is present and typed; the exact body is pinned by the adapter
+            valid = valid and all(data[key] is not None for key in fields)
+        else:
+            valid = valid and any(data[key] is not None and data[key] != "" and data[key] != [] and data[key] != {}
+                                  for key in fields)
     # 1290 sweep: revocation must project its timestamp and must never return the creation bearer; backend/apps/events/views_invites.py:67-70 and views_ticketing.py:67-70
     if valid and op.method == "POST" and op.bare_name in {"admin-event-invite-revoke", "admin-event-promo-revoke"}:
         valid = bool(data["revoked_at"]) and "code" not in data

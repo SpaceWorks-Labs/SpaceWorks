@@ -240,6 +240,11 @@ def machine_type_subject(operation, world):
             row = BookableSpace.objects.create(makerspace=world.space, name="D07 type booking defaults",
                                                machine_type=machine_type)
             world.objects["d07_type_bookable_space"] = row
+        elif name == "machine-type-setup" and operation.method == "GET":
+            # 1273 lane 5: an unsaved setup projects updated_at None; save one so the GET witnesses a persisted row; backend/apps/machines/views_type_setup.py:22-33
+            from apps.machines import type_setup
+
+            type_setup.update(world.actor, world.space, machine_type, {"booking_slot_minutes": 30})
         elif name == "machine-type-consumable-stock":
             # 1290 sweep: list a stock pool that the type can use; backend/apps/machines/consumable_profile_services.py:130-134
             from apps.machines.service_consumable_pools import create_pool

@@ -887,7 +887,7 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
         assert_account_protocol(op, world, clients, settings, transport, refused_request)
         return
     # 1290 sweep: the browser-only partner selector fails native tenant resolution for every role; backend/apps/accounts/authentication_device.py:75 and backend/apps/makerspaces/origin_scope.py:141-142
-    if transport == "native" and (op.bare_name, op.method) == ("admin-event-partner-makerspaces", "GET"):
+    if transport == "native" and (op.bare_name, op.method) in {("admin-event-partner-makerspaces", "GET"), ("admin-organization-directory", "GET")}:  # decision 1524: the directory is NATIVE_STAFF_WEB_ONLY (_ORG)
         prepared = SimpleNamespace(operation=op, body=None, bindings={})
         for role in ROLE_CATALOG:
             response = refused_request(clients[role.slug], prepared)

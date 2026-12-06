@@ -20,7 +20,7 @@ def configure(op, settings):
     case = op.bare_name, op.method
     hosting.configure(case, settings)
     # 1290 sweep: keep provider secrets encrypted by the same application fields as production; backend/apps/analytics/services.py:146-163, backend/apps/card_designs/image_adapter/provider.py:96-108 and backend/apps/managed_hosting/models.py:177-188
-    if case in analytics.CASES | cards.CUTOUT | {hosting.CHECKOUT} and not settings.API_CLIENT_ENC_KEY:
+    if case in analytics.CASES | cards.CUTOUT | {hosting.CHECKOUT, hosting.ONBOARD} and not settings.API_CLIENT_ENC_KEY:
         settings.API_CLIENT_ENC_KEY = Fernet.generate_key().decode()
     if case == space.KEY_EVENTS:
         # 1290 sweep: the search-key writer requires encryption enabled; backend/apps/encryption/rotation.py:88-102

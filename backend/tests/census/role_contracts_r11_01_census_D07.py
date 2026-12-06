@@ -41,4 +41,14 @@ ROWS = (
     (_P + "views_prize", "PrizeForfeit", "POST", _RECORD),
     (_P + "views_prize", "PrizeFulfil", "POST", _RECORD),
     (_P + "views_prize", "PrizeRecoveryResolve", "POST", _RECORD),
+    # 1273 lane 5 (shard 21): the same may_record gate (payouts.may_record via require_recorder / event_for_money) guards the
+    # prize-money mutations below; the Space Manager passes on record_payment first, so `grant manage_events` was never recorded.
+    # 1273 lane 5 (decision 1524 ruling): the machine gate is the machine-scope authority by design (INVARIANTS "Machine scoping"): `_space` asks
+    # rbac.can(MANAGE_MACHINES) and the machine/pool/request lookups narrow through role_scope, which records no `filter` row.
+    ("apps.admin_api.views_machine_service_printer", "MachineServiceTypedManualUsageView", "POST", (("all", ("manage_machines",)),)),
+    (_P + "views_l21b", "PrizePayouts", "POST", _RECORD),
+    (_P + "views_l21b", "PrizePayoutReverse", "POST", _RECORD),
+    (_P + "views_prize", "AdminPrizeSplit", "POST", _RECORD),
+    (_P + "views_prize", "PrizeClaimReveal", "POST", _RECORD),
+    (_P + "views_peoples_choice", "PeoplesChoicePayouts", "POST", _RECORD),
 )

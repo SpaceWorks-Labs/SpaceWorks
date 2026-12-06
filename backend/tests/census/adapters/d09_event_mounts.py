@@ -104,10 +104,15 @@ def ticket_claim(world, event):
         response = place(buyer, event, [{"ticket_type_id": ticket.pk, "quantity": 1}],
                          buyer_attends=False, attendees=[world.actor.email])
     assert (response.status_code, response.data.get("code")) == (201, None), response.data
-    seat = EventOrderSeat.objects.get(event=event, attendee_email=world.actor.email)
-    invite, = [call.kwargs for call in deliver.call_args_list if call.kwargs.get("event") == "ticket_claim_invite"]
-    assert (invite["source_id"], invite["to_email"]) == (seat.pk, world.actor.email)
-    token = invite_token(seat.pk, invite["source_metadata"]["revision"])
-    assert find_claim(token).pk == seat.pk
-    require_claimant(seat, world.actor)
+    # 1273 lane 5: the seat address is a private events field; the census reads it inside the same read admission the claim preview
+    # (TicketClaimView.get) uses, never bare. The POST view itself reads no encrypted attribute outside its own event_write admission.
+    from apps.events.services_write_boundary import read_boundary
+    with read_boundary(event, actor=world.actor, command="views_ticketing_claims.TicketClaimView.get",
+                       revalidate=lambda fresh: None):
+        seat = EventOrderSeat.objects.get(event=event, attendee_email=world.actor.email)
+        invite, = [call.kwargs for call in deliver.call_args_list if call.kwargs.get("event") == "ticket_claim_invite"]
+        assert (invite["source_id"], invite["to_email"]) == (seat.pk, world.actor.email)
+        token = invite_token(seat.pk, invite["source_metadata"]["revision"])
+        assert find_claim(token).pk == seat.pk
+        require_claimant(seat, world.actor)
     return {"token": token}, {"custom_answers": {}}

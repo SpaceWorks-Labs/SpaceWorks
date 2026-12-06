@@ -9,9 +9,11 @@ INVOICES = "admin-makerspace-hosting-invoices"
 CHECKOUT = ("admin-makerspace-hosting-invoice-checkout", "POST")
 PLAN = ("admin-makerspace-hosting-plan", "GET")
 SUBDOMAIN = ("admin-makerspace-subdomain-request", "GET")
+SUBDOMAIN_CREATE = ("admin-makerspace-subdomain-request", "POST")  # 1273 lane 5: self-host refuses a subdomain with 400, so it runs on a platform suffix
+ONBOARD = ("admin-makerspace-payment-connect-onboard", "POST")  # 1273 lane 5: 404 until the deployment hosts other spaces and Connect is configured
 INVITE_CASES = {(INVITATIONS, "GET"), (INVITATIONS, "POST"), INVITE_CANCEL}
 BILLING_CASES = {(INVOICES, "GET"), (INVOICES, "PATCH"), CHECKOUT, PLAN}
-CASES = INVITE_CASES | BILLING_CASES | {SUBDOMAIN}
+CASES = INVITE_CASES | BILLING_CASES | {SUBDOMAIN, SUBDOMAIN_CREATE, ONBOARD}
 BASE_URL = "https://hosting.example.test"
 CHECKOUT_URL = "https://checkout.example.test/d07-hosting"
 STRIPE_KEY = "sk_test_d07_hosting_fixture"
@@ -32,6 +34,11 @@ def configure(case, settings):
         PlatformEmailSettings.load()
     if case == CHECKOUT:
         settings.MANAGED_BILLING_ONLINE_ENABLED = True
+    if case == ONBOARD:  # backend/apps/admin_api/views_payment_settings.py:123-127 (hosts_other_spaces) and apps/payments/connect.py:48-52
+        settings.PLATFORM_DOMAIN_SUFFIX = ".d07.example.test"
+        settings.STRIPE_CONNECT_REDIRECT_URI = "https://hosting.example.test/connect/return"
+    if case == SUBDOMAIN_CREATE:  # backend/apps/admin_api/views_subdomain_requests.py:80-81 (domain_verification.is_self_host)
+        settings.PLATFORM_DOMAIN_SUFFIX = ".d07.example.test"
 
 
 def billing_command(case, world):
@@ -63,6 +70,17 @@ def billing_command(case, world):
 def command(case, world):
     if case in BILLING_CASES:
         return billing_command(case, world)
+    if case == ONBOARD:
+        from apps.payments.models import PlatformStripeConnectSettings
+
+        platform = PlatformStripeConnectSettings.load()
+        platform.set_stripe_secret_key("sk_test_d07_connect")
+        platform.set_stripe_webhook_secret("whsec_d07_connect")
+        platform.stripe_connect_client_id = "ca_d07_connect"
+        platform.save()
+        return {}, None, None
+    if case == SUBDOMAIN_CREATE:
+        return {}, {"requested_label": "d07-newlabel"}, None
     if case == SUBDOMAIN:
         # 1290 sweep: list a pending request belonging to the home space; backend/apps/admin_api/views_subdomain_requests.py:40-47,105-111
         from apps.makerspaces.models import SubdomainRequest
@@ -107,5 +125,9 @@ def assert_control(case, prepared, response, witness):
         assert "invitee_email" not in data and "applicant_email" not in data
     elif case == INVITE_CANCEL:
         assert (data["id"], data["status"]) == (witness.pk, "withdrawn")
+    elif case == ONBOARD:
+        assert data["authorize_url"].startswith("https://connect.stripe.com/oauth/authorize?") and "ca_d07_connect" in data["authorize_url"]
+    elif case == SUBDOMAIN_CREATE:
+        assert data["requested_label"] == "d07-newlabel" and response.status_code == 201
     else:
         assert witness.pk in {row["id"] for row in data["results"]}

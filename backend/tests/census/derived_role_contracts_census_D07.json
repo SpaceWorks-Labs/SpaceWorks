@@ -1269,20 +1269,6 @@
      "manage_machines"
     ]
    ]
-  ],
-  "POST": [
-   [
-    "all",
-    [
-     "manage_machines"
-    ]
-   ],
-   [
-    "filter",
-    [
-     "manage_machines"
-    ]
-   ]
   ]
  },
  "apps.admin_api.views_machine_service_requests.MachineServiceRequestDetailView": {
@@ -6534,40 +6520,6 @@
    ]
   ]
  },
- "apps.events.judging.views_l21b.PrizePayoutReverse": {
-  "POST": [
-   [
-    "any",
-    [
-     "manage_events",
-     "record_payment"
-    ]
-   ],
-   [
-    "grant",
-    [
-     "manage_events"
-    ]
-   ]
-  ]
- },
- "apps.events.judging.views_l21b.PrizePayouts": {
-  "POST": [
-   [
-    "any",
-    [
-     "manage_events",
-     "record_payment"
-    ]
-   ],
-   [
-    "grant",
-    [
-     "manage_events"
-    ]
-   ]
-  ]
- },
  "apps.events.judging.views_l21b.ProgrammeOptions": {
   "GET": [
    [
@@ -6666,23 +6618,6 @@
    ]
   ]
  },
- "apps.events.judging.views_peoples_choice.PeoplesChoicePayouts": {
-  "POST": [
-   [
-    "any",
-    [
-     "manage_events",
-     "record_payment"
-    ]
-   ],
-   [
-    "grant",
-    [
-     "manage_events"
-    ]
-   ]
-  ]
- },
  "apps.events.judging.views_peoples_choice.PeoplesChoicePublish": {
   "POST": [
    [
@@ -6741,23 +6676,6 @@
    ]
   ]
  },
- "apps.events.judging.views_prize.AdminPrizeSplit": {
-  "POST": [
-   [
-    "any",
-    [
-     "manage_events",
-     "record_payment"
-    ]
-   ],
-   [
-    "grant",
-    [
-     "manage_events"
-    ]
-   ]
-  ]
- },
  "apps.events.judging.views_prize.MemberPrizeClaim": {
   "POST": [
    [
@@ -6800,23 +6718,6 @@
  },
  "apps.events.judging.views_prize.MemberShareDecline": {
   "POST": [
-   [
-    "grant",
-    [
-     "manage_events"
-    ]
-   ]
-  ]
- },
- "apps.events.judging.views_prize.PrizeClaimReveal": {
-  "POST": [
-   [
-    "any",
-    [
-     "manage_events",
-     "record_payment"
-    ]
-   ],
    [
     "grant",
     [

@@ -204,7 +204,7 @@ def require_success(op, response, contract=None):
             valid = valid and any(data[key] is not None and data[key] != "" and data[key] != [] and data[key] != {}
                                   for key in fields)
     # 1290 sweep: revocation must project its timestamp and must never return the creation bearer; backend/apps/events/views_invites.py:67-70 and views_ticketing.py:67-70
-    if valid and op.method == "POST" and op.bare_name in {"admin-event-invite-revoke", "admin-event-promo-revoke"}:
+    if valid and getattr(op, "method", None) == "POST" and op.bare_name in {"admin-event-invite-revoke", "admin-event-promo-revoke"}:
         valid = bool(data["revoked_at"]) and "code" not in data
     if not valid:
         raise ControlRefused((op.key, "home control lacks the declared result witness", fields, data))

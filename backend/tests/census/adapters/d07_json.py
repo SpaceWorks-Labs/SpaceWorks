@@ -24,6 +24,10 @@ def json_values(model, world):
     else:
         return {}
     values = {name: sample(field, world, name) for name, field in selected.items()}
+    if label == "events.EventBroadcast":
+        # The routes address a v2 composer draft made by the real composer (workflow_rows), whose audience is the real
+        # `registered` status; the first sampled choice (`pending_approval`) is valid too, so agree with the draft instead.
+        values["statuses"] = ["registered"]  # still run through the real field validators just below
     # A sampler returning syntactically plausible JSON is insufficient. Run the
     # actual container, child and vocabulary validators before model.full_clean.
     for name, field in selected.items():

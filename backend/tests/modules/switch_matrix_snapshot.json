@@ -7091,8 +7091,8 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/prizes/": [
-   400,
-   "invalid_idempotency_key",
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/promo-codes/": [
@@ -7346,8 +7346,8 @@
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-assignments/<int:assignment_id>/reopen/": [
-   400,
-   null,
+   404,
+   "not_found",
    null
   ],
   "POST /api/v1/admin/events/<int:pk>/stage-forms/": [
@@ -12445,7 +12445,6 @@
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/guardian-terms",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/guest-pass-policy",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/guest-passes",
-  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/image-adapter",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/invitation-requests",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/lost-found",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-access",
@@ -12647,7 +12646,6 @@
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/guest-passes/<int:pass_id>/waiver",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/guest-passes/scan",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/guest-passes/sell",
-  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/image-adapter/test",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/lost-found",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/lost-found/<int:pk>/claim",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/lost-found/<int:pk>/claim/decline",
@@ -14142,13 +14140,13 @@
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/adapter-credentials": [
    404,
-   "not_found",
-   null
+   "module_disabled",
+   "devices"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/adapters": [
    404,
-   "not_found",
-   null
+   "module_disabled",
+   "devices"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/allowances": [
    200,
@@ -15362,8 +15360,8 @@
   ],
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/image-adapter": [
    404,
-   "not_found",
-   null
+   "feature_disabled",
+   "cards.photo_cutout"
   ],
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/incidents": [
    200,
@@ -21612,8 +21610,8 @@
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/image-adapter/test": [
    404,
-   "not_found",
-   null
+   "feature_disabled",
+   "cards.photo_cutout"
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/incidents": [
    400,
@@ -28436,6 +28434,7 @@
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/grouping-dimensions": "membership.groupings",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/guardian-terms": "membership.minors",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/guest-passes": "membership.guest_passes",
+  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/image-adapter": "cards.photo_cutout",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/incidents": "safety.incidents",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/lost-found": "membership.lost_found",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-bookings": "machines.time_booking",
@@ -28526,6 +28525,7 @@
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/guest-passes/<int:pass_id>/waiver": "membership.guest_passes",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/guest-passes/scan": "membership.guest_passes",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/guest-passes/sell": "membership.day_passes",
+  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/image-adapter/test": "cards.photo_cutout",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/incidents": "safety.incidents",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/lost-found": "membership.lost_found",
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/lost-found/<int:pk>/claim": "membership.lost_found",
@@ -28924,10 +28924,6 @@
    "membership"
   ],
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/guest-passes": [
-   "member_accounts",
-   "membership"
-  ],
-  "GET /api/v1/admin/makerspaces/<int:makerspace_id>/image-adapter": [
    "member_accounts",
    "membership"
   ],
@@ -29613,10 +29609,6 @@
    "membership"
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/guest-passes/sell": [
-   "member_accounts",
-   "membership"
-  ],
-  "POST /api/v1/admin/makerspaces/<int:makerspace_id>/image-adapter/test": [
    "member_accounts",
    "membership"
   ],
@@ -31426,13 +31418,13 @@
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/adapter-credentials": [
    404,
-   "not_found",
-   null
+   "feature_disabled",
+   "machines.integrations"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/adapters": [
    404,
-   "not_found",
-   null
+   "feature_disabled",
+   "machines.integrations"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/allowances": [
    200,
@@ -32646,8 +32638,8 @@
   ],
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/image-adapter": [
    404,
-   "not_found",
-   null
+   "feature_disabled",
+   "cards.photo_cutout"
   ],
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/incidents": [
    404,
@@ -38896,8 +38888,8 @@
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/image-adapter/test": [
    404,
-   "not_found",
-   null
+   "feature_disabled",
+   "cards.photo_cutout"
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/incidents": [
    404,
@@ -42422,6 +42414,8 @@
  },
  "typed": [
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/accountability",
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/adapter-credentials",
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/adapters",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/booking-utilization",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/damaged-lost",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/damaged-missing",

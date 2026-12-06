@@ -1,5 +1,6 @@
 import pytest
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
+from django.db.models import JSONField
 from django.utils import timezone
 
 from apps.accounts.models import User
@@ -33,7 +34,9 @@ def test_context_checks_reject_raw_inserts(spaces, values):
     # Use a normal row only as an INSERT template; bypass the manager and model save guards.
     template = User.objects.create_user("template")
     fields = [field for field in User._meta.concrete_fields if not field.primary_key]
-    payload = {field.column: getattr(template, field.attname) for field in fields}
+    # JSON columns (e.g. optional_notice_events, 4ee5ca1da) need the field's own adapter; a bare dict cannot bind.
+    payload = {field.column: field.get_db_prep_save(getattr(template, field.attname), connection)
+               if isinstance(field, JSONField) else getattr(template, field.attname) for field in fields}
     payload.update(values)
     payload["username"] = "invalid"
     columns = ", ".join(f'"{column}"' for column in payload)

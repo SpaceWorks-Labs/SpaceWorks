@@ -10,6 +10,7 @@ from django.db import connection
 from django.db.migrations.loader import MigrationLoader
 from django.utils import timezone
 
+from apps.integrations.models_contract import NotificationDelivery
 from apps.integrations.models_cutover import NotificationCutover, NotificationLegacyMapping
 from apps.integrations.notification_cutover import establish_barrier
 from apps.makerspaces.secrets import decrypt_value, encrypt_value
@@ -33,6 +34,13 @@ def push_migration_case(push_case):
     nullable = registry.get_model("notifications", "MemberPushDelivery")._meta.get_field("envelope_delivery")
     with connection.schema_editor() as editor:
         editor.alter_field(MemberPushDelivery, old_field, nullable, strict=True)
+    # The 0042 registry predates integrations 0062's single_route, which has no database default; stand in for
+    # its absence while the frozen helper inserts parents (as tests/integrations/test_reconciliation_conversion.py
+    # does). This file commits DDL (transaction=True), so the default is dropped again below.
+    delivery = connection.ops.quote_name(NotificationDelivery._meta.db_table)
+    single_route = connection.ops.quote_name("single_route")
+    with connection.cursor() as cursor:
+        cursor.execute(f"ALTER TABLE {delivery} ALTER COLUMN {single_route} SET DEFAULT false")
     try:
         yield SimpleNamespace(case=push_case, registry=registry, editor=SimpleNamespace(connection=connection),
                               Push=registry.get_model("notifications", "MemberPushDelivery"))
@@ -40,6 +48,8 @@ def push_migration_case(push_case):
         MemberPushDelivery.objects.filter(envelope_delivery=None).delete()
         with connection.schema_editor() as editor:
             editor.alter_field(MemberPushDelivery, nullable, old_field, strict=True)
+        with connection.cursor() as cursor:
+            cursor.execute(f"ALTER TABLE {delivery} ALTER COLUMN {single_route} DROP DEFAULT")
 
 
 def legacy(ctx, **values):
@@ -167,8 +177,9 @@ def test_final_graph_has_parent_constraint_and_both_histories():
                    ("accounts", "0041_reconcile_native_account_context"),
                    ("integrations", "0041_notification_cutover_expansion")]:
         assert parent in plan
-    # 0013/0014 add event choices and quiet hours; reconciliation stays in the current leaf history.
-    assert loader.graph.leaf_nodes("notifications") == [("notifications", "0014_personal_quiet_hours")]
+    # 0013-0015 add event choices, quiet hours and the notice board; reconciliation stays in the current leaf history.
+    assert leaf in loader.graph.forwards_plan(loader.graph.leaf_nodes("notifications")[0])
+    assert loader.graph.leaf_nodes("notifications") == [("notifications", "0015_space_notice_board")]
     assert leaf in loader.graph.forwards_plan(("notifications", "0011_inbox_snooze_browser_alerts"))
     final = loader.project_state([leaf]).apps.get_model("notifications", "MemberPushDelivery")
     assert not final._meta.get_field("envelope_delivery").null

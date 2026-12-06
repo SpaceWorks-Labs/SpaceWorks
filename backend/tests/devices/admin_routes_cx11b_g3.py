@@ -172,4 +172,6 @@ def run(op, key, native, monkeypatch):
           check, status=status, outsiders=[(w.foreign, foreign_refusal(native, space_path=op in {"list", "profile", "profile_set", "credentials", "credential_set"}))],
           off=(404, "feature_disabled" if "." in key else "module_disabled"),
           audits={audit: 1} if audit else {},
-          after_off=(403, "permission_denied") if native and op == "unbind" else None)
+          # After a committed unbind the binding row is gone, so a browser caller gets the bare missing-id 404 (no row,
+          # no space to name a switch for); the typed `off` above applies while the binding still exists.
+          after_off=((403, "permission_denied") if native else (404, "not_found")) if op == "unbind" else None)

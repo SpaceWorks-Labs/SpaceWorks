@@ -32,7 +32,12 @@ def test_actual_startup_composition_is_query_free_without_db_access(monkeypatch)
         (subjects, "_role_eligibility", None), (subjects, "_award_eligibility", None),
     ):
         monkeypatch.setattr(module, name, value)
-    monkeypatch.delitem(SOURCES, provider_notices.SOURCE, raising=False)
+    # register() writes BOTH judging sources since 9bcdea0fb; start without either, so an entry another test left
+    # under "events.gallery" cannot fail this install with "Duplicate notification source". monkeypatch puts any
+    # pre-existing entry back at teardown.
+    owned = (provider_notices.SOURCE, "events.gallery")
+    for kind in owned:
+        monkeypatch.delitem(SOURCES, kind, raising=False)
     # No django_db marker: pytest-django refuses accidental ORM during install.
     registration.install()
     assert isinstance(ports.runtime(), JudgingProviders)
@@ -40,4 +45,5 @@ def test_actual_startup_composition_is_query_free_without_db_access(monkeypatch)
     assert set(policy._public_surfaces) == {"team", "mentor", "judge"}
     assert api_runtime.runtime().saved_resume_provider is not None
     # Undo the registry insertion too, so this test does not leak test order state.
-    SOURCES.pop(provider_notices.SOURCE)
+    for kind in owned:
+        SOURCES.pop(kind)

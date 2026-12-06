@@ -91,8 +91,28 @@ def test_a_guest_booker_email_follows_the_rooms_requester_toggle(toggle, expecte
     room.save(update_fields=["requester_notifications_enabled"])
     mail.outbox.clear()
     from django.test import override_settings
-    with override_settings(CELERY_TASK_ALWAYS_EAGER=True):
+    from apps.encryption.events_admission import strict_scope
+    # The guest's email is written after commit, still inside the events fence (9bcdea0fb). Over HTTP the request
+    # entry holds the read admission the passing edit_details check publishes; this is that request entry.
+    with override_settings(CELERY_TASK_ALWAYS_EAGER=True), strict_scope(fresh=True, request=True):
         move(event, staff)
     from apps.integrations.models import EmailLog
     logs = EmailLog.objects.filter(makerspace=maker, event="linked_event_changed")
     assert logs.count() == expected  # exactly one email per event version when on, none when off
+
+def test_a_guest_booker_email_is_sent_through_the_real_event_route():
+    """HTTP proof of the guest-booker email: the staff PATCH that moves the event is the real request entry, so the
+    after-commit email write runs under the read admission that route's own edit_details check publishes."""
+    from django.test import override_settings
+    from django.urls import reverse
+    from apps.integrations.models import EmailLog
+    maker, _staff, _member_row, event, room, booking, _decision, client = linked("g221-guest-http")
+    Booking.objects.filter(pk=booking.pk).update(member=None, email="guest-booker@example.org")
+    room.requester_notifications_enabled = True
+    room.save(update_fields=["requester_notifications_enabled"])
+    moved = {"starts_at": (event.starts_at + timedelta(hours=1)).isoformat(),
+             "ends_at": (event.ends_at + timedelta(hours=1)).isoformat()}
+    with override_settings(CELERY_TASK_ALWAYS_EAGER=True), enabled_encryption():
+        response = client.patch(reverse("admin-event-detail", kwargs={"pk": event.pk}), moved, format="json")
+    assert response.status_code == 200, response.data
+    assert EmailLog.objects.filter(makerspace=maker, event="linked_event_changed").count() == 1

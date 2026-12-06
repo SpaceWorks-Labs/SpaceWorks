@@ -98,6 +98,9 @@ def test_otp_bool_transport_does_not_require_notification_callback_or_json():
     row = SimpleNamespace(account_sid="ACtest", from_number="+14155550001", get_auth_token=lambda: "secret")
     response = MagicMock()
     response.__enter__.return_value.status = 201
+    # rt7-h (04b833bc2): a 2xx counts only with Twilio's own message sid in the JSON reply (see
+    # tests/test_sms_twilio_provider.py). What this test pins is that OTP sends no notification StatusCallback.
+    response.__enter__.return_value.read.return_value = json.dumps({"sid": "SM" + "0123456789abcdef" * 2}).encode()
     with patch("apps.integrations.sms.twilio.urllib_request.urlopen", return_value=response) as http:
         assert TwilioSmsProvider(row).send(to="+14155552671", body="OTP") is True
     assert b"StatusCallback" not in http.call_args.args[0].data

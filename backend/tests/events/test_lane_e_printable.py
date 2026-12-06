@@ -7,6 +7,7 @@ import pytest
 from reportlab.pdfgen.canvas import Canvas
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.encryption.events_admission import strict_scope
 from apps.events.badge_templates import normalize_badge_template
 from apps.events.badge_rendering import render_badges_pdf
 from apps.events.models import EventRegistration
@@ -136,12 +137,16 @@ def test_checkin_only_actor_can_print_attended_safe_badge_but_not_registered():
     space, manager, user, event, grant = grant_fixture("check_in")
     attended = register(event, account("safe-attended"), status="attended")
     registered = register(event, account("still-registered"))
-    template, snapshots = prepare_badges(event, [attended.pk], actor=user, include_attended=True)
+    # Since the 9bcdea0fb admission fence, a registration's private fields open only under a live read admission.
+    # The badge view gets one from its HTTP entry's request holder when the CHECK_IN authority check passes
+    # (event_authority.require -> authority_read); each call below is one such request entry, not a bypass.
+    with strict_scope(fresh=True, request=True):
+        template, snapshots = prepare_badges(event, [attended.pk], actor=user, include_attended=True)
     assert not hasattr(snapshots[0], "checkin_token")
     assert all("@" not in value for _label, value in snapshots[0].fields)
-    with pytest.raises(PermissionDenied):
+    with pytest.raises(PermissionDenied), strict_scope(fresh=True, request=True):
         prepare_badges(event, [registered.pk], actor=user)
-    with pytest.raises(PermissionDenied):
+    with pytest.raises(PermissionDenied), strict_scope(fresh=True, request=True):
         prepare_badges(event, [attended.pk], actor=user, include_attended=True, template_override={})
 
 

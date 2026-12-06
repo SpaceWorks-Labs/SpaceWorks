@@ -407,8 +407,12 @@ def test_machine_warranty_operator_type_manager_tenant_and_module_contract():
     ]
     makerspace.save(update_fields=["enabled_modules"])
     # L17 (#97): machines off -> machines.warranty off -> 404.
-    assert authenticated_client(manage).get(url).status_code == 404
-    assert authenticated_client(operate).get(url).status_code == 403
+    switched_off = authenticated_client(manage).get(url)
+    assert switched_off.status_code == 404
+    # 448/673/675: the switch-off 404 answers before the local-standing 403, so the operator (staff standing,
+    # no machine authority; 403 above while the module was on) gets the same typed switch-off refusal.
+    refused = authenticated_client(operate).get(url)
+    assert (refused.status_code, refused.json()) == (404, switched_off.json())
 
 
 def test_warranty_documents_presign_finalize_url_delete_and_guards(

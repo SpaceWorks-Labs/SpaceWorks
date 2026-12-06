@@ -161,8 +161,16 @@ def test_cli_rejects_unknown_names_before_reading_changes(monkeypatch, capsys):
     assert "Unknown areas: eventz; use --list" in capsys.readouterr().err
 
 
-def test_backend_markers_include_parameterized_cross_area_cases():
-    import conftest as hooks
+def _backend_hooks(config):
+    """The backend root conftest this run loaded. A bare `import conftest` returns whichever conftest pytest put under
+    that name first (a CI shard resolved it to tests/census/conftest.py), so take the registered plugin by path."""
+    root = Path(__file__).resolve().parents[1] / "conftest.py"
+    return next(plugin for plugin in config.pluginmanager.get_plugins()
+                if getattr(plugin, "__file__", None) and Path(plugin.__file__).resolve() == root)
+
+
+def test_backend_markers_include_parameterized_cross_area_cases(pytestconfig):
+    hooks = _backend_hooks(pytestconfig)
 
     assert hooks._parameter_areas([("events", "bookings"), {"child": "event_reimbursements"}]) == {
         "events", "bookings", "event_reimbursements",
@@ -170,8 +178,8 @@ def test_backend_markers_include_parameterized_cross_area_cases():
     assert hooks._parameter_areas(["charges.events"]) == {"events", "payments_ledger"}
 
 
-def test_parameter_ownership_handles_hostile_recursive_values():
-    import conftest as hooks
+def test_parameter_ownership_handles_hostile_recursive_values(pytestconfig):
+    hooks = _backend_hooks(pytestconfig)
 
     value = ["events"]
     value.append(value)
@@ -191,8 +199,8 @@ def test_invalid_reference_is_a_cli_error_without_selecting_tests(monkeypatch, c
     assert "returned non-zero exit status 128" in output.err
 
 
-def test_backend_collection_keeps_migration_marker_and_adds_all_areas(monkeypatch):
-    import conftest as hooks
+def test_backend_collection_keeps_migration_marker_and_adds_all_areas(monkeypatch, pytestconfig):
+    hooks = _backend_hooks(pytestconfig)
 
     marks = []
     monkeypatch.setattr(hooks, "_drives_migrations", lambda path: True)

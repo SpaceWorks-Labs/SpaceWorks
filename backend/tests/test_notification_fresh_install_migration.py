@@ -1,19 +1,28 @@
 """integrations 0046: a fresh database starts sending; an upgraded one stays held."""
 
+import importlib
+from types import SimpleNamespace
+
 import pytest
 from django.db import connection
-from django.db.migrations.executor import MigrationExecutor
+from django.db.migrations.loader import MigrationLoader
 from django.utils import timezone
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
-BEFORE = [("integrations", "0045_addressed_channels_survive_inbox_removal")]
+MIGRATION = ("integrations", "0046_fresh_install_sending")
+decision = importlib.import_module("apps.integrations.migrations.0046_fresh_install_sending")
+
+
+def _decide():
+    # Run 0046's own RunPython against the exact historical state Django hands it (every dependency applied, 0046
+    # not yet). Rewinding to 0045 is impossible on today's graph: integrations 0046 -> 0047 -> 0048 -> 0049 ->
+    # accounts 0050_unified_accounts_convert, whose reverse refuses ("Account unification is irreversible").
+    registry = MigrationLoader(connection).project_state(MIGRATION, at_end=False).apps
+    decision.decide(registry, SimpleNamespace(connection=connection))
 
 
 def _rerun_0046(prepare=None):
-    executor = MigrationExecutor(connection)
-    leaves = executor.loader.graph.leaf_nodes()
-    executor.migrate(BEFORE)
     from apps.integrations.models_cutover import NotificationCutover
     now = timezone.now()
     # The state 0041-0042 leave on any database before 0046 decides.
@@ -22,8 +31,7 @@ def _rerun_0046(prepare=None):
         "reconciled_at": None, "activated_at": None, "snapshot": {}})
     if prepare:
         prepare()
-    executor = MigrationExecutor(connection)
-    executor.migrate(leaves)
+    _decide()
     return NotificationCutover.objects.get(pk=1)
 
 
@@ -65,13 +73,10 @@ def test_database_with_an_ordinary_account_stays_held():
 
 def test_an_already_activated_gate_is_left_alone():
     from apps.integrations.models_cutover import NotificationCutover
-    executor = MigrationExecutor(connection)
-    leaves = executor.loader.graph.leaf_nodes()
-    executor.migrate(BEFORE)
     activated = timezone.now()
     NotificationCutover.objects.update_or_create(pk=1, defaults={
         "route": "canonical", "sending_enabled": True, "barrier_at": activated, "copied_at": activated,
         "reconciled_at": activated, "activated_at": activated, "snapshot": {"_verified": {}}})
-    MigrationExecutor(connection).migrate(leaves)
+    _decide()
     gate = NotificationCutover.objects.get(pk=1)
     assert gate.activated_at == activated and "_install_branch" not in gate.snapshot

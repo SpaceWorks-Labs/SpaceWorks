@@ -11,9 +11,12 @@ routes. Every one also has a frozen on-response row in `test_switch_matrix_on_re
 crawl; a new entry needs the same source review.
 """
 
+# The card image adapter left this list with ee750cb34 (decision 1467): its `cards.photo_cutout` guard now answers the typed
+# `feature_disabled` 404, so the snapshot carries it as a capability route, not a bare-404 module gate.
+# The adapter list and adapter-credentials list left with c1641419e (decision 1471): `authorize_staff` now runs
+# `require_integrations`, so a switched-off devices/machines/machine_service module answers the typed
+# `module_disabled` 404 first (448/673/675).
 NOT_FOUND_GATED = frozenset({
-    'GET /api/v1/admin/makerspace/<int:makerspace_id>/adapter-credentials',
-    'GET /api/v1/admin/makerspace/<int:makerspace_id>/adapters',
     'GET /api/v1/admin/makerspace/<int:makerspace_id>/anthias-players',
     'GET /api/v1/admin/makerspace/<int:makerspace_id>/presence-displays',
     'GET /api/v1/admin/makerspace/<int:makerspace_id>/presence-now-config',
@@ -22,7 +25,6 @@ NOT_FOUND_GATED = frozenset({
     'GET /api/v1/admin/makerspace/<int:makerspace_id>/presence-sessions/privacy',
     'GET /api/v1/admin/makerspace/<int:makerspace_id>/shelf-checks',
     'GET /api/v1/admin/makerspace/<int:makerspace_id>/shelf-pointer/locations',
-    'GET /api/v1/admin/makerspaces/<int:makerspace_id>/image-adapter',
     'GET /api/v1/admin/makerspaces/<int:makerspace_id>/machine-sessions',
     'GET /api/v1/public/<slug:makerspace_slug>/events-calendar.ics',
     'GET /api/v1/public/<slug:makerspace_slug>/presence-sessions/current',
@@ -37,7 +39,6 @@ NOT_FOUND_GATED = frozenset({
     'POST /api/v1/admin/makerspace/<int:makerspace_id>/presence-sessions/check-in',
     'POST /api/v1/admin/makerspace/<int:makerspace_id>/presence-sessions/check-out',
     'POST /api/v1/admin/makerspace/<int:makerspace_id>/shelf-pointer/clear',
-    'POST /api/v1/admin/makerspaces/<int:makerspace_id>/image-adapter/test',
     'POST /api/v1/admin/makerspaces/<int:makerspace_id>/machine-sessions',
     'POST /api/v1/public/<slug:makerspace_slug>/presence-sessions',
     'POST /api/v1/public/<slug:makerspace_slug>/presence-sessions/current/end',

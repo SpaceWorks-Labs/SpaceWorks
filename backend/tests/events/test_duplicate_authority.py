@@ -5,9 +5,9 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+from django.http import Http404
 from django.urls import reverse
 from django.utils import timezone
-from rest_framework.exceptions import PermissionDenied
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
@@ -56,9 +56,12 @@ def test_scoped_editor_cannot_duplicate_even_with_every_resource_permission(perm
     assert listing.data["results"][0]["can_duplicate"] is False
     before = AuditLog.objects.filter(action="event.duplicated").count()
     response = client.post(reverse("admin-event-duplicate", args=[event.pk]), {}, format="json")
-    assert response.status_code == 403, response.data
+    # 9bcdea0fb (733/1204): duplication is a tenant surface (`event_authority.require_tenant`). A resource grant is
+    # not tenant staff standing, so the refusal is the 404 a missing event answers, byte for byte.
+    missing = client.post(reverse("admin-event-duplicate", args=[event.pk + 10_000]), {}, format="json")
+    assert (response.status_code, response.json()) == (404, missing.json()), response.data
     # The service also rejects callers that bypass the view.
-    with pytest.raises(PermissionDenied):
+    with pytest.raises(Http404):
         duplicate_event(event, actor=actor)
     assert Event.objects.count() == 1
     assert AuditLog.objects.filter(action="event.duplicated").count() == before
@@ -74,7 +77,8 @@ def test_event_organizer_without_tenant_authority_cannot_duplicate():
     data = EventAdminSerializer(event, context={"request": SimpleNamespace(user=actor)}).data
     assert data["can_manage_staff"] is True
     assert data["can_duplicate"] is False
-    with pytest.raises(PermissionDenied):
+    # Organization authority is not tenant staff standing: the no-standing 404 (733/1204), never a 403.
+    with pytest.raises(Http404):
         duplicate_event(event, actor=actor)
     assert Event.objects.filter(makerspace=tenant).count() == 1
 
@@ -113,7 +117,8 @@ def test_duplicate_projection_rechecks_tenant_authority_on_each_response():
     assert EventAdminSerializer(event, context={
         "request": SimpleNamespace(user=actor),
     }).data["can_duplicate"] is False
-    with pytest.raises(PermissionDenied):
+    # A revoked membership leaves no staff standing, so the refusal is the no-standing 404 (733/1204).
+    with pytest.raises(Http404):
         duplicate_event(event, actor=actor)
 
 

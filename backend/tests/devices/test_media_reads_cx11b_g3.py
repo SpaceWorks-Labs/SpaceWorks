@@ -55,6 +55,9 @@ def test_adapter_staff_media_effect_standing_and_switch(op, key, native, monkeyp
 
     prove(w.space, w.objects, key, lambda c: send(c or w.client, "devices:" + name, args, method, body), check,
           status=status, outsiders=[(w.foreign, foreign_refusal(native))],
+          # c1641419e (decision 1471): the adapter staff surface answers the typed SurfaceOff 404 naming the switch,
+          # before any standing refusal (448/673/675), as in the sibling admin_routes_cx11b_g3.
+          off=(404, "feature_disabled" if "." in key else "module_disabled"),
           audits={"devices.adapter_command_queued": 1} if op == "bundle" else {})
 
 pytestmark = ([pytestmark] if not isinstance(pytestmark, list) else pytestmark) + [

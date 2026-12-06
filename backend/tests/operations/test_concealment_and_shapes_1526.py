@@ -39,9 +39,15 @@ def test_triage_conceals_foreign_reports_like_missing_reports(problem_report, ro
         foreign = _triage(client, space_id, problem_report.pk)
         missing = _triage(client, space_id, MISSING_PK)
 
-        assert (foreign.status_code, foreign.json()) == (404, {"detail": "Not found.", "code": "not_found"})
+        # 593: in its own space the event manager has standing but not EDIT_INVENTORY, so the gate answers 403 before
+        # any report is read -- identically for a foreign and a missing pk. Elsewhere it has no standing: 404.
+        if space_id == away.pk and role == "event_manager":
+            expected = (403, {"detail": "You do not have permission to perform this action.", "code": "permission_denied"})
+        else:
+            expected = (404, {"detail": "Not found.", "code": "not_found"})
+        assert (foreign.status_code, foreign.json()) == expected
         assert (missing.status_code, missing.content, missing["Content-Type"]) == (
-            404, foreign.content, "application/json",
+            foreign.status_code, foreign.content, "application/json",
         )
         assert foreign["Content-Type"] == missing["Content-Type"]
 

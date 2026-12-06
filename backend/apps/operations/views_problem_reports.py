@@ -96,13 +96,10 @@ class ProblemReportTriageView(APIView):
         responses={200: ProblemReportTriageResponseSerializer},
     )
     def post(self, request, makerspace_id, pk, *args, **kwargs):
-        # The URL binds the tenant. Only a report inside that tenant can reach the action gate.
-        queryset = rbac.scope_by_action_or_local_staff(
-            request.user, rbac.Action.EDIT_INVENTORY,
-            PublicProblemReport.objects.filter(makerspace_id=makerspace_id),
-        )
-        report = get_object_or_404(queryset, pk=pk)
-        _gate_problem_reports(request.user, makerspace_id)
+        # The URL binds the tenant (no origin-scope model lookup, 1526), so the gate answers before the object is
+        # read: no standing 404, the reports switch, then the 593 403 -- the same for a foreign and a missing pk.
+        makerspace = _gate_problem_reports(request.user, makerspace_id)
+        report = get_object_or_404(PublicProblemReport.objects.filter(makerspace_id=makerspace.id), pk=pk)
         serializer = ProblemReportTriageSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         resolved = triage_problem_report(

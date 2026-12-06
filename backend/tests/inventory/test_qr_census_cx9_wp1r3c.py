@@ -44,12 +44,9 @@ def test_every_live_qr_operation_has_exact_role_and_combination_admission(native
             else:
                 with no_domain_writes():
                     response = send(client, method, url, body)
-                # 593(1)/733: staff standing without manage_qr/view_inventory is a 403 on the object routes (resolve, scan,
-                # print, revoke, rebind); the create routes and non-staff (member, foreign) keep the concealing 404.
-                staff_refusal = slugs != ("member",) and operation[0] in {
-                    "qr-resolve", "qr-scan", "qr-print", "qr-revoke", "qr-rebind-target"}
+                # 593(1)/733: local staff without the action receive 403, including QR creation.
                 assert response_pair(response) == (
-                    (403, "permission_denied") if staff_refusal or native and slugs == ("member",)
+                    (403, "permission_denied") if slugs != ("member",) or native
                     else (404, "not_found"))
                 assert rows() == before
         assert rows() == before

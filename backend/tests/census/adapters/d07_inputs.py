@@ -10,13 +10,13 @@ from tests.census.adapters.serializer_factory_D06 import UnsupportedAdapter, _va
 def input_schema(operation, view, inspector, path, *, world=None):
     # 1290 sweep: only the addressed v1 fixture selects the empty queue or cancel decoder; backend/apps/events/views_broadcasts.py:79-93
     fixtures = {"admin-event-broadcast-cancel": "d07_cancel_campaign", "admin-event-broadcast-queue": "d07_queue_campaign"}
-    if world is not None and operation.method == "POST" and operation.bare_name in fixtures:
+    if world is not None and operation.method == "POST" and getattr(operation, "bare_name", None) in fixtures:
         campaign = world.objects.get(fixtures[operation.bare_name])
         if campaign is not None and (campaign.pk, campaign.render_schema_version) == (view.kwargs["campaign_id"], 1):
             from apps.events.serializers_admin import EmptyActionSerializer
             return EmptyActionSerializer
     # 1290 sweep: validate the reviewed recommendation branch of the dispatch serializer; backend/apps/event_reimbursements/serializers_finance.py:88-114 and views_admin.py:79-88
-    if (operation.bare_name, operation.method) == ("admin-event-reimbursement-claim-review", "POST"):
+    if (getattr(operation, "bare_name", None), operation.method) == ("admin-event-reimbursement-claim-review", "POST"):
         from apps.event_reimbursements.serializers_finance import ClaimRecommendationCommand
         return ClaimRecommendationCommand
     from tests.census.adapters.d02_variants import explicit

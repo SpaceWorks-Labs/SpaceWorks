@@ -258,7 +258,8 @@ def test_nested_report_uses_a_missing_object_and_a_missing_space():
     _assert_post_response(locked, 404, NOT_FOUND)
     assert dict(locked.headers) == dict(missing.headers)
     _assert_post_response(triage(manager, space.pk, report.pk), 423, FROZEN)
-    _assert_same_refusal(triage(manager, space.pk, MISSING), ordinary_missing_report, 403, "permission_denied")
+    # 733/1204 (1526): a missing report is the same not-found as a foreign one, locked or not.
+    _assert_same_refusal(triage(manager, space.pk, MISSING), ordinary_missing_report, 404, "not_found")
     report.refresh_from_db()
     assert (report.outcome, report.resolved_at) == ("", None)
 

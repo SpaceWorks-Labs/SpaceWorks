@@ -53,22 +53,22 @@ class ToBuyReceiptSerializer(serializers.ModelSerializer):
 class ToBuyItemSerializer(serializers.ModelSerializer):
     # kind is decided server-side from the actor's role (see access.derive_kind),
     # never written from the request body - so it is read-only here.
+    # A nullable dotted source renders null even on PATCH, where DRF skips defaults.
     created_by_username = serializers.CharField(
         source="created_by.username",
         read_only=True,
-        default=None,
+        allow_null=True,
     )
     purchaser = serializers.PrimaryKeyRelatedField(read_only=True)
     purchaser_username = serializers.CharField(
         source="purchaser.username",
         read_only=True,
-        default=None,
+        allow_null=True,
     )
     receipts = ToBuyReceiptSerializer(many=True, read_only=True)
     machine_type_name = serializers.CharField(
         source="machine_type.name",
         read_only=True,
-        default=None,
         allow_null=True,
     )
     # Declared explicitly with min_value=1 so the OpenAPI schema advertises

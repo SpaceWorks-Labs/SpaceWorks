@@ -154,7 +154,6 @@ BASE_MODEL_LOOKUPS = {
     'qr-print-batch-items': ('operations.QrPrintBatch', 'makerspace_id'),
     'qr-print-batch-download': ('operations.QrPrintBatch', 'makerspace_id'),
     'direct-loan-return': ('hardware_requests.PublicToolLoan', 'makerspace_id'),
-    'problem-report-triage': ('hardware_requests.PublicProblemReport', 'makerspace_id'),
     'to-buy-detail': ('procurement.ToBuyItem', 'makerspace_id'),
     'to-buy-move-to-inventory': ('procurement.ToBuyItem', 'makerspace_id'),
     'to-buy-move-to-printing': ('procurement.ToBuyItem', 'makerspace_id'),

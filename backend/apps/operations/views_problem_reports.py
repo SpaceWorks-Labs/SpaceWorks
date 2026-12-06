@@ -96,10 +96,13 @@ class ProblemReportTriageView(APIView):
         responses={200: ProblemReportTriageResponseSerializer},
     )
     def post(self, request, makerspace_id, pk, *args, **kwargs):
-        makerspace = _gate_problem_reports(request.user, makerspace_id)
-        report = get_object_or_404(
-            PublicProblemReport.objects.filter(makerspace_id=makerspace.id), pk=pk
+        # The URL binds the tenant. Only a report inside that tenant can reach the action gate.
+        queryset = rbac.scope_by_action_or_local_staff(
+            request.user, rbac.Action.EDIT_INVENTORY,
+            PublicProblemReport.objects.filter(makerspace_id=makerspace_id),
         )
+        report = get_object_or_404(queryset, pk=pk)
+        _gate_problem_reports(request.user, makerspace_id)
         serializer = ProblemReportTriageSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         resolved = triage_problem_report(

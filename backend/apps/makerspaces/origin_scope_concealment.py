@@ -9,7 +9,11 @@ selected makerspace vs a makerspace id in the path, a query parameter or the bod
 from django.utils.translation import gettext
 from rest_framework.exceptions import PermissionDenied
 
-_VISIBLE_KEYS = ("makerspace", "slug")
+
+def _names_the_tenant(key):
+    # Any makerspace_* kwarg, or a bare `slug` (the makerspace's own). An object's slug such as the card-design
+    # font route's `family_slug` names no tenant, so it must not make a foreign id look like a visible mismatch.
+    return "makerspace" in key or key == "slug"
 
 
 def is_object_addressed(request):
@@ -17,7 +21,7 @@ def is_object_addressed(request):
     kwargs = getattr(getattr(request, "resolver_match", None), "kwargs", None) or {}
     if not kwargs:
         return False
-    return not any(part in key for key in kwargs for part in _VISIBLE_KEYS)
+    return not any(_names_the_tenant(key) for key in kwargs)
 
 
 def uniform_object_refusal():

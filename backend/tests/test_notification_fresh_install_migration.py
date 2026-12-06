@@ -45,10 +45,14 @@ def test_empty_database_migrates_to_sending_allowed():
 
 
 def test_bootstrap_superuser_alone_still_counts_as_fresh():
-    from apps.accounts.models import User
     from apps.integrations.notification_cutover import sending_allowed
-    gate = _rerun_0046(lambda: User.objects.create_superuser(
-        username="bootstrap", email="bootstrap@example.test", password="Bootstrap-pass-1!"))
+
+    # The migration-state model skips today's platform-authority notice signal.
+    # Use the current migration schema because 0046's User lacks columns the table now requires.
+    HistoricalUser = MigrationLoader(connection).project_state().apps.get_model("accounts", "User")
+    gate = _rerun_0046(lambda: HistoricalUser.objects.using(connection.alias).create(
+        username="bootstrap", email="bootstrap@example.test", password="!",
+        is_staff=True, is_superuser=True, role="superadmin", account_kind="platform"))
     assert gate.snapshot["_install_branch"] == "fresh_install_active"
     assert sending_allowed() is True
 

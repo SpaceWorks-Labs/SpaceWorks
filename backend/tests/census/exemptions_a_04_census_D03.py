@@ -223,8 +223,12 @@ EXEMPTIONS = {
         '381ac4ad18c0e83d17151a85a800b5e362da482b227d553e3eacce65b717cdd8',
         'the function takes select_for_update (stage = get_object_or_404(AdmissionStage.objects.select_for_update(), pk=stage_id, event=c) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/hackathons/admission_transactions.py::command::create#1': (
-        'adb85a78e5c9cf4d77f6bfe11b5fb4d85b868114aae580572965d5cce7871232',
+        'ccd80a8c2079933f2d52a7e3c05754d141972541351cc90768334f185fee812a',
         'the function takes select_for_update (config = HackathonConfig.objects.select_for_update().get(pk=config.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
+    # 1290 sweep (decision 1471, c1641419e): a reviews.submit command builds its receipt unsaved and writes it once in finish().
+    'apps/events/hackathons/admission_transactions.py::CommandContext.finish::save#1': (
+        'de92d6a08e350e90b08e52bb8048778a1056da970ec71dee18c77c8586dbf7e1',
+        'finish() runs only inside command(), after write_boundary has row-locked the Event (events/services_write_boundary.py:149) and config = HackathonConfig.objects.select_for_update().get(pk=config.pk) is held; the receipt is unique per (event, actor, operation_uuid) (event_command_operation_unique), so a concurrent replay of the same operation serialises on those locks and on that constraint'),
     'apps/events/hackathons/admission_workflow.py::save_application::save#1': (
         'ce57d391d420e8998ed8a039ad18549a52bb341634694ea8c1c18f00ac0eefd4',
         'the function takes select_for_update (application = HackathonApplication.objects.select_for_update().filter(event=ctx.event, mem) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),

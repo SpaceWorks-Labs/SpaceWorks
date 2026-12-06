@@ -11,12 +11,15 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
+from apps.accounts.tenant_refusal import has_staff_standing
 from apps.admin_api.permissions import IsActiveStaff
 from apps.apiclients.throttling import ClientTierRateThrottle
 from apps.events import event_authority
 from apps.events.models import Event
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.makerspaces.guards import require_feature, require_module
 from .boundary import active_member
+from .feature import PEOPLES_CHOICE, PRIZE_PAYOUTS
 from .ports import runtime
 from .errors import ProgrammeError
 
@@ -52,6 +55,29 @@ def paginated(request, rows, serializer=None, **extra):
 
 SKIP = object()   # no pre-authorization: the view authorizes elsewhere (member routes, reads, other modules)
 MONEY = object()  # record_payment or the Event Manager, as `prize_access.event_for_money`
+CLAIM_REVEAL = "events-programme-admin-prize-claim-reveal"
+PRIZE_COMMAND_FEATURES = {
+    "events-programme-admin-prize-payouts": (),
+    "events-programme-admin-prize-payouts-reverse": (),
+    "events-programme-admin-prize-split": ("events.prize_claims",),
+    "events-programme-admin-peoples-choice-payouts": ("events.project_gallery", PEOPLES_CHOICE),
+    CLAIM_REVEAL: ("events.prize_claims",),
+}
+
+
+def _gate_prize_command(request, event_id, route):
+    """Apply the switch before a local refusal and before the reveal session checks."""
+    from .payouts import may_record
+
+    event = Event.objects.select_related("makerspace").filter(pk=event_id).first()
+    actor = request.user
+    if event is None or not has_staff_standing(actor, event.makerspace_id):
+        return
+    if route != CLAIM_REVEAL and may_record(actor, event.makerspace_id):
+        return
+    space = require_module(event.makerspace, "events")
+    for feature in ("events.hackathons", PRIZE_PAYOUTS, *PRIZE_COMMAND_FEATURES[route]):
+        require_feature(space, feature)
 
 
 class PrivateView(APIView):
@@ -68,6 +94,10 @@ class PrivateView(APIView):
         if request.method in ("POST", "PATCH", "PUT", "DELETE"):
             self.authorize_command(request, kwargs)
             self.validate_command_header(request)
+            if request.method == "POST" and getattr(request.resolver_match, "url_name", None) == CLAIM_REVEAL:
+                from apps.payments.payout_session import full_session
+                if full_session(request):  # 224c/517: a native or token caller is refused by the session check first
+                    _gate_prize_command(request, kwargs["pk"], CLAIM_REVEAL)
 
     def authorize_command(self, request, kwargs):
         permission = self.command_permission
@@ -75,6 +105,9 @@ class PrivateView(APIView):
             return
         if permission is MONEY:
             from .prize_access import event_for_money
+            route = getattr(request.resolver_match, "url_name", None)
+            if request.method == "POST" and route in PRIZE_COMMAND_FEATURES:
+                _gate_prize_command(request, kwargs["pk"], route)
             event_for_money(request.user, kwargs["pk"])
         else:
             event_authority.get_event(request.user, kwargs["pk"], permission)

@@ -53,7 +53,8 @@ def test_hardware_rows_are_visible_and_writable_only_with_a_hardware_action(slug
     else:
         assert listed.status_code == 200  # decision 1145: the list answers, scoped to the actor's streams
         assert item.pk not in [row["id"] for row in listed.json()]
-        assert patched.status_code == 404  # decision 1145: a row outside the actor's stream is concealed
+        assert (patched.status_code, patched.data.get("code")) == (
+            (404, "not_found") if slug == "member" else (403, "permission_denied"))
         item.refresh_from_db()
         assert item.name == "Glue"
         if not _holds(slug, ANY_STREAM):

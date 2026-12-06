@@ -241,7 +241,9 @@ def test_money_refusal_order_is_preserved_on_off_and_restored(name, key, native,
         else:
             assert response.data["share_id"] == rows["share"].pk
     http_cycle(space, client, key, "events-programme-admin-" + name, kwargs, method=method, body=body,
-        on=expected, off=(403, "full_session_required") if native else (404, "not_found"),
+        on=expected, off=(403, "full_session_required") if native else (
+            (404, "module_disabled" if key == "events" else "feature_disabled") if name == "prize-claim-reveal"
+            else (404, "not_found")),
         inspect=inspect, foreign=foreign, foreign_pair=(403, "permission_denied"))
 
 
@@ -262,6 +264,6 @@ def test_claim_reveal_refusal_orders_session_before_its_own_capability(native, e
         {"pk": rows["event"].pk, "share_id": rows["share"].pk}, method="post",
         body={"operation_id": str(uuid4()), "expected_version": 1, "reason_code": "pay_winner"},
         on=(403, "full_session_required") if native else (200, None),
-        off=(403, "full_session_required") if native else (404, "not_found"),
+        off=(403, "full_session_required") if native else (404, "feature_disabled"),
         foreign=foreign, foreign_pair=(403, "permission_denied"),
-        extra_switches=(("events", (403, "full_session_required") if native else (404, "not_found")),))
+        extra_switches=(("events", (403, "full_session_required") if native else (404, "module_disabled")),))

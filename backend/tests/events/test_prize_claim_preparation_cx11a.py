@@ -148,7 +148,9 @@ def test_disabled_claim_refuses_before_preparation_and_restores(finance_world, m
         for attempt in (body, {**body, "operation_id": str(uuid4())}):
             with no_domain_writes():
                 denied = send(client, route, kwargs, attempt)
-            assert response_pair(denied) == (404, "not_found")
+            assert response_pair(denied) == (
+                404, ("module_disabled" if key == "events" else "feature_disabled") if operation == "reveal" else "not_found",
+            )
     restore(space, field, original)
     assert domain_snapshot() == kept
     again = send(client, route, kwargs, body)

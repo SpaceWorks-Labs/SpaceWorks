@@ -168,7 +168,8 @@ def test_every_catalogue_role_gets_exactly_its_authority_to_delete_a_to_buy_item
         assert response.status_code == 204, (role.slug, response.data)
         assert not ToBuyItem.objects.filter(pk=item.pk).exists()
         return
-    assert response.status_code == (403 if native and role.slug == "member" else 404), (role.slug, response.status_code)
+    assert (response.status_code, response.data.get("code")) == (
+        (403, "permission_denied") if role.slug != "member" or native else (404, "not_found"))
     assert snapshot() == before and ToBuyItem.objects.filter(pk=item.pk).exists()
     assert AuditLog.objects.count() == audits
 

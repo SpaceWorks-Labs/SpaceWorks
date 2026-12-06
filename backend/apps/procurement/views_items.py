@@ -1,5 +1,6 @@
 from django.utils.translation import gettext
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
@@ -8,8 +9,9 @@ from rest_framework import generics
 from rest_framework.exceptions import PermissionDenied
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.audit import services as audit
+from apps.makerspaces.guards import require_feature
 from apps.makerspaces.models import Makerspace
 from apps.procurement.serializers import ToBuyItemSerializer
 from apps.procurement import access
@@ -154,7 +156,15 @@ class ToBuyDetailView(generics.RetrieveUpdateDestroyAPIView):
         )
 
     def get_object(self):
-        obj = super().get_object()
+        try:
+            obj = super().get_object()
+        except Http404:
+            # Stream authority gets a precise refusal. Machine-type scope still conceals rows.
+            item = ToBuyItem.objects.select_related("makerspace").filter(pk=self.kwargs["pk"]).first()
+            if item is not None and item.kind not in access.viewable_kinds(self.request.user, item.makerspace_id):
+                deny_local(self.request.user, item.makerspace_id,
+                           before=lambda _id: require_feature(item.makerspace, tobuy_key(item.kind)))
+            raise Http404 from None
         require_item_switch(obj)
         return get_object_or_404(
             access.scope_items(

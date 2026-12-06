@@ -115,9 +115,10 @@ def test_inventory_manager_sees_hardware_only_and_cannot_touch_printing():
 
     listed = client.get(list_url(space))
     assert {row["name"] for row in listed.data} == {"Calipers"}
-    # Printing item is not viewable -> 404 (not 403) on detail.
-    assert client.get(detail_url(printing_item)).status_code == 404
-    assert client.patch(detail_url(printing_item), {"status": "received"}, format="json").status_code == 404
+    response = client.get(detail_url(printing_item))
+    assert (response.status_code, response.data.get("code")) == (403, "permission_denied")
+    response = client.patch(detail_url(printing_item), {"status": "received"}, format="json")
+    assert (response.status_code, response.data.get("code")) == (403, "permission_denied")
 
 
 def test_print_manager_cannot_edit_hardware_item():
@@ -125,8 +126,10 @@ def test_print_manager_cannot_edit_hardware_item():
     manager = make_print_manager("proc-pm-edit-mgr", space)
     hardware_item = ToBuyItem.objects.create(makerspace=space, kind=ToBuyItem.Kind.HARDWARE, name="Wrench")
     client = authenticated_client(manager)
-    assert client.patch(detail_url(hardware_item), {"status": "received"}, format="json").status_code == 404
-    assert client.delete(detail_url(hardware_item)).status_code == 404
+    response = client.patch(detail_url(hardware_item), {"status": "received"}, format="json")
+    assert (response.status_code, response.data.get("code")) == (403, "permission_denied")
+    response = client.delete(detail_url(hardware_item))
+    assert (response.status_code, response.data.get("code")) == (403, "permission_denied")
 
 
 def test_guest_admin_has_no_procurement_access():

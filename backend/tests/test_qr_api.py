@@ -225,7 +225,7 @@ def test_guest_admin_cannot_manage_qr():
         format="json",
     )
 
-    assert response.status_code == 404
+    assert (response.status_code, response.data.get("code")) == (403, "permission_denied")
 
 
 @pytest.mark.parametrize(

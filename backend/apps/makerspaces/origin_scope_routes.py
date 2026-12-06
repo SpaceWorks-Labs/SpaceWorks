@@ -25,6 +25,8 @@ from .origin_scope_routes_catalog import (  # noqa: F401 - re-exported tables
     P2_BOOKING_LOOKUPS,
 )
 
+VERIFY_DOMAIN_ROUTE = "makerspace-verify-domain"
+
 
 def request_route_targets(request, view=None):
     url_name, targets, invalid, route_recognized = _authoritative_route_targets(
@@ -33,6 +35,10 @@ def request_route_targets(request, view=None):
     from .origin_scope_routes_public_pages import GLOBAL_ROUTES
     if url_name in GLOBAL_ROUTES:
         return url_name, set(), invalid, route_recognized
+    if url_name == VERIFY_DOMAIN_ROUTE and getattr(request, "device_grant", None) is not None:
+        # Preserve the native unresolved-target refusal for a conflicting selection.
+        selection = _positive_int(request.headers.get("X-Makerspace-Id"))
+        invalid = invalid or (selection is not None and targets != {selection})
     hints = []
     query = getattr(request, 'query_params', None)
     if query is None:
@@ -112,10 +118,13 @@ def _authoritative_route_targets(request, view=None):
         target, resolved = resolve_read_target(request, match)
         return url_name, {target.pk} if resolved else set(), not resolved, True
     registered = MAKERSPACE_KWARG_ROUTES.get(url_name)
+    model_lookup = url_name in MODEL_LOOKUPS
+    if url_name == VERIFY_DOMAIN_ROUTE:
+        registered, model_lookup = "makerspace_id", False
     route_recognized = bool(
         registered or 'makerspace_id' in kwargs
         or (url_name == 'admin-makerspace' and 'pk' in kwargs)
-        or url_name in MODEL_LOOKUPS or url_name in TARGET_SET_LOOKUPS
+        or model_lookup or url_name in TARGET_SET_LOOKUPS
         or url_name in QUERY_SCOPED_ROUTES or url_name in NATIVE_HEADER_GLOBAL_ROUTES
         or url_name in REPLAY_TOKEN_ROUTES or url_name in PUBLIC_SLUG_ROUTES
         or url_name in QR_PAYLOAD_ROUTES or url_name in BODY_SCOPED_ROUTES
@@ -185,7 +194,7 @@ def _authoritative_route_targets(request, view=None):
         if parsed is not None:
             targets.add(parsed)
 
-    if url_name in MODEL_LOOKUPS:
+    if model_lookup:
         pk = kwargs.get('pk', kwargs.get('product_pk'))
         resolved = _lookup_makerspace_id(url_name, pk) if pk is not None else None
         invalid = invalid or resolved is None

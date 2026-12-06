@@ -55,12 +55,9 @@ def test_qr_methods_and_unit_writers_enforce_each_roles_exact_action(native, slu
     if not allowed:
         with no_domain_writes():
             response = send(client, method, url, body)
-        # Native member grants stop at the route gate before scoped lookup. 622: local staff with standing
-        # but without MANAGE_QR get 403 on the asset-unit QR routes (generate / asset_qr) after the module gate.
-        # 593(1)/733/744 (reviewed product fix, boxes.access): staff with standing but without MANAGE_QR get 403 on
-        # resolve / scan / print / revoke too; a web member has no staff standing, so 404.
-        denied = native and slug == "member" or (unit or operation in {"resolve", "scan", "print", "revoke"}) and slug != "member"
-        assert response_pair(response) == ((403, "permission_denied") if denied else (404, "not_found"))
+        # 593(1)/733: staff without the action get 403. Native member grants stop at the route gate.
+        assert response_pair(response) == (
+            (403, "permission_denied") if slug != "member" or native else (404, "not_found"))
         assert snapshot() == before
         return
     response = send(client, method, url, body)

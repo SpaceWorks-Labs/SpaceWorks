@@ -92,7 +92,8 @@ def test_external_unit_labels_and_creation_have_every_roles_exact_authority_and_
                 if not manager:
                     with no_domain_writes():
                         response = send(client, "POST", url, body)
-                    assert response_pair(response) == ((403, "permission_denied") if native and role.slug == "member" else (404, "not_found"))
+                    assert response_pair(response) == (
+                        (403, "permission_denied") if role.slug != "member" or native else (404, "not_found"))
                     assert snapshot() == before
                     continue
                 original = switch(space, "asset_units")

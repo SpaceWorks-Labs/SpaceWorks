@@ -2,6 +2,7 @@ from django.http import Http404
 from apps.accounts.bare_lookup import get_object_or_404, get_or_bare_404
 
 from apps.accounts import rbac
+from apps.admin_api.permissions import gate_local_action
 from apps.boxes.models import QrCode
 from apps.boxes.qr_lookup import normalize_scanned, pick_scanned
 from apps.inventory.models import InventoryAsset, InventoryProduct
@@ -9,8 +10,9 @@ from apps.makerspaces.models import Makerspace
 
 
 def makerspace_for_action(user, action, makerspace_id):
-    queryset = rbac.scope_by_action(user, action, Makerspace.objects.all(), field="id")
-    return get_object_or_404(queryset, pk=makerspace_id)
+    return gate_local_action(
+        user, action, Makerspace.objects.all(), field="id", pk=makerspace_id, before=_qr_module_first,
+    )
 
 
 def inventory_qr_codes(queryset=None):

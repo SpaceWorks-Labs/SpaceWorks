@@ -50,4 +50,9 @@ def test_shadow_classification_refuses_a_different_or_unregistered_target(error)
     match = resolve("/same/")
     with pytest.raises(AssertionError) as failure:
         assert_binding(candidate, match, (winner, candidate))
-    assert failure.value.args == ((candidate.key, "first", "Not an earlier identical mount"),)
+    # tests/census/test_role_matrix_census_D07.py registers tests.census.adapters for assertion rewriting, so when it
+    # is collected first pytest appends its "assert 0 == 1" explanation after the message. The identifying tuple is the
+    # message's first line either way (decision 1537).
+    expected = (candidate.key, "first", "Not an earlier identical mount")
+    assert str(failure.value).split("
+")[0] == repr(expected)

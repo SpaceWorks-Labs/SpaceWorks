@@ -85,6 +85,18 @@ jobs:
             | awk -v slice=${{ matrix.slice }} -v total=12 '(NR - 1) % total == slice - 1' > .ci-deep-slice.txt
           echo "Slice ${{ matrix.slice }}: $(wc -l < .ci-deep-slice.txt) test files"
 
+      # Unapplying a migration copies the whole project state once per migration still to unapply and keeps every
+      # copy (django MigrationExecutor._migrate_all_backwards), so even one rewind file outgrew the hosted runner's
+      # RAM and was OOM-killed (exit 137, decision 1497). Swap on the runner's scratch disk lets it finish slowly.
+      - name: Add swap for the rewind's in-memory migration states
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/rewind.swap
+          sudo chmod 600 /mnt/rewind.swap
+          sudo mkswap /mnt/rewind.swap
+          sudo swapon /mnt/rewind.swap
+          free -h; df -h /mnt
+
       # One rewind (DB build + full-graph replay) can pass the 50-min faulthandler_timeout in pytest.ini, and the
       # stack dump itself segfaulted the process (exit 139, decision 1495); the job's own timeout bounds it instead.
       - name: Run the slice in the isolated test runner

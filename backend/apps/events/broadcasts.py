@@ -32,9 +32,10 @@ def authorize(campaign, actor):
     if not is_servable(event.makerspace):
         raise PermissionDenied()
     event_authority.require(actor, event, MANAGE_REGISTRATIONS)
-    require_feature(event.makerspace, "events.broadcasts")
+    # Decision 673: parent modules answer before the child feature.
     for module in ("notifications", "email"):
         require_module(event.makerspace, module)
+    require_feature(event.makerspace, "events.broadcasts")
     if (campaign.status in {"queued", "sending"} and campaign.available_at
             and campaign.available_at > timezone.now()):
         raise PermissionDenied(gettext("This campaign is not due."))

@@ -18,7 +18,7 @@ from apps.tenant_migration.locked_authentication import (
     PERSON_AUTHENTICATORS, LockedJWTAuthentication, PersonCredentialProbe,
 )
 from apps.tenant_migration.locked_targets import (
-    ROUTE_REFUSALS, check_route_refusal, missing_target, refuse_missing_target,
+    ENROLLMENT_ROUTES, ROUTE_REFUSALS, check_route_refusal, missing_target, refuse_missing_target,
 )
 from apps.tenant_rls.boundary import request_binding
 from apps.tenant_rls.context import bind
@@ -234,23 +234,28 @@ def _locked_api_response(raw_request, match, targets, refusal, payload, original
             admitted = False
             try:
                 _admit(actual)
-                actor = actual.request.user
-                if match.url_name in REPLAY_TOKEN_ROUTES:
-                    actor = actual.locked_admission_actor(targets)
-                binding = getattr(actual.request, "credential_makerspace_id", None)
-                if binding is not None and set(targets) != {binding}:
-                    raise NotFound()
-                if lifecycle and getattr(actual.request, "person_credential", None) is not None:
-                    raise NotFound()
-                if getattr(actual.request, "claim_session", None) is not None:
-                    raise NotFound()
-                if not actor.is_authenticated or not all(_has_row_standing(actor, target) for target in targets):
-                    raise NotFound()
-                if paused_targets:
-                    _check_native_notice_scope(actual.request, actor, targets)
-                if not lifecycle and match.url_name in BULK_IMPORT_ROUTES | OTHER_AUTHORITY_CHECKS:
-                    _check_target_authority(actual, match.url_name, targets)
-                admitted = True
+                if match.view_name in ENROLLMENT_ROUTES:
+                    from apps.tenant_migration.locked_device import admits_locked_enrollment
+
+                    admitted = not lifecycle and admits_locked_enrollment(actual, targets)
+                else:
+                    actor = actual.request.user
+                    if match.url_name in REPLAY_TOKEN_ROUTES:
+                        actor = actual.locked_admission_actor(targets)
+                    binding = getattr(actual.request, "credential_makerspace_id", None)
+                    if binding is not None and set(targets) != {binding}:
+                        raise NotFound()
+                    if lifecycle and getattr(actual.request, "person_credential", None) is not None:
+                        raise NotFound()
+                    if getattr(actual.request, "claim_session", None) is not None:
+                        raise NotFound()
+                    if not actor.is_authenticated or not all(_has_row_standing(actor, target) for target in targets):
+                        raise NotFound()
+                    if paused_targets:
+                        _check_native_notice_scope(actual.request, actor, targets)
+                    if not lifecycle and match.url_name in BULK_IMPORT_ROUTES | OTHER_AUTHORITY_CHECKS:
+                        _check_target_authority(actual, match.url_name, targets)
+                    admitted = True
             except (ParseError, UnsupportedMediaType) as exc:
                 return _finish_refusal(actual, exc)
             except SourceMigrationGateClosed as exc:

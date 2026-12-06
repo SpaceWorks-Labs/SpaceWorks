@@ -22,6 +22,7 @@ from apps.makerspaces.origin_scope_routes import (
 
 REPORT_ROUTES = {"problem-report-resolve", "problem-report-triage"}
 ROUTE_REFUSALS = REPORT_ROUTES | {"admin-inventory-image", "member-pledge", "public-inventory-watch", "qr-scan"}
+ENROLLMENT_ROUTES = {"devices:device-enrollment-challenge", "devices:device-enrollment-complete"}
 
 
 def _absent_capture(value, candidate):
@@ -158,6 +159,10 @@ def check_route_refusal(view, name):
 
 
 def refuse_missing_target(view, name):
+    if view.request.resolver_match.view_name in ENROLLMENT_ROUTES:
+        from apps.tenant_migration.locked_device import refuse_missing_enrollment
+
+        refuse_missing_enrollment(view)
     if name == "member-pledge":
         from apps.payments.donations.views_member import member_space
 

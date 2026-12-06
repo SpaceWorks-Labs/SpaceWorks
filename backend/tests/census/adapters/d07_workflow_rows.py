@@ -127,7 +127,9 @@ def _same_world(marker, world):
 
 def _drop_rolled_back_seeds(world, seeded):
     token = _seed_token()
-    for marker in [m for m in seeded if _same_world(m, world) and _MARKER_TEST.get(m) != token]:
+    # Only a marker THIS module recorded for an earlier test can be stale. One D02's own dispatch wrote (never recorded) belongs
+    # to a world that may be committed and still live (the D02 factory world): dropping it re-seeds on top of existing rows.
+    for marker in [m for m in seeded if _same_world(m, world) and m in _MARKER_TEST and _MARKER_TEST[m] != token]:
         seeded.discard(marker)
         _MARKER_TEST.pop(marker, None)
 

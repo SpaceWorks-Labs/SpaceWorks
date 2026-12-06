@@ -73,7 +73,10 @@ def capability_audit(sql, params, many, route_name):
 # replay still finds its receipt after the first call deleted or renamed the target. The INSERT is inside the same atomic
 # write_boundary, so a foreign or missing target's 404 rolls it back. Exactly these routes, exactly that INSERT; the
 # generated-object test proves the rollback (no receipt for the probe operation) and a byte-identical answer in the same case.
-RECEIPT_FIRST_ROUTES = frozenset({"events-programme-admin-team-delete", "events-programme-admin-team-rename"})
+# The same hackathon `command()` context (admission_transactions.py:185-211) serves extend-rsvp, move-member and restore.
+RECEIPT_FIRST_ROUTES = frozenset({"events-programme-admin-team-delete", "events-programme-admin-team-rename",
+                                  "events-programme-admin-applications-extend-rsvp",
+                                  "events-programme-admin-team-move-member", "events-programme-admin-team-restore"})
 
 
 def receipt_first_insert(sql, route_name):

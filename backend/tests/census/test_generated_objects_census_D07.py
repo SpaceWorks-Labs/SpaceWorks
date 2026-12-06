@@ -49,33 +49,58 @@ GENERATED_PATH_CASES = ({(op.key, selector) for op, _conv, selector, _model, _pr
                         | merged_set("SLOT_PAIRS"))
 
 
+def committed_route(op):
+    from tests.census.test_role_matrix_census_D07 import needs_committed_matrix
+    return needs_committed_matrix(op)
+
+
 @pytest.mark.parametrize("op,converter,selector,model,primary", [
     pytest.param(*case, id=case[0].method + ":" + case[0].path + ":" + case[2],
-                 marks=object_marks(case[0], case[2])) for case in generated_cases()])
+                 marks=object_marks(case[0], case[2])) for case in generated_cases()
+    # Routes whose subject is written at an outermost transaction boundary run in test_generated_objects_committed_D07.
+    if not committed_route(case[0])])
 @pytest.mark.parametrize("transport", ["browser", "native"])
 def test_generated_object_selector_has_real_foreign_and_missing_probes(
         op, converter, selector, model, primary, transport, object_world, role_matrix_world, settings, request):
     from django.db import transaction
+    from tests.census import test_role_matrix_census_D07 as matrix_module
     from tests.census.adapters import d07_generated_sweep as sweep
-    from tests.census.adapters.d07_workflow_rows import forget_seeds
+    from tests.census.adapters.d02_workflow_worlds import _SEEDED
     from tests.census.assertions_census_D07 import home_control, rollback_block
     from tests.census.oracles_census_D07 import early_answer
 
     def world_of(tenant):
         return from_objects(tenant, object_world.rows[tenant.pk]["makerspaces.MakerspaceMembership"].user,
                             object_world.rows[tenant.pk], object_world.clients)
+    # The module world lives for the whole run: every control actor's recent-reauth window is re-stamped before a case, as
+    # the role matrix does (the window check itself stays live).
+    matrix_module.refresh_reauth(role_matrix_world)
     worlds = [world_of(tenant) for tenant in (object_world.home, object_world.away)]
-    # Both identities exist before the write detector. Preparation validates the
-    # entire LOCAL command; all other parent/child path slots remain local.
-    local, foreign = [local_row(model, world) for world in worlds]
-    assert local.pk != foreign.pk
     missing = UUID(int=MISSING) if converter == "uuid" else MISSING
     assert model._base_manager.filter(pk=missing).exists() is False
     from tests.census.test_objects_census_D07 import platform_only
     gated = not platform_only(op) and early_answer(op) is None
-    probes = (op, selector, primary, transport, foreign, missing, worlds)
+    explicit = None
+    objects_before = dict(worlds[0].objects)
+
+    def rolled_back_to_start():
+        """Everything built since the savepoint vanished: forget its seeds and the rows this world cached for them."""
+        worlds[0].objects.clear()
+        worlds[0].objects.update(objects_before)
+        _SEEDED.clear()
+        _SEEDED.update(seeded_before)
+
+    # Both identities exist before the write detector. A route whose aggregate the generic factory cannot build (a state
+    # the role matrix's reviewed subject makes) gets its row from that subject instead of a fabricated one.
+    foreign = _attempt(model, worlds[1])
+    if foreign is None:
+        foreign = _reviewed_foreign(op, selector, model, worlds[1], transport, role_matrix_world, settings)
+    seeded_before = set(_SEEDED)  # after the away world's own seeds: only the home world's are forgotten
     savepoint = transaction.savepoint()
+    failure, local, prepared = None, None, None
     try:
+        local = local_row(model, worlds[0])
+        assert local.pk != foreign.pk
         explicit = {"pk": local.pk} if op.bare_name in EXPLICIT_SLOTS else None
         prepared = prepare(op, worlds[0], transport=transport, bindings=explicit)
         if gated:
@@ -83,27 +108,53 @@ def test_generated_object_selector_has_real_foreign_and_missing_probes(
             home_control(object_world.clients[transport], op, transport, body=prepared.body,
                          bindings=prepared.bindings)
     except Exception as generic:
-        # The generic aggregate cannot reach the state this route needs. Its seeds are discarded with the savepoint, and
-        # the role matrix's reviewed subject for the same route (if it has one) is tried instead.
+        # The generic aggregate cannot reach the state this route needs. Its seeds (the local row included) are discarded with
+        # the savepoint, and the role matrix's reviewed subject for the same route (if it has one) is tried instead.
         transaction.savepoint_rollback(savepoint)
-        forget_seeds(worlds[0])
-        worlds[0] = world_of(object_world.home)  # its aggregates were rolled back with the seeds
-        if not gated or sweep.committed(op):
+        rolled_back_to_start()
+        if not gated:
             raise
         failure = generic
     else:
         transaction.savepoint_commit(savepoint)
+        probes = (op, selector, primary, transport, foreign, missing, worlds)
         _probe_foreign_and_missing(*probes, object_world.clients[transport], prepared, None)
         return
+    probes = (op, selector, primary, transport, foreign, missing, worlds)
     with rollback_block():
         try:
             with sweep.sweep_world(op, worlds[0], transport, role_matrix_world, settings) as (prepared, storage):
                 client = sweep.control_client(op, role_matrix_world, transport)
+                assert str(prepared.bindings.get(selector)) != str(foreign.pk), (op.key, selector)
                 _admit_home(op, client, prepared, storage)
                 _probe_foreign_and_missing(*probes, client, prepared, getattr(prepared, "query", None))
         except Exception as exc:
             raise exc from failure
         transaction.set_rollback(True)
+
+
+def _attempt(model, world):
+    """The generic fixture row, or None when the factory rejects it (the failed insert is rolled back)."""
+    from django.db import transaction
+    savepoint = transaction.savepoint()
+    try:
+        row = local_row(model, world)
+    except Exception:
+        transaction.savepoint_rollback(savepoint)
+        return None
+    transaction.savepoint_commit(savepoint)
+    return row
+
+
+def _reviewed_foreign(op, selector, model, away, transport, role_world, settings):
+    """A row of the AWAY space for a route the generic factory cannot build: the role matrix's own subject for `op`, seeded
+    in the away world; its selector value is the foreign id (the row stays, so the probe finds it in another tenant)."""
+    from tests.census.adapters import d07_generated_sweep as sweep
+    from tests.census import test_role_matrix_census_D07 as matrix
+    # The module holds the HOME space's tenant key (`role_matrix_world`); an encrypted subject of the away space needs its own.
+    with matrix.tenant_keys(away.space), sweep.away_identities(),             sweep.sweep_world(op, away, transport, role_world, settings) as (prepared, _storage):
+        pk = prepared.bindings[selector]
+    return model._base_manager.get(pk=pk)
 
 
 def _admit_home(op, client, prepared, storage):

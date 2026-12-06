@@ -58,3 +58,25 @@ def restored_storage(op, storage):
             matrix.batch05_cards.restore_storage(op, storage), matrix.batch07.restore_storage(op, storage), \
             matrix.batch08.restore_storage(op, storage), matrix.batch09.restore_storage(op, storage):
         yield
+
+
+@contextmanager
+def away_identities():
+    """Accounts a reviewed builder creates while seeding the AWAY space carry an `-away` suffix.
+
+    Builders name their fixture people with fixed usernames (`d07-prize-verifier`, `shop-pickup`...), and usernames and emails are
+    global: the home subject built in the same case would collide with the foreign one. Only the identity strings change; every
+    account is still made by the production `create_user`."""
+    from unittest.mock import patch
+    from apps.accounts.managers import UserManager
+
+    original = UserManager.create_user
+
+    def create_user(self, username, email=None, *args, **fields):
+        if email:
+            local, _, domain = email.partition("@")
+            email = f"{local}-away@{domain}"
+        return original(self, f"{username}-away", email, *args, **fields)
+
+    with patch.object(UserManager, "create_user", create_user):
+        yield

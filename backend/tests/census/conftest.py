@@ -36,6 +36,16 @@ def census_http_gate_lock_guard(monkeypatch):
     monkeypatch.setattr(ClientHandler, "__call__", guarded)
 
 
+@pytest.fixture(autouse=True)
+def census_no_timed_usage_flush(monkeypatch):
+    """Without Redis the channel-usage buffer writes ChannelUsageDay once 60 s have passed since its last flush.
+
+    That timed flush could land between two effect snapshots and read as a replay side effect (decision 1539).
+    Census probes that need the rows call `flush_local_buffer()` explicitly, which this does not affect.
+    """
+    monkeypatch.setattr("apps.accounts.channel_usage.LOCAL_FLUSH_SECONDS", 10 ** 9)
+
+
 @pytest.fixture(scope="module", autouse=True)
 def census_related_seed_baseline(request):
     """Module seeds precede the suite's function-scoped singleton fixture.

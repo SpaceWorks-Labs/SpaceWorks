@@ -12,7 +12,8 @@ def organizer_answers(*, event, actor, subject, schema, snapshot):
     if not rbac.can(actor, rbac.Action.VIEW_AUDIT, event.makerspace_id):
         from rest_framework.exceptions import PermissionDenied
         raise PermissionDenied()
-    schema = validate_form_schema(schema)
+    if schema not in ({}, [], None):
+        schema = validate_form_schema(schema)
     questions = {q["id"]: q for q in schema.get("questions", [])} if isinstance(schema, dict) else {}
     answers = []
     for row in snapshot.get("answers", []):

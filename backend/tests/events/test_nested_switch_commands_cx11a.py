@@ -17,6 +17,9 @@ from tests.modules.test_switch_matrix_objects_ev_world import domain_snapshot, w
 
 pytestmark = pytest.mark.django_db
 P = "events-programme-admin-"
+# 506/625 (decision 1224): the team routes are event-ID staff routes, not application routes, so a browser outsider
+# and a missing event id both get the uniform surface_policy 403 (surface_policy._conceal_outsider), never an oracle.
+EVENT_ID_BROWSER = (403, "permission_denied")
 
 
 def request(client, name, kwargs, body=None, method="post"):
@@ -142,7 +145,7 @@ def test_team_delete_restore_retains_roster_and_replay_receipts_across_switch(ke
         operation_uuid__in=[delete["operation_id"], undo["operation_id"]]).count() == 2
     before = domain_snapshot()
     for name, body in (("team-delete", delete), ("team-restore", undo)):
-        outsiders(foreign, native, name, kwargs, body)
+        outsiders(foreign, native, name, kwargs, body, browser=EVENT_ID_BROWSER)
     assert domain_snapshot() == before
     field, original = disable(space, key)
     for name, body in (("team-delete", delete), ("team-restore", undo)):
@@ -150,12 +153,12 @@ def test_team_delete_restore_retains_roster_and_replay_receipts_across_switch(ke
             with no_domain_writes():
                 result = request(client, name, kwargs, attempt)
             assert response_pair(result) == (404, "module_disabled" if key == "events" else "not_found")
-        outsiders(foreign, native, name, kwargs, body)
+        outsiders(foreign, native, name, kwargs, body, browser=EVENT_ID_BROWSER)
     assert domain_snapshot() == before
     restore(space, field, original)
     for name, body in (("team-delete", delete), ("team-restore", undo)):
         result = request(client, name, kwargs, body)
         assert response_pair(result) == (200, None)
         assert (result.data["id"], result.data["state"], result.data["version"]) == (team.pk, "forming", 3)
-        outsiders(foreign, native, name, kwargs, body)
+        outsiders(foreign, native, name, kwargs, body, browser=EVENT_ID_BROWSER)
     assert domain_snapshot() == before

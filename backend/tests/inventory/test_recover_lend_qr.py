@@ -44,9 +44,9 @@ def test_every_catalogue_role_gets_exactly_its_authority_to_create_a_qr_box(role
         assert [a for a in AuditLog.objects.order_by("pk").values_list("action", flat=True)[audits:]
                 if a != "notification.intent_created"] == ["qr.box_created"]
         return
-    # The space is looked up through the actor's MANAGE_QR scope, so without the action it does not exist for them;
-    # a native member grant stops earlier, at the route gate.
-    expected = (403, "permission_denied") if native and role.slug == "member" else (404, "not_found")
+    # Decision 593 (05c5a2b99): every catalogue role but Member is STANDING staff here, so lacking MANAGE_QR is a 403;
+    # a web member has no standing and gets the concealment 404, and a native member grant stops at the route gate.
+    expected = (404, "not_found") if role.slug == "member" and not native else (403, "permission_denied")
     assert response_pair(response) == expected, (role.slug, response.data)
     assert snapshot() == before
 

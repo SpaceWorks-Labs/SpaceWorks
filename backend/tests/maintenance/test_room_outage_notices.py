@@ -5,6 +5,7 @@ get one summary per outage with a count, never who booked. Silent while Bookings
 no longer eligible once the outage ends.
 """
 from datetime import timedelta
+import re
 
 import pytest
 
@@ -41,13 +42,19 @@ def take_out(w):
 
 def test_each_booker_hears_about_their_own_booking_and_staff_get_one_summary():
     w = world("outage-notice")
-    first, second = two_bookings(w, "outage-notice")
+    # Bookers are named apart from the space: its slug is "outage-notice-<hex>", so a booker called
+    # "outage-notice-a" was a substring of every message whenever the hex began with "a" or "b".
+    first, second = two_bookings(w, "outage-booker")
     result = take_out(w)
     owners = notices(audience="requester")
     assert sorted(row.recipient_id for row in owners) == sorted([first.pk, second.pk])
+    booking_of = {row.recipient_id: row.context["booking_id"] for row in owners}
+    assert len(set(booking_of.values())) == 2
     for row in owners:
         other = second if row.recipient_id == first.pk else first
         assert other.username not in row.message_body and f"#{row.context['booking_id']}" in row.message_body
+        # The other booker's booking is never named: exact id, not a prefix of this booking's id.
+        assert not re.search(rf"#{booking_of[other.pk]}(?!\d)", row.message_body)
     staff = notices(audience="staff")
     assert w.manager.pk in {row.recipient_id for row in staff}
     assert len([row for row in staff if row.recipient_id == w.manager.pk]) == 1

@@ -96,7 +96,7 @@ jobs:
       # cannot share a shard with the all-active suite. The variable must be set before Django imports settings.
       - name: Run the tombstone profile in the isolated test runner
         env:
-          TOMBSTONED_APPS: bookings,devices,event_reimbursements,events,maintenance,notifications,payments_rail,presence,procurement,tenant_migration,warranty
+          TOMBSTONED_APPS: bookings,devices,event_reimbursements,events,id_programmes,maintenance,notifications,payments_rail,presence,procurement,shop,tenant_migration,warranty
         run: bash scripts/dev.sh test -q tests/tombstone
 
   frontend:
@@ -162,7 +162,7 @@ jobs:
       - name: Run selected tombstone-profile areas
         shell: bash
         env:
-          TOMBSTONED_APPS: bookings,devices,event_reimbursements,events,maintenance,notifications,payments_rail,presence,procurement,tenant_migration,warranty
+          TOMBSTONED_APPS: bookings,devices,event_reimbursements,events,id_programmes,maintenance,notifications,payments_rail,presence,procurement,shop,tenant_migration,warranty
         run: |
           set -euo pipefail
           mapfile -t areas < <(python -c 'import os; print("\n".join(os.environ["SELECTED_AREAS"].replace(",", " ").split()))')

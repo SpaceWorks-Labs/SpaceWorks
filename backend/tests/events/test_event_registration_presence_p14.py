@@ -114,8 +114,8 @@ def test_member_without_a_presence_session_can_register():
     response = client.post(register_url(space, event), {}, format="json")
 
     assert response.status_code == 201
-    assert response.data == {"status": EventRegistration.Status.REGISTERED}
-    assert EventRegistration.objects.filter(event=event).count() == 1
+    row = EventRegistration.objects.get(event=event)  # exactly one; the body names it (9bcdea0fb)
+    assert response.data == {"status": EventRegistration.Status.REGISTERED, "registration_id": row.pk}
 
 
 def test_registration_still_works_with_a_presence_session():

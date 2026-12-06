@@ -99,6 +99,7 @@ def test_broadcast_commands_retain_real_preview_outbox_schedule_and_gate_before_
         assert model("EventBroadcastDelivery").objects.filter(campaign=campaign).count() == 0
 
     gates = (("events", (404, "module_disabled")), ("events.broadcasts", (404, "feature_disabled")),
-             ("notifications", (404, "feature_disabled")), ("email", (404, "feature_disabled")))
+             # Decision 673 (a6109364c): a parent module that is off answers before the child feature.
+             ("notifications", (404, "module_disabled")), ("email", (404, "module_disabled")))
     cycle(space, client, "admin-broadcasts-" + operation, kwargs, body, inspect, gates=gates,
         method=method, foreign=foreign, missing=missing_event(kwargs))

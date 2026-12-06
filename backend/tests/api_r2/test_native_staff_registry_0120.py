@@ -24,6 +24,9 @@ NO_HEADER = {"event-staff-invite-redeem"}
 # (url name, concrete path) of the routes fixed by MOB-STAFF that the shared tables resolve (programme routes included).
 TABLE_ROUTES = (
     ("admin-event-image", "/api/v1/admin/events/7/image"),
+    ("admin-event-loans", "/api/v1/admin/events/7/loans/"),
+    ("admin-event-guest-passes", "/api/v1/admin/events/7/guest-passes/"),
+    ("admin-event-eligible-members", "/api/v1/admin/events/7/eligible-members/"),
     ("admin-space-organization-booking", "/api/v1/admin/spaces/7/organization-bookings/"),
     ("admin-space-organization-booking-choices", "/api/v1/admin/spaces/7/organization-bookings/choices/"),
     ("admin-oauth-app", "/api/v1/admin/oauth-apps/7"),
@@ -119,6 +122,14 @@ def test_registry_walk_every_spa_staff_route_is_resolvable_or_declared_web_only(
     assert sorted(set(refused)) == [], (
         "staff routes the SPA calls have no native makerspace target: add a lookup in "
         "origin_scope_routes_mobstaff.py (or declare NATIVE_STAFF_WEB_ONLY with the reason)")
+
+
+def test_organization_directory_is_declared_web_only():
+    request = _request("/api/v1/admin/organizations/directory/")
+    name = request.resolver_match.url_name
+    assert name == "admin-organization-directory"
+    assert NATIVE_STAFF_WEB_ONLY[name] == NATIVE_STAFF_WEB_ONLY["admin-organization-list"]
+    assert not native_recognized(request)
 
 
 def test_every_web_only_declaration_names_a_staff_classed_route_with_a_reason():

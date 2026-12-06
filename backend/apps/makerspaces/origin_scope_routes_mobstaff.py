@@ -20,6 +20,9 @@ PROGRAMME_MODEL_LOOKUPS = {
 MODEL_LOOKUPS = {
     **PROGRAMME_MODEL_LOOKUPS,
     "admin-event-image": ("events.Event", "makerspace_id"),
+    "admin-event-loans": ("events.Event", "makerspace_id"),
+    "admin-event-guest-passes": ("events.Event", "makerspace_id"),
+    "admin-event-eligible-members": ("events.Event", "makerspace_id"),
     "admin-membership-erasure-approve": ("makerspaces.MembershipErasureRequest", "makerspace_id"),
     "admin-membership-erasure-reject": ("makerspaces.MembershipErasureRequest", "makerspace_id"),
     "admin-space-organization-booking": ("bookings.BookableSpace", "makerspace_id"),
@@ -73,7 +76,8 @@ NATIVE_STAFF_WEB_ONLY = {
     "events-programme-admin-organization-insights": _ORG,
     **{name: _ORG for name in (
         "admin-organization-list", "admin-organization-detail", "admin-organization-invitation-revoke",
-        "admin-organization-email-sender", "admin-organization-hosting-invitations",
+        "admin-organization-directory", "admin-organization-email-sender",
+        "admin-organization-hosting-invitations",
         "admin-organization-hours-bank", "admin-organization-invitations", "admin-organization-links",
         "admin-organization-member-rollup", "admin-organization-memberships",
         "admin-organization-membership-detail", "admin-organization-resubmit", "admin-organization-review",

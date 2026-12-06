@@ -9,6 +9,8 @@ import pytest
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.accounts.mfa_policy import restore_proof
+from apps.accounts.tokens import SpaceWorksAccessToken, SpaceWorksRefreshToken
 from apps.apiclients.models import ApiClient
 from apps.audit.models import AuditLog
 from apps.bookings.models import BookingSpaceStaffGrant
@@ -25,6 +27,7 @@ MISMATCH = "Makerspace target does not match the selected makerspace."
 CONTEXT_MISMATCH = "Account context does not match this makerspace."
 UNRESOLVED = "Makerspace target could not be resolved."
 STAFF_ROLE = "A staff role in this makerspace is required."
+FIXED_TENANT = "Staff makerspace selection is fixed to the grant tenant."
 
 
 def bearer(access):
@@ -47,7 +50,7 @@ def assert_gate_refusal(response, detail):
 
 
 @pytest.fixture
-def phone(settings, monkeypatch):
+def staff_login(settings, monkeypatch):
     own, other = make_space("mobstaff-own"), make_space("mobstaff-other")
     for space in (own, other):
         space.enabled_modules = sorted(set(space.enabled_modules or []) | {"events", "email", "notifications", "telegram"})
@@ -57,7 +60,13 @@ def phone(settings, monkeypatch):
         space.save(update_fields=["enabled_modules", "enabled_features"])
     user = make_staff(own, username="mobstaff-manager", password=PASSWORD, email="mobstaff@example.test")
     login, _ = attested_staff_login(APIClient(), user, settings, monkeypatch)
-    return bearer(login.data["access"]), own, other
+    return login.data["access"], user, own, other
+
+
+@pytest.fixture
+def phone(staff_login):
+    access, _user, own, other = staff_login
+    return bearer(access), own, other
 
 
 def call(client, space, method, path, **kwargs):
@@ -95,6 +104,29 @@ def test_event_programme_route_checks_the_events_space_against_the_header(phone,
     assert_gate_refusal(mismatch, STAFF_ROLE)
     assert_gate_refusal(missing, STAFF_ROLE)
     assert mismatch.content == missing.content
+
+
+@pytest.mark.parametrize("endpoint", ("loans", "guest-passes", "eligible-members"))
+def test_event_staff_lists_match_browser_access_and_enforce_the_native_tenant(staff_login, endpoint):
+    access, user, own, other = staff_login
+    client = bearer(access)
+    user.refresh_from_db()
+    restore_proof(user, SpaceWorksAccessToken(access))
+    browser = bearer(SpaceWorksRefreshToken.for_user(user).access_token)
+
+    mine, theirs = make_event(own), make_event(other)
+    path = f"/api/v1/admin/events/{mine.pk}/{endpoint}/"
+    web_response = browser.get(path)
+    native_response = call(client, own, "get", path)
+    assert native_response.status_code == web_response.status_code == 200
+    assert native_response.data == web_response.data
+
+    assert_gate_refusal(call(client, other, "get", path), FIXED_TENANT)
+    foreign = call(client, own, "get", f"/api/v1/admin/events/{theirs.pk}/{endpoint}/")
+    missing = call(client, own, "get", f"/api/v1/admin/events/987654/{endpoint}/")
+    assert_gate_refusal(foreign, STAFF_ROLE)
+    assert_gate_refusal(missing, STAFF_ROLE)
+    assert foreign.content == missing.content
 
 
 def test_event_image_and_insights_resolve_their_space(phone):
@@ -188,6 +220,7 @@ def test_space_neutral_routes_accept_the_header_and_bulk_rows_stay_authorised_on
 
 @pytest.mark.parametrize("path", (
     "/api/v1/admin/organizations/",
+    "/api/v1/admin/organizations/directory/",
     "/api/v1/admin/organizations/7/",
     "/api/v1/admin/organizations/7/memberships/",
     "/api/v1/admin/organizations/7/events/insights/",

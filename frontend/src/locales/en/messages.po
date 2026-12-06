@@ -4911,11 +4911,11 @@ msgstr "300 dpi PNG with {BLEED_MM} mm bleed, for online print services."
 msgid "300 dpi PNG with {bleedMm} mm bleed, for online print services."
 msgstr "300 dpi PNG with {bleedMm} mm bleed, for online print services."
 
-msgid "3D model"
-msgstr "3D model"
-
 #. js-lingui-explicit-id
 msgid "file_preview.mesh"
+msgstr "3D model"
+
+msgid "3D model"
 msgstr "3D model"
 
 msgid "3D preview of {filename}"

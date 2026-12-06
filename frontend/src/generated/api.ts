@@ -2741,10 +2741,6 @@ export type AccessDecision = {
 
 export type AccessLevelEnum = "operate" | "manage" | "full";
 
-export type AccessStatus725Enum = "active" | "restricted" | "suspended";
-
-export type AccessStatus95aEnum = "active" | "restricted" | "suspended";
-
 export type AccessToken = {
   "id": number;
   "name": string;
@@ -2867,6 +2863,10 @@ export type AccountingJournalReport = {
 
 export type AccountKindEnum = "member" | "staff" | "platform";
 
+export type AccountMergeMethodEnum = "credentials" | "email_codes";
+
+export type AccountPreferredLocaleEnum = "en";
+
 export type AccountProfile = {
   "display_name"?: string;
   "first_name"?: string;
@@ -2974,8 +2974,6 @@ export type AccountSessionPage = {
   "results": Array<AccountSession>;
 };
 
-export type AccountStatusEnum = "active" | "restricted" | "suspended";
-
 export type Achievement = {
   "id": number;
   "title": string;
@@ -2994,8 +2992,6 @@ export type Achievements = {
 export type Ack = {
   "lease_token": string;
 };
-
-export type Action713Enum = "reencrypt" | "purge";
 
 export type ActivationPointEnum = "accepted" | "rsvp";
 
@@ -3069,7 +3065,7 @@ export type AdapterBindingCreate = {
   "machine_id"?: number;
   "target_id"?: string;
   "external_ref"?: string;
-  "capabilities": Array<CapabilitiesEnum>;
+  "capabilities": Array<DeviceAdapterCapabilityEnum>;
 };
 
 export type AdapterBindingCreateTargetTypeEnum = "machine" | "machine_type" | "storage_location" | "item" | "box" | "door" | "space";
@@ -3200,7 +3196,7 @@ export type AdminGalleryRead = {
 
 export type AdminMembership = {
   "id": number;
-  "status"?: Status37fEnum;
+  "status"?: EventIdCardStatusEnum;
   "user": AdminMembershipUser;
   "assigned_role": AdminMembershipRole | null;
   "role_ids": Array<number>;
@@ -3236,7 +3232,7 @@ export type AdminPosting = {
   "id": number;
   "event_id": number;
   "version": number;
-  "state": State906Enum;
+  "state": EventRolePostingStateEnum;
   "allowed_actions": Array<string>;
   "role": string;
   "title": string;
@@ -3329,10 +3325,10 @@ export type AdminShift = {
   "id": number;
   "event_id": number;
   "version": number;
-  "state": StateFf1Enum;
+  "state": EventShiftStateEnum;
   "allowed_actions": Array<string>;
   "posting_id": number;
-  "kind": Kind4e1Enum;
+  "kind": EventShiftKindEnum;
   "starts_at": string;
   "ends_at": string;
   "task": string;
@@ -3409,7 +3405,7 @@ export type AdmissionProjection = {
 
 export type AdmissionRequest = {
   "id": number;
-  "state": State399Enum;
+  "state": MembershipRequestStateEnum;
   "application_answers": unknown | null;
   "vouches": Array<Vouch>;
   "admission_payment": AdmissionPayment | null;
@@ -3458,7 +3454,7 @@ export type AdmissionSettings = {
   "voucher_pending_limit"?: number;
   "vouch_expiry_days"?: number;
   "vouch_replaces_approval"?: boolean;
-  "payment_timing"?: PaymentTimingD5fEnum;
+  "payment_timing"?: MembershipPaymentTimingEnum;
   "application_schema"?: Array<{
   "id": string;
   "label": string;
@@ -3597,7 +3593,7 @@ export type AdmissionSettings = {
   "default_plan"?: number | null;
   "joining_fee"?: string;
   "joining_fee_currency"?: string;
-  "rejoin_dues_rule"?: RejoinDuesRuleEnum;
+  "rejoin_dues_rule"?: MembershipRejoinDuesRuleEnum;
   "request_expiry_days"?: number;
   "recipe"?: RecipeEnum;
   "rejoin_after_days"?: number | null;
@@ -3612,7 +3608,7 @@ export type AdmissionSettings = {
 
 export type AdmissionVouchOutcome = {
   "id": number;
-  "state": State399Enum;
+  "state": MembershipRequestStateEnum;
 };
 
 export type AffectedBooking = {
@@ -3666,7 +3662,7 @@ export type AllowanceMeter = {
   "limit": number | null;
   "remaining": number | null;
   "percent": number | null;
-  "level": Level0cbEnum;
+  "level": ResourceAllowanceLevelEnum;
 };
 
 export type AllowedFormatsEnum = "csv" | "xlsx" | "pdf";
@@ -3800,7 +3796,7 @@ export type ApiClient = {
   "id": number;
   "label": string;
   "client_id": string;
-  "client_type"?: ClientType0bdEnum;
+  "client_type"?: ApiClientTypeEnum;
   "scopes": Array<string>;
   "rate_limit_tier"?: RateLimitTierEnum;
   "makerspace": number | null;
@@ -3820,7 +3816,7 @@ export type ApiClientCreateResponse = {
   "label": string;
   "client_id": string;
   "client_secret": string;
-  "client_type"?: ClientType0bdEnum;
+  "client_type"?: ApiClientTypeEnum;
   "scopes": Array<string>;
   "rate_limit_tier"?: RateLimitTierEnum;
   "makerspace": number | null;
@@ -3851,6 +3847,8 @@ export type ApiClientScopeOption = {
   "lock_reason": string | null;
   "client_types": Array<ClientTypesEnum>;
 };
+
+export type ApiClientTypeEnum = "browser" | "server" | "peer";
 
 export type ApiIntegrationSettings = {
   "public_code": string;
@@ -3887,7 +3885,7 @@ export type ApiKeyRequest = {
   "label": string;
   "reason"?: string;
   "allowed_origins": Array<string>;
-  "status": StatusE94Enum;
+  "status": ApiKeyRequestStatusEnum;
   "resolution_note": string;
   "created_at": string;
   "resolved_at": string | null;
@@ -3900,14 +3898,14 @@ export type ApiKeyRequestRow = {
   "label": string;
   "reason": string;
   "allowed_origins": unknown;
-  "status": StatusE94Enum;
+  "status": ApiKeyRequestStatusEnum;
   "created_at": string;
   "resolved_at": string | null;
 };
 
-export type AppAttestAttestationTypeEnum = "app_attest";
+export type ApiKeyRequestStatusEnum = "pending" | "approved" | "rejected";
 
-export type AppleEnum = "space" | "platform" | "deployment";
+export type AppAttestAttestationTypeEnum = "app_attest";
 
 export type AppleStatus = {
   "configured": boolean;
@@ -4011,7 +4009,7 @@ export type ApplyInput = {
   "operation_id": string;
   "expected_version": number;
   "seed": string;
-  "strategy": StrategyD33Enum;
+  "strategy": HackathonStageAssignmentStrategyEnum;
   "fingerprint": string;
 };
 
@@ -4036,7 +4034,7 @@ export type ApplyResult = {
 };
 
 export type ApprovalGroupLevel = {
-  "group": Group4d3Enum;
+  "group": CardApprovalGroupEnum;
   "available": boolean;
   "default": boolean;
   "space": boolean | null;
@@ -4057,12 +4055,10 @@ export type ApprovalLevels = {
 };
 
 export type ApprovalLevelWrite = {
-  "group": Group4d3Enum;
+  "group": CardApprovalGroupEnum;
   "organization_id"?: number | null;
   "required": boolean | null;
 };
-
-export type ApprovalModeE35Enum = "instant" | "approve";
 
 export type ApprovalOrganisation = {
   "id": number;
@@ -4095,7 +4091,7 @@ export type ArchiveCard = {
   "starts_at": string;
   "ends_at": string;
   "event_url": string | null;
-  "kind": KindDa9Enum;
+  "kind": OrganizationArchiveCardKindEnum;
   "description": string;
   "timezone": string;
   "host": ArchiveHost;
@@ -4125,7 +4121,7 @@ export type ArchiveHost = {
 };
 
 export type ArchiveJob = {
-  "action": Action713Enum;
+  "action": SpaceArchiveKeyActionEnum;
   "state": ArchiveJobStateEnum;
   "error_code": string;
   "updated_at": string;
@@ -4142,7 +4138,7 @@ export type ArchiveRequestRow = {
   "id": number;
   "makerspace": number;
   "makerspace_name": string;
-  "status": Status028Enum;
+  "status": MakerspaceArchiveRequestStatusEnum;
   "reason": string;
   "resolution_note": string;
   "requested_at": string;
@@ -4157,10 +4153,6 @@ export type Area = {
   "key": string;
   "label": string;
 };
-
-export type AreaAe5Enum = "machines" | "lending" | "events" | "bookings" | "other";
-
-export type AreaD55Enum = "machines" | "inventory" | "rooms";
 
 export type AreaFinanceTotals = {
   "currency": string;
@@ -4230,12 +4222,12 @@ export type AreaQueueGroupAreaEnum = "lending" | "machines" | "events" | "bookin
 
 export type AreaQueueRow = {
   "id": number;
-  "subject_type": SubjectType4a3Enum;
+  "subject_type": PaymentSubjectTypeEnum;
   "subject_id": number;
   "subject_label": string;
   "member_id": number | null;
   "member_name": string;
-  "status": Status66aEnum;
+  "status": PaymentStatusEnum;
   "due_at": string | null;
   "due_date": string | null;
   "due_state": string;
@@ -4555,16 +4547,12 @@ export type AssignmentRun = {
   "unsatisfied_team_ids": Array<number>;
 };
 
-export type AssignmentStrategyEnum = "balanced" | "random";
-
 export type AssignOperator = {
   "user_id": number;
   "access_level": string;
 };
 
 export type AtRiskReasonsEnum = "needed_by_passed" | "eta_after_needed_by" | "needed_by_soon";
-
-export type Attendance2a9Enum = "any" | "attended" | "not_attended";
 
 export type AttendanceAttestationCommand = {
   "operation_id": string;
@@ -4573,7 +4561,7 @@ export type AttendanceAttestationCommand = {
   "expected_attendance_revision": number;
   "attended_at": string;
   "venue_evidence_refs": Array<string>;
-  "reason_code": ReasonCode1c6Enum;
+  "reason_code": EventReimbursementReasonCodeEnum;
   "note": string;
 };
 
@@ -4670,14 +4658,6 @@ export type AttentionWaiting = {
   "area": string;
 };
 
-export type Audience817Enum = "member" | "staff";
-
-export type Audience876Enum = "all_spaces" | "selected_spaces";
-
-export type AudienceA8eEnum = "members" | "public";
-
-export type AudienceBe5Enum = "member" | "public";
-
 export type AuditLog = {
   "id": number;
   "actor": number | null;
@@ -4744,8 +4724,6 @@ export type AuthMembership = {
 
 export type AuthMembershipSourceEnum = "membership" | "organization";
 
-export type Authority817Enum = "member" | "staff";
-
 export type AuthStaffRole = {
   "id": number;
   "slug": string;
@@ -4777,7 +4755,7 @@ export type AuthUserPayload = {
   "must_change_password": boolean;
   "kind": AuthUserPayloadKindEnum;
   "is_platform": boolean;
-  "account_status": AccountStatusEnum;
+  "account_status": MemberAccountAccessStatusEnum;
   "has_staff_role": boolean;
   "has_elevated_authority": boolean;
   "has_organizations": boolean;
@@ -4827,7 +4805,7 @@ export type AwardDecisionCommand = {
   "currency"?: string;
   "tier"?: string;
   "accept_by"?: string;
-  "reason_code": ReasonCode1c6Enum;
+  "reason_code": EventReimbursementReasonCodeEnum;
 };
 
 export type AwardDecisionCommandOutcomeEnum = "award" | "waitlist" | "decline";
@@ -4965,6 +4943,8 @@ export type BackupDownload = {
   "purge_warning": string;
 };
 
+export type BackupRestoreOperationKindEnum = "rollback_in_place" | "disaster";
+
 export type BackupSchedule = {
   "automatic_backups_enabled": boolean;
   "platform_nightly": string;
@@ -4990,7 +4970,7 @@ export type BadgeDesign = {
   "operation_id": string;
   "expected_version": number;
   "document": BadgeDocument;
-  "stock": StockA31Enum;
+  "stock": EventBadgeDesignStockEnum;
 };
 
 export type BadgeDesignBundle = {
@@ -5008,7 +4988,7 @@ export type BadgeDesignBundle = {
 export type BadgeDesignResult = {
   "id": number;
   "document": BadgeDocument;
-  "stock": StockA31Enum;
+  "stock": EventBadgeDesignStockEnum;
   "event_version"?: number;
 };
 
@@ -5088,7 +5068,7 @@ export type BadgePdfRequest = {
 
 export type BadgePreview = {
   "document": BadgeDocument;
-  "stock": StockA31Enum;
+  "stock": EventBadgeDesignStockEnum;
 };
 
 export type BadgeReceipt = {
@@ -5096,7 +5076,7 @@ export type BadgeReceipt = {
   "registration_id": number;
   "method"?: BadgeReceiptMethodEnum;
   "stock"?: string;
-  "role"?: Role5a6Enum | BlankEnum;
+  "role"?: EventCardRoleEnum | BlankEnum;
   "printed_at"?: string;
 };
 
@@ -5257,8 +5237,6 @@ export type BillingContactChoice = {
   "name": string;
 };
 
-export type BillingOwnerEnum = "booking";
-
 export type BillingPeriodEnum = "monthly" | "yearly" | "none";
 
 export type BillingPolicyError = HardwareRequestError | BillingPolicyValidationError;
@@ -5331,11 +5309,11 @@ export type BindingJob = {
   "service_request_id": number;
   "service_request_name": string;
   "machine_name": string;
-  "state": StateD8fEnum;
+  "state": PrinterJobStateEnum;
   "telemetry_state": string;
   "progress_percent": number | null;
   "telemetry_at": string | null;
-  "outcome": Outcome31eEnum;
+  "outcome": PrinterJobOutcomeEnum;
   "actual_minutes": number | null;
   "percent_complete": number | null;
   "failure_reason": string;
@@ -5393,7 +5371,7 @@ export type BookableSpaceAdmin = {
   "public_token": string;
   "makerspace_id": number;
   "name": string;
-  "kind": Kind1c7Enum;
+  "kind": BookableSpaceKindEnum;
   "description": string;
   "capacity": number;
   "location": string;
@@ -5401,7 +5379,7 @@ export type BookableSpaceAdmin = {
   "is_public": boolean;
   "show_public_availability": boolean;
   "show_public_booker_names": boolean;
-  "approval_mode": ApprovalModeE35Enum;
+  "approval_mode": BookableSpaceApprovalModeEnum;
   "min_booking_duration_minutes": number;
   "max_booking_duration_minutes": number;
   "booking_lead_time_minutes": number;
@@ -5421,6 +5399,8 @@ export type BookableSpaceAdmin = {
   "updated_at": string;
 };
 
+export type BookableSpaceApprovalModeEnum = "instant" | "approve";
+
 export type BookableSpaceBookingRules = {
   "min_booking_duration_minutes"?: number;
   "max_booking_duration_minutes"?: number;
@@ -5429,8 +5409,10 @@ export type BookableSpaceBookingRules = {
   "buffer_before_minutes"?: number;
   "buffer_after_minutes"?: number;
   "cancellation_cutoff_hours"?: number;
-  "approval_mode"?: ApprovalModeE35Enum;
+  "approval_mode"?: BookableSpaceApprovalModeEnum;
 };
+
+export type BookableSpaceKindEnum = "dev_room" | "bench" | "meeting" | "other" | "machine";
 
 export type BookableSpaceListResponse = {
   "count": number;
@@ -5441,7 +5423,7 @@ export type BookableSpaceListResponse = {
 
 export type BookableSpaceWrite = {
   "name": string;
-  "kind"?: Kind1c7Enum;
+  "kind"?: BookableSpaceKindEnum;
   "description"?: string;
   "capacity"?: number;
   "location"?: string;
@@ -5609,7 +5591,7 @@ export type BookingAdmin = {
   "phone": string;
   "starts_at": string;
   "ends_at": string;
-  "status": Status2caEnum;
+  "status": BookingStatusEnum;
   "arrived_at": string | null;
   "note": string;
   "custom_answers": unknown | null;
@@ -5648,8 +5630,6 @@ export type BookingAnswerReportRow = {
   "answers": string;
 };
 
-export type BookingApprovalModeEnum = "instant" | "approve";
-
 export type BookingArrival = {
   "booking_id": number;
   "display_name": string;
@@ -5657,7 +5637,7 @@ export type BookingArrival = {
   "timezone": string;
   "starts_at": string;
   "ends_at": string;
-  "status": Status2caEnum;
+  "status": BookingStatusEnum;
   "arrived_at": string | null;
   "can_arrive": boolean;
   "can_reverse": boolean;
@@ -5674,7 +5654,7 @@ export type BookingBroadcast = {
   "body": string;
   "window_start": string;
   "window_end": string;
-  "statuses": Array<Statuses219Enum>;
+  "statuses": Array<BookingBroadcastTargetStatusEnum>;
   "status": BookingBroadcastStatusEnum;
   "created_at": string;
   "queued_at": string | null;
@@ -5686,7 +5666,7 @@ export type BookingBroadcastInput = {
   "body": string;
   "window_start"?: string;
   "window_end": string;
-  "statuses"?: Array<Statuses219Enum>;
+  "statuses"?: Array<BookingBroadcastTargetStatusEnum>;
 };
 
 export type BookingBroadcastList = {
@@ -5698,6 +5678,8 @@ export type BookingBroadcastList = {
 
 export type BookingBroadcastStatusEnum = "draft" | "queued" | "sending" | "sent" | "cancelled" | "failed";
 
+export type BookingBroadcastTargetStatusEnum = "pending" | "confirmed";
+
 export type BookingCloneInput = {
   "copy_booking_rules"?: boolean;
 };
@@ -5708,7 +5690,7 @@ export type BookingConfirmation = {
   "timezone": string;
   "starts_at": string;
   "ends_at": string;
-  "status": Status2caEnum;
+  "status": BookingStatusEnum;
   "location": string;
   "description": string;
   "arrived_at": string | null;
@@ -5742,12 +5724,14 @@ export type BookingDecision = {
 };
 
 export type BookingDeparture = {
-  "outcome": Outcome860Enum;
+  "outcome": BookingDepartureOutcomeEnum;
   "remark": string;
-  "source": Surface356Enum;
+  "source": MemberStaffSurfaceEnum;
   "recorded_at": string;
   "recorded_by": string;
 };
+
+export type BookingDepartureOutcomeEnum = "all_good" | "issue" | "damaged" | "left_early";
 
 export type BookingEligibleMember = {
   "member_id": number;
@@ -5785,7 +5769,7 @@ export type BookingIssue = {
   "booker_name": string;
   "starts_at": string;
   "ends_at": string;
-  "outcome": Outcome860Enum;
+  "outcome": BookingDepartureOutcomeEnum;
   "remark": string;
   "source": string;
   "created_at": string;
@@ -5905,6 +5889,8 @@ export type BookingReadiness = {
   "maintenance_link": MaintenanceLink | null;
 };
 
+export type BookingReadinessCheckCodeEnum = "room_outage" | "machine_repair" | "machine_lockout" | "certification";
+
 export type BookingReject = {
   "reason": string;
 };
@@ -5981,7 +5967,7 @@ export type BookingRoomCharge = {
   "label": string;
   "read_only": boolean;
   "source": string;
-  "state": State1f0Enum;
+  "state": EventBookingLinkStateEnum;
   "booking_ids": Array<number>;
   "currencies": Array<ChargeTotals>;
 };
@@ -5991,7 +5977,7 @@ export type BookingStaffGrant = {
   "makerspace": number;
   "space": number;
   "user": number;
-  "permissions": Array<Permissions43eEnum>;
+  "permissions": Array<BookingStaffGrantPermissionsEnum>;
   "granted_by": number | null;
   "created_at": string;
   "revoked_at": string | null;
@@ -6002,7 +5988,7 @@ export type BookingStaffGrantInvite = {
   "id": number;
   "makerspace": number;
   "space": number;
-  "permissions": Array<Permissions43eEnum>;
+  "permissions": Array<BookingStaffGrantPermissionsEnum>;
   "created_by": number | null;
   "created_at": string;
   "expires_at": string;
@@ -6014,7 +6000,7 @@ export type BookingStaffGrantInviteCreated = {
   "id": number;
   "makerspace": number;
   "space": number;
-  "permissions": Array<Permissions43eEnum>;
+  "permissions": Array<BookingStaffGrantPermissionsEnum>;
   "created_by": number | null;
   "created_at": string;
   "expires_at": string;
@@ -6024,7 +6010,7 @@ export type BookingStaffGrantInviteCreated = {
 };
 
 export type BookingStaffGrantInviteInput = {
-  "permissions": Array<Permissions43eEnum>;
+  "permissions": Array<BookingStaffGrantPermissionsEnum>;
   "email"?: string;
   "send_email"?: boolean;
 };
@@ -6043,11 +6029,15 @@ export type BookingStaffGrantList = {
   "results": Array<BookingStaffGrant>;
 };
 
+export type BookingStaffGrantPermissionsEnum = "edit_details" | "manage_reservations" | "check_in" | "publish_page";
+
 export type BookingStaffGrantRedeem = {
   "token": string;
 };
 
 export type BookingStateEnum = "booked" | "cancelled";
+
+export type BookingStatusEnum = "pending" | "confirmed" | "rejected" | "cancelled" | "completed" | "no_show";
 
 export type BookingTimeInput = {
   "starts_at": string;
@@ -6149,28 +6139,30 @@ export type BookingWebsiteReleaseInput = {
 };
 
 export type BookingWebsiteSection = {
-  "kind": KindAf4Enum;
+  "kind": BookingWebsiteSectionKindEnum;
   "slug": string;
   "title": string;
   "body"?: string;
   "url"?: string;
   "asset_id"?: number | null;
-  "visibility"?: VisibilityE49Enum;
+  "visibility"?: PublicationVisibilityEnum;
   "position"?: number;
   "image_url": string | null;
   "image_alt_text": string;
 };
 
 export type BookingWebsiteSectionInput = {
-  "kind": KindAf4Enum;
+  "kind": BookingWebsiteSectionKindEnum;
   "slug": string;
   "title": string;
   "body"?: string;
   "url"?: string;
   "asset_id"?: number | null;
-  "visibility"?: VisibilityE49Enum;
+  "visibility"?: PublicationVisibilityEnum;
   "position"?: number;
 };
+
+export type BookingWebsiteSectionKindEnum = "rules" | "amenity" | "faq" | "link" | "sponsor" | "gallery";
 
 export type BorrowingAllowance = {
   "active_loans": AllowanceMeter;
@@ -6231,9 +6223,9 @@ export type BroadcastCtaTargetEnum = "event" | "ticket";
 export type BroadcastDraftContent = {
   "subject": string;
   "body": string;
-  "statuses": Array<StatusesDf6Enum>;
-  "attendance": Attendance2a9Enum;
-  "design": Design224Enum;
+  "statuses": Array<EventRegistrationStatusEnum>;
+  "attendance": EventBroadcastAttendanceFilterEnum;
+  "design": EventBroadcastTemplateDesignEnum;
   "ctas"?: Array<BroadcastCta>;
 };
 
@@ -6274,6 +6266,7 @@ export type BroadcastPreviewStateEnum = "ready" | "scheduled" | "queued" | "send
 export type BroadcastResult = {
   "broadcast": Broadcast;
   "recipients": number;
+  "replayed": boolean;
 };
 
 export type BroadcastSchedule = {
@@ -6311,9 +6304,9 @@ export type BroadcastTemplate = {
   "description": string;
   "subject": string;
   "body": string;
-  "statuses": Array<StatusesDf6Enum>;
-  "attendance": Attendance2a9Enum;
-  "design": Design224Enum;
+  "statuses": Array<EventRegistrationStatusEnum>;
+  "attendance": EventBroadcastAttendanceFilterEnum;
+  "design": EventBroadcastTemplateDesignEnum;
 };
 
 export type BroadcastTest = {
@@ -6370,7 +6363,7 @@ export type BudgetRow = {
 
 export type BulkDecideInput = {
   "request_ids": Array<number>;
-  "decision": Decision55fEnum;
+  "decision": MemberPhotoReviewDecisionEnum;
   "reason"?: string;
 };
 
@@ -6409,7 +6402,7 @@ export type BulkImportApplyResult = {
 
 export type BulkImportJob = {
   "id": number;
-  "mode": Mode087Enum;
+  "mode": BulkImportJobModeEnum;
   "status": BulkImportJobStatusEnum;
   "total_rows": number;
   "processed_rows": number;
@@ -6425,13 +6418,15 @@ export type BulkImportJob = {
 };
 
 export type BulkImportJobCreate = {
-  "mode": Mode087Enum;
+  "mode": BulkImportJobModeEnum;
   "file"?: string | null;
   "rows"?: Array<{
   [key: string]: unknown | null;
 }>;
   "mapping"?: unknown;
 };
+
+export type BulkImportJobModeEnum = "preview" | "apply";
 
 export type BulkImportJobStatusEnum = "pending" | "running" | "completed" | "failed";
 
@@ -6667,10 +6662,6 @@ export type Candidate = {
   "email": string;
 };
 
-export type CapabilitiesEnum = "access.authorize" | "access.cache" | "artifact.upload" | "checkout.kiosk" | "config.push" | "consumables" | "control" | "detection.report" | "diagnostics" | "door.access" | "events" | "file.fetch" | "job.dispatch" | "label.print" | "locate.calibrate" | "locate.indicate" | "maintenance.report" | "media.audio" | "media.snapshot" | "media.stream" | "media.talk" | "safety" | "scan.report" | "sensor.report" | "session.start" | "session.stop" | "status" | "telemetry" | "telemetry.history" | "time.sync" | "usage.log";
-
-export type CapabilityEnum = "access.authorize" | "access.cache" | "artifact.upload" | "checkout.kiosk" | "config.push" | "consumables" | "control" | "detection.report" | "diagnostics" | "door.access" | "events" | "file.fetch" | "job.dispatch" | "label.print" | "locate.calibrate" | "locate.indicate" | "maintenance.report" | "media.audio" | "media.snapshot" | "media.stream" | "media.talk" | "safety" | "scan.report" | "sensor.report" | "session.start" | "session.stop" | "status" | "telemetry" | "telemetry.history" | "time.sync" | "usage.log";
-
 export type CapabilityPlan = {
   "key": string;
   "summary": string;
@@ -6740,6 +6731,8 @@ export type CaptureLibrary = {
   "template_id"?: number | null;
 };
 
+export type CardApprovalGroupEnum = "membership" | "event";
+
 export type CardAsset = {
   "asset_id": string;
   "kind": string;
@@ -6755,8 +6748,8 @@ export type CardAssetFinalize = {
 
 export type CardAssetPresign = {
   "size"?: number;
-  "kind": KindDbcEnum;
-  "content_type": ContentType12dEnum;
+  "kind": CardLibraryAssetKindEnum;
+  "content_type": ImageUploadContentTypeEnum;
 };
 
 export type CardAssetUpload = {
@@ -6857,7 +6850,7 @@ export type CardCsvMergeReport = {
 
 export type CardDesign = {
   "id": number;
-  "domain": Domain341Enum;
+  "domain": CardDesignDomainEnum;
   "name": string;
   "plan_id": number | null;
   "title_id": number | null;
@@ -6891,11 +6884,11 @@ export type CardDesign = {
 };
 
 export type CardDesignCreate = {
-  "domain"?: Domain341Enum;
+  "domain"?: CardDesignDomainEnum;
   "plan_id"?: number | null;
   "title_id"?: number | null;
   "template"?: CardDesignCreateTemplateEnum;
-  "theme"?: Theme464Enum;
+  "theme"?: CardDesignThemeEnum;
 };
 
 export type CardDesignCreateTemplateEnum = "classic" | "bold" | "minimal" | "community" | "student" | "event_pass" | "aurora" | "kasavu" | "ribbon" | "confetti" | "midnight" | "sunrise" | "standard_portrait" | "studio_lanyard" | "studio_spotlight" | "studio_arch";
@@ -6903,6 +6896,8 @@ export type CardDesignCreateTemplateEnum = "classic" | "bold" | "minimal" | "com
 export type CardDesignDecision = {
   "note"?: string;
 };
+
+export type CardDesignDomainEnum = "member_cards" | "id_programme" | "event_card" | "event_ticket" | "staff_cards";
 
 export type CardDesignFile = {
   "kind": string;
@@ -6927,7 +6922,7 @@ export type CardDesignPair = {
 
 export type CardDesignReset = {
   "template": CardDesignResetTemplateEnum;
-  "theme"?: Theme464Enum;
+  "theme"?: CardDesignThemeEnum;
 };
 
 export type CardDesignResetTemplateEnum = "classic" | "bold" | "minimal" | "community" | "student" | "event_pass";
@@ -6972,9 +6967,13 @@ export type CardDesignSave = {
 
 export type CardDesignStatusEnum = "draft" | "pending_approval" | "published";
 
+export type CardDesignThemeEnum = "light" | "dark";
+
 export type CardEmail = {
-  "format"?: Format519Enum;
+  "format"?: CardEmailFormatEnum;
 };
+
+export type CardEmailFormatEnum = "pdf" | "png";
 
 export type CardExtrasRow = {
   "card_id": number;
@@ -7067,10 +7066,10 @@ export type CardJob = {
 export type CardJobCreate = {
   "kind": CardJobCreateKindEnum;
   "card_ids"?: Array<number>;
-  "status"?: Status0f8Enum;
+  "status"?: CardSheetJobStatusEnum;
   "plan_id"?: number;
   "expiring_within_days"?: number;
-  "roles"?: Array<RolesEnum>;
+  "roles"?: Array<EventCardRoleEnum>;
   "checked_in"?: boolean | null;
   "status_set"?: StatusSetEnum;
   "filter"?: {
@@ -7083,7 +7082,7 @@ export type CardJobCreate = {
 
 export type CardJobCreateKindEnum = "bulk_sheet" | "bulk_per_person" | "zip" | "email";
 
-export type CardJobKindEnum = "bulk_sheet" | "bulk_per_person" | "zip" | "email" | "wallet_issue" | "wallet_update" | "photo_cleanup";
+export type CardJobKindEnum = "bulk_sheet" | "bulk_per_person" | "zip" | "email" | "programme_invites" | "wallet_issue" | "wallet_update" | "photo_cleanup";
 
 export type CardJobLink = {
   "url": string;
@@ -7093,13 +7092,15 @@ export type CardJobStateEnum = "queued" | "running" | "succeeded" | "failed" | "
 
 export type CardLibraryAsset = {
   "asset_id": string;
-  "kind": KindDbcEnum;
+  "kind": CardLibraryAssetKindEnum;
   "width_px": number;
   "height_px": number;
   "mean_colour": string;
   "size_bytes": number;
   "created_at": string;
 };
+
+export type CardLibraryAssetKindEnum = "background" | "watermark" | "image";
 
 export type CardLogoColour = {
   "hex": string;
@@ -7116,7 +7117,7 @@ export type CardNote = {
 export type CardPreview = {
   "document": unknown;
   "side"?: SideEnum;
-  "format"?: Format519Enum;
+  "format"?: CardEmailFormatEnum;
   "long_names"?: boolean;
   "holder_id"?: number;
   "bleed_mm"?: number;
@@ -7156,27 +7157,32 @@ export type CardSettings = {
   "emergency_contact_name"?: string;
   "emergency_contact_phone"?: string;
   "public_check_on": boolean;
-  "email_format"?: EmailFormatEnum;
+  "email_format"?: CardEmailFormatEnum;
 };
+
+export type CardSheetJobStatusEnum = "active" | "all";
 
 export type CardShowcase = {
   "title": string;
   "items": Array<ShowcaseItem>;
 };
 
-export type CardStateEnum = "valid" | "expired" | "revoked";
-
 export type CardTemplate = {
   "key": string;
   "label": string;
-  "theme": Theme464Enum;
+  "theme": CardDesignThemeEnum;
   "document": unknown;
 };
 
+export type CardTemplateKindEnum = "card" | "certificate";
+
+export type CardTemplateSourceEnum = "space" | "builtin";
+
 export type CardVerification = {
-  "status": Status5efEnum;
+  "status": MemberCardLifecycleStateEnum;
   "valid": boolean;
   "issuer": Issuer;
+  "staff_card"?: boolean;
   "label": string | null;
   "number": string | null;
   "valid_until": string | null;
@@ -7185,6 +7191,10 @@ export type CardVerification = {
   "checked_at": string;
   "timezone": string;
 };
+
+export type CardVerificationStatusEnum = "valid" | "revoked";
+
+export type CardWalletPassEffectiveSourceEnum = "space" | "platform" | "deployment";
 
 export type CashBookReport = {
   "rows": Array<Array<unknown>>;
@@ -7222,10 +7232,6 @@ export type Category = {
   "slug": string;
   "event_count": number;
 };
-
-export type Category530Enum = "rail" | "air" | "bus" | "ground_transport" | "lodging";
-
-export type Category977Enum = "hardware_requests" | "printing" | "events" | "bookings" | "maintenance" | "members" | "api_access" | "devices" | "payments" | "stock" | "certifications" | "presence";
 
 export type CategoryAdmin = {
   "id": number;
@@ -7295,7 +7301,7 @@ export type CertificateArtwork = {
 };
 
 export type CertificateArtworkPresign = {
-  "content_type": ContentType12dEnum;
+  "content_type": ImageUploadContentTypeEnum;
   "content_length": number;
   "purpose"?: CertificateArtworkPresignPurposeEnum;
 };
@@ -7347,7 +7353,7 @@ export type CertificateIssuePlanRequest = {
   "groups": Array<GroupsEnum>;
 };
 
-export type CertificateKindEnum = "attendance" | "participant" | "finalist" | "winner" | "volunteer_thanks" | "mentor_thanks" | "judge_thanks" | "organiser_thanks";
+export type CertificateIssueSubjectKindEnum = "registration" | "role_assignment";
 
 export type CertificateLayer = {
   "id": string;
@@ -7415,9 +7421,9 @@ export type CertificatePlannedRow = {
 };
 
 export type CertificatePlannedSubject = {
-  "subject_kind": SubjectKindFd0Enum;
+  "subject_kind": CertificateIssueSubjectKindEnum;
   "subject_id": number;
-  "kind": KindAa2Enum;
+  "kind": EventCertificateTemplateKindEnum;
   "award_id"?: number | null;
   "result_revision_id"?: number | null;
 };
@@ -7425,18 +7431,18 @@ export type CertificatePlannedSubject = {
 export type CertificatePreview = {
   "parameters": Record<string, unknown>;
   "artwork_id"?: number | null;
-  "certificate_kind"?: CertificateKindEnum | BlankEnum;
+  "certificate_kind"?: EventCertificateTemplateKindEnum | BlankEnum;
   "sample_name"?: string;
   "recipient"?: CertificatePreviewRecipient | null;
-  "format"?: Format519Enum;
+  "format"?: CardEmailFormatEnum;
   "bleed_mm"?: number;
   "crop_marks"?: boolean;
 };
 
 export type CertificatePreviewRecipient = {
-  "subject_kind": SubjectKindFd0Enum;
+  "subject_kind": CertificateIssueSubjectKindEnum;
   "subject_id": number;
-  "kind": KindAa2Enum;
+  "kind": EventCertificateTemplateKindEnum;
   "award_id"?: number | null;
   "result_revision_id"?: number | null;
 };
@@ -7458,6 +7464,10 @@ export type CertificateRevoke = {
 };
 
 export type CertificateRevokeReasonEnum = "staff_revoked";
+
+export type CertificateSeedKindEnum = "badge" | "certificate";
+
+export type CertificateSeedStockEnum = "a6-portrait" | "4x6" | "3x4" | "4x3" | "cr80-portrait" | "cr80-landscape";
 
 export type CertificateSignatory = {
   "pii_masked"?: boolean;
@@ -7496,9 +7506,9 @@ export type CertificateSignatoryWrite = {
 };
 
 export type CertificateSubject = {
-  "subject_kind": SubjectKindFd0Enum;
+  "subject_kind": CertificateIssueSubjectKindEnum;
   "subject_id": number;
-  "kind": KindC2eEnum;
+  "kind": EventAttendanceCertificateKindEnum;
   "award_id"?: number | null;
   "result_revision_id"?: number | null;
 };
@@ -7507,7 +7517,7 @@ export type CertificateSummary = {
   "id": number;
   "status": CertificateSummaryStatusEnum;
   "revision": number;
-  "kind": KindC2eEnum;
+  "kind": EventAttendanceCertificateKindEnum;
   "kind_title": string;
   "issued_at": string;
   "rendered_at": string | null;
@@ -7519,7 +7529,7 @@ export type CertificateSummaryStatusEnum = "pending" | "rendering" | "active" | 
 export type CertificateTemplateCommand = {
   "parameters": Record<string, unknown>;
   "artwork_id"?: number | null;
-  "certificate_kind"?: CertificateKindEnum | BlankEnum;
+  "certificate_kind"?: EventCertificateTemplateKindEnum | BlankEnum;
   "operation_id": string;
   "expected_version": number;
 };
@@ -7555,7 +7565,7 @@ export type CertificateTemplateRevision = {
 export type CertificateTemplateWrite = {
   "parameters": Record<string, unknown>;
   "artwork_id"?: number | null;
-  "certificate_kind"?: CertificateKindEnum | BlankEnum;
+  "certificate_kind"?: EventCertificateTemplateKindEnum | BlankEnum;
 };
 
 export type Certification = {
@@ -7574,7 +7584,7 @@ export type CertificationGrant = {
   "revoked_at": string | null;
   "revoked_by": number | null;
   "notes": string;
-  "is_live": string;
+  "is_live": boolean;
 };
 
 export type CertificationGrantCreate = {
@@ -7660,20 +7670,6 @@ export type Changes = {
 
 export type ChangesCodeEnum = "file_problem" | "wrong_format" | "too_large" | "split_needed" | "material_mismatch" | "missing_details" | "other";
 
-export type Channel06eEnum = "sms" | "whatsapp";
-
-export type Channel292Enum = "in_app" | "email" | "telegram" | "slack" | "mattermost" | "discord" | "webhook" | "native_push" | "sms" | "whatsapp";
-
-export type Channel59dEnum = "telegram" | "slack" | "mattermost" | "discord" | "webhook";
-
-export type ChannelB6fEnum = "email" | "in_app" | "native_push" | "sms" | "whatsapp";
-
-export type ChannelDb9Enum = "telegram" | "slack" | "mattermost" | "discord" | "whatsapp";
-
-export type Channels06eEnum = "whatsapp" | "sms";
-
-export type Channels1dcEnum = "email" | "telegram" | "whatsapp" | "sms";
-
 export type Charge = {
   "id": number;
   "sponsor": number;
@@ -7720,7 +7716,7 @@ export type ChargeTotals = {
 
 export type ChatTemplate = {
   "id": number;
-  "feature": Feature4d1Enum;
+  "feature": NotificationFeatureEnum;
   "event": string;
   "text_body": string;
   "is_active"?: boolean;
@@ -7829,7 +7825,7 @@ export type ClaimDeadlineCommand = {
   "expected_version": number;
   "due_revision": number;
   "due_at": string;
-  "reason_code": ReasonCode1c6Enum;
+  "reason_code": EventReimbursementReasonCodeEnum;
   "note": string;
 };
 
@@ -7848,7 +7844,7 @@ export type ClaimDecisionCommand = {
   "outcome": ClaimDecisionCommandOutcomeEnum;
   "line_decisions": Array<LineDecision>;
   "eligibility_revision": number;
-  "reason_code": ReasonCode1c6Enum;
+  "reason_code": EventReimbursementReasonCodeEnum;
   "note"?: string;
   "info_due_at"?: string;
 };
@@ -7910,7 +7906,7 @@ export type ClaimInput = {
 
 export type ClaimLineInput = {
   "line_uuid": string;
-  "category": Category530Enum;
+  "category": EventReimbursementCategoryEnum;
   "vendor": string;
   "description": string;
   "traveller": string;
@@ -7953,7 +7949,7 @@ export type ClaimPreview = {
 export type ClaimRead = {
   "share_id": number | null;
   "version": number;
-  "state": StateAe7Enum;
+  "state": HackathonPrizeClaimStateEnum;
   "country": string;
   "method": string;
   "masked_details": string;
@@ -7967,7 +7963,7 @@ export type ClaimRecommendationCommand = {
   "mode": ClaimRecommendationCommandModeEnum;
   "claim_revision_id": number;
   "recommendation": RecommendationEnum;
-  "reason_code": ReasonCode1c6Enum;
+  "reason_code": EventReimbursementReasonCodeEnum;
   "note"?: string;
 };
 
@@ -8027,7 +8023,7 @@ export type ClaimScreeningDetail = {
 export type ClaimSubmit = {
   "reference": string;
   "paid_on": string;
-  "method"?: Method119Enum;
+  "method"?: PaymentClaimMethodEnum;
 };
 
 export type ClaimSubmitCommand = {
@@ -8061,10 +8057,6 @@ export type ClaimSummary = {
 
 export type ClientPlatformEnum = "web" | "ios" | "android";
 
-export type ClientType0bdEnum = "browser" | "server" | "peer";
-
-export type ClientType9b6Enum = "confidential" | "public";
-
 export type ClientTypesEnum = "server" | "browser" | "peer";
 
 export type ClosedNotice = {
@@ -8081,8 +8073,8 @@ export type ClosedRequest = {
 export type ClosureApproval = {
   "id": string;
   "closure_digest": string;
-  "identity_count": string;
-  "approved_count": string;
+  "identity_count": number;
+  "approved_count": number;
   "approved_at": string;
   "revoked_at"?: string | null;
 };
@@ -8116,14 +8108,12 @@ export type CocInput = {
   "accepted": boolean;
 };
 
-export type Code876Enum = "room_outage" | "machine_repair" | "machine_lockout" | "certification";
-
 export type CodeChallengeMethodEnum = "S256";
 
 export type CollaborativeEvent = {
   "participating_organizations": Array<ParticipatingOrganization>;
   "audience_label": string | null;
-  "registration_audience": DefaultRegistrationAudienceEnum;
+  "registration_audience": EventRegistrationAudienceEnum;
   "category": {
   "id"?: number;
   "name"?: string;
@@ -8202,7 +8192,7 @@ export type CollectionResultOutcomeEnum = "recorded" | "awaiting_confirmation" |
 
 export type CollectionRow = {
   "payment_id": number;
-  "method": Method2edEnum;
+  "method": ManualSettlementMethodEnum;
   "reference"?: string;
   "received_at"?: string;
 };
@@ -8239,7 +8229,7 @@ export type CommandAck = {
 };
 
 export type CommandCreate = {
-  "capability": CapabilityEnum;
+  "capability": DeviceAdapterCapabilityEnum;
   "command": string;
   "params"?: {
   [key: string]: unknown | null;
@@ -8268,7 +8258,7 @@ export type CommandResult = {
   "id": number;
   "event_id": number;
   "version": number;
-  "state": State766Enum;
+  "state": EventCredentialCommandStateEnum;
   "allowed_actions": Array<string>;
   "credential_generation"?: number | null;
 };
@@ -8458,7 +8448,7 @@ export type Confirmation = {
   "id": number;
   "payment_id": number;
   "subject_label": string;
-  "method": Method2edEnum;
+  "method": ManualSettlementMethodEnum;
   "reference": string;
   "received_at": string;
   "amount": string;
@@ -8472,8 +8462,6 @@ export type Confirmation = {
 };
 
 export type ConfirmationStatusEnum = "awaiting_confirmation" | "confirmed" | "rejected";
-
-export type ConfirmBillingOwnerEnum = "booking";
 
 export type Confirmed = {
   "owner_epoch": string;
@@ -8541,7 +8529,7 @@ export type ConsentCommandRead = {
   "allowed_actions": Array<string>;
   "sponsor_id"?: number;
   "asset_id"?: number;
-  "purpose"?: Purpose0faEnum;
+  "purpose"?: HackathonJudgingConsentPurposeEnum;
   "revoked_at"?: string | null;
 };
 
@@ -8604,7 +8592,7 @@ export type ConsentRead = {
   "sponsor_id": number;
   "sponsor_name": string;
   "asset_id": number;
-  "purpose": Purpose0faEnum;
+  "purpose": HackathonJudgingConsentPurposeEnum;
   "state": ConsentReadStateEnum;
   "version": number;
   "consented_at": string;
@@ -8638,7 +8626,7 @@ export type ConsentStateEnum = "valid" | "none";
 
 export type ConsentWrite = {
   "makerspace": number;
-  "channel": Channel06eEnum;
+  "channel": MessagingConsentChannelEnum;
   "action": ConsentWriteActionEnum;
 };
 
@@ -8655,8 +8643,8 @@ export type ConsumableDefinition = {
   "machine_type": number;
   "key": string;
   "name": string;
-  "kind"?: Kind709Enum;
-  "unit": Unit068Enum;
+  "kind"?: MachineConsumableKindEnum;
+  "unit": MachineConsumableUnitEnum;
   "attributes"?: {
   [key: string]: Array<string>;
 };
@@ -8821,8 +8809,6 @@ export type ContainerScanHistoryItem = {
 
 export type ContentModeEnum = "files_and_links" | "files_only" | "links_only" | "presentation";
 
-export type ContentType12dEnum = "image/png" | "image/jpeg" | "image/webp";
-
 export type Context = {
   "context_version": number;
   "event": ContextEvent;
@@ -8838,8 +8824,6 @@ export type Context = {
   "saved_details": SavedReadiness;
   "routes": ContextRoutes;
 };
-
-export type Context2dfEnum = "person" | "member" | "platform";
 
 export type ContextEligibility = {
   "eligible": boolean;
@@ -8939,14 +8923,14 @@ export type ContractChallenge = {
 };
 
 export type ContractChallengeStart = {
-  "channel": ChannelDb9Enum;
+  "channel": NotificationEndpointChannelEnum;
   "consent": boolean;
   "consent_version": string;
   "phone_number"?: string;
 };
 
 export type ContractChannel = {
-  "channel": Channel292Enum;
+  "channel": NotificationChannelEnum;
   "enabled"?: boolean;
   "room_enabled"?: boolean;
   "personal_enabled"?: boolean;
@@ -8976,7 +8960,7 @@ export type ContractChannelPatchProviderEnum = "telegram" | "slack" | "mattermos
 export type ContractDelivery = {
   "id": number;
   "envelope_id": number;
-  "channel": Channel292Enum;
+  "channel": NotificationChannelEnum;
   "state"?: ContractDeliveryStateEnum;
   "attempt_count"?: number;
   "next_attempt_at"?: string | null;
@@ -8999,7 +8983,7 @@ export type ContractDeliveryStateEnum = "accepted" | "sent" | "delivered" | "rea
 
 export type ContractEndpoint = {
   "id": number;
-  "channel": ChannelDb9Enum;
+  "channel": NotificationEndpointChannelEnum;
   "provider": string;
   "integration_generation": number;
   "verification_state"?: VerificationStateEnum;
@@ -9059,7 +9043,7 @@ export type ContractSelection = {
   "timezone": string;
 };
   "events": Array<EventChoice>;
-  "category": Category977Enum;
+  "category": NotificationMessagingFeatureEnum;
   "channels": Array<ContractSelectionChannelsEnum>;
   "email_fallback"?: boolean;
   "available_channels": Array<string>;
@@ -9068,7 +9052,7 @@ export type ContractSelection = {
 export type ContractSelectionChannelsEnum = "in_app" | "email" | "telegram" | "slack" | "mattermost" | "discord" | "native_push" | "sms" | "whatsapp";
 
 export type ContractTest = {
-  "feature"?: Feature977Enum;
+  "feature"?: NotificationMessagingFeatureEnum;
   "event"?: string;
   "channel": ContractTestChannelEnum;
   "endpoint_id"?: number;
@@ -9078,7 +9062,7 @@ export type ContractTest = {
 export type ContractTestChannelEnum = "in_app" | "email" | "telegram" | "slack" | "mattermost" | "discord" | "webhook" | "native_push" | "sms" | "whatsapp";
 
 export type ContractWhatsAppTemplate = {
-  "feature"?: Feature977Enum;
+  "feature"?: NotificationMessagingFeatureEnum;
   "event": string;
   "audience": ContractWhatsAppTemplateAudienceEnum;
   "locale"?: string;
@@ -9108,7 +9092,7 @@ export type ConversionPreview = {
 };
 
 export type ConvertTracking = {
-  "target": TargetB86Enum;
+  "target": InventoryTrackingModeEnum;
 };
 
 export type CoordinationStateEnum = "attached" | "detached";
@@ -9127,10 +9111,10 @@ export type CorrectClaimDecisionCommand = {
   "expected_pool_version": number;
   "expected_decision_sequence": number;
   "expected_obligation_version": number | null;
-  "outcome": Outcome329Enum;
+  "outcome": EventReimbursementDecisionOutcomeEnum;
   "line_decisions": Array<LineDecision>;
   "eligibility_revision": number;
-  "reason_code": ReasonCode1c6Enum;
+  "reason_code": EventReimbursementReasonCodeEnum;
   "note"?: string;
   "info_due_at"?: string;
 };
@@ -9141,8 +9125,6 @@ export type CostDecisionWrite = {
 };
 
 export type CostDecisionWriteDecisionEnum = "approved" | "withdrawn";
-
-export type CostMethodEnum = "cash" | "upi" | "bank_transfer" | "card" | "cheque" | "online" | "other";
 
 export type Count = {
   "count": number;
@@ -9263,7 +9245,7 @@ export type CredentialWriteKindEnum = "nfc" | "pin";
 export type CrewAddInput = {
   "member_id": number;
   "crew_role"?: string;
-  "kind"?: KindF86Enum | NullEnum | null;
+  "kind"?: EventCrewRoleKindEnum | NullEnum | null;
 };
 
 export type CrewDecisionInput = {
@@ -9364,8 +9346,6 @@ export type CurrencyLimitUsage = {
   "remaining": string | null;
   "percent": number | null;
 };
-
-export type CurrentStatusEnum = "pending" | "confirmed" | "rejected" | "cancelled" | "completed" | "no_show";
 
 export type Cutout = {
   "available": boolean;
@@ -9506,8 +9486,6 @@ export type DashboardWidget = {
 
 export type DashboardWidgetKindEnum = "count" | "trend" | "top_n" | "heatmap" | "queue";
 
-export type DatabaseStatusEnum = "verified" | "unavailable" | "unknown";
-
 export type DataExportCreate = {
   "fidelity"?: FidelityEnum;
 };
@@ -9520,7 +9498,7 @@ export type DataExportDownloadUrl = {
 export type DataExportJob = {
   "id": string;
   "fidelity": string;
-  "status": StatusE1dEnum;
+  "status": DataExportJobStatusEnum;
   "manifest": unknown;
   "failure_code": FailureCodeEnum | BlankEnum;
   "failure_detail": string;
@@ -9531,6 +9509,8 @@ export type DataExportJob = {
   "expires_at": string;
   "created_at": string;
 };
+
+export type DataExportJobStatusEnum = "pending" | "running" | "available" | "failed";
 
 export type DateReview = {
   "operation_id": string;
@@ -9572,10 +9552,6 @@ export type Decision = {
   "reason"?: string;
 };
 
-export type Decision25cEnum = "accept" | "decline" | "waitlist";
-
-export type Decision55fEnum = "approve" | "reject";
-
 export type DecisionActionEnum = "approve" | "reject" | "revoke" | "reinstate" | "renew";
 
 export type DecisionDetail = {
@@ -9596,14 +9572,14 @@ export type DecisionInput = {
   "expected_revision": number;
   "expected_events_epoch": string;
   "expected_bookings_epoch": string;
-  "confirm_billing_owner": ConfirmBillingOwnerEnum;
+  "confirm_billing_owner": EventBookingBillingOwnerEnum;
   "existing_booking_id": number;
   "allow_partial_coverage"?: boolean;
 };
 
 export type DecisionLine = {
   "line_uuid": string;
-  "category": Category530Enum;
+  "category": EventReimbursementCategoryEnum;
   "expense_date": string;
   "vendor": string;
   "description": string;
@@ -9637,7 +9613,7 @@ export type DecisionOutput = {
   "bookings_epoch": string;
   "state": DecisionOutputStateEnum;
   "booking_id": number | null;
-  "billing_owner": BillingOwnerEnum | NullEnum | null;
+  "billing_owner": EventBookingBillingOwnerEnum | NullEnum | null;
   "event_window"?: EventBookingDecisionWindow;
   "booking_window"?: EventBookingDecisionWindow | null;
   "reservation_state"?: ReservationStateEnum;
@@ -9646,7 +9622,7 @@ export type DecisionOutput = {
   "replayed"?: boolean;
   "warnings"?: Array<unknown>;
   "current_booking_id"?: number | null;
-  "current_status"?: CurrentStatusEnum;
+  "current_status"?: WorkshopMachineBookingStatusEnum;
   "replaceable"?: boolean;
   "history"?: Array<HistoryEntry>;
   "event_status"?: EventStatusEnum;
@@ -9694,10 +9670,6 @@ export type DeclineRequestInput = {
   "request_id": number;
 };
 
-export type DefaultLocaleEnum = "en";
-
-export type DefaultRegistrationAudienceEnum = "members" | "accounts" | "invite" | "participating_organizations";
-
 export type DefinitionPage = {
   "count": number;
   "next": string | null;
@@ -9725,8 +9697,6 @@ export type DeliveryEnum = "web" | "device";
 
 export type DeliveryKindEnum = "email" | "channel";
 
-export type DeliveryMode6a4Enum = "in_person" | "online" | "hybrid";
-
 export type DeliveryPage = {
   "count": number;
   "next": string | null;
@@ -9745,7 +9715,7 @@ export type DeliveryTestResult = {
 };
 
 export type DepartureInput = {
-  "outcome": Outcome860Enum;
+  "outcome": BookingDepartureOutcomeEnum;
   "remark"?: string;
 };
 
@@ -9771,8 +9741,8 @@ export type DeploymentStatus = {
 };
 
 export type DeploymentSummary = {
-  "mode": ModeE8dEnum;
-  "profile": Profile3dfEnum;
+  "mode": TenantDeploymentModeEnum;
+  "profile": TenantDeploymentProfileEnum;
   "scanner": ScannerEnum;
   "media_validation_available": boolean;
   "scope": DeploymentSummaryScopeEnum;
@@ -9813,11 +9783,9 @@ export type DepositSettlementRead = {
   "rows": Array<DepositRow>;
 };
 
-export type Design224Enum = "classic" | "bold" | "minimal" | "accent_band" | "photo_header" | "letter";
-
 export type DeskCollect = {
   "terminal"?: boolean;
-  "method"?: Method2edEnum;
+  "method"?: ManualSettlementMethodEnum;
   "reference"?: string;
   "received_at"?: string;
 };
@@ -9884,7 +9852,7 @@ export type DevelopmentAttestationTypeEnum = "development";
 export type Device = {
   "id": string;
   "makerspace": number;
-  "kind": Kind300Enum;
+  "kind": DeviceKindEnum;
   "name": string;
   "status": DeviceStatusEnum;
   "public_key": string | null;
@@ -9899,6 +9867,8 @@ export type Device = {
   "revoked_at": string | null;
   "revoked_by": number | null;
 };
+
+export type DeviceAdapterCapabilityEnum = "access.authorize" | "access.cache" | "artifact.upload" | "checkout.kiosk" | "config.push" | "consumables" | "control" | "detection.report" | "diagnostics" | "door.access" | "events" | "file.fetch" | "job.dispatch" | "label.print" | "locate.calibrate" | "locate.indicate" | "maintenance.report" | "media.audio" | "media.snapshot" | "media.stream" | "media.talk" | "safety" | "scan.report" | "sensor.report" | "session.start" | "session.stop" | "status" | "telemetry" | "telemetry.history" | "time.sync" | "usage.log";
 
 export type DeviceAttestationPayload = {
   "type": PlayIntegrityAttestationTypeEnum;
@@ -9917,7 +9887,7 @@ export type DeviceChallengeResponse = {
 };
 
 export type DeviceCreate = {
-  "kind": Kind300Enum;
+  "kind": DeviceKindEnum;
   "name": string;
   "offline_threshold_seconds"?: number;
 };
@@ -9981,11 +9951,19 @@ export type DeviceIdentity = {
   "environment": EnvironmentEnum;
 };
 
+export type DeviceKindEnum = "printer" | "label_printer" | "generic" | "adapter";
+
+export type DeviceLabelOutcomeEnum = "succeeded" | "retryable_failed" | "failed";
+
+export type DeviceLabelResponseResultEnum = "pending" | "succeeded" | "retryable_failed" | "failed";
+
+export type DeviceLocateTargetTypeEnum = "storage_location" | "item" | "box";
+
 export type DeviceLogin = {
   "platform": DevicePlatformEnum;
   "app_id": string;
   "environment": EnvironmentEnum;
-  "authority"?: Authority817Enum;
+  "authority"?: MessagingAuthorityAudienceEnum;
   "makerspace"?: string;
   "username": string;
   "password": string;
@@ -10057,7 +10035,7 @@ export type Diagnostics = {
 
 export type DimensionCreate = {
   "name": string;
-  "kind"?: KindE88Enum;
+  "kind"?: GroupingDimensionKindEnum;
   "ask_on_join"?: boolean;
   "required_on_join"?: boolean;
   "sort_order"?: number;
@@ -10269,8 +10247,8 @@ export type DisplayClaim = {
   "panels"?: Array<PanelsEnum>;
   "rotation_seconds"?: number;
   "announcement"?: string;
-  "layout"?: Layout5fdEnum;
-  "theme"?: ThemeF14Enum;
+  "layout"?: PresenceDisplayLayoutEnum;
+  "theme"?: PresenceDisplayThemeEnum;
   "privacy"?: PrivacyEnum;
   "refresh_seconds"?: number;
   "slide_seconds"?: {
@@ -10284,8 +10262,8 @@ export type DisplayConfig = {
   "panels"?: Array<PanelsEnum>;
   "rotation_seconds"?: number;
   "announcement"?: string;
-  "layout"?: Layout5fdEnum;
-  "theme"?: ThemeF14Enum;
+  "layout"?: PresenceDisplayLayoutEnum;
+  "theme"?: PresenceDisplayThemeEnum;
   "privacy"?: PrivacyEnum;
   "refresh_seconds"?: number;
   "slide_seconds"?: {
@@ -10346,7 +10324,7 @@ export type Dispute = {
   "amount": string;
   "currency": string;
   "reason": string;
-  "status": StatusF93Enum;
+  "status": PaymentDisputeStatusEnum;
   "provider_status": string;
   "evidence_due_at": string | null;
   "opened_at": string;
@@ -10362,7 +10340,7 @@ export type DisputeDetail = {
   "amount": string;
   "currency": string;
   "reason": string;
-  "status": StatusF93Enum;
+  "status": PaymentDisputeStatusEnum;
   "provider_status": string;
   "evidence_due_at": string | null;
   "opened_at": string;
@@ -10371,7 +10349,7 @@ export type DisputeDetail = {
 };
 
 export type DisputeEvent = {
-  "status": StatusF93Enum;
+  "status": PaymentDisputeStatusEnum;
   "provider_status": string;
   "amount": string;
   "recorded_at": string;
@@ -10418,12 +10396,6 @@ export type DocumentUploadResponse = {
   "upload": StagedUpload;
 };
 
-export type Domain341Enum = "member_cards" | "id_programme" | "event_card" | "event_ticket" | "staff_cards";
-
-export type Domain47dEnum = "inventory" | "loans" | "machines" | "bookings" | "events" | "membership" | "donations" | "shop" | "general";
-
-export type DomainF9dEnum = "bookings" | "events" | "inventory" | "machines" | "shop";
-
 export type DomainFeature = {
   "key": string;
   "label": string;
@@ -10437,7 +10409,7 @@ export type DomainFeature = {
 };
 
 export type DomainSettings = {
-  "domain": DomainF9dEnum;
+  "domain": MakerspaceSettingsDomainEnum;
   "editable": boolean;
   "features": Array<DomainFeature>;
   "settings": DomainSettingValues;
@@ -10447,7 +10419,7 @@ export type DomainSettings = {
 };
 
 export type DomainSettingValues = {
-  "event_default_registration_audience"?: DefaultRegistrationAudienceEnum;
+  "event_default_registration_audience"?: EventRegistrationAudienceEnum;
   "event_reminder_lead_hours"?: Array<number>;
   "booking_requester_notifications_enabled"?: boolean;
   "booking_reminder_lead_hours"?: Array<number>;
@@ -10461,7 +10433,7 @@ export type DomainVerificationRecord = {
 };
 
 export type DomainVerificationResponse = {
-  "status": StatusA39Enum;
+  "status": MakerspaceFrontendDomainStatusEnum;
   "token": string;
   "expected_record": DomainVerificationRecord | null;
   "verified_at": string | null;
@@ -10529,6 +10501,8 @@ export type DonationPage = {
   "guest_allowed": boolean;
 };
 
+export type DonationPledgeIntervalEnum = "monthly" | "quarterly" | "yearly";
+
 export type DonationSettings = {
   "page_intro"?: string;
   "suggested_amounts"?: Array<string>;
@@ -10570,7 +10544,7 @@ export type Donor = {
 export type DownloadEntry = {
   "id": string;
   "label": string;
-  "kind": Kind578Enum;
+  "kind": PublicPageDownloadKindEnum;
   "asset_id"?: number;
   "url"?: string;
   "public": boolean;
@@ -10642,8 +10616,8 @@ export type DrillStatusEnum = "verified" | "failed" | "never" | "unknown";
 export type DueModeEnum = "absolute" | "after_trigger" | "event_start" | "event_end";
 
 export type EditorCapabilities = {
-  "allowed_section_types": Array<SectionTypesEnum>;
-  "required_groups": Array<SectionTypesEnum>;
+  "allowed_section_types": Array<PublicPageSectionGroupEnum>;
+  "required_groups": Array<PublicPageSectionGroupEnum>;
   "palette_choices": PaletteChoices;
   "can_edit_details": boolean;
   "can_publish": boolean;
@@ -10651,7 +10625,7 @@ export type EditorCapabilities = {
 };
 
 export type EditorState = {
-  "kind": Kind33cEnum;
+  "kind": PublicMakerspaceKindEnum;
   "owner_id": number;
   "version": number;
   "handle": string | null;
@@ -10673,8 +10647,6 @@ export type Effective = {
   "modules": Array<EffectiveModule>;
 };
 
-export type EffectiveEnum = "space" | "platform";
-
 export type EffectiveKey = {
   "key": string;
   "editable": boolean;
@@ -10694,8 +10666,8 @@ export type EffectiveModule = {
 };
 
 export type EffectiveSource = {
-  "apple": AppleEnum | NullEnum | null;
-  "google": GoogleEnum | NullEnum | null;
+  "apple": CardWalletPassEffectiveSourceEnum | NullEnum | null;
+  "google": CardWalletPassEffectiveSourceEnum | NullEnum | null;
 };
 
 export type EligibilityAcknowledgementCommand = {
@@ -10789,8 +10761,6 @@ export type EmailCode = {
   "donor_email": string;
 };
 
-export type EmailFormatEnum = "pdf" | "png";
-
 export type EmailLog = {
   "id": number;
   "to_email": string;
@@ -10808,6 +10778,8 @@ export type EmailLog = {
 export type EmailLogStatusEnum = "pending" | "sending" | "sent" | "failed" | "skipped";
 
 export type EmailProviderEnum = "inherit" | "smtp" | "resend" | "postmark" | "ses" | "brevo" | "mailgun" | "sendgrid";
+
+export type EmailSuppressionReasonEnum = "bounce" | "complaint";
 
 export type EmailTemplateDetail = {
   "stream": string;
@@ -10905,7 +10877,7 @@ export type ErasureInput = {
 
 export type ErasureRequest = {
   "id": number;
-  "status": StatusAf3Enum;
+  "status": MembershipErasureRequestStatusEnum;
   "member_note": string;
   "decision_note": string;
   "created_at": string;
@@ -10925,7 +10897,7 @@ export type Error = {
 };
 
 export type Estimate = {
-  "category": Category530Enum;
+  "category": EventReimbursementCategoryEnum;
   "amount_minor": number;
   "currency": string;
 };
@@ -10981,7 +10953,7 @@ export type EventAdmin = {
   "payment_amount": string;
   "currency": string;
   "registration_requires_approval": boolean;
-  "registration_audience": DefaultRegistrationAudienceEnum;
+  "registration_audience": EventRegistrationAudienceEnum;
   "category_id": number | null;
   "tags": unknown;
   "cancellation_cutoff_hours": number | null;
@@ -10993,16 +10965,16 @@ export type EventAdmin = {
   "is_public": boolean;
   "show_registration_count": boolean;
   "image_url": string | null;
-  "status": StatusFbbEnum;
+  "status": EventLifecycleStatusEnum;
   "created_by_id": number | null;
   "created_at": string;
   "updated_at": string;
   "registration_counts": EventRegistrationCounts;
   "organizers": Array<EventOrganizerSummary>;
   "audience_organizations": Array<EventOrganizerSummary>;
-  "listing": Listing5c7Enum;
-  "page_state": PageState1b0Enum;
-  "delivery_mode": DeliveryMode6a4Enum;
+  "listing": EventListingEnum;
+  "page_state": EventPageStateEnum;
+  "delivery_mode": EventDeliveryModeEnum;
   "join_url": string | null;
   "join_url_set": boolean;
 };
@@ -11045,7 +11017,7 @@ export type EventAdminWithOffers = {
   "payment_amount": string;
   "currency": string;
   "registration_requires_approval": boolean;
-  "registration_audience": DefaultRegistrationAudienceEnum;
+  "registration_audience": EventRegistrationAudienceEnum;
   "category_id": number | null;
   "tags": unknown;
   "cancellation_cutoff_hours": number | null;
@@ -11057,16 +11029,16 @@ export type EventAdminWithOffers = {
   "is_public": boolean;
   "show_registration_count": boolean;
   "image_url": string | null;
-  "status": StatusFbbEnum;
+  "status": EventLifecycleStatusEnum;
   "created_by_id": number | null;
   "created_at": string;
   "updated_at": string;
   "registration_counts": EventRegistrationCounts;
   "organizers": Array<EventOrganizerSummary>;
   "audience_organizations": Array<EventOrganizerSummary>;
-  "listing": Listing5c7Enum;
-  "page_state": PageState1b0Enum;
-  "delivery_mode": DeliveryMode6a4Enum;
+  "listing": EventListingEnum;
+  "page_state": EventPageStateEnum;
+  "delivery_mode": EventDeliveryModeEnum;
   "join_url": string | null;
   "join_url_set": boolean;
   "venue_offers": Array<VenueOffer>;
@@ -11086,6 +11058,8 @@ export type EventAnalyticsExtras = {
   "short_link_visits": Array<VisitDay> | null;
   "submission_stages"?: Array<StageFunnel>;
 };
+
+export type EventAttendanceCertificateKindEnum = "attendance" | "participant" | "finalist" | "winner" | "volunteer_thanks" | "mentor_thanks" | "judge_thanks" | "organiser_thanks";
 
 export type EventAttendanceMark = {
   "source"?: EventAttendanceMarkSourceEnum;
@@ -11130,10 +11104,16 @@ export type EventAudienceOrganizationReplace = {
   "organization_ids": Array<number>;
 };
 
+export type EventBadgeDesignStockEnum = "a6-portrait" | "4x6" | "3x4" | "4x3" | "cr80-portrait" | "cr80-landscape" | "a6-landscape" | "custom";
+
+export type EventBookingBillingOwnerEnum = "booking";
+
 export type EventBookingDecisionWindow = {
   "starts_at": string;
   "ends_at": string;
 };
+
+export type EventBookingLinkStateEnum = "linked" | "booking_unavailable";
 
 export type EventBroadcast = {
   "id": number;
@@ -11158,15 +11138,17 @@ export type EventBroadcastActionInput = BroadcastCommand;
 
 export type EventBroadcastAttendanceEnum = "any" | "attended" | "not_attended";
 
+export type EventBroadcastAttendanceFilterEnum = "any" | "attended" | "not_attended";
+
 export type EventBroadcastDesignEnum = "classic" | "bold" | "minimal" | "accent_band" | "photo_header" | "letter";
 
 export type EventBroadcastInput = {
   "subject": string;
   "body": string;
-  "statuses"?: Array<StatusesDf6Enum>;
-  "attendance"?: Attendance2a9Enum;
-  "render_schema_version"?: RenderSchemaVersion6daEnum;
-  "design"?: Design224Enum;
+  "statuses"?: Array<EventRegistrationStatusEnum>;
+  "attendance"?: EventBroadcastAttendanceFilterEnum;
+  "render_schema_version"?: NotificationPayloadVersionEnum;
+  "design"?: EventBroadcastTemplateDesignEnum;
   "ctas"?: Array<BroadcastCta>;
 };
 
@@ -11181,6 +11163,8 @@ export type EventBroadcastRenderSchemaVersionEnum = 1 | 2;
 
 export type EventBroadcastStatusEnum = "draft" | "scheduled" | "queued" | "sending" | "sent" | "cancelled" | "failed";
 
+export type EventBroadcastTemplateDesignEnum = "classic" | "bold" | "minimal" | "accent_band" | "photo_header" | "letter";
+
 export type EventBudget = {
   "currency": string;
   "amount": string;
@@ -11193,6 +11177,8 @@ export type EventCard = {
   "event_url": string;
 };
 
+export type EventCardRoleEnum = "attendee" | "speaker" | "mentor" | "judge" | "volunteer" | "crew" | "organiser";
+
 export type EventCardSettings = {
   "extras_visible_to_organizers": boolean;
   "design_approval_required": boolean | null;
@@ -11203,6 +11189,8 @@ export type EventCardSettingsRequest = {
   "extras_visible_to_organizers"?: boolean;
   "design_approval_required"?: boolean | null;
 };
+
+export type EventCertificateTemplateKindEnum = "attendance" | "participant" | "finalist" | "winner" | "volunteer_thanks" | "mentor_thanks" | "judge_thanks" | "organiser_thanks";
 
 export type EventCheckInPage = {
   "count": number;
@@ -11279,7 +11267,7 @@ export type EventCollaborationInbox = {
   "ends_at": string;
   "host_name": string;
   "host_slug": string;
-  "status": StatusB9dEnum;
+  "status": EventCollaborationStatusEnum;
   "created_at": string;
   "responded_at": string | null;
 };
@@ -11288,13 +11276,15 @@ export type EventCollaborationRespond = {
   "accept": boolean;
 };
 
+export type EventCollaborationStatusEnum = "invited" | "accepted" | "declined";
+
 export type EventCollaborator = {
   "id": number;
   "event_id": number;
   "makerspace_id": number;
   "makerspace_name": string;
   "makerspace_slug": string;
-  "status": StatusB9dEnum;
+  "status": EventCollaborationStatusEnum;
   "invited_by_id": number | null;
   "responded_by_id": number | null;
   "created_at": string;
@@ -11328,13 +11318,15 @@ export type EventContextResponse = {
   "participant_registration_id"?: number | null;
 };
 
+export type EventContributorRequirementKindEnum = "training" | "briefing";
+
 export type EventCreate = {
-  "listing"?: Listing5c7Enum;
-  "page_state"?: PageState1b0Enum;
-  "delivery_mode"?: DeliveryMode6a4Enum;
+  "listing"?: EventListingEnum;
+  "page_state"?: EventPageStateEnum;
+  "delivery_mode"?: EventDeliveryModeEnum;
   "join_url"?: string;
   "accent_preset"?: AccentPresetEnum | BlankEnum;
-  "registration_audience"?: DefaultRegistrationAudienceEnum;
+  "registration_audience"?: EventRegistrationAudienceEnum;
   "category_id"?: number | null;
   "tags"?: Array<string>;
   "title": string;
@@ -11496,6 +11488,12 @@ export type EventCreate = {
   "host_makerspace_id"?: number;
 };
 
+export type EventCredentialCommandStateEnum = "applied";
+
+export type EventCrewRoleKindEnum = "organiser" | "volunteer" | "mentor" | "judge";
+
+export type EventDeliveryModeEnum = "in_person" | "online" | "hybrid";
+
 export type EventDuplicate = {
   "attach_series"?: boolean;
 };
@@ -11599,6 +11597,7 @@ export type EventFinanceRow = {
   "other_income": string;
   "expenses": string;
   "payouts": string;
+  "spent": string;
   "budget": string | null;
   "budget_left": string | null;
   "net": string;
@@ -11647,7 +11646,7 @@ export type EventIdCard = {
   "role": EventIdCardRoleEnum;
   "role_locked": boolean;
   "printed_name": string;
-  "status": Status37fEnum;
+  "status": EventIdCardStatusEnum;
   "valid_until": string;
   "issued_at": string;
   "revoked_at": string | null;
@@ -11657,12 +11656,16 @@ export type EventIdCard = {
 
 export type EventIdCardRoleEnum = "attendee" | "speaker" | "mentor" | "judge" | "volunteer" | "crew" | "organiser";
 
+export type EventIdCardStatusEnum = "active" | "revoked";
+
 export type EventInsights = {
   "window_days": number;
   "k": number;
   "top_events": Array<TopEvent>;
   "returning": ReturningShare;
 };
+
+export type EventLifecycleStatusEnum = "draft" | "published" | "cancelled" | "completed";
 
 export type EventLink = {
   "id": number;
@@ -11692,6 +11695,8 @@ export type EventLinkedVenueFee = {
 
 export type EventLinkedVenueFeeStatusEnum = "none" | "configured" | "charged" | "free";
 
+export type EventListingEnum = "listed" | "unlisted";
+
 export type EventListResponse = {
   "count": number;
   "next"?: string | null;
@@ -11704,7 +11709,7 @@ export type EventListWithDefaults = {
   "next"?: string | null;
   "previous"?: string | null;
   "results": Array<EventAdmin>;
-  "default_registration_audience": DefaultRegistrationAudienceEnum;
+  "default_registration_audience": EventRegistrationAudienceEnum;
 };
 
 export type EventLoan = {
@@ -11744,6 +11749,10 @@ export type EventMoneySettingsRead = {
   "currency": string;
 };
 
+export type EventOrderKindEnum = "tickets" | "pass" | "type_change";
+
+export type EventOrderStatusEnum = "pending" | "paid" | "cancelled" | "expired" | "unfulfilled";
+
 export type EventOrganizerList = {
   "organizers": Array<EventOrganizerSummary>;
 };
@@ -11758,6 +11767,14 @@ export type EventOrganizerSummary = {
   "name": string;
 };
 
+export type EventPageStateEnum = "live" | "offline";
+
+export type EventPayoutHoldKindEnum = "eligibility" | "retention";
+
+export type EventPayoutMethodEnum = "bank_transfer" | "cash" | "cheque" | "other" | "paypal" | "upi" | "wise";
+
+export type EventPayoutObligationStateEnum = "open" | "settled" | "cancelled";
+
 export type EventProgrammeError = {
   "code": string;
   "detail": string;
@@ -11767,12 +11784,18 @@ export type EventProgrammeError = {
   "current_version"?: number;
 };
 
+export type EventProgrammeListingEnum = "listed" | "unlisted";
+
+export type EventProgrammePageStateEnum = "live" | "offline";
+
 export type EventPublicCrew = {
   "handle": string;
   "display_name": string;
   "crew_role": string;
   "kind"?: string | null;
 };
+
+export type EventPublishingRegistrationAudienceEnum = "members" | "accounts" | "invite" | "participating_organizations";
 
 export type EventRefundPolicy = {
   "overridden": boolean;
@@ -11798,7 +11821,7 @@ export type EventRegistrationAdmin = {
   "email": string;
   "phone": string;
   "custom_answers": unknown | null;
-  "status": StatusDf6Enum;
+  "status": EventRegistrationStatusEnum;
   "created_at": string;
   "payment": StaffPaymentSummary | null;
   "ticket_type_id": number | null;
@@ -11812,6 +11835,8 @@ export type EventRegistrationAdmin = {
   "attendance_reply": AttendanceReplySummary | null;
   "pay_by": string | null;
 };
+
+export type EventRegistrationAudienceEnum = "members" | "accounts" | "invite" | "participating_organizations";
 
 export type EventRegistrationCounts = {
   "pending_approval": number;
@@ -11843,6 +11868,14 @@ export type EventRegistrationReportRow = {
   "created_at": string;
   "answers": string;
 };
+
+export type EventRegistrationStatusEnum = "pending_approval" | "registered" | "waitlisted" | "rejected" | "cancelled" | "attended";
+
+export type EventReimbursementCategoryEnum = "rail" | "air" | "bus" | "ground_transport" | "lodging";
+
+export type EventReimbursementDecisionOutcomeEnum = "approved" | "partially_approved" | "rejected";
+
+export type EventReimbursementReasonCodeEnum = "approved" | "policy_cap" | "category_cap" | "ineligible" | "insufficient_evidence" | "receipt_mismatch" | "attendance_required" | "need_based" | "tier_award" | "budget_available" | "waitlisted" | "declined" | "information_required" | "deadline_extension" | "attendance_exception" | "receipt_shared" | "decision_correction" | "no_liability" | "other";
 
 export type EventRelatedFacts = {
   "subject": RelatedFactsSubject;
@@ -11892,6 +11925,8 @@ export type EventRoleError = {
   "current_version"?: number;
 };
 
+export type EventRolePostingStateEnum = "draft" | "open" | "closed";
+
 export type EventsAttended = {
   "count": number;
   "recent": Array<MemberAttendedEvent>;
@@ -11904,7 +11939,7 @@ export type EventSeriesDetail = {
   "public_token": string;
   "makerspace_id": number;
   "title": string;
-  "status": StatusFbbEnum;
+  "status": EventLifecycleStatusEnum;
   "recurrence_timezone": string;
   "dtstart_local_date": string;
   "dtstart_local_time": string;
@@ -11930,11 +11965,11 @@ export type EventSeriesDetail = {
   "capacity"?: number;
   "payment_amount"?: string;
   "registration_requires_approval"?: boolean;
-  "registration_audience"?: DefaultRegistrationAudienceEnum;
+  "registration_audience"?: EventRegistrationAudienceEnum;
   "cancellation_cutoff_hours"?: number | null;
   "registration_cutoff_lead_minutes"?: number | null;
   "is_public"?: boolean;
-  "listing"?: Listing5c7Enum;
+  "listing"?: EventListingEnum;
   "created_by_id": number | null;
   "created_at": string;
   "image_url": string;
@@ -11962,7 +11997,7 @@ export type EventSeriesSummary = {
   "public_token": string;
   "makerspace_id": number;
   "title": string;
-  "status": StatusFbbEnum;
+  "status": EventLifecycleStatusEnum;
   "recurrence_timezone": string;
   "dtstart_local_date": string;
   "dtstart_local_time": string;
@@ -11977,7 +12012,7 @@ export type EventSeriesSummary = {
 };
 
 export type EventSeriesWrite = {
-  "registration_audience"?: RegistrationAudienceCa2Enum;
+  "registration_audience"?: EventPublishingRegistrationAudienceEnum;
   "ticket_types"?: Array<TicketInput>;
   "title": string;
   "description"?: string;
@@ -12126,7 +12161,7 @@ export type EventSeriesWrite = {
   "cancellation_cutoff_hours"?: number | null;
   "registration_cutoff_lead_minutes"?: number | null;
   "is_public"?: boolean;
-  "listing"?: Listing5c7Enum;
+  "listing"?: EventListingEnum;
   "recurrence_timezone": string;
   "dtstart_local_date": string;
   "dtstart_local_time": string;
@@ -12134,6 +12169,10 @@ export type EventSeriesWrite = {
   "duration_minutes": number;
   "effective_from"?: string;
 };
+
+export type EventShiftKindEnum = "volunteer" | "office_hours";
+
+export type EventShiftStateEnum = "open" | "closed";
 
 export type EventSignupsReport = {
   "rows": Array<Array<unknown>>;
@@ -12182,6 +12221,8 @@ export type EventSponsorChoice = {
   "linked_sponsor_id": number | null;
 };
 
+export type EventStaffGrantPermissionsEnum = "edit_details" | "manage_registrations" | "manage_invitations" | "check_in" | "publish_schedule" | "review_applications" | "manage_hackathon" | "manage_team" | "manage_volunteers" | "mentor_queue" | "judge" | "view_sponsor_track" | "review_reimbursements";
+
 export type EventStaffListPage = {
   "count": number;
   "next": string | null;
@@ -12222,7 +12263,13 @@ export type EventStaffRegistration = {
   "email"?: string;
 };
 
+export type EventStageFormStageEnum = "application" | "shortlisted" | "accepted_rsvp" | "pre_event" | "post_event";
+
+export type EventStageFormStateEnum = "draft" | "published" | "retired";
+
 export type EventStatusEnum = "draft" | "published" | "cancelled" | "completed";
+
+export type EventSubmissionCustomFieldTypeEnum = "short_text" | "long_text" | "choice" | "url";
 
 export type EventSupport = {
   "version": number;
@@ -12231,11 +12278,23 @@ export type EventSupport = {
   "reason": string;
 };
 
+export type EventTicketAudienceEnum = "member" | "public";
+
+export type EventTicketPurposeEnum = "participant" | "contributor";
+
+export type EventVenueFeeModeEnum = "inherit" | "free" | "custom";
+
+export type EventVenueRoomModeEnum = "request" | "book" | "house" | "link";
+
 export type EventWebsitePublishInput = {
   "publish_website"?: boolean;
   "website_revision"?: number;
   "publish_without_room"?: boolean;
 };
+
+export type EventWebsiteSectionKindEnum = "intro" | "logo" | "speaker" | "track" | "room" | "sponsor" | "faq" | "resource" | "highlight" | "prizes" | "judges" | "mentors" | "project_gallery" | "results";
+
+export type EventWebsiteVisibilityEnum = "draft" | "published";
 
 export type EventWithRoomInput = {
   "event": EventCreate;
@@ -12251,6 +12310,8 @@ export type EvidenceGetResponse = {
   "url": string;
   "expires_in": number;
 };
+
+export type EvidencePhotoTypeEnum = "issue" | "return" | "receipt";
 
 export type EvidenceRetention = {
   "state": EvidenceRetentionStateEnum;
@@ -12291,13 +12352,9 @@ export type EvidenceRetentionPreviewResponse = {
 
 export type EvidenceRetentionStateEnum = "expiring" | "expired";
 
-export type EvidenceType5ffEnum = "issue" | "return" | "receipt";
-
-export type EvidenceType740Enum = "issue" | "return";
-
 export type EvidenceUrlRequest = {
   "size"?: number;
-  "evidence_type": EvidenceType5ffEnum;
+  "evidence_type": EvidencePhotoTypeEnum;
   "content_type": string;
   "size_bytes"?: number | null;
 };
@@ -12465,8 +12522,6 @@ export type FabLabHealthRow = {
   "maintenance_overdue_schedules": number | null;
 };
 
-export type FactorEnum = "totp" | "passkey" | "recovery" | "email_code";
-
 export type FactorRequiredEnum = "totp" | "phone" | "email_code";
 
 export type FactorsEnum = "totp" | "passkey" | "recovery" | "email_code";
@@ -12475,8 +12530,6 @@ export type FailedDeliveries = {
   "email": number;
   "notifications": number;
 };
-
-export type FailedJobChargeEnum = "none" | "material_only" | "full";
 
 export type FailureCodeEnum = "deadline_exceeded" | "integrity_error" | "storage_error" | "quota_exceeded" | "internal_error";
 
@@ -12489,10 +12542,6 @@ export type Families = {
 export type FamilyEnum = "inventory" | "events" | "bookings" | "machines" | "membership";
 
 export type FaultEnum = "space" | "member";
-
-export type Feature4d1Enum = "hardware_requests" | "printing" | "events" | "bookings" | "maintenance" | "members" | "api_access" | "devices" | "payments" | "stock" | "certifications" | "presence";
-
-export type Feature977Enum = "hardware_requests" | "printing" | "events" | "bookings" | "maintenance" | "members" | "api_access" | "devices" | "payments" | "stock" | "certifications" | "presence";
 
 export type FeatureRequirement = {
   "modules": Array<string>;
@@ -12763,7 +12812,7 @@ export type FinancePayoutDetail = {
   "approved_minor": number;
   "effective_paid_minor": number;
   "remaining_minor": number;
-  "state": State5c1Enum;
+  "state": EventPayoutObligationStateEnum;
   "eligibility_status": EligibilityStatusEnum;
   "eligibility_revision": number;
   "current_revision_sequence": number | null;
@@ -12791,6 +12840,7 @@ export type FinanceRequestPage = {
 };
 
 export type FinanceView = {
+  "default_currency": string;
   "everything": boolean;
   "domains": Array<string>;
   "machine_type_ids": Array<number> | null;
@@ -12908,7 +12958,7 @@ export type ForfeitInput = {
 };
 
 export type ForgotPasswordRequest = {
-  "context"?: Context2dfEnum;
+  "context"?: PasswordRecoveryContextEnum;
   "email": string;
 };
 
@@ -13046,8 +13096,6 @@ export type Form = {
 }>;
 } | null;
 };
-
-export type Format519Enum = "pdf" | "png";
 
 export type FormDescriptor = {
   "schema_version": number;
@@ -13378,8 +13426,6 @@ export type FromSaved = {
   "saved_detail_version": number;
 };
 
-export type FrontendDomainStatusEnum = "pending" | "verified" | "failed";
-
 export type Fulfil = {
   "fulfilled"?: boolean;
   "note"?: string;
@@ -13647,8 +13693,6 @@ export type GithubNativeStartResponse = {
   "expires_in": number;
 };
 
-export type GoogleEnum = "space" | "platform" | "deployment";
-
 export type GoogleStatus = {
   "configured": boolean;
   "issuer_id"?: string;
@@ -13659,7 +13703,7 @@ export type GoogleStatus = {
 export type GrafanaBundle = {
   "format": string;
   "version": number;
-  "scope": EffectiveEnum;
+  "scope": PlatformSettingScopeEnum;
   "makerspace_id": number | null;
   "views_version": number;
   "ready": boolean;
@@ -13683,7 +13727,7 @@ export type GrafanaCheck = {
 };
 
 export type GrafanaConnection = {
-  "provider": ProviderF2bEnum;
+  "provider": GrafanaProviderEnum;
   "grafana_url": string;
   "org_id": number;
   "token_set": boolean;
@@ -13697,14 +13741,16 @@ export type GrafanaConnection = {
 export type GrafanaDashboard = {
   "uid": string;
   "title": string;
-  "mode": Mode54cEnum;
+  "mode": GrafanaDashboardModeEnum;
   "public_token"?: string;
 };
+
+export type GrafanaDashboardModeEnum = "public" | "render";
 
 export type GrafanaDashboardView = {
   "uid": string;
   "title": string;
-  "mode": Mode54cEnum;
+  "mode": GrafanaDashboardModeEnum;
 };
 
 export type GrafanaEmbed = {
@@ -13714,8 +13760,10 @@ export type GrafanaEmbed = {
 
 export type GrafanaEmbedModeEnum = "public";
 
+export type GrafanaProviderEnum = "metabase" | "grafana" | "both";
+
 export type GrafanaSummary = {
-  "provider": ProviderF2bEnum;
+  "provider": GrafanaProviderEnum;
   "views_version": number;
   "configured": boolean;
   "dashboards": Array<GrafanaDashboardView>;
@@ -13749,7 +13797,7 @@ export type GrantedBookingEntry = {
   "makerspace_slug": string;
   "name": string;
   "source": GrantedBookingEntrySourceEnum;
-  "permissions": Array<Permissions43eEnum>;
+  "permissions": Array<BookingStaffGrantPermissionsEnum>;
 };
 
 export type GrantedBookingEntrySourceEnum = "booking_grant";
@@ -13761,7 +13809,7 @@ export type GrantedEventEntry = {
   "makerspace_slug": string;
   "title": string;
   "source": GrantedEventEntrySourceEnum;
-  "permissions": Array<PermissionsAbdEnum>;
+  "permissions": Array<EventStaffGrantPermissionsEnum>;
 };
 
 export type GrantedEventEntrySourceEnum = "event_grant";
@@ -13774,23 +13822,23 @@ export type GrantsResponse = {
 };
 
 export type GrantsUpdate = {
-  "module": ModuleEnum;
+  "module": MakerspaceSettingsDomainEnum;
   "grantee_ids": Array<number>;
 };
-
-export type Group4d3Enum = "membership" | "event";
 
 export type GroupingDimension = {
   "id": number;
   "name": string;
   "slug": string;
-  "kind": KindE88Enum;
+  "kind": GroupingDimensionKindEnum;
   "ask_on_join": boolean;
   "required_on_join": boolean;
   "sort_order": number;
   "archived": boolean;
   "values": Array<GroupingValue>;
 };
+
+export type GroupingDimensionKindEnum = "list" | "tree";
 
 export type GroupingDimensionList = {
   "dimensions": Array<GroupingDimension>;
@@ -13873,6 +13921,8 @@ export type GuestOccurrence = {
   "custom_answers"?: unknown | null;
   "custom_answers_unavailable_reason"?: string;
 };
+
+export type GuestPassKindEnum = "event" | "sponsored" | "day";
 
 export type GuestPassPolicy = {
   "guest_borrowing_mode"?: GuestBorrowingModeEnum;
@@ -13964,6 +14014,18 @@ export type HackathonInviteInput = {
   "revoke_only"?: boolean;
 };
 
+export type HackathonJudgingConsentPurposeEnum = "recruiting";
+
+export type HackathonPrizeClaimStateEnum = "not_given" | "submitted" | "verified";
+
+export type HackathonPrizeKindEnum = "cash" | "item" | "credit" | "perk";
+
+export type HackathonRsvpDecisionEnum = "accept" | "decline" | "waitlist";
+
+export type HackathonStageAssignmentStrategyEnum = "balanced" | "random";
+
+export type HackathonTrackPrizeActionEnum = "edit";
+
 export type Handle = {
   "handle": string;
 };
@@ -14025,7 +14087,7 @@ export type HealthCard = {
   "name": string;
   "slug": string;
   "public_code": string;
-  "state": State981Enum;
+  "state": PlatformHealthCardStateEnum;
   "lifecycle_state": string;
   "created_at": string;
   "archived_at": string | null;
@@ -14050,7 +14112,7 @@ export type HealthCardDetail = {
   "name": string;
   "slug": string;
   "public_code": string;
-  "state": State981Enum;
+  "state": PlatformHealthCardStateEnum;
   "lifecycle_state": string;
   "created_at": string;
   "archived_at": string | null;
@@ -14222,7 +14284,7 @@ export type HolderCertificate = {
   "event_title": string;
   "event_date": string;
   "issuer_name": string;
-  "kind": KindAa2Enum;
+  "kind": EventCertificateTemplateKindEnum;
   "kind_title": string;
   "award": string;
   "status": HolderCertificateStatusEnum;
@@ -14238,7 +14300,7 @@ export type HolderCertificateStatusEnum = "pending" | "rendering" | "active" | "
 
 export type HolderPass = {
   "id": number;
-  "kind": Kind2c0Enum;
+  "kind": GuestPassKindEnum;
   "status": string;
   "valid_from": string;
   "valid_until": string;
@@ -14265,7 +14327,7 @@ export type HoldInput = {
 export type HostedIdpExchange = {
   "token": string;
   "nonce": string;
-  "surface"?: Surface356Enum;
+  "surface"?: MemberStaffSurfaceEnum;
 };
 
 export type HostedIdpLink = {
@@ -14299,6 +14361,12 @@ export type HostingCheckout = {
   "url": string;
 };
 
+export type HostingConfig = {
+  "enabled": boolean;
+  "applications_open": boolean;
+  "kinds": Array<PublicMakerspaceKindEnum>;
+};
+
 export type HostingError = {
   "detail": string;
 };
@@ -14306,7 +14374,7 @@ export type HostingError = {
 export type HostingInvitation = {
   "id": number;
   "space_name": string;
-  "status": StatusB35Enum;
+  "status": HostingRequestStatusEnum;
   "display_status": string;
   "join_offered": boolean;
   "created_at": string;
@@ -14322,7 +14390,7 @@ export type HostingInvitationCreate = {
 export type HostingInvitationCreated = {
   "id": number;
   "space_name": string;
-  "status": StatusB35Enum;
+  "status": HostingRequestStatusEnum;
   "display_status": string;
   "join_offered": boolean;
   "created_at": string;
@@ -14351,7 +14419,7 @@ export type HostingInvitationSubmit = {
   "applicant_name": string;
   "applicant_email": string;
   "applicant_phone"?: string;
-  "requested_kind"?: RequestedKindEnum;
+  "requested_kind"?: HostingRequestKindEnum;
   "space_name": string;
   "location"?: string;
   "space_website_url"?: string;
@@ -14378,7 +14446,7 @@ export type HostingInvoice = {
   "billing_contact_ids": Array<number>;
   "period_start": string | null;
   "period_end": string | null;
-  "status": StatusCfcEnum;
+  "status": HostingInvoiceStatusEnum;
   "overdue": boolean;
   "paid_at": string | null;
   "voided_at": string | null;
@@ -14419,6 +14487,8 @@ export type HostingInvoiceReceipt = {
 };
 
 export type HostingInvoiceReceiptMethodEnum = "bank_transfer" | "cash" | "cheque" | "card_offline" | "other" | "online_stripe" | "online_razorpay";
+
+export type HostingInvoiceStatusEnum = "open" | "paid" | "void";
 
 export type HostingInvoiceVoid = {
   "reason": string;
@@ -14507,9 +14577,9 @@ export type HostingPlanUsageRow = {
 
 export type HostingRequestDetail = {
   "id": number;
-  "status": StatusB35Enum;
-  "requested_kind": RequestedKindEnum;
-  "source": SourceA69Enum;
+  "status": HostingRequestStatusEnum;
+  "requested_kind": HostingRequestKindEnum;
+  "source": HostingRequestSourceEnum;
   "space_name": string;
   "proposed_slug": string;
   "location": string;
@@ -14532,11 +14602,13 @@ export type HostingRequestDetail = {
   "revisions": Array<OnboardingRevision>;
 };
 
+export type HostingRequestKindEnum = "makerspace" | "organization";
+
 export type HostingRequestRow = {
   "id": number;
-  "status": StatusB35Enum;
-  "requested_kind": RequestedKindEnum;
-  "source": SourceA69Enum;
+  "status": HostingRequestStatusEnum;
+  "requested_kind": HostingRequestKindEnum;
+  "source": HostingRequestSourceEnum;
   "space_name": string;
   "proposed_slug": string;
   "location": string;
@@ -14558,9 +14630,11 @@ export type HostingRequestRow = {
 } | null;
 };
 
+export type HostingRequestSourceEnum = "public" | "invited";
+
 export type HostingRequestStatus = {
-  "status": StatusB35Enum;
-  "requested_kind": RequestedKindEnum;
+  "status": HostingRequestStatusEnum;
+  "requested_kind": HostingRequestKindEnum;
   "space_name": string;
   "created_at": string;
   "verified_at": string | null;
@@ -14576,11 +14650,13 @@ export type HostingRequestStatus = {
   "new_organization_name": string;
 };
 
+export type HostingRequestStatusEnum = "invited" | "pending_verification" | "submitted" | "changes_requested" | "accepted" | "rejected" | "withdrawn";
+
 export type HostingRequestSubmit = {
   "applicant_name": string;
   "applicant_email": string;
   "applicant_phone"?: string;
-  "requested_kind"?: RequestedKindEnum;
+  "requested_kind"?: HostingRequestKindEnum;
   "space_name": string;
   "location"?: string;
   "space_website_url"?: string;
@@ -14733,6 +14809,8 @@ export type IdProgramme = {
   "updated_at": string;
 };
 
+export type IdProgrammeAdmissionStateEnum = "signed_out" | "open" | "closed" | "waiting" | "approved" | "not_approved" | "revoked";
+
 export type IdProgrammeCard = {
   "id": number;
   "programme": number;
@@ -14783,7 +14861,7 @@ export type IdProgrammeDetail = {
   "requires_approval": boolean;
   "registration_open": boolean;
   "questions": Array<unknown>;
-  "state": State595Enum;
+  "state": IdProgrammeAdmissionStateEnum;
 };
 
 export type IdProgrammeImportCommit = {
@@ -14830,6 +14908,8 @@ export type ImageText = {
   "image_side": ImageSideEnum;
   "markdown": string;
 };
+
+export type ImageUploadContentTypeEnum = "image/png" | "image/jpeg" | "image/webp";
 
 export type ImportableSubmission = {
   "id": number;
@@ -14907,7 +14987,7 @@ export type ImportJob = {
   "source_deployment_id"?: string;
   "storage_mode"?: string;
   "status"?: ImportJobStatusEnum;
-  "identity_count": string;
+  "identity_count": number;
   "target_lifecycle_state": string | null;
   "source_deployment_identity"?: unknown;
   "aggregate_outcome"?: unknown;
@@ -15026,10 +15106,10 @@ export type InboxSnooze = {
 export type Incident = {
   "id": number;
   "makerspace": number;
-  "kind": Kind81eEnum;
-  "severity": SeverityE88Enum;
-  "status": Status58aEnum;
-  "area": AreaAe5Enum;
+  "kind": MaintenanceIncidentKindEnum;
+  "severity": MaintenanceIncidentSeverityEnum;
+  "status": MaintenanceIncidentStatusEnum;
+  "area": MaintenanceIncidentAreaEnum;
   "title": string;
   "description": string;
   "location": string;
@@ -15079,7 +15159,7 @@ export type IncidentPage = {
 };
 
 export type IncludedHoursPool = {
-  "kind": Kind5b4Enum;
+  "kind": IncludedHoursPoolKindEnum;
   "term_id": number;
   "plan_name": string;
   "term_starts_at": string;
@@ -15089,9 +15169,11 @@ export type IncludedHoursPool = {
   "remaining_minutes": number;
 };
 
+export type IncludedHoursPoolKindEnum = "booking" | "machine";
+
 export type Indicate = {
   "mode"?: IndicateModeEnum;
-  "target_type"?: TargetTypeAa6Enum;
+  "target_type"?: DeviceLocateTargetTypeEnum;
   "target_id"?: string;
   "duration_seconds"?: number;
   "color"?: string;
@@ -15267,21 +15349,23 @@ export type IntegrationBookingResourcePage = {
 };
 
 export type IntegrationConfiguredHealth = {
-  "status"?: Status83eEnum;
+  "status"?: IntegrationDeliveryHealthStatusEnum;
   "detail"?: string;
   "provider"?: string;
   "configured"?: boolean;
 };
 
 export type IntegrationDeliveriesByStream = {
-  "status"?: Status83eEnum;
+  "status"?: IntegrationDeliveryHealthStatusEnum;
   "detail"?: string;
   "hardware"?: string | null;
   "printing"?: string | null;
 };
 
+export type IntegrationDeliveryHealthStatusEnum = "ok" | "warn" | "error" | "unknown";
+
 export type IntegrationEmailHealth = {
-  "status"?: Status83eEnum;
+  "status"?: IntegrationDeliveryHealthStatusEnum;
   "detail"?: string;
   "total"?: number;
   "pending"?: number;
@@ -15299,7 +15383,7 @@ export type IntegrationEvent = {
   "ends_at": string;
   "location": string;
   "is_public": boolean;
-  "listing": ListingD06Enum;
+  "listing": EventProgrammeListingEnum;
 };
 
 export type IntegrationEventPage = {
@@ -15309,7 +15393,7 @@ export type IntegrationEventPage = {
 
 export type IntegrationHealth = {
   "deployment"?: TenantDeployment;
-  "status": Status00eEnum;
+  "status": PlatformMonitoringHealthStatusEnum;
   "email": IntegrationEmailHealth;
   "deliveries_by_stream": IntegrationDeliveriesByStream;
   "smtp": IntegrationConfiguredHealth;
@@ -15387,7 +15471,7 @@ export type IntegrationStatus = {
 };
 
 export type IntegrationWorkerHealth = {
-  "status"?: Status83eEnum;
+  "status"?: IntegrationDeliveryHealthStatusEnum;
   "detail"?: string;
   "broker_configured"?: boolean;
   "eager"?: boolean;
@@ -15405,10 +15489,6 @@ export type IntegrityFlag = {
 export type IntegrityFlagSeverityEnum = "informational";
 
 export type IntegritySourceEnum = "artifact_ledger" | "archive_row";
-
-export type Interval56fEnum = "monthly" | "quarterly" | "yearly";
-
-export type Interval9e4Enum = "monthly" | "yearly" | "custom_days";
 
 export type InventoryAssetAdmin = {
   "id": number;
@@ -15476,7 +15556,7 @@ export type InventoryProductAdmin = {
   "borrowing_terms"?: string;
   "image_key": string;
   "image_url": string | null;
-  "tracking_mode"?: TrackingModeB86Enum;
+  "tracking_mode"?: InventoryTrackingModeEnum;
   "loan_days"?: number | null;
   "max_renewals"?: number | null;
   "total_quantity"?: number;
@@ -15489,7 +15569,7 @@ export type InventoryProductAdmin = {
   "is_public"?: boolean;
   "public_self_checkout_enabled"?: boolean;
   "show_public_count"?: boolean;
-  "public_availability_mode"?: PublicAvailabilityModeFc2Enum;
+  "public_availability_mode"?: InventoryPublicAvailabilityModeEnum;
   "storage_location"?: string;
   "is_archived"?: boolean;
   "created_at": string;
@@ -15520,7 +15600,7 @@ export type InventoryProductAdminCreate = {
   "borrowing_terms"?: string;
   "image_key": string;
   "image_url": string | null;
-  "tracking_mode"?: TrackingModeB86Enum;
+  "tracking_mode"?: InventoryTrackingModeEnum;
   "loan_days"?: number | null;
   "max_renewals"?: number | null;
   "total_quantity"?: number;
@@ -15533,7 +15613,7 @@ export type InventoryProductAdminCreate = {
   "is_public"?: boolean;
   "public_self_checkout_enabled"?: boolean;
   "show_public_count"?: boolean;
-  "public_availability_mode"?: PublicAvailabilityModeFc2Enum;
+  "public_availability_mode"?: InventoryPublicAvailabilityModeEnum;
   "storage_location"?: string;
   "is_archived"?: boolean;
   "created_at": string;
@@ -15564,7 +15644,7 @@ export type InventoryProductAdminUpdate = {
   "borrowing_terms"?: string;
   "image_key": string;
   "image_url": string | null;
-  "tracking_mode"?: TrackingModeB86Enum;
+  "tracking_mode"?: InventoryTrackingModeEnum;
   "loan_days"?: number | null;
   "max_renewals"?: number | null;
   "total_quantity": number;
@@ -15577,12 +15657,14 @@ export type InventoryProductAdminUpdate = {
   "is_public"?: boolean;
   "public_self_checkout_enabled"?: boolean;
   "show_public_count"?: boolean;
-  "public_availability_mode"?: PublicAvailabilityModeFc2Enum;
+  "public_availability_mode"?: InventoryPublicAvailabilityModeEnum;
   "storage_location"?: string;
   "is_archived"?: boolean;
   "created_at": string;
   "updated_at": string;
 };
+
+export type InventoryPublicAvailabilityModeEnum = "exact_count" | "status_only" | "hidden";
 
 export type InventoryQuantityAdjustment = {
   "delta_available"?: number;
@@ -15590,6 +15672,8 @@ export type InventoryQuantityAdjustment = {
   "delta_lost"?: number;
   "reason": string;
 };
+
+export type InventoryTrackingModeEnum = "quantity" | "individual";
 
 export type Invitation = {
   "role_id": number;
@@ -15745,7 +15829,7 @@ export type IssuedCertificate = {
   "pii_masked"?: boolean;
   "id": number;
   "recipient_name": string;
-  "kind": KindAa2Enum;
+  "kind": EventCertificateTemplateKindEnum;
   "kind_title": string;
   "award": string;
   "status": string;
@@ -15770,7 +15854,7 @@ export type IssuedClient = {
 
 export type IssueDispatchRequest = {
   "contact_ids": Array<number>;
-  "channels"?: Array<Channels1dcEnum> | null;
+  "channels"?: Array<MaintenanceTechnicianChannelsEnum> | null;
   "note"?: string;
 };
 
@@ -15793,7 +15877,7 @@ export type IssueNote = {
 };
 
 export type IssueOpen = {
-  "subject_type": SubjectType0b3Enum;
+  "subject_type": MaintenanceIssueSubjectTypeEnum;
   "subject_id": number;
   "title": string;
   "description"?: string;
@@ -15813,7 +15897,7 @@ export type IssuePhotoStageEnum = "reported" | "work" | "fixed";
 
 export type IssuePhotoUpload = {
   "size"?: number;
-  "content_type": ContentType12dEnum;
+  "content_type": ImageUploadContentTypeEnum;
 };
 
 export type IssuePhotoUploadResponse = {
@@ -15838,7 +15922,7 @@ export type Issuer = {
   "kind": IssuerKindEnum;
   "name": string;
   "logo_url": string | null;
-  "space_noun"?: SpaceNounEnum;
+  "space_noun"?: PublicMakerspaceKindEnum;
 };
 
 export type IssueReject = {
@@ -15871,13 +15955,13 @@ export type IssueReportCreated = {
 
 export type IssueReportDetail = {
   "id": number;
-  "area": AreaD55Enum;
-  "subject_type": SubjectType0b3Enum;
+  "area": MaintenanceIssueAreaEnum;
+  "subject_type": MaintenanceIssueSubjectTypeEnum;
   "subject_id": number;
   "subject_label": string;
-  "source": Source57dEnum;
+  "source": MaintenanceIssueSourceEnum;
   "title": string;
-  "state"?: State9e8Enum;
+  "state"?: MaintenanceIssueReportStateEnum;
   "priority"?: PriorityEnum;
   "quote_state"?: QuoteStateEnum;
   "reporter_name": string;
@@ -15909,13 +15993,13 @@ export type IssueReportDetail = {
 
 export type IssueReportList = {
   "id": number;
-  "area": AreaD55Enum;
-  "subject_type": SubjectType0b3Enum;
+  "area": MaintenanceIssueAreaEnum;
+  "subject_type": MaintenanceIssueSubjectTypeEnum;
   "subject_id": number;
   "subject_label": string;
-  "source": Source57dEnum;
+  "source": MaintenanceIssueSourceEnum;
   "title": string;
-  "state"?: State9e8Enum;
+  "state"?: MaintenanceIssueReportStateEnum;
   "priority"?: PriorityEnum;
   "quote_state"?: QuoteStateEnum;
   "reporter_name": string;
@@ -15969,12 +16053,12 @@ export type Job = {
   "machine_name": string;
   "service_request_name": string;
   "external_job_id": string;
-  "state": StateD8fEnum;
+  "state": PrinterJobStateEnum;
   "telemetry_state": string;
   "progress_percent": number | null;
   "telemetry_at": string | null;
   "terminal_operation_id": string | null;
-  "outcome": Outcome31eEnum;
+  "outcome": PrinterJobOutcomeEnum;
   "actual_minutes": number | null;
   "failure_reason": string;
   "percent_complete": number | null;
@@ -15998,8 +16082,8 @@ export type JobConsumableUsage = {
   "id": number;
   "key": string;
   "name": string;
-  "kind": Kind709Enum;
-  "unit": Unit068Enum;
+  "kind": MachineConsumableKindEnum;
+  "unit": MachineConsumableUnitEnum;
   "phase": JobConsumableUsagePhaseEnum;
   "quantity": string;
   "attributes"?: unknown;
@@ -16077,7 +16161,7 @@ export type JobSettings = {
   "quote_mode"?: QuoteModeEnum;
   "quote_above_amount"?: string | null;
   "payment_timing"?: JobSettingsPaymentTimingEnum;
-  "member_fault_charge"?: MemberFaultChargeEnum;
+  "member_fault_charge"?: MachineFailedJobChargeEnum;
 };
 
 export type JobSettingsPaymentTimingEnum = "completion" | "prepay";
@@ -16163,8 +16247,6 @@ export type JoinModeEnum = "open" | "approval" | "invite_only" | "vouch" | "clos
 
 export type JoinOrderEnum = "request_first" | "form_first" | "direct";
 
-export type JoinPhoneEnum = "hidden" | "optional" | "required";
-
 export type JoinPhotoEnum = "off" | "optional" | "required";
 
 export type JoinPhotoPresign = {
@@ -16195,11 +16277,9 @@ export type JoinRequest = {
 };
 
 export type JoinResult = {
-  "state": State595Enum;
+  "state": IdProgrammeAdmissionStateEnum;
   "card_id": number;
 };
-
-export type JoinStateEnum = "hidden" | "optional" | "required";
 
 export type JournalLine = {
   "makerspace_id"?: number;
@@ -16234,10 +16314,6 @@ export type JudgeProgressRow = {
   "completion": number;
 };
 
-export type Key292Enum = "in_app" | "email" | "telegram" | "slack" | "mattermost" | "discord" | "webhook" | "native_push" | "sms" | "whatsapp";
-
-export type Key4d1Enum = "hardware_requests" | "printing" | "events" | "bookings" | "maintenance" | "members" | "api_access" | "devices" | "payments" | "stock" | "certifications" | "presence";
-
 export type KeyEvent = {
   "id": number;
   "kind": KeyEventKindEnum;
@@ -16257,62 +16333,6 @@ export type KeyEventKindEnum = "rotation" | "emergency_rekey" | "search_reindex"
 
 export type KeyEventStatusEnum = "running" | "completed" | "failed";
 
-export type Kind181Enum = "receipt" | "expense";
-
-export type Kind1c7Enum = "dev_room" | "bench" | "meeting" | "other" | "machine";
-
-export type Kind274Enum = "badge" | "certificate";
-
-export type Kind2c0Enum = "event" | "sponsored" | "day";
-
-export type Kind300Enum = "printer" | "label_printer" | "generic" | "adapter";
-
-export type Kind32aEnum = "tickets" | "pass" | "type_change";
-
-export type Kind33cEnum = "makerspace" | "organization";
-
-export type Kind429Enum = "intro" | "logo" | "speaker" | "track" | "room" | "sponsor" | "faq" | "resource" | "highlight" | "prizes" | "judges" | "mentors" | "project_gallery" | "results";
-
-export type Kind44bEnum = "makerspace" | "organization";
-
-export type Kind44fEnum = "eligibility" | "retention";
-
-export type Kind4e1Enum = "volunteer" | "office_hours";
-
-export type Kind578Enum = "asset" | "link";
-
-export type Kind5b4Enum = "booking" | "machine";
-
-export type Kind709Enum = "material" | "tool_wear" | "time" | "per_job" | "other";
-
-export type Kind81eEnum = "incident" | "near_miss";
-
-export type Kind9c8Enum = "card" | "certificate";
-
-export type Kind9f3Enum = "cash" | "item" | "credit" | "perk";
-
-export type KindA1dEnum = "training" | "briefing";
-
-export type KindAa2Enum = "attendance" | "participant" | "finalist" | "winner" | "volunteer_thanks" | "mentor_thanks" | "judge_thanks" | "organiser_thanks";
-
-export type KindAf4Enum = "rules" | "amenity" | "faq" | "link" | "sponsor" | "gallery";
-
-export type KindB02Enum = "rollback_in_place" | "disaster";
-
-export type KindC2eEnum = "attendance" | "participant" | "finalist" | "winner" | "volunteer_thanks" | "mentor_thanks" | "judge_thanks" | "organiser_thanks";
-
-export type KindDa9Enum = "archive";
-
-export type KindDb6Enum = "printer_agent";
-
-export type KindDbcEnum = "background" | "watermark" | "image";
-
-export type KindE56Enum = "role" | "requester" | "members" | "user";
-
-export type KindE88Enum = "list" | "tree";
-
-export type KindF86Enum = "organiser" | "volunteer" | "mentor" | "judge";
-
 export type KindOutput = {
   "key": string;
   "label": string;
@@ -16326,15 +16346,17 @@ export type KioskAssignBox = {
   "box_code": string;
 };
 
+export type KioskDeviceSchemaVersionEnum = 1;
+
 export type KioskEvidencePrepare = {
   "size"?: number;
-  "evidence_type": EvidenceType5ffEnum;
+  "evidence_type": EvidencePhotoTypeEnum;
   "content_type": string;
   "size_bytes"?: number | null;
 };
 
 export type KioskOnlineCommand = {
-  "version": VersionEnum;
+  "version": KioskDeviceSchemaVersionEnum;
   "kind": KioskOnlineCommandKindEnum;
   "payload": {
   [key: string]: unknown | null;
@@ -16494,7 +16516,7 @@ export type KitPreview = {
 };
 
 export type KitPreviewInput = {
-  "phase"?: Phase740Enum;
+  "phase"?: ToolHandoverEvidencePhaseEnum;
   "request_id"?: number;
   "loan_id"?: number;
   "box_code"?: string;
@@ -16560,7 +16582,7 @@ export type LabelCommand = {
   "batch_id_snapshot": number;
   "batch_title_snapshot": string;
   "item_count_snapshot": number;
-  "result": ResultEnum;
+  "result": DeviceLabelResponseResultEnum;
   "result_code": string;
   "result_message": string;
   "completed_at": string | null;
@@ -16576,28 +16598,22 @@ export type LabelCreate = {
 export type LabelReceipt = {
   "operation_id": string;
   "label_command_id": string;
-  "outcome": OutcomeA1aEnum;
+  "outcome": DeviceLabelOutcomeEnum;
   "result_code": ResultCodeEnum;
-  "response_result": ResponseResultEnum;
+  "response_result": DeviceLabelResponseResultEnum;
   "response_command_status": string;
   "response_completed_at": string | null;
 };
 
 export type LabelResult = {
   "operation_id": string;
-  "outcome": OutcomeA1aEnum;
+  "outcome": DeviceLabelOutcomeEnum;
   "result_code": ResultCodeEnum;
 };
 
 export type LatePolicyEnum = "reject" | "accept_flagged";
 
 export type LateRenewalEnum = "backdate" | "payment_day";
-
-export type LayerEnum = "bookings" | "events" | "machine_jobs" | "maintenance" | "shifts" | "loans" | "downtime" | "followups";
-
-export type LayersEnum = "bookings" | "events" | "machine_jobs" | "maintenance" | "shifts" | "loans" | "downtime" | "followups";
-
-export type Layout5fdEnum = "single" | "grid" | "playlist";
 
 export type Lease = {
   "id": number;
@@ -16654,13 +16670,13 @@ export type LeaveStateReasonEnum = "sole_owner";
 
 export type LedgerEntry = {
   "id": number;
-  "kind": Kind181Enum;
-  "domain": Domain47dEnum;
+  "kind": LedgerEntryKindEnum;
+  "domain": LedgerEntryDomainEnum;
   "machine_type_id": number | null;
   "machine_type_label": string;
   "event_id": number | null;
   "category": string;
-  "method": MethodA66Enum;
+  "method": LedgerEntryMethodEnum;
   "account": AccountEnum;
   "amount": string;
   "currency": string;
@@ -16678,12 +16694,12 @@ export type LedgerEntry = {
 };
 
 export type LedgerEntryCreate = {
-  "kind": Kind181Enum;
-  "domain": Domain47dEnum;
+  "kind": LedgerEntryKindEnum;
+  "domain": LedgerEntryDomainEnum;
   "machine_type_id"?: number | null;
   "event_id"?: number | null;
   "category": LedgerEntryCreateCategoryEnum;
-  "method": MethodA66Enum;
+  "method": LedgerEntryMethodEnum;
   "amount": string;
   "currency": string;
   "entry_date": string;
@@ -16694,6 +16710,12 @@ export type LedgerEntryCreate = {
 };
 
 export type LedgerEntryCreateCategoryEnum = "consumables" | "donation" | "equipment" | "events" | "grant" | "interest" | "maintenance" | "other_expense" | "other_income" | "prize" | "reimbursement" | "rent" | "repair" | "salaries" | "software" | "sponsorship" | "to_buy" | "utilities" | "venue_fee";
+
+export type LedgerEntryDomainEnum = "inventory" | "loans" | "machines" | "bookings" | "events" | "membership" | "donations" | "shop" | "general";
+
+export type LedgerEntryKindEnum = "receipt" | "expense";
+
+export type LedgerEntryMethodEnum = "cash" | "upi" | "bank_transfer" | "card" | "cheque" | "online" | "other";
 
 export type LedgerEntryPage = {
   "count": number;
@@ -16812,8 +16834,6 @@ export type LendingHistoryResponse = {
   "count": number;
 };
 
-export type Level0cbEnum = "ok" | "warning" | "limit";
-
 export type LevelTemplate = {
   "key": string;
   "label": string;
@@ -16868,7 +16888,7 @@ export type LibraryWrite = {
 export type LimitDefaultRow = {
   "key": string;
   "label": string;
-  "unit": Unit5d7Enum;
+  "unit": ResourceAllowanceUnitEnum;
   "module": string;
   "group": string;
   "default": number | null;
@@ -16916,13 +16936,13 @@ export type LimitUsageRow = {
   "amounts"?: Array<CurrencyLimitUsage> | null;
   "key": string;
   "label": string;
-  "unit": Unit5d7Enum;
+  "unit": ResourceAllowanceUnitEnum;
   "module": string;
   "group": string;
   "limit": number | null;
   "used": number | null;
   "percent": number | null;
-  "level": Level0cbEnum;
+  "level": ResourceAllowanceLevelEnum;
   "source": LimitUsageRowSourceEnum;
 };
 
@@ -16931,7 +16951,7 @@ export type LimitUsageRowSourceEnum = "override" | "plan" | "default" | "unlimit
 export type LineDecision = {
   "line_uuid": string;
   "approved_minor": number;
-  "reason_code": ReasonCode1c6Enum;
+  "reason_code": EventReimbursementReasonCodeEnum;
   "reason"?: string;
 };
 
@@ -16992,7 +17012,7 @@ export type LinkedViaEnum = "staff_assigned" | "claimed";
 export type LinkKindEnum = "repo" | "demo" | "video" | "slides" | "cad" | "pcb" | "firmware" | "other";
 
 export type LinkMachineConsumable = {
-  "measurement": Measurement883Enum;
+  "measurement": MachineConsumableMeasurementEnum;
   "product_id"?: number | null;
   "label"?: string;
   "remaining"?: string;
@@ -17004,10 +17024,6 @@ export type Links = {
   "title": string;
   "entries": Array<PageLink>;
 };
-
-export type Listing5c7Enum = "listed" | "unlisted";
-
-export type ListingD06Enum = "listed" | "unlisted";
 
 export type Live = {
   "id": number;
@@ -17135,7 +17151,7 @@ export type LoanRepairHandoffResult = {
 
 export type LoanRepairIssue = {
   "id": number;
-  "state": State9e8Enum;
+  "state": MaintenanceIssueReportStateEnum;
   "title": string;
   "priority": PriorityEnum;
   "quote_state": QuoteStateEnum;
@@ -17170,10 +17186,12 @@ export type LoanRepairs = {
   "lines": Array<LoanRepairLine>;
 };
 
+export type LoanWaitlistEntryStatusEnum = "waiting" | "offered" | "claimed" | "fulfilled" | "lapsed" | "cancelled";
+
 export type Location = {
   "title": string;
   "enabled_publicly": boolean;
-  "source": Source04fEnum;
+  "source": PublicPageLocationSourceEnum;
   "address"?: string;
   "map_url"?: string;
   "latitude"?: number | null;
@@ -17424,7 +17442,7 @@ export type MachineBooking = {
 
 export type MachineConsumable = {
   "id": number;
-  "measurement": Measurement883Enum;
+  "measurement": MachineConsumableMeasurementEnum;
   "product": number | null;
   "product_name": string | null;
   "available": number | null;
@@ -17434,6 +17452,12 @@ export type MachineConsumable = {
   "note": string;
   "created_at": string;
 };
+
+export type MachineConsumableKindEnum = "material" | "tool_wear" | "time" | "per_job" | "other";
+
+export type MachineConsumableMeasurementEnum = "count" | "grams";
+
+export type MachineConsumableUnitEnum = "g" | "kg" | "mm" | "m" | "ml" | "l" | "cm2" | "m2" | "cm3" | "sheet" | "piece" | "min" | "h" | "use" | "k_stitch";
 
 export type MachineDocument = {
   "id": number;
@@ -17509,6 +17533,8 @@ export type MachineEventSummary = {
 export type MachineEventWrite = {
   "event_id": number | null;
 };
+
+export type MachineFailedJobChargeEnum = "none" | "material_only" | "full";
 
 export type MachineHeatmapRow = {
   "makerspace_id"?: number;
@@ -17763,6 +17789,8 @@ export type MachineServiceV2Row = {
   "failed_grams_amount": string | null;
 };
 
+export type MachineSessionSourceEnum = "member_qr" | "staff" | "device";
+
 export type MachinesNow = {
   "in_use": number;
   "free": number;
@@ -17821,6 +17849,8 @@ export type MachineTypeGuide = {
   "documents": Array<GuideDocument>;
 };
 
+export type MachineTypeIntegrationKindEnum = "printer_agent";
+
 export type MachineTypeOption = {
   "id": number;
   "name": string;
@@ -17856,7 +17886,7 @@ export type MachineTypeSetup = {
   "booking_slot_minutes"?: number | null;
   "booking_buffer_before_minutes"?: number | null;
   "booking_buffer_after_minutes"?: number | null;
-  "booking_approval_mode"?: BookingApprovalModeEnum | BlankEnum;
+  "booking_approval_mode"?: BookableSpaceApprovalModeEnum | BlankEnum;
   "training_notes"?: string;
   "notes_at_session_start"?: boolean;
   "notes_at_job_request"?: boolean;
@@ -18035,6 +18065,22 @@ export type MaintenanceDocumentUrl = {
   "url": string;
 };
 
+export type MaintenanceIncidentAreaEnum = "machines" | "lending" | "events" | "bookings" | "other";
+
+export type MaintenanceIncidentKindEnum = "incident" | "near_miss";
+
+export type MaintenanceIncidentSeverityEnum = "low" | "medium" | "high" | "critical";
+
+export type MaintenanceIncidentStatusEnum = "reported" | "triaged" | "in_progress" | "resolved" | "closed";
+
+export type MaintenanceIssueAreaEnum = "machines" | "inventory" | "rooms";
+
+export type MaintenanceIssueReportStateEnum = "reported" | "triaged" | "assigned" | "in_progress" | "fixed" | "closed" | "rejected";
+
+export type MaintenanceIssueSourceEnum = "loan" | "booking" | "machine_job" | "session" | "staff";
+
+export type MaintenanceIssueSubjectTypeEnum = "machine" | "inventory_product" | "inventory_asset" | "bookable_space";
+
 export type MaintenanceLink = {
   "machine_id": number;
 };
@@ -18068,7 +18114,7 @@ export type MaintenanceLogList = {
 };
 
 export type MaintenanceLogWrite = {
-  "cost_method"?: CostMethodEnum | BlankEnum;
+  "cost_method"?: LedgerEntryMethodEnum | BlankEnum;
   "cost_currency"?: string;
   "summary": string;
   "performed_at"?: string;
@@ -18079,7 +18125,7 @@ export type MaintenanceLogWrite = {
 };
 
 export type MaintenanceRun = {
-  "cost_method"?: CostMethodEnum | BlankEnum;
+  "cost_method"?: LedgerEntryMethodEnum | BlankEnum;
   "cost_currency"?: string;
   "summary": string;
   "parts_note"?: string;
@@ -18127,6 +18173,10 @@ export type MaintenanceScheduleWrite = {
 
 export type MaintenanceScheduleWriteTriggerEnum = "days" | "usage" | "both";
 
+export type MaintenanceServiceRestrictionEnum = "block" | "warn";
+
+export type MaintenanceTechnicianChannelsEnum = "email" | "telegram" | "whatsapp" | "sms";
+
 export type Makerspace = {
   "organization_id"?: number;
   "organization_name"?: string;
@@ -18141,7 +18191,7 @@ export type Makerspace = {
   "slug": string;
   "location"?: string;
   "timezone": string;
-  "default_locale"?: DefaultLocaleEnum;
+  "default_locale"?: AccountPreferredLocaleEnum;
   "country": string;
   "opening_hours": Record<string, unknown> | {
   "weekly": Record<string, unknown> | {
@@ -18188,7 +18238,7 @@ export type Makerspace = {
   "geofence_enabled"?: boolean;
   "public_inventory_enabled"?: boolean;
   "public_site_enabled"?: boolean;
-  "public_landing_page"?: PublicLandingPage6a0Enum;
+  "public_landing_page"?: MakerspacePublicLandingPageEnum;
   "public_stats_enabled"?: boolean;
   "public_stats_show_holder_names"?: boolean;
   "public_print_status_lookup_policy"?: PublicPrintStatusLookupPolicyEnum;
@@ -18200,7 +18250,7 @@ export type Makerspace = {
   "filament_low_stock_threshold_grams"?: string;
   "staff_notifications_enabled"?: boolean;
   "booking_requester_notifications_enabled"?: boolean;
-  "event_default_registration_audience"?: DefaultRegistrationAudienceEnum;
+  "event_default_registration_audience"?: EventRegistrationAudienceEnum;
   "event_reminder_lead_hours"?: Array<number>;
   "booking_reminder_lead_hours"?: Array<number>;
   "logo_key": string;
@@ -18208,7 +18258,7 @@ export type Makerspace = {
   "cover_image_key": string;
   "cover_image_url": string | null;
   "frontend_domain"?: string | null;
-  "frontend_domain_status": FrontendDomainStatusEnum;
+  "frontend_domain_status": MakerspaceFrontendDomainStatusEnum;
   "domain_verified_at": string | null;
   "domain_verification_token": string;
   "domain_verification_record": {
@@ -18277,8 +18327,10 @@ export type MakerspaceArchiveRequest = {
   "resolved_at": string | null;
   "reason": string;
   "resolution_note": string;
-  "status": Status028Enum;
+  "status": MakerspaceArchiveRequestStatusEnum;
 };
+
+export type MakerspaceArchiveRequestStatusEnum = "pending" | "approved" | "declined" | "withdrawn";
 
 export type MakerspaceBackupStatus = {
   "last_backed_up_at": string | null;
@@ -18298,7 +18350,11 @@ export type MakerspaceDirectoryPage = {
   "results": Array<DirectoryMakerspace>;
 };
 
+export type MakerspaceFrontendDomainStatusEnum = "pending" | "verified" | "failed";
+
 export type MakerspaceKindEnum = "makerspace" | "organization";
+
+export type MakerspaceMembershipRoleEnum = "space_manager" | "inventory_manager" | "print_manager" | "machine_manager" | "event_manager" | "booking_manager" | "handover" | "technician" | "shop_manager" | "fundraising" | "custom";
 
 export type MakerspacePaymentSettings = {
   "provider"?: MakerspacePaymentSettingsProviderEnum;
@@ -18380,6 +18436,8 @@ export type MakerspaceProfile = {
   "country_choices": Array<string>;
 };
 
+export type MakerspacePublicLandingPageEnum = "auto" | "inventory" | "events" | "machines" | "bookings" | "membership";
+
 export type MakerspaceRoleDefinition = {
   "id": number;
   "makerspace_id": number;
@@ -18395,6 +18453,8 @@ export type MakerspaceRoleDefinition = {
   "created_at": string;
   "updated_at": string;
 };
+
+export type MakerspaceSettingsDomainEnum = "bookings" | "events" | "inventory" | "machines" | "shop";
 
 export type MakerspaceUsage = {
   "makerspace_id": number;
@@ -18416,7 +18476,7 @@ export type ManualAssignment = {
 export type ManualRefundError = HardwareRequestError | ManualRefundValidationError;
 
 export type ManualRefundReceipt = {
-  "method": Method2edEnum;
+  "method": ManualSettlementMethodEnum;
   "reference"?: string;
   "refunded_at": string;
 };
@@ -18429,15 +18489,17 @@ export type ManualRefundValidationError = {
 };
 
 export type ManualSettlement = {
-  "method": Method2edEnum;
+  "method": ManualSettlementMethodEnum;
   "reference"?: string;
   "received_at": string;
 };
 
+export type ManualSettlementMethodEnum = "cash" | "upi" | "bank_transfer" | "card_machine" | "cheque" | "other";
+
 export type MarkBought = {
   "amount": string;
   "currency"?: string;
-  "method": MethodA66Enum;
+  "method": LedgerEntryMethodEnum;
   "reference"?: string;
   "receipt_id"?: number | null;
   "vendor_id"?: number | null;
@@ -18476,8 +18538,6 @@ export type MattermostInstallation = {
 
 export type MeasureEnum = "service" | "manual" | "booked";
 
-export type Measurement883Enum = "count" | "grams";
-
 export type MemberAccessGrant = {
   "id": number;
   "machine_id": number | null;
@@ -18495,6 +18555,8 @@ export type MemberAccountability = {
   "waiver_acceptance_required": boolean;
   "restriction_code": string | null;
 };
+
+export type MemberAccountAccessStatusEnum = "active" | "restricted" | "suspended";
 
 export type MemberAccountProfile = {
   "audience": MemberAccountProfileAudienceEnum;
@@ -18653,7 +18715,7 @@ export type MemberBooking = {
   "timezone": string;
   "starts_at": string;
   "ends_at": string;
-  "status": Status2caEnum;
+  "status": BookingStatusEnum;
   "cancellation_cutoff_at": string;
   "can_cancel": boolean;
   "confirmation_available": boolean;
@@ -18726,6 +18788,8 @@ export type MemberCard = {
 export type MemberCardIssue = {
   "printed_name"?: string;
 };
+
+export type MemberCardLifecycleStateEnum = "valid" | "expired" | "revoked";
 
 export type MemberCardPhotoFinalize = {
   "object_key": string;
@@ -18922,8 +18986,6 @@ export type MemberEventUsage = {
   "chart": MemberUsageSeries;
 };
 
-export type MemberFaultChargeEnum = "none" | "material_only" | "full";
-
 export type MemberGroupings = {
   "membership_id": number;
   "values": {
@@ -19009,10 +19071,10 @@ export type MemberImportUpload = {
 
 export type MemberIncident = {
   "id": number;
-  "kind": Kind81eEnum;
-  "severity": SeverityE88Enum;
-  "status": Status58aEnum;
-  "area": AreaAe5Enum;
+  "kind": MaintenanceIncidentKindEnum;
+  "severity": MaintenanceIncidentSeverityEnum;
+  "status": MaintenanceIncidentStatusEnum;
+  "area": MaintenanceIncidentAreaEnum;
   "title": string;
   "description": string;
   "location": string;
@@ -19038,8 +19100,8 @@ export type MemberIncidentReport = {
   "event_id"?: number | null;
   "loan_id"?: number | null;
   "booking_id"?: number | null;
-  "kind"?: Kind81eEnum;
-  "severity"?: SeverityE88Enum;
+  "kind"?: MaintenanceIncidentKindEnum;
+  "severity"?: MaintenanceIncidentSeverityEnum;
   "title": string;
   "description"?: string;
   "location"?: string;
@@ -19047,7 +19109,7 @@ export type MemberIncidentReport = {
 };
 
 export type MemberIncludedHours = {
-  "kind": Kind5b4Enum;
+  "kind": IncludedHoursPoolKindEnum;
   "term_id": number;
   "plan_name": string;
   "term_starts_at": string;
@@ -19059,18 +19121,18 @@ export type MemberIncludedHours = {
 
 export type MemberIssuePhoto = {
   "size"?: number;
-  "content_type": ContentType12dEnum;
+  "content_type": ImageUploadContentTypeEnum;
   "makerspace_id"?: number;
   "makerspace_slug"?: string;
 };
 
 export type MemberIssueReport = {
   "id": number;
-  "area": AreaD55Enum;
+  "area": MaintenanceIssueAreaEnum;
   "subject_label": string;
-  "source": Source57dEnum;
+  "source": MaintenanceIssueSourceEnum;
   "title": string;
-  "state"?: State9e8Enum;
+  "state"?: MaintenanceIssueReportStateEnum;
   "created_at": string;
   "fixed_at"?: string | null;
 };
@@ -19107,7 +19169,7 @@ export type MemberJob = {
 
 export type MemberKitPreviewInput = {
   "payload": string;
-  "phase": Phase740Enum;
+  "phase": ToolHandoverEvidencePhaseEnum;
 };
 
 export type MemberLoanActivity = {
@@ -19210,9 +19272,9 @@ export type MemberNotice = {
 
 export type MemberPayment = {
   "id": number;
-  "subject_type": SubjectType4a3Enum;
+  "subject_type": PaymentSubjectTypeEnum;
   "subject_label": string;
-  "status"?: Status66aEnum;
+  "status"?: PaymentStatusEnum;
   "amount": string;
   "currency": string;
   "due_at"?: string | null;
@@ -19249,7 +19311,7 @@ export type MemberPayoutDetail = {
   "approved_minor": number;
   "effective_paid_minor": number;
   "remaining_minor": number;
-  "state": State5c1Enum;
+  "state": EventPayoutObligationStateEnum;
   "eligibility_status": EligibilityStatusEnum;
   "eligibility_revision": number;
   "current_revision_sequence": number | null;
@@ -19258,6 +19320,8 @@ export type MemberPayoutDetail = {
   "payee": PayeeProjection;
   "entries": Array<PayoutEntry>;
 };
+
+export type MemberPhotoReviewDecisionEnum = "approve" | "reject";
 
 export type MemberPresenceActivity = {
   "started_at": string;
@@ -19289,6 +19353,17 @@ export type MemberProfileVouch = {
   "handle": string;
   "display_name": string;
   "space_name": string;
+};
+
+export type MemberQuizAttemptList = {
+  "attempts_left": number | null;
+  "results": Array<QuizAttemptMember>;
+};
+
+export type MemberQuizList = {
+  "count": number;
+  "truncated": boolean;
+  "results": Array<QuizMemberListItem>;
 };
 
 export type MemberRefund = {
@@ -19361,8 +19436,8 @@ export type MemberRenewalStatusPaymentModeEnum = "free" | "online_or_hand" | "ha
 export type MemberReportableConsumable = {
   "key": string;
   "name": string;
-  "kind": Kind709Enum;
-  "unit": Unit068Enum;
+  "kind": MachineConsumableKindEnum;
+  "unit": MachineConsumableUnitEnum;
   "attributes": {
   [key: string]: Array<string>;
 };
@@ -19433,7 +19508,7 @@ export type MemberSession = {
   "machine_id": number;
   "machine_name": string;
   "machine_type_name": string;
-  "source": SourceEd5Enum;
+  "source": MachineSessionSourceEnum;
   "status": string;
   "started_at": string;
   "ended_at": string | null;
@@ -19481,6 +19556,8 @@ export type MembershipCreate = {
 
 export type MembershipDispositionEnum = "import_membership" | "no_membership";
 
+export type MembershipErasureRequestStatusEnum = "requested" | "approved" | "rejected" | "withdrawn";
+
 export type MembershipGrowthReport = {
   "rows": Array<Array<unknown>>;
   "typed_rows": Array<MembershipGrowthRow>;
@@ -19504,11 +19581,11 @@ export type MembershipList = {
   "user": User;
   "makerspace_id": number;
   "makerspace_slug": string;
-  "role": Role4a6Enum;
+  "role": MakerspaceMembershipRoleEnum;
   "assigned_role": MembershipRoleSummary | null;
   "role_ids": Array<number>;
   "roles": Array<MembershipRole>;
-  "status": Status37fEnum;
+  "status": EventIdCardStatusEnum;
   "created_at": string;
   "payment": StaffPaymentSummary | null;
 };
@@ -19561,10 +19638,12 @@ export type MembershipPauseState = {
 
 export type MembershipPauseStatusEnum = "active" | "resumed";
 
+export type MembershipPaymentTimingEnum = "after_activation" | "before_activation";
+
 export type MembershipPlan = {
   "id": number;
   "name": string;
-  "interval": Interval9e4Enum;
+  "interval": MembershipPlanIntervalEnum;
   "custom_days"?: number | null;
   "amount"?: string;
   "currency"?: string;
@@ -19584,9 +19663,9 @@ export type MembershipPlan = {
   "renewal_amount"?: string | null;
   "renewal_price": string;
   "joining_fee"?: string | null;
-  "rejoin_rule"?: RejoinRuleEnum | BlankEnum | NullEnum | null;
+  "rejoin_rule"?: MembershipRejoinDuesRuleEnum | BlankEnum | NullEnum | null;
   "rejoin_after_days"?: number | null;
-  "payment_timing"?: PaymentTimingD5fEnum | BlankEnum | NullEnum | null;
+  "payment_timing"?: MembershipPaymentTimingEnum | BlankEnum | NullEnum | null;
   "join_mode"?: JoinModeEnum | BlankEnum | NullEnum | null;
   "join_order"?: JoinOrderEnum | BlankEnum | NullEnum | null;
   "application_schema"?: Array<{
@@ -19734,8 +19813,8 @@ export type MembershipPlan = {
   "included_machine_hours"?: number;
   "sac_code"?: string;
   "join_photo"?: JoinPhotoEnum;
-  "join_phone"?: JoinPhoneEnum;
-  "join_state"?: JoinStateEnum;
+  "join_phone"?: MembershipPlanJoinFieldRuleEnum;
+  "join_state"?: MembershipPlanJoinFieldRuleEnum;
   "payment_mode"?: MembershipPlanPaymentModeEnum;
   "payment_instructions"?: string;
   "renewal_requires_approval"?: boolean;
@@ -19745,6 +19824,10 @@ export type MembershipPlan = {
   "renew_into"?: unknown | null;
   "renewal_smart_group"?: number | null;
 };
+
+export type MembershipPlanIntervalEnum = "monthly" | "yearly" | "custom_days";
+
+export type MembershipPlanJoinFieldRuleEnum = "hidden" | "optional" | "required";
 
 export type MembershipPlanPaymentModeEnum = "free" | "online_or_hand" | "hand_only";
 
@@ -19769,10 +19852,12 @@ export type MembershipRecordInput = {
   "staff_notes"?: string;
 };
 
+export type MembershipRejoinDuesRuleEnum = "never" | "once" | "each_join" | "after_lapse";
+
 export type MembershipRequest = {
   "id": number;
   "kind": MembershipRequestKindEnum;
-  "state": State399Enum;
+  "state": MembershipRequestStateEnum;
   "invite_email"?: string;
   "user": MembershipRequestUser | null;
   "assigned_role": MembershipRequestRole | null;
@@ -19816,6 +19901,8 @@ export type MembershipRequestRole = {
   "id": number;
   "name": string;
 };
+
+export type MembershipRequestStateEnum = "requested" | "invited" | "awaiting_vouches" | "awaiting_payment" | "changes_requested" | "accepted_awaiting_form" | "held" | "expired" | "canceled" | "active" | "revoked";
 
 export type MembershipRequestUser = {
   "id": number;
@@ -19919,6 +20006,8 @@ export type MemberSignUp = {
   "website"?: string;
   "handle"?: string;
 };
+
+export type MemberStaffSurfaceEnum = "staff" | "member";
 
 export type MemberSummary = {
   "available": boolean;
@@ -20114,7 +20203,7 @@ export type MergeErrorCodeEnum = "merge_not_allowed" | "proof_failed" | "proof_e
 
 export type MergeIntent = {
   "intent_id": string;
-  "method": Method652Enum;
+  "method": AccountMergeMethodEnum;
   "state": MergeIntentStateEnum;
   "expires_at": string;
 };
@@ -20145,15 +20234,17 @@ export type MergeProveRequest = {
 
 export type MergeStartRequest = {
   "identifier": string;
-  "method": Method652Enum;
+  "method": AccountMergeMethodEnum;
 };
 
 export type MessageStatusEnum = "accepted" | "queued" | "sending" | "sent" | "delivered" | "read" | "failed" | "undelivered" | "canceled";
 
+export type MessagingAuthorityAudienceEnum = "member" | "staff";
+
 export type MessagingCatalogEntry = {
   "feature": string;
   "event": string;
-  "audience": Audience817Enum;
+  "audience": MessagingAuthorityAudienceEnum;
   "allowed_projection_keys": Array<string>;
   "supported_languages": Array<string>;
 };
@@ -20165,6 +20256,8 @@ export type MessagingChannel = {
   "phone_masked": string;
   "suppressed": boolean;
 };
+
+export type MessagingConsentChannelEnum = "sms" | "whatsapp";
 
 export type MessagingProductEnum = "whatsapp";
 
@@ -20195,7 +20288,7 @@ export type MessagingSettings = {
 };
 
 export type MessagingTest = {
-  "channel": Channel06eEnum;
+  "channel": MessagingConsentChannelEnum;
   "feature"?: string;
   "event"?: string;
 };
@@ -20210,7 +20303,7 @@ export type MetabaseConnection = {
   "available": boolean;
   "reason": string;
   "views_version": number;
-  "provider": ProviderF2bEnum;
+  "provider": GrafanaProviderEnum;
   "configured": boolean;
   "dashboards": Array<MetabaseDashboard>;
   "metabase_url": string;
@@ -20262,7 +20355,7 @@ export type MetabaseSummary = {
   "available": boolean;
   "reason": string;
   "views_version": number;
-  "provider": ProviderF2bEnum;
+  "provider": GrafanaProviderEnum;
   "configured": boolean;
   "dashboards": Array<MetabaseDashboard>;
   "can_manage": boolean;
@@ -20334,18 +20427,6 @@ export type MetaWebhook = {
 export type MetaWebhookResult = {
   "accepted": boolean;
 };
-
-export type Method087Enum = "cash" | "upi" | "card_machine";
-
-export type Method119Enum = "upi" | "bank_transfer";
-
-export type Method2edEnum = "cash" | "upi" | "bank_transfer" | "card_machine" | "cheque" | "other";
-
-export type Method652Enum = "credentials" | "email_codes";
-
-export type MethodA66Enum = "cash" | "upi" | "bank_transfer" | "card" | "cheque" | "online" | "other";
-
-export type MethodF34Enum = "bank_transfer" | "cash" | "cheque" | "other" | "paypal" | "upi" | "wise";
 
 export type Mfa = {
   "active": number;
@@ -20419,7 +20500,7 @@ export type MFAStatus = {
 export type MFAVerify = {
   "challenge": string;
   "code"?: string;
-  "factor"?: FactorEnum;
+  "factor"?: FactorsEnum;
   "webauthn"?: MFAWebAuthn;
 };
 
@@ -20435,7 +20516,7 @@ export type MigrationExportCreate = {
 
 export type MigrationExportJob = {
   "id": string;
-  "status"?: StatusE1dEnum;
+  "status"?: DataExportJobStatusEnum;
   "failure_code"?: FailureCodeEnum | BlankEnum;
   "failure_detail"?: string;
   "manifest"?: unknown;
@@ -20521,18 +20602,6 @@ export type MobileReadinessItem = {
   "hint": string;
 };
 
-export type Mode087Enum = "preview" | "apply";
-
-export type Mode224Enum = "request" | "book" | "house" | "link";
-
-export type Mode500Enum = "inherit" | "free" | "custom";
-
-export type Mode54cEnum = "public" | "render";
-
-export type ModeCbbEnum = "block" | "warn";
-
-export type ModeE8dEnum = "host" | "managed";
-
 export type ModuleAction = {
   "key": string;
 };
@@ -20551,8 +20620,6 @@ export type ModuleDefaults = {
   "spaces_total": number;
   "modules": Array<ModuleDefault>;
 };
-
-export type ModuleEnum = "bookings" | "events" | "inventory" | "machines" | "shop";
 
 export type ModuleGroup = {
   "key": string;
@@ -20700,7 +20767,7 @@ export type MyCard = {
   "number": string;
   "label": string;
   "valid_until": string;
-  "status": Status5efEnum;
+  "status": MemberCardLifecycleStateEnum;
   "has_back": boolean;
   "check_url": string;
   "photo_request_open": boolean;
@@ -20923,43 +20990,55 @@ export type Notification = {
 };
 
 export type NotificationChannel = {
-  "key": Key292Enum;
+  "key": NotificationChannelEnum;
   "label": string;
 };
 
+export type NotificationChannelEnum = "in_app" | "email" | "telegram" | "slack" | "mattermost" | "discord" | "webhook" | "native_push" | "sms" | "whatsapp";
+
 export type NotificationDestination = {
   "id": number;
-  "channel": Channel59dEnum;
+  "channel": NotificationDestinationChannelEnum;
   "label": string;
   "telegram_chat_id": string;
   "is_active": boolean;
   "payload_version": NotificationDestinationPayloadVersionEnum;
-  "credential_set": string;
-  "signing_secret_set": string;
-  "signing_secret_grace_until": string;
-  "scope": string;
+  "credential_set": boolean;
+  "signing_secret_set": boolean;
+  "signing_secret_grace_until": string | null;
+  "scope": {
+  "machine_type_ids": Array<number>;
+  "machine_ids": Array<number>;
+  "category_ids": Array<number>;
+};
   "created_at": string;
   "updated_at": string;
 };
 
+export type NotificationDestinationChannelEnum = "telegram" | "slack" | "mattermost" | "discord" | "webhook";
+
 export type NotificationDestinationPayloadVersionEnum = 1 | 2;
 
 export type NotificationDestinationWrite = {
-  "channel": Channel59dEnum;
+  "channel": NotificationDestinationChannelEnum;
   "label": string;
   "webhook_url"?: string;
   "telegram_chat_id"?: string;
   "signing_secret"?: string;
   "is_active"?: boolean;
-  "payload_version"?: PayloadVersion6daEnum;
+  "payload_version"?: NotificationPayloadVersionEnum;
   "scope"?: DestinationScope;
 };
 
+export type NotificationEndpointChannelEnum = "telegram" | "slack" | "mattermost" | "discord" | "whatsapp";
+
 export type NotificationFeature = {
-  "key": Key4d1Enum;
+  "key": NotificationFeatureEnum;
   "label": string;
   "events": Array<string>;
 };
+
+export type NotificationFeatureEnum = "hardware_requests" | "printing" | "events" | "bookings" | "maintenance" | "members" | "api_access" | "devices" | "payments" | "stock" | "certifications" | "presence";
 
 export type NotificationLevelEnum = "info" | "warning" | "critical";
 
@@ -20967,9 +21046,13 @@ export type NotificationMarkAllRead = {
   "updated": number;
 };
 
+export type NotificationMessagingFeatureEnum = "hardware_requests" | "printing" | "events" | "bookings" | "maintenance" | "members" | "api_access" | "devices" | "payments" | "stock" | "certifications" | "presence";
+
+export type NotificationPayloadVersionEnum = 1 | 2;
+
 export type NotificationPreferenceCell = {
-  "feature": Feature4d1Enum;
-  "channel": Channel292Enum;
+  "feature": NotificationFeatureEnum;
+  "channel": NotificationChannelEnum;
   "enabled": boolean;
   "source": NotificationPreferenceCellSourceEnum;
 };
@@ -20977,8 +21060,8 @@ export type NotificationPreferenceCell = {
 export type NotificationPreferenceCellSourceEnum = "default" | "override";
 
 export type NotificationPreferenceChange = {
-  "feature": Feature4d1Enum;
-  "channel": Channel292Enum;
+  "feature": NotificationFeatureEnum;
+  "channel": NotificationChannelEnum;
   "enabled": boolean;
 };
 
@@ -20989,6 +21072,8 @@ export type NotificationRecipient = {
   "role": string;
   "receives_notifications": boolean;
 };
+
+export type NotificationRecipientKindEnum = "role" | "requester" | "members" | "user";
 
 export type NotificationRecipientUpdate = {
   "id": number;
@@ -21087,7 +21172,7 @@ export type OAuthApp = {
   "id": number;
   "name": string;
   "client_id": string;
-  "client_type": ClientType9b6Enum;
+  "client_type": OAuthApplicationClientTypeEnum;
   "redirect_uris": Array<string>;
   "allowed_scopes": Array<string>;
   "is_active"?: boolean;
@@ -21098,13 +21183,15 @@ export type OAuthAppCreated = {
   "id": number;
   "name": string;
   "client_id": string;
-  "client_type": ClientType9b6Enum;
+  "client_type": OAuthApplicationClientTypeEnum;
   "redirect_uris": Array<string>;
   "allowed_scopes": Array<string>;
   "is_active"?: boolean;
   "created_at": string;
   "client_secret": string;
 };
+
+export type OAuthApplicationClientTypeEnum = "confidential" | "public";
 
 export type OAuthCallback = {
   "code": string;
@@ -21122,8 +21209,6 @@ export type OAuthStart = {
 };
 
 export type ObjectEnum = "whatsapp_business_account";
-
-export type ObjectStatusEnum = "verified" | "unavailable" | "unknown";
 
 export type ObligationRevision = {
   "id": number;
@@ -21249,7 +21334,7 @@ export type OidcBrowserLoginResponse = {
 };
 
 export type OidcBrowserStart = {
-  "surface"?: Surface356Enum;
+  "surface"?: MemberStaffSurfaceEnum;
   "redirect_uri": string;
   "email"?: string;
   "makerspace_slug"?: string;
@@ -21292,7 +21377,7 @@ export type OnboardingApprove = {
   "organization_id"?: number | null;
   "new_organization_name"?: string;
   "invite_manager"?: boolean;
-  "kind"?: Kind44bEnum;
+  "kind"?: HostingRequestKindEnum;
 };
 
 export type OnboardingApproveResult = {
@@ -21409,8 +21494,8 @@ export type OptionsRead = {
 
 export type Order = {
   "id": number;
-  "kind": Kind32aEnum;
-  "status": Status910Enum;
+  "kind": EventOrderKindEnum;
+  "status": EventOrderStatusEnum;
   "event": number | null;
   "series": number | null;
   "event_title": string;
@@ -21504,8 +21589,10 @@ export type OrderTicketItem = {
   "amount"?: string;
 };
 
+export type OrganizationArchiveCardKindEnum = "archive";
+
 export type OrganizationArchiveEvent = {
-  "kind": KindDa9Enum;
+  "kind": OrganizationArchiveCardKindEnum;
   "title": string;
   "description": string;
   "starts_at": string;
@@ -21521,7 +21608,7 @@ export type OrganizationArchiveHost = {
 };
 
 export type OrganizationArchiveList = {
-  "period": PeriodC7cEnum;
+  "period": OrganizationEventListPeriodEnum;
   "count": number;
   "next": string | null;
   "previous": string | null;
@@ -21606,6 +21693,8 @@ export type OrganizationEventHost = {
   "logo_url": string | null;
 };
 
+export type OrganizationEventListPeriodEnum = "upcoming" | "past";
+
 export type OrganizationHoursAdjust = {
   "entry": OrganizationHoursAdjustEntryEnum;
   "minutes": number;
@@ -21614,13 +21703,15 @@ export type OrganizationHoursAdjust = {
 
 export type OrganizationHoursAdjustEntryEnum = "grant" | "adjust";
 
+export type OrganizationHoursAllowancePeriodEnum = "none" | "monthly" | "yearly";
+
 export type OrganizationHoursBank = {
   "organization_id": number;
   "makerspace_id": number;
   "makerspace_name"?: string;
   "configured": boolean;
   "allowance_minutes": number;
-  "period": Period4d8Enum;
+  "period": OrganizationHoursAllowancePeriodEnum;
   "period_key": string;
   "period_ends_at": string | null;
   "pool_minutes": number;
@@ -21673,8 +21764,8 @@ export type OrganizationInvitation = {
   "created_by_id": number | null;
   "redeemed_by_id": number | null;
   "created_at": string;
-  "state": string;
-  "sent_to_email": SentToEmailEnum;
+  "state": OrganizationInvitationStateEnum;
+  "sent_to_email": boolean;
 };
 
 export type OrganizationInvitationCreate = {
@@ -21695,8 +21786,8 @@ export type OrganizationInvitationCreated = {
   "created_by_id": number | null;
   "redeemed_by_id": number | null;
   "created_at": string;
-  "state": string;
-  "sent_to_email": SentToEmailEnum;
+  "state": OrganizationInvitationStateEnum;
+  "sent_to_email": boolean;
   "token": string;
   "redeem_path": string;
 };
@@ -21716,6 +21807,8 @@ export type OrganizationInvitationRedeemed = {
   "user": AuthUserPayload;
   "membership": OrganizationMembership;
 };
+
+export type OrganizationInvitationStateEnum = "active" | "expired" | "revoked" | "redeemed";
 
 export type OrganizationLeaveInput = {
   "operation_id": string;
@@ -21754,7 +21847,7 @@ export type OrganizationMembership = {
   "username": string;
   "display_name": string;
   "email": string;
-  "status": StatusE75Enum;
+  "status": OrganizationMembershipStatusEnum;
   "governance_actions": unknown;
   "granted_actions": unknown;
   "created_at": string;
@@ -21767,6 +21860,8 @@ export type OrganizationMembershipList = {
   "previous": string | null;
   "results": Array<OrganizationMembership>;
 };
+
+export type OrganizationMembershipStatusEnum = "active" | "suspended";
 
 export type OrganizationReportBreakdown = {
   "rows": Array<{
@@ -21923,7 +22018,7 @@ export type OrganizerTeamPage = {
 export type OrientationEnum = "portrait" | "landscape";
 
 export type OtpResetPasswordConfirm = {
-  "context"?: Context2dfEnum;
+  "context"?: PasswordRecoveryContextEnum;
   "email": string;
   "code": string;
   "new_password": string;
@@ -21945,14 +22040,6 @@ export type OutboxHealth = {
 };
 
 export type OutboxHealthKindEnum = "email" | "personal_envelope" | "personal_delivery";
-
-export type Outcome31eEnum = "completed" | "failed";
-
-export type Outcome329Enum = "approved" | "partially_approved" | "rejected";
-
-export type Outcome860Enum = "all_good" | "issue" | "damaged" | "left_early";
-
-export type OutcomeA1aEnum = "succeeded" | "retryable_failed" | "failed";
 
 export type OutcomeRead = {
   "id": number;
@@ -22163,10 +22250,10 @@ export type OwnBorrowingItem = {
 
 export type OwnClaim = {
   "id": number;
-  "method": Method119Enum;
+  "method": PaymentClaimMethodEnum;
   "reference": string;
   "paid_on": string;
-  "status": Status568Enum;
+  "status": PaymentClaimStatusEnum;
   "decision_note": string;
   "created_at": string;
 };
@@ -22200,7 +22287,7 @@ export type OwnerPayeeCommand = {
   "country": string;
   "template_key": string;
   "template_version": number;
-  "method": MethodF34Enum;
+  "method": EventPayoutMethodEnum;
   "details": {
   [key: string]: unknown | null;
 };
@@ -22288,7 +22375,7 @@ export type PackChange = {
 };
 
 export type PackChatTemplate = {
-  "feature": Feature4d1Enum;
+  "feature": NotificationFeatureEnum;
   "event": string;
   "text_body": string;
   "is_active": boolean;
@@ -22350,13 +22437,13 @@ export type PackInventoryProduct = {
   "name": string;
   "category": string | null;
   "description": string;
-  "tracking_mode": TrackingModeB86Enum;
+  "tracking_mode": InventoryTrackingModeEnum;
   "loan_days": number | null;
   "max_renewals": number | null;
   "is_public": boolean;
   "public_self_checkout_enabled": boolean;
   "show_public_count": boolean;
-  "public_availability_mode": PublicAvailabilityModeFc2Enum;
+  "public_availability_mode": InventoryPublicAvailabilityModeEnum;
 };
 
 export type PackMakerspaceLoanPolicy = {
@@ -22378,12 +22465,12 @@ export type PackMakerspaceMembershipSettings = {
   "voucher_pending_limit": number;
   "vouch_expiry_days": number;
   "vouch_replaces_approval": boolean;
-  "payment_timing": PaymentTimingD5fEnum;
+  "payment_timing": MembershipPaymentTimingEnum;
   "application_schema": unknown | null;
   "default_plan": string | null;
   "joining_fee": string;
   "joining_fee_currency": string;
-  "rejoin_dues_rule": RejoinDuesRuleEnum;
+  "rejoin_dues_rule": MembershipRejoinDuesRuleEnum;
   "request_expiry_days": number;
 };
 
@@ -22394,7 +22481,7 @@ export type PackMakerspaceWaiver = {
 
 export type PackMembershipPlan = {
   "name": string;
-  "interval": Interval9e4Enum;
+  "interval": MembershipPlanIntervalEnum;
   "custom_days": number | null;
   "amount": string;
   "currency": string;
@@ -22406,8 +22493,8 @@ export type PackMembershipPlan = {
 };
 
 export type PackNotificationPreference = {
-  "feature": Feature4d1Enum;
-  "channel": Channel292Enum;
+  "feature": NotificationFeatureEnum;
+  "channel": NotificationChannelEnum;
   "enabled": boolean;
 };
 
@@ -22470,7 +22557,7 @@ export type PackProfile = {
 export type PackSettings = {
   "public_inventory_enabled": boolean;
   "public_site_enabled": boolean;
-  "public_landing_page": PublicLandingPage6a0Enum;
+  "public_landing_page": MakerspacePublicLandingPageEnum;
   "public_stats_enabled": boolean;
   "public_stats_show_holder_names": boolean;
   "public_print_status_lookup_policy": PublicPrintStatusLookupPolicyEnum;
@@ -22506,10 +22593,6 @@ export type PagePresentation = {
   "accent_choice": AccentChoiceEnum;
   "resolved_theme": ResolvedTheme;
 };
-
-export type PageState0c7Enum = "live" | "offline";
-
-export type PageState1b0Enum = "live" | "offline";
 
 export type PageTeam = {
   "title": string;
@@ -23205,6 +23288,8 @@ export type PassTypeStaff = {
 
 export type PasswordLoginResult = LoginResponse | MFAChallengeResponse;
 
+export type PasswordRecoveryContextEnum = "person" | "member" | "platform";
+
 export type PasswordResetAcknowledgement = {
   "detail": string;
 };
@@ -23307,7 +23392,7 @@ export type PatchedAdmissionSettings = {
   "voucher_pending_limit"?: number;
   "vouch_expiry_days"?: number;
   "vouch_replaces_approval"?: boolean;
-  "payment_timing"?: PaymentTimingD5fEnum;
+  "payment_timing"?: MembershipPaymentTimingEnum;
   "application_schema"?: Array<{
   "id": string;
   "label": string;
@@ -23446,7 +23531,7 @@ export type PatchedAdmissionSettings = {
   "default_plan"?: number | null;
   "joining_fee"?: string;
   "joining_fee_currency"?: string;
-  "rejoin_dues_rule"?: RejoinDuesRuleEnum;
+  "rejoin_dues_rule"?: MembershipRejoinDuesRuleEnum;
   "request_expiry_days"?: number;
   "recipe"?: RecipeEnum;
   "rejoin_after_days"?: number | null;
@@ -23470,7 +23555,7 @@ export type PatchedApiClient = {
   "id"?: number;
   "label"?: string;
   "client_id"?: string;
-  "client_type"?: ClientType0bdEnum;
+  "client_type"?: ApiClientTypeEnum;
   "scopes"?: Array<string>;
   "rate_limit_tier"?: RateLimitTierEnum;
   "makerspace"?: number | null;
@@ -23621,12 +23706,12 @@ export type PatchedBookableSpaceBookingRules = {
   "buffer_before_minutes"?: number;
   "buffer_after_minutes"?: number;
   "cancellation_cutoff_hours"?: number;
-  "approval_mode"?: ApprovalModeE35Enum;
+  "approval_mode"?: BookableSpaceApprovalModeEnum;
 };
 
 export type PatchedBookableSpaceWrite = {
   "name"?: string;
-  "kind"?: Kind1c7Enum;
+  "kind"?: BookableSpaceKindEnum;
   "description"?: string;
   "capacity"?: number;
   "location"?: string;
@@ -23780,7 +23865,7 @@ export type PatchedBookingDetailsInput = {
 };
 
 export type PatchedBookingStaffGrantPermissions = {
-  "permissions"?: Array<Permissions43eEnum>;
+  "permissions"?: Array<BookingStaffGrantPermissionsEnum>;
 };
 
 export type PatchedBox = {
@@ -23834,7 +23919,7 @@ export type PatchedCardSettings = {
   "emergency_contact_name"?: string;
   "emergency_contact_phone"?: string;
   "public_check_on"?: boolean;
-  "email_format"?: EmailFormatEnum;
+  "email_format"?: CardEmailFormatEnum;
 };
 
 export type PatchedCategoryAdmin = {
@@ -23871,7 +23956,7 @@ export type PatchedCertificationTypeUpdate = {
 
 export type PatchedChatTemplate = {
   "id"?: number;
-  "feature"?: Feature4d1Enum;
+  "feature"?: NotificationFeatureEnum;
   "event"?: string;
   "text_body"?: string;
   "is_active"?: boolean;
@@ -23945,8 +24030,8 @@ export type PatchedConsumableDefinitionUpdate = {
   "machine_type"?: number;
   "key"?: string;
   "name"?: string;
-  "kind"?: Kind709Enum;
-  "unit"?: Unit068Enum;
+  "kind"?: MachineConsumableKindEnum;
+  "unit"?: MachineConsumableUnitEnum;
   "attributes"?: {
   [key: string]: Array<string>;
 };
@@ -23985,7 +24070,7 @@ export type PatchedContractChannelPatch = {
 export type PatchedCrewUpdateInput = {
   "expected_version"?: number;
   "crew_role"?: string;
-  "kind"?: KindF86Enum | NullEnum | null;
+  "kind"?: EventCrewRoleKindEnum | NullEnum | null;
   "staff_hidden"?: boolean;
 };
 
@@ -24022,8 +24107,8 @@ export type PatchedDisplayConfig = {
   "panels"?: Array<PanelsEnum>;
   "rotation_seconds"?: number;
   "announcement"?: string;
-  "layout"?: Layout5fdEnum;
-  "theme"?: ThemeF14Enum;
+  "layout"?: PresenceDisplayLayoutEnum;
+  "theme"?: PresenceDisplayThemeEnum;
   "privacy"?: PrivacyEnum;
   "refresh_seconds"?: number;
   "slide_seconds"?: {
@@ -24068,7 +24153,7 @@ export type PatchedEventReturnWindowInput = {
 };
 
 export type PatchedEventSeriesWrite = {
-  "registration_audience"?: RegistrationAudienceCa2Enum;
+  "registration_audience"?: EventPublishingRegistrationAudienceEnum;
   "ticket_types"?: Array<TicketInput>;
   "title"?: string;
   "description"?: string;
@@ -24217,7 +24302,7 @@ export type PatchedEventSeriesWrite = {
   "cancellation_cutoff_hours"?: number | null;
   "registration_cutoff_lead_minutes"?: number | null;
   "is_public"?: boolean;
-  "listing"?: Listing5c7Enum;
+  "listing"?: EventListingEnum;
   "recurrence_timezone"?: string;
   "dtstart_local_date"?: string;
   "dtstart_local_time"?: string;
@@ -24227,12 +24312,12 @@ export type PatchedEventSeriesWrite = {
 };
 
 export type PatchedEventWrite = {
-  "listing"?: Listing5c7Enum;
-  "page_state"?: PageState1b0Enum;
-  "delivery_mode"?: DeliveryMode6a4Enum;
+  "listing"?: EventListingEnum;
+  "page_state"?: EventPageStateEnum;
+  "delivery_mode"?: EventDeliveryModeEnum;
   "join_url"?: string;
   "accent_preset"?: AccentPresetEnum | BlankEnum;
-  "registration_audience"?: DefaultRegistrationAudienceEnum;
+  "registration_audience"?: EventRegistrationAudienceEnum;
   "category_id"?: number | null;
   "tags"?: Array<string>;
   "title"?: string;
@@ -24409,7 +24494,7 @@ export type PatchedFirebaseWebWrite = {
 };
 
 export type PatchedGrafanaConnectionUpdate = {
-  "provider"?: ProviderF2bEnum;
+  "provider"?: GrafanaProviderEnum;
   "grafana_url"?: string;
   "org_id"?: number;
   "dashboards"?: Array<GrafanaDashboard>;
@@ -24553,7 +24638,7 @@ export type PatchedInventoryProductAdminUpdate = {
   "borrowing_terms"?: string;
   "image_key"?: string;
   "image_url"?: string | null;
-  "tracking_mode"?: TrackingModeB86Enum;
+  "tracking_mode"?: InventoryTrackingModeEnum;
   "loan_days"?: number | null;
   "max_renewals"?: number | null;
   "total_quantity"?: number;
@@ -24566,7 +24651,7 @@ export type PatchedInventoryProductAdminUpdate = {
   "is_public"?: boolean;
   "public_self_checkout_enabled"?: boolean;
   "show_public_count"?: boolean;
-  "public_availability_mode"?: PublicAvailabilityModeFc2Enum;
+  "public_availability_mode"?: InventoryPublicAvailabilityModeEnum;
   "storage_location"?: string;
   "is_archived"?: boolean;
   "created_at"?: string;
@@ -24646,7 +24731,7 @@ export type PatchedMachineTypeSetup = {
   "booking_slot_minutes"?: number | null;
   "booking_buffer_before_minutes"?: number | null;
   "booking_buffer_after_minutes"?: number | null;
-  "booking_approval_mode"?: BookingApprovalModeEnum | BlankEnum;
+  "booking_approval_mode"?: BookableSpaceApprovalModeEnum | BlankEnum;
   "training_notes"?: string;
   "notes_at_session_start"?: boolean;
   "notes_at_job_request"?: boolean;
@@ -24684,7 +24769,7 @@ export type PatchedMakerspace = {
   "slug"?: string;
   "location"?: string;
   "timezone"?: string;
-  "default_locale"?: DefaultLocaleEnum;
+  "default_locale"?: AccountPreferredLocaleEnum;
   "country"?: string;
   "opening_hours"?: Record<string, unknown> | {
   "weekly": Record<string, unknown> | {
@@ -24731,7 +24816,7 @@ export type PatchedMakerspace = {
   "geofence_enabled"?: boolean;
   "public_inventory_enabled"?: boolean;
   "public_site_enabled"?: boolean;
-  "public_landing_page"?: PublicLandingPage6a0Enum;
+  "public_landing_page"?: MakerspacePublicLandingPageEnum;
   "public_stats_enabled"?: boolean;
   "public_stats_show_holder_names"?: boolean;
   "public_print_status_lookup_policy"?: PublicPrintStatusLookupPolicyEnum;
@@ -24743,7 +24828,7 @@ export type PatchedMakerspace = {
   "filament_low_stock_threshold_grams"?: string;
   "staff_notifications_enabled"?: boolean;
   "booking_requester_notifications_enabled"?: boolean;
-  "event_default_registration_audience"?: DefaultRegistrationAudienceEnum;
+  "event_default_registration_audience"?: EventRegistrationAudienceEnum;
   "event_reminder_lead_hours"?: Array<number>;
   "booking_reminder_lead_hours"?: Array<number>;
   "logo_key"?: string;
@@ -24751,7 +24836,7 @@ export type PatchedMakerspace = {
   "cover_image_key"?: string;
   "cover_image_url"?: string | null;
   "frontend_domain"?: string | null;
-  "frontend_domain_status"?: FrontendDomainStatusEnum;
+  "frontend_domain_status"?: MakerspaceFrontendDomainStatusEnum;
   "domain_verified_at"?: string | null;
   "domain_verification_token"?: string;
   "domain_verification_record"?: {
@@ -24907,7 +24992,7 @@ export type PatchedMembershipCapabilities = {
 export type PatchedMembershipPlan = {
   "id"?: number;
   "name"?: string;
-  "interval"?: Interval9e4Enum;
+  "interval"?: MembershipPlanIntervalEnum;
   "custom_days"?: number | null;
   "amount"?: string;
   "currency"?: string;
@@ -24927,9 +25012,9 @@ export type PatchedMembershipPlan = {
   "renewal_amount"?: string | null;
   "renewal_price"?: string;
   "joining_fee"?: string | null;
-  "rejoin_rule"?: RejoinRuleEnum | BlankEnum | NullEnum | null;
+  "rejoin_rule"?: MembershipRejoinDuesRuleEnum | BlankEnum | NullEnum | null;
   "rejoin_after_days"?: number | null;
-  "payment_timing"?: PaymentTimingD5fEnum | BlankEnum | NullEnum | null;
+  "payment_timing"?: MembershipPaymentTimingEnum | BlankEnum | NullEnum | null;
   "join_mode"?: JoinModeEnum | BlankEnum | NullEnum | null;
   "join_order"?: JoinOrderEnum | BlankEnum | NullEnum | null;
   "application_schema"?: Array<{
@@ -25077,8 +25162,8 @@ export type PatchedMembershipPlan = {
   "included_machine_hours"?: number;
   "sac_code"?: string;
   "join_photo"?: JoinPhotoEnum;
-  "join_phone"?: JoinPhoneEnum;
-  "join_state"?: JoinStateEnum;
+  "join_phone"?: MembershipPlanJoinFieldRuleEnum;
+  "join_state"?: MembershipPlanJoinFieldRuleEnum;
   "payment_mode"?: MembershipPlanPaymentModeEnum;
   "payment_instructions"?: string;
   "renewal_requires_approval"?: boolean;
@@ -25151,7 +25236,7 @@ export type PatchedMetabaseConnectionUpdate = {
   "embed_secret"?: string;
   "dashboards"?: Array<MetabaseDashboard>;
   "show_member_details"?: boolean;
-  "provider"?: ProviderF2bEnum;
+  "provider"?: GrafanaProviderEnum;
 };
 
 export type PatchedNativeApp = {
@@ -25183,7 +25268,7 @@ export type PatchedOAuthApp = {
   "id"?: number;
   "name"?: string;
   "client_id"?: string;
-  "client_type"?: ClientType9b6Enum;
+  "client_type"?: OAuthApplicationClientTypeEnum;
   "redirect_uris"?: Array<string>;
   "allowed_scopes"?: Array<string>;
   "is_active"?: boolean;
@@ -25237,11 +25322,11 @@ export type PatchedOptionsInput = {
 
 export type PatchedOrganizationHoursBankWrite = {
   "allowance_minutes"?: number;
-  "period"?: Period4d8Enum;
+  "period"?: OrganizationHoursAllowancePeriodEnum;
 };
 
 export type PatchedOrganizationMembershipUpdate = {
-  "status"?: StatusE75Enum;
+  "status"?: OrganizationMembershipStatusEnum;
   "governance_actions"?: Array<string>;
   "granted_actions"?: Array<string>;
 };
@@ -25373,18 +25458,18 @@ export type PatchedPostingWrite = {
   "requirements"?: {
   [key: string]: unknown | null;
 };
-  "state"?: State906Enum;
+  "state"?: EventRolePostingStateEnum;
 };
 
 export type PatchedPreferenceWrite = {
-  "feature"?: Feature977Enum;
-  "channel"?: ChannelB6fEnum;
+  "feature"?: NotificationMessagingFeatureEnum;
+  "channel"?: PersonalNotificationChannelEnum;
   "enabled"?: boolean;
   "daily_digest"?: boolean;
 };
 
 export type PatchedPreferredLocaleUpdate = {
-  "preferred_locale"?: PreferredLocaleEnum | NullEnum | null;
+  "preferred_locale"?: AccountPreferredLocaleEnum | NullEnum | null;
 };
 
 export type PatchedPresencePreference = {
@@ -25450,7 +25535,7 @@ export type PatchedPrizeInput = {
   "sponsor_id"?: number | null;
   "award_count"?: number;
   "winner_selection_mode"?: PrizeInputWinnerSelectionModeEnum;
-  "kind"?: Kind9f3Enum;
+  "kind"?: HackathonPrizeKindEnum;
   "value_text"?: string;
   "estimated_value"?: string | null;
   "funding"?: FundingEnum;
@@ -25488,7 +25573,7 @@ export type PatchedProgrammeFinanceCommand = {
   "pool_id"?: number;
   "expected_pool_version"?: number;
   "budget_delta_minor"?: number;
-  "reason_code"?: ReasonCode1c6Enum;
+  "reason_code"?: EventReimbursementReasonCodeEnum;
 };
 
 export type PatchedProjectPatch = {
@@ -25529,10 +25614,10 @@ export type PatchedPublishingInput = {
   "expected_version"?: number;
   "operation_id"?: string;
   "is_public"?: boolean;
-  "listing"?: ListingD06Enum;
-  "page_state"?: PageState0c7Enum;
-  "registration_audience"?: RegistrationAudienceCa2Enum;
-  "status"?: StatusE49Enum;
+  "listing"?: EventProgrammeListingEnum;
+  "page_state"?: EventProgrammePageStateEnum;
+  "registration_audience"?: EventPublishingRegistrationAudienceEnum;
+  "status"?: PublicationVisibilityEnum;
   "release_saved_website"?: boolean;
   "website_revision"?: number;
   "publish_without_room"?: boolean;
@@ -25754,7 +25839,7 @@ export type PatchedShiftWrite = {
   "operation_id"?: string;
   "expected_version"?: number;
   "posting_id"?: number;
-  "kind"?: Kind4e1Enum;
+  "kind"?: EventShiftKindEnum;
   "mentor_assignment_id"?: number | null;
   "starts_at"?: string;
   "ends_at"?: string;
@@ -25769,7 +25854,7 @@ export type PatchedShiftWrite = {
   [key: string]: unknown | null;
 };
   "permission_preset"?: Array<string>;
-  "state"?: StateFf1Enum;
+  "state"?: EventShiftStateEnum;
   "cancel_bookings"?: boolean;
   "reason"?: string;
 };
@@ -25813,6 +25898,7 @@ export type PatchedShopSettings = {
   "policy_text"?: string;
   "pickup_note"?: string;
   "updated_at"?: string;
+  "currency"?: string;
 };
 
 export type PatchedShowcaseProjectWrite = {
@@ -25850,7 +25936,7 @@ export type PatchedSpaceNoticePatch = {
   "link_url"?: string;
   "link_label"?: string;
   "pinned"?: boolean;
-  "audience"?: AudienceA8eEnum;
+  "audience"?: SpaceNoticeAudienceEnum;
   "starts_at"?: string;
   "ends_at"?: string | null;
   "starts_local"?: string;
@@ -25883,7 +25969,7 @@ export type PatchedSponsor = {
 };
 
 export type PatchedStaffGrantUpdate = {
-  "permissions"?: Array<PermissionsAbdEnum>;
+  "permissions"?: Array<EventStaffGrantPermissionsEnum>;
   "role_label"?: RoleLabelEnum | BlankEnum;
 };
 
@@ -25893,19 +25979,19 @@ export type PatchedStaffIncidentUpdate = {
   "event_id"?: number | null;
   "loan_id"?: number | null;
   "booking_id"?: number | null;
-  "kind"?: Kind81eEnum;
-  "severity"?: SeverityE88Enum;
+  "kind"?: MaintenanceIncidentKindEnum;
+  "severity"?: MaintenanceIncidentSeverityEnum;
   "title"?: string;
   "description"?: string;
   "location"?: string;
   "occurred_at"?: string;
-  "area"?: AreaAe5Enum;
+  "area"?: MaintenanceIncidentAreaEnum;
   "involved_user_id"?: number | null;
   "involved_note"?: string;
   "sponsor_user_id"?: number | null;
   "repair_issue_id"?: number | null;
   "guest_pass_id"?: number | null;
-  "status"?: Status58aEnum;
+  "status"?: MaintenanceIncidentStatusEnum;
   "resolution_note"?: string;
 };
 
@@ -25934,8 +26020,8 @@ export type PatchedStageUpdateInput = {
   "guidance"?: string;
   "opens_at"?: string | null;
   "closes_at"?: string | null;
-  "assignment_strategy"?: AssignmentStrategyEnum;
-  "state"?: State906Enum;
+  "assignment_strategy"?: HackathonStageAssignmentStrategyEnum;
+  "state"?: EventRolePostingStateEnum;
 };
 
 export type PatchedSubjectScheduleWrite = {
@@ -25963,7 +26049,7 @@ export type PatchedTechnicianContactWrite = {
   "phone"?: string;
   "telegram_handle"?: string;
   "notes"?: string;
-  "channels"?: Array<Channels1dcEnum>;
+  "channels"?: Array<MaintenanceTechnicianChannelsEnum>;
   "coverage"?: Array<TechnicianCoverageRow>;
 };
 
@@ -25980,7 +26066,7 @@ export type PatchedTemplateUpdate = {
 export type PatchedTicketPatch = {
   "name"?: string;
   "amount"?: string;
-  "audience"?: AudienceBe5Enum;
+  "audience"?: EventTicketAudienceEnum;
   "capacity"?: number;
   "sales_start_at"?: string | null;
   "sales_end_at"?: string | null;
@@ -26025,25 +26111,25 @@ export type PatchedTimingPolicy = {
   "daily_digest_default"?: boolean;
   "available_event_options"?: Array<string>;
   "event_options"?: {
-  "reimbursement.award_reminder"?: {
-  "offsets"?: Array<number>;
-};
-  "reimbursement.claim_reminder"?: {
-  "offsets"?: Array<number>;
-};
   "event_payout.details_reminder"?: {
   "offsets"?: Array<number>;
 };
-  "reimbursement.queue"?: {
+  "event_payout.payee_review_required"?: {
   "digest"?: boolean;
 };
-  "reimbursement.claim_submitted"?: {
-  "digest"?: boolean;
+  "reimbursement.award_reminder"?: {
+  "offsets"?: Array<number>;
 };
   "reimbursement.claim_appealed"?: {
   "digest"?: boolean;
 };
-  "event_payout.payee_review_required"?: {
+  "reimbursement.claim_reminder"?: {
+  "offsets"?: Array<number>;
+};
+  "reimbursement.claim_submitted"?: {
+  "digest"?: boolean;
+};
+  "reimbursement.queue"?: {
   "digest"?: boolean;
 };
 };
@@ -26243,8 +26329,6 @@ export type PayLinkResult = {
   "sent": boolean;
 };
 
-export type PayloadVersion6daEnum = 1 | 2;
-
 export type PaymentAgeingRow = {
   "makerspace_id"?: number;
   "currency": string;
@@ -26276,6 +26360,8 @@ export type PaymentCashBookRow = {
   "net_amount": string;
 };
 
+export type PaymentClaimMethodEnum = "upi" | "bank_transfer";
+
 export type PaymentClaimPage = {
   "count": number;
   "next": string | null;
@@ -26283,12 +26369,16 @@ export type PaymentClaimPage = {
   "results": Array<StaffClaim>;
 };
 
+export type PaymentClaimStatusEnum = "submitted" | "awaiting_confirmation" | "confirmed" | "rejected";
+
 export type PaymentDisputePage = {
   "count": number;
   "next": string | null;
   "previous": string | null;
   "results": Array<Dispute>;
 };
+
+export type PaymentDisputeStatusEnum = "open" | "under_review" | "won" | "lost" | "closed";
 
 export type PaymentDocument = {
   "id": number;
@@ -26339,12 +26429,12 @@ export type PaymentProviderConflictCodeEnum = "payment_provider_conflict";
 
 export type PaymentReconciliation = {
   "id": number;
-  "subject_type": SubjectType4a3Enum;
+  "subject_type": PaymentSubjectTypeEnum;
   "subject_id": number;
   "subject_label": string;
   "member_id": number | null;
   "member_name": string;
-  "status": Status66aEnum;
+  "status": PaymentStatusEnum;
   "due_at": string | null;
   "due_date": string | null;
   "due_state": string;
@@ -26399,14 +26489,16 @@ export type PaymentsLedgerReport = {
   "typed_rows": Array<LedgerLine>;
 };
 
-export type PaymentTimingD5fEnum = "after_activation" | "before_activation";
+export type PaymentStatusEnum = "pending" | "paid_online" | "paid_offline" | "waived" | "canceled";
+
+export type PaymentSubjectTypeEnum = "machine_service_request" | "booking" | "event_registration" | "makerspace_membership" | "membership_term" | "membership_request" | "loan_deposit" | "loan_late_fee" | "loan_rental" | "loan_damage" | "loan_lost" | "machine_session" | "event_order" | "event_venue_fee" | "donation" | "sponsorship" | "submission_fee" | "team_registration" | "event_deposit" | "shop_order" | "membership_term_start" | "guest_pass";
 
 export type PayoutAmendCommand = {
   "operation_id": string;
   "expected_version": number;
   "amount_minor": number;
   "currency": string;
-  "method": MethodF34Enum;
+  "method": EventPayoutMethodEnum;
   "reference": string;
   "paid_at": string;
   "payee_revision": string | null;
@@ -26417,7 +26509,7 @@ export type PayoutAmendCommand = {
 };
 
 export type PayoutDecision = {
-  "outcome": Outcome329Enum;
+  "outcome": EventReimbursementDecisionOutcomeEnum;
   "decided_at": string;
   "actor_id": number | null;
   "reason_code": string;
@@ -26450,7 +26542,7 @@ export type PayoutHoldCommand = {
   "operation_id": string;
   "expected_version": number;
   "eligibility_revision": number;
-  "kind": Kind44fEnum;
+  "kind": EventPayoutHoldKindEnum;
   "reason_code": string;
   "note"?: string;
   "evidence_refs"?: Array<number>;
@@ -26461,7 +26553,7 @@ export type PayoutHoldReleaseCommand = {
   "operation_id": string;
   "expected_version": number;
   "eligibility_revision": number;
-  "kind": Kind44fEnum;
+  "kind": EventPayoutHoldKindEnum;
   "reason_code": string;
   "note"?: string;
   "evidence_refs"?: Array<number>;
@@ -26518,7 +26610,7 @@ export type PayoutRecordCommand = {
   "expected_version": number;
   "amount_minor": number;
   "currency": string;
-  "method": MethodF34Enum;
+  "method": EventPayoutMethodEnum;
   "reference": string;
   "paid_at": string;
   "payee_revision": string;
@@ -26562,7 +26654,7 @@ export type PayoutSummary = {
   "approved_minor": number;
   "effective_paid_minor": number;
   "remaining_minor": number;
-  "state": State5c1Enum;
+  "state": EventPayoutObligationStateEnum;
   "eligibility_status": EligibilityStatusEnum;
   "eligibility_revision": number;
   "current_revision_sequence": number | null;
@@ -26738,10 +26830,6 @@ export type Performance = {
   "sample_rate": number;
 };
 
-export type Period4d8Enum = "none" | "monthly" | "yearly";
-
-export type PeriodC7cEnum = "upcoming" | "past";
-
 export type Perk = {
   "id": number;
   "tier"?: number | null;
@@ -26756,10 +26844,6 @@ export type Perk = {
   "created_at": string;
 };
 
-export type Permissions43eEnum = "edit_details" | "manage_reservations" | "check_in" | "publish_page";
-
-export type PermissionsAbdEnum = "edit_details" | "manage_registrations" | "manage_invitations" | "check_in" | "publish_schedule" | "review_applications" | "manage_hackathon" | "manage_team" | "manage_volunteers" | "mentor_queue" | "judge" | "view_sponsor_track" | "review_reimbursements";
-
 export type PermittedVenueSourcesEnum = "qr" | "venue_station" | "offline_sync";
 
 export type PersonalFeedIssued = {
@@ -26773,6 +26857,8 @@ export type PersonalFeedState = {
   "created_at": string | null;
   "rotated_at": string | null;
 };
+
+export type PersonalNotificationChannelEnum = "email" | "in_app" | "native_push" | "sms" | "whatsapp";
 
 export type PersonScope = {
   "value": string;
@@ -26792,8 +26878,6 @@ export type PersonScopeCatalog = {
 export type PersonSearch = {
   "results": Array<ProjectPerson>;
 };
-
-export type Phase740Enum = "issue" | "return";
 
 export type PhoneConfirm = {
   "phone": string;
@@ -26863,11 +26947,11 @@ export type PhotoModeEnum = "none" | "optional" | "required";
 
 export type PhotoPresign = {
   "size"?: number;
-  "content_type": ContentType12dEnum;
+  "content_type": ImageUploadContentTypeEnum;
 };
 
 export type PhotoReview = {
-  "decision": Decision55fEnum;
+  "decision": MemberPhotoReviewDecisionEnum;
   "note"?: string;
 };
 
@@ -26997,7 +27081,7 @@ export type PlatformAccount = {
   "username": string;
   "account_kind": AccountKindEnum;
   "is_active": boolean;
-  "access_status": AccessStatus95aEnum;
+  "access_status": UserAccessStatusEnum;
   "mfa_enabled": boolean;
   "staff_role_count": number;
 };
@@ -27030,8 +27114,8 @@ export type PlatformAnnouncement = {
   "id": number;
   "title": string;
   "body": string;
-  "severity": Severity6c1Enum;
-  "audience": Audience876Enum;
+  "severity": PlatformAnnouncementSeverityEnum;
+  "audience": PlatformAnnouncementAudienceEnum;
   "makerspaces": Array<{
   [key: string]: unknown;
 }>;
@@ -27047,17 +27131,21 @@ export type PlatformAnnouncement = {
   "status": string;
 };
 
+export type PlatformAnnouncementAudienceEnum = "all_spaces" | "selected_spaces";
+
 export type PlatformAnnouncementCreate = {
   "title": string;
   "body": string;
-  "severity"?: Severity6c1Enum;
-  "audience"?: Audience876Enum;
+  "severity"?: PlatformAnnouncementSeverityEnum;
+  "audience"?: PlatformAnnouncementAudienceEnum;
   "makerspace_ids"?: Array<number>;
   "starts_at"?: string | null;
   "ends_at"?: string | null;
   "send_email"?: boolean;
   "show_to_members"?: boolean;
 };
+
+export type PlatformAnnouncementSeverityEnum = "info" | "maintenance" | "policy" | "warning";
 
 export type PlatformBackupHealth = {
   "automatic_enabled": boolean;
@@ -27160,6 +27248,8 @@ export type PlatformEmailSettings = {
   "updated_at": string;
 };
 
+export type PlatformHealthCardStateEnum = "active" | "read_only" | "suspended" | "archived" | "scheduled" | "importing" | "aborted";
+
 export type PlatformInsights = {
   "window": PlatformInsightsWindow;
   "growth": Array<Growth>;
@@ -27193,11 +27283,13 @@ export type PlatformLimitRow = {
 
 export type PlatformLimitRowUnitEnum = "count" | "amount" | "bytes" | "per_minute";
 
+export type PlatformMonitoringHealthStatusEnum = "ok" | "warn" | "error";
+
 export type PlatformMove = {
   "id": string;
   "makerspace": number;
   "makerspace_name": string;
-  "status": Status897Enum;
+  "status": SelfHostMoveRequestStatusEnum;
   "status_label": string;
   "note": string;
   "requested_at": string;
@@ -27274,7 +27366,7 @@ export type PlatformOverviewStatusEnum = "ready";
 
 export type PlatformProblem = {
   "key": string;
-  "status": Status00eEnum;
+  "status": PlatformMonitoringHealthStatusEnum;
   "message": string;
   "fix_url": string;
   "makerspace_id": number | null;
@@ -27282,7 +27374,7 @@ export type PlatformProblem = {
 
 export type PlatformProblems = {
   "checked_at": string;
-  "status": Status00eEnum;
+  "status": PlatformMonitoringHealthStatusEnum;
   "results": Array<PlatformProblem>;
 };
 
@@ -27325,6 +27417,8 @@ export type PlatformServicesRow = {
 
 export type PlatformServicesRowPurposeEnum = "otp" | "notifications";
 
+export type PlatformSettingScopeEnum = "space" | "platform";
+
 export type PlatformSocialAuthSettings = {
   "google_enabled": boolean;
   "apple_enabled": boolean;
@@ -27364,7 +27458,7 @@ export type PlatformTaskHealth = {
   "task": string;
   "cadence_minutes": number;
   "last_run_at": string | null;
-  "status": Status00eEnum;
+  "status": PlatformMonitoringHealthStatusEnum;
 };
 
 export type PlatformTenantUsage = {
@@ -27413,7 +27507,7 @@ export type Pledge = {
 export type PledgeAction = {
   "action": PledgeActionActionEnum;
   "amount"?: string | null;
-  "interval"?: Interval56fEnum | NullEnum | null;
+  "interval"?: DonationPledgeIntervalEnum | NullEnum | null;
 };
 
 export type PledgeActionActionEnum = "pause" | "resume" | "cancel" | "update";
@@ -27426,7 +27520,7 @@ export type PledgeCreate = {
   "donor_pan"?: string;
   "donor_address"?: string;
   "amount": string;
-  "interval": Interval56fEnum;
+  "interval": DonationPledgeIntervalEnum;
   "starts_on"?: string | null;
   "campaign"?: number | null;
 };
@@ -27506,7 +27600,7 @@ export type Pose = {
 };
 
 export type PoseWrite = {
-  "target_type": TargetTypeAa6Enum;
+  "target_type": DeviceLocateTargetTypeEnum;
   "target_id": string;
   "pose": {
   [key: string]: unknown | null;
@@ -27531,7 +27625,7 @@ export type Posting = {
   "id": number;
   "event_id": number;
   "version": number;
-  "state": State906Enum;
+  "state": EventRolePostingStateEnum;
   "allowed_actions": Array<string>;
   "role": string;
   "title": string;
@@ -27561,7 +27655,7 @@ export type PostingWrite = {
   "requirements"?: {
   [key: string]: unknown | null;
 };
-  "state"?: State906Enum;
+  "state"?: EventRolePostingStateEnum;
 };
 
 export type PostingWriteRoleEnum = "volunteer" | "mentor";
@@ -27569,8 +27663,8 @@ export type PostingWriteRoleEnum = "volunteer" | "mentor";
 export type PostingWriteVisibilityEnum = "public" | "members" | "audience_organizations";
 
 export type PreferenceCell = {
-  "feature": Feature977Enum;
-  "channel": ChannelB6fEnum;
+  "feature": NotificationMessagingFeatureEnum;
+  "channel": PersonalNotificationChannelEnum;
   "enabled": boolean;
   "daily_digest"?: boolean;
   "available": boolean;
@@ -27580,8 +27674,6 @@ export type PreferenceCell = {
 export type PreferenceResponse = {
   "cells": Array<PreferenceCell>;
 };
-
-export type PreferredLocaleEnum = "en";
 
 export type Prefill = {
   "values": {
@@ -27602,6 +27694,10 @@ export type PresenceCurrent = {
   "personal_opt_out_allowed": boolean;
   "names_displayed": boolean;
 };
+
+export type PresenceDisplayLayoutEnum = "single" | "grid" | "playlist";
+
+export type PresenceDisplayThemeEnum = "dark" | "light" | "black" | "brand" | "space";
 
 export type PresencePreference = {
   "hide_on_display": boolean;
@@ -27641,7 +27737,7 @@ export type PresenceRoster = {
   "ended_at"?: string | null;
   "end_reason"?: EndReasonEnum | BlankEnum;
   "active": boolean;
-  "status"?: Status0bfEnum;
+  "status"?: PresenceSessionStatusEnum;
   "project_id": number | null;
   "hide_on_display"?: boolean;
   "names_displayed": boolean;
@@ -27666,16 +27762,18 @@ export type PresenceSession = {
   "ended_at"?: string | null;
   "end_reason"?: EndReasonEnum | BlankEnum;
   "active": boolean;
-  "status"?: Status0bfEnum;
+  "status"?: PresenceSessionStatusEnum;
   "project_id": number | null;
   "hide_on_display"?: boolean;
   "names_displayed": boolean;
   "personal_opt_out_allowed": boolean;
 };
 
+export type PresenceSessionStatusEnum = "working" | "visiting" | "attending_event" | "guest";
+
 export type PresenceStart = {
   "duration_minutes": number;
-  "status"?: StatusC05Enum;
+  "status"?: PresenceStartStatusEnum;
   "project_id"?: number | null;
   "hide_on_display"?: boolean;
   "latitude"?: number;
@@ -27683,9 +27781,11 @@ export type PresenceStart = {
   "accuracy"?: number;
 };
 
+export type PresenceStartStatusEnum = "working" | "visiting" | "guest";
+
 export type PresenceTVRow = {
   "display_name": string;
-  "status": Status0bfEnum;
+  "status": PresenceSessionStatusEnum;
   "project_title"?: string;
   "event_title"?: string;
   "since": string;
@@ -27724,7 +27824,7 @@ export type PreviewOutput = {
 
 export type PreviewProjection = {
   "schema_version": number;
-  "kind": Kind33cEnum;
+  "kind": PublicMakerspaceKindEnum;
   "canonical_url": string;
   "title": string;
   "description": string;
@@ -27831,7 +27931,7 @@ export type PricingDefault = {
   "refusal": string | null;
   "rental_timing": RentalTimingEnum | NullEnum | null;
   "rental_timing_editable": boolean;
-  "failed_job_charge": FailedJobChargeEnum | NullEnum | null;
+  "failed_job_charge": MachineFailedJobChargeEnum | NullEnum | null;
   "lines": Array<PricingRateLine>;
   "lending": PricingLending | null;
 };
@@ -27840,7 +27940,7 @@ export type PricingDefaultWrite = {
   "mode"?: PricingModeEnum;
   "lines"?: Array<PricingRateLine>;
   "lending"?: PricingLending;
-  "failed_job_charge"?: FailedJobChargeEnum;
+  "failed_job_charge"?: MachineFailedJobChargeEnum;
 };
 
 export type PricingDomainEnum = "loans" | "machines" | "bookings" | "events" | "membership" | "shop";
@@ -28005,7 +28105,7 @@ export type PrintCreate = {
   "expected_version": number;
   "registration_ids": Array<number>;
   "template_revision": number;
-  "stock": StockA31Enum;
+  "stock": EventBadgeDesignStockEnum;
   "include_photo"?: boolean;
 };
 
@@ -28017,6 +28117,8 @@ export type PrintDetail = {
 }>;
   "expires_at": string;
 };
+
+export type PrinterJobOutcomeEnum = "completed" | "failed";
 
 export type PrinterJobsReport = {
   "rows": Array<Array<unknown>>;
@@ -28033,6 +28135,8 @@ export type PrinterJobsRow = {
   "outcome": string;
   "job_count": number;
 };
+
+export type PrinterJobStateEnum = "awaiting" | "reported" | "applied" | "needs_review" | "cancelled";
 
 export type PrinterPool = {
   "id": number;
@@ -28101,6 +28205,8 @@ export type PrinterServiceReportRow = {
   "payment_paid": string;
 };
 
+export type PrinterStatusSnapshotStateEnum = "idle" | "preparing" | "printing" | "paused" | "finished" | "failed" | "error";
+
 export type PriorityEnum = "low" | "normal" | "high" | "urgent";
 
 export type PrivacyEnum = "profiles" | "first_names" | "counts";
@@ -28133,7 +28239,7 @@ export type PrizeClaimInput = {
   "operation_id": string;
   "expected_version": number;
   "country": string;
-  "method": MethodF34Enum;
+  "method": EventPayoutMethodEnum;
   "details": {
   [key: string]: string;
 };
@@ -28159,7 +28265,7 @@ export type PrizeInput = {
   "sponsor_id"?: number | null;
   "award_count"?: number;
   "winner_selection_mode"?: PrizeInputWinnerSelectionModeEnum;
-  "kind"?: Kind9f3Enum;
+  "kind"?: HackathonPrizeKindEnum;
   "value_text"?: string;
   "estimated_value"?: string | null;
   "funding"?: FundingEnum;
@@ -28208,7 +28314,7 @@ export type PrizeRead = {
   "id": number;
   "event_id": number;
   "version"?: number;
-  "allowed_actions": string;
+  "allowed_actions": Array<HackathonTrackPrizeActionEnum>;
   "name": string;
   "description"?: string;
   "website_section_id": number | null;
@@ -28221,7 +28327,7 @@ export type PrizeRead = {
   "award_count"?: number;
   "winner_selection_mode"?: PrizeReadWinnerSelectionModeEnum;
   "amount_per_winner"?: string | null;
-  "kind"?: Kind9f3Enum;
+  "kind"?: HackathonPrizeKindEnum;
   "value_text"?: string;
   "estimated_value"?: string | null;
   "funding"?: FundingEnum;
@@ -28292,8 +28398,6 @@ export type ProductQrHistory = {
   "product": number;
   "scans": Array<QrHistoryItem>;
 };
-
-export type Profile3dfEnum = "full" | "free";
 
 export type ProfileActivity = {
   "events_attended"?: number;
@@ -28788,18 +28892,18 @@ export type Provider = {
   "endpoint": string;
 };
 
-export type ProviderF2bEnum = "metabase" | "grafana" | "both";
-
 export type ProviderProviderEnum = "none" | "plausible" | "umami" | "ga4" | "firebase" | "posthog";
 
 export type ProviderRecovery = {
-  "database_status": DatabaseStatusEnum;
-  "object_status": ObjectStatusEnum;
+  "database_status": ProviderRecoveryStatusEnum;
+  "object_status": ProviderRecoveryStatusEnum;
   "drill_status": DrillStatusEnum;
   "last_drill_at": string | null;
   "reason": string;
   "runbook_url"?: string;
 };
+
+export type ProviderRecoveryStatusEnum = "verified" | "unavailable" | "unknown";
 
 export type ProvisionSubdomainRequest = {
   "label": string;
@@ -28811,7 +28915,7 @@ export type ProvisionSubdomainValidationError = {
 
 export type PublicAboutSection = {
   "id": string;
-  "type": Type07aEnum;
+  "type": PublicPageAboutSectionTypeEnum;
   "enabled": boolean;
   "payload": About;
 };
@@ -28864,7 +28968,7 @@ export type PublicationResult = {
   "id": number;
   "event_id": number;
   "version": number;
-  "state": State766Enum;
+  "state": EventCredentialCommandStateEnum;
   "allowed_actions": Array<string>;
   "credential_generation"?: number | null;
   "enabled": boolean;
@@ -28879,14 +28983,14 @@ export type PublicationStatus = {
   "event_version": number;
 };
 
+export type PublicationVisibilityEnum = "draft" | "published";
+
 export type PublicAvailabilityInterval = {
   "starts_at": string;
   "ends_at": string;
   "booker_name": string | null;
   "tentative": boolean;
 };
-
-export type PublicAvailabilityModeFc2Enum = "exact_count" | "status_only" | "hidden";
 
 export type PublicAwardRead = {
   "prize": string;
@@ -28897,13 +29001,13 @@ export type PublicAwardRead = {
 export type PublicBookableSpace = {
   "public_token": string;
   "name": string;
-  "kind": Kind1c7Enum;
+  "kind": BookableSpaceKindEnum;
   "description": string;
   "capacity": number;
   "location": string;
   "image_url": string;
   "photos": Array<PublicSpacePhoto>;
-  "approval_mode": ApprovalModeE35Enum;
+  "approval_mode": BookableSpaceApprovalModeEnum;
   "custom_form": unknown | null;
   "show_public_availability": boolean;
   "show_public_booker_names": boolean;
@@ -28921,13 +29025,13 @@ export type PublicBookingInput = {
 export type PublicBookingResource = {
   "public_token": string;
   "name": string;
-  "kind": Kind1c7Enum;
+  "kind": BookableSpaceKindEnum;
   "description": string;
   "capacity": number;
   "location": string;
   "image_url": string;
   "photos": Array<PublicSpacePhoto>;
-  "approval_mode": ApprovalModeE35Enum;
+  "approval_mode": BookableSpaceApprovalModeEnum;
   "custom_form": unknown | null;
   "show_public_availability": boolean;
   "show_public_booker_names": boolean;
@@ -28955,7 +29059,7 @@ export type PublicCardShowcase = {
 
 export type PublicCardShowcaseSection = {
   "id": string;
-  "type": TypeD38Enum;
+  "type": PublicPageCardShowcaseSectionTypeEnum;
   "enabled": boolean;
   "payload": PublicCardShowcase;
 };
@@ -28989,9 +29093,7 @@ export type PublicConfig = {
   "member_accounts"?: {
   [key: string]: unknown;
 };
-  "hosting_requests"?: {
-  [key: string]: unknown;
-};
+  "hosting_requests"?: HostingConfig;
   "managed_plans"?: {
   [key: string]: unknown;
 };
@@ -29019,7 +29121,7 @@ export type PublicCrewCard = {
 
 export type PublicCrewSection = {
   "id": string;
-  "type": TypeD8cEnum;
+  "type": PublicPageCrewSectionTypeEnum;
   "enabled": boolean;
   "payload": PublicCrew;
 };
@@ -29034,7 +29136,7 @@ export type PublicDayPass = {
 export type PublicDownload = {
   "id": string;
   "label": string;
-  "kind": Kind578Enum;
+  "kind": PublicPageDownloadKindEnum;
   "url": string;
 };
 
@@ -29045,7 +29147,7 @@ export type PublicDownloads = {
 
 export type PublicDownloadsSection = {
   "id": string;
-  "type": Type7abEnum;
+  "type": PublicPageDownloadsSectionTypeEnum;
   "enabled": boolean;
   "payload": PublicDownloads;
 };
@@ -29053,7 +29155,7 @@ export type PublicDownloadsSection = {
 export type PublicEvent = {
   "participating_organizations": Array<ParticipatingOrganization>;
   "audience_label": string | null;
-  "registration_audience": DefaultRegistrationAudienceEnum;
+  "registration_audience": EventRegistrationAudienceEnum;
   "category": {
   "id"?: number;
   "name"?: string;
@@ -29072,7 +29174,7 @@ export type PublicEvent = {
   "accent_preset": string;
   "timezone_name": string;
   "website": PublicWebsite | null;
-  "delivery_mode": DeliveryMode6a4Enum | NullEnum | null;
+  "delivery_mode": EventDeliveryModeEnum | NullEnum | null;
   "indexable": boolean;
   "submission_stages": Array<PublicStage>;
   "public_token": string;
@@ -29095,7 +29197,7 @@ export type PublicEvent = {
   "effective_registration_cutoff_at": string | null;
   "registration_open": boolean;
   "image_url": string | null;
-  "status": StatusE90Enum;
+  "status": PublicEventStatusEnum;
   "organizers": Array<EventOrganizerSummary>;
   "series": {
   "public_token"?: string;
@@ -29108,7 +29210,7 @@ export type PublicEvent = {
 export type PublicEventCode = {
   "participating_organizations": Array<ParticipatingOrganization>;
   "audience_label": string | null;
-  "registration_audience": DefaultRegistrationAudienceEnum;
+  "registration_audience": EventRegistrationAudienceEnum;
   "category": {
   "id"?: number;
   "name"?: string;
@@ -29127,7 +29229,7 @@ export type PublicEventCode = {
   "accent_preset": string;
   "timezone_name": string;
   "website": PublicWebsite | null;
-  "delivery_mode": DeliveryMode6a4Enum | NullEnum | null;
+  "delivery_mode": EventDeliveryModeEnum | NullEnum | null;
   "indexable": boolean;
   "submission_stages": Array<PublicStage>;
   "public_token": string;
@@ -29150,7 +29252,7 @@ export type PublicEventCode = {
   "effective_registration_cutoff_at": string | null;
   "registration_open": boolean;
   "image_url": string | null;
-  "status": StatusE90Enum;
+  "status": PublicEventStatusEnum;
   "organizers": Array<EventOrganizerSummary>;
   "series": {
   "public_token"?: string;
@@ -29216,6 +29318,8 @@ export type PublicEventRegistrationResponse = {
 
 export type PublicEventRegistrationResponseStatusEnum = "pending_approval" | "registered" | "waitlisted";
 
+export type PublicEventStatusEnum = "published";
+
 export type PublicEventVenue = {
   "host": VenueHost;
   "space": VenueSpace | null;
@@ -29232,7 +29336,7 @@ export type PublicFunctional = {
 
 export type PublicFunctionalContentSection = {
   "id": string;
-  "type": Type8daEnum;
+  "type": PublicPageFunctionalContentSectionTypeEnum;
   "enabled": boolean;
   "payload": PublicFunctional;
 };
@@ -29255,7 +29359,7 @@ export type PublicGalleryItem = {
 
 export type PublicGallerySection = {
   "id": string;
-  "type": TypeE4fEnum;
+  "type": PublicPageGallerySectionTypeEnum;
   "enabled": boolean;
   "payload": PublicGallery;
 };
@@ -29270,7 +29374,7 @@ export type PublicHero = {
 
 export type PublicHeroSection = {
   "id": string;
-  "type": Type41fEnum;
+  "type": PublicPageHeroSectionTypeEnum;
   "enabled": boolean;
   "payload": PublicHero;
 };
@@ -29293,7 +29397,7 @@ export type PublicImageText = {
 
 export type PublicImageTextSection = {
   "id": string;
-  "type": TypeAb1Enum;
+  "type": PublicPageImageTextSectionTypeEnum;
   "enabled": boolean;
   "payload": PublicImageText;
 };
@@ -29332,7 +29436,7 @@ export type PublicInviteLink = {
 
 export type PublicIssuePhoto = {
   "size"?: number;
-  "content_type": ContentType12dEnum;
+  "content_type": ImageUploadContentTypeEnum;
   "contact_email": string;
 };
 
@@ -29373,11 +29477,9 @@ export type PublicKitPage = {
   "results": Array<PublicKit>;
 };
 
-export type PublicLandingPage6a0Enum = "auto" | "inventory" | "events" | "machines" | "bookings" | "membership";
-
 export type PublicLinkedMakerspacesSection = {
   "id": string;
-  "type": Type7e8Enum;
+  "type": PublicPageLinkedMakerspacesSectionTypeEnum;
   "enabled": boolean;
   "payload": PublicLinkedSpaces;
 };
@@ -29391,7 +29493,7 @@ export type PublicLinkedSpaces = {
 
 export type PublicLinksSection = {
   "id": string;
-  "type": Type3acEnum;
+  "type": PublicPageLinksSectionTypeEnum;
   "enabled": boolean;
   "payload": Links;
 };
@@ -29411,7 +29513,7 @@ export type PublicLiveCounts = {
 
 export type PublicLiveCountsSection = {
   "id": string;
-  "type": Type5f6Enum;
+  "type": PublicPageLiveCountsSectionTypeEnum;
   "enabled": boolean;
   "payload": PublicLiveCounts;
 };
@@ -29419,7 +29521,7 @@ export type PublicLiveCountsSection = {
 export type PublicLocation = {
   "title": string;
   "enabled_publicly": boolean;
-  "source"?: Source04fEnum;
+  "source"?: PublicPageLocationSourceEnum;
   "address"?: string;
   "map_url"?: string;
   "latitude"?: number | null;
@@ -29429,7 +29531,7 @@ export type PublicLocation = {
 
 export type PublicLocationSection = {
   "id": string;
-  "type": TypeF4fEnum;
+  "type": PublicPageLocationSectionTypeEnum;
   "enabled": boolean;
   "payload": PublicLocation;
 };
@@ -29508,6 +29610,8 @@ export type PublicMakerspace = {
   "next_event": PublicNextEvent | null;
 };
 
+export type PublicMakerspaceKindEnum = "makerspace" | "organization";
+
 export type PublicMaterial = {
   "id": number | null;
   "name": string;
@@ -29530,7 +29634,7 @@ export type PublicMembershipPlans = {
 
 export type PublicMembershipPlansSection = {
   "id": string;
-  "type": TypeF8eEnum;
+  "type": PublicPageMembershipPlansSectionTypeEnum;
   "enabled": boolean;
   "payload": PublicMembershipPlans;
 };
@@ -29601,7 +29705,7 @@ export type PublicOrganizationDirectory = {
 export type PublicOrganizationEvent = {
   "participating_organizations": Array<ParticipatingOrganization>;
   "audience_label": string | null;
-  "registration_audience": DefaultRegistrationAudienceEnum;
+  "registration_audience": EventRegistrationAudienceEnum;
   "category": {
   "id"?: number;
   "name"?: string;
@@ -29620,7 +29724,7 @@ export type PublicOrganizationEvent = {
   "accent_preset": string;
   "timezone_name": string;
   "website": PublicWebsite | null;
-  "delivery_mode": DeliveryMode6a4Enum | NullEnum | null;
+  "delivery_mode": EventDeliveryModeEnum | NullEnum | null;
   "indexable": boolean;
   "submission_stages": Array<PublicStage>;
   "public_token": string;
@@ -29643,7 +29747,7 @@ export type PublicOrganizationEvent = {
   "effective_registration_cutoff_at": string | null;
   "registration_open": boolean;
   "image_url": string | null;
-  "status": StatusE90Enum;
+  "status": PublicEventStatusEnum;
   "organizers": Array<EventOrganizerSummary>;
   "series": {
   "public_token"?: string;
@@ -29656,7 +29760,7 @@ export type PublicOrganizationEvent = {
 };
 
 export type PublicOrganizationEventList = {
-  "period": PeriodC7cEnum;
+  "period": OrganizationEventListPeriodEnum;
   "count": number;
   "next": string | null;
   "previous": string | null;
@@ -29671,111 +29775,143 @@ export type PublicOrganizationEvents = {
 
 export type PublicOrganizationEventsSection = {
   "id": string;
-  "type": TypeD44Enum;
+  "type": PublicPageOrganizationEventsSectionTypeEnum;
   "enabled": boolean;
   "payload": PublicOrganizationEvents;
 };
 
 export type PublicPageAboutSectionInput = {
   "id": string;
-  "type": Type07aEnum;
+  "type": PublicPageAboutSectionTypeEnum;
   "enabled": boolean;
   "payload": About;
 };
 
+export type PublicPageAboutSectionTypeEnum = "about";
+
 export type PublicPageCardShowcaseSectionInput = {
   "id": string;
-  "type": TypeD38Enum;
+  "type": PublicPageCardShowcaseSectionTypeEnum;
   "enabled": boolean;
   "payload": CardShowcase;
 };
 
+export type PublicPageCardShowcaseSectionTypeEnum = "card_showcase";
+
 export type PublicPageCrewSectionInput = {
   "id": string;
-  "type": TypeD8cEnum;
+  "type": PublicPageCrewSectionTypeEnum;
   "enabled": boolean;
   "payload": Titled;
 };
 
+export type PublicPageCrewSectionTypeEnum = "crew";
+
+export type PublicPageDownloadKindEnum = "asset" | "link";
+
 export type PublicPageDownloadsSectionInput = {
   "id": string;
-  "type": Type7abEnum;
+  "type": PublicPageDownloadsSectionTypeEnum;
   "enabled": boolean;
   "payload": Downloads;
 };
 
+export type PublicPageDownloadsSectionTypeEnum = "downloads";
+
 export type PublicPageFunctionalContentSectionInput = {
   "id": string;
-  "type": Type8daEnum;
+  "type": PublicPageFunctionalContentSectionTypeEnum;
   "enabled": boolean;
 };
 
+export type PublicPageFunctionalContentSectionTypeEnum = "functional_content";
+
 export type PublicPageGallerySectionInput = {
   "id": string;
-  "type": TypeE4fEnum;
+  "type": PublicPageGallerySectionTypeEnum;
   "enabled": boolean;
   "payload": Gallery;
 };
 
+export type PublicPageGallerySectionTypeEnum = "gallery";
+
 export type PublicPageHeroSectionInput = {
   "id": string;
-  "type": Type41fEnum;
+  "type": PublicPageHeroSectionTypeEnum;
   "enabled": boolean;
   "payload": Hero;
 };
 
+export type PublicPageHeroSectionTypeEnum = "hero";
+
 export type PublicPageImageTextSectionInput = {
   "id": string;
-  "type": TypeAb1Enum;
+  "type": PublicPageImageTextSectionTypeEnum;
   "enabled": boolean;
   "payload": ImageText;
 };
 
+export type PublicPageImageTextSectionTypeEnum = "image_text";
+
 export type PublicPageLinkedMakerspacesSectionInput = {
   "id": string;
-  "type": Type7e8Enum;
+  "type": PublicPageLinkedMakerspacesSectionTypeEnum;
   "enabled": boolean;
   "payload": Titled;
 };
 
+export type PublicPageLinkedMakerspacesSectionTypeEnum = "linked_makerspaces";
+
 export type PublicPageLinksSectionInput = {
   "id": string;
-  "type": Type3acEnum;
+  "type": PublicPageLinksSectionTypeEnum;
   "enabled": boolean;
   "payload": Links;
 };
 
+export type PublicPageLinksSectionTypeEnum = "links";
+
 export type PublicPageLiveCountsSectionInput = {
   "id": string;
-  "type": Type5f6Enum;
+  "type": PublicPageLiveCountsSectionTypeEnum;
   "enabled": boolean;
   "payload": LiveCounts;
 };
 
+export type PublicPageLiveCountsSectionTypeEnum = "live_counts";
+
 export type PublicPageLocationSectionInput = {
   "id": string;
-  "type": TypeF4fEnum;
+  "type": PublicPageLocationSectionTypeEnum;
   "enabled": boolean;
   "payload": Location;
 };
 
+export type PublicPageLocationSectionTypeEnum = "location";
+
+export type PublicPageLocationSourceEnum = "makerspace_public" | "entered";
+
 export type PublicPageMembershipPlansSectionInput = {
   "id": string;
-  "type": TypeF8eEnum;
+  "type": PublicPageMembershipPlansSectionTypeEnum;
   "enabled": boolean;
   "payload": Titled;
 };
+
+export type PublicPageMembershipPlansSectionTypeEnum = "membership_plans";
 
 export type PublicPageOrganizationEventsSectionInput = {
   "id": string;
-  "type": TypeD44Enum;
+  "type": PublicPageOrganizationEventsSectionTypeEnum;
   "enabled": boolean;
   "payload": Titled;
 };
 
+export type PublicPageOrganizationEventsSectionTypeEnum = "organization_events";
+
 export type PublicPageProjection = {
   "schema_version": number;
-  "kind": Kind33cEnum;
+  "kind": PublicMakerspaceKindEnum;
   "canonical_url": string;
   "title": string;
   "description": string;
@@ -29785,21 +29921,27 @@ export type PublicPageProjection = {
   "sections": Array<ProjectedPublicPageSection>;
 };
 
+export type PublicPageSectionGroupEnum = "about" | "gallery" | "team" | "testimonials" | "links" | "stats" | "location" | "upcoming_events" | "linked_makerspaces" | "organization_events" | "functional_content" | "membership_plans" | "sponsors" | "shop" | "crew" | "hero" | "live_counts" | "card_showcase" | "timeline" | "image_text" | "downloads" | "video";
+
 export type PublicPageSectionInput = PublicPageAboutSectionInput | PublicPageGallerySectionInput | PublicPageTeamSectionInput | PublicPageTestimonialsSectionInput | PublicPageLinksSectionInput | PublicPageStatsSectionInput | PublicPageLocationSectionInput | PublicPageUpcomingEventsSectionInput | PublicPageLinkedMakerspacesSectionInput | PublicPageOrganizationEventsSectionInput | PublicPageFunctionalContentSectionInput | PublicPageMembershipPlansSectionInput | PublicPageSponsorsSectionInput | PublicPageShopSectionInput | PublicPageCrewSectionInput | PublicPageHeroSectionInput | PublicPageLiveCountsSectionInput | PublicPageCardShowcaseSectionInput | PublicPageTimelineSectionInput | PublicPageImageTextSectionInput | PublicPageDownloadsSectionInput | PublicPageVideoSectionInput;
 
 export type PublicPageShopSectionInput = {
   "id": string;
-  "type": TypeF21Enum;
+  "type": PublicPageShopSectionTypeEnum;
   "enabled": boolean;
   "payload": Titled;
 };
 
+export type PublicPageShopSectionTypeEnum = "shop";
+
 export type PublicPageSponsorsSectionInput = {
   "id": string;
-  "type": TypeCf6Enum;
+  "type": PublicPageSponsorsSectionTypeEnum;
   "enabled": boolean;
   "payload": Titled;
 };
+
+export type PublicPageSponsorsSectionTypeEnum = "sponsors";
 
 export type PublicPageStats = {
   "title": string;
@@ -29808,24 +29950,30 @@ export type PublicPageStats = {
 
 export type PublicPageStatsSectionInput = {
   "id": string;
-  "type": TypeB6aEnum;
+  "type": PublicPageStatsSectionTypeEnum;
   "enabled": boolean;
   "payload": Stats;
 };
 
+export type PublicPageStatsSectionTypeEnum = "stats";
+
 export type PublicPageTeamSectionInput = {
   "id": string;
-  "type": Type247Enum;
+  "type": PublicPageTeamSectionTypeEnum;
   "enabled": boolean;
   "payload": PageTeam;
 };
 
+export type PublicPageTeamSectionTypeEnum = "team";
+
 export type PublicPageTestimonialsSectionInput = {
   "id": string;
-  "type": Type36dEnum;
+  "type": PublicPageTestimonialsSectionTypeEnum;
   "enabled": boolean;
   "payload": Testimonials;
 };
+
+export type PublicPageTestimonialsSectionTypeEnum = "testimonials";
 
 export type PublicPageTimeline = {
   "title": string;
@@ -29841,24 +29989,30 @@ export type PublicPageTimelineEntry = {
 
 export type PublicPageTimelineSectionInput = {
   "id": string;
-  "type": Type1aeEnum;
+  "type": PublicPageTimelineSectionTypeEnum;
   "enabled": boolean;
   "payload": PublicPageTimeline;
 };
 
+export type PublicPageTimelineSectionTypeEnum = "timeline";
+
 export type PublicPageUpcomingEventsSectionInput = {
   "id": string;
-  "type": Type7f5Enum;
+  "type": PublicPageUpcomingEventsSectionTypeEnum;
   "enabled": boolean;
   "payload": Titled;
 };
 
+export type PublicPageUpcomingEventsSectionTypeEnum = "upcoming_events";
+
 export type PublicPageVideoSectionInput = {
   "id": string;
-  "type": Type9d1Enum;
+  "type": PublicPageVideoSectionTypeEnum;
   "enabled": boolean;
   "payload": Video;
 };
+
+export type PublicPageVideoSectionTypeEnum = "video";
 
 export type PublicPayLink = {
   "makerspace": string;
@@ -29885,7 +30039,7 @@ export type PublicPlan = {
   "name": string;
   "description": string;
   "plan_type": PlanTypeEnum;
-  "interval": Interval9e4Enum;
+  "interval": MembershipPlanIntervalEnum;
   "custom_days": number | null;
   "fixed_end_date": string | null;
   "amount": string;
@@ -30108,7 +30262,7 @@ export type PublicShopCard = {
 
 export type PublicShopSection = {
   "id": string;
-  "type": TypeF21Enum;
+  "type": PublicPageShopSectionTypeEnum;
   "enabled": boolean;
   "payload": PublicShop;
 };
@@ -30152,7 +30306,7 @@ export type PublicSponsors = {
 
 export type PublicSponsorsSection = {
   "id": string;
-  "type": TypeCf6Enum;
+  "type": PublicPageSponsorsSectionTypeEnum;
   "enabled": boolean;
   "payload": PublicSponsors;
 };
@@ -30311,7 +30465,7 @@ export type PublicStatsRecentlyAdded = {
 
 export type PublicStatsSection = {
   "id": string;
-  "type": TypeB6aEnum;
+  "type": PublicPageStatsSectionTypeEnum;
   "enabled": boolean;
   "payload": PublicPageStats;
 };
@@ -30371,14 +30525,14 @@ export type PublicTeamEntry = ExplicitTeamEntry | MemberTeamEntry;
 
 export type PublicTeamSection = {
   "id": string;
-  "type": Type247Enum;
+  "type": PublicPageTeamSectionTypeEnum;
   "enabled": boolean;
   "payload": PublicTeam;
 };
 
 export type PublicTestimonialsSection = {
   "id": string;
-  "type": Type36dEnum;
+  "type": PublicPageTestimonialsSectionTypeEnum;
   "enabled": boolean;
   "payload": Testimonials;
 };
@@ -30390,7 +30544,7 @@ export type PublicTimeline = {
 
 export type PublicTimelineSection = {
   "id": string;
-  "type": Type1aeEnum;
+  "type": PublicPageTimelineSectionTypeEnum;
   "enabled": boolean;
   "payload": PublicTimeline;
 };
@@ -30404,7 +30558,7 @@ export type PublicToolCheckout = {
 
 export type PublicToolEvidenceUrlRequest = {
   "size"?: number;
-  "evidence_type": EvidenceType740Enum;
+  "evidence_type": ToolHandoverEvidencePhaseEnum;
   "content_type": string;
   "size_bytes"?: number | null;
 };
@@ -30458,7 +30612,7 @@ export type PublicUpcoming = {
 
 export type PublicUpcomingEventsSection = {
   "id": string;
-  "type": Type7f5Enum;
+  "type": PublicPageUpcomingEventsSectionTypeEnum;
   "enabled": boolean;
   "payload": PublicUpcoming;
 };
@@ -30470,7 +30624,7 @@ export type PublicVideo = {
 
 export type PublicVideoSection = {
   "id": string;
-  "type": Type9d1Enum;
+  "type": PublicPageVideoSectionTypeEnum;
   "enabled": boolean;
   "payload": PublicVideo;
 };
@@ -30506,8 +30660,8 @@ export type Publishing = {
   "state": string;
   "allowed_actions": Array<string>;
   "is_public": boolean;
-  "listing": ListingD06Enum;
-  "page_state": PageState0c7Enum;
+  "listing": EventProgrammeListingEnum;
+  "page_state": EventProgrammePageStateEnum;
   "registration_audience": string;
   "status": string;
   "website_released": boolean;
@@ -30539,10 +30693,6 @@ export type PurchaseResult = {
   "currency": string;
 };
 
-export type Purpose0faEnum = "recruiting";
-
-export type Purpose18eEnum = "participant" | "contributor";
-
 export type PushDevice = {
   "id": number;
   "provider": string;
@@ -30569,7 +30719,7 @@ export type QrCode = {
   "external_value": string;
   "target_type": QrCodeTargetTypeEnum;
   "target_id": number;
-  "status": Status37fEnum;
+  "status": EventIdCardStatusEnum;
   "created_at": string;
   "updated_at": string;
   "revoked_at": string | null;
@@ -30770,7 +30920,7 @@ export type QuizAttemptDetail = {
   "member_name": string;
   "number": number;
   "quiz_revision": number;
-  "status": Status113Enum;
+  "status": QuizAttemptStatusEnum;
   "result": unknown;
   "submitted_at": string;
   "graded_at": string | null;
@@ -30780,10 +30930,16 @@ export type QuizAttemptDetail = {
   "schema": unknown;
 };
 
+export type QuizAttemptList = {
+  "count": number;
+  "truncated": boolean;
+  "results": Array<QuizAttemptStaff>;
+};
+
 export type QuizAttemptMember = {
   "id": number;
   "number": number;
-  "status": Status113Enum;
+  "status": QuizAttemptStatusEnum;
   "submitted_at": string;
   "result": {
   [key: string]: unknown;
@@ -30797,11 +30953,13 @@ export type QuizAttemptStaff = {
   "member_name": string;
   "number": number;
   "quiz_revision": number;
-  "status": Status113Enum;
+  "status": QuizAttemptStatusEnum;
   "result": unknown;
   "submitted_at": string;
   "graded_at": string | null;
 };
+
+export type QuizAttemptStatusEnum = "pending_review" | "passed" | "failed";
 
 export type QuizAttemptSubmit = {
   "answers": unknown;
@@ -30818,6 +30976,12 @@ export type QuizInput = {
   "title": string;
   "description"?: string;
   "schema": unknown;
+};
+
+export type QuizList = {
+  "count": number;
+  "truncated": boolean;
+  "results": Array<QuizListItem>;
 };
 
 export type QuizListItem = {
@@ -30837,9 +31001,17 @@ export type QuizMember = {
   "title": string;
   "description": string;
   "revision": number;
+  "attempts_left": number | null;
   "schema": {
   [key: string]: unknown;
 };
+};
+
+export type QuizMemberListItem = {
+  "id": number;
+  "title": string;
+  "description": string;
+  "revision": number;
   "attempts_left": number | null;
 };
 
@@ -30864,6 +31036,9 @@ export type QuizQuestionSummary = {
   "max_points": number;
   "choices": {
   [key: string]: number;
+};
+  "option_labels": {
+  [key: string]: string;
 };
 };
 
@@ -30987,7 +31162,7 @@ export type Readiness = {
 };
 
 export type ReadinessCheck = {
-  "code": Code876Enum;
+  "code": BookingReadinessCheckCodeEnum;
   "state": ReadinessCheckStateEnum;
   "detail": string;
   "certifications"?: Array<string>;
@@ -31010,10 +31185,6 @@ export type ReadinessItemStatusEnum = "ready" | "missing" | "action" | "unavaila
 export type Reason = {
   "reason"?: string;
 };
-
-export type Reason870Enum = "bounce" | "complaint";
-
-export type ReasonCode1c6Enum = "approved" | "policy_cap" | "category_cap" | "ineligible" | "insufficient_evidence" | "receipt_mismatch" | "attendance_required" | "need_based" | "tier_award" | "budget_available" | "waitlisted" | "declined" | "information_required" | "deadline_extension" | "attendance_exception" | "receipt_shared" | "decision_correction" | "no_liability" | "other";
 
 export type ReasonCommand = {
   "operation_id": string;
@@ -31129,7 +31300,7 @@ export type ReceiptAllocationOverrideCommand = {
   "receipt_total_minor": number;
   "original_currency": string;
   "allocations": Array<Allocation>;
-  "reason_code": ReasonCode1c6Enum;
+  "reason_code": EventReimbursementReasonCodeEnum;
   "note": string;
 };
 
@@ -31262,14 +31433,14 @@ export type RecipientRole = {
 };
 
 export type RecipientRule = {
-  "kind": KindE56Enum;
+  "kind": NotificationRecipientKindEnum;
   "role_id"?: number | null;
   "user_id"?: number | null;
   "scope"?: RecipientScope;
 };
 
 export type RecipientRuleOutput = {
-  "kind": KindE56Enum;
+  "kind": NotificationRecipientKindEnum;
   "role_id"?: number | null;
   "user_id"?: number | null;
   "scope"?: RecipientScope;
@@ -31409,7 +31580,7 @@ export type Refund = {
   "status": RefundStatusEnum;
   "provider": RefundProviderEnum;
   "reason": string;
-  "method": Method2edEnum;
+  "method": ManualSettlementMethodEnum;
   "reference": string;
   "refunded_at": string | null;
   "created_at": string;
@@ -31520,8 +31691,6 @@ export type RegisterBulkInput = {
 };
 
 export type RegisterBulkInputActionEnum = "assign_title" | "move_unit" | "send_reminder" | "issue_cards" | "email_cards";
-
-export type RegistrationAudienceCa2Enum = "members" | "accounts" | "invite" | "participating_organizations";
 
 export type RegistrationCharges = {
   "owner": string;
@@ -31684,10 +31853,6 @@ export type RejectRequest = {
   "reason": string;
 };
 
-export type RejoinDuesRuleEnum = "never" | "once" | "each_join" | "after_lapse";
-
-export type RejoinRuleEnum = "never" | "once" | "each_join" | "after_lapse";
-
 export type RelatedBooking = {
   "booking_id": number;
   "space_name": string;
@@ -31794,8 +31959,6 @@ export type RemoveMemberInput = {
   "expected_version": number;
   "member_id": number;
 };
-
-export type RenderSchemaVersion6daEnum = 1 | 2;
 
 export type RenewalConfirm = {
   "answers"?: unknown | null;
@@ -31927,7 +32090,7 @@ export type ReplacementInput = {
 export type ReplacementOutput = {
   "booking_id": number;
   "replaces_booking_id": number;
-  "status": Status219Enum;
+  "status": BookingBroadcastTargetStatusEnum;
 };
 
 export type Replay = {
@@ -32155,8 +32318,8 @@ export type ReportScheduleFilters = {
   "start"?: string;
   "end"?: string;
   "window_days"?: number;
-  "status"?: Status66aEnum;
-  "subject_type"?: SubjectType4a3Enum;
+  "status"?: PaymentStatusEnum;
+  "subject_type"?: PaymentSubjectTypeEnum;
   "months"?: number;
   "subject_kind"?: string;
   "subject_id"?: number;
@@ -32246,8 +32409,6 @@ export type RequestDetail = {
   "award"?: AwardDetail | null;
 };
 
-export type RequestedKindEnum = "makerspace" | "organization";
-
 export type RequestedWindow = {
   "starts_at": string;
   "ends_at": string;
@@ -32323,7 +32484,7 @@ export type RequiredSubmissionEnum = "none" | "any_stage" | "stage" | "final_sta
 export type RequirementCompletion = {
   "operation_id": string;
   "expected_version": number;
-  "kind": KindA1dEnum;
+  "kind": EventContributorRequirementKindEnum;
   "reference_id": number;
 };
 
@@ -32331,7 +32492,7 @@ export type RequirementOverride = {
   "operation_id": string;
   "expected_version": number;
   "shift_id"?: number | null;
-  "kind": KindA1dEnum;
+  "kind": EventContributorRequirementKindEnum;
   "reference_id": number;
   "reason": string;
 };
@@ -32371,13 +32532,15 @@ export type ResolveInput = {
   "resolution_note": string;
 };
 
-export type ResourceSlotEnum = "logo" | "selected_member_photo" | "certificate_verification_qr" | "event_credential_qr";
+export type ResourceAllowanceLevelEnum = "ok" | "warning" | "limit";
 
-export type ResponseResultEnum = "pending" | "succeeded" | "retryable_failed" | "failed";
+export type ResourceAllowanceUnitEnum = "count" | "bytes" | "amount";
+
+export type ResourceSlotEnum = "logo" | "selected_member_photo" | "certificate_verification_qr" | "event_credential_qr";
 
 export type RestoreCreate = {
   "archive": string;
-  "kind": KindB02Enum;
+  "kind": BackupRestoreOperationKindEnum;
 };
 
 export type RestoreDecision = {
@@ -32402,7 +32565,7 @@ export type RestoreDrillReportOutcomeEnum = "passed" | "failed";
 export type RestoreOperation = {
   "id": string;
   "archive": string;
-  "kind": KindB02Enum;
+  "kind": BackupRestoreOperationKindEnum;
   "stage": RestoreOperationStageEnum;
   "decision": RestoreOperationDecisionEnum;
   "restore_diff": unknown;
@@ -32446,8 +32609,6 @@ export type Result = {
 };
 
 export type ResultCodeEnum = "ok" | "out_of_labels" | "paper_empty" | "offline" | "printer_error" | "unknown_error";
-
-export type ResultEnum = "pending" | "succeeded" | "retryable_failed" | "failed";
 
 export type ResultEnvelope = {
   "id": number;
@@ -32784,7 +32945,7 @@ export type RevisionMetadata = {
 };
 
 export type RevisionSummary = {
-  "section_types": Array<SectionTypesEnum>;
+  "section_types": Array<PublicPageSectionGroupEnum>;
 };
 
 export type Revoke = {
@@ -32815,10 +32976,6 @@ export type Role = {
   "member_id"?: number;
   "member_name"?: string;
 };
-
-export type Role4a6Enum = "space_manager" | "inventory_manager" | "print_manager" | "machine_manager" | "event_manager" | "booking_manager" | "handover" | "technician" | "shop_manager" | "fundraising" | "custom";
-
-export type Role5a6Enum = "attendee" | "speaker" | "mentor" | "judge" | "volunteer" | "crew" | "organiser";
 
 export type RoleId = {
   "role_id": number;
@@ -32864,8 +33021,6 @@ export type RoleReason = {
   "reason": string;
 };
 
-export type RolesEnum = "attendee" | "speaker" | "mentor" | "judge" | "volunteer" | "crew" | "organiser";
-
 export type RoleSlugEnum = "space_manager" | "inventory_manager" | "machine_manager" | "event_manager" | "booking_manager" | "handover" | "technician" | "shop_manager" | "fundraising";
 
 export type RoleStateEnum = "draft" | "proposed" | "applied" | "approved" | "declined" | "withdrawn" | "revoked" | "completed";
@@ -32909,7 +33064,7 @@ export type RoomOutage = {
 export type RoomOutageModeEnum = "block" | "warn";
 
 export type RoomResult = {
-  "mode": Mode224Enum;
+  "mode": EventVenueRoomModeEnum;
   "status": RoomResultStatusEnum;
   "booking_id": number | null;
   "booking_status": string | null;
@@ -32921,7 +33076,7 @@ export type RoomResult = {
 export type RoomResultStatusEnum = "linked" | "failed";
 
 export type RoomStep = {
-  "mode": Mode224Enum;
+  "mode": EventVenueRoomModeEnum;
   "space_id"?: number;
   "member_id"?: number;
   "booking_id"?: number;
@@ -33091,7 +33246,7 @@ export type RowKindEnum = "status" | "machine" | "consumption" | "failure";
 export type RsvpInput = {
   "operation_id": string;
   "expected_version": number;
-  "decision": Decision25cEnum;
+  "decision": HackathonRsvpDecisionEnum;
 };
 
 export type SalesSettings = {
@@ -33315,7 +33470,7 @@ export type Schedule = {
 };
 
 export type ScheduleEntry = {
-  "layer": LayerEnum;
+  "layer": StaffScheduleLayerEnum;
   "area": string;
   "id": number;
   "title": string;
@@ -33329,8 +33484,6 @@ export type ScheduleGroup = {
   "area": string;
   "count": number;
 };
-
-export type SchemaVersionEnum = 1;
 
 export type ScopeModeEnum = "machine" | "full" | "handover";
 
@@ -33386,8 +33539,6 @@ export type Sections = {
 
 export type SectionsEnum = "events" | "machines" | "printing" | "lending" | "community";
 
-export type SectionTypesEnum = "about" | "gallery" | "team" | "testimonials" | "links" | "stats" | "location" | "upcoming_events" | "linked_makerspaces" | "organization_events" | "functional_content" | "membership_plans" | "sponsors" | "shop" | "crew" | "hero" | "live_counts" | "card_showcase" | "timeline" | "image_text" | "downloads" | "video";
-
 export type SecurityActivity = {
   "id": number;
   "action": string;
@@ -33435,23 +33586,23 @@ export type SecuritySettings = {
   "settings": Array<SecuritySetting>;
   "can_edit": boolean;
   "can_lock": boolean;
-  "edited_as": EffectiveEnum | NullEnum | null;
+  "edited_as": PlatformSettingScopeEnum | NullEnum | null;
 };
 
 export type Seed = {
   "seed_id": string;
   "seed_version": number;
-  "theme": Theme464Enum;
+  "theme": CardDesignThemeEnum;
   "document": BadgeDocument;
   "stock": string | null;
 };
 
 export type SeedInstall = {
-  "kind": Kind274Enum;
-  "theme": Theme464Enum;
+  "kind": CertificateSeedKindEnum;
+  "theme": CardDesignThemeEnum;
   "seed_id": string;
   "seed_version": number;
-  "stock"?: Stock88dEnum | NullEnum | null;
+  "stock"?: CertificateSeedStockEnum | NullEnum | null;
   "operation_id": string;
   "expected_version": number;
 };
@@ -33475,11 +33626,11 @@ export type SeedPage = {
 };
 
 export type SeedSelection = {
-  "kind": Kind274Enum;
-  "theme": Theme464Enum;
+  "kind": CertificateSeedKindEnum;
+  "theme": CardDesignThemeEnum;
   "seed_id": string;
   "seed_version": number;
-  "stock"?: Stock88dEnum | NullEnum | null;
+  "stock"?: CertificateSeedStockEnum | NullEnum | null;
 };
 
 export type SegmentChoice = {
@@ -33497,7 +33648,7 @@ export type SelfHostMoveCreate = {
 
 export type SelfHostMoveRequest = {
   "id": string;
-  "status": Status897Enum;
+  "status": SelfHostMoveRequestStatusEnum;
   "status_label": string;
   "note": string;
   "requested_at": string;
@@ -33505,6 +33656,8 @@ export type SelfHostMoveRequest = {
   "decision_note": string;
   "exported_at": string | null;
 };
+
+export type SelfHostMoveRequestStatusEnum = "requested" | "approved" | "exporting" | "exported" | "rejected" | "failed" | "cancelled";
 
 export type SelfHostMoveStatus = {
   "request": SelfHostMoveRequest | null;
@@ -33526,15 +33679,13 @@ export type Sentry = {
   "sample_rate": number;
 };
 
-export type SentToEmailEnum = "active" | "expired" | "revoked" | "redeemed";
-
 export type SeriesCollaborationInbox = {
   "id": number;
   "series_id": number;
   "series_title": string;
   "host_name": string;
   "host_slug": string;
-  "status": StatusB9dEnum;
+  "status": EventCollaborationStatusEnum;
   "next_occurrence_at": string;
   "created_at": string;
   "responded_at": string | null;
@@ -33550,7 +33701,7 @@ export type SeriesCollaborator = {
   "makerspace_id": number;
   "makerspace_name": string;
   "makerspace_slug": string;
-  "status": StatusB9dEnum;
+  "status": EventCollaborationStatusEnum;
   "invited_by_id": number | null;
   "responded_by_id": number | null;
   "created_at": string;
@@ -33771,13 +33922,13 @@ export type ServiceStart = {
 };
 
 export type ServiceStateChange = {
-  "subject_type": SubjectType0b3Enum;
+  "subject_type": MaintenanceIssueSubjectTypeEnum;
   "subject_id": number;
   "in_service": boolean;
   "reason"?: string;
   "expected_back_at"?: string | null;
   "quantity"?: number | null;
-  "mode"?: ModeCbbEnum;
+  "mode"?: MaintenanceServiceRestrictionEnum;
   "issue_id"?: number | null;
 };
 
@@ -33909,12 +34060,6 @@ export type SetupState = {
   "modules_chosen": boolean;
 };
 
-export type Severity6c1Enum = "info" | "maintenance" | "policy" | "warning";
-
-export type SeverityCbbEnum = "block" | "warn";
-
-export type SeverityE88Enum = "low" | "medium" | "high" | "critical";
-
 export type ShareRead = {
   "id": number;
   "award_id": number;
@@ -33947,11 +34092,11 @@ export type SheetPreview = {
 };
 
 export type SheetPreviewRequest = {
-  "status"?: Status0f8Enum;
+  "status"?: CardSheetJobStatusEnum;
   "card_ids"?: Array<number>;
   "plan_id"?: number;
   "expiring_within_days"?: number;
-  "roles"?: Array<RolesEnum>;
+  "roles"?: Array<EventCardRoleEnum>;
   "checked_in"?: boolean | null;
   "status_set"?: StatusSetEnum;
   "paper"?: PaperEnum;
@@ -33999,7 +34144,7 @@ export type ShelfCheckWrite = {
 };
 
 export type ShelfClear = {
-  "target_type"?: TargetTypeAa6Enum;
+  "target_type"?: DeviceLocateTargetTypeEnum;
   "target_id"?: string;
 };
 
@@ -34028,7 +34173,7 @@ export type ShelfResult = {
 };
 
 export type ShelfShow = {
-  "target_type": TargetTypeAa6Enum;
+  "target_type": DeviceLocateTargetTypeEnum;
   "target_id": string;
   "mode"?: ShelfShowModeEnum;
   "duration_seconds"?: number;
@@ -34038,7 +34183,7 @@ export type ShelfShow = {
 export type ShelfShowModeEnum = "point" | "light";
 
 export type ShelfTarget = {
-  "target_type": TargetTypeAa6Enum;
+  "target_type": DeviceLocateTargetTypeEnum;
   "target_id": string;
 };
 
@@ -34046,10 +34191,10 @@ export type Shift = {
   "id": number;
   "event_id": number;
   "version": number;
-  "state": StateFf1Enum;
+  "state": EventShiftStateEnum;
   "allowed_actions": Array<string>;
   "posting_id": number;
-  "kind": Kind4e1Enum;
+  "kind": EventShiftKindEnum;
   "starts_at": string;
   "ends_at": string;
   "task": string;
@@ -34070,7 +34215,7 @@ export type ShiftWrite = {
   "operation_id": string;
   "expected_version": number;
   "posting_id"?: number;
-  "kind"?: Kind4e1Enum;
+  "kind"?: EventShiftKindEnum;
   "mentor_assignment_id"?: number | null;
   "starts_at"?: string;
   "ends_at"?: string;
@@ -34085,7 +34230,7 @@ export type ShiftWrite = {
   [key: string]: unknown | null;
 };
   "permission_preset"?: Array<string>;
-  "state"?: StateFf1Enum;
+  "state"?: EventShiftStateEnum;
   "cancel_bookings"?: boolean;
   "reason"?: string;
 };
@@ -34188,11 +34333,13 @@ export type ShopComponent = {
 };
 
 export type ShopDeskPayment = {
-  "method"?: Method087Enum;
+  "method"?: ShopDeskPaymentMethodEnum;
   "reference"?: string;
   "received_at"?: string | null;
   "hand_over"?: boolean;
 };
+
+export type ShopDeskPaymentMethodEnum = "cash" | "upi" | "card_machine";
 
 export type ShopEmailCode = {
   "email": string;
@@ -34288,7 +34435,7 @@ export type ShopPosQuote = {
 export type ShopPosSale = {
   "lines": Array<ShopLineInput>;
   "member_id"?: number | null;
-  "method"?: Method087Enum;
+  "method"?: ShopDeskPaymentMethodEnum;
   "reference"?: string;
   "received_at"?: string | null;
   "hand_over"?: boolean;
@@ -34491,6 +34638,7 @@ export type ShopSettings = {
   "policy_text"?: string;
   "pickup_note"?: string;
   "updated_at": string;
+  "currency": string;
 };
 
 export type ShopStaffOrder = {
@@ -34872,7 +35020,7 @@ export type SkippedRow = {
   "reason": SkippedRowReasonEnum;
 };
 
-export type SkippedRowReasonEnum = "no_name" | "bad_email" | "duplicate_in_file" | "already_in_programme";
+export type SkippedRowReasonEnum = "no_name" | "name_too_long" | "bad_email" | "invalid_answers" | "duplicate_in_file" | "already_in_programme";
 
 export type SlugEnum = "privacy" | "terms";
 
@@ -34905,7 +35053,7 @@ export type SmsTest = {
 
 export type Snapshot = {
   "schema_version": number;
-  "state": StateE91Enum;
+  "state": PrinterStatusSnapshotStateEnum;
   "progress_percent": number | null;
   "layer_current": number | null;
   "layer_total": number | null;
@@ -34941,7 +35089,7 @@ export type SocialLogin = {
   "redirect_uri"?: string;
   "id_token": string;
   "nonce": string;
-  "surface": Surface356Enum;
+  "surface": MemberStaffSurfaceEnum;
   "delivery": DeliveryEnum;
   "client_platform": ClientPlatformEnum;
   "apple_name"?: string;
@@ -34967,7 +35115,7 @@ export type SocialLoginResult = SocialLoginResponse | MFAChallengeResponse;
 
 export type SocialNonce = {
   "provider": string;
-  "surface": Surface356Enum;
+  "surface": MemberStaffSurfaceEnum;
   "delivery": DeliveryEnum;
   "client_platform": ClientPlatformEnum;
   "challenge"?: string;
@@ -34984,12 +35132,6 @@ export type Source = {
   "decision_uuid": string;
   "decision_sequence": number;
 };
-
-export type Source04fEnum = "makerspace_public" | "entered";
-
-export type Source57dEnum = "loan" | "booking" | "machine_job" | "session" | "staff";
-
-export type SourceA69Enum = "public" | "invited";
 
 export type SourceDescriptor = {
   "source_kind": string;
@@ -35013,19 +35155,17 @@ export type SourceDescriptor = {
 
 export type SourceDescriptorTimingEnum = "immediate" | "deferred" | "digest";
 
-export type SourceEd5Enum = "member_qr" | "staff" | "device";
-
-export type SourceEfcEnum = "space" | "builtin";
-
 export type SpaceArchiveJobQueued = {
   "archive_id": string;
   "job": ArchiveJob | null;
 };
 
 export type SpaceArchiveKeyAction = {
-  "action": Action713Enum;
+  "action": SpaceArchiveKeyActionEnum;
   "confirm_slug": string;
 };
+
+export type SpaceArchiveKeyActionEnum = "reencrypt" | "purge";
 
 export type SpaceCard = {
   "name": string;
@@ -35074,7 +35214,7 @@ export type SpaceHealthPlan = {
 
 export type SpaceHealthProblem = {
   "key": string;
-  "status": Status00eEnum;
+  "status": PlatformMonitoringHealthStatusEnum;
   "message": string;
   "fix_url": string | null;
 };
@@ -35113,7 +35253,7 @@ export type SpaceHostingInvoice = {
   "billing_contact_ids": Array<number>;
   "period_start": string | null;
   "period_end": string | null;
-  "status": StatusCfcEnum;
+  "status": HostingInvoiceStatusEnum;
   "overdue": boolean;
   "paid_at": string | null;
   "voided_at": string | null;
@@ -35133,7 +35273,7 @@ export type SpaceImageAdapter = {
   "last_test_error": string;
   "use_platform_provider": boolean;
   "platform_available": boolean;
-  "effective": EffectiveEnum | NullEnum | null;
+  "effective": PlatformSettingScopeEnum | NullEnum | null;
 };
 
 export type SpaceImageFinalizeRequest = {
@@ -35208,6 +35348,8 @@ export type SpaceLimitsUsage = {
   "rows": Array<LimitUsageRow>;
 };
 
+export type SpaceNoticeAudienceEnum = "members" | "public";
+
 export type SpaceNoticeImageInput = {
   "file": string;
   "alt_text": string;
@@ -35234,7 +35376,7 @@ export type SpaceNoticeStaff = {
   "link_url": string;
   "link_label": string;
   "pinned": boolean;
-  "audience": AudienceA8eEnum;
+  "audience": SpaceNoticeAudienceEnum;
   "starts_at": string;
   "ends_at": string | null;
   "starts_local": string;
@@ -35263,14 +35405,12 @@ export type SpaceNoticeWrite = {
   "link_url"?: string;
   "link_label"?: string;
   "pinned"?: boolean;
-  "audience"?: AudienceA8eEnum;
+  "audience"?: SpaceNoticeAudienceEnum;
   "starts_at"?: string;
   "ends_at"?: string | null;
   "starts_local"?: string;
   "ends_local"?: string | null;
 };
-
-export type SpaceNounEnum = "makerspace" | "organization";
 
 export type SpacePack = {
   "format": SpacePackFormatEnum;
@@ -35376,7 +35516,7 @@ export type SpaceRestoreStageEnum = "requested" | "staging" | "preview_ready" | 
 export type SpaceRow = {
   "slug": string;
   "name": string;
-  "kind": Kind33cEnum;
+  "kind": PublicMakerspaceKindEnum;
   "role_title": string | null;
 };
 
@@ -35598,7 +35738,7 @@ export type Spool = {
   "slot": number;
   "material"?: string;
   "colour"?: string;
-  "remaining_percent"?: string | null;
+  "remaining_percent"?: number | null;
 };
 
 export type StaffAction = {
@@ -35613,12 +35753,12 @@ export type StaffAllowanceRow = {
   "amounts"?: Array<CurrencyLimitUsage> | null;
   "key": string;
   "label": string;
-  "unit": Unit5d7Enum;
+  "unit": ResourceAllowanceUnitEnum;
   "limit": number;
   "used": number | null;
   "remaining": number | null;
   "percent": number | null;
-  "level": Level0cbEnum;
+  "level": ResourceAllowanceLevelEnum;
   "areas": Array<AreasEnum>;
 };
 
@@ -35659,7 +35799,7 @@ export type StaffBusyBlock = {
   "starts_at": string;
   "ends_at": string;
   "kind": StaffBusyBlockKindEnum;
-  "severity": SeverityCbbEnum;
+  "severity": MaintenanceServiceRestrictionEnum;
   "reason": string;
 };
 
@@ -35730,7 +35870,7 @@ export type StaffCardSkippedReasonEnum = "not_found" | "quota" | "already_issued
 export type StaffCardSummary = {
   "id": number;
   "number": string;
-  "status": Status5dbEnum;
+  "status": CardVerificationStatusEnum;
   "issued_at": string;
   "revoked_at": string | null;
   "revoked_reason": string;
@@ -35743,12 +35883,12 @@ export type StaffClaim = {
   "id": number;
   "payment_id": number;
   "subject_label": string;
-  "method": Method119Enum;
+  "method": PaymentClaimMethodEnum;
   "reference": string;
   "paid_on": string;
   "amount": string;
   "currency": string;
-  "status": Status568Enum;
+  "status": PaymentClaimStatusEnum;
   "decision_note": string;
   "decided_at": string | null;
   "created_at": string;
@@ -35768,7 +35908,7 @@ export type StaffClaimCommand = {
 export type StaffClaimRow = {
   "share_id": number | null;
   "version": number;
-  "state": StateAe7Enum;
+  "state": HackathonPrizeClaimStateEnum;
   "country": string;
   "method": string;
   "masked_details": string;
@@ -35792,7 +35932,7 @@ export type StaffErasure = {
   "membership": number;
   "member_name": string;
   "member_email": string;
-  "status": StatusAf3Enum;
+  "status": MembershipErasureRequestStatusEnum;
   "member_note": string;
   "decision_note": string;
   "created_at": string;
@@ -35849,7 +35989,7 @@ export type StaffGrantInviteCreated = {
 };
 
 export type StaffGrantInviteInput = {
-  "permissions": Array<PermissionsAbdEnum>;
+  "permissions": Array<EventStaffGrantPermissionsEnum>;
   "email"?: string;
   "send_email"?: boolean;
   "role_label"?: RoleLabelEnum | BlankEnum;
@@ -35882,13 +36022,13 @@ export type StaffIncidentCreate = {
   "event_id"?: number | null;
   "loan_id"?: number | null;
   "booking_id"?: number | null;
-  "kind"?: Kind81eEnum;
-  "severity"?: SeverityE88Enum;
+  "kind"?: MaintenanceIncidentKindEnum;
+  "severity"?: MaintenanceIncidentSeverityEnum;
   "title": string;
   "description"?: string;
   "location"?: string;
   "occurred_at"?: string;
-  "area"?: AreaAe5Enum;
+  "area"?: MaintenanceIncidentAreaEnum;
   "involved_user_id"?: number | null;
   "involved_note"?: string;
   "sponsor_user_id"?: number | null;
@@ -36001,7 +36141,7 @@ export type StaffMemberActivity = {
   "member_id": number;
   "areas": Array<MemberActivityArea>;
   "errors": Array<string>;
-  "access_status"?: AccessStatus725Enum;
+  "access_status"?: MemberAccountAccessStatusEnum;
   "is_member"?: boolean;
   "person"?: MemberActivityPerson;
 };
@@ -36017,7 +36157,7 @@ export type StaffMembership = {
   "user": User;
   "makerspace_id": number;
   "makerspace_slug": string;
-  "role"?: Role4a6Enum;
+  "role"?: MakerspaceMembershipRoleEnum;
   "created_at": string;
 };
 
@@ -36034,8 +36174,8 @@ export type StaffMfaResetResultRuleEnum = "superadmin" | "space_manager";
 
 export type StaffOrder = {
   "id": number;
-  "kind": Kind32aEnum;
-  "status": Status910Enum;
+  "kind": EventOrderKindEnum;
+  "status": EventOrderStatusEnum;
   "event": number | null;
   "series": number | null;
   "event_title": string;
@@ -36066,7 +36206,7 @@ export type StaffOrderList = {
 
 export type StaffPass = {
   "id": number;
-  "kind": Kind2c0Enum;
+  "kind": GuestPassKindEnum;
   "status": string;
   "valid_from": string;
   "valid_until": string;
@@ -36088,9 +36228,9 @@ export type StaffPass = {
 
 export type StaffPayment = {
   "id": number;
-  "subject_type": SubjectType4a3Enum;
+  "subject_type": PaymentSubjectTypeEnum;
   "subject_label": string;
-  "status"?: Status66aEnum;
+  "status"?: PaymentStatusEnum;
   "amount": string;
   "currency": string;
   "checkout_url": string;
@@ -36101,20 +36241,20 @@ export type StaffPayment = {
 
 export type StaffPaymentSummary = {
   "id": number;
-  "status": Status66aEnum;
+  "status": PaymentStatusEnum;
   "amount": string;
   "currency": string;
 };
 
 export type StaffPhotoFinalize = {
   "object_key": string;
-  "content_type"?: ContentType12dEnum;
+  "content_type"?: ImageUploadContentTypeEnum;
   "holder_consented": boolean;
 };
 
 export type StaffPhotoPresign = {
   "size"?: number;
-  "content_type": ContentType12dEnum;
+  "content_type": ImageUploadContentTypeEnum;
 };
 
 export type StaffPhotoResult = {
@@ -36127,7 +36267,7 @@ export type StaffPresenceEnd = {
 
 export type StaffPresenceStart = {
   "duration_minutes": number;
-  "status"?: StatusC05Enum;
+  "status"?: PresenceStartStatusEnum;
   "project_id"?: number | null;
   "hide_on_display"?: boolean;
   "latitude"?: number;
@@ -36152,7 +36292,7 @@ export type StaffRole = {
   "machines": Array<{
   [key: string]: unknown;
 }>;
-  "status"?: Status37fEnum;
+  "status"?: EventIdCardStatusEnum;
   "mfa_enabled": boolean;
   "granted_at": string;
   "revoked_at"?: string | null;
@@ -36216,17 +36356,19 @@ export type StaffRoleRevoke = {
 export type StaffRsvpInput = {
   "operation_id": string;
   "expected_version": number;
-  "decision": Decision25cEnum;
+  "decision": HackathonRsvpDecisionEnum;
   "reason_code": string;
 };
 
 export type StaffSchedule = {
-  "layers": Array<LayersEnum>;
+  "layers": Array<StaffScheduleLayerEnum>;
   "entries": Array<ScheduleEntry>;
   "groups": Array<ScheduleGroup>;
   "from": string;
   "to": string;
 };
+
+export type StaffScheduleLayerEnum = "bookings" | "events" | "machine_jobs" | "maintenance" | "shifts" | "loans" | "downtime" | "followups";
 
 export type StaffScope = {
   "value_ids": Array<number>;
@@ -36243,7 +36385,7 @@ export type StaffSession = {
   "machine_id": number;
   "machine_name": string;
   "machine_type_name": string;
-  "source": SourceEd5Enum;
+  "source": MachineSessionSourceEnum;
   "status": string;
   "started_at": string;
   "ended_at": string | null;
@@ -36273,7 +36415,7 @@ export type StaffSessionStart = {
 
 export type StaffSettlement = {
   "id": number;
-  "method": Method2edEnum;
+  "method": ManualSettlementMethodEnum;
   "reference": string;
   "received_at": string;
   "recorded_at": string;
@@ -36334,7 +36476,7 @@ export type StaffWaitlistEntry = {
   "product": number;
   "product_name": string;
   "quantity": number;
-  "status": Status5beEnum;
+  "status": LoanWaitlistEntryStatusEnum;
   "position": number | null;
   "offered_at": string | null;
   "offer_expires_at": string | null;
@@ -36364,8 +36506,6 @@ export type Stage = {
 }>;
   "standing": number;
 };
-
-export type Stage466Enum = "application" | "shortlisted" | "accepted_rsvp" | "pre_event" | "post_event";
 
 export type StageActivationCommand = {
   "operation_id": string;
@@ -36420,7 +36560,7 @@ export type StageAssignment = {
 
 export type StageAssignmentPreviewInput = {
   "seed"?: string;
-  "strategy"?: StrategyD33Enum;
+  "strategy"?: HackathonStageAssignmentStrategyEnum;
 };
 
 export type StageCommand = {
@@ -36449,13 +36589,13 @@ export type StageCreateInput = {
   "guidance"?: string;
   "opens_at"?: string | null;
   "closes_at"?: string | null;
-  "assignment_strategy"?: AssignmentStrategyEnum;
+  "assignment_strategy"?: HackathonStageAssignmentStrategyEnum;
 };
 
 export type StageCustomFieldInput = {
   "key": string;
   "label": string;
-  "type": Type188Enum;
+  "type": EventSubmissionCustomFieldTypeEnum;
   "required"?: boolean;
   "choices"?: Array<string>;
   "help"?: string;
@@ -36466,8 +36606,8 @@ export type StageDefinition = {
   "id": number;
   "slug": string;
   "title": string;
-  "stage": Stage466Enum;
-  "state"?: StateE8dEnum;
+  "stage": EventStageFormStageEnum;
+  "state"?: EventStageFormStateEnum;
   "version"?: number;
   "form_id": string;
   "current_revision_id": number | null;
@@ -36491,8 +36631,8 @@ export type StageDefinitionDetail = {
   "id": number;
   "slug": string;
   "title": string;
-  "stage": Stage466Enum;
-  "state"?: StateE8dEnum;
+  "stage": EventStageFormStageEnum;
+  "state"?: EventStageFormStateEnum;
   "version"?: number;
   "form_id": string;
   "current_revision_id": number | null;
@@ -36510,7 +36650,130 @@ export type StageDefinitionDetail = {
   "due_event_offset_seconds"?: number | null;
   "reminder_offsets"?: unknown;
   "lock_on_next_stage"?: boolean;
-  "schema": string;
+  "schema": {
+  "schema_version": 2;
+  "form_id": string;
+  "revision": number;
+  "questions": Array<{
+  "id": string;
+  "label": string;
+  "type": "short_text" | "long_text" | "number" | "date" | "date_of_birth" | "single_choice" | "multi_choice" | "yes_no" | "email" | "phone" | "url" | "asset_reference" | "age_at_event" | "emergency_contact" | "money" | "file" | "itinerary" | "linear_scale" | "rating" | "grid_single" | "grid_multi" | "dropdown" | "time" | "signature";
+  "required": boolean;
+  "help"?: string;
+  "placeholder"?: string;
+  "options"?: Array<{
+  "id": string;
+  "label": string;
+  "other"?: boolean;
+}>;
+  "bounds"?: {
+  "min_length"?: number;
+  "max_length"?: number;
+  "other_max_length"?: number;
+  "min_selections"?: number;
+  "max_selections"?: number;
+  "min"?: number;
+  "max"?: number;
+};
+  "show_if"?: {
+  "field_id": string;
+  "op": "eq" | "ne" | "in" | "contains" | "is_set" | "gt" | "gte" | "lt" | "lte";
+  "value"?: string | number | boolean | Array<string | number | boolean>;
+} | {
+  "all": Array<{
+  "field_id": string;
+  "op": "eq" | "ne" | "in" | "contains" | "is_set" | "gt" | "gte" | "lt" | "lte";
+  "value"?: string | number | boolean | Array<string | number | boolean>;
+} | {
+  "all": Array<{
+  "field_id": string;
+  "op": "eq" | "ne" | "in" | "contains" | "is_set" | "gt" | "gte" | "lt" | "lte";
+  "value"?: string | number | boolean | Array<string | number | boolean>;
+}>;
+} | {
+  "any": Array<{
+  "field_id": string;
+  "op": "eq" | "ne" | "in" | "contains" | "is_set" | "gt" | "gte" | "lt" | "lte";
+  "value"?: string | number | boolean | Array<string | number | boolean>;
+}>;
+}>;
+} | {
+  "any": Array<{
+  "field_id": string;
+  "op": "eq" | "ne" | "in" | "contains" | "is_set" | "gt" | "gte" | "lt" | "lte";
+  "value"?: string | number | boolean | Array<string | number | boolean>;
+} | {
+  "all": Array<{
+  "field_id": string;
+  "op": "eq" | "ne" | "in" | "contains" | "is_set" | "gt" | "gte" | "lt" | "lte";
+  "value"?: string | number | boolean | Array<string | number | boolean>;
+}>;
+} | {
+  "any": Array<{
+  "field_id": string;
+  "op": "eq" | "ne" | "in" | "contains" | "is_set" | "gt" | "gte" | "lt" | "lte";
+  "value"?: string | number | boolean | Array<string | number | boolean>;
+}>;
+}>;
+};
+  "profile_field_key"?: "name" | "phone" | "institution" | "organization" | "study_level" | "country" | "skills" | "github_url" | "linkedin_url" | "portfolio_url" | "resume" | "shirt_size" | "dietary_needs" | "accessibility_needs" | "emergency_contact" | "date_of_birth" | "age_at_event";
+  "visibility"?: "member" | "server";
+  "sensitive"?: boolean;
+  "scale"?: {
+  "min"?: 0 | 1;
+  "max": number;
+  "min_label"?: string;
+  "max_label"?: string;
+};
+  "grid"?: {
+  "rows": Array<{
+  "id": string;
+  "label": string;
+}>;
+  "columns": Array<{
+  "id": string;
+  "label": string;
+}>;
+  "require_each_row"?: boolean;
+};
+  "consent"?: {
+  "statement": string;
+};
+  "pattern"?: string;
+  "pattern_message"?: string;
+  "money"?: {
+  "currencies": Array<string>;
+  "min_minor"?: number;
+  "max_minor"?: number;
+};
+  "file"?: {
+  "purpose": "stage_form_file" | "reimbursement_receipt" | "reimbursement_payee_document" | "application_form_file";
+  "mime_types"?: Array<"application/pdf" | "image/jpeg" | "image/png" | "image/webp">;
+  "max_files": number;
+  "max_bytes_each": number;
+};
+  "itinerary"?: {
+  "modes": Array<"rail" | "air" | "bus" | "car" | "other">;
+};
+  "disclosure"?: {
+  "organizer": boolean;
+  "reviewer": boolean;
+  "judge": boolean;
+};
+  "printable"?: boolean;
+}>;
+  "sections"?: Array<{
+  "id": string;
+  "before": string;
+  "heading"?: string;
+  "help"?: string;
+  "kind"?: "heading" | "description" | "image";
+  "body"?: string;
+  "image_url"?: string;
+  "alt"?: string;
+  "page_break"?: boolean;
+}>;
+} | null;
 };
 
 export type StageDefinitionResult = {
@@ -36550,7 +36813,7 @@ export type StageEntryRow = {
 export type StageField = {
   "key": string;
   "label": string;
-  "type": Type188Enum;
+  "type": EventSubmissionCustomFieldTypeEnum;
   "required": boolean;
   "choices"?: Array<string> | null;
   "help"?: string | null;
@@ -36775,7 +37038,7 @@ export type StageRules = {
 export type StageSettings = {
   "slug"?: string;
   "title"?: string;
-  "stage"?: Stage466Enum;
+  "stage"?: EventStageFormStageEnum;
   "activation_point"?: ActivationPointEnum | BlankEnum;
   "opening_mode"?: OpeningModeEnum;
   "opens_at"?: string | null;
@@ -36841,32 +37104,6 @@ export type Started = {
   "challenge": string;
 };
 
-export type State1f0Enum = "linked" | "booking_unavailable";
-
-export type State399Enum = "requested" | "invited" | "awaiting_vouches" | "awaiting_payment" | "changes_requested" | "accepted_awaiting_form" | "held" | "expired" | "canceled" | "active" | "revoked";
-
-export type State595Enum = "signed_out" | "open" | "closed" | "waiting" | "approved" | "not_approved" | "revoked";
-
-export type State5c1Enum = "open" | "settled" | "cancelled";
-
-export type State766Enum = "applied";
-
-export type State906Enum = "draft" | "open" | "closed";
-
-export type State981Enum = "active" | "read_only" | "suspended" | "archived" | "scheduled" | "importing" | "aborted";
-
-export type State9e8Enum = "reported" | "triaged" | "assigned" | "in_progress" | "fixed" | "closed" | "rejected";
-
-export type StateAe7Enum = "not_given" | "submitted" | "verified";
-
-export type StateD8fEnum = "awaiting" | "reported" | "applied" | "needs_review" | "cancelled";
-
-export type StateE8dEnum = "draft" | "published" | "retired";
-
-export type StateE91Enum = "idle" | "preparing" | "printing" | "paused" | "finished" | "failed" | "error";
-
-export type StateFf1Enum = "open" | "closed";
-
 export type StationBadge = {
   "designs": {
   [key: string]: unknown;
@@ -36926,93 +37163,21 @@ export type Status = {
   "note": string;
 };
 
-export type Status00eEnum = "ok" | "warn" | "error";
-
-export type Status028Enum = "pending" | "approved" | "declined" | "withdrawn";
-
-export type Status0bfEnum = "working" | "visiting" | "attending_event" | "guest";
-
-export type Status0f8Enum = "active" | "all";
-
-export type Status113Enum = "pending_review" | "passed" | "failed";
-
-export type Status219Enum = "pending" | "confirmed";
-
-export type Status2caEnum = "pending" | "confirmed" | "rejected" | "cancelled" | "completed" | "no_show";
-
-export type Status37fEnum = "active" | "revoked";
-
-export type Status568Enum = "submitted" | "awaiting_confirmation" | "confirmed" | "rejected";
-
-export type Status58aEnum = "reported" | "triaged" | "in_progress" | "resolved" | "closed";
-
-export type Status5beEnum = "waiting" | "offered" | "claimed" | "fulfilled" | "lapsed" | "cancelled";
-
-export type Status5dbEnum = "valid" | "revoked";
-
-export type Status5efEnum = "valid" | "expired" | "revoked";
-
-export type Status66aEnum = "pending" | "paid_online" | "paid_offline" | "waived" | "canceled";
-
-export type Status83eEnum = "ok" | "warn" | "error" | "unknown";
-
-export type Status897Enum = "requested" | "approved" | "exporting" | "exported" | "rejected" | "failed" | "cancelled";
-
-export type Status910Enum = "pending" | "paid" | "cancelled" | "expired" | "unfulfilled";
-
-export type StatusA39Enum = "pending" | "verified" | "failed";
-
-export type StatusAf3Enum = "requested" | "approved" | "rejected" | "withdrawn";
-
-export type StatusB35Enum = "invited" | "pending_verification" | "submitted" | "changes_requested" | "accepted" | "rejected" | "withdrawn";
-
-export type StatusB9dEnum = "invited" | "accepted" | "declined";
-
-export type StatusC05Enum = "working" | "visiting" | "guest";
-
-export type StatusCfcEnum = "open" | "paid" | "void";
-
-export type StatusD9fEnum = "pending" | "confirmed" | "rejected" | "cancelled" | "completed" | "no_show";
-
-export type StatusDf6Enum = "pending_approval" | "registered" | "waitlisted" | "rejected" | "cancelled" | "attended";
-
-export type StatusE1dEnum = "pending" | "running" | "available" | "failed";
-
-export type StatusE49Enum = "draft" | "published";
-
-export type StatusE75Enum = "active" | "suspended";
-
-export type StatusE90Enum = "published";
-
-export type StatusE94Enum = "pending" | "approved" | "rejected";
-
-export type Statuses219Enum = "pending" | "confirmed";
-
-export type StatusesDf6Enum = "pending_approval" | "registered" | "waitlisted" | "rejected" | "cancelled" | "attended";
-
-export type StatusF93Enum = "open" | "under_review" | "won" | "lost" | "closed";
-
-export type StatusFbbEnum = "draft" | "published" | "cancelled" | "completed";
-
 export type StatusSetEnum = "confirmed" | "attendees_without_crew" | "crew" | "role" | "checked_in" | "not_checked_in" | "all";
 
 export type StatusSnapshot = {
-  "schema_version": SchemaVersionEnum;
+  "schema_version": KioskDeviceSchemaVersionEnum;
   "observed_at": number;
-  "state": StateE91Enum;
-  "progress_percent"?: string | null;
-  "layer_current"?: string | null;
-  "layer_total"?: string | null;
+  "state": PrinterStatusSnapshotStateEnum;
+  "progress_percent"?: number | null;
+  "layer_current"?: number | null;
+  "layer_total"?: number | null;
   "temperatures"?: Temperatures;
   "spools"?: Array<Spool>;
   "clear_token"?: string;
 };
 
 export type StatusSnapshotEnum = "stored" | "stale" | "throttled" | "not_integrated";
-
-export type Stock88dEnum = "a6-portrait" | "4x6" | "3x4" | "4x3" | "cr80-portrait" | "cr80-landscape";
-
-export type StockA31Enum = "a6-portrait" | "4x6" | "3x4" | "4x3" | "cr80-portrait" | "cr80-landscape" | "a6-landscape" | "custom";
 
 export type StockLabelEnum = "in_stock" | "low" | "sold_out";
 
@@ -37134,8 +37299,6 @@ export type StorageGuarantee = {
   "object_lock": boolean;
 };
 
-export type StrategyD33Enum = "balanced" | "random";
-
 export type StreamEnum = "hardware" | "printing" | "events" | "bookings" | "maintenance" | "membership" | "devices" | "payments" | "stock" | "certifications" | "accounts";
 
 export type StripeConnectOnboarding = {
@@ -37156,7 +37319,7 @@ export type StripeMobilePaymentIntentResponseVendorEnum = "stripe";
 export type SubdomainRequest = {
   "id": number;
   "requested_label": string;
-  "status": StatusE94Enum;
+  "status": ApiKeyRequestStatusEnum;
   "note": string;
   "decided_at": string | null;
   "created_at": string;
@@ -37171,14 +37334,14 @@ export type SubdomainRequestRow = {
   "makerspace": number;
   "makerspace_name": string;
   "requested_label": string;
-  "status": StatusE94Enum;
+  "status": ApiKeyRequestStatusEnum;
   "created_at": string;
   "decided_at": string | null;
 };
 
 export type SubjectExport = {
   "id": string;
-  "status": StatusE1dEnum;
+  "status": DataExportJobStatusEnum;
   "failure_code": FailureCodeEnum | BlankEnum;
   "failure_detail": string;
   "expires_at": string;
@@ -37194,21 +37357,21 @@ export type SubjectExportList = {
   "results": Array<SubjectExport>;
 };
 
-export type SubjectKindFd0Enum = "registration" | "role_assignment";
-
 export type SubjectLog = {
   "id": number;
   "schedule_id": number | null;
-  "subject_type": SubjectTypeE13Enum;
+  "subject_type": SubjectMaintenanceTypeEnum;
   "performed_at"?: string;
   "summary": string;
   "parts_note"?: string;
   "cost"?: string | null;
 };
 
+export type SubjectMaintenanceTypeEnum = "inventory_product" | "inventory_asset" | "bookable_space";
+
 export type SubjectSchedule = {
   "id": number;
-  "subject_type": SubjectTypeE13Enum;
+  "subject_type": SubjectMaintenanceTypeEnum;
   "subject_id": number;
   "subject_label": string;
   "description": string;
@@ -37229,12 +37392,6 @@ export type SubjectScheduleWrite = {
 };
 
 export type SubjectScheduleWriteSubjectTypeEnum = "inventory_product" | "inventory_asset" | "bookable_space";
-
-export type SubjectType0b3Enum = "machine" | "inventory_product" | "inventory_asset" | "bookable_space";
-
-export type SubjectType4a3Enum = "machine_service_request" | "booking" | "event_registration" | "makerspace_membership" | "membership_term" | "membership_request" | "loan_deposit" | "loan_late_fee" | "loan_rental" | "loan_damage" | "loan_lost" | "machine_session" | "event_order" | "event_venue_fee" | "donation" | "sponsorship" | "submission_fee" | "team_registration" | "event_deposit" | "shop_order" | "membership_term_start" | "guest_pass";
-
-export type SubjectTypeE13Enum = "inventory_product" | "inventory_asset" | "bookable_space";
 
 export type SubmissionIntegrity = {
   "submission_id": number;
@@ -37384,7 +37541,7 @@ export type SupportedLocale = {
 export type Suppression = {
   "id": number;
   "address_hash": string;
-  "reason": Reason870Enum;
+  "reason": EmailSuppressionReasonEnum;
   "created_at": string;
 };
 
@@ -37397,10 +37554,8 @@ export type SuppressionPage = {
 
 export type SuppressionWrite = {
   "address": string;
-  "reason": Reason870Enum;
+  "reason": EmailSuppressionReasonEnum;
 };
-
-export type Surface356Enum = "staff" | "member";
 
 export type SymbologyEnum = "code128" | "code39" | "ean13" | "upca" | "pdf417" | "datamatrix" | "aztec";
 
@@ -37450,10 +37605,6 @@ export type TakenItemsReportRow = {
 export type Talk = {
   "active": boolean;
 };
-
-export type TargetB86Enum = "quantity" | "individual";
-
-export type TargetTypeAa6Enum = "storage_location" | "item" | "box";
 
 export type TaxComponent = {
   "code": string;
@@ -37647,7 +37798,7 @@ export type TechnicianContactWrite = {
   "phone"?: string;
   "telegram_handle"?: string;
   "notes"?: string;
-  "channels"?: Array<Channels1dcEnum>;
+  "channels"?: Array<MaintenanceTechnicianChannelsEnum>;
   "coverage"?: Array<TechnicianCoverageRow>;
 };
 
@@ -37661,7 +37812,7 @@ export type TechnicianCoverageRowKindEnum = "machine_type" | "inventory" | "room
 
 export type TechnicianDefault = {
   "id": number;
-  "area": AreaD55Enum;
+  "area": MaintenanceIssueAreaEnum;
   "machine_type_id"?: number | null;
   "room_id"?: number | null;
   "contact_id": number;
@@ -37682,7 +37833,7 @@ export type TechnicianDispatchChannelEnum = "email" | "telegram" | "whatsapp" | 
 export type TechnicianDispatchStatusEnum = "delivered" | "failed";
 
 export type TechnicianOptInAccept = {
-  "channels": Array<Channels06eEnum>;
+  "channels": Array<MessagingConsentChannelEnum>;
 };
 
 export type TechnicianOptInLink = {
@@ -37738,9 +37889,9 @@ export type TelemetryEnvelope = {
 export type TelemetryStateEnum = "idle" | "running" | "paused";
 
 export type Temperatures = {
-  "nozzle"?: string | null;
-  "bed"?: string | null;
-  "chamber"?: string | null;
+  "nozzle"?: number | null;
+  "bed"?: number | null;
+  "chamber"?: number | null;
 };
 
 export type TemplateApplied = {
@@ -37752,7 +37903,7 @@ export type TemplateApply = {
   "template": unknown;
   "expected_revision": number;
   "keep_fields"?: boolean;
-  "theme"?: Theme464Enum;
+  "theme"?: CardDesignThemeEnum;
 };
 
 export type TemplateCreate = {
@@ -37764,14 +37915,14 @@ export type TemplateCreate = {
 
 export type TemplateDetail = {
   "id": unknown;
-  "source": SourceEfcEnum;
+  "source": CardTemplateSourceEnum;
   "key": string | null;
   "name": string;
   "description": string;
-  "kind": Kind9c8Enum;
+  "kind": CardTemplateKindEnum;
   "domain_hint": string;
   "stock": string;
-  "theme": Theme464Enum;
+  "theme": CardDesignThemeEnum;
   "orientation": OrientationEnum;
   "back_enabled": boolean;
   "updated_at": string | null;
@@ -37804,14 +37955,14 @@ export type TemplateImport = {
 
 export type TemplateRow = {
   "id": unknown;
-  "source": SourceEfcEnum;
+  "source": CardTemplateSourceEnum;
   "key": string | null;
   "name": string;
   "description": string;
-  "kind": Kind9c8Enum;
+  "kind": CardTemplateKindEnum;
   "domain_hint": string;
   "stock": string;
-  "theme": Theme464Enum;
+  "theme": CardDesignThemeEnum;
   "orientation": OrientationEnum;
   "back_enabled": boolean;
   "updated_at": string | null;
@@ -37932,14 +38083,18 @@ export type TenantChargesTracked = {
 };
 
 export type TenantDeployment = {
-  "mode": ModeE8dEnum;
-  "profile": Profile3dfEnum;
+  "mode": TenantDeploymentModeEnum;
+  "profile": TenantDeploymentProfileEnum;
   "scanner": ScannerEnum;
   "media_validation_available": boolean;
   "scope": TenantDeploymentScopeEnum;
   "deployment_warning": boolean;
   "objects"?: UsageSample;
 };
+
+export type TenantDeploymentModeEnum = "host" | "managed";
+
+export type TenantDeploymentProfileEnum = "full" | "free";
 
 export type TenantDeploymentScopeEnum = "tenant";
 
@@ -37963,8 +38118,6 @@ export type Testimonials = {
 
 export type TextAlignEnum = "left" | "center";
 
-export type Theme464Enum = "light" | "dark";
-
 export type ThemeConfig = {
   "mode"?: ThemeConfigModeEnum;
   "logo_url"?: string;
@@ -37974,17 +38127,15 @@ export type ThemeConfig = {
 
 export type ThemeConfigModeEnum = "system" | "light" | "dark";
 
-export type ThemeF14Enum = "dark" | "light" | "black" | "brand" | "space";
-
 export type Ticket = {
   "id": number;
   "name": string;
   "amount": string;
-  "audience": AudienceBe5Enum;
+  "audience": EventTicketAudienceEnum;
   "capacity": number;
   "sales_start_at": string | null;
   "sales_end_at": string | null;
-  "purpose": Purpose18eEnum;
+  "purpose": EventTicketPurposeEnum;
   "contributor_capacity_policy": ContributorCapacityPolicyEnum;
   "tier_group": string;
   "tier_rank": number;
@@ -38029,11 +38180,11 @@ export type TicketEvent = {
 export type TicketInput = {
   "name": string;
   "amount"?: string;
-  "audience"?: AudienceBe5Enum;
+  "audience"?: EventTicketAudienceEnum;
   "capacity"?: number;
   "sales_start_at"?: string | null;
   "sales_end_at"?: string | null;
-  "purpose"?: Purpose18eEnum;
+  "purpose"?: EventTicketPurposeEnum;
   "contributor_capacity_policy"?: ContributorCapacityPolicyEnum;
   "tier_group"?: string;
   "tier_rank"?: number;
@@ -38160,25 +38311,25 @@ export type TimingPolicy = {
   "daily_digest_default"?: boolean;
   "available_event_options": Array<string>;
   "event_options"?: {
-  "reimbursement.award_reminder"?: {
-  "offsets"?: Array<number>;
-};
-  "reimbursement.claim_reminder"?: {
-  "offsets"?: Array<number>;
-};
   "event_payout.details_reminder"?: {
   "offsets"?: Array<number>;
 };
-  "reimbursement.queue"?: {
+  "event_payout.payee_review_required"?: {
   "digest"?: boolean;
 };
-  "reimbursement.claim_submitted"?: {
-  "digest"?: boolean;
+  "reimbursement.award_reminder"?: {
+  "offsets"?: Array<number>;
 };
   "reimbursement.claim_appealed"?: {
   "digest"?: boolean;
 };
-  "event_payout.payee_review_required"?: {
+  "reimbursement.claim_reminder"?: {
+  "offsets"?: Array<number>;
+};
+  "reimbursement.claim_submitted"?: {
+  "digest"?: boolean;
+};
+  "reimbursement.queue"?: {
   "digest"?: boolean;
 };
 };
@@ -38296,6 +38447,8 @@ export type ToBuyReceiptUrl = {
   "url": string;
 };
 
+export type ToolHandoverEvidencePhaseEnum = "issue" | "return";
+
 export type TopBorrowersReport = {
   "rows": Array<Array<unknown>>;
   "typed_rows": Array<TopBorrowersReportRow>;
@@ -38321,8 +38474,6 @@ export type Totals = {
   "approved_minor": number;
 };
 
-export type TrackingModeB86Enum = "quantity" | "individual";
-
 export type TrackInput = {
   "operation_id": string;
   "expected_version": number;
@@ -38344,7 +38495,7 @@ export type TrackRead = {
   "id": number;
   "event_id": number;
   "version"?: number;
-  "allowed_actions": string;
+  "allowed_actions": Array<HackathonTrackPrizeActionEnum>;
   "name": string;
   "description"?: string;
   "website_section_id": number | null;
@@ -38399,38 +38550,6 @@ export type TwoStepReset = {
   "rule": string;
 };
 
-export type Type07aEnum = "about";
-
-export type Type188Enum = "short_text" | "long_text" | "choice" | "url";
-
-export type Type1aeEnum = "timeline";
-
-export type Type247Enum = "team";
-
-export type Type36dEnum = "testimonials";
-
-export type Type3acEnum = "links";
-
-export type Type41fEnum = "hero";
-
-export type Type5f6Enum = "live_counts";
-
-export type Type7abEnum = "downloads";
-
-export type Type7e8Enum = "linked_makerspaces";
-
-export type Type7f5Enum = "upcoming_events";
-
-export type Type8daEnum = "functional_content";
-
-export type Type9d1Enum = "video";
-
-export type TypeAb1Enum = "image_text";
-
-export type TypeB6aEnum = "stats";
-
-export type TypeCf6Enum = "sponsors";
-
 export type TypeChangeInput = {
   "ticket_type_id": number;
   "digest"?: string;
@@ -38444,12 +38563,6 @@ export type TypeChangeResult = {
 };
 
 export type TypeChangeResultStatusEnum = "changed" | "payment_required";
-
-export type TypeD38Enum = "card_showcase";
-
-export type TypeD44Enum = "organization_events";
-
-export type TypeD8cEnum = "crew";
 
 export type TypedError = {
   "detail": string;
@@ -38521,19 +38634,11 @@ export type TypeDocumentUrl = {
   "url": string;
 };
 
-export type TypeE4fEnum = "gallery";
-
-export type TypeF21Enum = "shop";
-
-export type TypeF4fEnum = "location";
-
-export type TypeF8eEnum = "membership_plans";
-
 export type TypeIntegration = {
   "id": string;
   "makerspace": number;
   "machine_type": number;
-  "kind": KindDb6Enum;
+  "kind": MachineTypeIntegrationKindEnum;
   "enabled": boolean;
   "config_schema_version": number;
   "created_at": string;
@@ -38541,7 +38646,7 @@ export type TypeIntegration = {
 };
 
 export type TypeIntegrationCreate = {
-  "kind": KindDb6Enum;
+  "kind": MachineTypeIntegrationKindEnum;
   "enabled"?: boolean;
   "config_schema_version"?: number;
 };
@@ -38556,10 +38661,6 @@ export type TypeProfile = {
 export type UnblockResult = {
   "unblocked": number;
 };
-
-export type Unit068Enum = "g" | "kg" | "mm" | "m" | "ml" | "l" | "cm2" | "m2" | "cm3" | "sheet" | "piece" | "min" | "h" | "use" | "k_stitch";
-
-export type Unit5d7Enum = "count" | "bytes" | "amount";
 
 export type UnitAssignment = {
   "unit_id": number | null;
@@ -38664,7 +38765,7 @@ export type UsageResource = {
   "label": string;
   "used": number | null;
   "limit": number | null;
-  "unit": Unit5d7Enum;
+  "unit": ResourceAllowanceUnitEnum;
   "area"?: string;
 };
 
@@ -38697,12 +38798,14 @@ export type User = {
   "first_name"?: string;
   "last_name"?: string;
   "role"?: UserRoleEnum;
-  "access_status"?: AccessStatus95aEnum;
+  "access_status"?: UserAccessStatusEnum;
   "restriction_reason"?: string;
   "telegram_user_id"?: string;
   "is_active"?: boolean;
   "pii_masked"?: boolean;
 };
+
+export type UserAccessStatusEnum = "active" | "restricted" | "suspended";
 
 export type UserRoleEnum = "superadmin" | "space_manager" | "requester";
 
@@ -38745,7 +38848,7 @@ export type VenueFee = {
   "payer_name": string;
   "organization": number | null;
   "room": number | null;
-  "mode": Mode500Enum;
+  "mode": EventVenueFeeModeEnum;
   "basis": BasisEnum;
   "amount": string | null;
   "status": VenueFeeStatusEnum;
@@ -38758,7 +38861,7 @@ export type VenueFeeInput = {
   "payer_id": number;
   "organization_id"?: number | null;
   "room_id"?: number | null;
-  "mode": Mode500Enum;
+  "mode": EventVenueFeeModeEnum;
   "basis"?: BasisEnum;
   "amount"?: string | null;
 };
@@ -38827,9 +38930,9 @@ export type VenueWindow = {
 export type Verification = {
   "event": string;
   "date": string;
-  "status": Status5dbEnum;
+  "status": CardVerificationStatusEnum;
   "issuer": string;
-  "kind": KindAa2Enum;
+  "kind": EventCertificateTemplateKindEnum;
   "kind_title": string;
   "award": string;
   "recipient_name": string | null;
@@ -38940,12 +39043,10 @@ export type VerifyStaffPanel = {
   "makerspace_id": number;
   "membership_id": number;
   "member_url": string;
-  "card_state": CardStateEnum;
+  "card_state": MemberCardLifecycleStateEnum;
   "member": StaffMember;
   "actions": Array<StaffAction>;
 };
-
-export type VersionEnum = 1;
 
 export type VersionInput = {
   "version": number;
@@ -38961,10 +39062,6 @@ export type Video = {
 export type VideoHostsEnum = "google" | "loom" | "vimeo" | "youtube";
 
 export type ViewEnum = "finance" | "tobuy" | "consumables" | "repairs" | "warranties";
-
-export type Visibility68aEnum = "draft" | "published";
-
-export type VisibilityE49Enum = "draft" | "published";
 
 export type VisibleToEnum = "staff_and_judges" | "staff_only" | "public";
 
@@ -39056,7 +39153,7 @@ export type WaitlistEntry = {
   "product": number;
   "product_name": string;
   "quantity": number;
-  "status": Status5beEnum;
+  "status": LoanWaitlistEntryStatusEnum;
   "position": number | null;
   "offered_at": string | null;
   "offer_expires_at": string | null;
@@ -39345,7 +39442,7 @@ export type WebsiteReleaseInput = {
 };
 
 export type WebsiteSection = {
-  "kind": Kind429Enum;
+  "kind": EventWebsiteSectionKindEnum;
   "slug": string;
   "title": string;
   "body"?: string;
@@ -39358,7 +39455,7 @@ export type WebsiteSection = {
   "sponsor_tier"?: SponsorTierEnum;
   "icon"?: string;
   "asset_id"?: number | null;
-  "visibility"?: Visibility68aEnum;
+  "visibility"?: EventWebsiteVisibilityEnum;
   "position"?: number;
   "options"?: {
   [key: string]: unknown;
@@ -39369,7 +39466,7 @@ export type WebsiteSection = {
 };
 
 export type WebsiteSectionInput = {
-  "kind": Kind429Enum;
+  "kind": EventWebsiteSectionKindEnum;
   "slug": string;
   "title": string;
   "body"?: string;
@@ -39382,7 +39479,7 @@ export type WebsiteSectionInput = {
   "sponsor_tier"?: SponsorTierEnum;
   "icon"?: string;
   "asset_id"?: number | null;
-  "visibility"?: Visibility68aEnum;
+  "visibility"?: EventWebsiteVisibilityEnum;
   "position"?: number;
   "options"?: {
   [key: string]: unknown;
@@ -39399,7 +39496,7 @@ export type WebsiteSession = {
   "track"?: string | null;
   "room"?: string | null;
   "speakers"?: Array<string>;
-  "visibility"?: Visibility68aEnum;
+  "visibility"?: EventWebsiteVisibilityEnum;
   "body_rendering"?: BodyRenderingEnum;
   "delay_minutes": number;
   "effective_starts_at": string;
@@ -39416,7 +39513,7 @@ export type WebsiteSessionInput = {
   "track"?: string | null;
   "room"?: string | null;
   "speakers"?: Array<string>;
-  "visibility"?: Visibility68aEnum;
+  "visibility"?: EventWebsiteVisibilityEnum;
 };
 
 export type WebsiteVenue = {
@@ -39437,7 +39534,7 @@ export type WhatsAppBinding = {
   "id": number;
   "feature": string;
   "event": string;
-  "audience": Surface356Enum;
+  "audience": MemberStaffSurfaceEnum;
   "business_account_id": string;
   "template_name": string;
   "language": string;
@@ -39511,7 +39608,7 @@ export type WorklistRow = {
 
 export type WorkOrder = {
   "id": number;
-  "subject_type": SubjectType0b3Enum;
+  "subject_type": MaintenanceIssueSubjectTypeEnum;
   "subject_id": number;
   "subject_label": string;
   "title": string;
@@ -39535,7 +39632,7 @@ export type WorkOrderAssign = {
 };
 
 export type WorkOrderCreate = {
-  "subject_type": SubjectType0b3Enum;
+  "subject_type": MaintenanceIssueSubjectTypeEnum;
   "subject_id": number;
   "title": string;
   "description"?: string;
@@ -39545,7 +39642,7 @@ export type WorkOrderCreate = {
 };
 
 export type WorkOrderMove = {
-  "cost_method"?: CostMethodEnum | BlankEnum;
+  "cost_method"?: LedgerEntryMethodEnum | BlankEnum;
   "cost_currency"?: string;
   "status": WorkOrderMoveStatusEnum;
   "resolution"?: string;
@@ -39567,17 +39664,19 @@ export type WorkOrderPage = {
 
 export type WorkOrderStatusEnum = "open" | "in_progress" | "on_hold" | "done" | "cancelled";
 
+export type WorkshopMachineBookingStatusEnum = "pending" | "confirmed" | "rejected" | "cancelled" | "completed" | "no_show";
+
 export type WorkshopMachineHistory = {
   "booking_id": number;
-  "status": StatusD9fEnum;
+  "status": WorkshopMachineBookingStatusEnum;
 };
 
 export type WorkshopMachineLink = {
   "link_id": number;
-  "state": State1f0Enum;
+  "state": EventBookingLinkStateEnum;
   "booking_id": number | null;
   "current_booking_id"?: number;
-  "current_status"?: CurrentStatusEnum;
+  "current_status"?: WorkshopMachineBookingStatusEnum;
   "current_space_id"?: number;
   "space_name"?: string;
   "machine_id"?: number | null;
@@ -39612,7 +39711,7 @@ export type WorkshopMachineUnlinked = {
 };
 
 export type WorkshopMachineWarning = {
-  "code": Code876Enum;
+  "code": BookingReadinessCheckCodeEnum;
   "state": WorkshopMachineWarningStateEnum;
   "detail": string;
 };

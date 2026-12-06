@@ -1,7 +1,8 @@
 import { t } from "@lingui/core/macro";
 import type { ShopSettings } from "./staffShopApi";
 
-export type ShopSettingValues = Required<Omit<ShopSettings, "updated_at">>;
+// `currency` is read-only (the space's payment currency), like `updated_at`: never an editable value.
+export type ShopSettingValues = Required<Omit<ShopSettings, "updated_at" | "currency">>;
 type NumericKey = Exclude<keyof ShopSettingValues, "policy_text" | "pickup_note">;
 export const SHOP_NUMBER_FIELDS: { key: NumericKey; label: string; hint: string; min: number; max: number }[] = [
   { key: "online_hold_minutes", label: t`Online hold (minutes)`, hint: t`How long stock is set aside while a buyer pays online.`, min: 5, max: 120 },

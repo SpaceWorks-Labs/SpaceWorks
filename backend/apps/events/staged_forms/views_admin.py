@@ -140,6 +140,7 @@ class StageResponseFinanceDetailView(PrivateView):
     @extend_schema(tags=["Event stage forms"], parameters=[OpenApiParameter("revision", int)],
                    responses={200: s.StageResponseFinanceDetailSerializer, **s.ERRORS})
     def get(self, request, pk, response_id):
+        from apps.events.judging.prize_access import admit_finance_read
         from apps.makerspaces.guards import require_module
         response = get_object_or_404(StageFormResponse.objects.select_related("event__makerspace"), pk=response_id, event_id=pk)
         from apps.payments.event_payouts.authority import authorize
@@ -149,6 +150,7 @@ class StageResponseFinanceDetailView(PrivateView):
         require_module(response.event.makerspace, "events")
         revision = request.query_params.get("revision")
         require(revision is None or revision.isdecimal() and len(revision) <= 10 and int(revision) > 0, "invalid_revision", status=400)
+        admit_finance_read(response.event, request.user, lambda fresh: authorize(request, fresh.makerspace))
         return Response(detail(actor=request.user, response=response, revision=int(revision) if revision else None, finance=True))
 
 

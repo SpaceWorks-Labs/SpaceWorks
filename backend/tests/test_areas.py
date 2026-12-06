@@ -8,6 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from tests import areas
+from tests.support.backend_hooks import backend_hooks
 
 
 def test_every_backend_test_file_has_an_area():
@@ -161,12 +162,7 @@ def test_cli_rejects_unknown_names_before_reading_changes(monkeypatch, capsys):
     assert "Unknown areas: eventz; use --list" in capsys.readouterr().err
 
 
-def _backend_hooks(config):
-    """The backend root conftest this run loaded. A bare `import conftest` returns whichever conftest pytest put under
-    that name first (a CI shard resolved it to tests/census/conftest.py), so take the registered plugin by path."""
-    root = Path(__file__).resolve().parents[1] / "conftest.py"
-    return next(plugin for plugin in config.pluginmanager.get_plugins()
-                if getattr(plugin, "__file__", None) and Path(plugin.__file__).resolve() == root)
+_backend_hooks = backend_hooks  # the root conftest by path, never a bare `import conftest`
 
 
 def test_backend_markers_include_parameterized_cross_area_cases(pytestconfig):

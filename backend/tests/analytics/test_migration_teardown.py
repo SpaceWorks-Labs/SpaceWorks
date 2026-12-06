@@ -8,12 +8,13 @@ from django.db.migrations.state import ProjectState
 from apps.analytics.migration_views import restore
 from tests.analytics.money_upgrade_fixtures import historical_money, install_views, metadata
 from tests.analytics.test_shop_money_migration_views import _money, _schema_metadata, assert_readers
+from tests.support.backend_hooks import backend_hooks
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
 
-def test_actual_teardown_allows_fixed_scope_reverse_sql_and_restores_views():
-    import conftest as hooks
+def test_actual_teardown_allows_fixed_scope_reverse_sql_and_restores_views(pytestconfig):
+    hooks = backend_hooks(pytestconfig)  # a bare `import conftest` can resolve to another directory's conftest
 
     initial = import_module('apps.tenant_rls.migrations.0001_initial')
     sql_operation = initial.Migration.operations[-1]

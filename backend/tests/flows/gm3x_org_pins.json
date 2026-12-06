@@ -1,0 +1,181 @@
+{
+ "observed": {
+  "organization-public-page-assets|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    403,
+    "permission_denied"
+   ],
+   "inactive": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "organization-public-page-asset|DELETE": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    403,
+    "permission_denied"
+   ],
+   "inactive": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "organization-public-page-editor|PUT": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    403,
+    "permission_denied"
+   ],
+   "inactive": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "organization-public-page-handle|DELETE": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    403,
+    "permission_denied"
+   ],
+   "inactive": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "organization-public-page-handle|PUT": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    403,
+    "permission_denied"
+   ],
+   "inactive": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "organization-public-page-preview|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    403,
+    "permission_denied"
+   ],
+   "inactive": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "organization-public-page-publish|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    403,
+    "permission_denied"
+   ],
+   "inactive": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "organization-public-page-unpublish|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "foreign": [
+    403,
+    "permission_denied"
+   ],
+   "inactive": [
+    403,
+    "permission_denied"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  }
+ },
+ "skipped": []
+}

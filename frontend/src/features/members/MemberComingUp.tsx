@@ -1,0 +1,73 @@
+import { plural, t } from "@lingui/core/macro";
+import { useSearchParams } from "react-router-dom";
+import { EmptyState, ListRow, SegmentedControl, StatusPill } from "../../components/ui";
+import { formatLocale } from "../../lib/format";
+import { bookingStatusLabel } from "../bookings/bookingStatusLabel";
+import type { MemberActivity } from "./MemberActivity";
+import { registrationStatusLabel } from "./registrationLabels";
+
+type Kind = "loans" | "bookings" | "events";
+type Entry = { kind: Kind; key: string; title: string; at: string; status: { label: string; tone: "danger" | "warn" | "info" | "success" } };
+
+const SHOWN = 8;
+/** Registrations that still mean "you are going" (or may be: a waitlist place or a pending approval). */
+const GOING = new Set(["registered", "waitlisted", "pending_approval"]);
+
+/**
+ * DEEP-UX-6: one "Coming up" list on the member Home. A member's loans due back, upcoming bookings and
+ * event registrations used to live on three tabs, so "what do I have on?" meant visiting each. This merges
+ * them by date from the activity payload Home already loads (no extra request). Each kind appears only
+ * when its module is on; the kind filter is kept in the URL (`?coming=`) so a refresh or back keeps it.
+ */
+export function MemberComingUp({ activity, modules, features = [], memberBase, now = Date.now() }: {
+  activity: MemberActivity; modules: string[]; features?: readonly string[]; memberBase: string; now?: number;
+}) {
+  const [params, setParams] = useSearchParams();
+  const entries = comingUp(activity, modules, features, now);
+  const kinds = (["loans", "bookings", "events"] as const).filter(kind => entries.some(entry => entry.kind === kind));
+  const requested = params.get("coming");
+  const filter = kinds.some(kind => kind === requested) ? requested as Kind : "all";
+  const shown = entries.filter(entry => filter === "all" || entry.kind === filter);
+  const labels: Record<Kind, string> = { loans: t`Loans`, bookings: t`Bookings`, events: t`Events` };
+  const choose = (value: string) => setParams(current => {
+    const next = new URLSearchParams(current);
+    if (value === "all") next.delete("coming"); else next.set("coming", value);
+    return next;
+  }, { replace: true });
+  return <section aria-labelledby="member-coming-up" className="grid gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h2 id="member-coming-up" className="title-panel">{t`Coming up`}</h2>
+      {kinds.length > 1 ? <SegmentedControl label={t`Show in Coming up`} value={filter} onChange={choose}
+        options={[{ value: "all", label: t`All` }, ...kinds.map(kind => ({ value: kind, label: labels[kind] }))]} /> : null}
+    </div>
+    {shown.length ? <ul className="grid gap-2">{shown.slice(0, SHOWN).map(entry => <li key={entry.key}>
+      <ListRow title={entry.title} identity={{ kind: "date", date: entry.at }} href={`${memberBase}/${entry.kind}`}
+        meta={`${labels[entry.kind]} · ${new Date(entry.at).toLocaleString(formatLocale(), { dateStyle: "medium", timeStyle: "short" })}`}
+        right={<StatusPill label={entry.status.label} tone={entry.status.tone} />} />
+    </li>)}</ul> : <EmptyState message={t`Nothing coming up. Loans you borrow, rooms you book and events you register for will show here by date.`} />}
+    {shown.length > SHOWN ? <p className="text-sm text-muted">{plural(shown.length - SHOWN, {
+      one: "# more is on its own tab.", other: "# more are on their own tabs." })}</p> : null}
+  </section>;
+}
+
+/** Date-ordered, overdue loans first by their (past) due date; ended or cancelled rows are left out. */
+export function comingUp(activity: MemberActivity, modules: string[], features: readonly string[], now: number): Entry[] {
+  const out: Entry[] = [];
+  const lending = modules.includes("request_workflow") && (!features.length || features.includes("loans.enabled"));
+  if (lending) for (const loan of activity.active_hardware_loans) {
+    if (!loan.due_at) continue;
+    out.push({ kind: "loans", key: `loan:${loan.request_id ?? loan.label}:${loan.checked_out_at}`, title: t`Return ${loan.label}`, at: loan.due_at,
+      status: loan.overdue ? { label: t`Overdue`, tone: "danger" } : { label: t`Due back`, tone: "info" } });
+  }
+  if (modules.includes("bookings")) for (const [index, booking] of (activity.bookings?.upcoming ?? []).entries()) {
+    if (new Date(booking.ends_at).getTime() < now) continue;
+    out.push({ kind: "bookings", key: `booking:${index}:${booking.starts_at}`, title: booking.space_name, at: booking.starts_at,
+      status: { label: bookingStatusLabel(booking.status), tone: booking.status === "confirmed" ? "success" : "warn" } });
+  }
+  if (modules.includes("events")) for (const row of activity.event_registrations ?? []) {
+    if (!GOING.has(row.status) || new Date(row.ends_at ?? row.starts_at).getTime() < now) continue;
+    out.push({ kind: "events", key: `event:${row.registration_id}`, title: row.event_title, at: row.starts_at,
+      status: { label: registrationStatusLabel(row.status), tone: row.status === "registered" ? "success" : "warn" } });
+  }
+  return out.sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
+}

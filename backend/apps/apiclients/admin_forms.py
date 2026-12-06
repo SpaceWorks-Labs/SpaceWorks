@@ -1,4 +1,5 @@
 from django import forms
+from apps.core.input_bounds import FERNET_200_MAX_BYTES, MaxUtf8BytesValidator
 from unfold.widgets import (
     UnfoldAdminEmailInputWidget,
     UnfoldAdminIntegerFieldWidget,
@@ -16,7 +17,8 @@ class ApiClientAdminForm(forms.ModelForm):
         required=False, widget=UnfoldAdminTextInputWidget
     )
     telegram_bot_token = forms.CharField(
-        required=False, widget=UnfoldAdminPasswordWidget(render_value=False)
+        required=False, widget=UnfoldAdminPasswordWidget(render_value=False),
+        max_length=FERNET_200_MAX_BYTES, validators=[MaxUtf8BytesValidator(FERNET_200_MAX_BYTES)],
     )
     smtp_host = forms.CharField(required=False, widget=UnfoldAdminTextInputWidget)
     smtp_port = forms.IntegerField(
@@ -24,7 +26,8 @@ class ApiClientAdminForm(forms.ModelForm):
     )
     smtp_username = forms.CharField(required=False, widget=UnfoldAdminTextInputWidget)
     smtp_password = forms.CharField(
-        required=False, widget=UnfoldAdminPasswordWidget(render_value=False)
+        required=False, widget=UnfoldAdminPasswordWidget(render_value=False),
+        max_length=FERNET_200_MAX_BYTES, validators=[MaxUtf8BytesValidator(FERNET_200_MAX_BYTES)],
     )
     smtp_use_tls = forms.BooleanField(required=False, widget=UnfoldBooleanSwitchWidget)
     smtp_use_ssl = forms.BooleanField(required=False, widget=UnfoldBooleanSwitchWidget)

@@ -1,0 +1,20 @@
+"""Source fingerprints of the audited rules in d01_method_fixtures_r8 (algorithm of d01_domain_fields.fingerprint)."""
+PINS = {
+    "apps.bookings.serializers_loan_context:ContextCAS.validate_expected_generation": "abcc1d39a3c77a4b",
+    "apps.events.serializers_loan_context:ContextCAS.validate_expected_generation": "abcc1d39a3c77a4b",
+    "apps.accounts.views_platform_ip_access:IPAccessRuleSerializer.validate_cidr": "917dadbd4bec1cca",
+    "apps.payments.views_billing:BillingSettingsSerializer.validate_upi_vpa": "e6741aa6b32cb795",
+    "apps.admin_api.serializers_membership_plans:MembershipPlanSerializer.validate_sac_code": "65e747afb0cc1382",
+    "apps.integrations.messaging.serializers:MessagingSettingsSerializer.validate_sms_from_number": "6826f747aeed1289",
+    "apps.integrations.serializers_platform_credentials:SmsTestSerializer.validate_to": "ff6fa4e5161f3321",
+    "apps.evidence.serializers:EvidenceUrlRequestSerializer.validate_content_type": "07bf2cda9287cd2f",
+    "apps.hardware_requests.kiosk_serializers:KioskEvidencePrepareSerializer.validate_content_type": "df7f6a7d0710b0d7",
+    "apps.admin_api.serializers_makerspace_validation:MakerspaceValidationMixin.validate_presence_preset_minutes": "db74d339c65dffa8",
+    "apps.events.judging.serializers:TrackInput.validate_eligibility_rules": "cbd2108103bf4887",
+    "apps.operations.serializers_saved_views:SavedViewSerializer.validate_state": "c7c0b469d17552a5",
+    "apps.events.contributions.serializers:WindowSerializer.validate": "28e339a762752ea8",
+    "apps.makerspaces.public_stats_settings_serializers:PublicStatsSettingsSerializer.validate_period": "c2637c01f5c56ccd",
+    "apps.managed_hosting.serializers:HostingBillingSettingsSerializer.validate_provider": "f2c75ba6b0a2bb3a",
+    "apps.makerspaces.public_stats_settings_serializers:PublicStatsSettingsSerializer.validate_visibility": "b5b16882384dc062",
+    "apps.events.views_event_surface_settings:ReportSwitchesInput.validate_switches": "91138161dfefaee8",
+}

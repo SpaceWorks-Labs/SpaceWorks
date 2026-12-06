@@ -68,6 +68,12 @@ def maintenance_document_key(row, target, source_value):
     return log_document_object_key(target.pk, machine_id, _extension(source_value))
 
 
+def application_file_key(row, target, _source_value):
+    from uuid import uuid4
+
+    return f"application-files/{target.pk}/import-{uuid4().hex}"
+
+
 def receipt_key(row, target, source_value):
     from apps.procurement.storage import receipt_object_key
 

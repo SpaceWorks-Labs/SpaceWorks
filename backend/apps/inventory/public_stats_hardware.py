@@ -1,12 +1,16 @@
 import re
+from datetime import timedelta
 
 from django.db.models import Count, F, Sum
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.hardware_requests.display import is_internal_checkin_username
 from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
 from apps.hardware_requests.self_checkout_models import PublicToolLoan
 from apps.inventory.models import InventoryProduct, PublicAvailabilityMode
+from apps.makerspaces.account_profile import public_display_name_for_user
+from apps.makerspaces.local_time import local_day_bounds, to_local
 
 
 ACTIVE_LOAN_STATUSES = (
@@ -16,31 +20,24 @@ ACTIVE_LOAN_STATUSES = (
 
 
 def public_display_name(*, request=None, requester=None) -> str:
-    candidates = []
     if request is not None:
+        requester = requester or getattr(request, 'requester', None)
         label = _safe_public_requester_name(getattr(request, 'requester_name', ''))
+        logins = (getattr(request, 'requester_username', ''), getattr(requester, 'username', ''))
+        if label and all(label.casefold() != _safe_public_requester_name(login).casefold() for login in logins):
+            return label
+    if requester is not None:
+        label = _safe_public_requester_name(public_display_name_for_user(requester, None))
         if label:
             return label
-        candidates.append(getattr(request, 'requester_username', ''))
-        requester = requester or getattr(request, 'requester', None)
-    if requester is not None:
-        get_full_name = getattr(requester, 'get_full_name', None)
-        if callable(get_full_name):
-            candidates.append(get_full_name())
-        candidates.append(getattr(requester, 'username', ''))
-
-    for value in candidates:
-        label = _clean_label(value)
-        if _safe_public_name(label):
-            return label
-    return 'Member'
+    return gettext('Member')
 
 
-def hardware_stats(makerspace):
+def hardware_stats(makerspace, *, include_loan_history=True):
     products = _public_products(makerspace)
     exact_count_products = _public_exact_count_products(products)
     return {
-        'most_popular': _most_popular(makerspace),
+        'most_popular': _most_popular(makerspace) if include_loan_history else [],
         'tools_out': [
             {'name': product.name, 'quantity_out': product.issued_quantity}
             for product in exact_count_products.filter(issued_quantity__gt=0).order_by(
@@ -48,7 +45,7 @@ def hardware_stats(makerspace):
             )
         ],
         'library': _library_counts(products, exact_count_products),
-        'recently_added': _recently_added(products),
+        'recently_added': _recently_added(makerspace, products),
     }
 
 
@@ -89,8 +86,8 @@ def _library_counts(products, exact_count_products):
     }
 
 
-def _recently_added(products):
-    start, end = _current_month_window()
+def _recently_added(makerspace, products):
+    start, end = _current_month_window(makerspace)
     return [
         {'name': product.name, 'created_at': product.created_at}
         for product in products.filter(created_at__gte=start, created_at__lt=end).order_by(
@@ -173,14 +170,10 @@ def _public_tool_loan(request):
     return loan if loan.status == PublicToolLoan.Status.CHECKED_OUT else None
 
 
-def _current_month_window():
-    now = timezone.localtime(timezone.now())
-    start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    if start.month == 12:
-        end = start.replace(year=start.year + 1, month=1)
-    else:
-        end = start.replace(month=start.month + 1)
-    return start, end
+def _current_month_window(makerspace):
+    first = to_local(makerspace, timezone.now()).date().replace(day=1)
+    following = (first + timedelta(days=32)).replace(day=1)
+    return local_day_bounds(makerspace, first)[0], local_day_bounds(makerspace, following)[0]
 
 
 def _clean_label(value):

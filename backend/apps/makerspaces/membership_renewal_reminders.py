@@ -1,6 +1,8 @@
 """F1 renewal work and deduplicated local-calendar reminder steps."""
+from django.utils.translation import gettext
 from datetime import timedelta
 
+from django.db import transaction
 from django.db.models import Exists, OuterRef
 
 from apps.accounts import rbac
@@ -18,13 +20,20 @@ def _schedules(space):
     return rbac.scope_for_scheduled_work(ReminderSchedule.objects.all(), makerspace_id=space.pk)
 
 
+def _group_eligible(space):
+    """Memberships a renewal reminder may target (FEAT-GROUPINGS smart-group seam, via the messaging router)."""
+    from apps.integrations.reminder_routing import eligible_memberships
+    return eligible_memberships(space, "renewal_due")
+
+
 def _terms(space):
     return rbac.scope_for_scheduled_work(
         MembershipTerm.objects.select_related("plan", "membership__makerspace", "membership__user"),
         makerspace_id=space.pk, field="membership__makerspace_id",
     ).filter(membership__status="active", membership__renewal_cancelled_at__isnull=True,
              plan__auto_renew=True, status__in=("active", "expired"), next_term__isnull=True,
-             membership__user__is_active=True, membership__user__access_status="active")
+             membership__user__is_active=True, membership__user__access_status="active",
+             membership__in=_group_eligible(space))
 
 
 def _steps(space, term):
@@ -84,14 +93,18 @@ def build(space, reminder, now, local_tz):
     event = "lapsed" if reminder.kind == "lapsed" else "renewal_due"
     if reminder.kind == "grace_started":
         event = "grace_started"
-    return ReminderMessage(title="Membership renewal", event=event)
+    return ReminderMessage(title=gettext("Membership renewal"), event=event)
 
 
+@transaction.atomic
 def dispatch(space, reminder, message, now, local_tz):
     from apps.makerspaces.membership_renewal_notifications import notify_term
     term = _current(space, reminder, now)
     if term:
-        notify_term(term, message.event)
+        result = notify_term(term, message.event, reminder=reminder)
+        from apps.operations.notifications_p2 import finish_reminder
+        finish_reminder(space, reminder, now, result)
+        return result
 
 
 MEMBERSHIP_RENEWAL_SOURCE = ReminderSource(

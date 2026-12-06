@@ -1,4 +1,7 @@
-import { StatusBadge } from "../../components/ui";
+import { t } from "@lingui/core/macro";
+import { useState } from "react";
+import { opsStatusLabel } from "./opsPresentation";
+import { ConfirmDialog, StatusBadge } from "../../components/ui";
 import {
   useCertificateAction,
   useCertificateDownload,
@@ -14,16 +17,21 @@ export function EventCertificateActions({ certificate, eventId, makerspaceId }: 
   const download = useCertificateDownload(eventId, makerspaceId);
   const revoke = useCertificateAction(eventId, makerspaceId, "revoke");
   const reissue = useCertificateAction(eventId, makerspaceId, "reissue");
+  const [confirmRevoke, setConfirmRevoke] = useState(false);
   const error = download.error || revoke.error || reissue.error;
-  const downloadLabel = certificate.status === "active" ? "Download" : "Prepare certificate";
+  const downloadLabel = certificate.status === "active" ? t`Download` : t`Prepare certificate`;
   return <div className="mt-3">
     <div className="flex flex-wrap items-center gap-2">
-      <StatusBadge status={certificate.status} />
-      <span className="font-mono text-xs">Certificate r{certificate.revision}</span>
+      <StatusBadge status={certificate.status} label={opsStatusLabel(certificate.status)} />
+      <span className="tabular-nums text-xs">{t`Certificate r${certificate.revision}`}</span>
       {certificate.status === "active" || certificate.status === "pending" || certificate.status === "failed" ? <button className="desk-button" type="button" disabled={download.isPending} onClick={() => download.mutate(certificate.id, { onSuccess: (result) => window.location.assign(result.url) })}>{downloadLabel}</button> : null}
-      {certificate.status === "active" ? <button className="desk-button-danger" type="button" disabled={revoke.isPending} onClick={() => revoke.mutate(certificate.id)}>Revoke</button> : null}
-      {certificate.status === "revoked" ? <button className="desk-button-success" type="button" disabled={reissue.isPending} onClick={() => reissue.mutate(certificate.id)}>Reissue</button> : null}
+      {certificate.status === "active" ? <button className="desk-button-danger" type="button" disabled={revoke.isPending} onClick={() => setConfirmRevoke(true)}>{t`Revoke`}</button> : null}
+      {certificate.status === "revoked" ? <button className="desk-button-success" type="button" disabled={reissue.isPending} onClick={() => reissue.mutate(certificate.id)}>{t`Reissue`}</button> : null}
     </div>
+    <ConfirmDialog open={confirmRevoke} tone="danger" title={t`Revoke this certificate?`}
+      message={t`Certificate r${certificate.revision} stops being valid for everyone who holds it. You can reissue it later.`}
+      confirmLabel={t`Revoke`} pending={revoke.isPending} onCancel={() => setConfirmRevoke(false)}
+      onConfirm={() => revoke.mutate(certificate.id, { onSettled: () => setConfirmRevoke(false) })} />
     {error ? <p className="mt-2 text-sm text-danger" role="alert">{eventErrorText(error)}</p> : null}
   </div>;
 }

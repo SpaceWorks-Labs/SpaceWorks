@@ -1,0 +1,39 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+import { NeedsFixShelf } from "./NeedsFixShelf";
+import type { Makerspace } from "./shared";
+const { request } = vi.hoisted(() => ({ request: vi.fn() }));
+vi.mock("../../../lib/api", () => ({ staffRequest: request }));
+it("confirms the named quantity before scrapping units", async () => {
+ request.mockImplementation(async (_path, init) => init?.method === "POST" ? {} : { results: [{ id: 4, name: "Multimeter", needs_fix_quantity: 2, available_quantity: 3, total_quantity: 5 }] });
+ render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><NeedsFixShelf makerspace={{ id: 7 } as Makerspace} /></QueryClientProvider>);
+ fireEvent.click(await screen.findByRole("button", { name: "Actions for Multimeter" }));
+ fireEvent.click(screen.getByRole("menuitem", { name: "Scrap…" }));
+ expect(request).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: "POST" }));
+ expect(screen.getByRole("dialog", { name: "Scrap 2 × Multimeter?" })).toBeInTheDocument();
+ fireEvent.click(screen.getByRole("button", { name: "Scrap" }));
+ await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/inventory/4/needs-fix", { method: "POST", body: JSON.stringify({ action: "scrap", quantity: 2 }) }));
+});
+
+// UI-EDIT-A (FLOW-LEND break 2, decision 1121): an individually tracked item is fixed unit by unit; the count actions
+// the server now refuses (409 individual_stock_is_unit_owned) are not offered, and a refusal reads as plain copy.
+it("offers no count repair or scrap for an individually tracked item and points to its units", async () => {
+ request.mockResolvedValue({ results: [{ id: 5, name: "Oscilloscope", needs_fix_quantity: 1, available_quantity: 2, total_quantity: 3, tracking_mode: "individual" }] });
+ render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><NeedsFixShelf makerspace={{ id: 7 } as Makerspace} /></QueryClientProvider>);
+ expect(await screen.findByText("Tracked per unit: fix each unit from the item.")).toBeInTheDocument();
+ expect(screen.queryByRole("button", { name: "Repaired" })).not.toBeInTheDocument();
+ expect(screen.queryByRole("button", { name: "Actions for Oscilloscope" })).not.toBeInTheDocument();
+});
+
+it("explains a refused count repair in plain words", async () => {
+ const { StructuredApiError } = await import("../../../lib/api/errors");
+ request.mockImplementation(async (_path, init) => {
+   if (init?.method === "POST") throw new StructuredApiError(409, { code: "individual_stock_is_unit_owned", detail: "raw" });
+   return { results: [{ id: 4, name: "Multimeter", needs_fix_quantity: 2, available_quantity: 3, total_quantity: 5, tracking_mode: "quantity" }] };
+ });
+ render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><NeedsFixShelf makerspace={{ id: 7 } as Makerspace} /></QueryClientProvider>);
+ fireEvent.click(await screen.findByRole("button", { name: "Repaired" }));
+ expect(await screen.findByText(/stock follows its units/)).toBeInTheDocument();
+ expect(screen.queryByText("raw")).not.toBeInTheDocument();
+});

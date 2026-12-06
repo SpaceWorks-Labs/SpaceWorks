@@ -1,0 +1,11809 @@
+{
+ "apps.accounts.views_staff_invitations.StaffInvitationListView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.accounts.views_staff_invitations.StaffInvitationResendView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.accounts.views_staff_invitations.StaffInvitationRevokeView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.api_client_scope_views.ApiClientScopeCatalogView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.api_client_settings_views.ApiIntegrationSettingsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.api_client_views.ApiClientDetailView": {
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_bulk.BulkImportApplyView": {
+  "POST": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_bulk.BulkImportJobDetailView": {
+  "GET": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_bulk.BulkImportJobListCreateView": {
+  "POST": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_bulk.BulkImportPreviewView": {
+  "POST": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_bulk_sheet.BulkImportSheetView": {
+  "POST": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_categories.CategoryDetailView": {
+  "PUT": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ],
+   [
+    "all",
+    [
+     "view_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_certification_grants.CertificationGrantListCreateView": {
+  "GET": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_certification_grants.CertificationGrantRenewView": {
+  "POST": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_certification_grants.CertificationGrantRevokeView": {
+  "POST": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_certification_members.CertificationMembersView": {
+  "GET": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_certification_types.CertificationTypeDetailView": {
+  "DELETE": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_certification_types.CertificationTypeListCreateView": {
+  "POST": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_community_minors.CommunityPolicyView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_community_minors.GuardianConsentRevokeView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_community_minors.GuardianTermsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_community_minors.MinorClearView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_community_minors.MinorConsentRecordView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_community_minors.MinorProfileListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_community_volunteer.VolunteerCreditListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_community_volunteer.VolunteerCreditVoidView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_community_volunteer.VolunteerHoursDecideView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_community_volunteer.VolunteerHoursImportView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_community_volunteer.VolunteerHoursListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_guest_pass_settings.DayPassProductArchiveView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_guest_pass_settings.DayPassProductDetailView": {
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_guest_pass_settings.DayPassProductListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_guest_pass_settings.GuestPassPolicyView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_guest_passes.GuestPassDeskSaleView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_guest_passes.GuestPassDeskWaiverView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_guest_passes.GuestPassListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_guest_passes.GuestPassRevokeView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_hosting.MakerspaceProvisionSubdomainView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_inventory_conversion.InventoryConvertTrackingView": {
+  "GET": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ],
+   [
+    "all",
+    [
+     "view_inventory"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_inventory"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ],
+   [
+    "all",
+    [
+     "view_inventory"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_invitation_requests.InvitationRequestDeclineView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_invitation_requests.InvitationRequestInviteView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_invitation_requests.InvitationRequestListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_join_hold.JoinRequestHoldView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_join_hold.JoinRequestUnholdView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_lending_history.InventoryLendingHistoryView": {
+  "GET": [
+   [
+    "all",
+    [
+     "view_audit"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_access.MachineAccessView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_access.MachineOpenAccessView": {
+  "PATCH": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_access_members.MachineAccessCandidatesView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_bookings.MachineBookingListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_candidates.MachineOperatorCandidatesView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_consumables.MachineConsumableCandidatesView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_consumables.MachineConsumableDetailView": {
+  "DELETE": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_consumables.MachineConsumablesView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_consumables.MachineConsumptionLogView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_documents.MachineDocumentDeleteView": {
+  "DELETE": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_documents.MachineDocumentPresignView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_documents.MachineDocumentUrlView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_documents.MachineDocumentsView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_downtime.MachineDowntimeView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_downtime.MachineLockoutView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_image.MachineImageView": {
+  "DELETE": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_induction.EventInductionView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_induction.GuestCertificationRevokeView": {
+  "POST": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_job_board.JobBoardView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_job_board.JobSettingsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_jobs.AssignView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_jobs.BatchCompleteView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_jobs.BatchStartView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_jobs.QueueNowView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_jobs.ReorderView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_jobs.RequestChangesView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_jobs.SendQuoteView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_jobs.UncollectedView": {
+  "POST": [
+   [
+    "all",
+    [
+     "collect_service_request"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_jobs.UrgentView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_operators.MachineOperatorDetailView": {
+  "DELETE": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_operators.MachineOperatorsView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_service_files.MachineServiceFileDeleteView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_service_files.MachineServiceFileFinalizeView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_service_files.MachineServiceFilePresignView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_service_files.MachineServiceFileUrlView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_service_printer.MachineServicePrinterPoolAdjustmentView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_service_printer.MachineServicePrinterPoolDetailView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_service_printer.MachineServicePrinterPoolListCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_service_printer.MachineServiceTypedManualUsageView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_service_requests.MachineServiceRequestDetailView": {
+  "GET": [
+   [
+    "all",
+    [
+     "collect_service_request"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_service_requests.MachineServiceRequestListCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "collect_service_request"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "collect_service_request"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_session_settings.MachineTypeSessionSettingsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_sessions.MachineSessionAmendView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_sessions.MachineSessionAssignView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_sessions.MachineSessionConfirmView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_sessions.MachineSessionListView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_sessions.MachineSessionStopView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machine_usage_candidates.MachineUsageCandidatesView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machines.MachineDetailView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machines.MachineListCreateView": {
+  "POST": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machines_actions.MachineErrorLogView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machines_actions.MachineRetireView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machines_actions.MachineSetStatusView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machines_actions.MachineUnretireView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_machines_actions.MachineUsageView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_makerspace_images.MakerspaceCoverImageView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_makerspace_images.MakerspaceImageView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_makerspace_images.MakerspaceLogoImageView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_makerspace_profile.MakerspaceProfileView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_member_capabilities.AdminMembershipCapabilitiesView": {
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_member_capabilities.AdminMembershipUnverifyView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_member_capabilities.AdminMembershipVerifyView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_member_claim.MemberClaimCodeListCreateView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "issue_direct_loan"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_member_memberships.AdminInvitationView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_member_memberships.AdminMembershipRevokeM2View": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_member_memberships.AdminMembershipRoleM2View": {
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_member_memberships.AdminMembershipRosterView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_member_memberships.AdminRequestApproveView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_member_memberships.AdminRequestRevokeView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_member_memberships.AdminWaiverView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_member_register_bulk.JoinRequestChangesView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_member_request_files.AdminRequestFileView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_member_scope.MemberMachineScopeView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_member_unit_links.PlanUnitsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "view_member_units"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_member_units"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_admission.AdminMembershipAdmissionView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_desk.InviteLinkListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_desk.InviteLinkRevokeView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_desk.MembershipExtendView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_desk.MembershipTitleDetailView": {
+  "DELETE": [
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_desk.MembershipTitleListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_desk.RenewalRemindersView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_desk.RenewalWorklistView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_erasure_import.ErasureDecisionView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_erasure_import.ErasureQueueView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_erasure_import.ImportedMemberListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_erasure_import.MemberImportApplyView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_erasure_import.MemberImportPreviewView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_plan_archive.MembershipPlanArchiveView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_plans.MembershipPlanDetailView": {
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_plans.MembershipPlanListCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_plans.MembershipTermCancelView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_plans.MembershipTermListCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_records.MembershipConsentLedgerView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_records.MembershipRecordView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_records.MembershipStaffHistoryView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_records.MembershipTitleAssignmentsView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_records.MembershipTitleUnassignView": {
+  "DELETE": [
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_register.MemberRegisterView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_renewal_approval.MembershipTermApproveRenewalView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_membership_summary.MembershipSummaryView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_memberships.MembershipListCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_memberships.MembershipRoleAssignView": {
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_modules.ModuleGroupListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_modules.ModuleInstallView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_modules.ModuleUninstallView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_needs_fix.NeedsFixActionView": {
+  "POST": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_notification_destination_secret.NotificationDestinationRotateSecretView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_notification_destinations.NotificationDestinationDetailView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_notification_destinations.NotificationDestinationListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_notification_recipients.NotificationRecipientsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_payment_settings.MakerspacePaymentSettingsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_payments.PaymentMarkOfflineView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_payments.PaymentWaiveView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_payments._PaymentActionView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_space_packs.SpacePackView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_staff_bulk.StaffRoleBulkInviteView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_staff_roles.StaffRoleDetailView": {
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_staff_roles.StaffRoleListCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_staff_roles.StaffRoleRestoreView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_staff_roles.StaffRoleRevokeView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_subdomain_requests.SubdomainRequestListCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_user_access.ResetUserPasswordView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_users.MembershipRevokeView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_users.StaffListCreateView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_walk_in.WalkInMemberCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "issue_direct_loan"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "issue_direct_loan"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "issue_direct_loan"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "issue_direct_loan"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_walk_in_files.WalkInFileCompleteView": {
+  "POST": [
+   [
+    "all",
+    [
+     "issue_direct_loan"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "issue_direct_loan"
+    ]
+   ]
+  ]
+ },
+ "apps.admin_api.views_walk_in_files.WalkInFilePresignView": {
+  "POST": [
+   [
+    "all",
+    [
+     "issue_direct_loan"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "issue_direct_loan"
+    ]
+   ]
+  ]
+ },
+ "apps.apiclients.views_oauth_apps.OAuthAppDetailView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.apiclients.views_oauth_apps.OAuthAppListCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.audit.views_verification.AuditVerificationDetailView": {
+  "GET": [
+   [
+    "all",
+    [
+     "view_audit"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_audit"
+    ]
+   ]
+  ]
+ },
+ "apps.audit.views_verification.AuditVerificationListCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "view_audit"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_audit"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "view_audit"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_audit"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_admin_booking_actions.BookingApproveView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_bookings"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_admin_booking_actions.BookingCancelView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_bookings"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_admin_booking_actions.BookingCompleteView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_bookings"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_admin_booking_actions.BookingNoShowView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_bookings"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_admin_booking_actions.BookingRejectView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_bookings"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_admin_booking_availability.StaffBookingAvailabilityView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_admin_booking_create.BookingEligibleMembersView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_admin_booking_list.SpaceBookingListView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_bookings"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_bookings"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_admin_booking_quote.StaffBookingQuoteView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_admin_machine_types.BookingMachineTypeListView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_admin_rules.BookableSpaceBookingRulesView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_admin_space_detail.BookableSpaceDeactivateView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_admin_space_detail.BookableSpaceDetailView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_admin_space_detail.BookableSpaceImageDeleteView": {
+  "DELETE": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_admin_space_detail.BookableSpaceImageFinalizeView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_admin_space_detail.BookableSpaceImagePresignView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_admin_space_list.BookableSpaceListCreateView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_bookings"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_arrival.BookingArrivalConfirmView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_arrival.BookingArrivalResolveView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_broadcasts.BookingBroadcastActionView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_broadcasts.BookingBroadcastListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_gallery.SpacePhotoDetailView": {
+  "DELETE": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_gallery.SpacePhotoListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_gallery.SpacePhotoOrderView": {
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_gallery.SpacePhotoPresignView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_included_hours.MemberIncludedHoursView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_bookings",
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_organization_booking.OrganizationBookingChoicesView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_organization_booking.OrganizationBookingCreateView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_bookings"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_organization_hours.OrganizationHoursBankView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_bookings",
+     "manage_members"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "filter",
+    [
+     "manage_bookings",
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_organization_hours.OrganizationHoursLedgerView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_bookings",
+     "manage_members"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_bookings",
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_passes.BookingPassPreviewView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_passes.BookingPassTemplateView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_passes.BookingStaffPassView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_queue.BookingDepartView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_recurrence.StaffRecurringBookingView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_staff_grants.BookingStaffGrantDetailView": {
+  "PATCH": [
+   [
+    "filter",
+    [
+     "manage_bookings"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_staff_grants.BookingStaffGrantListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_staff_grants.BookingStaffGrantRevokeView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_bookings"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_staff_grants.BookingStaffInviteListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_staff_grants.BookingStaffInviteRevokeView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_bookings"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_staff_tools.BookingCloneView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_bookings"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_staff_tools.BookingDetailsEditView": {
+  "PATCH": [
+   [
+    "filter",
+    [
+     "manage_bookings"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_staff_tools.BookingRestoreView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_bookings"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_staff_tools.BookingTimeEditView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_bookings"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_website_admin.BookingWebsiteAssetDetailView": {
+  "DELETE": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ],
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_website_admin.BookingWebsiteAssetView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_website_admin.BookingWebsiteReleaseView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.bookings.views_website_admin.BookingWebsiteView": {
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_bookings"
+    ]
+   ]
+  ]
+ },
+ "apps.boxes.api_views_external.ExternalQrAssignView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_qr"
+    ]
+   ]
+  ]
+ },
+ "apps.boxes.api_views_qr.CreateBoxQrView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_qr"
+    ]
+   ]
+  ]
+ },
+ "apps.boxes.api_views_qr.CreateToolQrView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_qr"
+    ]
+   ]
+  ]
+ },
+ "apps.boxes.api_views_qr.QrPrintView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_qr"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_qr"
+    ]
+   ]
+  ]
+ },
+ "apps.boxes.api_views_qr.QrRebindTargetView": {
+  "POST": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ],
+   [
+    "all",
+    [
+     "manage_qr"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_qr"
+    ]
+   ]
+  ]
+ },
+ "apps.boxes.api_views_qr.QrRevokeView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_qr"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_qr"
+    ]
+   ]
+  ]
+ },
+ "apps.boxes.api_views_qr.QrScanView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_qr"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_qr"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.views_badges.EventBadgeDesignRoleView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.views_badges.EventBadgeDesignsView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.views_cutout._StaffCutoutView": {
+  "DELETE": [
+   [
+    "any",
+    [
+     "manage_member_cards",
+     "manage_staff"
+    ]
+   ]
+  ],
+  "GET": [
+   [
+    "any",
+    [
+     "manage_member_cards",
+     "manage_staff"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "any",
+    [
+     "manage_member_cards",
+     "manage_staff"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "any",
+    [
+     "manage_member_cards",
+     "manage_staff"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.views_design_actions.CardDesignApproveView": {
+  "POST": [
+   [
+    "all",
+    [
+     "approve_card_designs"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.views_design_actions.CardDesignRejectView": {
+  "POST": [
+   [
+    "all",
+    [
+     "approve_card_designs"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.views_designs.SpaceCardDesignListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.views_image_adapter.SpaceImageAdapterTestView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.views_image_adapter.SpaceImageAdapterView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.views_jobs.MemberCardJobListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.views_print_face.MemberCardPrintFaceView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.views_sheet_preview.MemberCardSheetPreviewView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.views_staff_photo.EventCardStaffPhotoView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.views_staff_photo.MemberCardStaffPhotoView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.views_title_cards.CardNumberSchemeListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.views_title_cards.CardNumberSchemeTitleView": {
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.views_title_cards.TitleCardListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.wallet.views_credentials.SpaceWalletCredentialsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.wallet.views_guest.GuestPassScanView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.data_export.views.DataExportDetailView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.data_export.views.DataExportDownloadUrlView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.data_export.views.DataExportListCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_admin.AdapterBindingCommandView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_admin.AdapterBindingCreateView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_admin.AdapterBindingDetailView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ],
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_admin_more.AdapterAimView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_admin_more.AdapterBindingConfigView": {
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_admin_more.AdapterCredentialDetailView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_admin_more.AdapterCredentialListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_admin_more.AdapterIndicateView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_admin_more.AdapterJobCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_admin_more.AdapterJogView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_admin_more.AdapterPoseListView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ],
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_admin_more.AdapterPositionView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_admin_more.AdapterWatchCreateView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_admin_more.AdapterWatchDetailView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_admin_more.AdapterWatchSnapshotView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_media_staff.AdapterConfigVersionsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_media_staff.ArtifactUrlView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_media_staff.BindingArtifactListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_media_staff.BindingDetectionListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_media_staff.BindingLogBundleView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_media_staff.BindingTelemetryView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_push.AdapterTypeProfileView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_push.AdapterWebhookDeliveriesView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_push.AdapterWebhookRotateView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_adapter_push.AdapterWebhookView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ],
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_identity.DeviceDetailView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_identity.DeviceEnrollmentCreateView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_identity.DeviceListCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_identity.DeviceRevokeView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_integrations.TypeIntegrationDetailView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ],
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_integrations.TypeIntegrationListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_integrations.TypeIntegrationStatusView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_labels.LabelCommandListView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_qr"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_qr"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_printers.PrinterBindingDetailView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_printers.PrinterBindingListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_printers.PrinterJobApplyView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_printers.PrinterJobDetailView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_printers.PrinterJobListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_devices"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.issue_views.IssuePlanView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.issue_views.IssueRecipientValuesView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.issue_views.IssueSampleView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.issue_views.IssuedCertificatePngView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.issue_views.IssuedCertificatesView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.library_artwork_views.LibraryArtworkFinalizeView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.library_artwork_views.LibraryArtworkReserveView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.library_views.LibraryCaptureView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.library_views.LibraryCopyView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.library_views.LibraryDetailView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.library_views.LibraryListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.library_views.LibraryRevisionView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.library_views.LibraryRevisionsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.publication_views.CertificatePublicationView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.seed_views.SeedCatalogueView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.seed_views.SeedInstallView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.seed_views.SeedPreviewView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.signatory_views.SignatoryCandidatesView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.signatory_views.SignatoryDetailView": {
+  "DELETE": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.signatory_views.SignatoryListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.signatory_views.SignatoryPolicyView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.views.BadgeDesignView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.views.BatchView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.views.BulkIssueView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.views.CertificateEligibilityView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.views.CertificateReissueView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.views.CertificateRevokeView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.views.DeskDesignView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.views.PrintDetailView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.certificates.views.PrintDownloadView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_admin.PostingDetailView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_admin.PostingsView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_admin.RoleApproveView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_admin.RoleDetailView": {
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_admin.RoleRevokeView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_admin.RolesView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_admin.ShiftDetailView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_admin.ShiftsView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_admin.SignupAdjustHoursView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_admin.SignupApproveView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_admin.SignupAttendanceView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_admin.SignupCheckOutView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_admin.SignupNoShowView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_admin.SignupVerifyHoursView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_admin.SignupWithdrawView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_completion.ContributorAdmissionView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_completion.RequirementCompletionView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_completion.RequirementOverrideView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_completion.RoleCompletionView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_completion.RoleDeclineView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_completion.RoleReconfirmView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_completion.RoleRejectView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_completion.RoleReopenView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_crew.CrewCateringView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_crew.CrewDecisionView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_crew.CrewDetailView": {
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_crew.CrewRemoveView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_crew.CrewReorderView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_crew.CrewRosterView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_member.RoleApplicationCreateView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_member.RoleDateReviewView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_member.RoleWithdrawView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_member.ShiftApplyView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_member.SignupCheckInView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_member.SignupCheckOutView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.contributions.views_member.SignupWithdrawView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.credentials.views.CredentialRevokeView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.credentials.views.CredentialRotateView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_admin_teams.OrganizerTeamCommandView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_admin_teams.OrganizerTeamDeleteView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_admin_teams.OrganizerTeamDetailView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_admin_teams.OrganizerTeamListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_admin_teams.OrganizerTeamMoveView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_admin_teams.OrganizerTeamRenameView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_admin_teams.OrganizerTeamRestoreView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_application.ApplicationDateReviewView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_application.ApplicationRsvpView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_application.ApplicationSubmitView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_application.ApplicationView": {
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_application.ApplicationWithdrawView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_config.ConfigView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_decisions.DecisionCancelView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_decisions.DecisionDetailView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_decisions.DecisionPreviewView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_decisions.DecisionReleaseView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_decisions.DecisionStageView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_decisions.ExtendRsvpView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_decisions.StaffRsvpView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_finder.CommentsView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_finder.FinderMeView": {
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_mlh_presets.MlhPresetsView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_review.ReviewAssignView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_review.ReviewView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_stages.StageApplyView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_stages.StageDetailView": {
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_stages.StageListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_stages.StagePanelView": {
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_stages.StagePreviewView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_stages.StageProgressView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_team_commands.AcceptView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_team_commands.CancelView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_team_commands.DeclineRequestView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_team_commands.HandoverView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_team_commands.InviteView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_team_commands.JoinRequestView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_team_commands.LeaveView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_team_commands.LockView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_team_commands.RemoveMemberView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_teams.TeamDetailView": {
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.hackathons.views_teams.TeamListView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.id_cards_views.EventCardDesignsView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.id_cards_views.EventCardJobView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.id_cards_views.EventCardScanView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.id_cards_views.EventIdCardDetailView": {
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.id_cards_views.EventIdCardDownloadView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.id_cards_views.EventIdCardListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.id_cards_views.EventIdCardRevokeView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.id_cards_views_settings.EventCardExtrasView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.id_cards_views_settings.EventCardSettingsView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_definitions.DefinitionDetail": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_definitions.DefinitionList": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_definitions.PrizeDetail": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_definitions.PrizeList": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_definitions.RoundAction": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_definitions.RoundAssign": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_definitions.RoundClose": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_definitions.RoundDetail": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_definitions.RoundFinalize": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_definitions.RoundList": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_definitions.RoundOpen": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_definitions.TrackDetail": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_definitions.TrackList": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_e_b4.ResultsUnpublish": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_e_b4.ScoresExport": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_l21b.FinalistApply": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_l21b.FinalistList": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_l21b.FinalistPreview": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_l21b.FinalistPublish": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_l21b.NextProject": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_l21b.PrizePayoutReverse": {
+  "POST": [
+   [
+    "any",
+    [
+     "manage_events",
+     "record_payment"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_l21b.PrizePayouts": {
+  "POST": [
+   [
+    "any",
+    [
+     "manage_events",
+     "record_payment"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_l21b.ProgrammeOptions": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_l21b.ResultsSendEmail": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_l21b.RoundProgress": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_money.MissingTeamCharges": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_money.TeamChargeRaise": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_pairwise.PairwiseRounds": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_pairwise.PairwiseStandings": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_pairwise.PairwiseState": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_peoples_choice.MemberPeoplesChoiceVote": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_peoples_choice.PeoplesChoicePayouts": {
+  "POST": [
+   [
+    "any",
+    [
+     "manage_events",
+     "record_payment"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_peoples_choice.PeoplesChoicePublish": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_peoples_choice.PeoplesChoiceSettings": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_peoples_choice.PeoplesChoiceStandings": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_peoples_choice.PeoplesChoiceVoteVoid": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_peoples_choice.PeoplesChoiceVotes": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_prize.AdminPrizeSplit": {
+  "POST": [
+   [
+    "any",
+    [
+     "manage_events",
+     "record_payment"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_prize.MemberPrizeClaim": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_prize.MemberPrizeClaimRemove": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_prize.MemberPrizeSplit": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_prize.MemberShareConfirm": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_prize.MemberShareDecline": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_prize.PrizeClaimReveal": {
+  "POST": [
+   [
+    "any",
+    [
+     "manage_events",
+     "record_payment"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_results.ResultState": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_results.ResultsCorrect": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_results.ResultsFinalize": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_results.ResultsPreview": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_results.ResultsPublish": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_scoring.AssignmentReason": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_scoring.AssignmentRecuse": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_scoring.AssignmentSkip": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_signals.ShortlistSignals": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_sponsors.ResumeConsentRevoke": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.judging.views_sponsors.ResumeConsents": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_chat_alerts.MentorAlertRoutesView": {
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_completion.AssignmentActivateView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_completion.AssignmentEndView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_configuration.ConflictView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_configuration.HelpTypeDetailView": {
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_configuration.HelpTypesView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_configuration.MentorProfileView": {
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_configuration.MuteView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_configuration.NominationView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_configuration.RenewHelpView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_help.AdminHelpAssignView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_help.AdminHelpClaimView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_help.AdminHelpCollectionView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_help.AdminHelpCommentsView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_help.AdminHelpReleaseView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_help.AdminHelpReopenView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_help.AdminHelpResolveView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_help.HelpCancelView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_help.HelpCollectionView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_help.HelpCommentsView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_help.HelpReopenView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_office_hours.OfficeHoursBookingCancelView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_office_hours.OfficeHoursBookingCreateView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_operations.AssignmentPreviewView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_operations.AssignmentRunView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_operations.AssignmentsView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_operations.ImportCommitView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_operations.ImportPreviewView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_operations.RoundClaimView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_operations.RoundCloseView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_operations.RoundDetailView": {
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_operations.RoundHeartbeatView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_operations.RoundOpenView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_operations.RoundReleaseView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_operations.RoundSkipView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_operations.RoundSubmitView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.mentoring.views_operations.RoundsView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.profile_photos.views.PresentationView": {
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.programme.analytics_views.EventAnalyticsExtrasView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.programme.broadcast_views.BroadcastDetailView": {
+  "DELETE": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.programme.broadcast_views.BroadcastPreviewView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.programme.broadcast_views.BroadcastScheduleView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.programme.broadcast_views.BroadcastTestView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.programme.broadcast_views_extra.BroadcastSendView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.programme.broadcast_views_extra.BroadcastTalliesView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.programme.broadcast_views_extra.BroadcastTemplateListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.programme.views.EventDayView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.programme.views.EventFormValidateView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.programme.views.EventFormView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.programme.views.PublishingView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.staged_forms.views_admin.StageActivateView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.staged_forms.views_admin.StageAssignmentCommandView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.staged_forms.views_admin.StageDefinitionDetailView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.staged_forms.views_admin.StageDefinitionListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.staged_forms.views_admin.StageExtendView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.staged_forms.views_admin.StageReassignView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.staged_forms.views_admin.StageReopenView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.staged_forms.views_admin.StageShortlistView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.staged_forms.views_admin.StageTransitionView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.staged_forms.views_member.StageDraftView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.staged_forms.views_member.StageResponseSubmitView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.staged_forms.views_member.StageResponseView": {
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.staged_forms.views_uploads.StageFileCompleteView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.staged_forms.views_uploads.StageFileCreateView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.staged_forms.views_uploads.StageFileDetailView": {
+  "DELETE": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.submissions.gallery_views.AdminGallery": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.submissions.gallery_views.GalleryAmend": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.submissions.gallery_views.GalleryConsentGrant": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.submissions.gallery_views.GalleryConsentWithdraw": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.submissions.gallery_views.GalleryCorrectResult": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.submissions.gallery_views.GalleryHide": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.submissions.gallery_views.GalleryPublish": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.submissions.views_admin_reads.OrganizerProjectDetailView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.submissions.views_admin_reads.OrganizerProjectListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.submissions.views_stages.StageShortlistPublishView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_admin_eligible_members.EventEligibleMemberListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_admin_event_detail.EventCancelView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_admin_event_detail.EventCompleteView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_admin_event_detail.EventDetailView": {
+  "DELETE": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_admin_event_detail.EventPublishView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_admin_event_list.EventListCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_admin_image.EventImageView": {
+  "DELETE": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_admin_organized.OrganizedEventListView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_admin_organizers.EventOrganizerView": {
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_admin_registrations.EventRegistrationApproveView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_admin_registrations.EventRegistrationCancelView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_admin_registrations.EventRegistrationListView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_admin_registrations.EventRegistrationPromoteView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_admin_registrations.EventRegistrationRejectView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_audience_organizations.EventAudienceOrganizationView": {
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_badge_prints.EventBadgeDeskView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_badge_prints.EventBadgeReceiptsView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_badges.EventBadgeTemplateView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_broadcasts.EventBroadcastActionView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_broadcasts.EventBroadcastListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_bulk_invites.EventBulkInviteView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_certificate_templates.EventCertificateArtworkByResourceView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_certificate_templates.EventCertificateArtworkFinalizeView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_certificate_templates.EventCertificateArtworkPresignView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_certificate_templates.EventCertificateArtworkView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_certificate_templates.EventCertificatePreviewView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_certificate_templates.EventCertificateTemplateView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_checkin_history.EventCheckInHistoryView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_checkin_lists.CheckInListDetailView": {
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_checkin_lists.CheckInListLookupView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_checkin_lists.CheckInListReorderView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_checkin_lists.CheckInListScanUndoView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_checkin_lists.CheckInListScanView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_checkin_lists.CheckInListsView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_checkin_offline.EventOfflineRosterView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_checkin_offline.EventOfflineSyncView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_checkin_station.EventStationSyncView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_checkin_station_admin.EventStationRevealView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_checkin_station_admin.EventStationRotateView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_checkin_station_admin.EventStationStatusView": {
+  "DELETE": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_collaborators.EventCollaborationRemoveView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_collaborators.EventCollaborationRespondView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_collaborators.EventCollaboratorListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_directories.PartnerMakerspaceDirectoryView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_event_history.StaffMemberEventHistoryView": {
+  "GET": [
+   [
+    "any",
+    [
+     "manage_events",
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_event_loans_passes.EventGuestPassesView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_event_loans_passes.EventLoansView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_event_surface_settings.EventEmbedPolicyView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_feedback_admin.EventCertificateDownloadView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_feedback_admin.EventCertificateReissueView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_feedback_admin.EventCertificateRevokeView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_feedback_admin.EventFeedbackResponseListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_feedback_admin.EventFeedbackSurveyCloseView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_feedback_admin.EventFeedbackSurveyOpenView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_feedback_admin.EventFeedbackSurveyView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_feedback_admin.EventRegistrationCorrectAttendanceView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_feedback_member.MemberEventCertificateDownloadView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_feedback_member.MemberEventFeedbackView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_feedback_public.PublicEventFeedbackView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_invites.EventInviteListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_invites.EventInviteRevokeView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_machine_use.MemberMachineUseEventsView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_participation.AttendanceStaffView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_participation.ParticipationSettingsView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_participation.RegistrationReacceptView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_registration_queue.EventRegistrationQueueView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_room_choices.EventRoomChoicesView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_series.EventSeriesCancelView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_series.EventSeriesCompleteView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_series.EventSeriesDetailView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_series.EventSeriesExtendView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_series.EventSeriesListCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_series.EventSeriesOccurrenceListView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_series.EventSeriesPublishView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_series_collaboration.EventSeriesCollaborationRemoveView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_series_collaboration.EventSeriesCollaborationRespondView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_series_collaboration.EventSeriesCollaboratorListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_series_image.EventSeriesImageView": {
+  "DELETE": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_series_invites.SeriesInviteListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_series_invites.SeriesInviteRevokeView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_short_links_admin.EventShortLinkRegenerateView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_short_links_admin.EventShortLinkView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_speakers.EventSpeakerCandidateView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_speakers.EventSpeakerListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_speakers.EventSpeakerRemoveView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_staff_grants.EventStaffGrantDetailView": {
+  "PATCH": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_staff_grants.EventStaffGrantListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_staff_grants.EventStaffGrantRevokeView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_staff_grants.EventStaffInviteListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_staff_grants.EventStaffInviteRevokeView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_staff_lists.EventStaffList": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_staff_lists.EventStaffListExport": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_staff_lists.EventStaffListPresets": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_staff_tools.EventDuplicateView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_staff_tools.EventFeedbackTemplateView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_staff_tools.EventRegistrationAnswersView": {
+  "PATCH": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_staff_tools.EventRegistrationRestoreView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_ticketing.EventCategoryListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_ticketing.EventPromoListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_ticketing.EventPromoRevokeView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_ticketing.EventTicketListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_ticketing_edit.EventCategoryDetailView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_ticketing_edit.EventTicketDetailView": {
+  "DELETE": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_ticketing_money.EventPassTypeDetailView": {
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_ticketing_money.EventPassTypeListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_ticketing_money.EventRefundPolicyView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_ticketing_money.EventVenueFeeChargeView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_ticketing_money.EventVenueFeeView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_ticketing_staff.EventAddonDetailView": {
+  "DELETE": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_ticketing_staff.EventAddonListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_ticketing_staff.EventOrderDetailView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_ticketing_staff.EventOrderListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_ticketing_staff.EventRegistrationCollectPaymentView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_ticketing_staff.EventRegistrationPayLinkView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_events"
+    ]
+   ],
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_ticketing_staff.EventSalesSettingsView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_website_admin.EventWebsiteAssetDetailView": {
+  "DELETE": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_website_admin.EventWebsiteAssetView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_website_admin.EventWebsiteDelayView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_website_admin.EventWebsiteReleaseView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_website_admin.EventWebsiteView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.evidence.views_retention.EvidenceRetentionPolicyView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.evidence.views_retention.EvidenceRetentionPreviewView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.forms_quiz.views_results.AttemptDetailView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.forms_quiz.views_results.AttemptGradeView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.forms_quiz.views_results.QuizAttemptsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.forms_quiz.views_results.QuizResultsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.forms_quiz.views_staff.QuizArchiveView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.forms_quiz.views_staff.QuizDetailView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.forms_quiz.views_staff.QuizListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.forms_quiz.views_staff.QuizPreviewView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.forms_quiz.views_staff.QuizVersionDiffView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.forms_quiz.views_staff.QuizVersionsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.groupings.eligibility_views.EligibilityAreaView": {
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.groupings.eligibility_views.EligibilitySettingsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.groupings.views_smart.SmartGroupArchiveView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.groupings.views_smart.SmartGroupDetailView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.groupings.views_smart.SmartGroupListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.groupings.views_smart.SmartGroupPreviewView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.groupings.views_smart.SmartGroupRestoreView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.hardware_requests.cron_views.ReturnReminderCronView": {
+  "POST": [
+   [
+    "any",
+    [
+     "manage_makerspace",
+     "manage_printing",
+     "view_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.hardware_requests.handover_views.ReturnRequestView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "return_request"
+    ]
+   ]
+  ]
+ },
+ "apps.hardware_requests.loan_depth_views.StaffWaitlistView": {
+  "GET": [
+   [
+    "all",
+    [
+     "accept_request"
+    ]
+   ]
+  ]
+ },
+ "apps.hardware_requests.queue_views.ActiveLoansView": {
+  "GET": [
+   [
+    "all",
+    [
+     "issue_request"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "issue_request"
+    ]
+   ]
+  ]
+ },
+ "apps.hosting_requests.views_staff.MakerspaceHostingInvitationsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.integrations.delivery_views.DeliveryLogListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.integrations.delivery_views.DeliveryLogRetryView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.integrations.messaging.views_settings.MessagingSettingsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.integrations.messaging.views_templates.WhatsAppTemplateCatalogView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.integrations.messaging.views_templates.WhatsAppTemplateListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.integrations.reminder_views.ReminderMessagingView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.integrations.reminder_views.ReminderPreviewView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.integrations.suppression_views.SuppressionDeleteView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.integrations.suppression_views.SuppressionListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.integrations.views_space_chat_templates.SpaceChatTemplateDetailView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.integrations.views_space_chat_templates.SpaceChatTemplateListCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.integrations.views_timing.TimingPolicyView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.inventory.equipment_kit_views.KitArchiveView": {
+  "POST": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.inventory.equipment_kit_views.KitFlagView": {
+  "POST": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.inventory.equipment_kit_views.KitPublicationView": {
+  "POST": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.inventory.equipment_kit_views.KitTemplateDetailView": {
+  "GET": [
+   [
+    "all",
+    [
+     "view_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.inventory.equipment_kit_views.KitTemplateListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "view_inventory"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.inventory.equipment_kit_views.KitVersionCreateView": {
+  "POST": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.inventory.reorder_views.ReorderDraftView": {
+  "POST": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.inventory.reorder_views.ReorderSuggestionsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "view_inventory"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.machines.views_intake.MachineTypeIntakeView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.machines.views_job_consumables.StaffJobConsumablesView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.machines.views_materials.MaterialDetailView": {
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.maintenance.repairs.views_maintenance.MachineScheduleRunView": {
+  "POST": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.maintenance.views_documents.MaintenanceLogDocumentDetailView": {
+  "DELETE": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.maintenance.views_documents.MaintenanceLogDocumentFinalizeView": {
+  "POST": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.maintenance.views_documents.MaintenanceLogDocumentPresignView": {
+  "POST": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.maintenance.views_documents.MaintenanceLogDocumentUrlView": {
+  "GET": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.maintenance.views_logs.MaintenanceLogListCreateView": {
+  "GET": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.maintenance.views_schedules.MaintenanceScheduleDeactivateView": {
+  "POST": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.maintenance.views_schedules.MaintenanceScheduleDetailView": {
+  "PATCH": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.maintenance.views_schedules.MaintenanceScheduleListCreateView": {
+  "GET": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.lost_found_views.StaffItemClaimView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.lost_found_views.StaffItemDeclineClaimView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.lost_found_views.StaffItemDetailView": {
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.lost_found_views.StaffItemDisposeView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.lost_found_views.StaffItemListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.member_activity_views.MemberActivityView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "accept_request"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.member_card_admin_views.MemberCardIssueView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.member_card_admin_views.MemberCardListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "scan_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "scan_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.member_card_admin_views.MemberCardPrintView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.member_card_admin_views.MemberCardReissueView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.member_card_admin_views.MemberCardResolveView": {
+  "POST": [
+   [
+    "all",
+    [
+     "scan_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "scan_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.member_card_admin_views.MemberCardRevokeView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.member_card_admin_views.MemberCardSheetView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.member_card_admin_views.MemberCardTemplateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "scan_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "scan_member_cards"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.member_card_admin_views_l3.MemberCardDownloadView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.member_card_admin_views_l3.MemberCardEmailView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.member_card_admin_views_l3.MemberCardPhotoRequestView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.member_card_admin_views_l3.MemberCardPresenceView": {
+  "POST": [
+   [
+    "all",
+    [
+     "scan_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "scan_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.member_card_admin_views_l3.MemberCardSettingsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "scan_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "scan_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.member_card_photo_review_views.MemberCardPhotoReviewView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_member_cards"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_member_cards"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.member_verification_views.MemberVerificationView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.membership_freeze_views.StaffPauseListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.membership_freeze_views.StaffPauseView": {
+  "DELETE": [
+   [
+    "filter",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.settings_authority_views.SettingLocksView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.settings_authority_views.SettingsGrantsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.station_views_admin.KioskStationDetailView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.station_views_admin.KioskStationListCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.station_views_admin.KioskStationRevealView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.makerspaces.station_views_admin.KioskStationRotateView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.managed_hosting.views_limit_defaults.SpaceLimitsUsageView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.managed_hosting.views_space.SpaceInvoiceCheckoutView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.managed_hosting.views_space.SpaceInvoiceListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.managed_hosting.views_space.SpacePlanUsageView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.notifications.views_notices.StaffNoticeDetailView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.notifications.views_notices.StaffNoticeImageView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.notifications.views_notices.StaffNoticeListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_members"
+    ]
+   ]
+  ]
+ },
+ "apps.operations.views_consumable_shortages.PlannedShortageListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "view_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.operations.views_containers.ContainerListCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "view_inventory"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.operations.views_stocktake.StocktakeApplyAdjustmentsView": {
+  "POST": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.operations.views_stocktake.StocktakeApproveView": {
+  "POST": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.operations.views_stocktake.StocktakeCompleteView": {
+  "POST": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.operations.views_stocktake.StocktakeCountLineView": {
+  "POST": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.operations.views_stocktake.StocktakeListCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "view_inventory"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_inventory"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.operations.views_stocktake_discipline.StocktakePolicyView": {
+  "GET": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ],
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "edit_inventory"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.operations.views_stocktake_discipline.StocktakeScheduleDetailView": {
+  "DELETE": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ],
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ],
+  "GET": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ],
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ],
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ],
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.operations.views_stocktake_discipline.StocktakeScheduleListView": {
+  "GET": [
+   [
+    "all",
+    [
+     "edit_inventory"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "edit_inventory"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.operations.views_transfers.StockTransferListCreateView": {
+  "GET": [
+   [
+    "all",
+    [
+     "view_inventory"
+    ]
+   ]
+  ]
+ },
+ "apps.organizations.views_console.OrganizationLinkDeleteView": {
+  "DELETE": [
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.organizations.views_console.OrganizationLinksView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsor_logo.SponsorLogoView": {
+  "DELETE": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.ChargeListView": {
+  "GET": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.ChargeReturnView": {
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.EventLinkDetailView": {
+  "DELETE": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.EventLinkListView": {
+  "GET": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.EventSponsorChoicesView": {
+  "GET": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.PerkFulfilView": {
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.PerkListView": {
+  "GET": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.SponsorArchiveView": {
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.SponsorDetailView": {
+  "GET": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.SponsorListView": {
+  "GET": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.TierDetailView": {
+  "PATCH": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.TierListView": {
+  "GET": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_staff.CampaignDetailView": {
+  "PATCH": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_staff.CampaignListView": {
+  "GET": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_staff.DonationActionView": {
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_staff.DonationListView": {
+  "GET": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_staff.DonationSettingsView": {
+  "GET": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_staff.PledgeActionView": {
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_staff.PledgeListView": {
+  "GET": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_staff.StaffTaxReceiptView": {
+  "GET": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_staff_area.DonationExportView": {
+  "GET": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_staff_area.DonorListView": {
+  "GET": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_staff_area.GiftClaimDecisionView": {
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.views_accounting_export.AccountingJournalExportView": {
+  "GET": [
+   [
+    "all",
+    [
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.views_billing.BillingSettingsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.views_offline.SettlementConfirmView": {
+  "POST": [
+   [
+    "all",
+    [
+     "record_payment"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.views_offline.SettlementRejectView": {
+  "POST": [
+   [
+    "all",
+    [
+     "record_payment"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.views_offline.StaffClaimConfirmView": {
+  "POST": [
+   [
+    "all",
+    [
+     "record_payment"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.views_offline.StaffClaimRejectView": {
+  "POST": [
+   [
+    "all",
+    [
+     "record_payment"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.views_tax.GstinValidateView": {
+  "POST": [
+   [
+    "all",
+    [
+     "view_finance"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.views_tax.Gstr1JsonView": {
+  "GET": [
+   [
+    "all",
+    [
+     "view_finance"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.views_tax.TaxPreviewView": {
+  "POST": [
+   [
+    "all",
+    [
+     "view_finance"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.views_tax.TaxSettingsView": {
+  "GET": [
+   [
+    "all",
+    [
+     "view_finance"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.procurement.views_counts.ToBuyCountsView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "edit_inventory",
+     "manage_makerspace",
+     "manage_printing"
+    ]
+   ]
+  ]
+ },
+ "apps.procurement.views_items.ToBuyListCreateView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "edit_inventory",
+     "manage_makerspace",
+     "manage_printing"
+    ]
+   ]
+  ]
+ },
+ "apps.procurement.views_move.ToBuyRefillConsumableView": {
+  "POST": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
+ "apps.procurement.views_vendors.VendorDetailView": {
+  "PATCH": [
+   [
+    "filter",
+    [
+     "edit_inventory",
+     "manage_makerspace",
+     "manage_printing"
+    ]
+   ]
+  ]
+ },
+ "apps.procurement.views_vendors.VendorListCreateView": {
+  "GET": [
+   [
+    "filter",
+    [
+     "edit_inventory",
+     "manage_makerspace",
+     "manage_printing"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "filter",
+    [
+     "edit_inventory",
+     "manage_makerspace",
+     "manage_printing"
+    ]
+   ]
+  ]
+ },
+ "apps.space_controls.views_onboarding.HostingRequestApproveView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ],
+   [
+    "filter",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ]
+ },
+ "apps.warranty.views.MachineWarrantyView": {
+  "PUT": [
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ }
+}

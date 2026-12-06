@@ -1,10 +1,14 @@
+import { t } from "@lingui/core/macro";
 import type { Dispatch, FormEvent, SetStateAction } from "react";
 import type { UseQueryResult } from "@tanstack/react-query";
 
-import { Card, EmptyState } from "../../components/ui";
-import { FilePicker, TextArea, TextInput } from "./PublicPrintRequestParts";
+import { Card, EmptyState, Field } from "../../components/ui";
+import { placeFieldErrors } from "../../lib/api/errors";
+import { FilePicker } from "./PublicPrintRequestParts";
 import type { TypeIntake } from "../inventory/MachineIntakeForm";
 import type { PublicFilamentPool } from "./publicApi";
+import { LogoLoader } from "../../components/LogoLoader";
+import { BoxArt } from "../../components/BoxSpinner";
 
 export type FormState = {
   title: string;
@@ -84,11 +88,15 @@ export function PrintDetailsForm({
   onSubmit,
 }: PrintDetailsFormProps) {
   const noAvailablePools = poolsQuery.isSuccess && (poolsQuery.data?.length ?? 0) === 0;
+  const errors = placeFieldErrors(submitError, [
+    "title", "project_brief", "preferred_settings", "quantity", "estimated_filament_grams", "source_link", "file_ids",
+    ...(catalogue?.materials.length ? ["material", "color"] : []),
+    ...(noAvailablePools ? [] : ["consumable_pool_id"]),
+  ]);
   return (
     <Card>
-      <h2 className="title-panel text-secondary-ink">
-        Print Details
-      </h2>
+      <h2 className="title-panel text-brand-ink">
+        {t`Print details`}</h2>
       <form className="mt-4 space-y-4" onSubmit={onSubmit}>
         {/* Honeypot: hidden from humans; bots that autofill it trigger the server decoy. */}
         <input
@@ -100,77 +108,68 @@ export function PrintDetailsForm({
           value={website}
           onChange={(event) => onWebsiteChange(event.target.value)}
         />
-        <fieldset className="space-y-4" disabled={submitPending}>
-          <TextInput
-            label="Title"
-            required
-            value={form.title}
-            onChange={(value) => updateField("title", value)}
-          />
-          <TextArea
-            label="Project brief"
-            value={form.projectBrief}
-            onChange={(value) => updateField("projectBrief", value)}
-          />
-          <TextArea
-            label="Slicer settings / personal preferences"
-            value={form.preferredSettings}
-            onChange={(value) => updateField("preferredSettings", value)}
-          />
+        <fieldset className="space-y-4" disabled={submitPending}><legend className="title-section mb-4">{t`Your print`}</legend>
+          <Field label={t`Title`} error={errors.on("title")}>
+            <input className="desk-input w-full" required value={form.title} onChange={event => updateField("title", event.target.value)} />
+          </Field>
+          <Field label={t`Project brief`} error={errors.on("project_brief")}>
+            <textarea className="desk-input min-h-24 w-full" value={form.projectBrief} onChange={event => updateField("projectBrief", event.target.value)} />
+          </Field>
+          <Field label={t`Slicer settings / personal preferences`} error={errors.on("preferred_settings")}>
+            <textarea className="desk-input min-h-24 w-full" value={form.preferredSettings} onChange={event => updateField("preferredSettings", event.target.value)} />
+          </Field>
+        </fieldset>
+        <fieldset className="space-y-4" disabled={submitPending}><legend className="title-section mb-4">{t`Material`}</legend>
           {catalogue?.materials.length ? <div className="grid gap-3 md:grid-cols-2">
-            <label className="grid gap-1 text-sm">Material<select className="desk-input" value={form.material} onChange={event => { updateField("material", event.target.value); updateField("color", ""); updateField("consumablePoolId", ""); }}><option value="">No preference</option>{catalogue.materials.map(material => <option key={material.name}>{material.name}</option>)}</select></label>
-            <label className="grid gap-1 text-sm">Colour<select className="desk-input" value={form.color} required={Boolean(form.material)} onChange={event => updateField("color", event.target.value)}><option value="">Choose a colour</option>{catalogue.materials.find(m => m.name === form.material)?.colours.map(c => <option key={c}>{c}</option>)}</select></label>
+            <Field label={t`Material`} error={errors.on("material")}><select className="desk-input w-full" value={form.material} onChange={event => { updateField("material", event.target.value); updateField("color", ""); updateField("consumablePoolId", ""); }}><option value="">{t`No preference`}</option>{catalogue.materials.map(material => <option key={material.name}>{material.name}</option>)}</select></Field>
+            <Field label={t`Colour`} error={errors.on("color")}><select className="desk-input w-full" value={form.color} required={Boolean(form.material)} onChange={event => updateField("color", event.target.value)}><option value="">{t`Choose a colour`}</option>{catalogue.materials.find(m => m.name === form.material)?.colours.map(c => <option key={c}>{c}</option>)}</select></Field>
           </div> : null}
           <div className="grid gap-4 md:grid-cols-2">
             {noAvailablePools ? (
               <div>
-                <span className="eyebrow mb-1 block">Filament / material</span>
+                <span className="mb-1 block text-sm font-semibold text-ink">{t`Filament / material`}</span>
                 <EmptyState
-                  title="No filament currently available"
-                  description="There is no filament available to choose right now. You can still submit without a preference, and staff will confirm the options."
+                  title={t`No filament currently available`}
+                  description={t`There is no filament available to choose right now. You can still submit without a preference, and staff will confirm the options.`}
                 />
               </div>
             ) : (
-              <label className="block">
-                <span className="eyebrow mb-1 block">
-                  Filament / material
-                </span>
-                <select
-                  className="desk-input w-full"
-                  value={form.consumablePoolId}
-                  onChange={(event) => {
-                    updateField("consumablePoolId", event.target.value);
-                    const pool = poolsQuery.data?.find(row => String(row.id) === event.target.value);
-                    if (pool) { updateField("material", pool.material); updateField("color", pool.color); }
-                  }}
-                >
-                  <option value="">No preference</option>
-                  {groupPoolsByMaterial(poolsQuery.data ?? []).map(([material, pools]) => (
-                    <optgroup key={material} label={material}>
-                      {pools.map((pool) => (
-                        <option key={pool.id} value={pool.id}>
-                          {pool.color || "Default color"}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
+              <div>
+                <Field label={t`Filament / material`} error={errors.on("consumable_pool_id")}>
+                  <select
+                    className="desk-input w-full"
+                    value={form.consumablePoolId}
+                    onChange={(event) => {
+                      updateField("consumablePoolId", event.target.value);
+                      const pool = poolsQuery.data?.find(row => String(row.id) === event.target.value);
+                      if (pool) { updateField("material", pool.material); updateField("color", pool.color); }
+                    }}
+                  >
+                    <option value="">{t`No preference`}</option>
+                    {groupPoolsByMaterial(poolsQuery.data ?? []).map(([material, pools]) => (
+                      <optgroup key={material} label={material}>
+                        {pools.map((pool) => (
+                          <option key={pool.id} value={pool.id}>
+                            {pool.color || t`Default color`}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </Field>
                 {poolsQuery.isLoading ? (
-                  <p className="mt-1 text-xs text-muted">Loading filament...</p>
+                  <LogoLoader label={t`Loading filament…`} size={48} className="min-h-16 py-3" />
                 ) : null}
                 {poolsQuery.isError ? (
-                  <p className="mt-1 text-xs text-danger">
+                  <p className="mt-1 text-sm text-danger">
                     {poolsQuery.error.message}
                   </p>
                 ) : null}
-              </label>
+              </div>
             )}
-            <label className="block">
-              <span className="eyebrow mb-1 block">
-                Quantity
-              </span>
+            <Field label={t`Quantity`} error={errors.on("quantity")}>
               <input
-                className="desk-input w-full font-mono"
+                className="desk-input w-full tabular-nums"
                 min={1}
                 type="number"
                 value={form.quantity}
@@ -178,13 +177,11 @@ export function PrintDetailsForm({
                   updateField("quantity", Math.max(1, Number(event.target.value) || 1))
                 }
               />
-            </label>
-            <label className="block">
-              <span className="eyebrow mb-1 block">
-                Estimated filament (g) &mdash; optional
-              </span>
+            </Field>
+            <Field label={t`Estimated filament (g) — optional`} error={errors.on("estimated_filament_grams")}
+              hint={t`If you know it from your slicer — staff can adjust this.`}>
               <input
-                className="desk-input w-full font-mono"
+                className="desk-input w-full tabular-nums"
                 min={0}
                 step="0.01"
                 type="number"
@@ -193,43 +190,46 @@ export function PrintDetailsForm({
                   updateField("estimatedFilamentGrams", event.target.value)
                 }
               />
-              <span className="mt-1 block text-xs text-muted">
-                If you know it from your slicer &mdash; staff can adjust this.
-              </span>
-            </label>
-            <TextInput label="Source link (optional)" value={form.sourceLink} onChange={(value) => updateField("sourceLink", value)} />
+            </Field>
+            <Field label={t`Source link (optional)`} error={errors.on("source_link")}>
+              <input className="desk-input w-full" value={form.sourceLink} onChange={event => updateField("sourceLink", event.target.value)} />
+            </Field>
           </div>
+        </fieldset>
+        <fieldset className="space-y-4" disabled={submitPending} aria-describedby={errors.on("file_ids") ? "print-files-error" : undefined}>
+          <legend className="title-section mb-4">{t`Files`}</legend>
+          {errors.on("file_ids") ? <p id="print-files-error" className="text-sm text-danger">{errors.on("file_ids")}</p> : null}
           <div className="grid gap-4 md:grid-cols-2">
             <FilePicker
               accept=".stl,.3mf,.step,.stp,.obj,.amf,.ply,.gcode,.gco,.iges,.igs,.dxf"
               files={modelFiles}
-              label="Model, CAD, or toolpath files"
+              label={t`Model, CAD, or toolpath files`}
               setFiles={setModelFiles}
             />
             <FilePicker
               accept="image/*,application/pdf"
               files={screenshotFiles}
-              label="Estimated print-time screenshots (Bambu Lab)"
+              label={t`Estimated print-time screenshots (Bambu Lab)`}
               setFiles={setScreenshotFiles}
             />
           </div>
         </fieldset>
 
         {uploadProgress ? <p className="text-sm text-muted">{uploadProgress}</p> : null}
-        {submitError ? (
-          <p className="rounded-lg border border-danger/40 bg-danger/10 px-3 py-2 text-sm text-danger">
-            {submitError.message}
+        {errors.general ? (
+          <p role="alert" className="rounded-lg border border-danger-line bg-panel px-3 py-2 text-sm text-danger">
+            {errors.general}
           </p>
         ) : null}
         <button
-          className="desk-button-secondary w-full disabled:cursor-not-allowed disabled:opacity-50"
+          className="desk-button-brand w-full disabled:cursor-not-allowed"
           disabled={
             !form.title.trim() ||
             submitPending
           }
           type="submit"
         >
-          {submitPending ? "Submitting..." : "Submit print request"}
+          {submitPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send print request`}
         </button>
       </form>
     </Card>

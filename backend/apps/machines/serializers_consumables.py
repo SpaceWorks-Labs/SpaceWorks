@@ -3,6 +3,7 @@ from decimal import Decimal
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.inventory.models import InventoryProduct
 from apps.machines.models import MachineConsumable
 
@@ -45,7 +46,7 @@ class MachineConsumableSerializer(serializers.ModelSerializer):
 
 class LinkMachineConsumableSerializer(serializers.Serializer):
     measurement = serializers.ChoiceField(choices=MachineConsumable.Measurement.choices)
-    product_id = serializers.PrimaryKeyRelatedField(
+    product_id = ConcealedPrimaryKeyRelatedField(
         source="product",
         queryset=InventoryProduct.objects.all(),
         required=False,

@@ -1,0 +1,133 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+import { tenantPublicRequest } from "../../../lib/api";
+import { StructuredApiError } from "../../../lib/api/errors";
+import { PublicPrintRequestPage } from "../PublicPrintRequestPage";
+
+vi.mock("../../../lib/api", async original => ({ ...await original<object>(), tenantPublicRequest: vi.fn(), publicV1Request: vi.fn() }));
+vi.mock("../../../lib/tenant", () => ({ useTenant: () => ({
+  mode: "single", slug: "lab", modules: new Set(["machine_service", "membership", "presence"]),
+  bootstrap: { makerspace: { slug: "lab", name: "Lab" }, modules: ["machine_service", "membership", "presence"],
+    features: ["machines.job_requests"], branding: {} },
+}), useTenantPath: () => (path = "") => `/m/lab/${path}` }));
+vi.mock("../../../lib/useTenantBranding", () => ({ useTenantBranding: () => ({}) }));
+vi.mock("../../inventory/usePublicInventory", () => ({ useTenantBootstrap: () => ({}) }));
+vi.mock("../../../lib/publicHome", () => ({ publicFamilies: () => [] }));
+vi.mock("../../../components/layouts", () => ({
+  PublicLayout: ({ children }: { children: ReactNode }) => <>{children}</>,
+  PublicDetailLayout: ({ sections, actionCard }: { sections: { id: string; content: ReactNode }[]; actionCard: { form: ReactNode } }) =>
+    <>{sections.map(section => <div key={section.id}>{section.content}</div>)}{actionCard.form}</>,
+}));
+vi.mock("../PublicPrintRequestPanels", () => ({ PrintStatusPanel: ({ publicToken }: { publicToken?: string }) => <p>Tracking {publicToken}</p> }));
+vi.mock("../../payments/PricePreview", () => ({ PricePreview: () => null }));
+
+const request = vi.mocked(tenantPublicRequest);
+const base = "/public/lab/machine-service/3d-printer";
+const payload = { website: "", queue_id: 7, title: "Bracket", consumable_pool_id: null, estimated_filament_grams: null, quantity: 1, file_ids: [] };
+const submissions = () => request.mock.calls.filter(([, path]) => path === `${base}/requests`);
+beforeEach(() => {
+  window.history.replaceState({}, "", "/m/lab/print");
+  localStorage.removeItem("tinkerspace.printStatus.lab");
+  request.mockReset().mockImplementation(async (_slug, path) => path.endsWith("/queues") ? [{ id: 7 }] : []);
+});
+afterEach(() => { vi.unstubAllGlobals(); window.history.replaceState({}, "", "/"); });
+
+function show() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  render(<MemoryRouter><QueryClientProvider client={client}><PublicPrintRequestPage /></QueryClientProvider></MemoryRouter>);
+  return { client, invalidate };
+}
+
+it("submits one job for two form events, refreshes pools and tracks the new token", async () => {
+  let finish!: (result: unknown) => void;
+  request.mockImplementation(async (_slug, path) => {
+    if (path.endsWith("/queues")) return [{ id: 7 }];
+    if (path.endsWith("/consumable-pools")) return [];
+    if (path === `${base}/requests`) return new Promise(resolve => { finish = resolve; });
+    throw new Error(`Unexpected path: ${path}`);
+  });
+  const { invalidate } = show();
+  const title = await screen.findByRole("textbox", { name: "Title" });
+  fireEvent.change(title, { target: { value: "  Bracket  " } });
+  act(() => { fireEvent.submit(title.closest("form")!); fireEvent.submit(title.closest("form")!); });
+  expect(await screen.findByRole("button", { name: "Sending…" })).toBeDisabled();
+  expect(submissions()).toEqual([["lab", `${base}/requests`, { method: "POST", body: JSON.stringify(payload) }]]);
+  finish({ public_token: "new-token", status: "submitted" });
+  expect(await screen.findByText("Request sent.")).toBeVisible();
+  expect(screen.getByText("Tracking new-token")).toBeVisible();
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["public-printer-consumable-pools", "lab"] });
+  await waitFor(() => expect(localStorage.getItem("tinkerspace.printStatus.lab")).toBe("new-token"));
+});
+
+it.each([
+  [404, "not_found", "Not found.", "This item doesn't exist or you can't access it."],
+  [404, "module_disabled", "machine_service is turned off for this makerspace.", "machine_service is turned off for this makerspace."],
+  [404, "feature_disabled", "Job requests are switched off here.", "Job requests are switched off here."],
+  [404, "machine_intake_unavailable", "Public machine-job intake is unavailable. Please ask staff.", "Public machine-job intake is unavailable. Please ask staff."],
+  [403, "permission_denied", "You do not have permission to perform this action.", "You do not have permission to perform this action."],
+  [403, "membership_required", "An active membership is required.", "An active membership is required."],
+  [403, "presence_required", "An active presence session is required.", "An active presence session is required."],
+  [403, "waiver_acceptance_required", "Accept the current makerspace waiver first.", "Accept the current makerspace waiver first."],
+] as const)("shows %s %s without losing print details or setting a tracking token", async (status, code, detail, message) => {
+  request.mockImplementation(async (_slug, path) => {
+    if (path === `${base}/requests`) throw new StructuredApiError(status, { code, detail });
+    return path.endsWith("/queues") ? [{ id: 7 }] : [];
+  });
+  const { client, invalidate } = show();
+  const title = await screen.findByRole("textbox", { name: "Title" });
+  fireEvent.change(title, { target: { value: "Bracket" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send print request" }));
+  expect(await screen.findByText(message)).toBeVisible();
+  expect(client.getMutationCache().getAll()[0].state.error).toMatchObject({ status, code });
+  expect(title).toHaveValue("Bracket");
+  expect(screen.queryByText("Request sent.")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /retry|try again/i })).not.toBeInTheDocument();
+  expect(invalidate).not.toHaveBeenCalled();
+  expect(submissions()).toHaveLength(1);
+});
+
+it("resends the staged upload after a 503 and attaches only the successful file", async () => {
+  const file = new File(["model"], "bracket.stl", { type: "model/stl" });
+  const uploadUrl = "https://signed.test/staging/bracket";
+  const uploadHeaders = { "Content-Type": "model/stl" };
+  const fetchUpload = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+  vi.stubGlobal("fetch", fetchUpload);
+  let presigns = 0;
+  request.mockImplementation(async (_slug, path) => {
+    if (path.endsWith("/queues")) return [{ id: 7 }];
+    if (path.endsWith("/uploads")) {
+      if (++presigns === 1) throw new StructuredApiError(503, { code: "storage_unavailable", detail: "Storage is unavailable." });
+      return { file_id: 13, upload: { method: "PUT", url: uploadUrl, headers: uploadHeaders } };
+    }
+    if (path.endsWith("/requests")) return { public_token: "new-token", status: "pending" };
+    return [];
+  });
+  const { client } = show();
+  fireEvent.change(await screen.findByRole("textbox", { name: "Title" }), { target: { value: "Bracket" } });
+  fireEvent.change(screen.getByLabelText("Model, CAD, or toolpath files"), { target: { files: [file] } });
+  fireEvent.click(screen.getByRole("button", { name: "Send print request" }));
+  expect(await screen.findByText("Storage is unavailable.")).toBeVisible();
+  expect(client.getMutationCache().getAll()[0].state.error).toMatchObject({ status: 503, code: "storage_unavailable" });
+  expect(fetchUpload).not.toHaveBeenCalled();
+  expect(submissions()).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Send print request" }));
+  expect(await screen.findByText("Request sent.")).toBeVisible();
+  const presignRequest = ["lab", `${base}/uploads`, { method: "POST",
+    body: JSON.stringify({ kind: "stl", filename: "bracket.stl", size: file.size, content_type: "model/stl" }) }];
+  expect(request.mock.calls.filter(([, path]) => path.endsWith("/uploads"))).toEqual([presignRequest, presignRequest]);
+  expect(fetchUpload).toHaveBeenCalledExactlyOnceWith(uploadUrl, { method: "PUT", body: file, headers: uploadHeaders });
+  expect(submissions()).toEqual([["lab", `${base}/requests`, { method: "POST", body: JSON.stringify({ ...payload, file_ids: [13] }) }]]);
+});
+
+it("shows the closed intake state when there is no printer queue", async () => {
+  request.mockResolvedValue([]);
+  show();
+  expect(await screen.findByText("3D printing isn't open for requests right now.")).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Send print request" })).not.toBeInTheDocument();
+  expect(submissions()).toEqual([]);
+});

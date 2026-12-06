@@ -1,0 +1,58 @@
+"""Optional operational summaries use today's managers, never the revoked role."""
+from django.utils.translation import gettext
+from apps.accounts import rbac
+from apps.audit.models import AuditLog
+from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from apps.integrations.notification_outbox import emit
+from apps.integrations.notification_sources import NotificationSource
+
+SOURCE = "accounts.authority_summary"
+
+
+def managers(space):
+    rows = rbac.scope_notification_policy(MakerspaceMembership.staff_tracks.select_related("user"), makerspace_id=space.pk)
+    return [row.user for row in rows.filter(status="active", receives_notifications=True,
+        assigned_role__slug="space_manager", user__is_active=True, user__access_status="active")
+        if rbac.can(row.user, rbac.Action.MANAGE_MAKERSPACE, space.pk)]
+
+
+def affected_spaces(receipt):
+    if receipt.makerspace_id:
+        return {receipt.makerspace_id}
+    from apps.organizations.models import OrganizationMakerspace
+    if receipt.meta.get("event") == "authority_changed" and receipt.meta.get("organization_id"):
+        return set(OrganizationMakerspace.objects.filter(organization_id=receipt.meta["organization_id"])
+                   .values_list("makerspace_id", flat=True))
+    user_id = receipt.meta["recipient_id"]
+    # Global access changes affect retained local rows and live organization grants.
+    ids = set(MakerspaceMembership.all_tracks.filter(user_id=user_id).values_list("makerspace_id", flat=True))
+    ids.update(OrganizationMakerspace.objects.filter(organization__memberships__user_id=user_id)
+               .values_list("makerspace_id", flat=True))
+    return ids
+
+
+def enqueue(receipt, space=None):
+    if space is None:
+        from apps.tenant_rls.context import capability_context
+        with capability_context("notification_fanout", label="global-authority-summaries"):
+            for current in Makerspace.objects.filter(pk__in=affected_spaces(receipt)):
+                enqueue(receipt, current)
+        return
+    for user in managers(space):
+        emit(makerspace=space, recipient=user, feature="api_access", stream="accounts",
+            event=receipt.meta["event"], audience="staff", source_kind=SOURCE, source_id=str(receipt.pk),
+            revision=str(receipt.event_uuid), dedup_key=f"authority-summary:{receipt.pk}:{space.pk}:{user.pk}",
+            context={}, rendered=lambda: {"subject": gettext("Staff authority changed"),
+                "text": gettext("Sign in to review the staff authority change history."),
+                "link": f"/m/{space.slug}/admin/staff"})
+
+
+def eligible(envelope):
+    receipt = AuditLog.objects.filter(pk=envelope.source_id, action="account.authority_notice_queued").first()
+    return bool(receipt and envelope.makerspace_id in affected_spaces(receipt)
+        and str(receipt.event_uuid) == envelope.revision
+        and envelope.recipient_id in {user.pk for user in managers(envelope.makerspace)})
+
+
+from apps.integrations.notification_catalog_authority import render
+NOTICE_SOURCE = NotificationSource(eligible, render)

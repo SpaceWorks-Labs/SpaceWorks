@@ -1,0 +1,99 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { StaffListContext } from "../../StaffListContext";
+import { ConsumablesPanel } from "../ConsumablesPanel";
+import type { Makerspace } from "../shared";
+import { ConsumablesTab } from "./ConsumablesTab";
+
+// UX-B 1.0.0 open P2s: unlinking is confirmed (consequence named, refusal inside the dialog), and a logged use
+// refreshes the space's merged consumables list, not only the drawer tab.
+const { request } = vi.hoisted(() => ({ request: vi.fn() }));
+vi.mock("../../../../lib/api", async () => ({ ...(await vi.importActual<object>("../../../../lib/api")), staffRequest: request }));
+vi.mock("../../../../lib/api/sessionTokens", () => ({ getSessionOwner: () => "1" }));
+vi.mock("../../../inventory/useIntakeScope", () => ({ useIntakeScope: () => ({ context: "person", owner: "1" }) }));
+
+const spool = { id: 11, measurement: "count", product: 5, product_name: "PLA spool", available: 4, remaining: null, label: "", low_threshold: null, note: "", created_at: "2026-11-01T10:00:00Z" };
+const resin = { id: 12, measurement: "grams", product: null, product_name: null, available: null, remaining: "120.50", label: "Resin", low_threshold: null, note: "", created_at: "2026-11-01T10:00:00Z" };
+let resinLeft = "120.50";
+
+function routes(unlink: () => Promise<unknown> = async () => undefined) {
+  request.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (init?.method === "DELETE") return unlink();
+    if (path.endsWith("/log")) { resinLeft = "100.50"; return { ...resin, remaining: resinLeft }; }
+    if (path.endsWith("/consumable-candidates")) return [];
+    if (path.endsWith("/machines/3/consumables")) return [spool, { ...resin, remaining: resinLeft }];
+    if (path.includes("/makerspace/7/consumables")) return { count: 1, next: null, previous: null, results: [
+      { source: "machine", id: 12, name: "Resin", machine_id: 3, machine_name: "Form 3", unit: "grams", remaining: resinLeft, threshold: null, status: "ok", open_to_buy_id: null }] };
+    return { count: 0, next: null, previous: null, results: [] };
+  });
+}
+
+function setup(withPanel = false) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/m/forge/admin/consumables"]}>
+    <StaffListContext.Provider value={{ ownerName: "", canShare: false, actorId: 1 }}>
+      <ConsumablesTab machineId={3} canEdit canOperate />
+      {withPanel ? <ConsumablesPanel makerspace={{ id: 7, slug: "forge", name: "Forge" } as Makerspace} canEditInventory /> : null}
+    </StaffListContext.Provider></MemoryRouter></QueryClientProvider>);
+}
+
+/** Rows render in list order: the PLA spool first, then the resin. */
+async function openUnlink(name: string, index: number) {
+  await screen.findAllByText(name);
+  fireEvent.click(screen.getAllByRole("button", { name: "More actions" })[index]);
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Unlink…/ }));
+  return screen.getByRole("dialog", { name: `Unlink ${name}?` });
+}
+
+beforeEach(() => { request.mockReset(); resinLeft = "120.50"; });
+
+describe("machine consumables tab", () => {
+  it("asks before unlinking and says the inventory stock does not change", async () => {
+    routes();
+    setup();
+    const dialog = await openUnlink("PLA spool", 0);
+    expect(dialog).toHaveTextContent("PLA spool is no longer tracked on this machine. Its inventory stock does not change.");
+    expect(request).not.toHaveBeenCalledWith("/admin/machines/3/consumables/11", { method: "DELETE" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Unlink" }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/machines/3/consumables/11", { method: "DELETE" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("warns that a grams balance is deleted, and cancelling sends nothing", async () => {
+    routes();
+    setup();
+    const dialog = await openUnlink("Resin", 1);
+    expect(dialog).toHaveTextContent("Resin is no longer tracked on this machine, and the 120.50 g balance kept here is deleted.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(request).not.toHaveBeenCalledWith(expect.anything(), { method: "DELETE" });
+  });
+
+  it("shows a refusal inside the dialog and keeps the consumable listed", async () => {
+    const { StructuredApiError } = await vi.importActual<typeof import("../../../../lib/api")>("../../../../lib/api");
+    routes(async () => { throw new StructuredApiError(400, { detail: "A restock for this consumable is still open; resolve it first." }); });
+    setup();
+    const dialog = await openUnlink("PLA spool", 0);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Unlink" }));
+    expect(await within(dialog).findByText("A restock for this consumable is still open; resolve it first.")).toBeVisible();
+    expect(screen.getByText("PLA spool")).toBeInTheDocument();
+  });
+
+  it("refreshes the space's consumables list after a logged use", async () => {
+    routes();
+    setup(true);
+    expect(await screen.findByText(/120\.50 g remaining/)).toBeVisible();
+    expect(await screen.findByText("Form 3", { exact: false })).toBeVisible();
+    const inputs = screen.getAllByLabelText("Use (grams)");
+    fireEvent.change(inputs[0], { target: { value: "20" } });
+    fireEvent.click(within(inputs[0].closest("form") as HTMLElement).getByRole("button", { name: "Log consumption" }));
+    await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/machines/3/consumables/12/log", { method: "POST", body: JSON.stringify({ quantity: "20" }) }));
+    // The merged list (another screen's query) now shows the new balance, not the stale 120.50.
+    await waitFor(() => expect(request.mock.calls.filter(([path]) => String(path).includes("/makerspace/7/consumables")).length).toBeGreaterThan(1));
+    await waitFor(() => expect(screen.queryAllByText(/120\.50/)).toHaveLength(0));
+    expect(screen.getAllByText(/100\.50/)).toHaveLength(2);
+  });
+});

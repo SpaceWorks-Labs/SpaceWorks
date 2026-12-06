@@ -1,0 +1,86 @@
+"""Decision 977: audited reads and writes of the "Who can use" settings.
+
+The Space Manager (`manage_makerspace`) edits them. A write runs under the makerspace row lock and the tenant write
+gate, validates the rule against the space, and records ids and the audience only (never names or conditions).
+`rule=None` removes the row, i.e. goes back to the area's built-in behaviour.
+"""
+from django.db import transaction
+from django.utils.translation import gettext
+
+from apps.audit import services as audit
+from apps.groupings import eligibility_schema as schema
+from apps.groupings.models_eligibility import EligibilityPolicy
+
+MAX_OVERRIDES_PER_AREA = 200
+
+
+def snapshot(space):
+    rows = list(EligibilityPolicy.objects.filter(makerspace=space))
+    areas = []
+    for area in schema.AREAS:
+        mine = [row for row in rows if row.area == area]
+        default = next((row.rule for row in mine if row.item_key == ""), None)
+        areas.append({
+            "area": area, "legacy_audience": schema.LEGACY_AUDIENCE[area], "default": default,
+            "item_prefix": schema.ITEM_PREFIX.get(area),
+            "overrides": [{"item_key": row.item_key, "rule": row.rule} for row in mine if row.item_key],
+        })
+    return {"areas": areas, "audiences": list(schema.AUDIENCES), "choices": choices(space)}
+
+
+def choices(space):
+    """What each picker on the settings page can offer: names and ids of this space only."""
+    from apps.groupings.models import SmartGroup
+    from apps.machines.models_certifications import CertificationType
+    from apps.makerspaces.models_member_units import MemberUnit
+    from apps.makerspaces.models_membership_plans import MembershipPlan
+    from apps.organizations.models import Organization
+    pairs = lambda rows: [{"id": pk, "name": name} for pk, name in rows]  # noqa: E731
+    return {
+        "plans": pairs(MembershipPlan.objects.filter(makerspace=space).values_list("pk", "name")),
+        "units": pairs(MemberUnit.objects.filter(makerspace=space).order_by("path").values_list("pk", "name")),
+        "smart_groups": pairs(SmartGroup.objects.filter(makerspace=space, archived_at__isnull=True)
+                              .values_list("pk", "name")),
+        "organisations": pairs(Organization.objects.filter(
+            makerspace_links__makerspace=space, is_active=True).distinct().values_list("pk", "name")),
+        "certifications": pairs(CertificationType.objects.filter(makerspace=space).values_list("pk", "name")),
+    }
+
+
+def _item_key(area, item_key):
+    item_key = (item_key or "").strip()
+    if not item_key:
+        return ""
+    prefix = schema.ITEM_PREFIX.get(area)
+    head, _, tail = item_key.partition(":")
+    if prefix is None or head != prefix or not tail.isdigit() or len(item_key) > 64:
+        raise schema.EligibilityError(gettext("This area has no such item."), "item_key")
+    return f"{prefix}:{int(tail)}"
+
+
+@transaction.atomic
+def set_rule(actor, space, area, *, item_key="", rule=None):
+    from apps.makerspaces.models import Makerspace
+    from apps.tenant_migration.gate_runtime import assert_write_allowed
+    if area not in schema.AREAS:
+        raise schema.EligibilityError(gettext("Unknown area."), "area")
+    assert_write_allowed(space.pk)
+    space = Makerspace.objects.select_for_update().get(pk=space.pk)
+    key = _item_key(area, item_key)
+    existing = EligibilityPolicy.objects.filter(makerspace=space, area=area, item_key=key).first()
+    before = existing.rule.get("audience") if existing else None
+    if rule is None:
+        if existing:
+            existing.delete()
+        after = None
+    else:
+        clean = schema.validate(rule, space)
+        if existing is None and key and EligibilityPolicy.objects.filter(
+                makerspace=space, area=area).exclude(item_key="").count() >= MAX_OVERRIDES_PER_AREA:
+            raise schema.EligibilityError(gettext("Too many item overrides for this area."), "item_key")
+        EligibilityPolicy.objects.update_or_create(makerspace=space, area=area, item_key=key,
+                                                   defaults={"rule": clean})
+        after = clean["audience"]
+    audit.record(actor, "eligibility.policy_updated", makerspace=space, target=space,
+                 meta={"area": area, "item_key": key, "from_audience": before, "to_audience": after})
+    return snapshot(space)

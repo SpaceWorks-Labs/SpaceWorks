@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from django.db.models import OuterRef, Subquery
 from django.db import transaction
 from django.core.exceptions import ValidationError as ModelValidationError
@@ -17,13 +18,14 @@ class ContainerPagination(PageNumberPagination):
     max_page_size = 1000
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff, require_action
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action, require_action
 from apps.audit import services as audit
 from apps.boxes.models import Box, BoxScan, QrCode, QrScanEvent
 from apps.boxes.serializers import BoxSerializer
 from apps.makerspaces.guards import require_module, require_module_locked
 from apps.makerspaces.guards import require_feature
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.operations.container_filters import CONTAINER_FILTER_PARAMETERS, narrow_containers
 from apps.operations.serializers import (
     ContainerContentsSerializer,
     ContainerHistorySerializer,
@@ -43,7 +45,7 @@ def _with_active_box_qr(queryset):
 
 
 @extend_schema_view(
-    get=extend_schema(tags=["Containers"], summary="List containers", request=None, responses={200: BoxSerializer(many=True), **{code: ErrorSerializer for code in (400, 401, 403, 404)}}),
+    get=extend_schema(tags=["Containers"], summary="List containers", request=None, parameters=CONTAINER_FILTER_PARAMETERS, responses={200: BoxSerializer(many=True), **{code: ErrorSerializer for code in (400, 401, 403, 404)}}),
     post=extend_schema(tags=["Containers"], summary="Create container", request=BoxSerializer, responses={201: BoxSerializer, **{code: ErrorSerializer for code in (400, 401, 403, 404)}}),
 )
 class ContainerListCreateView(generics.ListCreateAPIView):
@@ -55,7 +57,13 @@ class ContainerListCreateView(generics.ListCreateAPIView):
         makerspace_id = self.kwargs["makerspace_id"]
         require_module(makerspace_id, "containers")
         require_action(self.request.user, rbac.Action.VIEW_INVENTORY, makerspace_id)
-        return _with_active_box_qr(rbac.scope_by_action(self.request.user, rbac.Action.VIEW_INVENTORY, Box.objects.filter(makerspace_id=makerspace_id))).order_by("label")
+        scoped = rbac.scope_by_action(self.request.user, rbac.Action.VIEW_INVENTORY, Box.objects.filter(makerspace_id=makerspace_id))
+        return _with_active_box_qr(narrow_containers(scoped, self.request.query_params)).order_by("label")
+
+    def create(self, request, *args, **kwargs):
+        # The module gate answers before payload validation: an off module never reveals field errors.
+        require_module(self.kwargs["makerspace_id"], "containers")
+        return super().create(request, *args, **kwargs)
 
     @transaction.atomic
     def perform_create(self, serializer):
@@ -66,7 +74,7 @@ class ContainerListCreateView(generics.ListCreateAPIView):
         if serializer.validated_data.get("kit_components"):
             require_feature(space, "loans.kit_checklist")
         if parent and parent.makerspace_id != makerspace_id:
-            raise ValidationError({"parent": "Parent belongs to a different makerspace."})
+            raise ValidationError({"parent": gettext("Parent belongs to a different makerspace.")})
         box = serializer.save(makerspace_id=makerspace_id)
         QrCode.objects.get_or_create(
             makerspace_id=makerspace_id,
@@ -92,6 +100,10 @@ class ContainerDetailView(generics.RetrieveUpdateAPIView):
         return rbac.scope_by_action(self.request.user, action, Box.objects.all())
 
     def get_object(self):
+        # 593: standing without the action is 403 (module gate first), never a 404 from the scoped queryset.
+        action = rbac.Action.MANAGE_QR if self.request.method == "PATCH" else rbac.Action.VIEW_INVENTORY
+        gate_local_action(self.request.user, action, Box.objects.all(), pk=self.kwargs["pk"],
+                          before=lambda sid: require_module(sid, "containers"))
         box = super().get_object()
         require_module(box.makerspace, "containers")
         return box
@@ -101,7 +113,9 @@ class ContainerDetailView(generics.RetrieveUpdateAPIView):
         require_module(serializer.instance.makerspace, "containers")
         parent = serializer.validated_data.get("parent")
         if parent and parent.makerspace_id != serializer.instance.makerspace_id:
-            raise ValidationError({"parent": "Parent belongs to a different makerspace."})
+            raise ValidationError({"parent": gettext("Parent belongs to a different makerspace.")})
+        # fix839: apply the validated changes to a locked, fresh row (no stale full-row overwrite).
+        serializer.instance = type(serializer.instance).objects.select_for_update().get(pk=serializer.instance.pk)
         box = serializer.save()
         audit.record(self.request.user, "container.moved", makerspace=box.makerspace, target=box)
 
@@ -112,6 +126,9 @@ class ContainerMoveView(APIView):
     @extend_schema(tags=["Containers"], summary="Move or update container", request=ContainerMoveSerializer, responses={200: BoxSerializer, **{code: ErrorSerializer for code in (400, 401, 403, 404)}})
     @transaction.atomic
     def post(self, request, pk, *args, **kwargs):
+        # 593: local staff without the action get 403, but the module's 404 answers first (673).
+        gate_local_action(request.user, rbac.Action.MANAGE_QR, Box.objects.all(), pk=pk,
+                          before=lambda sid: require_module(sid, "containers"))
         scoped = rbac.scope_by_action(request.user, rbac.Action.MANAGE_QR, Box.objects.all())
         box = get_object_or_404(scoped, pk=pk)
         space = require_module_locked(box.makerspace_id, "containers")
@@ -141,6 +158,9 @@ class ContainerContentsView(APIView):
 
     @extend_schema(tags=["Containers"], summary="Get container contents", request=None, responses={200: ContainerContentsSerializer})
     def get(self, request, pk, *args, **kwargs):
+        # 593: local staff without the action get 403, but the module's 404 answers first (673).
+        gate_local_action(request.user, rbac.Action.VIEW_INVENTORY, Box.objects.all(), pk=pk,
+                          before=lambda sid: require_module(sid, "containers"))
         queryset = _with_active_box_qr(
             rbac.scope_by_action(request.user, rbac.Action.VIEW_INVENTORY, Box.objects.all())
         )
@@ -169,6 +189,9 @@ class ContainerHistoryView(APIView):
 
     @extend_schema(tags=["Containers"], summary="Get container scan history", request=None, responses={200: ContainerHistorySerializer})
     def get(self, request, pk, *args, **kwargs):
+        # 593: local staff without the action get 403, but the module's 404 answers first (673).
+        gate_local_action(request.user, rbac.Action.VIEW_INVENTORY, Box.objects.all(), pk=pk,
+                          before=lambda sid: require_module(sid, "containers"))
         box = get_object_or_404(rbac.scope_by_action(request.user, rbac.Action.VIEW_INVENTORY, Box.objects.all()), pk=pk)
         require_module(box.makerspace, "containers")
         qr_scans = [

@@ -5,7 +5,7 @@ from uuid import UUID, uuid5
 
 from apps.audit import services as audit
 from apps.hardware_requests.models import RequesterAccountability
-from apps.hardware_requests.workflow_errors import RequestValidationError
+from apps.hardware_requests.workflow_errors import KitCountError
 from apps.makerspaces.platform import feature_enabled
 
 
@@ -55,17 +55,18 @@ def _counted(expected, counts):
     keys = [str(row.get("key", "")) for row in counts]
     expected_keys = [row["key"] for row in expected]
     if len(expected_keys) != len(set(expected_keys)):
-        raise RequestValidationError("Kit component keys must be unique across this loan.")
+        raise KitCountError("Kit component keys must be unique across this loan.", "kit_component_keys_conflict")
     if len(keys) != len(set(keys)) or set(keys) != set(expected_keys):
-        raise RequestValidationError("Record every required kit component exactly once.")
+        code = "kit_checklist_required" if expected_keys and not keys else "kit_count_mismatch"
+        raise KitCountError("Record every required kit component exactly once.", code)
     values = {str(row["key"]): row["present"] for row in counts}
     result = []
     for row in expected:
         if row["quantity"] > 2147483647:
-            raise RequestValidationError("Kit component quantity exceeds the supported count limit.")
+            raise KitCountError("Kit component quantity exceeds the supported count limit.", "kit_count_out_of_range")
         present = values[row["key"]]
         if type(present) is not int or not 0 <= present <= row["quantity"]:
-            raise RequestValidationError("Component present count must be within the expected quantity.")
+            raise KitCountError("Component present count must be within the expected quantity.", "kit_count_out_of_range")
         result.append({**row, "present": present})
     return result
 

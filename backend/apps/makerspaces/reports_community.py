@@ -3,6 +3,8 @@ from django.db.models import Count, Q
 from apps.accounts.models import DeviceGrant, DeviceRefreshFamily, NativeAppRegistration
 from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.platform import module_enabled
+from apps.operations.report_date_ranges import range_days
+from apps.operations.report_member_scope import member_ids, scope_meta
 from apps.operations.report_types import ReportResult
 from apps.operations.reports_common import apply_range, limited, report_spaces
 
@@ -14,13 +16,16 @@ FIELDS = (
 )
 
 
-def build_community_engagement(makerspace_id, *, limit=None, date_range=None, grain="day"):
+def build_community_engagement(makerspace_id, *, limit=None, date_range=None, grain="day", actor=None):
     aggregate = makerspace_id is None
+    ids = member_ids(actor, makerspace_id)  # decision 963: a scoped viewer counts only their own members
     records = []
     for space in report_spaces(makerspace_id):
         membership_enabled = module_enabled(space, "membership")
         if membership_enabled:
             memberships = MakerspaceMembership.objects.filter(makerspace=space)
+            if ids is not None:
+                memberships = memberships.filter(pk__in=ids)
             activated = apply_range(memberships, "activated_at", date_range).filter(activated_at__isnull=False).count()
             revoked = apply_range(memberships, "revoked_at", date_range).filter(revoked_at__isnull=False).count()
             _add(records, space.id, aggregate, module_key="membership", enabled=True,
@@ -30,7 +35,8 @@ def build_community_engagement(makerspace_id, *, limit=None, date_range=None, gr
             _add(records, space.id, aggregate, module_key="membership", enabled=False, period=_period(date_range, grain))
         accounts_enabled = module_enabled(space, "member_accounts")
         if accounts_enabled:
-            active = MakerspaceMembership.objects.filter(makerspace=space, status="active", user__is_active=True, user__is_walk_in=False).values("user_id").distinct().count()
+            in_scope = MakerspaceMembership.objects.filter(makerspace=space, status="active", user__is_active=True, user__is_walk_in=False)
+            active = (in_scope if ids is None else in_scope.filter(pk__in=ids)).values("user_id").distinct().count()
             _add(records, space.id, aggregate, module_key="member_accounts", enabled=True,
                  period=_period(date_range, grain), active_accounts=active)
         else:
@@ -47,13 +53,13 @@ def build_community_engagement(makerspace_id, *, limit=None, date_range=None, gr
         else:
             _add(records, space.id, aggregate, module_key="mobile", enabled=False, period=_period(date_range, grain))
     fields = (("makerspace_id",) + FIELDS) if aggregate else FIELDS
-    return ReportResult(fields, limited(records, limit))
+    return ReportResult(fields, limited(records, limit), scope_meta(ids))
 
 
 def _period(date_range, grain):
     if not date_range or date_range[0] is None:
         return None
-    value = date_range[0].date()
+    value = range_days(date_range)[0]
     return value.replace(day=1) if grain == "month" else value
 
 

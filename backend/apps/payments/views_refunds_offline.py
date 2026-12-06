@@ -1,11 +1,13 @@
 """Core-ledger staff endpoint: works without the online payments rail."""
 
+from django.utils.translation import gettext
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.exceptions import NotFound
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.admin_api.permissions import IsActiveStaff
+from apps.accounts import rbac
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.payments.reconciliation import with_refunds
 from apps.payments.serializers_reconciliation import PaymentReconciliationSerializer
@@ -13,6 +15,18 @@ from apps.payments.serializers_refunds_offline import PaymentOfflineRefundSerial
 from apps.payments.services_refunds_offline import offline_refund_queryset, record_offline_refund, amend_offline_refund
 from apps.payments.subjects import resolve_subject_labels
 from apps.payments.schemas_billing import MANUAL_REFUND_ERROR
+
+
+def _refuse_without_money_out_action(user, makerspace_id):
+    """Staff standing with neither record_payment, issue_request nor a subject cash action: 403 (593, 1069).
+
+    A holder of any of them whose reach misses this payment keeps the 404; no standing keeps the 404.
+    """
+    from apps.payments.reconciliation_authority import CASH_RECORD_ACTIONS
+
+    actions = (rbac.Action.RECORD_PAYMENT, rbac.Action.ISSUE_REQUEST, *CASH_RECORD_ACTIONS.values())
+    if not any(rbac.can(user, action, makerspace_id) for action in actions):
+        deny_local(user, makerspace_id)
 
 
 class PaymentOfflineRefundView(APIView):
@@ -44,7 +58,12 @@ class PaymentOfflineRefundView(APIView):
         allowed = offline_refund_queryset(request.user)
         payment = allowed.select_related("makerspace").filter(pk=payment_id, makerspace_id=makerspace_id).first()
         if payment is None:
-            raise NotFound("Payment not found.")
+            _refuse_without_money_out_action(request.user, makerspace_id)
+            raise NotFound(gettext("Payment not found."))
+        from apps.payments.donations.refunds import refuse_direct_refund  # lane L18: gifts only via a case
+        from apps.shop.refunds import refuse_direct_refund as refuse_shop_refund  # lane L22: shop sales only via a case
+        refuse_shop_refund(payment)
+        refuse_direct_refund(payment)
         record_offline_refund(payment, actor=request.user, release_deposit=self.release_deposit, **payload.validated_data)
         payment = with_refunds(allowed).get(pk=payment.pk)
         return Response(PaymentReconciliationSerializer(payment, context={
@@ -84,7 +103,8 @@ class PaymentRefundAmendView(APIView):
         allowed = offline_refund_queryset(request.user)
         payment = allowed.filter(pk=payment_id, makerspace_id=makerspace_id).first()
         if payment is None:
-            raise NotFound("Payment not found.")
+            _refuse_without_money_out_action(request.user, makerspace_id)
+            raise NotFound(gettext("Payment not found."))
         amend_offline_refund(payment, refund_id=refund_id, actor=request.user, **payload.validated_data)
         payment = with_refunds(allowed).get(pk=payment.pk)
         return Response(PaymentReconciliationSerializer(payment, context={

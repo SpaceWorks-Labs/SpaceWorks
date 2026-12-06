@@ -1,4 +1,6 @@
+from django.utils.translation import gettext
 from django.db import transaction
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.types import OpenApiTypes
@@ -7,21 +9,25 @@ from rest_framework import generics
 from rest_framework.exceptions import PermissionDenied
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.audit import services as audit
-from apps.makerspaces.guards import require_module
+from apps.makerspaces.guards import require_feature
 from apps.makerspaces.models import Makerspace
 from apps.procurement.serializers import ToBuyItemSerializer
 from apps.procurement import access
 from apps.procurement.models import ToBuyItem
 from apps.procurement.views_common import (
     KIND_PARAM,
-    MODULE_KEY,
     PROCUREMENT_ERROR_RESPONSES,
     STATUS_PARAM,
     apply_status_filter,
     list_limit,
     receipt_queryset_related,
+    require_item_switch,
+    require_tobuy,
+)
+from apps.makerspaces.folded_capabilities import (
+    require_capability, require_capability_locked, tobuy_key, tobuy_kinds_on,
 )
 
 
@@ -62,7 +68,7 @@ class ToBuyListCreateView(generics.ListCreateAPIView):
             # The list contract is an empty result outside procurement authority.
             # No foreign makerspace or item is queried to produce that answer.
             return ToBuyItem.objects.none()
-        require_module(_scoped_makerspace(self.request.user, makerspace_id), MODULE_KEY)
+        require_tobuy(_scoped_makerspace(self.request.user, makerspace_id))
         limit = list_limit(self.request)
         queryset = access.scope_items(_scoped_items(self.request.user), self.request.user, makerspace_id)
         queryset = apply_status_filter(queryset, self.request)
@@ -80,17 +86,24 @@ class ToBuyListCreateView(generics.ListCreateAPIView):
     def post(self, request, *args, **kwargs):
         return super().post(request, *args, **kwargs)
 
+    @transaction.atomic
     def perform_create(self, serializer):
         makerspace_id = self.kwargs["makerspace_id"]
-        makerspace = _scoped_makerspace(self.request.user, makerspace_id)
-        require_module(makerspace, MODULE_KEY)
+        makerspace = require_tobuy(_scoped_makerspace(self.request.user, makerspace_id))
         if not access.can_use(self.request.user, makerspace_id):
             raise PermissionDenied()
+        # An admin naming no stream lands on a stream whose switch is on.
+        on = tobuy_kinds_on(makerspace)
         kind = access.derive_kind(
             self.request.user,
             makerspace_id,
-            self.request.query_params.get("kind"),
+            self.request.query_params.get("kind") or (on[-1] if on else None),
         )
+        # A parent whose switch is off takes no new rows (#97, C-9).
+        require_capability(makerspace, tobuy_key(kind))
+        # fix839: re-check the parent switch under the makerspace row lock, inside this transaction, so a
+        # concurrent switch-off cannot leave a row behind for a stream that is now off.
+        require_capability_locked(makerspace, tobuy_key(kind))
         machine_type = serializer.validated_data.get("machine_type")
         access.validate_machine_type(
             self.request.user,
@@ -109,6 +122,18 @@ class ToBuyListCreateView(generics.ListCreateAPIView):
             makerspace=makerspace,
             target=item,
         )
+
+
+def _refuse_if_settled(item, code, blocker, force=False):
+    """Typed 409 (decision 1139, B2/B3): a purchase already moved to inventory (or, for delete, received) is settled."""
+    if not force and item.moved_to_inventory_at is None:
+        return
+    from apps.inventory.tracking_conversion_blockers import TrackingConversionRefused
+    raise TrackingConversionRefused(
+        code,
+        gettext("This purchase is already received or moved to inventory; its status and receipts are a record of money spent."),
+        [{"code": blocker, "detail": "", "count": 1}],
+    )
 
 
 @extend_schema(tags=["Procurement"])
@@ -131,8 +156,16 @@ class ToBuyDetailView(generics.RetrieveUpdateDestroyAPIView):
         )
 
     def get_object(self):
-        obj = super().get_object()
-        require_module(obj.makerspace, MODULE_KEY)
+        try:
+            obj = super().get_object()
+        except Http404:
+            # Stream authority gets a precise refusal. Machine-type scope still conceals rows.
+            item = ToBuyItem.objects.select_related("makerspace").filter(pk=self.kwargs["pk"]).first()
+            if item is not None and item.kind not in access.viewable_kinds(self.request.user, item.makerspace_id):
+                deny_local(self.request.user, item.makerspace_id,
+                           before=lambda _id: require_feature(item.makerspace, tobuy_key(item.kind)))
+            raise Http404 from None
+        require_item_switch(obj)
         return get_object_or_404(
             access.scope_items(
                 receipt_queryset_related(_scoped_items(self.request.user)),
@@ -171,8 +204,10 @@ class ToBuyDetailView(generics.RetrieveUpdateDestroyAPIView):
         get_object_or_404(access.scope_items(
             _scoped_items(self.request.user), self.request.user, serializer.instance.makerspace_id,
         ), pk=serializer.instance.pk)
-        require_module(serializer.instance.makerspace, MODULE_KEY)
+        require_item_switch(serializer.instance)
         self._assert_can_manage(serializer.instance)
+        if "status" in serializer.validated_data and serializer.validated_data["status"] != serializer.instance.status:
+            _refuse_if_settled(serializer.instance, "purchase_moved_to_inventory", "status")
         machine_type = serializer.validated_data.get(
             "machine_type", serializer.instance.machine_type
         )
@@ -211,6 +246,9 @@ class ToBuyDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     def perform_destroy(self, instance):
         self._assert_can_manage(instance)
+        if instance.status == ToBuyItem.Status.RECEIVED or instance.moved_to_inventory_at is not None:
+            # Receipts are evidence of money spent: a bought purchase is never deleted with them.
+            _refuse_if_settled(instance, "purchase_received_cannot_delete", "received", force=True)
         audit.record(
             self.request.user,
             "procurement.item_removed",
@@ -222,7 +260,6 @@ class ToBuyDetailView(generics.RetrieveUpdateDestroyAPIView):
 
 __all__ = [
     "KIND_PARAM",
-    "MODULE_KEY",
     "PROCUREMENT_ERROR_RESPONSES",
     "STATUS_PARAM",
     "ToBuyDetailView",

@@ -73,6 +73,8 @@ def _commit_archive_failed(archive_id, holder, detail, *, expected_status):
     archive.download_token_digest = ""
     archive.download_token_expires_at = None
     archive.save()
+    from apps.integrations.operation_failure_hooks import backup
+    backup(archive)
     PlatformBackupSettings.objects.update_or_create(
         pk=1, defaults={"last_error": message}
     )

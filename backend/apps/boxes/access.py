@@ -1,14 +1,18 @@
-from django.shortcuts import get_object_or_404
+from django.http import Http404
+from apps.accounts.bare_lookup import get_object_or_404, get_or_bare_404
 
 from apps.accounts import rbac
+from apps.admin_api.permissions import gate_local_action
 from apps.boxes.models import QrCode
+from apps.boxes.qr_lookup import normalize_scanned, pick_scanned
 from apps.inventory.models import InventoryAsset, InventoryProduct
 from apps.makerspaces.models import Makerspace
 
 
 def makerspace_for_action(user, action, makerspace_id):
-    queryset = rbac.scope_by_action(user, action, Makerspace.objects.all(), field="id")
-    return get_object_or_404(queryset, pk=makerspace_id)
+    return gate_local_action(
+        user, action, Makerspace.objects.all(), field="id", pk=makerspace_id, before=_qr_module_first,
+    )
 
 
 def inventory_qr_codes(queryset=None):
@@ -25,16 +29,58 @@ def inventory_qr_codes(queryset=None):
     return queryset.exclude(target_type=QrCode.TargetType.MEMBER_CARD)
 
 
+def _qr_module_first(space_id):
+    from apps.makerspaces.guards import require_module
+    require_module(space_id, "qr_management")  # 448/622: the module-off 404 answers ahead of the 403
+
+
+def _refuse_staff_without_action(user, action, queryset, filters):
+    """Scoped miss on a QR that exists: staff without ``action`` get 403 after the module gate (593(1), 744)."""
+    from apps.admin_api.permissions import deny_local
+    hidden = queryset.filter(**filters).first()
+    if hidden is not None and not rbac.can(user, action, hidden.makerspace_id):
+        deny_local(user, hidden.makerspace_id, before=_qr_module_first)
+
+
 def qr_for_action(user, action, **filters):
     queryset = rbac.scope_by_action(user, action, inventory_qr_codes())
-    return get_object_or_404(queryset, **filters)
+    if not queryset.filter(**filters).exists():
+        _refuse_staff_without_action(user, action, inventory_qr_codes(), filters)
+    return get_or_bare_404(queryset, **filters)
+
+
+def scanned_qr_for_action(user, action, value, *, makerspace_id=None):
+    """The ACTIVE inventory QR a scanned string names, or 404.
+
+    External label values are unique only per makerspace, so they resolve ONLY when the
+    caller pins `makerspace_id`; unpinned, this is the old payload-only lookup. Pinning
+    also bounds the payload match, which keeps origin-scope (`qr-resolve`/`qr-scan`
+    target the pinned space) and the view in agreement.
+    """
+    queryset = rbac.scope_by_action(user, action, inventory_qr_codes()).filter(status=QrCode.Status.ACTIVE)
+    everywhere = inventory_qr_codes().filter(status=QrCode.Status.ACTIVE)  # 593(1), 744: staff without the action get 403
+    if makerspace_id is None:
+        filters = {"payload": normalize_scanned(value)}
+        if not queryset.filter(**filters).exists():
+            _refuse_staff_without_action(user, action, everywhere, filters)
+        return get_or_bare_404(queryset, **filters)
+    qr = pick_scanned(queryset.filter(makerspace_id=makerspace_id), value)
+    if qr is None:
+        hidden = pick_scanned(everywhere.filter(makerspace_id=makerspace_id), value)
+        if hidden is not None and not rbac.can(user, action, hidden.makerspace_id):
+            from apps.admin_api.permissions import deny_local
+            deny_local(user, hidden.makerspace_id, before=_qr_module_first)
+        raise Http404
+    return qr
 
 
 def locked_qr_for_action(user, action, **filters):
     queryset = rbac.scope_by_action(
         user, action, inventory_qr_codes(QrCode.objects.select_for_update())
     )
-    return get_object_or_404(queryset, **filters)
+    if not rbac.scope_by_action(user, action, inventory_qr_codes()).filter(**filters).exists():
+        _refuse_staff_without_action(user, action, inventory_qr_codes(), filters)
+    return get_or_bare_404(queryset, **filters)
 
 
 def target_for_rebind(user, target_type, target_id):

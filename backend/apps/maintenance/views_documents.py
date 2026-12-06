@@ -1,7 +1,9 @@
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from apps.hardware_requests.exceptions import ErrorSerializer
 
 from apps.admin_api.permissions import IsActiveStaff
 from apps.maintenance.serializers import (
@@ -18,14 +20,18 @@ from apps.maintenance.views_shared import (
 from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
 from apps.hardware_requests.view_helpers import (
-    ERROR_400, ERROR_403, ERROR_404, ERROR_409, ERROR_503,
+    ERROR_400, ERROR_403, ERROR_404, ERROR_503,
 )
 from apps.maintenance import services, storage
 from apps.maintenance.exceptions import RetiredMachineMaintenance
 
 
 SCOPED = {400: ERROR_400, 403: ERROR_403, 404: ERROR_404}
-STORED = {**SCOPED, 409: ERROR_409, 503: ERROR_503}
+STORED = {
+    **SCOPED, 503: ERROR_503,
+    400: OpenApiResponse(ErrorSerializer, description="Invalid upload; upload_size_required (declare size in bytes on PUT-only storage), upload_limit (file/headroom) or limit_reached (combined storage)."),
+    409: OpenApiResponse(ErrorSerializer, description="storage_public_images_bytes_quota_reached."),
+}
 
 
 def _require_active(machine):
@@ -52,8 +58,10 @@ class MaintenanceLogDocumentPresignView(APIView):
         object_key = storage.log_document_object_key(
             log.machine.makerspace_id, log.machine_id, ext,
         )
+        from apps.makerspaces.limits import check_upload_headroom
+        check_upload_headroom(log.machine.makerspace)  # #234: refuse before the upload when storage is full
         try:
-            upload = storage.presigned_upload(object_key, data["content_type"])
+            upload = storage.presigned_upload(object_key, data["content_type"], **({"exact_bytes": serializer.validated_data.get("size")} if serializer.validated_data.get("size") is not None else {}))
         except StorageUnavailable:
             return storage_unavailable_response()
         return Response({"object_key": object_key, "upload": upload})

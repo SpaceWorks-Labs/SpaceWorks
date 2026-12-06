@@ -1,23 +1,24 @@
 """Staff policy belongs to the core ledger, independently of provider settings."""
 
+from django.utils.translation import gettext
 from django.db import transaction
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.servability import servable_queryset
 from apps.payments.models import MakerspaceBillingSettings
 from apps.payments.schemas_billing import BILLING_POLICY_ERROR
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class BillingSettingsSerializer(serializers.ModelSerializer):
-    account_codes = serializers.JSONField(required=False)
+    account_codes = serializers.JSONField(required=False, validators=[MaxItemsValidator(100)])
     reminder_days_before = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=365), max_length=20)
     reminder_days_after = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=365), max_length=20)
     max_reminders = serializers.IntegerField(min_value=0, max_value=20)
@@ -25,7 +26,18 @@ class BillingSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = MakerspaceBillingSettings
         fields = ("payment_terms_days", "reminder_days_before", "reminder_days_after", "max_reminders",
-                  "number_prefix", "legal_name", "address", "tax_id", "footer", "account_codes")
+                  "number_prefix", "bill_prefix", "payment_instructions", "legal_name", "address", "tax_id", "footer", "account_codes",
+                  "upi_vpa", "upi_payee_name")
+
+    def validate_upi_vpa(self, value):
+        """Lane L5: the UPI ID the QR pays (blank = no QR). Shown only with billing.offline_claims."""
+        from apps.payments.upi import UpiError, validate_vpa
+        if not value:
+            return ""
+        try:
+            return validate_vpa(value)
+        except UpiError as exc:
+            raise serializers.ValidationError(str(exc))
 
     def validate_account_codes(self, value):
         from django.core.exceptions import ValidationError
@@ -37,14 +49,20 @@ class BillingSettingsSerializer(serializers.ModelSerializer):
         return value
 
     def validate_number_prefix(self, value):
-        if any(ord(char) < 32 or char in "/\\" for char in value):
-            raise serializers.ValidationError("Use a prefix without control characters or slashes.")
+        if any(ord(char) < 32 or ord(char) == 127 or char in "/\\" for char in value):
+            raise serializers.ValidationError(gettext("Use a prefix without control characters or slashes."))
         return value
 
+    validate_bill_prefix = validate_number_prefix
+
     def validate(self, attrs):
+        number_prefix = attrs.get("number_prefix", getattr(self.instance, "number_prefix", ""))
+        bill_prefix = attrs.get("bill_prefix", getattr(self.instance, "bill_prefix", "BILL-"))
+        if number_prefix == bill_prefix:
+            raise serializers.ValidationError({"bill_prefix": gettext("Bill and receipt prefixes must differ.")})
         for name in ("reminder_days_before", "reminder_days_after"):
             if name in attrs and len(attrs[name]) != len(set(attrs[name])):
-                raise serializers.ValidationError({name: "Reminder days must be distinct."})
+                raise serializers.ValidationError({name: gettext("Reminder days must be distinct.")})
         return attrs
 
 
@@ -56,9 +74,8 @@ class BillingSettingsView(APIView):
     permission_classes = [IsActiveStaff]
 
     def _space(self, request, makerspace_id):
-        return get_object_or_404(rbac.scope_by_action(
-            request.user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(), field="pk",
-        ), pk=makerspace_id)
+        return gate_local_action(  # 593: local staff without MANAGE_MAKERSPACE get 403
+            request.user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(), field="pk", pk=makerspace_id)
 
     @extend_schema(tags=["Payments"], summary="Read billing, receipt and accounting policy",
                    description="Requires manage_makerspace. No payments module or credentials required; billing.reminders is a separate opt-in.",

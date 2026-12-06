@@ -1,0 +1,7790 @@
+{
+"anon|admin-direct-loan-event-context|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-direct-loan-event-context|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-addon-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-addon-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-addons|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-audience-organizations|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-badge-print-receipts|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-badge-template|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-badges-pdf|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-booking-link|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-booking-replacement|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-broadcast-cancel|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-broadcast-queue|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-broadcasts|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-bulk-invites|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-cancel|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-card-job-preview|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-card-jobs|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-card-scan|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-card-settings|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-categories|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-category-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-category-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-certificate-artwork-finalize|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-certificate-artwork-presign|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-certificate-preview|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-certificate-reissue|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-certificate-revoke|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-certificate-template|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-certificate-template|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-check-in-offline-sync|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-check-in-resolve|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-check-in-station-reveal|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-check-in-station-rotate|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-check-in-station|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-collaboration-remove|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-collaboration-respond|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-collaborators|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-complete|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-create-with-room|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-duplicate|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-embed-policy|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-feedback-survey-close|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-feedback-survey-open|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-feedback-survey|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-feedback-template|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-id-card-revoke|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-id-cards|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-id-card|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-image|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-image|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-image|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-invite-revoke|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-invites|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-list-create|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-machine-use-cost|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-organizers|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-pass-type-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-promo-revoke|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-promos|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-publish|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-refund-policy|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-registration-answers|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-registration-approve|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-registration-cancel|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-registration-collect-payment|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-registration-correct-attendance|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-registration-list|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-registration-mark-attended|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-registration-pay-link|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-registration-promote|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-registration-reject|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-registration-restore|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-report-switches|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-sales-settings|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-series-cancel|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-series-collaboration-remove|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-series-collaboration-respond|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-series-collaborators|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-series-complete|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-series-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-series-extend|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-series-image|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-series-image|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-series-image|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-series-invite-revoke|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-series-invites|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-series-list-create|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-series-pass-types|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-series-publish|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-short-link-regenerate|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-short-link|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-speaker-invite|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-speaker-remove|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-speakers|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-staff-grant-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-staff-grant-revoke|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-staff-invite-revoke|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-staff-invites|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-stage-assignment-cancel|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-stage-assignment-extend|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-stage-assignment-reassign|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-stage-assignment-reopen|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-stage-form-activate|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-stage-form-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-stage-form-list|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-stage-form-publish|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-stage-form-retire|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-stage-shortlist|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-ticket-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-ticket-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-tickets|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-venue-fee-charge|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-venue-fee|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-website-asset-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-website-assets|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-website-content|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-website-delay|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-website-release|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-workshop-machine-link|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-workshop-machine-replacement|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-event-workshop-machines|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-machine-use-event|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-request-event-context|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-request-event-context|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-series-staff-invites|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-series-website-asset-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|admin-series-website-assets|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-series-website-content|PUT": [
+401,
+"not_authenticated"
+],
+"anon|admin-series-website-delay|POST": [
+401,
+"not_authenticated"
+],
+"anon|admin-series-website-release|POST": [
+401,
+"not_authenticated"
+],
+"anon|event-check-in-station-badge-receipts|POST": [
+403,
+"permission_denied"
+],
+"anon|event-check-in-station-session|DELETE": [
+403,
+"permission_denied"
+],
+"anon|event-check-in-station-session|POST": [
+400,
+null
+],
+"anon|event-check-in-station-sync|POST": [
+403,
+"permission_denied"
+],
+"anon|event-equipment-desk|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|event-equipment-plan|POST": [
+401,
+"not_authenticated"
+],
+"anon|event-staff-invite-redeem|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-application-decisions-cancel|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-application-decisions-preview|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-application-decisions-release|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-application-decisions-stage|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-application-review-assign|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-application-reviews|PATCH": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-application-stage-assignment-apply|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-application-stage-assignment-preview|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-application-stage-detail|PATCH": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-application-stage-panel|PUT": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-application-stage-review-submit|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-application-stages|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-applications-extend-rsvp|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-applications-rsvp-on-behalf|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-attendance-confirmation|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-badge-design-preview|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-badge-design|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-badge-print-create|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-broadcasts-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-broadcasts-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-broadcasts-preview|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-broadcasts-schedule|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-broadcasts-send|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-broadcasts-test|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-certificate-issue-plan|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-certificate-issue-sample|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-certificate-issue-values|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-certificate-publication-policy|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-certificate-signatories|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-certificate-signatory-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-certificate-signatory-policy|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-certificates-bulk|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-certificates-reissue|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-certificates-revoke|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-checkin-list-detail|PATCH": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-checkin-list-reorder|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-checkin-list-scan-undo|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-checkin-list-scan|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-checkin-lists|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-crew-decide|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-crew-detail|PATCH": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-crew-remove|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-crew-reorder|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-crew|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-deposits-settle|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-design-seed-install|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-design-seed-preview|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-finalists-apply|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-finalists-publish|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-form-detail|PUT": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-form-validate|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-gallery-amend|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-gallery-correct-result|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-gallery-entries-hide|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-gallery-publish|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-hackathon|PATCH": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-help-assign|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-help-claim|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-help-collection|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-help-comments|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-help-release|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-help-renew|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-help-reopen|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-help-resolve|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-help-types-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-help-types-list|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-judge-assignments-rank|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-judge-assignments-recuse|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-judge-assignments-score|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-judge-assignments-skip|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-judging-rounds-assign|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-judging-rounds-close|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-judging-rounds-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-judging-rounds-finalize|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-judging-rounds-list|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-judging-rounds-next-project|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-judging-rounds-open|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-mentor-alert-routes|PUT": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-mentor-assignments-activate|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-mentor-assignments-assign|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-mentor-assignments-end|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-mentor-assignments-list|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-mentor-assignments-preview|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-mentor-attention-mute|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-mentor-conflicts|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-mentor-profiles|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-mentor-rounds-close|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-mentor-rounds-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-mentor-rounds-list|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-mentor-rounds-nominations|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-mentor-rounds-open|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-mentor-rounds-skip|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-mentor-rounds-teams-claim|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-mentor-rounds-teams-heartbeat|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-mentor-rounds-teams-release|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-mentor-rounds-teams-submit|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-pairwise-compare|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-pairwise-next|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-pairwise-recuse|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-pairwise-skip|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-participation-settings|PATCH": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-peoples-choice-payouts|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-peoples-choice-publish|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-peoples-choice-vote-void|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-peoples-choice|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-prize-claim-reveal|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-prize-claim-verify|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-prize-forfeit|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-prize-fulfil|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-prize-payouts-reverse|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-prize-payouts|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-prize-recovery-resolve|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-prize-split|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-prizes-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-prizes-list|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-programme-options|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-programme-publishing|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-registration-reaccept|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-registrations-credential-revoke|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-registrations-credential-rotate|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-results-correct|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-results-finalize|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-results-preview|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-results-publish|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-results-send-email|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-results-unpublish|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-roles-admit|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-roles-approve|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-roles-complete|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-roles-list|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-roles-reconfirm|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-roles-reject|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-roles-reopen-answers|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-roles-requirement-completions|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-roles-requirement-overrides|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-roles-revoke|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-roles|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-shift-signup-adjust-hours|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-shift-signup-approve|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-shift-signup-check-in|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-shift-signup-check-out|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-shift-signup-verify-hours|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-shift-signup-withdraw|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-shifts-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-shifts-list|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-sponsors-prizes-propose|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-submission-stage-extensions|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-submission-stage-shortlist-apply|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-submission-stage-shortlist-preview|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-submission-stage-shortlist-promote|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-submission-stage-shortlist-publish|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-submission-stage-triage|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-submission-stages|PUT": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-submissions-amend|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-submissions-reinstate|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-submissions-triage|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-team-charges-raise|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-team-delete|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-team-move-member|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-team-rename|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-team-restore|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-admin-teams-import-commit|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-teams-import-preview|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-tracks-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-tracks-list|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-volunteer-postings-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-admin-volunteer-postings-list|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-library-artwork-finalize|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-library-artwork-reserve|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-application-date-review|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-application-detail|PATCH": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-application-rsvp|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-application-submit|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-application-withdraw|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-attendance|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-certificate-approve|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-certificate-holder-name|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-crew-signup|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-crew-withdraw|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-gallery-consent-grant|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-gallery-consent-withdraw|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-help-cancel|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-help-collection|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-help-comments|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-help-reopen|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-office-hours-booking-cancel|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-office-hours-booking-create|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-participant-resume-abort|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-participant-resume-complete|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-participant-resume-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-participant-resume-from-saved|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-participant-resumes|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-peoples-choice-vote|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-presentation-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-prize-claim-remove|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-prize-claim|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-prize-share-confirm|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-prize-share-decline|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-prize-split|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-resume-consent-revoke|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-resume-consents|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-role-application-create|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-role-application-date-review|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-role-application-decline|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-role-application-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-role-application-submit|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-role-application-withdraw|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-shift-apply|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-shift-signup-check-in|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-shift-signup-check-out|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-shift-signup-withdraw|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-team-cancel|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-team-comments|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-team-decline-request|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-team-finder-me|PATCH": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-team-handover|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-team-remove-member|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-teams-accept|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-teams-assets-abort|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-teams-assets-complete|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-teams-assets-list|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-teams-assets-parts|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-teams-assets-resume|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-teams-detail|PATCH": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-teams-entry-fee|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-teams-invite|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-teams-join-request|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-teams-leave|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-teams-list|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-teams-lock|POST": [
+401,
+"authentication_required"
+],
+"anon|events-programme-member-teams-submission-submit|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-teams-submission-withdraw|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-member-teams-submission|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-tenant-admin-copy-to-event|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-tenant-admin-detail|PATCH": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-tenant-admin-import-event|POST": [
+401,
+"not_authenticated"
+],
+"anon|events-programme-tenant-admin-list|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-collaborative-event-register|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-event-calendar-feed|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|member-event-calendar-feed|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-event-feedback|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-event-order-quote|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-event-orders|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-event-registration-cancel|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-event-speaker-claim|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-event-stage-draft|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-event-stage-file-complete|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-event-stage-file-create|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-event-stage-file-detail|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|member-event-stage-response-submit|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-event-stage-response|PUT": [
+401,
+"not_authenticated"
+],
+"anon|member-order-attendees|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-order-cancel|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-order-chase|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-order-seat-claim|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-personal-calendar-feed|DELETE": [
+401,
+"not_authenticated"
+],
+"anon|member-personal-calendar-feed|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-series-passes|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-ticket-change-type|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-ticket-claim|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-ticket-transfer-accept|POST": [
+401,
+"not_authenticated"
+],
+"anon|member-ticket-transfer|POST": [
+401,
+"not_authenticated"
+],
+"anon|public-event-feedback|POST": [
+404,
+"not_found"
+],
+"anon|public-event-register|POST": [
+401,
+"not_authenticated"
+],
+"anon|public-event-ticket-shop|POST": [
+400,
+null
+],
+"foreign|admin-direct-loan-event-context|DELETE": [
+404,
+"not_found"
+],
+"foreign|admin-direct-loan-event-context|PUT": [
+404,
+"not_found"
+],
+"foreign|admin-event-addon-detail|DELETE": [
+404,
+"not_found"
+],
+"foreign|admin-event-addon-detail|PATCH": [
+404,
+"not_found"
+],
+"foreign|admin-event-addons|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-audience-organizations|PUT": [
+404,
+"not_found"
+],
+"foreign|admin-event-badge-print-receipts|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-badge-template|PUT": [
+404,
+"not_found"
+],
+"foreign|admin-event-badges-pdf|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-booking-link|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-booking-replacement|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-broadcast-cancel|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-broadcast-queue|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-broadcasts|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-bulk-invites|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-cancel|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-card-job-preview|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-card-jobs|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-card-scan|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-card-settings|PUT": [
+404,
+"not_found"
+],
+"foreign|admin-event-categories|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-category-detail|DELETE": [
+404,
+"not_found"
+],
+"foreign|admin-event-category-detail|PATCH": [
+404,
+"not_found"
+],
+"foreign|admin-event-certificate-artwork-finalize|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-certificate-artwork-presign|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-certificate-preview|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-certificate-reissue|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-certificate-revoke|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-certificate-template|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-certificate-template|PUT": [
+404,
+"not_found"
+],
+"foreign|admin-event-check-in-offline-sync|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-check-in-resolve|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-check-in-station-reveal|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-check-in-station-rotate|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-check-in-station|DELETE": [
+404,
+"not_found"
+],
+"foreign|admin-event-collaboration-remove|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-collaboration-respond|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-collaborators|PUT": [
+404,
+"not_found"
+],
+"foreign|admin-event-complete|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-create-with-room|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-detail|DELETE": [
+404,
+"not_found"
+],
+"foreign|admin-event-detail|PATCH": [
+404,
+"not_found"
+],
+"foreign|admin-event-duplicate|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-embed-policy|PUT": [
+404,
+"not_found"
+],
+"foreign|admin-event-feedback-survey-close|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-feedback-survey-open|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-feedback-survey|PUT": [
+404,
+"not_found"
+],
+"foreign|admin-event-feedback-template|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-id-card-revoke|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-id-cards|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-id-card|PATCH": [
+404,
+"not_found"
+],
+"foreign|admin-event-image|DELETE": [
+404,
+"not_found"
+],
+"foreign|admin-event-image|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-image|PUT": [
+404,
+"not_found"
+],
+"foreign|admin-event-invite-revoke|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-invites|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-list-create|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-machine-use-cost|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-organizers|PUT": [
+404,
+"not_found"
+],
+"foreign|admin-event-pass-type-detail|PATCH": [
+404,
+"not_found"
+],
+"foreign|admin-event-promo-revoke|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-promos|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-publish|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-refund-policy|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-registration-answers|PATCH": [
+404,
+"not_found"
+],
+"foreign|admin-event-registration-approve|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-registration-cancel|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-registration-collect-payment|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-registration-correct-attendance|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-registration-list|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-registration-mark-attended|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-registration-pay-link|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-registration-promote|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-registration-reject|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-registration-restore|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-report-switches|PATCH": [
+404,
+"not_found"
+],
+"foreign|admin-event-sales-settings|PUT": [
+404,
+"not_found"
+],
+"foreign|admin-event-series-cancel|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-series-collaboration-remove|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-series-collaboration-respond|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-series-collaborators|PUT": [
+404,
+"not_found"
+],
+"foreign|admin-event-series-complete|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-series-detail|PATCH": [
+404,
+"not_found"
+],
+"foreign|admin-event-series-extend|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-series-image|DELETE": [
+404,
+"not_found"
+],
+"foreign|admin-event-series-image|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-series-image|PUT": [
+404,
+"not_found"
+],
+"foreign|admin-event-series-invite-revoke|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-series-invites|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-series-list-create|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-series-pass-types|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-series-publish|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-short-link-regenerate|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-short-link|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-speaker-invite|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-speaker-remove|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-speakers|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-staff-grant-detail|PATCH": [
+403,
+"permission_denied"
+],
+"foreign|admin-event-staff-grant-revoke|POST": [
+403,
+"permission_denied"
+],
+"foreign|admin-event-staff-invite-revoke|POST": [
+403,
+"permission_denied"
+],
+"foreign|admin-event-staff-invites|POST": [
+403,
+"permission_denied"
+],
+"foreign|admin-event-stage-assignment-cancel|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-stage-assignment-extend|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-stage-assignment-reassign|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-stage-assignment-reopen|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-stage-form-activate|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-stage-form-detail|PATCH": [
+404,
+"not_found"
+],
+"foreign|admin-event-stage-form-list|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-stage-form-publish|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-stage-form-retire|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-stage-shortlist|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-ticket-detail|DELETE": [
+404,
+"not_found"
+],
+"foreign|admin-event-ticket-detail|PATCH": [
+404,
+"not_found"
+],
+"foreign|admin-event-tickets|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-venue-fee-charge|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-venue-fee|PUT": [
+404,
+"not_found"
+],
+"foreign|admin-event-website-asset-detail|DELETE": [
+404,
+"not_found"
+],
+"foreign|admin-event-website-assets|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-website-content|PUT": [
+404,
+"not_found"
+],
+"foreign|admin-event-website-delay|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-website-release|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-workshop-machine-link|DELETE": [
+404,
+"not_found"
+],
+"foreign|admin-event-workshop-machine-replacement|POST": [
+404,
+"not_found"
+],
+"foreign|admin-event-workshop-machines|POST": [
+404,
+"not_found"
+],
+"foreign|admin-machine-use-event|PUT": [
+404,
+"not_found"
+],
+"foreign|admin-request-event-context|DELETE": [
+404,
+"not_found"
+],
+"foreign|admin-request-event-context|PUT": [
+404,
+"not_found"
+],
+"foreign|admin-series-staff-invites|POST": [
+403,
+"permission_denied"
+],
+"foreign|admin-series-website-asset-detail|DELETE": [
+404,
+"not_found"
+],
+"foreign|admin-series-website-assets|POST": [
+404,
+"not_found"
+],
+"foreign|admin-series-website-content|PUT": [
+404,
+"not_found"
+],
+"foreign|admin-series-website-delay|POST": [
+404,
+"not_found"
+],
+"foreign|admin-series-website-release|POST": [
+404,
+"not_found"
+],
+"foreign|event-equipment-desk|PATCH": [
+404,
+"not_found"
+],
+"foreign|event-equipment-plan|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-application-decisions-cancel|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-application-decisions-preview|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-application-decisions-release|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-application-decisions-stage|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-application-review-assign|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-application-reviews|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-application-stage-assignment-apply|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-application-stage-assignment-preview|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-application-stage-detail|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-application-stage-panel|PUT": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-application-stage-review-submit|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-application-stages|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-applications-extend-rsvp|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-applications-rsvp-on-behalf|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-attendance-confirmation|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-badge-design-preview|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-badge-design|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-badge-print-create|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-broadcasts-detail|DELETE": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-broadcasts-detail|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-broadcasts-preview|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-broadcasts-schedule|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-broadcasts-send|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-broadcasts-test|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-certificate-issue-plan|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-certificate-issue-sample|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-certificate-issue-values|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-certificate-publication-policy|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-certificate-signatories|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-certificate-signatory-detail|DELETE": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-certificate-signatory-policy|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-certificates-bulk|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-certificates-reissue|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-certificates-revoke|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-checkin-list-detail|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-checkin-list-reorder|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-checkin-list-scan-undo|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-checkin-list-scan|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-checkin-lists|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-crew-decide|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-crew-detail|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-crew-remove|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-crew-reorder|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-crew|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-deposits-settle|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-design-seed-install|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-design-seed-preview|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-finalists-apply|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-finalists-publish|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-form-detail|PUT": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-form-validate|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-gallery-amend|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-gallery-correct-result|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-gallery-entries-hide|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-gallery-publish|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-hackathon|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-help-assign|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-help-claim|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-help-collection|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-help-comments|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-help-release|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-help-renew|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-help-reopen|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-help-resolve|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-help-types-detail|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-help-types-list|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-judge-assignments-rank|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-judge-assignments-recuse|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-judge-assignments-score|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-judge-assignments-skip|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-judging-rounds-assign|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-judging-rounds-close|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-judging-rounds-detail|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-judging-rounds-finalize|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-judging-rounds-list|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-judging-rounds-next-project|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-judging-rounds-open|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-mentor-alert-routes|PUT": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-mentor-assignments-activate|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-mentor-assignments-assign|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-mentor-assignments-end|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-mentor-assignments-list|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-mentor-assignments-preview|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-mentor-attention-mute|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-mentor-conflicts|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-mentor-profiles|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-mentor-rounds-close|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-mentor-rounds-detail|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-mentor-rounds-list|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-mentor-rounds-nominations|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-mentor-rounds-open|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-mentor-rounds-skip|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-mentor-rounds-teams-claim|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-mentor-rounds-teams-heartbeat|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-mentor-rounds-teams-release|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-mentor-rounds-teams-submit|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-pairwise-compare|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-pairwise-next|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-pairwise-recuse|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-pairwise-skip|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-participation-settings|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-peoples-choice-payouts|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-peoples-choice-publish|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-peoples-choice-vote-void|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-peoples-choice|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-prize-claim-reveal|POST": [
+403,
+"permission_denied"
+],
+"foreign|events-programme-admin-prize-claim-verify|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-prize-forfeit|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-prize-fulfil|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-prize-payouts-reverse|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-prize-payouts|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-prize-recovery-resolve|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-prize-split|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-prizes-detail|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-prizes-list|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-programme-options|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-programme-publishing|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-registration-reaccept|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-registrations-credential-revoke|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-registrations-credential-rotate|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-results-correct|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-results-finalize|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-results-preview|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-results-publish|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-results-send-email|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-results-unpublish|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-roles-admit|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-roles-approve|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-roles-complete|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-roles-list|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-roles-reconfirm|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-roles-reject|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-roles-reopen-answers|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-roles-requirement-completions|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-roles-requirement-overrides|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-roles-revoke|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-roles|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-shift-signup-adjust-hours|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-shift-signup-approve|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-shift-signup-check-in|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-shift-signup-check-out|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-shift-signup-verify-hours|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-shift-signup-withdraw|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-shifts-detail|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-shifts-list|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-sponsors-prizes-propose|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-submission-stage-extensions|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-submission-stage-shortlist-apply|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-submission-stage-shortlist-preview|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-submission-stage-shortlist-promote|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-submission-stage-shortlist-publish|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-submission-stage-triage|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-submission-stages|PUT": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-submissions-amend|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-submissions-reinstate|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-submissions-triage|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-team-charges-raise|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-team-delete|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-team-move-member|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-team-rename|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-team-restore|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-teams-import-commit|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-teams-import-preview|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-tracks-detail|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-tracks-list|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-volunteer-postings-detail|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-admin-volunteer-postings-list|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-library-artwork-finalize|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-library-artwork-reserve|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-tenant-admin-copy-to-event|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-tenant-admin-detail|PATCH": [
+404,
+"not_found"
+],
+"foreign|events-programme-tenant-admin-import-event|POST": [
+404,
+"not_found"
+],
+"foreign|events-programme-tenant-admin-list|POST": [
+404,
+"not_found"
+],
+"machine|admin-direct-loan-event-context|DELETE": [
+404,
+"not_found"
+],
+"machine|admin-direct-loan-event-context|PUT": [
+404,
+"not_found"
+],
+"machine|admin-event-addon-detail|DELETE": [
+404,
+"not_found"
+],
+"machine|admin-event-addon-detail|PATCH": [
+404,
+"not_found"
+],
+"machine|admin-event-addons|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-audience-organizations|PUT": [
+403,
+"permission_denied"
+],
+"machine|admin-event-badge-print-receipts|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-badge-template|PUT": [
+403,
+"permission_denied"
+],
+"machine|admin-event-badges-pdf|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-booking-link|POST": [
+404,
+"module_disabled"
+],
+"machine|admin-event-booking-replacement|POST": [
+404,
+"module_disabled"
+],
+"machine|admin-event-broadcast-cancel|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-broadcast-queue|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-broadcasts|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-bulk-invites|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-cancel|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-card-job-preview|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-card-jobs|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-card-scan|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-card-settings|PUT": [
+403,
+"permission_denied"
+],
+"machine|admin-event-categories|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-category-detail|DELETE": [
+403,
+"permission_denied"
+],
+"machine|admin-event-category-detail|PATCH": [
+403,
+"permission_denied"
+],
+"machine|admin-event-certificate-artwork-finalize|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-certificate-artwork-presign|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-certificate-preview|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-certificate-reissue|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-certificate-revoke|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-certificate-template|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-certificate-template|PUT": [
+403,
+"permission_denied"
+],
+"machine|admin-event-check-in-offline-sync|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-check-in-resolve|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-check-in-station-reveal|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-check-in-station-rotate|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-check-in-station|DELETE": [
+403,
+"permission_denied"
+],
+"machine|admin-event-collaboration-remove|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-collaboration-respond|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-collaborators|PUT": [
+403,
+"permission_denied"
+],
+"machine|admin-event-complete|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-create-with-room|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-detail|DELETE": [
+403,
+"permission_denied"
+],
+"machine|admin-event-detail|PATCH": [
+403,
+"permission_denied"
+],
+"machine|admin-event-duplicate|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-embed-policy|PUT": [
+403,
+"permission_denied"
+],
+"machine|admin-event-feedback-survey-close|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-feedback-survey-open|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-feedback-survey|PUT": [
+403,
+"permission_denied"
+],
+"machine|admin-event-feedback-template|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-id-card-revoke|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-id-cards|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-id-card|PATCH": [
+404,
+"not_found"
+],
+"machine|admin-event-image|DELETE": [
+403,
+"permission_denied"
+],
+"machine|admin-event-image|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-image|PUT": [
+403,
+"permission_denied"
+],
+"machine|admin-event-invite-revoke|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-invites|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-list-create|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-machine-use-cost|POST": [
+404,
+"module_disabled"
+],
+"machine|admin-event-organizers|PUT": [
+403,
+"permission_denied"
+],
+"machine|admin-event-pass-type-detail|PATCH": [
+404,
+"not_found"
+],
+"machine|admin-event-promo-revoke|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-promos|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-publish|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-refund-policy|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-registration-answers|PATCH": [
+404,
+"not_found"
+],
+"machine|admin-event-registration-approve|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-registration-cancel|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-registration-collect-payment|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-registration-correct-attendance|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-registration-list|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-registration-mark-attended|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-registration-pay-link|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-registration-promote|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-registration-reject|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-registration-restore|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-report-switches|PATCH": [
+403,
+"permission_denied"
+],
+"machine|admin-event-sales-settings|PUT": [
+403,
+"permission_denied"
+],
+"machine|admin-event-series-cancel|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-series-collaboration-remove|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-series-collaboration-respond|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-series-collaborators|PUT": [
+403,
+"permission_denied"
+],
+"machine|admin-event-series-complete|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-series-detail|PATCH": [
+403,
+"permission_denied"
+],
+"machine|admin-event-series-extend|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-series-image|DELETE": [
+403,
+"permission_denied"
+],
+"machine|admin-event-series-image|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-series-image|PUT": [
+403,
+"permission_denied"
+],
+"machine|admin-event-series-invite-revoke|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-series-invites|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-series-list-create|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-series-pass-types|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-series-publish|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-short-link-regenerate|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-short-link|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-speaker-invite|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-speaker-remove|POST": [
+404,
+"not_found"
+],
+"machine|admin-event-speakers|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-staff-grant-detail|PATCH": [
+403,
+"permission_denied"
+],
+"machine|admin-event-staff-grant-revoke|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-staff-invite-revoke|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-staff-invites|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-stage-assignment-cancel|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-stage-assignment-extend|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-stage-assignment-reassign|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-stage-assignment-reopen|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-stage-form-activate|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-stage-form-detail|PATCH": [
+403,
+"permission_denied"
+],
+"machine|admin-event-stage-form-list|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-stage-form-publish|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-stage-form-retire|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-stage-shortlist|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-ticket-detail|DELETE": [
+404,
+"not_found"
+],
+"machine|admin-event-ticket-detail|PATCH": [
+404,
+"not_found"
+],
+"machine|admin-event-tickets|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-venue-fee-charge|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-venue-fee|PUT": [
+403,
+"permission_denied"
+],
+"machine|admin-event-website-asset-detail|DELETE": [
+403,
+"permission_denied"
+],
+"machine|admin-event-website-assets|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-website-content|PUT": [
+403,
+"permission_denied"
+],
+"machine|admin-event-website-delay|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-website-release|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-event-workshop-machine-link|DELETE": [
+404,
+"module_disabled"
+],
+"machine|admin-event-workshop-machine-replacement|POST": [
+404,
+"module_disabled"
+],
+"machine|admin-event-workshop-machines|POST": [
+404,
+"module_disabled"
+],
+"machine|admin-machine-use-event|PUT": [
+404,
+"module_disabled"
+],
+"machine|admin-request-event-context|DELETE": [
+404,
+"not_found"
+],
+"machine|admin-request-event-context|PUT": [
+404,
+"not_found"
+],
+"machine|admin-series-staff-invites|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-series-website-asset-detail|DELETE": [
+403,
+"permission_denied"
+],
+"machine|admin-series-website-assets|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-series-website-content|PUT": [
+403,
+"permission_denied"
+],
+"machine|admin-series-website-delay|POST": [
+403,
+"permission_denied"
+],
+"machine|admin-series-website-release|POST": [
+403,
+"permission_denied"
+],
+"machine|event-equipment-desk|PATCH": [
+404,
+"module_disabled"
+],
+"machine|event-equipment-plan|POST": [
+404,
+"module_disabled"
+],
+"machine|event-staff-invite-redeem|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-application-decisions-cancel|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-application-decisions-preview|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-application-decisions-release|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-application-decisions-stage|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-application-review-assign|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-application-reviews|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-application-stage-assignment-apply|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-application-stage-assignment-preview|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-application-stage-detail|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-application-stage-panel|PUT": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-application-stage-review-submit|POST": [
+404,
+"not_found"
+],
+"machine|events-programme-admin-application-stages|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-applications-extend-rsvp|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-applications-rsvp-on-behalf|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-attendance-confirmation|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-badge-design-preview|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-badge-design|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-badge-print-create|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-broadcasts-detail|DELETE": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-broadcasts-detail|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-broadcasts-preview|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-broadcasts-schedule|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-broadcasts-send|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-broadcasts-test|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-certificate-issue-plan|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-certificate-issue-sample|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-certificate-issue-values|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-certificate-publication-policy|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-certificate-signatories|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-certificate-signatory-detail|DELETE": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-certificate-signatory-policy|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-certificates-bulk|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-certificates-reissue|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-certificates-revoke|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-checkin-list-detail|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-checkin-list-reorder|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-checkin-list-scan-undo|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-checkin-list-scan|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-checkin-lists|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-crew-decide|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-crew-detail|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-crew-remove|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-crew-reorder|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-crew|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-deposits-settle|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-design-seed-install|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-design-seed-preview|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-finalists-apply|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-finalists-publish|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-form-detail|PUT": [
+404,
+"not_found"
+],
+"machine|events-programme-admin-form-validate|POST": [
+404,
+"not_found"
+],
+"machine|events-programme-admin-gallery-amend|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-gallery-correct-result|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-gallery-entries-hide|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-gallery-publish|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-hackathon|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-help-assign|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-help-claim|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-help-collection|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-help-comments|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-help-release|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-help-renew|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-help-reopen|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-help-resolve|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-help-types-detail|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-help-types-list|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-judge-assignments-rank|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-judge-assignments-recuse|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-judge-assignments-score|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-judge-assignments-skip|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-judging-rounds-assign|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-judging-rounds-close|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-judging-rounds-detail|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-judging-rounds-finalize|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-judging-rounds-list|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-judging-rounds-next-project|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-judging-rounds-open|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-mentor-alert-routes|PUT": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-mentor-assignments-activate|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-mentor-assignments-assign|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-mentor-assignments-end|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-mentor-assignments-list|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-mentor-assignments-preview|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-mentor-attention-mute|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-mentor-conflicts|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-mentor-profiles|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-mentor-rounds-close|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-mentor-rounds-detail|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-mentor-rounds-list|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-mentor-rounds-nominations|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-mentor-rounds-open|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-mentor-rounds-skip|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-mentor-rounds-teams-claim|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-mentor-rounds-teams-heartbeat|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-mentor-rounds-teams-release|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-mentor-rounds-teams-submit|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-pairwise-compare|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-pairwise-next|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-pairwise-recuse|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-pairwise-skip|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-participation-settings|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-peoples-choice-payouts|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-peoples-choice-publish|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-peoples-choice-vote-void|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-peoples-choice|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-prize-claim-reveal|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-prize-claim-verify|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-prize-forfeit|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-prize-fulfil|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-prize-payouts-reverse|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-prize-payouts|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-prize-recovery-resolve|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-prize-split|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-prizes-detail|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-prizes-list|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-programme-options|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-programme-publishing|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-registration-reaccept|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-registrations-credential-revoke|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-registrations-credential-rotate|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-results-correct|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-results-finalize|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-results-preview|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-results-publish|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-results-send-email|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-results-unpublish|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-roles-admit|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-roles-approve|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-roles-complete|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-roles-list|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-roles-reconfirm|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-roles-reject|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-roles-reopen-answers|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-roles-requirement-completions|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-roles-requirement-overrides|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-roles-revoke|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-roles|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-shift-signup-adjust-hours|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-shift-signup-approve|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-shift-signup-check-in|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-shift-signup-check-out|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-shift-signup-verify-hours|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-shift-signup-withdraw|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-shifts-detail|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-shifts-list|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-sponsors-prizes-propose|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-submission-stage-extensions|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-submission-stage-shortlist-apply|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-submission-stage-shortlist-preview|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-submission-stage-shortlist-promote|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-submission-stage-shortlist-publish|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-submission-stage-triage|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-submission-stages|PUT": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-submissions-amend|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-submissions-reinstate|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-submissions-triage|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-team-charges-raise|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-team-delete|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-team-move-member|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-team-rename|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-team-restore|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-teams-import-commit|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-teams-import-preview|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-tracks-detail|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-tracks-list|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-volunteer-postings-detail|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-admin-volunteer-postings-list|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-library-artwork-finalize|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-library-artwork-reserve|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-tenant-admin-copy-to-event|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-tenant-admin-detail|PATCH": [
+403,
+"permission_denied"
+],
+"machine|events-programme-tenant-admin-import-event|POST": [
+403,
+"permission_denied"
+],
+"machine|events-programme-tenant-admin-list|POST": [
+403,
+"permission_denied"
+],
+"member|admin-direct-loan-event-context|DELETE": [
+404,
+"not_found"
+],
+"member|admin-direct-loan-event-context|PUT": [
+404,
+"not_found"
+],
+"member|admin-event-addon-detail|DELETE": [
+404,
+"not_found"
+],
+"member|admin-event-addon-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-event-addons|POST": [
+404,
+"not_found"
+],
+"member|admin-event-audience-organizations|PUT": [
+404,
+"not_found"
+],
+"member|admin-event-badge-print-receipts|POST": [
+404,
+"not_found"
+],
+"member|admin-event-badge-template|PUT": [
+404,
+"not_found"
+],
+"member|admin-event-badges-pdf|POST": [
+404,
+"not_found"
+],
+"member|admin-event-booking-link|POST": [
+404,
+"module_disabled"
+],
+"member|admin-event-booking-replacement|POST": [
+404,
+"module_disabled"
+],
+"member|admin-event-broadcast-cancel|POST": [
+404,
+"not_found"
+],
+"member|admin-event-broadcast-queue|POST": [
+404,
+"not_found"
+],
+"member|admin-event-broadcasts|POST": [
+404,
+"not_found"
+],
+"member|admin-event-bulk-invites|POST": [
+404,
+"not_found"
+],
+"member|admin-event-cancel|POST": [
+404,
+"not_found"
+],
+"member|admin-event-card-job-preview|POST": [
+404,
+"not_found"
+],
+"member|admin-event-card-jobs|POST": [
+404,
+"not_found"
+],
+"member|admin-event-card-scan|POST": [
+404,
+"not_found"
+],
+"member|admin-event-card-settings|PUT": [
+404,
+"not_found"
+],
+"member|admin-event-categories|POST": [
+404,
+"not_found"
+],
+"member|admin-event-category-detail|DELETE": [
+404,
+"not_found"
+],
+"member|admin-event-category-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-event-certificate-artwork-finalize|POST": [
+404,
+"not_found"
+],
+"member|admin-event-certificate-artwork-presign|POST": [
+404,
+"not_found"
+],
+"member|admin-event-certificate-preview|POST": [
+404,
+"not_found"
+],
+"member|admin-event-certificate-reissue|POST": [
+404,
+"not_found"
+],
+"member|admin-event-certificate-revoke|POST": [
+404,
+"not_found"
+],
+"member|admin-event-certificate-template|POST": [
+404,
+"not_found"
+],
+"member|admin-event-certificate-template|PUT": [
+404,
+"not_found"
+],
+"member|admin-event-check-in-offline-sync|POST": [
+404,
+"not_found"
+],
+"member|admin-event-check-in-resolve|POST": [
+404,
+"not_found"
+],
+"member|admin-event-check-in-station-reveal|POST": [
+404,
+"not_found"
+],
+"member|admin-event-check-in-station-rotate|POST": [
+404,
+"not_found"
+],
+"member|admin-event-check-in-station|DELETE": [
+404,
+"not_found"
+],
+"member|admin-event-collaboration-remove|POST": [
+404,
+"not_found"
+],
+"member|admin-event-collaboration-respond|POST": [
+404,
+"not_found"
+],
+"member|admin-event-collaborators|PUT": [
+404,
+"not_found"
+],
+"member|admin-event-complete|POST": [
+404,
+"not_found"
+],
+"member|admin-event-create-with-room|POST": [
+404,
+"not_found"
+],
+"member|admin-event-detail|DELETE": [
+404,
+"not_found"
+],
+"member|admin-event-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-event-duplicate|POST": [
+404,
+"not_found"
+],
+"member|admin-event-embed-policy|PUT": [
+404,
+"not_found"
+],
+"member|admin-event-feedback-survey-close|POST": [
+404,
+"not_found"
+],
+"member|admin-event-feedback-survey-open|POST": [
+404,
+"not_found"
+],
+"member|admin-event-feedback-survey|PUT": [
+404,
+"not_found"
+],
+"member|admin-event-feedback-template|POST": [
+404,
+"not_found"
+],
+"member|admin-event-id-card-revoke|POST": [
+404,
+"not_found"
+],
+"member|admin-event-id-cards|POST": [
+404,
+"not_found"
+],
+"member|admin-event-id-card|PATCH": [
+404,
+"not_found"
+],
+"member|admin-event-image|DELETE": [
+404,
+"not_found"
+],
+"member|admin-event-image|POST": [
+404,
+"not_found"
+],
+"member|admin-event-image|PUT": [
+404,
+"not_found"
+],
+"member|admin-event-invite-revoke|POST": [
+404,
+"not_found"
+],
+"member|admin-event-invites|POST": [
+404,
+"not_found"
+],
+"member|admin-event-list-create|POST": [
+404,
+"not_found"
+],
+"member|admin-event-machine-use-cost|POST": [
+404,
+"module_disabled"
+],
+"member|admin-event-organizers|PUT": [
+404,
+"not_found"
+],
+"member|admin-event-pass-type-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-event-promo-revoke|POST": [
+404,
+"not_found"
+],
+"member|admin-event-promos|POST": [
+404,
+"not_found"
+],
+"member|admin-event-publish|POST": [
+404,
+"not_found"
+],
+"member|admin-event-refund-policy|POST": [
+404,
+"not_found"
+],
+"member|admin-event-registration-answers|PATCH": [
+404,
+"not_found"
+],
+"member|admin-event-registration-approve|POST": [
+404,
+"not_found"
+],
+"member|admin-event-registration-cancel|POST": [
+404,
+"not_found"
+],
+"member|admin-event-registration-collect-payment|POST": [
+404,
+"not_found"
+],
+"member|admin-event-registration-correct-attendance|POST": [
+404,
+"not_found"
+],
+"member|admin-event-registration-list|POST": [
+404,
+"not_found"
+],
+"member|admin-event-registration-mark-attended|POST": [
+404,
+"not_found"
+],
+"member|admin-event-registration-pay-link|POST": [
+404,
+"not_found"
+],
+"member|admin-event-registration-promote|POST": [
+404,
+"not_found"
+],
+"member|admin-event-registration-reject|POST": [
+404,
+"not_found"
+],
+"member|admin-event-registration-restore|POST": [
+404,
+"not_found"
+],
+"member|admin-event-report-switches|PATCH": [
+404,
+"not_found"
+],
+"member|admin-event-sales-settings|PUT": [
+404,
+"not_found"
+],
+"member|admin-event-series-cancel|POST": [
+404,
+"not_found"
+],
+"member|admin-event-series-collaboration-remove|POST": [
+404,
+"not_found"
+],
+"member|admin-event-series-collaboration-respond|POST": [
+404,
+"not_found"
+],
+"member|admin-event-series-collaborators|PUT": [
+404,
+"not_found"
+],
+"member|admin-event-series-complete|POST": [
+404,
+"not_found"
+],
+"member|admin-event-series-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-event-series-extend|POST": [
+404,
+"not_found"
+],
+"member|admin-event-series-image|DELETE": [
+404,
+"not_found"
+],
+"member|admin-event-series-image|POST": [
+404,
+"not_found"
+],
+"member|admin-event-series-image|PUT": [
+404,
+"not_found"
+],
+"member|admin-event-series-invite-revoke|POST": [
+404,
+"not_found"
+],
+"member|admin-event-series-invites|POST": [
+404,
+"not_found"
+],
+"member|admin-event-series-list-create|POST": [
+404,
+"not_found"
+],
+"member|admin-event-series-pass-types|POST": [
+404,
+"not_found"
+],
+"member|admin-event-series-publish|POST": [
+404,
+"not_found"
+],
+"member|admin-event-short-link-regenerate|POST": [
+404,
+"not_found"
+],
+"member|admin-event-short-link|POST": [
+404,
+"not_found"
+],
+"member|admin-event-speaker-invite|POST": [
+404,
+"not_found"
+],
+"member|admin-event-speaker-remove|POST": [
+404,
+"not_found"
+],
+"member|admin-event-speakers|POST": [
+404,
+"not_found"
+],
+"member|admin-event-staff-grant-detail|PATCH": [
+403,
+"permission_denied"
+],
+"member|admin-event-staff-grant-revoke|POST": [
+403,
+"permission_denied"
+],
+"member|admin-event-staff-invite-revoke|POST": [
+403,
+"permission_denied"
+],
+"member|admin-event-staff-invites|POST": [
+403,
+"permission_denied"
+],
+"member|admin-event-stage-assignment-cancel|POST": [
+404,
+"not_found"
+],
+"member|admin-event-stage-assignment-extend|POST": [
+404,
+"not_found"
+],
+"member|admin-event-stage-assignment-reassign|POST": [
+404,
+"not_found"
+],
+"member|admin-event-stage-assignment-reopen|POST": [
+404,
+"not_found"
+],
+"member|admin-event-stage-form-activate|POST": [
+404,
+"not_found"
+],
+"member|admin-event-stage-form-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-event-stage-form-list|POST": [
+404,
+"not_found"
+],
+"member|admin-event-stage-form-publish|POST": [
+404,
+"not_found"
+],
+"member|admin-event-stage-form-retire|POST": [
+404,
+"not_found"
+],
+"member|admin-event-stage-shortlist|POST": [
+404,
+"not_found"
+],
+"member|admin-event-ticket-detail|DELETE": [
+404,
+"not_found"
+],
+"member|admin-event-ticket-detail|PATCH": [
+404,
+"not_found"
+],
+"member|admin-event-tickets|POST": [
+404,
+"not_found"
+],
+"member|admin-event-venue-fee-charge|POST": [
+404,
+"not_found"
+],
+"member|admin-event-venue-fee|PUT": [
+404,
+"not_found"
+],
+"member|admin-event-website-asset-detail|DELETE": [
+404,
+"not_found"
+],
+"member|admin-event-website-assets|POST": [
+404,
+"not_found"
+],
+"member|admin-event-website-content|PUT": [
+404,
+"not_found"
+],
+"member|admin-event-website-delay|POST": [
+404,
+"not_found"
+],
+"member|admin-event-website-release|POST": [
+404,
+"not_found"
+],
+"member|admin-event-workshop-machine-link|DELETE": [
+404,
+"module_disabled"
+],
+"member|admin-event-workshop-machine-replacement|POST": [
+404,
+"module_disabled"
+],
+"member|admin-event-workshop-machines|POST": [
+404,
+"module_disabled"
+],
+"member|admin-machine-use-event|PUT": [
+404,
+"module_disabled"
+],
+"member|admin-request-event-context|DELETE": [
+404,
+"not_found"
+],
+"member|admin-request-event-context|PUT": [
+404,
+"not_found"
+],
+"member|admin-series-staff-invites|POST": [
+403,
+"permission_denied"
+],
+"member|admin-series-website-asset-detail|DELETE": [
+404,
+"not_found"
+],
+"member|admin-series-website-assets|POST": [
+404,
+"not_found"
+],
+"member|admin-series-website-content|PUT": [
+404,
+"not_found"
+],
+"member|admin-series-website-delay|POST": [
+404,
+"not_found"
+],
+"member|admin-series-website-release|POST": [
+404,
+"not_found"
+],
+"member|event-equipment-desk|PATCH": [
+404,
+"module_disabled"
+],
+"member|event-equipment-plan|POST": [
+404,
+"module_disabled"
+],
+"member|event-staff-invite-redeem|POST": [
+403,
+"permission_denied"
+],
+"member|events-programme-admin-application-decisions-cancel|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-application-decisions-preview|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-application-decisions-release|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-application-decisions-stage|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-application-review-assign|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-application-reviews|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-admin-application-stage-assignment-apply|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-application-stage-assignment-preview|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-application-stage-detail|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-admin-application-stage-panel|PUT": [
+404,
+"not_found"
+],
+"member|events-programme-admin-application-stage-review-submit|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-application-stages|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-applications-extend-rsvp|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-applications-rsvp-on-behalf|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-attendance-confirmation|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-badge-design-preview|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-badge-design|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-badge-print-create|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-broadcasts-detail|DELETE": [
+404,
+"not_found"
+],
+"member|events-programme-admin-broadcasts-detail|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-admin-broadcasts-preview|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-broadcasts-schedule|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-broadcasts-send|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-broadcasts-test|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-certificate-issue-plan|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-certificate-issue-sample|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-certificate-issue-values|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-certificate-publication-policy|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-certificate-signatories|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-certificate-signatory-detail|DELETE": [
+404,
+"not_found"
+],
+"member|events-programme-admin-certificate-signatory-policy|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-certificates-bulk|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-certificates-reissue|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-certificates-revoke|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-checkin-list-detail|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-admin-checkin-list-reorder|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-checkin-list-scan-undo|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-checkin-list-scan|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-checkin-lists|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-crew-decide|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-crew-detail|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-admin-crew-remove|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-crew-reorder|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-crew|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-deposits-settle|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-design-seed-install|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-design-seed-preview|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-finalists-apply|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-finalists-publish|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-form-detail|PUT": [
+404,
+"not_found"
+],
+"member|events-programme-admin-form-validate|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-gallery-amend|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-gallery-correct-result|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-gallery-entries-hide|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-gallery-publish|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-hackathon|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-admin-help-assign|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-help-claim|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-help-collection|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-help-comments|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-help-release|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-help-renew|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-help-reopen|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-help-resolve|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-help-types-detail|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-admin-help-types-list|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-judge-assignments-rank|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-judge-assignments-recuse|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-judge-assignments-score|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-judge-assignments-skip|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-judging-rounds-assign|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-judging-rounds-close|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-judging-rounds-detail|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-admin-judging-rounds-finalize|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-judging-rounds-list|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-judging-rounds-next-project|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-judging-rounds-open|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-mentor-alert-routes|PUT": [
+404,
+"not_found"
+],
+"member|events-programme-admin-mentor-assignments-activate|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-mentor-assignments-assign|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-mentor-assignments-end|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-mentor-assignments-list|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-mentor-assignments-preview|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-mentor-attention-mute|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-mentor-conflicts|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-mentor-profiles|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-admin-mentor-rounds-close|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-mentor-rounds-detail|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-admin-mentor-rounds-list|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-mentor-rounds-nominations|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-mentor-rounds-open|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-mentor-rounds-skip|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-mentor-rounds-teams-claim|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-mentor-rounds-teams-heartbeat|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-mentor-rounds-teams-release|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-mentor-rounds-teams-submit|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-pairwise-compare|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-pairwise-next|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-pairwise-recuse|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-pairwise-skip|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-participation-settings|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-admin-peoples-choice-payouts|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-peoples-choice-publish|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-peoples-choice-vote-void|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-peoples-choice|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-admin-prize-claim-reveal|POST": [
+403,
+"permission_denied"
+],
+"member|events-programme-admin-prize-claim-verify|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-prize-forfeit|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-prize-fulfil|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-prize-payouts-reverse|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-prize-payouts|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-prize-recovery-resolve|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-prize-split|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-prizes-detail|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-admin-prizes-list|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-programme-options|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-admin-programme-publishing|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-admin-registration-reaccept|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-registrations-credential-revoke|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-registrations-credential-rotate|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-results-correct|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-results-finalize|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-results-preview|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-results-publish|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-results-send-email|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-results-unpublish|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-roles-admit|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-roles-approve|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-roles-complete|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-roles-list|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-roles-reconfirm|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-roles-reject|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-roles-reopen-answers|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-roles-requirement-completions|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-roles-requirement-overrides|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-roles-revoke|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-roles|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-admin-shift-signup-adjust-hours|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-shift-signup-approve|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-shift-signup-check-in|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-shift-signup-check-out|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-shift-signup-verify-hours|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-shift-signup-withdraw|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-shifts-detail|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-admin-shifts-list|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-sponsors-prizes-propose|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-submission-stage-extensions|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-submission-stage-shortlist-apply|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-submission-stage-shortlist-preview|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-submission-stage-shortlist-promote|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-submission-stage-shortlist-publish|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-submission-stage-triage|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-submission-stages|PUT": [
+404,
+"not_found"
+],
+"member|events-programme-admin-submissions-amend|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-submissions-reinstate|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-submissions-triage|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-team-charges-raise|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-team-delete|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-team-move-member|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-team-rename|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-team-restore|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-teams-import-commit|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-teams-import-preview|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-tracks-detail|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-admin-tracks-list|POST": [
+404,
+"not_found"
+],
+"member|events-programme-admin-volunteer-postings-detail|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-admin-volunteer-postings-list|POST": [
+404,
+"not_found"
+],
+"member|events-programme-library-artwork-finalize|POST": [
+404,
+"not_found"
+],
+"member|events-programme-library-artwork-reserve|POST": [
+404,
+"not_found"
+],
+"member|events-programme-tenant-admin-copy-to-event|POST": [
+404,
+"not_found"
+],
+"member|events-programme-tenant-admin-detail|PATCH": [
+404,
+"not_found"
+],
+"member|events-programme-tenant-admin-import-event|POST": [
+404,
+"not_found"
+],
+"member|events-programme-tenant-admin-list|POST": [
+404,
+"not_found"
+],
+"missing|admin-direct-loan-event-context|DELETE": [
+404,
+"not_found"
+],
+"missing|admin-direct-loan-event-context|PUT": [
+404,
+"not_found"
+],
+"missing|admin-event-addon-detail|DELETE": [
+404,
+"not_found"
+],
+"missing|admin-event-addon-detail|PATCH": [
+404,
+"not_found"
+],
+"missing|admin-event-addons|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-audience-organizations|PUT": [
+404,
+"not_found"
+],
+"missing|admin-event-badge-print-receipts|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-badge-template|PUT": [
+404,
+"not_found"
+],
+"missing|admin-event-badges-pdf|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-booking-link|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-booking-replacement|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-broadcast-cancel|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-broadcast-queue|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-broadcasts|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-bulk-invites|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-cancel|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-card-job-preview|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-card-jobs|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-card-scan|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-card-settings|PUT": [
+404,
+"not_found"
+],
+"missing|admin-event-categories|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-category-detail|DELETE": [
+404,
+"not_found"
+],
+"missing|admin-event-category-detail|PATCH": [
+404,
+"not_found"
+],
+"missing|admin-event-certificate-artwork-finalize|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-certificate-artwork-presign|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-certificate-preview|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-certificate-reissue|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-certificate-revoke|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-certificate-template|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-certificate-template|PUT": [
+404,
+"not_found"
+],
+"missing|admin-event-check-in-offline-sync|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-check-in-resolve|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-check-in-station-reveal|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-check-in-station-rotate|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-check-in-station|DELETE": [
+404,
+"not_found"
+],
+"missing|admin-event-collaboration-remove|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-collaboration-respond|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-collaborators|PUT": [
+404,
+"not_found"
+],
+"missing|admin-event-complete|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-create-with-room|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-detail|DELETE": [
+404,
+"not_found"
+],
+"missing|admin-event-detail|PATCH": [
+404,
+"not_found"
+],
+"missing|admin-event-duplicate|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-embed-policy|PUT": [
+404,
+"not_found"
+],
+"missing|admin-event-feedback-survey-close|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-feedback-survey-open|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-feedback-survey|PUT": [
+404,
+"not_found"
+],
+"missing|admin-event-feedback-template|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-id-card-revoke|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-id-cards|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-id-card|PATCH": [
+404,
+"not_found"
+],
+"missing|admin-event-image|DELETE": [
+404,
+"not_found"
+],
+"missing|admin-event-image|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-image|PUT": [
+404,
+"not_found"
+],
+"missing|admin-event-invite-revoke|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-invites|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-list-create|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-machine-use-cost|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-organizers|PUT": [
+404,
+"not_found"
+],
+"missing|admin-event-pass-type-detail|PATCH": [
+404,
+"not_found"
+],
+"missing|admin-event-promo-revoke|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-promos|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-publish|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-refund-policy|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-registration-answers|PATCH": [
+404,
+"not_found"
+],
+"missing|admin-event-registration-approve|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-registration-cancel|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-registration-collect-payment|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-registration-correct-attendance|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-registration-list|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-registration-mark-attended|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-registration-pay-link|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-registration-promote|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-registration-reject|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-registration-restore|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-report-switches|PATCH": [
+404,
+"not_found"
+],
+"missing|admin-event-sales-settings|PUT": [
+404,
+"not_found"
+],
+"missing|admin-event-series-cancel|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-series-collaboration-remove|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-series-collaboration-respond|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-series-collaborators|PUT": [
+404,
+"not_found"
+],
+"missing|admin-event-series-complete|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-series-detail|PATCH": [
+404,
+"not_found"
+],
+"missing|admin-event-series-extend|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-series-image|DELETE": [
+404,
+"not_found"
+],
+"missing|admin-event-series-image|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-series-image|PUT": [
+404,
+"not_found"
+],
+"missing|admin-event-series-invite-revoke|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-series-invites|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-series-list-create|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-series-pass-types|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-series-publish|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-short-link-regenerate|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-short-link|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-speaker-invite|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-speaker-remove|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-speakers|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-staff-grant-detail|PATCH": [
+403,
+"permission_denied"
+],
+"missing|admin-event-staff-grant-revoke|POST": [
+403,
+"permission_denied"
+],
+"missing|admin-event-staff-invite-revoke|POST": [
+403,
+"permission_denied"
+],
+"missing|admin-event-staff-invites|POST": [
+403,
+"permission_denied"
+],
+"missing|admin-event-stage-assignment-cancel|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-stage-assignment-extend|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-stage-assignment-reassign|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-stage-assignment-reopen|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-stage-form-activate|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-stage-form-detail|PATCH": [
+404,
+"not_found"
+],
+"missing|admin-event-stage-form-list|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-stage-form-publish|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-stage-form-retire|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-stage-shortlist|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-ticket-detail|DELETE": [
+404,
+"not_found"
+],
+"missing|admin-event-ticket-detail|PATCH": [
+404,
+"not_found"
+],
+"missing|admin-event-tickets|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-venue-fee-charge|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-venue-fee|PUT": [
+404,
+"not_found"
+],
+"missing|admin-event-website-asset-detail|DELETE": [
+404,
+"not_found"
+],
+"missing|admin-event-website-assets|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-website-content|PUT": [
+404,
+"not_found"
+],
+"missing|admin-event-website-delay|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-website-release|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-workshop-machine-link|DELETE": [
+404,
+"not_found"
+],
+"missing|admin-event-workshop-machine-replacement|POST": [
+404,
+"not_found"
+],
+"missing|admin-event-workshop-machines|POST": [
+404,
+"not_found"
+],
+"missing|admin-machine-use-event|PUT": [
+404,
+"not_found"
+],
+"missing|admin-request-event-context|DELETE": [
+404,
+"not_found"
+],
+"missing|admin-request-event-context|PUT": [
+404,
+"not_found"
+],
+"missing|admin-series-staff-invites|POST": [
+403,
+"permission_denied"
+],
+"missing|admin-series-website-asset-detail|DELETE": [
+404,
+"not_found"
+],
+"missing|admin-series-website-assets|POST": [
+404,
+"not_found"
+],
+"missing|admin-series-website-content|PUT": [
+404,
+"not_found"
+],
+"missing|admin-series-website-delay|POST": [
+404,
+"not_found"
+],
+"missing|admin-series-website-release|POST": [
+404,
+"not_found"
+],
+"missing|event-equipment-desk|PATCH": [
+404,
+"not_found"
+],
+"missing|event-equipment-plan|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-application-decisions-cancel|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-application-decisions-preview|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-application-decisions-release|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-application-decisions-stage|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-application-review-assign|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-application-reviews|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-application-stage-assignment-apply|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-application-stage-assignment-preview|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-application-stage-detail|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-application-stage-panel|PUT": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-application-stage-review-submit|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-application-stages|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-applications-extend-rsvp|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-applications-rsvp-on-behalf|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-attendance-confirmation|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-badge-design-preview|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-badge-design|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-badge-print-create|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-broadcasts-detail|DELETE": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-broadcasts-detail|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-broadcasts-preview|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-broadcasts-schedule|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-broadcasts-send|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-broadcasts-test|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-certificate-issue-plan|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-certificate-issue-sample|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-certificate-issue-values|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-certificate-publication-policy|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-certificate-signatories|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-certificate-signatory-detail|DELETE": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-certificate-signatory-policy|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-certificates-bulk|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-certificates-reissue|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-certificates-revoke|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-checkin-list-detail|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-checkin-list-reorder|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-checkin-list-scan-undo|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-checkin-list-scan|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-checkin-lists|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-crew-decide|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-crew-detail|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-crew-remove|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-crew-reorder|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-crew|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-deposits-settle|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-design-seed-install|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-design-seed-preview|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-finalists-apply|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-finalists-publish|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-form-detail|PUT": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-form-validate|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-gallery-amend|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-gallery-correct-result|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-gallery-entries-hide|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-gallery-publish|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-hackathon|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-help-assign|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-help-claim|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-help-collection|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-help-comments|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-help-release|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-help-renew|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-help-reopen|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-help-resolve|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-help-types-detail|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-help-types-list|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-judge-assignments-rank|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-judge-assignments-recuse|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-judge-assignments-score|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-judge-assignments-skip|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-judging-rounds-assign|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-judging-rounds-close|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-judging-rounds-detail|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-judging-rounds-finalize|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-judging-rounds-list|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-judging-rounds-next-project|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-judging-rounds-open|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-mentor-alert-routes|PUT": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-mentor-assignments-activate|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-mentor-assignments-assign|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-mentor-assignments-end|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-mentor-assignments-list|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-mentor-assignments-preview|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-mentor-attention-mute|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-mentor-conflicts|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-mentor-profiles|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-mentor-rounds-close|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-mentor-rounds-detail|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-mentor-rounds-list|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-mentor-rounds-nominations|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-mentor-rounds-open|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-mentor-rounds-skip|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-mentor-rounds-teams-claim|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-mentor-rounds-teams-heartbeat|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-mentor-rounds-teams-release|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-mentor-rounds-teams-submit|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-pairwise-compare|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-pairwise-next|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-pairwise-recuse|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-pairwise-skip|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-participation-settings|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-peoples-choice-payouts|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-peoples-choice-publish|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-peoples-choice-vote-void|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-peoples-choice|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-prize-claim-reveal|POST": [
+403,
+"permission_denied"
+],
+"missing|events-programme-admin-prize-claim-verify|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-prize-forfeit|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-prize-fulfil|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-prize-payouts-reverse|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-prize-payouts|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-prize-recovery-resolve|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-prize-split|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-prizes-detail|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-prizes-list|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-programme-options|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-programme-publishing|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-registration-reaccept|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-registrations-credential-revoke|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-registrations-credential-rotate|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-results-correct|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-results-finalize|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-results-preview|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-results-publish|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-results-send-email|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-results-unpublish|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-roles-admit|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-roles-approve|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-roles-complete|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-roles-list|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-roles-reconfirm|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-roles-reject|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-roles-reopen-answers|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-roles-requirement-completions|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-roles-requirement-overrides|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-roles-revoke|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-roles|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-shift-signup-adjust-hours|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-shift-signup-approve|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-shift-signup-check-in|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-shift-signup-check-out|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-shift-signup-verify-hours|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-shift-signup-withdraw|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-shifts-detail|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-shifts-list|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-sponsors-prizes-propose|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-submission-stage-extensions|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-submission-stage-shortlist-apply|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-submission-stage-shortlist-preview|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-submission-stage-shortlist-promote|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-submission-stage-shortlist-publish|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-submission-stage-triage|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-submission-stages|PUT": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-submissions-amend|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-submissions-reinstate|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-submissions-triage|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-team-charges-raise|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-team-delete|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-team-move-member|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-team-rename|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-team-restore|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-teams-import-commit|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-teams-import-preview|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-tracks-detail|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-tracks-list|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-volunteer-postings-detail|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-admin-volunteer-postings-list|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-library-artwork-finalize|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-library-artwork-reserve|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-tenant-admin-copy-to-event|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-tenant-admin-detail|PATCH": [
+404,
+"not_found"
+],
+"missing|events-programme-tenant-admin-import-event|POST": [
+404,
+"not_found"
+],
+"missing|events-programme-tenant-admin-list|POST": [
+404,
+"not_found"
+],
+"own|admin-direct-loan-event-context|DELETE": [
+404,
+"not_found"
+],
+"own|admin-direct-loan-event-context|PUT": [
+404,
+"not_found"
+],
+"own|admin-event-addon-detail|DELETE": [
+404,
+"not_found"
+],
+"own|admin-event-addon-detail|PATCH": [
+404,
+"not_found"
+],
+"own|admin-event-addons|POST": [
+400,
+null
+],
+"own|admin-event-audience-organizations|PUT": [
+400,
+null
+],
+"own|admin-event-badge-print-receipts|POST": [
+400,
+null
+],
+"own|admin-event-badge-template|PUT": [
+200,
+null
+],
+"own|admin-event-badges-pdf|POST": [
+400,
+null
+],
+"own|admin-event-booking-link|POST": [
+404,
+"module_disabled"
+],
+"own|admin-event-booking-replacement|POST": [
+404,
+"module_disabled"
+],
+"own|admin-event-broadcast-cancel|POST": [
+404,
+"not_found"
+],
+"own|admin-event-broadcast-queue|POST": [
+404,
+"not_found"
+],
+"own|admin-event-broadcasts|POST": [
+404,
+"feature_disabled"
+],
+"own|admin-event-bulk-invites|POST": [
+400,
+null
+],
+"own|admin-event-cancel|POST": [
+200,
+null
+],
+"own|admin-event-card-job-preview|POST": [
+200,
+null
+],
+"own|admin-event-card-jobs|POST": [
+400,
+null
+],
+"own|admin-event-card-scan|POST": [
+404,
+"not_found"
+],
+"own|admin-event-card-settings|PUT": [
+200,
+null
+],
+"own|admin-event-categories|POST": [
+400,
+null
+],
+"own|admin-event-category-detail|DELETE": [
+404,
+"not_found"
+],
+"own|admin-event-category-detail|PATCH": [
+404,
+"not_found"
+],
+"own|admin-event-certificate-artwork-finalize|POST": [
+404,
+"not_found"
+],
+"own|admin-event-certificate-artwork-presign|POST": [
+400,
+null
+],
+"own|admin-event-certificate-preview|POST": [
+400,
+null
+],
+"own|admin-event-certificate-reissue|POST": [
+404,
+"not_found"
+],
+"own|admin-event-certificate-revoke|POST": [
+404,
+"not_found"
+],
+"own|admin-event-certificate-template|POST": [
+400,
+null
+],
+"own|admin-event-certificate-template|PUT": [
+400,
+null
+],
+"own|admin-event-check-in-offline-sync|POST": [
+400,
+null
+],
+"own|admin-event-check-in-resolve|POST": [
+400,
+null
+],
+"own|admin-event-check-in-station-reveal|POST": [
+400,
+null
+],
+"own|admin-event-check-in-station-rotate|POST": [
+503,
+"station_secret_unavailable"
+],
+"own|admin-event-check-in-station|DELETE": [
+200,
+null
+],
+"own|admin-event-collaboration-remove|POST": [
+404,
+"not_found"
+],
+"own|admin-event-collaboration-respond|POST": [
+404,
+"not_found"
+],
+"own|admin-event-collaborators|PUT": [
+400,
+null
+],
+"own|admin-event-complete|POST": [
+200,
+null
+],
+"own|admin-event-create-with-room|POST": [
+400,
+null
+],
+"own|admin-event-detail|DELETE": [
+409,
+"invalid_transition"
+],
+"own|admin-event-detail|PATCH": [
+200,
+null
+],
+"own|admin-event-duplicate|POST": [
+201,
+null
+],
+"own|admin-event-embed-policy|PUT": [
+400,
+null
+],
+"own|admin-event-feedback-survey-close|POST": [
+409,
+"invalid_transition"
+],
+"own|admin-event-feedback-survey-open|POST": [
+409,
+"invalid_transition"
+],
+"own|admin-event-feedback-survey|PUT": [
+400,
+null
+],
+"own|admin-event-feedback-template|POST": [
+400,
+null
+],
+"own|admin-event-id-card-revoke|POST": [
+404,
+"not_found"
+],
+"own|admin-event-id-cards|POST": [
+400,
+"invalid"
+],
+"own|admin-event-id-card|PATCH": [
+404,
+"not_found"
+],
+"own|admin-event-image|DELETE": [
+200,
+null
+],
+"own|admin-event-image|POST": [
+400,
+null
+],
+"own|admin-event-image|PUT": [
+400,
+null
+],
+"own|admin-event-invite-revoke|POST": [
+404,
+"not_found"
+],
+"own|admin-event-invites|POST": [
+201,
+null
+],
+"own|admin-event-list-create|POST": [
+400,
+null
+],
+"own|admin-event-machine-use-cost|POST": [
+404,
+"module_disabled"
+],
+"own|admin-event-organizers|PUT": [
+400,
+null
+],
+"own|admin-event-pass-type-detail|PATCH": [
+404,
+"not_found"
+],
+"own|admin-event-promo-revoke|POST": [
+404,
+"not_found"
+],
+"own|admin-event-promos|POST": [
+400,
+null
+],
+"own|admin-event-publish|POST": [
+409,
+"invalid_transition"
+],
+"own|admin-event-refund-policy|POST": [
+400,
+null
+],
+"own|admin-event-registration-answers|PATCH": [
+404,
+"not_found"
+],
+"own|admin-event-registration-approve|POST": [
+404,
+"not_found"
+],
+"own|admin-event-registration-cancel|POST": [
+404,
+"not_found"
+],
+"own|admin-event-registration-collect-payment|POST": [
+404,
+"not_found"
+],
+"own|admin-event-registration-correct-attendance|POST": [
+404,
+"not_found"
+],
+"own|admin-event-registration-list|POST": [
+400,
+null
+],
+"own|admin-event-registration-mark-attended|POST": [
+404,
+"not_found"
+],
+"own|admin-event-registration-pay-link|POST": [
+404,
+"not_found"
+],
+"own|admin-event-registration-promote|POST": [
+404,
+"not_found"
+],
+"own|admin-event-registration-reject|POST": [
+404,
+"not_found"
+],
+"own|admin-event-registration-restore|POST": [
+404,
+"not_found"
+],
+"own|admin-event-report-switches|PATCH": [
+400,
+null
+],
+"own|admin-event-sales-settings|PUT": [
+200,
+null
+],
+"own|admin-event-series-cancel|POST": [
+409,
+"invalid_transition"
+],
+"own|admin-event-series-collaboration-remove|POST": [
+404,
+"not_found"
+],
+"own|admin-event-series-collaboration-respond|POST": [
+404,
+"not_found"
+],
+"own|admin-event-series-collaborators|PUT": [
+400,
+null
+],
+"own|admin-event-series-complete|POST": [
+409,
+"invalid_transition"
+],
+"own|admin-event-series-detail|PATCH": [
+200,
+null
+],
+"own|admin-event-series-extend|POST": [
+200,
+null
+],
+"own|admin-event-series-image|DELETE": [
+200,
+null
+],
+"own|admin-event-series-image|POST": [
+400,
+null
+],
+"own|admin-event-series-image|PUT": [
+400,
+null
+],
+"own|admin-event-series-invite-revoke|POST": [
+404,
+"not_found"
+],
+"own|admin-event-series-invites|POST": [
+400,
+null
+],
+"own|admin-event-series-list-create|POST": [
+400,
+null
+],
+"own|admin-event-series-pass-types|POST": [
+400,
+null
+],
+"own|admin-event-series-publish|POST": [
+200,
+null
+],
+"own|admin-event-short-link-regenerate|POST": [
+400,
+null
+],
+"own|admin-event-short-link|POST": [
+201,
+null
+],
+"own|admin-event-speaker-invite|POST": [
+400,
+null
+],
+"own|admin-event-speaker-remove|POST": [
+404,
+"not_found"
+],
+"own|admin-event-speakers|POST": [
+400,
+null
+],
+"own|admin-event-staff-grant-detail|PATCH": [
+403,
+"permission_denied"
+],
+"own|admin-event-staff-grant-revoke|POST": [
+403,
+"permission_denied"
+],
+"own|admin-event-staff-invite-revoke|POST": [
+403,
+"permission_denied"
+],
+"own|admin-event-staff-invites|POST": [
+403,
+"permission_denied"
+],
+"own|admin-event-stage-assignment-cancel|POST": [
+400,
+null
+],
+"own|admin-event-stage-assignment-extend|POST": [
+400,
+null
+],
+"own|admin-event-stage-assignment-reassign|POST": [
+400,
+null
+],
+"own|admin-event-stage-assignment-reopen|POST": [
+400,
+null
+],
+"own|admin-event-stage-form-activate|POST": [
+400,
+null
+],
+"own|admin-event-stage-form-detail|PATCH": [
+400,
+null
+],
+"own|admin-event-stage-form-list|POST": [
+400,
+null
+],
+"own|admin-event-stage-form-publish|POST": [
+400,
+null
+],
+"own|admin-event-stage-form-retire|POST": [
+400,
+null
+],
+"own|admin-event-stage-shortlist|POST": [
+400,
+null
+],
+"own|admin-event-ticket-detail|DELETE": [
+404,
+"not_found"
+],
+"own|admin-event-ticket-detail|PATCH": [
+404,
+"not_found"
+],
+"own|admin-event-tickets|POST": [
+400,
+null
+],
+"own|admin-event-venue-fee-charge|POST": [
+409,
+"venue_fee_charged"
+],
+"own|admin-event-venue-fee|PUT": [
+400,
+null
+],
+"own|admin-event-website-asset-detail|DELETE": [
+404,
+"not_found"
+],
+"own|admin-event-website-assets|POST": [
+415,
+"unsupported_media_type"
+],
+"own|admin-event-website-content|PUT": [
+400,
+null
+],
+"own|admin-event-website-delay|POST": [
+400,
+null
+],
+"own|admin-event-website-release|POST": [
+400,
+null
+],
+"own|admin-event-workshop-machine-link|DELETE": [
+404,
+"module_disabled"
+],
+"own|admin-event-workshop-machine-replacement|POST": [
+404,
+"module_disabled"
+],
+"own|admin-event-workshop-machines|POST": [
+404,
+"module_disabled"
+],
+"own|admin-machine-use-event|PUT": [
+404,
+"module_disabled"
+],
+"own|admin-request-event-context|DELETE": [
+404,
+"not_found"
+],
+"own|admin-request-event-context|PUT": [
+404,
+"not_found"
+],
+"own|admin-series-staff-invites|POST": [
+403,
+"permission_denied"
+],
+"own|admin-series-website-asset-detail|DELETE": [
+404,
+"not_found"
+],
+"own|admin-series-website-assets|POST": [
+415,
+"unsupported_media_type"
+],
+"own|admin-series-website-content|PUT": [
+400,
+null
+],
+"own|admin-series-website-delay|POST": [
+400,
+null
+],
+"own|admin-series-website-release|POST": [
+400,
+null
+],
+"own|event-equipment-desk|PATCH": [
+404,
+"module_disabled"
+],
+"own|event-equipment-plan|POST": [
+404,
+"module_disabled"
+],
+"own|events-programme-admin-application-decisions-cancel|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-application-decisions-preview|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-application-decisions-release|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-application-decisions-stage|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-application-review-assign|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-application-reviews|PATCH": [
+404,
+"not_found"
+],
+"own|events-programme-admin-application-stage-assignment-apply|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-application-stage-assignment-preview|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-application-stage-detail|PATCH": [
+404,
+"not_found"
+],
+"own|events-programme-admin-application-stage-panel|PUT": [
+404,
+"not_found"
+],
+"own|events-programme-admin-application-stage-review-submit|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-application-stages|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-applications-extend-rsvp|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-applications-rsvp-on-behalf|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-attendance-confirmation|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-badge-design-preview|POST": [
+400,
+null
+],
+"own|events-programme-admin-badge-design|POST": [
+400,
+null
+],
+"own|events-programme-admin-badge-print-create|POST": [
+400,
+null
+],
+"own|events-programme-admin-broadcasts-detail|DELETE": [
+404,
+"not_found"
+],
+"own|events-programme-admin-broadcasts-detail|PATCH": [
+404,
+"not_found"
+],
+"own|events-programme-admin-broadcasts-preview|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-broadcasts-schedule|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-broadcasts-send|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-broadcasts-test|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-certificate-issue-plan|POST": [
+400,
+null
+],
+"own|events-programme-admin-certificate-issue-sample|POST": [
+400,
+null
+],
+"own|events-programme-admin-certificate-issue-values|POST": [
+400,
+null
+],
+"own|events-programme-admin-certificate-publication-policy|POST": [
+400,
+null
+],
+"own|events-programme-admin-certificate-signatories|POST": [
+400,
+null
+],
+"own|events-programme-admin-certificate-signatory-detail|DELETE": [
+404,
+"not_found"
+],
+"own|events-programme-admin-certificate-signatory-policy|POST": [
+400,
+null
+],
+"own|events-programme-admin-certificates-bulk|POST": [
+400,
+null
+],
+"own|events-programme-admin-certificates-reissue|POST": [
+400,
+null
+],
+"own|events-programme-admin-certificates-revoke|POST": [
+400,
+null
+],
+"own|events-programme-admin-checkin-list-detail|PATCH": [
+404,
+"not_found"
+],
+"own|events-programme-admin-checkin-list-reorder|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-checkin-list-scan-undo|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-checkin-list-scan|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-checkin-lists|POST": [
+400,
+"invalid_name"
+],
+"own|events-programme-admin-crew-decide|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-crew-detail|PATCH": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-crew-remove|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-crew-reorder|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-crew|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-deposits-settle|POST": [
+400,
+null
+],
+"own|events-programme-admin-design-seed-install|POST": [
+400,
+null
+],
+"own|events-programme-admin-design-seed-preview|POST": [
+400,
+null
+],
+"own|events-programme-admin-finalists-apply|POST": [
+400,
+null
+],
+"own|events-programme-admin-finalists-publish|POST": [
+400,
+null
+],
+"own|events-programme-admin-form-detail|PUT": [
+404,
+"not_found"
+],
+"own|events-programme-admin-form-validate|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-gallery-amend|POST": [
+400,
+null
+],
+"own|events-programme-admin-gallery-correct-result|POST": [
+400,
+null
+],
+"own|events-programme-admin-gallery-entries-hide|POST": [
+400,
+null
+],
+"own|events-programme-admin-gallery-publish|POST": [
+400,
+null
+],
+"own|events-programme-admin-hackathon|PATCH": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-help-assign|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-help-claim|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-help-collection|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-help-comments|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-help-release|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-help-renew|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-help-reopen|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-help-resolve|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-help-types-detail|PATCH": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-help-types-list|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-judge-assignments-rank|POST": [
+400,
+null
+],
+"own|events-programme-admin-judge-assignments-recuse|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-judge-assignments-score|POST": [
+400,
+null
+],
+"own|events-programme-admin-judge-assignments-skip|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-judging-rounds-assign|POST": [
+400,
+null
+],
+"own|events-programme-admin-judging-rounds-close|POST": [
+400,
+null
+],
+"own|events-programme-admin-judging-rounds-detail|PATCH": [
+400,
+null
+],
+"own|events-programme-admin-judging-rounds-finalize|POST": [
+400,
+null
+],
+"own|events-programme-admin-judging-rounds-list|POST": [
+400,
+null
+],
+"own|events-programme-admin-judging-rounds-next-project|POST": [
+400,
+null
+],
+"own|events-programme-admin-judging-rounds-open|POST": [
+400,
+null
+],
+"own|events-programme-admin-mentor-alert-routes|PUT": [
+400,
+null
+],
+"own|events-programme-admin-mentor-assignments-activate|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-mentor-assignments-assign|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-mentor-assignments-end|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-mentor-assignments-list|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-mentor-assignments-preview|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-mentor-attention-mute|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-mentor-conflicts|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-mentor-profiles|PATCH": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-mentor-rounds-close|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-mentor-rounds-detail|PATCH": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-mentor-rounds-list|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-mentor-rounds-nominations|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-mentor-rounds-open|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-mentor-rounds-skip|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-mentor-rounds-teams-claim|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-mentor-rounds-teams-heartbeat|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-mentor-rounds-teams-release|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-mentor-rounds-teams-submit|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-pairwise-compare|POST": [
+400,
+null
+],
+"own|events-programme-admin-pairwise-next|POST": [
+400,
+null
+],
+"own|events-programme-admin-pairwise-recuse|POST": [
+400,
+null
+],
+"own|events-programme-admin-pairwise-skip|POST": [
+400,
+null
+],
+"own|events-programme-admin-participation-settings|PATCH": [
+200,
+null
+],
+"own|events-programme-admin-peoples-choice-payouts|POST": [
+400,
+null
+],
+"own|events-programme-admin-peoples-choice-publish|POST": [
+400,
+null
+],
+"own|events-programme-admin-peoples-choice-vote-void|POST": [
+400,
+null
+],
+"own|events-programme-admin-peoples-choice|PATCH": [
+400,
+null
+],
+"own|events-programme-admin-prize-claim-reveal|POST": [
+403,
+"permission_denied"
+],
+"own|events-programme-admin-prize-claim-verify|POST": [
+400,
+null
+],
+"own|events-programme-admin-prize-forfeit|POST": [
+400,
+null
+],
+"own|events-programme-admin-prize-fulfil|POST": [
+400,
+null
+],
+"own|events-programme-admin-prize-payouts-reverse|POST": [
+400,
+null
+],
+"own|events-programme-admin-prize-payouts|POST": [
+400,
+null
+],
+"own|events-programme-admin-prize-recovery-resolve|POST": [
+400,
+null
+],
+"own|events-programme-admin-prize-split|POST": [
+400,
+null
+],
+"own|events-programme-admin-prizes-detail|PATCH": [
+400,
+null
+],
+"own|events-programme-admin-prizes-list|POST": [
+400,
+null
+],
+"own|events-programme-admin-programme-options|PATCH": [
+400,
+null
+],
+"own|events-programme-admin-programme-publishing|PATCH": [
+400,
+null
+],
+"own|events-programme-admin-registration-reaccept|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-registrations-credential-revoke|POST": [
+400,
+null
+],
+"own|events-programme-admin-registrations-credential-rotate|POST": [
+400,
+null
+],
+"own|events-programme-admin-results-correct|POST": [
+400,
+null
+],
+"own|events-programme-admin-results-finalize|POST": [
+400,
+null
+],
+"own|events-programme-admin-results-preview|POST": [
+400,
+null
+],
+"own|events-programme-admin-results-publish|POST": [
+400,
+null
+],
+"own|events-programme-admin-results-send-email|POST": [
+400,
+null
+],
+"own|events-programme-admin-results-unpublish|POST": [
+400,
+null
+],
+"own|events-programme-admin-roles-admit|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-roles-approve|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-roles-complete|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-roles-list|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-roles-reconfirm|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-roles-reject|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-roles-reopen-answers|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-roles-requirement-completions|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-roles-requirement-overrides|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-roles-revoke|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-roles|PATCH": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-shift-signup-adjust-hours|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-shift-signup-approve|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-shift-signup-check-in|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-shift-signup-check-out|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-shift-signup-verify-hours|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-shift-signup-withdraw|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-shifts-detail|PATCH": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-shifts-list|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-sponsors-prizes-propose|POST": [
+400,
+null
+],
+"own|events-programme-admin-submission-stage-extensions|POST": [
+400,
+null
+],
+"own|events-programme-admin-submission-stage-shortlist-apply|POST": [
+400,
+null
+],
+"own|events-programme-admin-submission-stage-shortlist-preview|POST": [
+400,
+null
+],
+"own|events-programme-admin-submission-stage-shortlist-promote|POST": [
+400,
+null
+],
+"own|events-programme-admin-submission-stage-shortlist-publish|POST": [
+400,
+null
+],
+"own|events-programme-admin-submission-stage-triage|POST": [
+400,
+null
+],
+"own|events-programme-admin-submission-stages|PUT": [
+400,
+null
+],
+"own|events-programme-admin-submissions-amend|POST": [
+400,
+null
+],
+"own|events-programme-admin-submissions-reinstate|POST": [
+400,
+null
+],
+"own|events-programme-admin-submissions-triage|POST": [
+400,
+null
+],
+"own|events-programme-admin-team-charges-raise|POST": [
+400,
+null
+],
+"own|events-programme-admin-team-delete|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-team-move-member|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-team-rename|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-team-restore|POST": [
+404,
+"not_found"
+],
+"own|events-programme-admin-teams-import-commit|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-teams-import-preview|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-tracks-detail|PATCH": [
+400,
+null
+],
+"own|events-programme-admin-tracks-list|POST": [
+400,
+null
+],
+"own|events-programme-admin-volunteer-postings-detail|PATCH": [
+400,
+"invalid_input"
+],
+"own|events-programme-admin-volunteer-postings-list|POST": [
+400,
+"invalid_input"
+],
+"own|events-programme-library-artwork-finalize|POST": [
+404,
+"not_found"
+],
+"own|events-programme-library-artwork-reserve|POST": [
+400,
+null
+],
+"own|events-programme-tenant-admin-copy-to-event|POST": [
+400,
+null
+],
+"own|events-programme-tenant-admin-detail|PATCH": [
+404,
+"not_found"
+],
+"own|events-programme-tenant-admin-import-event|POST": [
+400,
+null
+],
+"own|events-programme-tenant-admin-list|POST": [
+400,
+null
+]
+}

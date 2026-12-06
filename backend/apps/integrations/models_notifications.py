@@ -87,6 +87,8 @@ class NotificationDeliveryLog(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     sent_at = models.DateTimeField(null=True, blank=True)
+    # Rotated by every claim/takeover; worker writes are conditional on it (delivery_lease.py).
+    lease_token = models.CharField(max_length=32, blank=True, default="")
 
     class Meta:
         indexes = [

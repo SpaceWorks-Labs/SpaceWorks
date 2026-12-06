@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from django.http import HttpResponse
 from django.db import transaction
 from django.shortcuts import get_object_or_404
@@ -9,11 +10,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff, require_action
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action, require_action
 from apps.audit import services as audit
 from apps.boxes.models import QrCode
 from apps.boxes.serializers import QrCodeSerializer
 from apps.inventory.models import InventoryAsset, InventoryProduct
+from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.models import Makerspace
 from apps.operations import qr_zip, services
@@ -35,11 +37,13 @@ QR_MUTATION_ERRORS = {
                   {"type": "array", "items": {"type": "string"}}],
     }, description=description)
     for code, description in (
-        (400, "Invalid input, disabled module, or non-draft print batch."),
+        (400, "Invalid input."),
         (401, "Authentication required."), (403, "QR management permission required."),
-        (404, "Batch or inventory target not in scope."), (423, "Tenant frozen for migration."),
+        (404, "Batch or inventory target not in scope, or the module is turned off."), (423, "Tenant frozen for migration."),
     )
 }
+QR_MUTATION_ERRORS[409] = OpenApiResponse(
+    ErrorSerializer, description="Non-draft print batch; code=invalid_transition.")
 
 
 @extend_schema_view(
@@ -79,6 +83,14 @@ class QrPrintBatchDetailView(generics.RetrieveAPIView):
     def get_queryset(self):
         return rbac.scope_by_action(self.request.user, rbac.Action.MANAGE_QR, QrPrintBatch.objects.prefetch_related("items__qr_code"))
 
+    def get_object(self):
+        # 593: local staff without the action get 403, but the module's 404 answers first (673).
+        gate_local_action(self.request.user, rbac.Action.MANAGE_QR, QrPrintBatch.objects.all(), pk=self.kwargs["pk"],
+                          before=lambda sid: require_module(sid, "qr_print_batches"))
+        batch = super().get_object()
+        require_module(batch.makerspace, "qr_print_batches")
+        return batch
+
 
 class QrPrintBatchItemView(APIView):
     permission_classes = [IsActiveStaff]
@@ -87,13 +99,16 @@ class QrPrintBatchItemView(APIView):
     @extend_schema(tags=["QR print batches"], summary="Add QR code to draft print batch", request=QrPrintBatchItemCreateSerializer, responses={201: QrPrintBatchItemResultSerializer, **QR_MUTATION_ERRORS})
     @transaction.atomic
     def post(self, request, pk, *args, **kwargs):
+        # 593: local staff without the action get 403 after the module's 404 (673); strangers and missing rows 404.
+        gate_local_action(request.user, rbac.Action.MANAGE_QR, QrPrintBatch.objects.all(), pk=pk,
+                          before=lambda sid: require_module(sid, "qr_print_batches"))
         batch = get_object_or_404(rbac.scope_by_action(request.user, rbac.Action.MANAGE_QR, QrPrintBatch.objects.all()), pk=pk)
         require_module(batch.makerspace, "qr_print_batches")
         serializer = QrPrintBatchItemCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         qr = get_object_or_404(QrCode, pk=serializer.validated_data["qr_code_id"], makerspace=batch.makerspace)
         if qr.target_type not in {QrCode.TargetType.PRODUCT, QrCode.TargetType.ASSET}:
-            raise ValidationError("QR print batches only accept inventory item or unit QR codes.")
+            raise ValidationError(gettext("QR print batches only accept inventory item or unit QR codes."))
         item = services.add_qr_to_batch(
             batch,
             qr,
@@ -116,6 +131,9 @@ class QrPrintBatchDownloadView(APIView):
         responses={(200, "application/zip"): OpenApiTypes.BINARY},
     )
     def get(self, request, pk, *args, **kwargs):
+        # 593: local staff without the action get 403, but the module's 404 answers first (673).
+        gate_local_action(request.user, rbac.Action.MANAGE_QR, QrPrintBatch.objects.all(), pk=pk,
+                          before=lambda sid: require_module(sid, "qr_print_batches"))
         batch = get_object_or_404(rbac.scope_by_action(request.user, rbac.Action.MANAGE_QR, QrPrintBatch.objects.prefetch_related("items__qr_code")), pk=pk)
         require_module(batch.makerspace, "qr_print_batches")
         data = qr_zip.build_batch_zip(batch)
@@ -130,8 +148,11 @@ class AssetGenerateView(APIView):
 
     @extend_schema(tags=["Asset units"], summary="Generate asset units", request=AssetGenerateSerializer, responses={201: AssetGenerateResultSerializer, **QR_MUTATION_ERRORS})
     def post(self, request, pk, *args, **kwargs):
-        product = get_object_or_404(rbac.scope_by_action(request.user, rbac.Action.MANAGE_QR, InventoryProduct.objects.all()), pk=pk)
+        # Local staff without MANAGE_QR resolve the row and get the precise 403 (593), after the switch.
+        product = get_object_or_404(
+            rbac.scope_by_action_or_local_staff(request.user, rbac.Action.MANAGE_QR, InventoryProduct.objects.all()), pk=pk)
         require_module(product.makerspace, "asset_units")
+        require_action(request.user, rbac.Action.MANAGE_QR, product.makerspace_id)
         serializer = AssetGenerateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         created, batch = services.generate_assets_with_qr(request.user, product, serializer.validated_data)
@@ -153,13 +174,17 @@ class AssetQrView(APIView):
 
     @extend_schema(tags=["Asset units"], summary="Create asset QR code", request=EmptySerializer, responses={201: QrCodeSerializer})
     def post(self, request, pk, *args, **kwargs):
-        asset = get_object_or_404(rbac.scope_by_action(request.user, rbac.Action.MANAGE_QR, InventoryAsset.objects.all()), pk=pk)
+        asset = get_object_or_404(
+            rbac.scope_by_action_or_local_staff(request.user, rbac.Action.MANAGE_QR, InventoryAsset.objects.all()), pk=pk)
         require_module(asset.makerspace, "asset_units")
-        qr, _ = QrCode.objects.get_or_create(
+        require_action(request.user, rbac.Action.MANAGE_QR, asset.makerspace_id)
+        qr, created = QrCode.objects.get_or_create(
             makerspace=asset.makerspace,
             target_type=QrCode.TargetType.ASSET,
             target_id=asset.id,
             status=QrCode.Status.ACTIVE,
             defaults={"created_by": request.user},
         )
+        if created:  # A new active QR identity, audited like the tool and box QR paths.
+            audit.record(request.user, "qr.asset_created", makerspace=asset.makerspace, target=qr)
         return Response(QrCodeSerializer(qr).data, status=status.HTTP_201_CREATED)

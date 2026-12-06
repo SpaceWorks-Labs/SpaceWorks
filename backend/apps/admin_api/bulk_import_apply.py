@@ -1,21 +1,33 @@
 from django.db import IntegrityError, transaction
 from django.utils.text import slugify
 
+from apps.admin_api import bulk_import_qr
 from apps.admin_api.bulk_import_preview import preview_import
 from apps.admin_api.bulk_import_rows import QUANTITY_BUCKET_FIELDS
 from apps.audit import services as audit
-from apps.boxes.models import Box
-from apps.inventory.models import Category, InventoryProduct
+from apps.boxes.external_qr import assign_external_qr
+from apps.boxes.models import Box, QrCode
+from apps.inventory.models import Category, InventoryProduct, TrackingMode
+from apps.inventory.tracking_conversion import add_units
 from apps.makerspaces import limits
+from apps.makerspaces.models import Makerspace
+from apps.operations.cloud_jobs import bounded
 
 
 def apply_import(actor, makerspace, rows, mapping, progress_callback=None, allow_partial=False):
-    preview = preview_import(makerspace, rows, mapping, progress_callback)
-    if not preview["valid"] and not allow_partial:
+    preview = preview_import(makerspace, rows, mapping, progress_callback, actor=actor)
+    # QR conflicts are never skipped: a label must not be half-imported or guessed.
+    if (not preview["valid"] and not allow_partial) or bulk_import_qr.has_blocking_errors(preview):
         return {**preview, "applied": False}
     created = 0
     updated = 0
+    # The columns the sheet really carries (the preview resolved the default mapping when none was sent).
+    resolved_mapping = mapping or preview.get("mapping") or {}
+    mapped = {field for field, column in resolved_mapping.items() if column}
+    mode_mapped = "tracking_mode" in mapped
     with transaction.atomic():
+        # Serialize imports even when the space has no product limit.
+        Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace.pk)
         import_names = {
             item["data"]["name"]
             for item in preview["rows"]
@@ -33,11 +45,12 @@ def apply_import(actor, makerspace, rows, mapping, progress_callback=None, allow
             adding=len(import_names - existing_names),
         )
         for item in preview["rows"]:
+            bounded.check()
             if item["action"] == "error":
                 continue
             try:
                 with transaction.atomic():
-                    was_created = _apply_import_row(actor, makerspace, item)
+                    was_created = _apply_import_row(actor, makerspace, item, mode_mapped, mapped)
             except IntegrityError as exc:
                 _record_row_integrity_error(preview, item, exc)
                 continue
@@ -62,9 +75,19 @@ def apply_import(actor, makerspace, rows, mapping, progress_callback=None, allow
     }
 
 
-def _apply_import_row(actor, makerspace, item):
+# Optional columns whose normalised value has a default: on UPDATE an absent column must leave the field alone
+# (decision 1139); only a column that is present, even with an empty cell, may write it.
+_DEFAULTED_ON_ABSENT = {
+    "box": "box_code", "is_public": "is_public", "public_self_checkout_enabled": "public_self_checkout_enabled",
+    "show_public_count": "show_public_count", "public_availability_mode": "public_availability_mode",
+    "image_key": "image_key",
+}
+
+
+def _apply_import_row(actor, makerspace, item, mode_mapped=False, mapped=None):
     data = dict(item["data"])
     box_id = data.pop("box_id", None)
+    qr_code = data.pop("qr_code", "")
     box = Box.objects.filter(makerspace=makerspace, pk=box_id).first() if box_id else None
     name = data.pop("name")
     category_name = data.pop("category_name", "")
@@ -84,15 +107,38 @@ def _apply_import_row(actor, makerspace, item):
         makerspace=makerspace, name=name, defaults=create_defaults
     )
     if was_created:
+        if product.tracking_mode == TrackingMode.INDIVIDUAL:
+            # Decision 1091: an individual item's stock is its units; never a bare bucket count.
+            if product.available_quantity != product.total_quantity or any(
+                    getattr(product, field) for field in QUANTITY_BUCKET_FIELDS
+                    if field not in {"total_quantity", "available_quantity"}):
+                raise IntegrityError("Individual-tracked items import with all stock available; other buckets must be 0.")
+            add_units(product, product.total_quantity)
+        _link_qr(actor, makerspace, product, qr_code)
         return True
+    mode = data.pop("tracking_mode", product.tracking_mode)  # never written on update (decision 1091)
+    if mode_mapped and mode != product.tracking_mode:
+        raise IntegrityError("Tracking mode of an existing item changes only through the convert-tracking action.")
     update_defaults = {
         field: value for field, value in data.items() if field not in QUANTITY_BUCKET_FIELDS
     }
     update_defaults["box"] = box
+    if mapped is not None:
+        for field, column in _DEFAULTED_ON_ABSENT.items():
+            if column not in mapped:
+                update_defaults.pop(field, None)
     for field, value in update_defaults.items():
         setattr(product, field, value)
     product.save(update_fields=[*update_defaults.keys(), "updated_at"])
+    _link_qr(actor, makerspace, product, qr_code)
     return False
+
+
+def _link_qr(actor, makerspace, product, qr_code):
+    # An ExternalQrConflict here (a race since preview) is not an IntegrityError, so it
+    # escapes the row savepoint and rolls the WHOLE import back.
+    if qr_code:
+        assign_external_qr(actor, makerspace, qr_code, QrCode.TargetType.PRODUCT, product, source="bulk_import")
 
 
 def _record_row_integrity_error(preview, item, exc):

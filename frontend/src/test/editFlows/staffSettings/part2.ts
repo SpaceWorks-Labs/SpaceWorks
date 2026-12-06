@@ -1,0 +1,185 @@
+import type { EditFlow } from "../types";
+
+export const flows: Record<string, EditFlow> = {
+  "features/staff/analytics/analyticsApi.ts": {
+    flow: "Save the Metabase connection or manage its read-only database login.",
+    states: {
+      "connection patch, rotate and revoke": ["features/staff/__conditions__/StaffSettingsHooks.conditions.test.tsx > sends the scoped Metabase patch and login actions and invalidates analytics and audit"],
+      "create in either scope, credentials kept out of the query cache": ["features/staff/analytics/analyticsApi.test.tsx > sends exact confirmation for create in $kind scope and refreshes server state"],
+      "one-time credentials": ["features/staff/analytics/AnalyticsPanel.test.tsx > shows the password once after creating the login, and never the embed secret"],
+      "hosting login unavailable": ["features/staff/analytics/AnalyticsPanel.test.tsx > explains a hosting that cannot create logins"],
+      "permission, module off and missing login": ["features/staff/__conditions__/StaffSettingsHooks.conditions.test.tsx > preserves Metabase refusal %s %s and does not refresh a failed write"],
+      "version": { na: "Connection and login mutations submit no existing resource version." },
+    },
+  },
+  "features/staff/analytics/grafanaApi.ts": {
+    flow: "Save Grafana connection settings, manage its token and run a connection check.",
+    states: {
+      "provider choice": ["features/staff/analytics/GrafanaSettings.test.tsx > saves the dashboard tool choice through the Grafana connection"],
+      "write-only token and confirmed removal": ["features/staff/analytics/GrafanaSettings.test.tsx > never prefills the token, replaces it write-only and confirms removal"],
+      "dashboard and connection fields": ["features/staff/analytics/GrafanaSettings.test.tsx > saves the URL, organization and dashboards"],
+      "connection checks": ["features/staff/analytics/GrafanaSettings.test.tsx > shows each connection check and downloads the bundle as a zip"],
+      "view-only authority": ["features/staff/analytics/GrafanaSettings.test.tsx > gives a viewer no settings"],
+      "cancel token removal": ["features/staff/analytics/__conditions__/GrafanaWrites.conditions.test.tsx > cancels Grafana token removal without sending a write"],
+      "pending and scoped refresh for all mutations": ["features/staff/analytics/__conditions__/GrafanaWrites.conditions.test.tsx > guards the pending Grafana %s action and refreshes its scope and audit"],
+      "validation, permission, module off, concealed, conflict and rate-limit refusals": ["features/staff/analytics/__conditions__/GrafanaWrites.conditions.test.tsx > shows Grafana $operation refusal $status $code without Retry"],
+      "outage retries the original operation": ["features/staff/analytics/__conditions__/GrafanaWrites.conditions.test.tsx > retries the original Grafana $operation request after a $outage outage"],
+      "field and dashboard validation": [
+        "features/staff/analytics/__conditions__/GrafanaWrites.conditions.test.tsx > puts the Grafana $operation validation message $copy on its field",
+        "features/staff/analytics/__conditions__/GrafanaWrites.conditions.test.tsx > puts nested Grafana validation on the submitted dashboard field after blank rows are omitted",
+        "features/staff/analytics/__conditions__/GrafanaWrites.conditions.test.tsx > puts a Grafana dashboard list refusal on the dashboard group",
+      ],
+      "version": { na: "The Grafana connection, token and test endpoints use no expected version." },
+    },
+  },
+  "features/staff/analytics/telemetryApi.ts": {
+    flow: "Save web analytics, session replay, diagnostics and Firebase configuration.",
+    states: {
+      "configuration replacement and refresh": ["features/staff/__conditions__/StaffSettingsHooks.conditions.test.tsx > saves the telemetry envelope and refreshes that scope and audit"],
+      "permission and module refusal": ["features/staff/__conditions__/StaffSettingsHooks.conditions.test.tsx > preserves telemetry refusal %s %s without invalidating cached settings"],
+      "version": { na: "Telemetry replaces the configuration envelope without an expected version." },
+    },
+  },
+  "features/staff/bookingStaffGrantsApi.ts": {
+    flow: "Invite booking helpers, edit their permissions and revoke grants or invitations.",
+    states: {
+      "invite and one-time link": ["features/staff/BookingStaffAccess.test.tsx > invites with selected permissions and displays the link once"],
+      "edit or revoke a grant": ["features/staff/BookingStaffAccess.test.tsx > edits, invalidates and revokes grants"],
+      "revoke an invitation and refresh authority": ["features/staff/__conditions__/StaffSettingsHooks.conditions.test.tsx > revokes a booking helper invitation and invalidates the resource and accessible lists"],
+      "version": { na: "Booking-helper access writes identify a grant or invitation without a revision." },
+    },
+  },
+  "features/staff/bulk/BulkDecisionBar.tsx": {
+    flow: "Apply a decision to a bounded selection of queued rows.",
+    states: {
+      "bounded selection and exact payload": ["features/staff/bulk/BulkDecisionBar.test.tsx > selects at most 50 and posts the ids with the reason"],
+      "danger confirmation and cancel": ["features/staff/bulk/BulkDecisionBar.test.tsx > cancelling the danger confirm sends nothing; a safe decision needs no confirm"],
+      "all-or-nothing conflict, permission, module off and concealed refusals": ["features/staff/bulk/__conditions__/BulkDecisionBar.conditions.test.tsx > keeps the batch selected on $kind refusal $status $code without Retry"],
+      "insufficient rows": ["features/staff/bulk/BulkDecisionBar.test.tsx > stays out of the way with fewer than two waiting rows"],
+      "pending and refresh": ["features/staff/bulk/__conditions__/BulkDecisionBar.conditions.test.tsx > posts one %s batch while pending and refreshes only on success"],
+      "reason field validation": ["features/staff/bulk/__conditions__/BulkDecisionBar.conditions.test.tsx > puts a server reason refusal on the reason field"],
+      "outage": ["features/staff/bulk/__conditions__/BulkDecisionBar.conditions.test.tsx > offers Retry for a batch outage and resends the confirmed payload"],
+      "version": { na: "Each batch submits row identifiers and its decision without expected versions." },
+    },
+  },
+  "features/staff/colours/useColourDraft.ts": {
+    flow: "Preview, save, discard or undo tenant branding colours and default appearance.",
+    states: {
+      "preserve unrelated theme keys and refresh": ["features/staff/MakerspaceThemeSettings.test.tsx > saves valid colours, preserves unrelated theme keys and refreshes public/member caches"],
+      "save finishes after tenant navigation": ["features/staff/MakerspaceThemeSettings.test.tsx > invalidates the submitted tenant when a save finishes after tenant navigation"],
+      "permission, concealed, read-only and rate-limit refusals keep draft": ["features/staff/colours/__conditions__/ColourDraft.conditions.test.tsx > retains the colour draft on %s %s without Retry or cache refresh"],
+      "invalid contrast": ["features/staff/MakerspaceThemeSettings.colours.test.tsx > blocks saving a combination the API would refuse"],
+      "pending save and undo": ["features/staff/colours/__conditions__/ColourDraft.conditions.test.tsx > guards a pending colour save and undo and refreshes the submitted settings"],
+      "save outage retries the original colours": ["features/staff/colours/__conditions__/ColourDraft.conditions.test.tsx > retries the original colour save after a %s outage and keeps Undo available"],
+      "undo outage retries the prior colours": ["features/staff/colours/__conditions__/ColourDraft.conditions.test.tsx > retries the original colour undo after a %s outage and clears it on success"],
+      "version": { na: "The colour change patches theme settings with no expected version." },
+    },
+  },
+  "features/staff/domainSettingsApi.ts": {
+    flow: "Change individual domain capabilities or settings and refresh authority-derived views.",
+    states: {
+      "feature patch and scoped invalidation": ["features/staff/DomainSettingsSection.test.tsx > toggles only the clicked domain key and refreshes the console's makerspace and staff caches"],
+      "changed settings only": ["features/staff/DomainSettingsSection.test.tsx > saves only changed settings, parsed back to the API's types"],
+      "module off": ["features/staff/__conditions__/DomainSettings.conditions.test.tsx > disables an unavailable module switch without attempting a write"],
+      "missing feature prerequisite": ["features/staff/__conditions__/DomainSettings.conditions.test.tsx > shows the missing feature prerequisite and keeps the previous domain settings"],
+      "delegated authority and manager locks": [
+        "features/staff/DomainSettingsSection.test.tsx > locks every control when the server says this actor cannot write",
+        "features/staff/DomainSettingsSection.test.tsx > shows a manager which settings the Space Manager locked, without a lock control",
+      ],
+      "pending writes and response cache": ["features/staff/__conditions__/DomainSettings.conditions.test.tsx > blocks overlapping domain changes during a pending %s write and caches the response"],
+      "permission, delegation, lock, concealed and rate-limit refusals": ["features/staff/__conditions__/DomainSettings.conditions.test.tsx > keeps domain settings draft and cache on %s %s without Retry"],
+      "outage retries the original feature or setting patch": ["features/staff/__conditions__/DomainSettings.conditions.test.tsx > retries the original domain $kind patch after a $outage outage"],
+      "nested field validation": ["features/staff/__conditions__/DomainSettings.conditions.test.tsx > puts a nested domain $group validation refusal on its field"],
+      "version": { na: "Domain authority is evaluated on each PATCH without a caller-provided version." },
+    },
+  },
+  "features/staff/eligibility/EligibilitySettings.tsx": {
+    flow: "Edit eligibility rules and remove item overrides for this space.",
+    states: {
+      "save a default rule": ["features/staff/eligibility/EligibilitySettings.test.tsx > shows every area with its built-in behaviour and saves a rule"],
+      "remove an override": ["features/staff/eligibility/EligibilitySettings.test.tsx > removes one item override"],
+      "remove confirmation and pending": ["features/staff/eligibility/__conditions__/EligibilityRemoval.conditions.test.tsx > names the override and inherited rule and sends one removal while pending"],
+      "cancel removal": ["features/staff/eligibility/__conditions__/EligibilityRemoval.conditions.test.tsx > cancels the eligibility removal without sending a write"],
+      "removal refusal and outage": [
+        "features/staff/eligibility/__conditions__/EligibilityRemoval.conditions.test.tsx > shows eligibility removal refusal $status $code without Retry",
+        "features/staff/eligibility/__conditions__/EligibilityRemoval.conditions.test.tsx > retries an outage for the same confirmed eligibility override",
+      ],
+      "required plan": ["features/staff/eligibility/EligibilitySettings.test.tsx > will not save a plan rule until a plan is chosen"],
+      "audience IDs": ["features/staff/eligibility/EligibilitySettings.test.tsx > offers a picker for every audience that needs one and sends the chosen id"],
+      "field errors and missing item": ["features/staff/__conditions__/fieldErrors400.settings.conditions.test.tsx > EligibilitySettings puts a refused minimum age on its field; an unknown item stays in the alert"],
+      "outage and permission": ["features/staff/__conditions__/StaffSettingsActions.conditions.test.tsx > keeps an eligibility %s draft on its field, retries an outage and shows a 403 refusal"],
+      "version": { na: "Eligibility writes do not accept an expected rule version." },
+    },
+  },
+  "features/staff/eligibility/ItemEligibility.tsx": {
+    flow: "Set or clear the eligibility override for a single item.",
+    states: {
+      "save a specific override": ["features/staff/eligibility/ItemEligibility.test.tsx > shows the item's own override and saves a change for that item only"],
+      "field validation, outage and permission": ["features/staff/__conditions__/StaffSettingsActions.conditions.test.tsx > keeps an eligibility %s draft on its field, retries an outage and shows a 403 refusal"],
+      "clear to inherit": ["features/staff/eligibility/ItemEligibility.test.tsx > falls back to the space default when the item has no override, and clears with null"],
+      "clear confirmation and pending": ["features/staff/eligibility/__conditions__/EligibilityRemoval.conditions.test.tsx > names the override and inherited rule and sends one removal while pending"],
+      "cancel clearing": ["features/staff/eligibility/__conditions__/EligibilityRemoval.conditions.test.tsx > cancels the eligibility removal without sending a write"],
+      "clear refusal and outage": [
+        "features/staff/eligibility/__conditions__/EligibilityRemoval.conditions.test.tsx > shows eligibility removal refusal $status $code without Retry",
+        "features/staff/eligibility/__conditions__/EligibilityRemoval.conditions.test.tsx > retries an outage for the same confirmed eligibility override",
+      ],
+      "read permission": ["features/staff/eligibility/ItemEligibility.test.tsx > renders nothing when the settings cannot be read (not a Space Manager)"],
+      "version": { na: "An item override is identified by the resource ID and takes no expected version." },
+    },
+  },
+  "features/staff/evidenceRetentionApi.ts": {
+    flow: "Save evidence object expiry and abandoned-upload cleanup settings.",
+    states: {
+      "object age patch": ["features/staff/EvidenceRetentionPanel.test.tsx > sends the numeric tenant override"],
+      "cleanup opt-in and age patch": ["features/staff/EvidenceRetentionPanel.test.tsx > sends exact partial payloads for opt-in and age"],
+      "disabled and inherited policy": ["features/staff/EvidenceRetentionPanel.test.tsx > shows inherited disabled state and the object-only expiry warning"],
+      "preview and backlog": ["features/staff/EvidenceRetentionPanel.test.tsx > shows the separate default-off cleanup, its global state and the receipt backlog"],
+      "write cache and scope refusal": ["features/staff/__conditions__/StaffSettingsHooks.conditions.test.tsx > refreshes retention, preview and audit on success and keeps them unchanged on a refused patch"],
+      "version": { na: "The retention endpoint allows partial settings changes without an expected version." },
+    },
+  },
+  "features/staff/firstRun/FirstRunSteps.tsx": {
+    flow: "Set the space name and hours, then invite a staff member from guided setup.",
+    states: {
+      "name save": ["features/staff/firstRun/FirstRunWizard.test.tsx > saves the space name through the makerspace endpoint and moves on"],
+      "name field validation, outage and permission": ["features/staff/__conditions__/StaffSettingsActions.conditions.test.tsx > keeps the setup wizard on the name step through field validation, outage and permission refusal"],
+      "hours save": ["features/staff/firstRun/FirstRunWizard.test.tsx > starts hours from a weekday week and saves them to the profile"],
+      "staff invitation and receipt": ["features/staff/firstRun/FirstRunWizard.test.tsx > invites staff by email with a role and says whether the email went out"],
+      "email unavailable": ["features/staff/firstRun/FirstRunWizard.test.tsx > explains when email is not set up instead of offering an invite that cannot be sent"],
+      "duplicate save": ["features/staff/firstRun/FirstRunWizard.test.tsx > guards a double click on Save and continue and labels the save in flight (UX-B 1.0.0)"],
+      "hours unavailable": ["features/staff/firstRun/FirstRunWizard.test.tsx > disables Save and continue when the hours could not load, and the step says to skip (UX-B 1.0.0)"],
+      "version": { na: "The wizard submits ordinary name and hours settings and creates a new invitation without a version." },
+    },
+  },
+  "features/staff/panels/AuditVerificationStatus.tsx": {
+    flow: "Start verification for a fixed audit filter and follow its status.",
+    states: {
+      "start and scoped polling": ["features/staff/panels/AuditVerificationStatus.test.tsx > posts the complete filter snapshot and polls the returned status URL"],
+      "single admission": ["features/staff/panels/AuditVerificationStatus.test.tsx > disables duplicate submission while the first status response is pending"],
+      "transitional states": ["features/staff/panels/AuditVerificationStatus.test.tsx > polls QUEUED, RUNNING and RETRYING then stops at INCOMPLETE"],
+      "terminal states": ["features/staff/panels/AuditVerificationStatus.test.tsx > stops polling on %s"],
+      "admission failure": ["features/staff/panels/AuditVerificationStatus.test.tsx > shows admission errors"],
+      "status failure and recovery": ["features/staff/panels/AuditVerificationStatus.test.tsx > shows status errors and lets staff retry reading the accepted run"],
+      "version": { na: "Verification creates a new job using a filter snapshot and takes no expected version." },
+    },
+  },
+  "features/staff/panels/EmailLogPanel.tsx": {
+    flow: "Retry an eligible failed or interrupted email delivery.",
+    states: {
+      "retry and refresh": ["features/staff/panels/__conditions__/StaffReportEdits.conditions.test.tsx > retries the chosen email delivery once and reloads the scoped log"],
+      "skipped email": ["features/staff/panels/EmailLogPanel.test.tsx > filters skipped email, displays its reason and offers no retry"],
+      "refused delivery": ["features/staff/panels/__conditions__/StaffReportEdits.conditions.test.tsx > shows a concealed email retry refusal without retrying the mutation"],
+      "fields and version": { na: "The retry sends a bare POST for the delivery ID and has no editable fields." },
+    },
+  },
+  "features/staff/panels/EmailTemplateEditor.tsx": {
+    flow: "Edit a delivery template or restore the effective default.",
+    states: {
+      "save and refresh": ["features/staff/panels/__conditions__/StaffReportEdits.conditions.test.tsx > patches the email template draft and refreshes its detail and list"],
+      "local edits and discard": ["features/staff/panels/EmailTemplateEditor.test.tsx > inserts merge fields in the focused body and discards without saving"],
+      "preview outage": ["features/staff/panels/EmailTemplateEditor.test.tsx > shows a standard retry for failed previews"],
+      "conditional reset": ["features/staff/panels/__conditions__/StaffReportEdits.conditions.test.tsx > discloses the email reset consequence and sends nothing on Cancel"],
+      "version": { na: "Template save and reset submit no expected template revision." },
+    },
+  },
+};

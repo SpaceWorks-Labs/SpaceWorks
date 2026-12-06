@@ -6,7 +6,7 @@ from apps.events.models import EventSeriesCollaborator
 
 
 class SeriesCollaboratorReplaceSerializer(serializers.Serializer):
-    slugs = serializers.ListField(child=serializers.SlugField(), allow_empty=True)
+    slugs = serializers.ListField(child=serializers.SlugField(max_length=50), allow_empty=True, max_length=100)
 
 
 class SeriesCollaborationRespondSerializer(serializers.Serializer):

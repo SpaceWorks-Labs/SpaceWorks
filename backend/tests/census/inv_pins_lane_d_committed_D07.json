@@ -1,0 +1,9 @@
+{
+"lane_d_committed_slots": [
+"admin-event-workshop-machine-replacement@@POST@@/api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/workshop-machines/<int:link_id>/replacement@@event_id",
+"admin-event-workshop-machine-replacement@@POST@@/api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/workshop-machines/<int:link_id>/replacement@@link_id",
+"event-equipment-plan@@POST@@/api/v1/admin/makerspace/<int:makerspace_id>/events/<int:event_id>/equipment-plan@@event_id",
+"tenant-migration-target-activate@@POST@@/api/v1/admin/platform/tenant-migrations/imports/<uuid:job_id>/pairings/<uuid:pairing_id>/activate@@job_id",
+"tenant-migration-target-activate@@POST@@/api/v1/admin/platform/tenant-migrations/imports/<uuid:job_id>/pairings/<uuid:pairing_id>/activate@@pairing_id"
+]
+}

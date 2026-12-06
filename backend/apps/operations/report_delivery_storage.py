@@ -8,6 +8,7 @@ reads only through short-lived signed URLs. Object keys are identifiers, not sec
 import uuid
 
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 
 from apps.evidence import storage
@@ -29,7 +30,7 @@ def store_report_object(object_key, payload, fmt):
             Body=payload,
             ContentType=CONTENT_TYPES[fmt],
         )
-    except (BotoCoreError, ClientError) as exc:
+    except (BotoCoreError, ClientError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
 
 
@@ -40,7 +41,7 @@ def signed_download_url(object_key):
             Params={"Bucket": settings.AWS_STORAGE_BUCKET_NAME, "Key": object_key},
             ExpiresIn=settings.REPORT_DELIVERY_URL_TTL_SECONDS,
         )
-    except (BotoCoreError, ClientError) as exc:
+    except (BotoCoreError, ClientError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
 
 

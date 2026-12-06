@@ -2,12 +2,12 @@ import logging
 from contextlib import ExitStack, contextmanager
 from contextvars import ContextVar
 
-from django.db import transaction
+from django.db import DatabaseError, transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
-from apps.backup.not_restored import TenantNotRestored, assert_restored
-from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
-from apps.tenant_migration.gate_locks import acquire_shared, shared_boundary
+from apps.tenant_migration.gate_errors import SourceMigrationGateClosed, SourceMigrationGateUnavailable
+from apps.tenant_migration.gate_locks import acquire_shared, is_tenant_lock_key, shared_boundary
 from apps.tenant_migration.models_source_gate import SourceMigrationGate
 
 
@@ -19,11 +19,14 @@ logger = logging.getLogger(__name__)
 def assert_write_allowed(makerspace_id):
     """Lock and validate in either a service transaction or a gate boundary."""
     makerspace_id = int(makerspace_id)
-    if transaction.get_connection().in_atomic_block:
-        acquire_shared(makerspace_id)
+    # A boundary already protects all application transactions through commit.
+    # Reacquiring on another connection can queue behind an exclusive waiter that
+    # is itself waiting for our boundary, so consult boundary ownership FIRST.
+    if makerspace_id in _boundary_shared_locks.get():
         _assert_gate_state(makerspace_id)
         return
-    if makerspace_id in _boundary_shared_locks.get():
+    if transaction.get_connection().in_atomic_block:
+        acquire_shared(makerspace_id)
         _assert_gate_state(makerspace_id)
         return
     # A direct non-transactional assertion is supported for boundary-style callers.
@@ -34,7 +37,13 @@ def assert_write_allowed(makerspace_id):
 
 
 def _assert_gate_state(makerspace_id):
-    assert_restored(makerspace_id)
+    _assert_source_gate_state(makerspace_id)
+    # #185: the same single check refuses writes to a paused or read-only space.
+    from apps.space_controls.write_policy import assert_space_writable
+    assert_space_writable(makerspace_id)
+
+
+def _assert_source_gate_state(makerspace_id):
     gate = SourceMigrationGate.objects.only(
         "state", "purpose", "owner_id", "fencing_token", "lease_expires_at"
     ).filter(makerspace_id=makerspace_id).first()
@@ -57,6 +66,10 @@ def _assert_gate_state(makerspace_id):
 def boundary_tenant_write(makerspace_id):
     """Validate under a dedicated lock transaction without transacting dispatch."""
     makerspace_id = int(makerspace_id)
+    if makerspace_id in _boundary_shared_locks.get():
+        assert_write_allowed(makerspace_id)
+        yield
+        return
     with shared_boundary(makerspace_id):
         token = _boundary_shared_locks.set(
             _boundary_shared_locks.get() + (makerspace_id,)
@@ -69,13 +82,72 @@ def boundary_tenant_write(makerspace_id):
 
 
 @contextmanager
+def http_boundary_tenant_write(makerspace_id):
+    # A published freeze can be refused immediately while capture holds the exclusive
+    # lock. Admission to an open gate still requires the locked check below.
+    _refuse_published_freeze(makerspace_id)
+    with boundary_tenant_write(makerspace_id):
+        yield
+
+
+def _refuse_published_freeze(makerspace_id):
+    try:
+        _assert_source_gate_state(makerspace_id)
+    except DatabaseError as exc:
+        raise SourceMigrationGateUnavailable(gettext("The source migration write gate is unavailable.")) from exc
+
+
+def has_tenant_lock_key(makerspace_id):
+    """Skip unaddressable IDs only when they cannot name an existing space."""
+    if is_tenant_lock_key(makerspace_id):
+        return True
+    if not isinstance(makerspace_id, int) or not -(2**63) <= makerspace_id < 2**63:
+        return False
+    from apps.makerspaces.models import Makerspace
+
+    message = gettext("The source migration write gate is unavailable.")
+    try:
+        exists = Makerspace.objects.filter(pk=makerspace_id).exists()
+    except DatabaseError as exc:
+        raise SourceMigrationGateUnavailable(message) from exc
+    if exists:
+        raise SourceMigrationGateUnavailable(message)
+    return False
+
+
+@contextmanager
+def late_http_admission(request):
+    """Undo authentication-only writes when body resolution discovers a closed gate."""
+    from rest_framework.exceptions import APIException
+    from apps.makerspaces.origin_scope_routes import BODY_SCOPED_ROUTES, QR_PAYLOAD_ROUTES
+
+    name = getattr(getattr(request, "resolver_match", None), "url_name", None)
+    if request.method in {"GET", "HEAD", "OPTIONS", "TRACE"} or name not in BODY_SCOPED_ROUTES | QR_PAYLOAD_ROUTES:
+        yield
+        return
+    failure = None
+    with transaction.atomic():
+        try:
+            yield
+        except APIException as exc:
+            # Preserve the ordinary account/scope refusal and its auth activity.
+            # Source-gate failures escape this transaction and roll back the probe.
+            failure = exc
+    if failure is not None:
+        raise failure
+
+
+@contextmanager
 def fanout_tenant_write(makerspace_id, *, operation, counts):
     """Hold one tenant boundary, or report a frozen item and let the scan continue."""
     makerspace_id = int(makerspace_id)
+    from apps.space_controls.write_policy import fanout_context
     with ExitStack() as stack:
+        # #185: paused spaces skip every sweep; read-only spaces skip sweeps that create.
+        stack.enter_context(fanout_context(operation))
         try:
             stack.enter_context(boundary_tenant_write(makerspace_id))
-        except (SourceMigrationGateClosed, TenantNotRestored):
+        except SourceMigrationGateClosed:
             counts["skipped"] = counts.get("skipped", 0) + 1
             logger.info(
                 "tenant_fanout_skipped_closed_source_gate",
@@ -83,13 +155,19 @@ def fanout_tenant_write(makerspace_id, *, operation, counts):
             )
             yield False
             return
+        # --- lane L8: one tenant of a scheduled sweep runs under that tenant's RLS scope.
+        from apps.tenant_rls.context import tenant_context
+        stack.enter_context(tenant_context(makerspace_id, label=operation))
         yield True
 
 
-def assert_request_write_allowed(request):
+def assert_request_write_allowed(request, user=None):
     """Late DRF guard for tenants resolved only after parsing/authentication."""
     if request.method in {"GET", "HEAD", "OPTIONS", "TRACE"}:
         return
+    # #195: the authenticated actor confirms (superadmin) or revokes a pending bypass.
+    from apps.space_controls.superadmin_bypass import confirm
+    confirm(user)
     from apps.makerspaces.origin_scope import origin_scoped_makerspace_id
     from apps.makerspaces.origin_scope_routes import authoritative_route_resolution
     from apps.tenant_migration.gate_policy import HTTP_EXEMPTIONS
@@ -102,8 +180,15 @@ def assert_request_write_allowed(request):
         # URL/model ownership is authoritative. Client hints are intentionally not
         # consulted here: a conflicting hint remains the view's validation error, but
         # cannot select a different tenant lock or bypass a closed source gate.
-        for makerspace_id in sorted(targets):
-            assert_write_allowed(makerspace_id)
+        lockable = [makerspace_id for makerspace_id in sorted(targets) if has_tenant_lock_key(makerspace_id)]
+        for makerspace_id in lockable:
+            if makerspace_id not in _boundary_shared_locks.get():
+                _refuse_published_freeze(makerspace_id)
+        # The unscoped HTTP lock covers dispatch. Use the dedicated connection
+        # for this check even inside the authentication rollback transaction.
+        with ExitStack() as stack:
+            for makerspace_id in lockable:
+                stack.enter_context(boundary_tenant_write(makerspace_id))
         return
     if route_recognized:
         # Known-but-unresolvable routes are not tenant writes yet. Preserve the
@@ -113,8 +198,9 @@ def assert_request_write_allowed(request):
         makerspace_id = origin_scoped_makerspace_id(request)
     except Exception:
         return
-    if isinstance(makerspace_id, int):
-        assert_write_allowed(makerspace_id)
+    if has_tenant_lock_key(makerspace_id):
+        with boundary_tenant_write(makerspace_id):
+            pass
 
 
 @contextmanager

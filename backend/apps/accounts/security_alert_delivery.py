@@ -1,0 +1,132 @@
+"""Durable, bounded security mail attempts; uncertain acceptance always requires reconciliation.
+
+Only a digest survives an attempt. A retry mints a fresh nonce after explicit provider
+nonacceptance; a crashed sending claim is reconciled against its redacted EmailLog.
+"""
+import secrets
+from datetime import timedelta
+from uuid import uuid4
+
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+from django.utils.translation import gettext
+from django.template.loader import render_to_string
+
+from . import audit_events
+from .models_login_risk import SecurityAlert
+
+MAX_ATTEMPTS = 4
+SOURCE = "accounts.security_alert"
+
+
+def _audit(row, state):
+    audit_events.record_auth_event(row.user, "auth.security_alert_" + state, target=row.user,
+        meta={"kind": row.kind, "attempt_id": str(row.attempt_id) if row.attempt_id else None})
+
+
+def _finish(row, state):
+    row.delivery_state = state
+    row.delivery_retry_at = (timezone.now() + timedelta(minutes=2 ** row.delivery_attempts)
+                             if state == "retry" else None)
+    if state == "sent":
+        row.network_label = row.ua_label = None
+    row.save(update_fields=["delivery_state", "delivery_retry_at", "network_label", "ua_label"])
+    _audit(row, "definite_failure" if state == "retry" else state)
+
+
+def _outcome(log):
+    if log is not None and log.status in {"sent", "delivered"}:
+        return "sent"
+    if log is not None and log.source_metadata.get("acceptance") == "definite_nonacceptance":
+        return "retry"
+    return "held"
+
+
+def _log(row):
+    from apps.integrations.models import EmailLog
+    return EmailLog.objects.filter(source_kind=SOURCE, source_id=str(row.pk),
+        source_metadata__attempt_id=str(row.attempt_id)).order_by("-pk").first()
+
+
+def deliver(alert_id):
+    from .security_alerts import EVENTS, SUBJECTS, link_for, nonce_digest
+    from apps.integrations.dispatch import dispatch_email
+    from config.locale_resolution import override_for
+    from apps.integrations.notification_cutover import sending_allowed
+    if not sending_allowed():
+        return False
+    with transaction.atomic():
+        row = SecurityAlert.objects.select_for_update().select_related("user").filter(pk=alert_id).first()
+        if row is None or row.delivery_state not in {"queued", "retry"}:
+            return False
+        if not row.user.email or row.user.email_verified_at is None:
+            _finish(row, "skipped")
+            return False
+        if row.used_at or row.expires_at <= timezone.now():
+            _finish(row, "expired")
+            return False
+        if row.delivery_attempts >= MAX_ATTEMPTS:
+            _finish(row, "held")
+            return False
+        if row.delivery_retry_at and row.delivery_retry_at > timezone.now():
+            return False
+        nonce = secrets.token_urlsafe(32)
+        row.nonce_digest = nonce_digest(nonce)
+        row.attempt_id, row.delivery_attempts = uuid4(), row.delivery_attempts + 1
+        row.delivery_state, row.delivery_retry_at = "sending", timezone.now() + timedelta(minutes=15)
+        row.save(update_fields=["nonce_digest", "attempt_id", "delivery_attempts", "delivery_state", "delivery_retry_at"])
+        _audit(row, "attempt_queued")
+    # Provider I/O must run outside the claim transaction, including the free profile.
+    context = {"user": row.user, "alert": row, "link": link_for(row, nonce),
+               "expires_days": settings.SECURITY_ALERT_LINK_TTL_DAYS}
+    started = False
+    try:
+        with override_for(user=row.user):
+            subject = gettext(SUBJECTS[row.kind])
+            text = render_to_string(f"email/security_{row.kind}.txt", context)
+            html = render_to_string(f"email/security_{row.kind}.html", context)
+        started = True
+        log = dispatch_email(to_email=row.user.email, subject=subject, text_body=text, html_body=html,
+            makerspace=None, stream="account", event=EVENTS[row.kind], audience="user",
+            connection="platform", persist_body=False, sync=True, recipient_id=row.user_id,
+            source_kind=SOURCE, source_id=str(row.pk), source_metadata={"attempt_id": str(row.attempt_id)})
+        state = _outcome(log)
+    except Exception:
+        # Rendering failed before transport, or an unknown dispatch failure. Never guess acceptance.
+        state = _outcome(_log(row)) if started else "retry"
+    with transaction.atomic():
+        fresh = SecurityAlert.objects.select_for_update().get(pk=row.pk)
+        if fresh.attempt_id != row.attempt_id or fresh.delivery_state != "sending":
+            return False
+        _finish(fresh, state)
+    return state == "sent"
+
+
+def recover(limit=100):
+    from django.db.models import Q
+    from apps.operations.cloud_jobs import bounded
+    now = timezone.now()
+    ids = list(SecurityAlert.objects.filter(delivery_state__in=("queued", "retry", "sending"))
+        .filter(Q(delivery_retry_at__isnull=True) | Q(delivery_retry_at__lte=now))
+        .order_by("pk").values_list("pk", flat=True)[:limit])
+    for pk in bounded.items(ids):
+        with transaction.atomic():
+            row = SecurityAlert.objects.select_for_update().get(pk=pk)
+            if row.delivery_state == "sending" and row.delivery_retry_at <= now:
+                _finish(row, _outcome(_log(row)))
+        deliver(pk)
+    return len(ids)
+
+
+def prepare(log):
+    # Redacted logs never independently retry: only this module may mint a nonce.
+    return bool(log.text_body and SecurityAlert.objects.filter(pk=log.source_id,
+        attempt_id=log.source_metadata.get("attempt_id"), delivery_state="sending",
+        user_id=log.recipient_id, user__email_verified_at__isnull=False, user__is_tenant_dump_stub=False,
+        expires_at__gt=timezone.now(), used_at__isnull=True).exists())
+
+
+def register():
+    from apps.integrations.delivery_sources import DeliverySource, register as register_source
+    register_source(SOURCE, DeliverySource(prepare, digestible=False))

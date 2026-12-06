@@ -4,7 +4,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.admin_api.machine_access import resolve_machine
+from apps.admin_api.machine_access import refuse_if_retired, resolve_machine
 from apps.admin_api.permissions import IsActiveStaff
 from apps.inventory.availability import InsufficientStock
 from apps.inventory.models import InventoryProduct, TrackingMode
@@ -57,7 +57,7 @@ class MachineConsumablesView(APIView):
             201: MachineConsumableSerializer,
             400: OpenApiResponse(description="Invalid consumable."),
             403: OpenApiResponse(description="Machine management is not permitted."),
-            404: OpenApiResponse(description="Machine not found."),
+            404: OpenApiResponse(description="Machine not found, or the product is missing or in another makerspace."),
         },
     )
     def post(self, request, pk, *args, **kwargs):
@@ -85,10 +85,12 @@ class MachineConsumableDetailView(APIView):
             400: OpenApiResponse(description="Consumable is not linked."),
             403: OpenApiResponse(description="Machine management is not permitted."),
             404: OpenApiResponse(description="Machine not found."),
+            409: OpenApiResponse(description="machine_retired: the machine is retired (1136, 1190)."),
         },
     )
     def delete(self, request, pk, cid, *args, **kwargs):
         machine = _machine_for(request.user, pk, access.can_manage_machine)
+        refuse_if_retired(machine)  # 1136(a), 1190
         services_consumables.unlink_consumable(
             machine, request.user, _consumable_ref(cid)
         )

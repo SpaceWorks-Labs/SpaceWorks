@@ -1,0 +1,107 @@
+"""D15 notice proofs for the card holders: card issued, event card issued, programme card decided.
+
+Each test drives the real writer (auto-issue, the event reconcile, the programme decision) and asserts the persisted
+NotificationEnvelope rows: exact recipient set, exact count, and that a replayed or refused transition adds none.
+"""
+import pytest
+from django.test import TestCase
+
+from apps.integrations.models_contract import NotificationEnvelope
+from tests.l3_local.helpers import card_space, manager, member
+
+pytestmark = [pytest.mark.django_db, pytest.mark.area_notifications]
+
+
+def _rows(space, event):
+    return NotificationEnvelope.objects.filter(makerspace=space, event=event)
+
+
+def test_card_issued_reaches_only_the_holder_once_and_a_replay_or_disabled_space_adds_none():
+    from apps.makerspaces import member_card_services as services
+    from apps.makerspaces.models import MemberCardSettings
+
+    space = card_space("d15-card-issued")
+    holder, holder_membership = member(space, "holder")
+    late, late_membership = member(space, "late")
+    MemberCardSettings.objects.update_or_create(makerspace=space, defaults={"auto_issue": True})
+    with TestCase.captureOnCommitCallbacks(execute=True):
+        card = services.auto_issue(holder_membership.pk)
+    assert card is not None
+    rows = _rows(space, "card_issued")
+    assert rows.count() == 1
+    row = rows.get()
+    assert row.recipient_id == holder.pk
+    assert row.audience == "requester"
+    assert row.source_kind == "card_designs.card_notice"
+    assert row.source_id == str(card.pk)
+    assert not _rows(space, "event_card_issued").exists()
+    with TestCase.captureOnCommitCallbacks(execute=True):
+        assert services.auto_issue(holder_membership.pk) is None  # a live card exists: replay is a no-op
+    assert _rows(space, "card_issued").count() == 1
+    MemberCardSettings.objects.filter(makerspace=space).update(auto_issue=False)
+    with TestCase.captureOnCommitCallbacks(execute=True):
+        assert services.auto_issue(late_membership.pk) is None  # auto-issue is off: refused
+    assert _rows(space, "card_issued").count() == 1
+    assert late.pk not in set(_rows(space, "card_issued").values_list("recipient_id", flat=True))
+
+
+def test_event_card_issued_reaches_exactly_the_confirmed_registrants_once_and_a_replay_adds_none():
+    from apps.card_designs import designs, resolution
+    from apps.events import id_cards
+    from apps.events.models import EventRegistration
+    from tests.l3_local.test_event_cards import _event, _registration
+
+    space, event = _event("d15-event-card")
+    sm = manager(space)
+    first, first_registration = _registration(space, event, "first")
+    second, _second_registration = _registration(space, event, "second")
+    gone, gone_registration = _registration(space, event, "gone")
+    EventRegistration.objects.filter(pk=gone_registration.pk).update(status=EventRegistration.Status.CANCELLED)
+    design, _ = resolution.get_or_create(space, "event_card", actor=sm, event=event)
+    designs.publish(sm, design)  # its own on-commit publish hook is not run here; the reconcile is the writer
+    with TestCase.captureOnCommitCallbacks(execute=True):
+        assert id_cards.reconcile_event(event.pk) == (2, 0)
+    rows = _rows(space, "event_card_issued")
+    assert rows.count() == 2
+    assert set(rows.values_list("recipient_id", flat=True)) == {first.pk, second.pk}
+    assert gone.pk not in set(rows.values_list("recipient_id", flat=True))
+    assert set(rows.values_list("audience", flat=True)) == {"requester"}
+    assert set(rows.values_list("source_kind", flat=True)) == {"card_designs.card_notice"}
+    assert first_registration.pk
+    with TestCase.captureOnCommitCallbacks(execute=True):
+        assert id_cards.reconcile_event(event.pk) == (0, 0)  # every confirmed registrant already holds a card
+    assert _rows(space, "event_card_issued").count() == 2
+    assert not _rows(space, "card_issued").exists()
+
+
+def test_programme_card_decided_tells_the_account_holder_once_and_a_replayed_or_account_less_decision_adds_none():
+    from apps.id_programmes import cards as programme_cards
+    from apps.id_programmes.join import join
+    from tests.l3_local.test_id_programmes import _programme
+
+    space, _org, sm, programme = _programme("d15-programme")
+    approved_user, _m = member(space, "approved")
+    rejected_user, _m2 = member(space, "rejected")
+    approved_card = join(approved_user, programme, answers={})
+    rejected_card = join(rejected_user, programme, answers={})
+    walk_in = programme_cards.add(sm, programme, name="Walk In", email="walkin@example.com")  # no account
+    assert approved_card.status == "pending" and walk_in.user_id is None
+    with TestCase.captureOnCommitCallbacks(execute=True):
+        programme_cards.decide(sm, programme, "approve", [approved_card.pk, walk_in.pk])
+    rows = _rows(space, "programme_card_decided")
+    assert rows.count() == 1
+    row = rows.get()
+    assert row.recipient_id == approved_user.pk
+    assert row.audience == "requester"
+    assert row.source_id == str(approved_card.pk)
+    with TestCase.captureOnCommitCallbacks(execute=True):
+        assert programme_cards.decide(sm, programme, "approve", [approved_card.pk]) == []  # already approved
+    assert _rows(space, "programme_card_decided").count() == 1
+    with TestCase.captureOnCommitCallbacks(execute=True):
+        programme_cards.decide(sm, programme, "reject", [rejected_card.pk], reason="Not eligible")
+    rows = _rows(space, "programme_card_decided")
+    assert rows.count() == 2
+    assert set(rows.values_list("recipient_id", flat=True)) == {approved_user.pk, rejected_user.pk}
+    with TestCase.captureOnCommitCallbacks(execute=True):
+        programme_cards.decide(sm, programme, "revoke", [approved_card.pk], reason="Left the course")
+    assert _rows(space, "programme_card_decided").count() == 2  # a revoke is not a decision notice

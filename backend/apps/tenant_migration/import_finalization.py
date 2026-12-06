@@ -38,6 +38,8 @@ def _commit_completion(job_id, *, actor):
         raise ImportVerificationError("The import finalization claim is no longer valid.")
     if not job.materialization_report:
         raise ImportVerificationError("The durable materialization report is missing.")
+    from .event_asset_import import publish_portable
+    publish_portable(job)
     job.verification_report = job.materialization_report
     job.status = TenantImportJob.Status.COMPLETED
     job.terminal_at = timezone.now()
@@ -57,6 +59,9 @@ def _commit_completion(job_id, *, actor):
                 "identity_count": (
                     report["identities_linked"] + report["identities_created"]
                 ),
+                "shells_created": report.get("accounts", {}).get("shells_created", 0),
+                "shells_remapped": report.get("accounts", {}).get("shells_remapped", 0),
+                "credentials_installed": report.get("accounts", {}).get("credentials_installed", 0),
                 "format_version": 1,
             },
         )
@@ -64,4 +69,6 @@ def _commit_completion(job_id, *, actor):
         raise ImportCompletionAuditError(
             "The import completion audit entry could not be recorded."
         ) from exc
+    from apps.integrations.operation_failure_hooks import tenant_import
+    tenant_import(job)
     return job, True

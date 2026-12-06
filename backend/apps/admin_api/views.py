@@ -10,6 +10,7 @@ from apps.admin_api.views_bulk import (
     BulkImportPreviewView,
     _rows_from_upload,
 )
+from apps.admin_api.views_bulk_sheet import BulkImportSheetView
 from apps.admin_api.views_categories import CategoryDetailView, CategoryListCreateView
 from apps.admin_api.views_inventory import (
     InventoryDetailView,
@@ -19,6 +20,7 @@ from apps.admin_api.views_inventory import (
     _assert_box_in_makerspace,
     _assert_category_in_makerspace,
 )
+from apps.admin_api.views_inventory_conversion import InventoryConvertTrackingView
 from apps.admin_api.views_inventory_export import InventoryExportView
 from apps.admin_api.views_lending_history import InventoryLendingHistoryView
 from apps.admin_api.views_domain_verification import MakerspaceVerifyDomainView
@@ -49,16 +51,11 @@ from apps.audit.views_verification import (
     AuditVerificationDetailView,
     AuditVerificationListCreateView,
 )
-from apps.audit.views_verification import (
-    AuditVerificationDetailView,
-    AuditVerificationListCreateView,
-)
 from apps.admin_api.views_users import (
     AuditLogListView,
     AuditLogPagination,
     MembershipRevokeView,
     StaffListCreateView,
-    _can_create_staff_role,
 )
 
 __all__ = [
@@ -73,6 +70,7 @@ __all__ = [
     "BulkImportJobDetailView",
     "BulkImportJobListCreateView",
     "BulkImportPreviewView",
+    "BulkImportSheetView",
     "CategoryDetailView",
     "CategoryListCreateView",
     "EmailLogListView",
@@ -81,6 +79,7 @@ __all__ = [
     "InventoryAssetListView",
     "InventoryAssetStatusActionView",
     "InventoryDetailView",
+    "InventoryConvertTrackingView",
     "InventoryExportView",
     "InventoryLendingHistoryView",
     "InventoryListCreateView",
@@ -104,7 +103,6 @@ __all__ = [
     "StaffListCreateView",
     "_assert_box_in_makerspace",
     "_assert_category_in_makerspace",
-    "_can_create_staff_role",
     "_global_role_for_membership",
     "_rows_from_upload",
 ]

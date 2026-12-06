@@ -6,12 +6,15 @@ outage is recorded on the journal row and retried with a bounded backoff. Nothin
 changes `BackupRun` or `BackupArchive` state, so a destination failure can never fail a
 backup run.
 """
+from apps.operations.cloud_jobs import bounded
+
 
 import logging
 import uuid
 from datetime import timedelta
 
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 from django.db import transaction
 from django.db.models import F, Q
@@ -41,7 +44,7 @@ CLAIM_SECONDS = 6 * 3600
 
 def push_due_uploads(limit=10):
     pushed = 0
-    for upload_id in _due_ids(limit):
+    for upload_id in bounded.items(_due_ids(bounded.limit(limit))):
         holder = _claim(upload_id)
         if holder is None:
             continue
@@ -108,7 +111,7 @@ def _push_one(upload_id, holder):
             source = storage.client().get_object(
                 Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=archive.object_key
             )["Body"]
-        except (BotoCoreError, ClientError) as exc:
+        except (BotoCoreError, ClientError, ResponseParserError) as exc:
             raise offsite_client.OffsiteDestinationError("source_unavailable") from exc
         sent_size, sent_sha256 = offsite_client.stream_copy(
             source, s3, destination.bucket, row.remote_locator

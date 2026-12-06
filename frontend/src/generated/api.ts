@@ -26151,7 +26151,7 @@ export type PatchedToBuyItem = {
   "vendor_name"?: string;
   "actual_unit_cost"?: string | null;
   "purchaser"?: number;
-  "purchaser_username"?: string;
+  "purchaser_username"?: string | null;
   "ordered_at"?: string | null;
   "received_at"?: string | null;
   "moved_to_inventory_at"?: string | null;
@@ -26164,7 +26164,7 @@ export type PatchedToBuyItem = {
   "vendor"?: number | null;
   "receipts"?: Array<ToBuyReceipt>;
   "created_by"?: number | null;
-  "created_by_username"?: string;
+  "created_by_username"?: string | null;
   "created_at"?: string;
   "updated_at"?: string;
 };
@@ -38387,7 +38387,7 @@ export type ToBuyItem = {
   "vendor_name"?: string;
   "actual_unit_cost"?: string | null;
   "purchaser": number;
-  "purchaser_username": string;
+  "purchaser_username": string | null;
   "ordered_at": string | null;
   "received_at": string | null;
   "moved_to_inventory_at": string | null;
@@ -38400,7 +38400,7 @@ export type ToBuyItem = {
   "vendor": number | null;
   "receipts": Array<ToBuyReceipt>;
   "created_by": number | null;
-  "created_by_username": string;
+  "created_by_username": string | null;
   "created_at": string;
   "updated_at": string;
 };

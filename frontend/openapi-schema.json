@@ -95279,7 +95279,15 @@
             "get": {
                 "operationId": "api_v1_admin_inventory_needs_fix_list",
                 "description": "The to-be-fixed shelf: products that currently have units awaiting repair.",
+                "summary": "List products awaiting repair",
                 "parameters": [
+                    {
+                        "in": "query",
+                        "name": "makerspace",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
                     {
                         "name": "page",
                         "required": false,
@@ -95324,35 +95332,17 @@
                         },
                         "description": ""
                     },
+                    "400": {
+                        "description": "Validation failed."
+                    },
                     "401": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
-                                }
-                            }
-                        },
                         "description": "Not signed in."
                     },
                     "403": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
-                                }
-                            }
-                        },
                         "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
                     },
-                    "429": {
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/HardwareRequestError"
-                                }
-                            }
-                        },
-                        "description": "Rate limit exceeded; retry after the interval in Retry-After."
+                    "404": {
+                        "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
                     }
                 }
             }
@@ -209873,7 +209863,7 @@
                         "description": "Not signed in."
                     },
                     "403": {
-                        "description": "Signed in, but this action or makerspace is not permitted (or the secret is wrong)."
+                        "description": "Staff in this makerspace without view_inventory, after the scanner gate."
                     },
                     "404": {
                         "description": "Not found, not visible to this actor, or the module/feature this route belongs to is turned off here (typed `module_disabled` / `feature_disabled`)."
@@ -430633,7 +430623,8 @@
                     },
                     "purchaser_username": {
                         "type": "string",
-                        "readOnly": true
+                        "readOnly": true,
+                        "nullable": true
                     },
                     "ordered_at": {
                         "type": "string",
@@ -430702,7 +430693,8 @@
                     },
                     "created_by_username": {
                         "type": "string",
-                        "readOnly": true
+                        "readOnly": true,
+                        "nullable": true
                     },
                     "created_at": {
                         "type": "string",
@@ -481501,7 +481493,8 @@
                     },
                     "purchaser_username": {
                         "type": "string",
-                        "readOnly": true
+                        "readOnly": true,
+                        "nullable": true
                     },
                     "ordered_at": {
                         "type": "string",
@@ -481570,7 +481563,8 @@
                     },
                     "created_by_username": {
                         "type": "string",
-                        "readOnly": true
+                        "readOnly": true,
+                        "nullable": true
                     },
                     "created_at": {
                         "type": "string",

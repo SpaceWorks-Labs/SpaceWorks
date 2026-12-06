@@ -52,6 +52,8 @@ class MemberLoanRenewView(APIView):
             makerspace = get_object_or_404(spaces, pk=makerspace_id)
         else:
             makerspace = get_object_or_404(servable_queryset(), pk=makerspace_id)
+            # Decision 677: conceal loans from non-owners before checking account eligibility.
+            get_object_or_404(HardwareRequest.objects.only("pk"), pk=pk, makerspace=makerspace, requester=request.user)
             rows = scope_member_renewal(request.user, makerspace)
         loan = get_object_or_404(rows, pk=pk, makerspace=makerspace)
         require_module(makerspace, "request_workflow")

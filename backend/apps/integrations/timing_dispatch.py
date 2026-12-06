@@ -6,12 +6,17 @@ from contextvars import ContextVar
 from django.db import transaction
 from django.utils import timezone
 
-from apps.integrations.dispatch_policy import never_deferred
-from apps.integrations.quiet_hours import quiet_until
+from apps.integrations import quiet_hours
 from apps.integrations.delivery_lease import LeaseLost, lease_save
+from apps.integrations.dispatch_policy import never_deferred
 
 logger = logging.getLogger(__name__)
 RELEASING = ContextVar('notification_timing_release', default=False)
+
+
+def quiet_until(space, channel, at):
+    # Resolve the policy at call time so a temporary replacement cannot outlive its scope.
+    return quiet_hours.quiet_until(space, channel, at)
 
 
 def defer_log(log, *, kind, now=None):

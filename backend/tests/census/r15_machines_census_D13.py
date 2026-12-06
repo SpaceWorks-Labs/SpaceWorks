@@ -103,7 +103,8 @@ CASES = {
     'usage_candidates': space_case(ADMIN + 'views_machine_usage_candidates.py', 'MachineUsageCandidatesView.get',
                                    MACHINES, _http('get', 'admin-machine-usage-candidates', _machine_pk),
                                    seed=seed_machine),
-    'machine_bookings': space_case(ADMIN + 'views_machine_bookings.py', 'MachineBookingListView.get',
+    # 1290 sweep: reads moved into _require_machine_bookings; still gate machines, bookings and machines.time_booking at backend/apps/admin_api/views_machine_bookings.py:27
+    'machine_bookings': space_case(ADMIN + 'views_machine_bookings.py', '_require_machine_bookings',
                                    ('machines', 'bookings', 'feature:machines.time_booking'),
                                    _http('get', 'admin-machine-bookings', _pk), modules=('machines', 'bookings'),
                                    features=('machines.time_booking',)),

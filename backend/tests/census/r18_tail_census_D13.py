@@ -79,6 +79,8 @@ def seed_member_request(space):
 def seed_station(space):
     from apps.makerspaces.models import Station
     space._d13_station = Station.objects.create(makerspace=space, kind='scanner', name='d13-r18-station')
+    from tests.census.r17_support_census_D13 import made_staff
+    made_staff(space, 'machine_manager')  # standing without MANAGE_MAKERSPACE: its 403 path runs the `before=` hook
 
 
 def _withdraw(space, key):
@@ -89,7 +91,11 @@ def _withdraw(space, key):
 
 def _managed_station(space, key):
     from apps.makerspaces.station_views_admin import _managed_station as run
-    return gated(lambda: run(actor(), space._d13_station.pk), key)
+    # `_managed_station` reads the kiosk switch twice: the `before=` hook that only the 403 path runs (staff with standing and
+    # without the action, 1169) and the explicit `require_feature` the manager passes through. Both run in every phase.
+    answers = {gated(lambda: run(actor(), space._d13_station.pk), key),
+               gated(lambda: run(space._d13_staff, space._d13_station.pk), key)}
+    return answers.pop() if len(answers) == 1 else 'mixed'
 
 
 def _money_digest(space, key):

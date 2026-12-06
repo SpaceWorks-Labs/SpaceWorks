@@ -173,6 +173,11 @@ def _term_cancel(space, key):
     return gated(lambda: MembershipTermCancelView().post(ns(user=space._d13_staff), space._d13_r25b_term.pk), key)
 
 
+def _term_list(space, key):
+    from apps.admin_api.views_membership_plans import MembershipTermListCreateView
+    return gated(lambda: MembershipTermListCreateView().get(ns(user=space._d13_staff), member_row(space).pk), key)
+
+
 def _term_renewal(space, key):
     from apps.admin_api.views_membership_renewal_approval import MembershipTermApproveRenewalView
     return gated(lambda: MembershipTermApproveRenewalView().post(ns(user=space._d13_staff), space._d13_r25b_term.pk), key)
@@ -258,6 +263,8 @@ CASES = {
                                 _verifier, modules=MEMBERSHIP, seed=seed_member_and_staff),
     'r25b_term_cancel': space_case(ADMIN + 'views_membership_plans.py', 'MembershipTermCancelView.post', MEMBERSHIP,
                                    _term_cancel, modules=MEMBERSHIP, seed=seed_term),
+    'r25b_term_list': space_case(ADMIN + 'views_membership_plans.py', 'MembershipTermListCreateView._membership', MEMBERSHIP,
+                                 _term_list, modules=MEMBERSHIP, seed=seed_term),
     'r25b_term_renewal': space_case(ADMIN + 'views_membership_renewal_approval.py',
                                     'MembershipTermApproveRenewalView.post', MEMBERSHIP, _term_renewal,
                                     modules=MEMBERSHIP, seed=seed_term),

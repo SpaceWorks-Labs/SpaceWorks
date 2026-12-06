@@ -181,6 +181,18 @@ def _integrations(space, key):
     return bool(integrations_enabled(_fresh(space).pk))
 
 
+def _require_integrations(space, key):
+    # 1290 sweep (1471, c1641419e): the staff surface now raises the module/feature refusal itself
+    from django.http import Http404
+    from rest_framework.exceptions import APIException
+    from apps.devices.integration_access import require_integrations
+    try:
+        require_integrations(_fresh(space).pk)
+    except (APIException, Http404):
+        return False
+    return True
+
+
 def _overview_case(path, keys, modules=(), features=()):
     return RCase(((OPS + path, ''),), keys, modules, (), _overview, _truthy, features)
 
@@ -253,6 +265,9 @@ CASES = {
                             ('events', 'bookings'), (), _linked_on, _truthy),
     'adapter_access': RCase(((APPS + 'devices/adapter_access.py', 'adapters_enabled'),), ('machines', 'machine_service'),
                             DEVICES, (), _adapters, _truthy, ('machines.integrations',)),
+    'integration_require': RCase(((APPS + 'devices/integration_access.py', 'require_integrations'),),
+                                 ('machines', 'machine_service'), DEVICES, (), _require_integrations, _truthy,
+                                 ('machines.integrations',)),
     'integration_access': RCase(((APPS + 'devices/integration_access.py', 'integrations_enabled'),),
                                 ('machines', 'machine_service'), DEVICES, (), _integrations, _truthy,
                                 ('machines.integrations',)),

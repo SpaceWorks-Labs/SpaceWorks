@@ -3,7 +3,7 @@
 Same contract as rounds 15-22: the REAL reader runs on / off / restored. Worlds are built per case and per phase where a
 phase would otherwise hit a replay early return (one booking / link per phase). Django is imported lazily.
 
-* `r25f_link_revalidate`: `link_machine_booking.revalidate` line 55. `write_boundary` runs the closure first (before the
+* `r25f_link_revalidate`: `link_machine_booking.revalidate` line 57. `write_boundary` runs the closure first (before the
   body), so with `machines.time_booking` off the closure refuses; line 81 and the declared dependency are reviewed N/A
   (`r25_na_f_census_D13`) because this closure always answers first.
 * `r25f_replace_link`: `replace_machine_link` line 151, a plain service: a workshop event, a link to a cancelled machine

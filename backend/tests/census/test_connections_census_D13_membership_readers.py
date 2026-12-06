@@ -74,3 +74,57 @@ def test_member_import_apply_runs_its_locked_membership_wrapper(upstream):
         expected_off=(404, "feature_disabled" if feature else "module_disabled",
                       "membership.import" if feature else "membership"),
         readers={("apps/admin_api/bulk_import_members_apply.py", "apply_members")})
+
+
+def test_account_only_renewal_scopes_to_the_exact_borrower():
+    from datetime import timedelta
+
+    from django.urls import reverse
+    from django.utils import timezone
+
+    from apps.makerspaces.models_loan_policy import MakerspaceLoanPolicy
+    from tests.return_helpers import make_issued_request, make_product
+    from tests.stage4.helpers import bearer_client
+
+    assert connection.get_autocommit()
+    space = world("d13-renewal-scope", {"membership"}, features={"loans.renewals"})
+    staff = User.objects.get(username="d13-settings-root")
+    product = make_product(space)
+    loan = make_issued_request(space, staff, [(product, 1)])
+    other_loan = make_issued_request(space, staff, [(product, 1)])
+    due = timezone.now().replace(microsecond=0) + timedelta(days=1)
+    loan.return_due_at = due
+    loan.save(update_fields=["return_due_at"])
+    renewed_due = due + timedelta(days=7)
+    MakerspaceLoanPolicy.objects.create(
+        makerspace=space, loan_renewal_mode="auto", loan_renewal_days=7, account_self_renewal=True,
+    )
+    client = bearer_client(loan.requester)
+    missing = (404, "not_found", {"detail": "Not found.", "code": "not_found"})
+    renewed = (200, None, {
+        "id": loan.pk, "return_due_at": renewed_due.isoformat().replace("+00:00", "Z"), "renewal_count": 1,
+    })
+
+    def post(row):
+        response = client.post(reverse("hardware_requests:member-loan-renew", args=[space.pk, row.pk]), {}, format="json")
+        body = response.json()
+        return response.status_code, body.get("code"), body
+
+    def read():
+        assert post(other_loan) == missing
+        before = (loan.renewal_count, loan.return_due_at)
+        result = post(loan)
+        loan.refresh_from_db()
+        assert (loan.renewal_count, loan.return_due_at) == (
+            before if "membership" in space.enabled_modules else (1, renewed_due)
+        )
+        return result
+
+    reader_cycle(
+        space, "membership", read, expected_on=missing, expected_off=renewed,
+        readers={("apps/hardware_requests/renewal_workflow.py", "scope_member_renewal")},
+        retained=[type(other_loan).objects.filter(pk=other_loan.pk)],
+    )
+    assert (loan.renewal_count, loan.return_due_at) == (1, renewed_due)
+    assert AuditLog.objects.filter(makerspace=space, actor=loan.requester, action="request.renewed",
+                                   target_id=str(loan.pk)).count() == 1

@@ -35,7 +35,11 @@ def seed_r12(space, seed):
     elif seed == 'product_asset':
         from apps.inventory.models import InventoryAsset
         from tests.return_helpers import make_product
+        from apps.inventory.models import TrackingMode
         product = make_product(space, 'Generate item')
+        # Decision 1091: units belong to an individual-tracked product; generating them on a quantity-tracked one is 409 `convert_first`.
+        product.tracking_mode = TrackingMode.INDIVIDUAL
+        product.save(update_fields=['tracking_mode'])
         InventoryAsset.objects.create(makerspace=space, product=product, asset_tag='d13-r12', status='available')
     else:
         raise AssertionError(seed)

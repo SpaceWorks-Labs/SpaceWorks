@@ -9,10 +9,10 @@ switch the line reads, unconditionally (a bare entry: no `?condition`, no `@` ev
   `admit_declared` evaluates a dotless key as `require_module(target.makerspace, key)` on the event's makerspace (the event
   was resolved inside `maker`). Line 127 is the under-lock re-check of that read: with `bookings` off the body is never
   entered, so there is no state in which line 127 is the read that decides.
-* `machine_booking_links.link_machine_booking` line 81 `require_feature(space, FEATURE)` -- the command declares
+* `machine_booking_links.link_machine_booking` line 83 `require_feature(space, FEATURE)` -- the command declares
   `machines.time_booking` (evaluated as `feature_gates.require_feature(event, key)` on the event's makerspace) and
-  `admit_declared` calls the `revalidate` closure first, whose line 55 reads the same feature on the booking's space
-  (the booking was filtered into `maker`). Line 81 is the re-check under the lock; line 55 has its own behaviour case
+  `admit_declared` calls the `revalidate` closure first, whose line 57 reads the same feature on the booking's space
+  (the booking was filtered into `maker`). Line 83 is the re-check under the lock; line 57 has its own behaviour case
   (`r25f_link_revalidate`).
 
 `premise_holds()` re-derives every part of that from source on every run (the line, the literal command of the `with`
@@ -29,7 +29,7 @@ ROWS = (
     (EVENTS + 'booking_decision_service.py', '_create_once', 127, 'bookings', 'require_module_locked(maker, "bookings")',
      'booking_decision_service._create_once', 'bookings',
      ('    event = authorized_event(actor, maker, event_id)', '        maker = Makerspace.objects.get(pk=maker.pk)')),
-    (EVENTS + 'machine_booking_links.py', 'link_machine_booking', 81, 'feature:machines.time_booking',
+    (EVENTS + 'machine_booking_links.py', 'link_machine_booking', 83, 'feature:machines.time_booking',
      'require_feature(space, FEATURE)', 'machine_booking_links.link_machine_booking', 'machines.time_booking',
      ('    event = authorized_workshop_event(actor, maker, event_id)',
       'pk=booking_id, space__makerspace_id=maker.pk).first()')),

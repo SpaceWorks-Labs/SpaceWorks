@@ -14,8 +14,8 @@ from tests.census.reader_keys_census_D13 import BACKEND
 
 
 @lru_cache(maxsize=1)
-def report_vocabulary():
-    modules, features, sources = set(), set(), set()
+def _report_vocabulary():
+    modules, source_features, sources, required_features = set(), set(), set(), set()
     for path in sorted((BACKEND / 'apps/operations').glob('report_definitions*.py')):
         module = '.'.join(path.relative_to(BACKEND).with_suffix('').parts)
         tree = _tree(path)
@@ -35,11 +35,11 @@ def report_vocabulary():
                 owner = parents[owner]
             from tests.census.forwarded_reports_census_D13 import forwarded_fields
             forwarded = forwarded_fields(path, owner, call)
-            features.update(forwarded.get('required_feature', ()))
+            required_features.update(forwarded.get('required_feature', ()))
             for source in forwarded.get('required_modules', ()):
                 sources.add(source)
                 for part in source.split('|'):
-                    (features if '.' in part else modules).add(part)
+                    (source_features if '.' in part else modules).add(part)
             for field in ('required_modules', 'required_feature'):
                 if field not in fields:
                     continue
@@ -68,15 +68,28 @@ def report_vocabulary():
                     if not value:
                         continue
                     if field == 'required_feature':
-                        features.add(value)
+                        required_features.add(value)
                     else:
                         sources.add(value)
                         for part in value.split('|'):
-                            (features if '.' in part else modules).add(part)
-    return frozenset(modules), frozenset(features), frozenset(sources)
+                            (source_features if '.' in part else modules).add(part)
+    return frozenset(modules), frozenset(source_features | required_features), frozenset(sources), frozenset(required_features)
+
+
+def report_vocabulary():
+    return _report_vocabulary()[:3]
+
+
+def report_required_features():
+    return _report_vocabulary()[3]
 
 
 def report_reader_keys(path, function, kind, expression):
+    # 1290 sweep: _require_report_sources read added by 05fe8a131; proof at test_connections_census_D13_report_readers.py::test_report_feature_refusal_precedes_local_permission_denial; guard at backend/apps/operations/views_reports.py:76
+    if (path, function, kind, expression) == (
+        'apps/operations/views_reports.py', '_require_report_sources', 'feature', 'definition.required_feature',
+    ):
+        return report_required_features()
     consumers = {
         ('apps/operations/report_sources.py', 'source_enabled', 'part'),
         ('apps/operations/report_sources.py', 'require_source', 'parts(key)'),

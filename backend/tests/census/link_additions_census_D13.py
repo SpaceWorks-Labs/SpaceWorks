@@ -96,3 +96,26 @@ ADDITIONAL_GATE_IDS += ["integrations>feature:bookings.checkin",
                         "integrations>feature:events.mentoring",
                         "integrations>feature:events.peoples_choice",
                         "integrations>feature:events.volunteering"]
+
+LOCKED_WRITES = "tests/census/test_connections_census_D13_write_routes.py::"
+LOCKED_MODULE_PROOF = LOCKED_WRITES + "test_locked_writer_module_changes_lock_notice_to_missing_target"
+LOCKED_PLEDGE_PROOF = LOCKED_WRITES + "test_locked_pledge_checks_recurring_donations_before_lock_notice"
+LOCKED_AUTHORITY = ("apps/tenant_migration/locked_request.py", "_check_target_authority")
+LOCKED_GATE_READS = {
+    # 1290 sweep: _check_target_authority read added by 8463fb254; proof at test_connections_census_D13_write_routes.py::test_locked_writer_module_changes_lock_notice_to_missing_target[asset_units]; guard at backend/apps/tenant_migration/locked_request.py:82
+    (*LOCKED_AUTHORITY, "asset_units"): LOCKED_MODULE_PROOF,
+    # 1290 sweep: _check_target_authority read added by 8463fb254; proof at test_connections_census_D13_write_routes.py::test_locked_writer_module_changes_lock_notice_to_missing_target[evidence_uploads]; guard at backend/apps/tenant_migration/locked_request.py:89
+    (*LOCKED_AUTHORITY, "evidence_uploads"): LOCKED_MODULE_PROOF,
+    # 1290 sweep: _check_target_authority read added by 8463fb254; proof at test_connections_census_D13_write_routes.py::test_locked_writer_module_changes_lock_notice_to_missing_target[public_inventory]; guard at backend/apps/tenant_migration/locked_request.py:91
+    (*LOCKED_AUTHORITY, "public_inventory"): LOCKED_MODULE_PROOF,
+    # 1290 sweep: _check_target_authority read added by 8463fb254; proof at test_connections_census_D13_write_routes.py::test_locked_writer_module_changes_lock_notice_to_missing_target[qr_management]; guard at backend/apps/tenant_migration/locked_request.py:76
+    (*LOCKED_AUTHORITY, "qr_management"): LOCKED_MODULE_PROOF,
+    # 1290 sweep: _check_target_authority read added by 8463fb254; proof at test_connections_census_D13_write_routes.py::test_locked_writer_module_changes_lock_notice_to_missing_target[staff_admin]; guard at backend/apps/tenant_migration/locked_request.py:79
+    (*LOCKED_AUTHORITY, "staff_admin"): LOCKED_MODULE_PROOF,
+    # 1290 sweep: _check_target_authority read added by 8463fb254; proof at test_connections_census_D13_write_routes.py::test_locked_writer_module_changes_lock_notice_to_missing_target[stocktake]; guard at backend/apps/tenant_migration/locked_request.py:91
+    (*LOCKED_AUTHORITY, "stocktake"): LOCKED_MODULE_PROOF,
+    # 1290 sweep: check_route_refusal read added by 8463fb254; proof at test_connections_census_D13_write_routes.py::test_locked_pledge_checks_recurring_donations_before_lock_notice; guard at backend/apps/tenant_migration/locked_targets.py:142
+    ("apps/tenant_migration/locked_targets.py", "check_route_refusal", "feature:finance.recurring_donations"):
+        LOCKED_PLEDGE_PROOF,
+}
+ADDITIONAL_GATE_IDS += [f"tenant_migration>{key}" for _, _, key in LOCKED_GATE_READS]

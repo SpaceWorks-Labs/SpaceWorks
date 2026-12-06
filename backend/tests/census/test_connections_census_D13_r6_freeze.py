@@ -86,7 +86,7 @@ def test_delegated_token_import_is_refused_under_read_only_and_freeze_then_resto
     code, reopen = _close(space, root, state)
     before = snapshot()
     refused = client.post(path, body, format="json")
-    assert (refused.status_code, refused.json()["code"]) == (423, code)
+    assert (refused.status_code, refused.json()["code"]) == (423, code), refused.content
     assert snapshot() == before
     assert InventoryProduct.objects.filter(makerspace=space, name="D13 write-route stock").count() == 1
     reopen()
@@ -110,7 +110,7 @@ def test_read_only_enable_and_lift_are_each_audited_once_around_the_real_writer(
     code, reopen = _close(space, root, "read_only")
     before, calls = snapshot(), provider.call_count
     refused = client.post(path, body, format="json")
-    assert (refused.status_code, refused.json()["code"]) == (423, code)
+    assert (refused.status_code, refused.json()["code"]) == (423, code), refused.content
     assert snapshot() == before and provider.call_count == calls
     reopen()
     resumed = client.post(path, body, format="json")

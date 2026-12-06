@@ -194,7 +194,9 @@ def _parse(kind, ids):
     return [(kind, *entry.split(">", 1)) for entry in ids]
 
 
-from tests.census.link_additions_census_D13 import ADDITIONAL_GATE_IDS
+from tests.census.link_additions_census_D13 import ADDITIONAL_GATE_IDS, LOCKED_GATE_READS
+
+GATE_PROOFS.update({f"tenant_migration>{key}": (proof,) for (_, _, key), proof in LOCKED_GATE_READS.items()})
 
 REQUIRES_LINKS = _parse("requires", REQUIRES_IDS)
 CAPABILITY_LINKS = _parse("capability", CAPABILITY_IDS)

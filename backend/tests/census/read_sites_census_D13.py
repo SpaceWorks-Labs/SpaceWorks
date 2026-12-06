@@ -6,6 +6,7 @@ Uncovered sites remain ordinary census failures (not product-defect xfails).
 """
 import sys
 
+from tests.census.link_additions_census_D13 import LOCKED_GATE_READS
 from tests.census.links_census_D13 import BACKEND, gate_sites
 
 UNITS = "tests/census/test_connections_census_D13_units.py::"
@@ -39,10 +40,16 @@ READ_PROOFS.update({
         MEMBERSHIP + "test_member_import_apply_runs_its_locked_membership_wrapper"
     for upstream in ("membership", "feature:membership.import")
 })
+READ_PROOFS.update({
+    # 1290 sweep: scope_member_renewal read added by 05fe8a131; proof at test_connections_census_D13_membership_readers.py::test_account_only_renewal_scopes_to_the_exact_borrower; guard at backend/apps/hardware_requests/renewal_workflow.py:46
+    ("apps/hardware_requests/renewal_workflow.py", "scope_member_renewal", "membership"):
+        MEMBERSHIP + "test_account_only_renewal_scopes_to_the_exact_borrower",
+})
 
 from tests.census.reader_families_census_D13 import generated_proofs
 
 READ_PROOFS.update(generated_proofs())
+READ_PROOFS.update(LOCKED_GATE_READS)
 
 # Reviewed N/A reasons (checked premises) are not generated behaviour proofs; they are cited as `NA:` and validated by `_check`.
 from tests.census.r21_na_census_D13 import lane_na_proofs, na_proofs  # noqa: E402

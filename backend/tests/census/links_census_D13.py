@@ -53,15 +53,24 @@ def capability_links():
 
 def registry_keys(path, function, kind, expression):
     """Enumerate the product registries at their dynamic consumer, rather than their declarations."""
-    if (path, function, kind, expression) == (
-        "apps/devices/adapter_access.py", "adapters_enabled", "feature", "child"
-    ):
+    if (path, kind, expression) == ("apps/devices/adapter_access.py", "feature", "child") and function in {
+        "adapters_enabled", "_require_staff_surface"  # 1290 sweep (1471): the staff surface reads the same child switches
+    }:
         return set(literal_constant(APPS / "devices/adapter_access.py", "CHILD_SWITCHES"))
     if (path, function, kind, expression) == (
         "apps/machines/views_materials.py", "managed_space", "feature", "feature"
     ):
         from tests.census.caller_keys_census_D13 import literal_callers
         return literal_callers("apps.machines.views_materials", "managed_space", 2, "feature")
+    if (path, function, kind, expression) == ("apps/events/views_ticketing_money.py", "feature_event", "feature", "feature"):
+        # 1290 sweep (1467): every caller passes a literal, directly (website admin) or through money_event's `feature` keyword
+        from tests.census.caller_keys_census_D13 import call_keys, literal_callers
+        module = "apps.events.views_ticketing_money"
+        forwarded = literal_callers(module, "money_event", None, "feature", allow_none=True)
+        website = APPS / "events/views_website_admin.py"
+        direct, unknown = call_keys(website.read_text(encoding="utf-8"), "apps.events.views_website_admin",
+                                    (module, "feature_event"), 2, "feature", constants=imported_constants(website))
+        return None if forwarded is None or unknown else forwarded | direct
     if path == "apps/shop/gates.py" and kind == "feature" and expression == "key" and function in {"is_on", "require_feature"}:
         from tests.census.caller_keys_census_D13 import literal_callers
         return literal_callers("apps.shop.gates", function, 1, "key", allow_none=function == "is_on")
@@ -70,6 +79,7 @@ def registry_keys(path, function, kind, expression):
         ("apps/procurement/views_common.py", "require_item_switch", "tobuy_key(item.kind)"),
         ("apps/procurement/views_common.py", "refuse_without_stream", "tobuy_key(kind)"),
         ("apps/procurement/views_items.py", "ToBuyListCreateView.perform_create", "tobuy_key(kind)"),
+        ("apps/procurement/views_items.py", "ToBuyDetailView.get_object", "tobuy_key(item.kind)"),  # 1290 sweep (1472)
         ("apps/machines/notifications_p2_stock.py", "eligible", "tobuy_key(item.kind)"),
     }:
         return set(imported_constants(APPS / "procurement/views_common.py")["TOBUY_KEYS"])

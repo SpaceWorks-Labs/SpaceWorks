@@ -47,10 +47,18 @@ def _consumables_space(space, key):
     return gated(lambda: _space(actor(), space.pk), key)
 
 
+def _seed_kit_staff(space):
+    from tests.census.r17_support_census_D13 import made_staff
+    made_staff(space, 'machine_manager')  # staff standing without EDIT_INVENTORY: its 403 path runs the `before=` hook
+
+
 def _kit_maker(space, key):
     from apps.accounts import rbac
     from apps.inventory.equipment_kit_views import _maker
-    return gated(lambda: _maker(request_of(), space.pk, rbac.Action.EDIT_INVENTORY), key)
+    # `_maker` reads the switch twice: the `before=` hook only the 403 path runs (733) and the `require_module` the manager passes.
+    answers = {gated(lambda: _maker(request_of(), space.pk, rbac.Action.EDIT_INVENTORY), key),
+               gated(lambda: _maker(SimpleNamespace(user=space._d13_staff), space.pk, rbac.Action.EDIT_INVENTORY), key)}
+    return answers.pop() if len(answers) == 1 else 'mixed'
 
 
 def _shortages(space, key):
@@ -188,7 +196,8 @@ CASES = {
                                ('feature:inventory.kiosk',), _kiosk_create, features=('inventory.kiosk',)),
     'consumables_space': space_case(APPS + 'inventory/views_consumables.py', '_space', ('staff_admin',),
                                     _consumables_space, features=('inventory.consumables',)),
-    'kit_maker': space_case(APPS + 'inventory/equipment_kit_views.py', '_maker', ('staff_admin',), _kit_maker),
+    'kit_maker': space_case(APPS + 'inventory/equipment_kit_views.py', '_maker', ('staff_admin',), _kit_maker,
+                            seed=_seed_kit_staff),
     'planned_shortages': space_case(APPS + 'operations/views_consumable_shortages.py', 'PlannedShortageListView.get',
                                     ('staff_admin',), _shortages),
     'warranty_vendor': space_case(APPS + 'warranty/services.py', '_vendor', ('feature:inventory.vendors',),

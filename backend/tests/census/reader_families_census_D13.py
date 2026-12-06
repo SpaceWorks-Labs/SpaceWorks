@@ -50,6 +50,14 @@ def generated_proofs():
     cases.update({('apps/operations/report_sources.py', function, key):
                   'tests/census/test_connections_census_D13_report_readers.py::test_generated_report_source_reader'
                   for function, key in report_cases()})
+    from tests.census.report_vocabulary_census_D13 import report_required_features
+    cases.update({
+        # 1290 sweep: _require_report_sources read added by 05fe8a131; proof at test_connections_census_D13_report_readers.py::test_report_feature_refusal_precedes_local_permission_denial; guard at backend/apps/operations/views_reports.py:76
+        ('apps/operations/views_reports.py', '_require_report_sources', 'feature:' + key):
+            'tests/census/test_connections_census_D13_report_readers.py::test_report_feature_refusal_precedes_local_permission_denial'
+        for key in report_required_features() if key in FEATURES
+        and key not in RETIRED_FEATURES and feature_owner_app(key) != 'operations'
+    })
     cases.update(route_proofs())
     cases.update({('apps/payments/availability.py', function, key):
                   'tests/census/test_connections_census_D13_money_readers.py::test_generated_money_domain_policy'

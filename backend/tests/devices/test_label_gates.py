@@ -1,14 +1,17 @@
+import json
 from uuid import uuid4
 
 import pytest
 from django.test import RequestFactory
-from django.urls import resolve
+from django.urls import resolve, reverse
 from drf_spectacular.generators import SchemaGenerator
+from rest_framework.test import APIClient
 
 from apps.devices.checks import check_device_route_registry
 from apps.devices.models import LabelPrintCommand, LabelPrintResult
 from apps.devices.services_commands import lease_command
 from apps.makerspaces.origin_scope_routes import request_route_targets
+from tests.devices.helpers import signed_headers
 from tests.devices.helpers_labels import label_case, signed_call, staff_path
 from tests.module_helpers import disable_module
 from tests.tenant_migration.source_gate_helpers import close_gate, make_actor
@@ -47,8 +50,31 @@ def test_source_gate_refuses_all_label_writes_without_creating_receipts():
         {"device_id": str(case["device"].pk), "request_id": str(uuid4())}, format="json")
     assert response.status_code == 423
     assert signed_call(case, "devices:device-label-command-content", method="GET").status_code == 423
-    assert signed_call(case, "devices:device-label-command-result", body={"operation_id": str(uuid4()),
-        "outcome": "succeeded", "result_code": "ok"}).status_code == 423
+    result = signed_call(case, "devices:device-label-command-result", body={"operation_id": str(uuid4()),
+        "outcome": "succeeded", "result_code": "ok"})
+    assert (result.status_code, result.json()["code"]) == (423, "tenant_migration_quiesced"), result.content
+    assert not LabelPrintResult.objects.exists()
+
+
+def test_frozen_label_result_conceals_the_label_from_a_foreign_device():
+    case = label_case("label-source-gate-target", acknowledged=True)
+    foreign = label_case("label-source-gate-foreign")
+    close_gate(case["space"], make_actor("label-source-gate-target"))
+    device = foreign["device"]
+    client = APIClient(HTTP_X_REQUEST_ID="label-gate-concealment")
+    body = json.dumps({"operation_id": str(uuid4()), "outcome": "succeeded", "result_code": "ok"}).encode("utf-8")
+
+    def post_result(pk):
+        path = reverse("devices:device-label-command-result", args=[pk])
+        headers = signed_headers(device.pk, device.key_version, foreign["private"], target=path, body=body)
+        return client.post(path, data=body, content_type="application/json", **headers)
+
+    missing = post_result(uuid4())
+    refused = post_result(case["label"].pk)
+    assert (missing.status_code, missing.json()["code"]) == (404, "not_found"), missing.content
+    assert (refused.status_code, refused.json()["code"]) == (404, "not_found"), refused.content
+    assert refused.content == missing.content
+    assert dict(refused.headers) == dict(missing.headers)
     assert not LabelPrintResult.objects.exists()
 
 

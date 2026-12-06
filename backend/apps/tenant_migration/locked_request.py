@@ -231,6 +231,7 @@ def _locked_api_response(raw_request, match, targets, refusal, payload, original
             # cannot consume both the actual and the missing target's budgets.
             check_throttles = actual.check_throttles
             actual.check_throttles = lambda _request: None
+            admitted = False
             try:
                 _admit(actual)
                 actor = actual.request.user
@@ -249,13 +250,19 @@ def _locked_api_response(raw_request, match, targets, refusal, payload, original
                     _check_native_notice_scope(actual.request, actor, targets)
                 if not lifecycle and match.url_name in BULK_IMPORT_ROUTES | OTHER_AUTHORITY_CHECKS:
                     _check_target_authority(actual, match.url_name, targets)
+                admitted = True
             except (ParseError, UnsupportedMediaType) as exc:
                 return _finish_refusal(actual, exc)
-            except SourceMigrationGateClosed:
-                pass
+            except SourceMigrationGateClosed as exc:
+                if exc.code == refusal.code == SourceMigrationGateClosed.code and (
+                    match.view_name, raw_request.method,
+                ) == ("devices:device-label-command-result", "POST"):
+                    from apps.tenant_migration.locked_device import admits_locked_label_result
+
+                    admitted = admits_locked_label_result(actual, targets)
             except (APIException, Http404, DjangoPermissionDenied):
                 pass
-            else:
+            if admitted:
                 try:
                     check_throttles(actual.request)
                     if not lifecycle and match.url_name in ROUTE_REFUSALS:

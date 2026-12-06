@@ -10,6 +10,7 @@ from apps.audit.models import AuditLog
 from apps.makerspaces.models import Makerspace
 from apps.space_controls.models import SpaceControlState
 from apps.tenant_migration.models_source_gate import SourceMigrationGate
+from tests.makerspaces.l4_helpers import features_on
 from tests.payments.test_reconciliation import builtin_actor
 from tests.return_helpers import authenticated_client, make_space
 from tests.member_submission import active_member_client
@@ -39,25 +40,34 @@ def _staff_post(client, space_id):
     return client.post(f"/api/v1/admin/makerspace/{space_id}/inventory", {}, format="json")
 
 
-STATES = ["suspended", "read_only", "frozen"]
+LOCK_CODES = {
+    "suspended": "space_suspended",
+    "read_only": "space_read_only",
+    "frozen": "tenant_migration_quiesced",
+}
 
 
-@pytest.mark.parametrize("state", STATES)
+@pytest.mark.parametrize("state", LOCK_CODES)
 def test_a_locked_space_tells_its_own_member_and_staff_and_conceals_itself_from_everyone_else(state):
     space, other = make_space(f"lock-{state}"), make_space(f"lock-other-{state}")
+    features_on(space, "volunteer_credit")
     _, member = active_member_client(space, f"lock-member-{state}")
     staff = authenticated_client(builtin_actor(f"lock-staff-{state}", space, "space_manager"))
     _, outsider = active_member_client(other, f"lock-outsider-{state}")
     _lock(space, state)
 
-    assert _post(member, space.pk).status_code == 423, "own member must be told the space is locked"
-    assert _staff_post(staff, space.pk).status_code == 423, "own staff must be told the space is locked"
-    missing = _post(outsider, MISSING)
-    for client in (outsider, APIClient()):  # no standing / anonymous: exactly the missing space's answer
+    for client, send in ((member, _post), (staff, _staff_post)):
+        answer = send(client, space.pk)
+        assert (answer.status_code, answer.json()["code"]) == (423, LOCK_CODES[state]), answer.content
+
+    for client, expected in ((outsider, (404, "not_found")), (APIClient(), (401, "not_authenticated"))):
         for send in (_post, _staff_post):
+            missing = send(client, MISSING)
             answer = send(client, space.pk)
-            assert answer.status_code == 404 and answer.json().get("code") == "not_found", (state, send.__name__, answer.status_code, answer.content)
-    assert (missing.status_code, missing.json().get("code")) == (404, "not_found")
+            assert (missing.status_code, missing.json()["code"]) == expected, missing.content
+            assert (answer.status_code, answer.json()["code"]) == expected, answer.content
+            assert answer.content == missing.content
+            assert answer.get("WWW-Authenticate") == missing.get("WWW-Authenticate")
 
 
 def test_a_refused_admission_export_writes_no_audit_row_in_the_foreign_space():

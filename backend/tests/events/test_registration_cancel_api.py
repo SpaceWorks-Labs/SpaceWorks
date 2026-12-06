@@ -132,7 +132,13 @@ def test_member_status_and_staff_scope_are_enforced():
     registration = register(make_event(space), member)
     foreign_staff = make_staff(other)
     assert client_for(foreign_staff).post(cancel_url(space, registration, staff=True), {}, format="json").status_code == 404
-    assert client_for(member).post(cancel_url(space, registration, staff=True), {}, format="json").status_code == 403
+    member_client = client_for(member)
+    missing_path = reverse("admin-event-registration-cancel", kwargs={"pk": 987654321})
+    missing = member_client.post(missing_path, {}, format="json")
+    refused = member_client.post(cancel_url(space, registration, staff=True), {}, format="json")
+    assert (missing.status_code, missing.json()["code"]) == (404, "not_found"), missing.content
+    assert (refused.status_code, refused.json()["code"]) == (404, "not_found"), refused.content
+    assert refused.content == missing.content
     member.access_status = User.AccessStatus.RESTRICTED
     member.save(update_fields=["access_status"])
     assert client_for(member).post(cancel_url(space, registration), {}, format="json").status_code == 403

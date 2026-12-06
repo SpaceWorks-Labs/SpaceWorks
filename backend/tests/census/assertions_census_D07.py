@@ -157,10 +157,10 @@ def success_contract(op):
     fields = tuple(key for key, field in schema.fields.items()
                    if (field.required or field.read_only) and not field.write_only)  # write-only never appears in a response
     # 1290 sweep: the bearer is documented as creation-only by the shared serializers; backend/apps/events/serializers_ticketing.py:14,37 and views_invites.py:58-71 and views_ticketing.py:58-71
-    if op.method == "POST" and op.bare_name in {"admin-event-invite-revoke", "admin-event-promo-revoke"}:
+    if op.method == "POST" and getattr(op, "bare_name", None) in {"admin-event-invite-revoke", "admin-event-promo-revoke"}:
         assert schema.fields["code"].help_text == "Returned once on creation only."
         fields = tuple(key for key in fields if key != "code")
-    if (op.bare_name, op.method) in PII_PROJECTIONS:
+    if (getattr(op, "bare_name", None), op.method) in PII_PROJECTIONS:
         # 1290 sweep: repin the ordinary staff projection and require both lifecycle and privacy facts; backend/apps/accounts/pii_presentation.py:119-131, serializers_staff_invitations.py:18-35 and backend/apps/admin_api/serializers_staff_roles.py:59-78
         assert schema.fields["pii_masked"].read_only and not schema.fields["pii_masked"].required
         fields = tuple(key for key in fields if key != "pii_masked")
@@ -198,13 +198,13 @@ def require_success(op, response, contract=None):
                  and isinstance(data["count"], int) and data["count"] >= len(data["results"]))
     else:
         valid = isinstance(data, dict) and bool(fields) and set(fields) <= data.keys()
-        if op.bare_name in EMPTY_IS_THE_RESULT:  # the declared field is present and typed; the exact body is pinned by the adapter
+        if getattr(op, "bare_name", None) in EMPTY_IS_THE_RESULT:  # the declared field is present and typed; the exact body is pinned by the adapter
             valid = valid and all(data[key] is not None for key in fields)
         else:
             valid = valid and any(data[key] is not None and data[key] != "" and data[key] != [] and data[key] != {}
                                   for key in fields)
     # 1290 sweep: revocation must project its timestamp and must never return the creation bearer; backend/apps/events/views_invites.py:67-70 and views_ticketing.py:67-70
-    if valid and getattr(op, "method", None) == "POST" and op.bare_name in {"admin-event-invite-revoke", "admin-event-promo-revoke"}:
+    if valid and getattr(op, "method", None) == "POST" and getattr(op, "bare_name", None) in {"admin-event-invite-revoke", "admin-event-promo-revoke"}:
         valid = bool(data["revoked_at"]) and "code" not in data
     if not valid:
         raise ControlRefused((op.key, "home control lacks the declared result witness", fields, data))

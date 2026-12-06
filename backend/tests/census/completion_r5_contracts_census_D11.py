@@ -38,19 +38,24 @@ class Command:
     refusals: tuple
     poison: tuple = ()     # (field, drf_code)
     method: str = "POST"
+    # Audit rows the notification worker adds AFTER the command's own rows (actor-less, so outside the per-row owner
+    # check): exact ordered actions, measured on the eager worker. A changed fan-out fails the exact delta.
+    notices: tuple = ()
     # Whether the route names its makerspace (decides the no-standing answer).
     tenant_path: bool = False
 
 
+INTENTS = ("notification.intent_created", "notification.intent_created")  # measured in ib1r-8
+
 COMMANDS = (
     Command("lending_review", REVIEW + "AcceptRequestView", 200, ("request.accepted",), "",
-            ("input", "state", "action"), ("accepted_quantities", "not_a_list")),
+            ("input", "state", "action"), ("accepted_quantities", "not_a_list"), notices=INTENTS),
     Command("lending_review", REVIEW + "RejectRequestView", 200, ("request.rejected",), "",
-            ("input", "state", "action"), ("reason", "invalid")),
+            ("input", "state", "action"), ("reason", "invalid"), notices=INTENTS),
     Command("lending_handover", HANDOVER + "AssignBoxView", 200, ("box.assigned", "box.scanned"),
             "", ("input", "state", "action"), ("box_code", "invalid")),
     Command("lending_review", DEPTH + "StaffRequestCancelView", 200, ("request.cancelled",), "",
-            ("input", "state", "action", "tenant"), ("reason", "invalid"), tenant_path=True),
+            ("input", "state", "action", "tenant"), ("reason", "invalid"), notices=INTENTS, tenant_path=True),
     Command("problem_reports", PROBLEMS + "ProblemReportResolveView", 200, ("public_problem.resolved",),
             "reports", ("absent", "action", "tenant"), tenant_path=True),
     Command("problem_reports", PROBLEMS + "ProblemReportTriageView", 200, ("problem_report.triaged",),

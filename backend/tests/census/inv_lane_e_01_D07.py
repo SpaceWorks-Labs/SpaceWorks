@@ -263,9 +263,9 @@ RELATED_DECLARATIONS = _declarations()
 # Obligation 3, reviewed N/A: resolver-internal reads. The origin-scope resolver compares the named space with the caller's
 # selected makerspace and refuses a mismatch (uniform refusal, decision 625); the value selects no object.
 SOURCE_INPUT_EXEMPTIONS = {
-    ("apps/makerspaces/origin_scope_routes.py", 135, "makerspace_id"):
+    ("apps/makerspaces/origin_scope_routes.py", 144, "makerspace_id"):
         "resolver-internal read: the body-scoped space id is compared with the selected makerspace by the origin-scope resolver, which refuses a mismatch; selects no object",
-    ("apps/makerspaces/origin_scope_routes.py", 212, "makerspace_id"):
+    ("apps/makerspaces/origin_scope_routes.py", 221, "makerspace_id"):
         "resolver-internal read: a pinned space id bounds the QR payload lookup and is compared with the selected makerspace by the origin-scope resolver; selects no object",
 }
 

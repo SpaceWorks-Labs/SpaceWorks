@@ -37,6 +37,7 @@ EXPECTED = {
     ("admin-booking-website-release", "POST"): ["booking.website_released"],
     ("container-detail", "PATCH"): ["container.moved"],
     ("admin-machine-detail", "PATCH"): ["machine.updated"],
+    ("admin-machine-tagout", "POST"): ["machine_downtime.started"],
     ("admin-shop-product", "PATCH"): ["shop.product_updated"],
     ("admin-shop-product", "DELETE"): ["shop.product_archived"],
     ("admin-shop-variant", "DELETE"): ["shop.variant_archived"],
@@ -113,6 +114,13 @@ def check_effect(op, objects, response):
             variant = objects["shop_variant"]
             variant.refresh_from_db()
             assert variant.is_active is False and variant.archived_at == row.archived_at
+    elif name == "admin-machine-tagout":
+        # The 201 body is the machine's tag-out STATE (no `id`): one open tag-out period, started with the given reason.
+        from apps.machines import tagout
+        from apps.machines.models import MachineDowntime
+        period = MachineDowntime.objects.get(machine=row, kind=tagout.KIND, ended_at__isnull=True)
+        assert (period.reason, response.data["tagged_out"], response.data["current"]["id"]) == (
+            "Switch proof", True, period.pk)
     elif name == "admin-shop-variant-stock":
         row.refresh_from_db()
         assert row.on_hand == 1

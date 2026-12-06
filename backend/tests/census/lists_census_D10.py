@@ -112,7 +112,7 @@ def seed(w, kind, count, *, foreign=False, route=None):
             provider="unclaimed", amount=Decimal("1.00"), currency="inr") for row in requests]
     elif kind == "directory":
         rows = Makerspace.objects.bulk_create([Makerspace(name=label, slug=f"d10-directory-{i}",
-            public_site_enabled=True) for i, label in enumerate(labels)])
+            public_code=f"Z{i:03d}", public_site_enabled=True) for i, label in enumerate(labels)])
     else:
         raise AssertionError(f"Unclassified adapter: {kind}")
     if route == "public-makerspaces":

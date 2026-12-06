@@ -1,5 +1,6 @@
 """Only fully proven scalar/non-state pipelines can earn generated reasons."""
 from dataclasses import replace
+from inspect import getsourcefile, getsourcelines
 
 import pytest
 from drf_spectacular.utils import extend_schema
@@ -11,7 +12,7 @@ from apps.audit import services as audit
 from apps.inventory.models import Category
 from apps.makerspaces.guards import require_module
 from tests.census.discovery_census_D10 import ReadRoute
-from tests.census.generated_routes_census_D10 import non_state_reason, scalar_reason
+from tests.census.generated_routes_census_D10 import non_state_reason, scalar_reason, write_inventory
 from tests.census.generated_source_census_D10 import SourceGap
 from tests.census.input_inventory_census_D09 import Operation
 
@@ -150,14 +151,32 @@ email_validator = EmailValidator()
 class WithCallable(Create):
     @owning
     def perform_create(self, serializer):
+        # 1290 sweep: declare the same RBAC action as the base fixture; backend/apps/admin_api/permissions.py:50
+        require_module(self.kwargs["makerspace_id"], "public_inventory")
+        require_action(self.request.user, rbac.Action.EDIT_INVENTORY, self.kwargs["makerspace_id"])
         email_validator("staff@example.test")
         row = serializer.save(makerspace_id=self.kwargs["makerspace_id"])
         audit.record(self.request.user, "category.created", makerspace=row.makerspace, target=row)
 
 
-def test_unhashable_validator_retains_its_named_gap_and_cannot_abort_the_route_inventory():
-    with pytest.raises(SourceGap, match="EmailValidator.*no-lifecycle projection"):
-        non_state_reason(operation(WithCallable))
+# 1290 sweep: assert the opaque-call gap at the validator call after RBAC compilation; backend/tests/census/generated_routes_census_D10.py:164
+def test_unhashable_validator_retains_its_named_gap_and_cannot_abort_the_route_inventory(monkeypatch):
+    from tests.census import discovery_census_D10, input_inventory_census_D09
+
+    operations = (operation(WithCallable), operation(Create))
+    routes = tuple(ReadRoute(op.key, op.name, op.path, cls.post, False, op.method, cls)
+                   for op, cls in zip(operations, (WithCallable, Create), strict=True))
+    monkeypatch.setattr(discovery_census_D10, "http_routes", lambda: routes)
+    monkeypatch.setattr(input_inventory_census_D09, "operations", lambda: operations)
+
+    handler = WithCallable.perform_create
+    lines, start = getsourcelines(handler)
+    validator_line = next(number for number, line in enumerate(lines, start)
+                          if line.strip() == 'email_validator("staff@example.test")')
+    reasons, gaps = write_inventory.__wrapped__()
+    assert gaps == {operations[0].key: f"{getsourcefile(handler)}:{validator_line}: "
+                                     "opaque resolved call needs its no-lifecycle effect proof"}
+    assert reasons.keys() == {operations[1].key}
 
 
 def test_unrelated_compiler_type_errors_remain_failures(monkeypatch):

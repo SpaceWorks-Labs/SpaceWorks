@@ -19,6 +19,12 @@ _FIN = ("manage_makerspace", "manage_members", "view_finance")
 _DON = ("manage_donations", "view_finance")
 
 ROWS = (
+    # 1290 sweep: an Event Manager needs the explicit embed settings delegation after the tenant event gate; backend/apps/events/views_event_surface_settings.py:64-75 and embed_policy.py:26-31
+    ("apps.events.views_event_surface_settings", "EventEmbedPolicyView", "PUT",
+     (("all", ("manage_events",)), ("settings_authority", ("events", "event_embed_policy")))),
+    # 1290 sweep: the event settings delegation is tested by a real report-switch change; backend/apps/events/views_event_surface_settings.py:112-122 and report_switches.py:41-54
+    ("apps.events.views_event_surface_settings", "EventReportSwitchesView", "PATCH",
+     (("all", ("manage_events",)), ("settings_authority", ("events", "reports.event_pdf")))),
     ("apps.admin_api.views_financial_year", "FinancialYearView", "PUT",
      (("any", _FIN), ("settings_authority", ("finance", "finance.financial_year_start_month")))),
     ("apps.payments.donations.views_staff", "DonationSettingsView", "PUT",

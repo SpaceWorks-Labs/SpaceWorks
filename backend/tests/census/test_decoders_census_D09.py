@@ -49,13 +49,23 @@ def test_every_write_has_a_concrete_input_adapter(record_property):
     with seed_context(transactional=True):
         world = seeded_world()
         unresolved, built = missing_adapter_attempts(
-            candidates, world, probe=probes.prepared_corpus)
+            candidates, world, probe=probes.prepared_corpus, isolated_programme=True)
     assert set(unresolved) | set(built) == set(missing)
     counts = family_counts([op for op in OPERATIONS if op.key in missing], unresolved, built)
     report(record_property, "decoder", candidates, unresolved, set(built), outcomes={**unresolved, **built})
-    assert unresolved == {}, {"missing_input_adapters": unresolved, "missing_count": len(unresolved),
-                              "completion_family_counts": counts,
-                              "factory_built": sorted(built)}
+    if unresolved:
+        # 1290 sweep: keep the per-mount failure visible even when pytest truncates mapping diffs;
+        # backend/apps/devices/views_adapter.py:63, backend/apps/integrations/notification_slack_views.py:129
+        details = "\n".join(f"{key}: {outcomes}" for key, outcomes in sorted(unresolved.items()))
+        pytest.fail(f"{len(unresolved)} missing input adapters. Family counts {counts}\n{details}", pytrace=False)
+
+
+def test_device_adapter_event_one_of_matches_the_runtime_decoder():
+    # 1290 sweep: check each envelope kind and the registered payload bounds; backend/apps/devices/openapi_adapter.py:82-90 and backend/apps/devices/services_adapter_status.py:105-110
+    from tests.census.adapters.d09_device_events import assert_event_value_outcomes
+
+    operation, = [op for op in OPERATIONS if (op.method, op.path) == ("POST", "/api/v1/device/adapter/v1/events")]
+    assert_event_value_outcomes(operation)
 
 
 @pytest.mark.parametrize("operation", tuple(decoder_case(op, "root") for op in decoder_inventory()[0]))

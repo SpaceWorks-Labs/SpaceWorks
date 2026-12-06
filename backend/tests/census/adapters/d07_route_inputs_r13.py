@@ -20,6 +20,8 @@ QUIZ_SCHEMA = {
 ROUTE_FACTS = {
     "admin-quizzes": {"title": "D07 census test", "schema": QUIZ_SCHEMA},  # POST (a GET has no input)
     "admin-quiz-preview": {"schema": QUIZ_SCHEMA},
+    # 1290 sweep: grade the open answer on the submitted attempt; backend/apps/forms_quiz/views_results.py:120-125
+    "admin-quiz-attempt-grade": {"scores": {"o1": 2}},
     # SecuritySettingsUpdateSerializer.values is a free dict; the sampler sends {} ("Send at least one setting"). The key is the
     # documented example (an int setting inside its bounds).
     "admin-eligibility-area": {"rule": {"audience": "signed_in"}},  # eligibility_schema: a closed rule language
@@ -51,7 +53,12 @@ def attempt_row(world):
     """A pending-review attempt (the open question awaits grading), taken by the world's actor (an active member)."""
     from apps.forms_quiz import services_attempts
     from apps.forms_quiz.models import Quiz
+    from apps.makerspaces.models import MakerspaceMembership
+    from tests.census.inv_lane_a_01_D07 import _ensure_member
     from tests.census.adapters.d07_models import local_row
+    # 1290 sweep: submit as an active community member, including when the fixture actor also holds staff authority; backend/apps/forms_quiz/services_attempts.py:54-61
+    if not MakerspaceMembership.objects.filter(makerspace=world.space, user=world.actor, status="active").exists():
+        _ensure_member(world)
     quiz = local_row(Quiz, world)
     return services_attempts.submit_attempt(world.actor, quiz, {
         "c1": {"option_id": "b"}, "o1": "because"})

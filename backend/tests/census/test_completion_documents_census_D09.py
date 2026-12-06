@@ -68,9 +68,13 @@ def test_every_document_nested_and_polymorphic_mount_constructs_both_transport_i
     # This intentionally retains all unmet domain/protocol prerequisites by key.
     # Construction does not certify the hostile corpus or HTTP. Those retain
     # their independent guards and known strict product-defect parameters.
-    missing, built = missing_adapter_attempts(selected, worlds.ordinary, domains=worlds)
+    # 1290 sweep: construct event worlds without a caller-held domain lock;
+    # backend/apps/events/services_write_boundary.py:129, backend/apps/events/credentials/preparation.py:27
+    missing, built = missing_adapter_attempts(selected, worlds.ordinary, domains=worlds, isolated_programme=True)
     counts = family_counts(selected, missing, built)
-    assert missing == {}, {"completion_family_counts": counts, "named_construction_gaps": missing}
+    if missing:
+        details = "\n".join(f"{key}: {outcomes}" for key, outcomes in sorted(missing.items()))
+        pytest.fail(f"{len(missing)} unconstructed mounts. Family counts {counts}\n{details}", pytrace=False)
 
 
 def test_large_finite_document_grammar_constructs_a_bounded_valid_witness():

@@ -10,9 +10,8 @@ class NativePublicReadAdmissionError(AssertionError):
     """Only the log-confirmed legacy native public-read refusal may xfail."""
 
 
+# `public-inventory-categories` left this table when surface_policy._LEGACY_PUBLIC_READS admitted it for the native client.
 NATIVE_READ_DEFECTS = {
-    "public-inventory-categories":
-        "CENSUS-D10-7: surface_policy.py:220 admits only legacy public-inventory, not categories",
     "public-makerspaces":
         "CENSUS-D10-7: surface_policy.py:220 admits only legacy public-inventory, not the directory",
 }

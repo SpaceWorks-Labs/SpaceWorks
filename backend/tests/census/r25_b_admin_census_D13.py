@@ -188,7 +188,9 @@ def _stripe_onboarding(space, key):
     from apps.admin_api import views_payment_settings as views
     with mock.patch.object(views, 'hosts_other_spaces', return_value=True), \
             mock.patch.object(views, 'create_onboarding', return_value='https://connect.example.test/x'):
-        return gated(lambda: views.StripeConnectOnboardingView().post(request_of(), space.pk), key)
+        # gate_local_action(before=require_module) reads the switch on line 132 only for standing staff without the action;
+        # the second read (line 134) is the superadmin's: run the real view once as each, as the r18 dual cases do.
+        return both(space, key, lambda user: views.StripeConnectOnboardingView().post(ns(user=user), space.pk))
 
 
 def seed_delegate(space):
@@ -268,8 +270,8 @@ CASES = {
     'r25b_term_renewal': space_case(ADMIN + 'views_membership_renewal_approval.py',
                                     'MembershipTermApproveRenewalView.post', MEMBERSHIP, _term_renewal,
                                     modules=MEMBERSHIP, seed=seed_term),
-    'r25b_stripe_onboarding': space_case(ADMIN + 'views_payment_settings.py', 'StripeConnectOnboardingView.post',
-                                         ('payments',), _stripe_onboarding),
+    'r25b_stripe_onboarding': dual_case(ADMIN + 'views_payment_settings.py', 'StripeConnectOnboardingView.post',
+                                        ('payments',), _stripe_onboarding, seed=seed_member_staff),
     'r25b_recipient_access': value_case(ADMIN + 'views_recipient_rules.py', '_access',
                                         ('feature:notifications.delegated_recipients',), _recipient_access,
                                         lambda key, on: 'allowed' if on else 'denied', modules=('machines', 'notifications'),

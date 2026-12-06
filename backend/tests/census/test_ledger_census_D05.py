@@ -27,7 +27,7 @@ def money_world(db, ensure_global_pii_write_fence, request):
     fixtures (r1: 195 setup errors). Rows and settings must also be isolated
     between currencies; never bypass the production fence to share a world.
     """
-    lane = request.module.__name__.rsplit(".", 1)[-1].removeprefix("test_").removesuffix("_census_D05")
+    lane = request.module.__name__.rsplit(".", 1)[-1].removeprefix("test_").removesuffix("_census_D05")[:20]  # the slug column is 50 chars; long importing module names must not overflow it
     # Warm orchestration slots may retain an earlier run's fixture slug.
     space, actor = pricing_space("census-d05-" + lane + "-" + uuid4().hex[:10], "billing.documents")
     subjects = {domain: subject(space, domain) for domain in CHARGE_DOMAINS}

@@ -180,7 +180,7 @@ WRITERS = (
     ('apps/admin_api/views_notification_recipients.py::NotificationRecipientsView.patch', '2472109318563eb5c6fe587f42e6f63b3e39e39ec996970934df71cf46a5f16f'),
     ('apps/admin_api/views_notification_rules.py::NotificationRulesView.patch', '6c1928f6422b1cc82803dcd2f79b384d10bc34a42bebe471d0cb9bc42a10f382'),
     ('apps/admin_api/views_payment_settings.py::MakerspacePaymentSettingsView.patch', 'fa1c1bed09a30b015f7e821f0f41bb9010fc1ae705de9aaa2da96d1895145e7e'),
-    ('apps/admin_api/views_payment_settings.py::StripeConnectOnboardingView.post', '2438cd02b07631d36909b8a0115da9c0f7691f900e1ae36e40c02ee7a2cf9364'),
+    ('apps/admin_api/views_payment_settings.py::StripeConnectOnboardingView.post', '2c609f971d4f29edf5e66f8fda5cf71402e84328499a1d8f4fdea6a3ce83214a'),
     # 1290 sweep: records changed setting names in the audit; its reviewed guard still holds at backend/apps/admin_api/views_platform.py:111 (the singleton is locked and the save and audit share one transaction under the superadmin and reauthentication checks at lines 103-105)
     ('apps/admin_api/views_platform.py::PlatformEmailSettingsView.perform_update', 'e976c61cc6ff9402364688e494133f0c049483715c85300f5fca1e638a7576be'),
     ('apps/admin_api/views_platform_cross_space.py::PlatformInboxView.get', '6826f965d28b212c953e1fbd1582ea057354f33dc0f6e5ea14efa85fbd9e0497'),
@@ -188,7 +188,7 @@ WRITERS = (
     ('apps/admin_api/views_platform_defaults.py::PlatformAdminListView.get', '121f3866398cfefeaa01fc44d5707451843fb067ccb6d756be99f644b9b22ee9'),
     ('apps/admin_api/views_platform_payments.py::PlatformStripeConnectSettingsView.perform_update', 'bf4378d3fa99ee9603eda5f2108e4f31f119abf0aabdfac60938261f0b9e6eb3'),
     ('apps/admin_api/views_platform_social.py::PlatformSocialAuthSettingsView.perform_update', 'e4c766730de908f6e516a9d7cc01161165b1c9ce0a075109fac1b5ba27c3b07e'),
-    ('apps/admin_api/views_subdomain_requests.py::SubdomainRequestListCreateView.create', '324a1fcd4090e0ff38cb6d870fe815ee8036207489887627e128af8ef0a73e82'),
+    ('apps/admin_api/views_subdomain_requests.py::SubdomainRequestListCreateView.create', 'defeca7b18b7a1bcc7fbeafe588866cf9c9156b1e929b4a85efcca597b246a18'),
     ('apps/admin_api/views_user_access.py::RestoreUserAccessView.post', 'e2e45dc8cbea43d56cdcc47e2aeda3a3e51ad29964d135f7e4296b58db99c5b0'),
     ('apps/admin_api/views_user_access.py::RestrictUserView.post', '2d49d2ebd8ba431e557e5c477bb967fc7cb015933cb072958034d54d22b424a1'),
     ('apps/analytics/db_ddl.py::privileges', '57a9baf7e69e9b8151cf8c1a6805660fcf899eb33960081a5602f156ec5d5d9d'),

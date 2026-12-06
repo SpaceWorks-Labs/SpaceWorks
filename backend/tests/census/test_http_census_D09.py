@@ -13,6 +13,7 @@ from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
 from tests.census.corpus_census_D09 import DEEP_JSON, MALFORMED_JSON, ROOT_CORPUS
+from tests.census.generated_inventory_census_D09 import CLIENTS, PROVEN, client_join
 from tests.census.input_inventory_census_D09 import operations
 from tests.census.adapters.d09_depth import decoder_accepts
 from tests.census.adapters.d09_crud import family_operations
@@ -27,6 +28,35 @@ PARTIAL_HTTP_KEYS = frozenset(op.key for op in LOGIN_WRITES)
 COMPLETE_HTTP_KEYS = frozenset(operation.key for operation in family_operations())
 EXEMPTIONS = {}
 OPEN_HTTP_GAPS = json.loads(Path(__file__).with_name("open_http_gaps_census_D09.json").read_text(encoding="utf-8"))
+GAP_KINDS = (*CLIENTS, "source_discovery")
+
+
+def http_gap_identities(gaps):
+    identities = []
+    for mount, facts in gaps.items():
+        if "owner" in facts:
+            identities.append((mount, "source_discovery"))
+        else:
+            assert facts and facts.keys() <= set(CLIENTS), (mount, facts)
+            identities.extend((mount, transport) for transport in facts)
+    return sorted(identities)
+
+
+def test_http_gap_identities_keep_source_and_each_unproven_transport():
+    _, gaps = client_join(
+        {"both", "browser-only", "native-only", "proven"},
+        {"no-plan": {"owner": "View", "missing_fact": "No source plan"}},
+        {
+            "both": {"browser": "missing", "native": "missing"},
+            "browser-only": {"browser": PROVEN, "native": "missing"},
+            "native-only": {"browser": "missing", "native": PROVEN},
+            "proven": {"browser": PROVEN, "native": PROVEN},
+        },
+    )
+    assert http_gap_identities(gaps) == [
+        ("both", "browser"), ("both", "native"), ("browser-only", "native"),
+        ("native-only", "browser"), ("no-plan", "source_discovery"),
+    ]
 
 
 def error_codes(value):
@@ -141,12 +171,19 @@ def test_every_resolver_write_has_the_complete_http_hostile_corpus(record_proper
             [op for op in selected if op.key in http_gaps], seeded_world())
     assert set(http_gaps) | proven == set(missing)
     assert set(unresolved) | set(built) == set(http_gaps)
-    missing = sorted(http_gaps)
     counts = family_counts([op for op in selected if op.key in http_gaps], unresolved, built)
-    # The D09 inventory is explicitly unfinished (reports/codex/CENSUS-D09-CLOSE.md): the still-open mounts are pinned
-    # in open_http_gaps_census_D09.json so only a NEW gap or a closed one fails; the pin is regenerated from this payload.
-    if missing != OPEN_HTTP_GAPS:
-        print("D09_OPEN_HTTP_GAPS_JSON", json.dumps(missing))
-    assert sorted(set(missing) - set(OPEN_HTTP_GAPS)) == [], {"new_D09_http_gaps": sorted(set(missing) - set(OPEN_HTTP_GAPS))}
-    assert sorted(set(OPEN_HTTP_GAPS) - set(missing)) == [], {"closed_D09_http_gaps_remove_from_pin": sorted(set(OPEN_HTTP_GAPS) - set(missing))}
+    # Each pin is a [mount, kind] pair. A source-discovery gap has no transport plan.
+    identities = http_gap_identities(http_gaps)
+    if [list(identity) for identity in identities] != OPEN_HTTP_GAPS:
+        print("D09_OPEN_HTTP_GAPS_JSON", json.dumps(identities), flush=True)
+    assert isinstance(OPEN_HTTP_GAPS, list) and all(
+        isinstance(pin, list) and len(pin) == 2 and isinstance(pin[0], str)
+        and pin[0].strip() and pin[1] in GAP_KINDS for pin in OPEN_HTTP_GAPS
+    ), "D09 HTTP pins must be [mount, kind] pairs"
+    pinned = [tuple(pin) for pin in OPEN_HTTP_GAPS]
+    assert pinned == sorted(set(pinned)), "D09 HTTP pins must be sorted and unique"
+    assert identities == pinned, {
+        "new_D09_http_gaps": sorted(set(identities) - set(pinned)),
+        "closed_D09_http_gaps_remove_from_pin": sorted(set(pinned) - set(identities)),
+    }
     assert counts is not None

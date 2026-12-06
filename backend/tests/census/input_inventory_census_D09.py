@@ -35,6 +35,10 @@ class Operation:
     name: str
 
     @property
+    def bare_name(self):
+        return self.name.rsplit(":", 1)[-1]  # 1290 sweep: d07_inputs.input_schema keys the D10 factory by bare URL name
+
+    @property
     def key(self):
         return f"{self.method} {self.path} [{self.name}; {self.view_key}]"
 

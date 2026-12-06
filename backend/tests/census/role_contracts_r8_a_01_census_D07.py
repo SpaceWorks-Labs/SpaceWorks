@@ -8,7 +8,7 @@
 * `MemberRegisterBulkView.post` / `JoinRequestBulkDecideView.post`: `staff_space(...)` -> `_makerspace(actor, id, MANAGE_MEMBERS)`.
 * `StaffSearchView.get`: `visible_space` is standing only; each entity list then SHAPES the result by the caller's own
   actions ("Disabled or unauthorized entity lists contribute no hits"), so nothing refuses a role with standing.
-* `MemberActivityView.get`: ANY area action (decision 248) else `deny_local` (403 with standing).
+* `MemberActivityView.get`: ANY area action (decision 248), with handover-only desks refused by `deny_local`.
 * bookings: `get_space(...)` / `booking_authority.can(...)` are the grant clause (MANAGE_BOOKINGS tenant authority or a
   space grant); the queue and issue list scope spaces through `spaces_for` (a MANAGE_BOOKINGS FILTER whose empty result
   is refused 403 by `_reservation_spaces`); issue resolve is the same FILTER (product fix below).
@@ -36,7 +36,9 @@ ROWS = (
     ("apps.admin_api.views_member_register_bulk", "MemberRegisterBulkView", "POST", (("all", ("manage_members",)),)),
     ("apps.admin_api.views_membership_desk", "JoinRequestBulkDecideView", "POST", (("all", ("manage_members",)),)),
     ("apps.admin_api.search", "StaffSearchView", "GET", (("standing_only", ()),)),
-    ("apps.admin_api.views_member_activity", "MemberActivityView", "GET", (("any", _AREAS),)),
+    # 1290 sweep: pin the documented handover-only exclusion and retain the area-action check; backend/apps/admin_api/views_member_activity.py:68-81,87-100
+    ("apps.admin_api.views_member_activity", "MemberActivityView", "GET",
+     (("any_except", (*_AREAS, "refuse_handout_only")),)),
     ("apps.bookings.views_arrival", "BookingArrivalReverseView", "POST", _GRANT),
     ("apps.bookings.views_admin_booking_readiness", "StaffBookingReadinessView", "GET", _GRANT),
     ("apps.bookings.views_admin_booking_readiness", "BookingReadinessView", "GET",

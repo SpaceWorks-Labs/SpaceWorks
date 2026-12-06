@@ -28,11 +28,27 @@ def early_answer(op):
 SESSION_ONLY_READS = frozenset({
     ("events-programme-admin-prize-payouts", "GET"), ("events-programme-admin-prize-claims", "GET"),
     ("events-programme-admin-peoples-choice-payouts", "GET"),
+    # 1290 sweep: full payee details and PAN require an interactive session even on a POST read; backend/apps/events/judging/views_prize.py:85-94 and backend/apps/payments/payout_session.py:17-27
+    ("events-programme-admin-prize-claim-reveal", "POST"),
+    # 1290 sweep: insist on the same session-only rule when the finance detail includes payee and payout data; backend/apps/payments/payout_session.py:17-27 and backend/apps/payments/event_payouts/views_finance.py:31-42
+    ("finance-event-payout-detail", "GET"),
+    # 1290 sweep: require a live interactive session on finance, retained attachments and payout commands on both mounts; backend/apps/payments/views_finance.py:147-151 and event_payouts/authority.py:17-23
+    ("finance-event", "GET"),
+    ("finance-event-attachment-download", "GET"),
+    ("finance-event-payout-dashboard", "GET"),
+    ("finance-event-payout-acknowledge-eligibility", "POST"),
+    ("finance-event-payout-cancel", "POST"),
+    ("finance-event-payout-hold", "POST"),
+    # 1290 sweep: require a full session before the stage-response finance role check; backend/apps/events/staged_forms/views_admin.py:142-147 and backend/apps/payments/event_payouts/authority.py:23
+    ("admin-event-stage-response-finance-detail", "GET"),
 })
 FULL_SESSION_REQUIRED = (403, "full_session_required")
 # Targetless cross-event lists that are web-only (decisions 173/494/524): a fixed staff device cannot resolve a makerspace
 # target, so a native session is refused 403 `permission_denied` whatever its role (round 14 lane D).
-NATIVE_WEB_ONLY = frozenset({("events-programme-admin-my-application-reviews", "GET")})
+NATIVE_WEB_ONLY = frozenset({
+    ("events-programme-admin-my-application-reviews", "GET"),
+    ("admin-organized-event-list", "GET"),  # 1290 sweep: preserve the native refusal of organizer-derived authority; backend/apps/makerspaces/origin_scope_routes_mobstaff.py:52-72
+})
 
 
 def native_session_only(op, transport):

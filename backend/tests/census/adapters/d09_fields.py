@@ -16,6 +16,8 @@ SAFE_INTEGERS = {
     "apps.events.serializers_loan_context.SafeInteger",
     "apps.devices.serializers_integrations.ClampedNumber",
 }
+# 1290 sweep: wall-clock input is local and offset-free; backend/apps/notifications/serializers_notices.py:19
+WALL_CLOCK = "apps.notifications.serializers_notices.WallClockField"
 PLAIN_TEXT = {
     "rest_framework_simplejwt.serializers.PasswordField",
 }
@@ -38,6 +40,8 @@ def plain_json(field):
 
 def custom_invalid(field):
     key = owner(field)
+    if key == WALL_CLOCK:
+        return ({"bad": True}, [], "text", 7, 1.25, True), "invalid"
     if key in SAFE_INTEGERS:
         return ({"bad": True}, [], "text", True), "invalid"
     if key == "apps.forms_schema.serializers.CustomFormSchemaField":
@@ -46,6 +50,8 @@ def custom_invalid(field):
     if key == "apps.events.serializers_certificate_templates.CertificateParametersField":
         return (7, "text", True), "invalid"
     if plain_json(field):
+        if machine_document(field) is not None:
+            return ({"bad": True}, 7, 1.25, True), "invalid"
         return (), None
     return None
 
@@ -88,7 +94,7 @@ def max_items_boundaries(field):
 
 def custom_text(field):
     """Exact rejection codes for the fixed TEXT_CORPUS, or None for base handling."""
-    if owner(field) in SAFE_INTEGERS | REJECTED_TEXT:
+    if owner(field) in SAFE_INTEGERS | REJECTED_TEXT | {WALL_CLOCK}:
         return ("invalid",)
     if owner(field) == "apps.forms_schema.serializers.CustomFormSchemaField":
         return (("invalid", "invalid") if field.form_context is not None else ("invalid",))
@@ -97,11 +103,32 @@ def custom_text(field):
     if plain_json(field) and field.validators:
         if max_items_limit(field) is not None:
             return None  # Proven per value by max_items_oracle in d09_probes.text.
-        names = {(getattr(v, "__module__", ""), getattr(v, "__name__", "")) for v in field.validators}
-        if names in ({("apps.machines.models_materials", "validate_colours")},
-                     {("apps.machines.public_detail_validation", "validate_public_fields")}):
-            return ("invalid",)  # Both validators require a list, not a corpus string.
-        raise AssertionError((owner(field), "Missing validated-JSON oracle", names))
+        if machine_document(field) is None:
+            raise AssertionError((owner(field), "Missing validated-JSON oracle", field.validators))
+    return None
+
+
+def machine_document(field):
+    from apps.core.input_bounds import MaxItemsValidator
+    from apps.machines.models_materials import validate_colours
+    from apps.machines.public_detail_validation import validate_public_fields
+
+    if not plain_json(field):
+        return None
+    validators = tuple(type(v) if type(v) is MaxItemsValidator else v for v in field.validators)
+    # 1290 sweep: length and list checks both run in declaration order;
+    # backend/apps/machines/views_materials.py:58, backend/apps/machines/models_materials.py:7,
+    # backend/apps/machines/serializers_machines.py:169, backend/apps/machines/public_detail_validation.py:2
+    if validators == (MaxItemsValidator, validate_colours):
+        return 100, (["Natural"], [f"Colour {n}" for n in range(100)]), (
+            [], ["Natural", "natural"], [" "], [1], ["x" * 101])
+    if validators == (MaxItemsValidator, validate_public_fields):
+        return 2, ([], ["training", "queue_eta"]), (["training", "training"], ["unknown"], [{}])
+    # Preserve the standalone validator contract if used without the size cap.
+    if validators == (validate_colours,):
+        return None, (["Natural"],), ([], ["Natural", "natural"])
+    if validators == (validate_public_fields,):
+        return None, ([], ["training", "queue_eta"]), (["training", "training"], ["unknown"])
     return None
 
 

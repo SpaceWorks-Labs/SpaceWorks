@@ -234,15 +234,17 @@ def _probe(op, converter, selector, model, kind, transport, world):
         prepared = prepare(op, home, transport=transport)
     assert str(prepared.bindings.get(selector)) == str(local), (op.key, selector, prepared.bindings)
     if transport == "native" and (shard.browser_only(op) or shard.native_web_only(op)):
-        # A route that is browser-only BY DESIGN refuses every native session before it reads a slot: the proof is that a foreign and a
-        # missing value get the same refusal (status, code and body), and that the refusal is the documented one.
+        targets = (foreign, missing)
+        if shard.native_web_only(op):
+            admitted(op, clients["browser"], prepared)  # Valid local crew request, rolled back.
+            targets = (local, foreign, missing)
         refused = []
-        for target in (foreign, missing):
+        for target in targets:
             with no_domain_writes(route_name=op.bare_name):
                 refused.append(send(client, op, body=prepared.body, query=prepared.query, bindings={**prepared.bindings, selector: target}))
-        assert [answer(r) for r in refused] == [(403, "permission_denied")] * 2, [(answer(r), r.data) for r in refused]
+        assert [answer(r) for r in refused] == [(403, "permission_denied")] * len(targets), [(answer(r), r.data) for r in refused]
         # (the origin scope of apps/makerspaces/origin_scope.py can answer before browser_firebase_permissions.py:23, so the text is not pinned)
-        assert refused[0].data == refused[1].data, [r.data for r in refused]
+        assert all(r.data == refused[0].data for r in refused[1:]), [r.data for r in refused]
         return
     if not platform_only(op) and not early(op):
         (committed_control if wkind == "committed" else admitted)(op, client, prepared)

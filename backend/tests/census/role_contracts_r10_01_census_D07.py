@@ -44,7 +44,9 @@ ROWS = (
     (_M + "views_configuration", "HelpTypeDetailView", "GET", _GRANT),
     (_M + "views_configuration", "ConflictView", "GET", _GRANT),
     (_M + "views_configuration", "MentorProfileView", "GET", _GRANT),
-    (_M + "views_completion", "TeamExportView", "GET", _GRANT),
+    # 1290 sweep: event authority alone does not admit private roster exports; backend/apps/events/mentoring/import_export.py:48-55,69-72
+    (_M + "views_completion", "TeamExportView", "GET", _GRANT + (
+        ("all", ("view_audit",)), ("refusal_code", ("report_permission_required", "when:manage_events")))),
     (_M + "views_chat_alerts", "MentorAlertRoutesView", "GET", _GRANT),
     ("apps.events.programme.views_insights", "SpaceEventInsightsView", "GET", (("all", ("manage_events",)),)),
     ("apps.integrations.notification_api_channels", "ChannelListView", "GET", _MANAGER),

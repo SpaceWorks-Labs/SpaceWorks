@@ -686,6 +686,12 @@
  "apps.admin_api.views_machine_bookings.MachineBookingListView": {
   "GET": [
    [
+    "all",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
     "filter",
     [
      "manage_machines"
@@ -1315,14 +1321,6 @@
  },
  "apps.admin_api.views_machine_session_settings.MachineTypeSessionSettingsView": {
   "GET": [
-   [
-    "all",
-    [
-     "manage_machines"
-    ]
-   ]
-  ],
-  "PUT": [
    [
     "all",
     [
@@ -2658,12 +2656,6 @@
     [
      "manage_makerspace"
     ]
-   ],
-   [
-    "filter",
-    [
-     "manage_makerspace"
-    ]
    ]
   ]
  },
@@ -3000,7 +2992,7 @@
  "apps.bookings.views_admin_rules.BookableSpaceBookingRulesView": {
   "GET": [
    [
-    "filter",
+    "all",
     [
      "manage_bookings"
     ]
@@ -3008,7 +3000,7 @@
   ],
   "PATCH": [
    [
-    "filter",
+    "all",
     [
      "manage_bookings"
     ]
@@ -3543,7 +3535,7 @@
  "apps.boxes.api_views_external.ExternalQrAssignView": {
   "POST": [
    [
-    "filter",
+    "all",
     [
      "manage_qr"
     ]
@@ -3557,12 +3549,6 @@
     [
      "manage_qr"
     ]
-   ],
-   [
-    "filter",
-    [
-     "manage_qr"
-    ]
    ]
   ]
  },
@@ -3570,12 +3556,6 @@
   "POST": [
    [
     "all",
-    [
-     "manage_qr"
-    ]
-   ],
-   [
-    "filter",
     [
      "manage_qr"
     ]
@@ -3668,6 +3648,44 @@
     "grant",
     [
      "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.card_designs.views_cutout._StaffCutoutView": {
+  "DELETE": [
+   [
+    "any",
+    [
+     "manage_member_cards",
+     "manage_staff"
+    ]
+   ]
+  ],
+  "GET": [
+   [
+    "any",
+    [
+     "manage_member_cards",
+     "manage_staff"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "any",
+    [
+     "manage_member_cards",
+     "manage_staff"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "any",
+    [
+     "manage_member_cards",
+     "manage_staff"
     ]
    ]
   ]
@@ -4842,258 +4860,6 @@
     "filter",
     [
      "manage_makerspace"
-    ]
-   ]
-  ]
- },
- "apps.event_reimbursements.views_admin.AttendanceAttestView": {
-  "POST": [
-   [
-    "filter",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "filter",
-    [
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.event_reimbursements.views_admin.AwardDecisionView": {
-  "POST": [
-   [
-    "filter",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "filter",
-    [
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.event_reimbursements.views_admin.ClaimDetailView": {
-  "GET": [
-   [
-    "filter",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "filter",
-    [
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.event_reimbursements.views_admin.ClaimExtendView": {
-  "POST": [
-   [
-    "filter",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "filter",
-    [
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.event_reimbursements.views_admin.ClaimListView": {
-  "GET": [
-   [
-    "filter",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "filter",
-    [
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.event_reimbursements.views_admin.ClaimReviewView": {
-  "POST": [
-   [
-    "filter",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "filter",
-    [
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.event_reimbursements.views_admin.CorrectDecisionView": {
-  "POST": [
-   [
-    "filter",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "filter",
-    [
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.event_reimbursements.views_admin.CrewPoolView": {
-  "POST": [
-   [
-    "filter",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "filter",
-    [
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.event_reimbursements.views_admin.DirectBookingCancelView": {
-  "POST": [
-   [
-    "filter",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "filter",
-    [
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.event_reimbursements.views_admin.DirectBookingView": {
-  "POST": [
-   [
-    "filter",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "filter",
-    [
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.event_reimbursements.views_admin.ProgrammeView": {
-  "GET": [
-   [
-    "filter",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "filter",
-    [
-     "view_finance"
-    ]
-   ]
-  ],
-  "PATCH": [
-   [
-    "filter",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "filter",
-    [
-     "view_finance"
-    ]
-   ]
-  ],
-  "POST": [
-   [
-    "filter",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "filter",
-    [
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.event_reimbursements.views_admin.ReceiptOverrideView": {
-  "POST": [
-   [
-    "filter",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "filter",
-    [
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.event_reimbursements.views_admin.RequestListView": {
-  "GET": [
-   [
-    "filter",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "filter",
-    [
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.event_reimbursements.views_admin.StaffClaimView": {
-  "POST": [
-   [
-    "filter",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "filter",
-    [
-     "view_finance"
     ]
    ]
   ]
@@ -6771,6 +6537,13 @@
  "apps.events.judging.views_l21b.PrizePayoutReverse": {
   "POST": [
    [
+    "any",
+    [
+     "manage_events",
+     "record_payment"
+    ]
+   ],
+   [
     "grant",
     [
      "manage_events"
@@ -6780,6 +6553,13 @@
  },
  "apps.events.judging.views_l21b.PrizePayouts": {
   "POST": [
+   [
+    "any",
+    [
+     "manage_events",
+     "record_payment"
+    ]
+   ],
    [
     "grant",
     [
@@ -6889,6 +6669,13 @@
  "apps.events.judging.views_peoples_choice.PeoplesChoicePayouts": {
   "POST": [
    [
+    "any",
+    [
+     "manage_events",
+     "record_payment"
+    ]
+   ],
+   [
     "grant",
     [
      "manage_events"
@@ -6957,6 +6744,13 @@
  "apps.events.judging.views_prize.AdminPrizeSplit": {
   "POST": [
    [
+    "any",
+    [
+     "manage_events",
+     "record_payment"
+    ]
+   ],
+   [
     "grant",
     [
      "manage_events"
@@ -7016,6 +6810,13 @@
  },
  "apps.events.judging.views_prize.PrizeClaimReveal": {
   "POST": [
+   [
+    "any",
+    [
+     "manage_events",
+     "record_payment"
+    ]
+   ],
    [
     "grant",
     [
@@ -7157,16 +6958,6 @@
   ]
  },
  "apps.events.judging.views_sponsors.ResumeConsents": {
-  "POST": [
-   [
-    "grant",
-    [
-     "manage_events"
-    ]
-   ]
-  ]
- },
- "apps.events.judging.views_sponsors.SponsorWinnerProposal": {
   "POST": [
    [
     "grant",
@@ -7802,16 +7593,6 @@
  },
  "apps.events.staged_forms.views_admin.StageReopenView": {
   "POST": [
-   [
-    "grant",
-    [
-     "manage_events"
-    ]
-   ]
-  ]
- },
- "apps.events.staged_forms.views_admin.StageResponseDetailView": {
-  "GET": [
    [
     "grant",
     [
@@ -8625,46 +8406,6 @@
      "manage_events"
     ]
    ]
-  ],
-  "PUT": [
-   [
-    "all",
-    [
-     "manage_events"
-    ]
-   ]
-  ]
- },
- "apps.events.views_event_surface_settings.EventReportSwitchesView": {
-  "PATCH": [
-   [
-    "all",
-    [
-     "manage_events"
-    ]
-   ]
-  ]
- },
- "apps.events.views_event_with_room.EventWithRoomView": {
-  "POST": [
-   [
-    "all",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "grant",
-    [
-     "manage_bookings"
-    ]
-   ],
-   [
-    "grant",
-    [
-     "manage_events"
-    ]
-   ]
   ]
  },
  "apps.events.views_feedback_admin.EventCertificateDownloadView": {
@@ -8839,16 +8580,6 @@
     "grant",
     [
      "manage_events"
-    ]
-   ]
-  ]
- },
- "apps.events.views_machine_booking_links.EventWorkshopMachineReplacementView": {
-  "POST": [
-   [
-    "grant",
-    [
-     "manage_bookings"
     ]
    ]
   ]
@@ -9494,12 +9225,6 @@
     [
      "manage_events"
     ]
-   ],
-   [
-    "grant",
-    [
-     "manage_events"
-    ]
    ]
   ]
  },
@@ -9510,23 +9235,11 @@
     [
      "manage_events"
     ]
-   ],
-   [
-    "grant",
-    [
-     "manage_events"
-    ]
    ]
   ],
   "POST": [
    [
     "all",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "grant",
     [
      "manage_events"
     ]
@@ -9540,23 +9253,11 @@
     [
      "manage_events"
     ]
-   ],
-   [
-    "grant",
-    [
-     "manage_events"
-    ]
    ]
   ],
   "POST": [
    [
     "all",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "grant",
     [
      "manage_events"
     ]
@@ -9570,12 +9271,6 @@
     [
      "manage_events"
     ]
-   ],
-   [
-    "grant",
-    [
-     "manage_events"
-    ]
    ]
   ]
  },
@@ -9586,23 +9281,11 @@
     [
      "manage_events"
     ]
-   ],
-   [
-    "grant",
-    [
-     "manage_events"
-    ]
    ]
   ],
   "PUT": [
    [
     "all",
-    [
-     "manage_events"
-    ]
-   ],
-   [
-    "grant",
     [
      "manage_events"
     ]
@@ -10137,24 +9820,6 @@
    ]
   ]
  },
- "apps.integrations.messaging.views_templates.WhatsAppTemplateDetailView": {
-  "DELETE": [
-   [
-    "all",
-    [
-     "manage_makerspace"
-    ]
-   ]
-  ],
-  "PATCH": [
-   [
-    "all",
-    [
-     "manage_makerspace"
-    ]
-   ]
-  ]
- },
  "apps.integrations.messaging.views_templates.WhatsAppTemplateListView": {
   "GET": [
    [
@@ -10308,12 +9973,6 @@
     [
      "edit_inventory"
     ]
-   ],
-   [
-    "filter",
-    [
-     "edit_inventory"
-    ]
    ]
   ]
  },
@@ -10321,12 +9980,6 @@
   "POST": [
    [
     "all",
-    [
-     "edit_inventory"
-    ]
-   ],
-   [
-    "filter",
     [
      "edit_inventory"
     ]
@@ -10340,12 +9993,6 @@
     [
      "edit_inventory"
     ]
-   ],
-   [
-    "filter",
-    [
-     "edit_inventory"
-    ]
    ]
   ]
  },
@@ -10353,12 +10000,6 @@
   "GET": [
    [
     "all",
-    [
-     "view_inventory"
-    ]
-   ],
-   [
-    "filter",
     [
      "view_inventory"
     ]
@@ -10372,23 +10013,11 @@
     [
      "view_inventory"
     ]
-   ],
-   [
-    "filter",
-    [
-     "view_inventory"
-    ]
    ]
   ],
   "POST": [
    [
     "all",
-    [
-     "edit_inventory"
-    ]
-   ],
-   [
-    "filter",
     [
      "edit_inventory"
     ]
@@ -10399,12 +10028,6 @@
   "POST": [
    [
     "all",
-    [
-     "edit_inventory"
-    ]
-   ],
-   [
-    "filter",
     [
      "edit_inventory"
     ]
@@ -10491,16 +10114,6 @@
     "filter",
     [
      "manage_makerspace"
-    ]
-   ]
-  ]
- },
- "apps.machines.views_type_setup.TypeBookingDefaultsApplyView": {
-  "POST": [
-   [
-    "all",
-    [
-     "manage_bookings"
     ]
    ]
   ]
@@ -12101,48 +11714,6 @@
  },
  "apps.procurement.views_counts.ToBuyCountsView": {
   "GET": [
-   [
-    "filter",
-    [
-     "edit_inventory",
-     "manage_makerspace",
-     "manage_printing"
-    ]
-   ]
-  ]
- },
- "apps.procurement.views_items.ToBuyDetailView": {
-  "DELETE": [
-   [
-    "filter",
-    [
-     "edit_inventory",
-     "manage_makerspace",
-     "manage_printing"
-    ]
-   ]
-  ],
-  "GET": [
-   [
-    "filter",
-    [
-     "edit_inventory",
-     "manage_makerspace",
-     "manage_printing"
-    ]
-   ]
-  ],
-  "PATCH": [
-   [
-    "filter",
-    [
-     "edit_inventory",
-     "manage_makerspace",
-     "manage_printing"
-    ]
-   ]
-  ],
-  "PUT": [
    [
     "filter",
     [

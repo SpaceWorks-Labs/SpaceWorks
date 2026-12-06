@@ -123,7 +123,7 @@ def test_analytics_rows_equal_the_registry_actions():
     from apps.operations.report_types import definition_actions
     from tests.census.adapters.d07_authority import policy_for
     from tests.census.inventory_census_D07 import PARAM, operations
-    from tests.census.role_contracts_r13_02_census_D07 import ANALYTICS_KEYS
+    from tests.census.role_contracts_r13_02_census_D07 import ANALYTICS_KEYS, INVENTORY_ANALYTICS
     seen = set()
     for op in operations():
         if op.method != "GET" or not op.bare_name.startswith("analytics-") or op.bare_name == "analytics-generic":
@@ -136,7 +136,10 @@ def test_analytics_rows_equal_the_registry_actions():
         definition = REPORT_REGISTRY[bound]
         assert definition.previewable and not definition.subject_kind and not definition.platform_only
         assert set(ANALYTICS_KEYS[bound]) == set(definition_actions(definition)), bound
-        assert policy_for(op) == frozenset({("any", frozenset(definition_actions(definition)))})
+        # 1290 sweep: require the registry action plus the handler's existing desk-only exclusion; backend/apps/operations/views_report_helpers.py:63-73,133-136
+        actions = frozenset(definition_actions(definition))
+        wanted = (("any_except", actions | {"refuse_handout_only"}) if bound in INVENTORY_ANALYTICS else ("any", actions))
+        assert policy_for(op) == frozenset({wanted})
     assert seen == set(ANALYTICS_KEYS), "An analytics key row has no live route"
 
 

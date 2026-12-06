@@ -113,18 +113,21 @@ def attended(world, member=False):
     return registration
 
 
-def receipt(world, claim, amount=AMOUNT):
+def receipt(world, claim, amount=AMOUNT, *, payload=None):
     from apps.payments.event_payouts.attachment_models import FinanceAttachment
     held = FinanceAttachment.objects.filter(binding_kind="claim", binding_uuid=claim.uuid).first()
     if held is not None:
         return held
     identity = uuid4().hex
     event = claim.event
+    # 1290 sweep: let a byte-serving control retain the actual size and digest of its fixture; backend/apps/payments/event_payouts/downloads.py:30-34,57-64
+    length = 10 if payload is None else len(payload)
+    digest = hashlib.sha256(claim.uuid.bytes if payload is None else payload).hexdigest()
     with boundary(world):
         row = FinanceAttachment.objects.create(makerspace=world.space, event=event, event_id_snapshot=event.pk,
             event_title_snapshot=event.title, owner_member=claim.member, purpose="reimbursement_receipt",
-            binding_kind="claim", binding_uuid=claim.uuid, question_id="receipt", state="ready", expected_bytes=10,
-            actual_bytes=10, declared_mime="application/pdf", canonical_mime="application/pdf", sha256=hashlib.sha256(claim.uuid.bytes).hexdigest(),
+            binding_kind="claim", binding_uuid=claim.uuid, question_id="receipt", state="ready", expected_bytes=length,
+            actual_bytes=length, declared_mime="application/pdf", canonical_mime="application/pdf", sha256=digest,
             original_filename="d02-receipt.pdf", staging_key="finance/staging/" + identity,
             object_key="finance/final/" + identity, scan_status="clean", scanner_policy="test",
             retention_policy_revision=1, retention_days_snapshot=2555)

@@ -88,13 +88,16 @@ def bindings_for(operation, world):
             if name in {"pk", "product_pk"}}
 
 
-def prepare(operation, world, *, transport="browser", values=None, bindings=None, constructor=None):
+def prepare(operation, world, *, transport="browser", values=None, bindings=None, constructor=None,
+            seed_family=True, route_defaults=True):
     """Build a valid local request before a caller poisons exactly one selector.
 
     A read has no input serializer; commands use the actual input serializer,
     its request/view context, and full validation in D10's shared factory.
     An opt-in constructor may extend candidate generation; the default path is
     unchanged for D01/D02/D07/D10 and always retains complete validation.
+    A caller with a complete aggregate can also skip the legacy route fact
+    discovery and state builders while retaining URL and serializer validation.
     """
     from tests.census.adapters.d07_models import child_bindings, local_row
 
@@ -102,26 +105,34 @@ def prepare(operation, world, *, transport="browser", values=None, bindings=None
         raise UnsupportedAdapter(f"Missing {transport} transport")
     if getattr(operation.callback, "cls", None) is None:
         raise UnsupportedAdapter(f"{operation.key}: function/form protocol needs a reviewed adapter")
-    from tests.census.adapters.d07_workflow_rows import prepare_family
-    prepare_family(operation, world)
-    from tests.census.adapters.d07_route_inputs_r13 import route_inputs
-    facts = route_inputs(operation, world)  # round 13: valid body facts the sampler cannot derive
-    from tests.census.adapters.d07_route_inputs_r14d import facts_for
-    facts = {**facts, **facts_for(operation, world)}  # round 14 lane D (events, operations)
-    from tests.census.adapters.d07_route_inputs_r14c import facts_for as facts_for_c
-    facts = {**facts, **facts_for_c(operation, world)}  # round 14 lane C (admin_api, accounts, integrations)
-    from tests.census.inv_lanes_D07 import facts_for as inventory_lane_facts  # D07 inventory lanes: shard-only registration
-    facts = {**facts, **inventory_lane_facts(operation, world)}
-    if facts:
-        values = {**facts, **(values or {})}
-    from tests.census.adapters.d07_state_builders import prepare_state
-    built = prepare_state(operation, world)  # state made by the real writers; wins over the generic row binding
-    bound = child_bindings(operation, world, {**({} if "pk" in built else bindings_for(operation, world)), **built,
-                                              **(bindings or {})})
+    # 1290 sweep: an explicitly seeded local aggregate already has its reviewed state; backend/apps/events/hackathons/views_review.py:62-81
+    if seed_family:
+        from tests.census.adapters.d07_workflow_rows import prepare_family
+        prepare_family(operation, world)
+    # 1290 sweep: keep explicit event fixtures independent of legacy fact discovery that creates a second round; backend/apps/events/judging/views_pairwise.py:39-61
+    built = {}
+    if route_defaults:
+        from tests.census.adapters.d07_route_inputs_r13 import route_inputs
+        from tests.census.adapters.d07_route_inputs_r14d import facts_for
+        from tests.census.adapters.d07_route_inputs_r14c import facts_for as facts_for_c
+        from tests.census.inv_lanes_D07 import facts_for as inventory_lane_facts
+        from tests.census.adapters.d07_state_builders import prepare_state
+
+        facts = {**route_inputs(operation, world), **facts_for(operation, world),
+                 **facts_for_c(operation, world), **inventory_lane_facts(operation, world)}
+        if facts:
+            values = {**facts, **(values or {})}
+        built = prepare_state(operation, world)
+    # 1290 sweep: a caller-supplied request/job owner already identifies the subject; backend/apps/admin_api/views_member_request_files.py:34-40
+    supplied = {**built, **(bindings or {})}
+    defaults = {} if "pk" in supplied else bindings_for(operation, world)
+    bound = child_bindings(operation, world, {**defaults, **supplied})
     path = mounted_path(operation, world, bindings=bound)
     from django.urls import resolve
     match = resolve(path)
     if operation.method == "GET":
+        if not route_defaults:
+            return Command(operation, world.clients[transport], path, {}, match.kwargs)
         from tests.census.adapters.d07_route_inputs_r14d import query_for
         from tests.census.adapters.d07_route_inputs_r14c import query_for as query_for_c
         return Command(operation, world.clients[transport], path, {}, match.kwargs, query=query_for(operation) or query_for_c(operation, world))
@@ -134,7 +145,7 @@ def prepare(operation, world, *, transport="browser", values=None, bindings=None
                                 method=operation.method, key=operation.key)
     view, inspector = schema_view(inspected, actor=world.actor, kwargs=match.kwargs)
     view.swagger_fake_view = False
-    schema = input_schema(operation, view, inspector, path)
+    schema = input_schema(operation, view, inspector, path, world=world)  # 1290 sweep: resolve the cancellation decoder from the addressed fixture; backend/apps/events/views_broadcasts.py:79-92
     if schema is None:
         if values:
             raise UnsupportedAdapter(f"{operation.key}: declared bodyless command received input")

@@ -57,9 +57,11 @@ def contributions(operation, world):
         return
     # The future shift permits signup/approval and its explicit 60-minute grace
     # admits present-time check-in. No mocked clock or status update is needed.
+    # 1290 sweep: keep signup open when the event is already running; backend/apps/events/contributions/shift_workflow.py:84 and attendance_workflow.py:41-44
+    starts_at = max(event.starts_at, timezone.now() + timedelta(minutes=10))
     shift = management.save_shift(actor=actor, event_id=event.pk, payload=envelope(
-        posting_id=posting.pk, task="D02 duty", starts_at=event.starts_at, ends_at=event.ends_at,
-        signup_deadline=event.starts_at - timedelta(minutes=1), state="open", approval_required=True,
+        posting_id=posting.pk, task="D02 duty", starts_at=starts_at, ends_at=event.ends_at,
+        signup_deadline=starts_at - timedelta(minutes=1), state="open", approval_required=True,
         grace_minutes=60)).row
     world.objects["shift"] = shift
     if name.endswith("shift-apply") or name.endswith("shifts-list"):

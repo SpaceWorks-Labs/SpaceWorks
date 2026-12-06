@@ -45,9 +45,10 @@ def success(case):
     expected = assert_effect(case, before, response)
     assert_footprint(case, before, stored(case))
     assert [action for action, _type, _id in expected] == list(case.command.audits)
-    assert_delta(audits, list(case.command.audits))
+    assert_delta(audits, [*case.command.audits, *case.command.notices])
     prior = {row["id"] for row in audits}
-    written = list(AuditLog.objects.exclude(pk__in=prior).order_by("pk"))
+    written = [row for row in AuditLog.objects.exclude(pk__in=prior).order_by("pk")
+               if row.action not in case.command.notices]  # the worker's actor-less notice rows: pinned by the delta above
     assert [(row.action, row.actor_id, row.makerspace_id, row.target_type, row.target_id) for row in written] == [
         (action, case.world.actor.pk, case.world.space.pk, target_type, target_id)
         for action, target_type, target_id in expected]

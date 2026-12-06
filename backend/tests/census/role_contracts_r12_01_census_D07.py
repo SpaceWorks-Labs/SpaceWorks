@@ -18,8 +18,8 @@
   PATCH). PRODUCT DEFECT (reported, not changed): a staff member with standing and without the action gets the plain 404 of an
   empty queryset, not the 403 of 593(1) (`views_makerspaces.py:172-180`; the sibling `InventoryDetailView` PATCH uses
   `scope_by_action_or_local_staff` for exactly this).
-* `JobSettingsView.put`: `_visible_makerspace(MANAGE_MACHINES)` is `can(MANAGE_MACHINES)` after the `machine_service` module
-  gate; the per-key `settings_authority` writes depend on the body's changed keys, so only the always-asked gate is a clause.
+* `JobSettingsView`: `_visible_makerspace(MANAGE_MACHINES)` is `can(MANAGE_MACHINES)` after the `machine_service` module
+  gate. PUT changes intake, so its `job_requests.accepts` setting also needs delegation for a Machine Manager.
 * `CardApprovalLevelsView.put`: `_space` = `can(APPROVE_CARD_DESIGNS) or can(MANAGE_MEMBER_CARDS)` (else `deny_local`), then
   `assert_setting_write(<group module>, "card_designs.approval")` (the module comes from the body's group: `*`).
 * `SpaceCardBrandKitView` GET/PUT and `CardTemplateCollectionView.post`: `template_access.space_for` = any of MANAGE_MEMBER_CARDS /
@@ -43,7 +43,9 @@ ROWS = (
     ("apps.admin_api.views_staff_roles", "StaffRoleListCreateView", "POST", _STAFF),
     ("apps.admin_api.views_makerspaces", "MakerspaceDetailView", "GET", (("filter", ("view_inventory",)),)),
     ("apps.admin_api.views_makerspaces", "MakerspaceDetailView", "PATCH", (("filter", ("manage_makerspace",)),)),
-    ("apps.admin_api.views_machine_job_board", "JobSettingsView", "PUT", (("all", ("manage_machines",)),)),
+    # 1290 sweep: record the changed intake field's write authority; backend/apps/admin_api/views_machine_job_board.py:124-160
+    ("apps.admin_api.views_machine_job_board", "JobSettingsView", "PUT",
+     (("all", ("manage_machines",)), ("settings_authority", ("machines", "job_requests.accepts")))),
     ("apps.card_designs.views_approval", "CardApprovalLevelsView", "PUT",
      (("any", ("approve_card_designs", "manage_member_cards")), ("settings_authority", ("*", "card_designs.approval")))),
     ("apps.card_designs.views_brand_kit", "SpaceCardBrandKitView", "GET PUT", _CARDS),

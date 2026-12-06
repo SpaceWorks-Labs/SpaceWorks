@@ -243,6 +243,14 @@ def _local_row(model, world, lineage):
 def child_bindings(operation, world, bound):
     from tests.census.inventory_census_D07 import PARAM
 
+    if (operation.bare_name, operation.method) == ("admin-audit-verification-detail", "GET") and "run_id" not in bound:  # 1290 sweep: a generic run has no lifecycle state; backend/apps/audit/views_verification.py:142-147
+        from apps.audit.verification_runs import request_run  # 1290 sweep: the writer creates both rows; backend/apps/audit/verification_runs.py:187-191
+        from apps.tenant_migration.gate_runtime import boundary_tenant_write  # 1290 sweep: the writer needs an admitted tenant; backend/apps/tenant_migration/gate_runtime.py:66-80
+        with boundary_tenant_write(world.space.pk):  # 1290 sweep: admit this local fixture write before dispatch; backend/apps/tenant_migration/gate_runtime.py:66-80
+            run, _ = request_run(world.actor, world.space.pk, {})  # 1290 sweep: seed the initial QUEUED event; backend/apps/audit/verification_runs.py:169-191
+        world.objects[run._meta.label] = run  # 1290 sweep: retain the run produced by the writer; backend/apps/audit/verification_runs.py:187-194
+        bound["run_id"] = run.pk  # 1290 sweep: bind the initialized run; backend/apps/audit/views_verification.py:142-147
+
     action = getattr(operation.callback, "actions", {}).get(operation.method.lower(), operation.method.lower())
     handler = getattr(operation.cls, action)
     for converter, name in PARAM.findall(operation.path):

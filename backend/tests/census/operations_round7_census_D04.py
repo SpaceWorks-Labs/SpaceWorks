@@ -11,7 +11,7 @@ OPERATIONS = {
     'apps/events/services_registration_state.py::_decision_is_open': 'd177ba7e522a814f6784ea04edcde0cea05da9a2050320f91d56167ce74af828',
     # 1290 sweep: function body identical, fingerprint moved with its source context; time rule unchanged, proof crew intake closes at the event end at tests/census/round7_windows_census_D04.py:182
     'apps/events/contributions/crew_workflow.py::_open': 'f31f15f6622bf8ff62d583b9572247ae68e9d7ecf4f42fbf0158dfce56be4b82',
-    'apps/events/judging/scoring_workflow.py::_open': '09e13302ea72f5f821dab3d69ef06cf23e9530a13e08dde87f37d32ab6c7965e',
+    'apps/events/judging/scoring_workflow.py::_open': '38b3155bce097161585a8ff298b068e324af47d1c56187285dd24bbe3edf5581',
     'apps/accounts/reauthentication_providers.py::freshness': '48739e82163b855a027fb6c75c41f4ecb5ae5ca9ed425217afb9febfcd144635',
     'apps/hardware_requests/replay_records.py::age': 'ddf4462f7c93f3efd1715cd9c001444062009ae949553df67334b572bb5fb3ae',
     'apps/operations/schedule.py::parse_window': 'a7181118d7bde347ce8fc79199d55f8abb90ed740f581a02b52d9b24dde548a1',

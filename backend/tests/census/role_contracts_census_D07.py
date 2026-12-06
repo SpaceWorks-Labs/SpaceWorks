@@ -9,8 +9,21 @@ to return an empty list without its base action (593). No path-prefix inference.
 # (module, class, methods, clauses). Explicit verbs: inherited/new verbs never
 # acquire coverage silently. The matrix asserts that every exact key is live.
 ROWS = (
+    # 1290 sweep: an award decision admits either finance or event review authority; backend/apps/event_reimbursements/http.py:59-76 and award_workflow.py:48-54
+    ("apps.event_reimbursements.views_admin", "AwardDecisionView", "POST",
+     (("any", ("manage_events", "view_finance")),)),
+    # 1290 sweep: the reviewed recommendation branch independently requires event review authority; backend/apps/event_reimbursements/views_admin.py:83-88 and claim_workflow.py:167-172
+    ("apps.event_reimbursements.views_admin", "ClaimReviewView", "POST", (("grant", ("manage_events",)),)),
+    # 1290 sweep (decision 1472, 05c5a2b99): the To-Buy item detail answers 403 to standing staff holding none of its stream actions;
+    # machine-type scope still conceals rows. The source deriver no longer sees the gate (it moved into `get_object`);
+    # backend/apps/procurement/views_items.py:158-168
+    ("apps.procurement.views_items", "ToBuyDetailView", "GET PATCH DELETE",
+     (("filter", ("edit_inventory", "manage_makerspace", "manage_printing")),)),
     # INVARIANTS :4444: MANAGE_MACHINES is the base; machine-type links narrow rows.
     ("apps.admin_api.views_machine_sessions", "MachineSessionListView", "GET", (("all", ("manage_machines",)),)),
+    # 1290 sweep: retain the machine action and require the separate settings delegation for a changed value; backend/apps/admin_api/views_machine_session_settings.py:26-34,46-60
+    ("apps.admin_api.views_machine_session_settings", "MachineTypeSessionSettingsView", "PUT",
+     (("all", ("manage_machines",)), ("settings_authority", ("machines", "sessions.max_minutes")))),
     ("apps.admin_api.views_categories", "CategoryListCreateView", "GET", (("all", ("view_inventory",)),)),
     ("apps.admin_api.views_categories", "CategoryListCreateView", "POST", (("all", ("edit_inventory",)),)),
     ("apps.admin_api.views_categories", "CategoryDetailView", "GET", (("filter", ("view_inventory",)),)),
@@ -77,7 +90,21 @@ ADDITIONAL_POLICY.update(R5_POLICY)
 # Hand-built page responses use the repository's pagination contract even when
 # an APIView's schema annotates only the list element (AGENTS pagination rule).
 MANUAL_PAGES = frozenset({
+    # 1290 sweep: require a nonempty page of owned charges with the live pagination envelope; backend/apps/payments/views_area_queue.py:103-111
+    ("apps.payments.views_area_queue.AreaQueueListView", "GET"),
+    # 1290 sweep: require the documented nonempty judge page and its pagination envelope; backend/apps/events/judging/views_scoring.py:59-78
+    ("apps.events.judging.views_scoring.AssignmentList", "GET"),
+    # 1290 sweep: require a nonempty repair-job page with count and results; backend/apps/maintenance/repairs/views_staff.py:52-65
+    ("apps.maintenance.repairs.views_staff.MyRepairJobsView", "GET"),
+    # 1290 sweep: require the documented staff card panel's nonempty pagination envelope; backend/apps/makerspaces/member_card_admin_views.py:71-91 and frontend/src/features/staff/panels/MemberCardsPanel.test.tsx:66-71
+    ("apps.makerspaces.member_card_admin_views.MemberCardListView", "GET"),
+    # 1290 sweep: staff-card holders come in a paginator envelope with live rows; backend/apps/card_designs/views_staff_cards.py:36-61
+    ("apps.card_designs.views_staff_cards.StaffCardListView", "GET"),
+    # 1290 sweep: require the real nonempty results envelope for manually paginated list serializers; backend/apps/admin_api/views_machine_bookings.py:87-92 and backend/apps/id_programmes/views_cards.py:52-55
+    ("apps.admin_api.views_machine_bookings.MachineBookingListView", "GET"),
+    ("apps.id_programmes.views_cards.ProgrammeCardListView", "GET"),
     ("apps.admin_api.views_machine_sessions.MachineSessionListView", "GET"),
+    ("apps.inventory.views_consumables.ConsumableListView", "GET"),  # 1290 sweep: check the nonempty paginator envelope with its count and results; backend/apps/inventory/views_consumables.py:76-89
     ("apps.shop.views_staff_catalogue.ShopProductListView", "GET"),
     ("apps.shop.views_staff_catalogue.ShopMovementListView", "GET"),
     ("apps.shop.views_staff_orders.ShopOrderListView", "GET"),

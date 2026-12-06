@@ -3,9 +3,11 @@ from uuid import uuid4
 
 import pytest
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from rest_framework.exceptions import ValidationError
 
 from apps.audit.models import AuditLog
+from apps.encryption.blind_index import canonical_email
 from apps.makerspaces import invitation_request_services as services
 from apps.makerspaces.models import InvitationRequest, MembershipRequest
 from tests.census.generated_makerspaces_census_D10 import FAMILIES, parameters
@@ -16,6 +18,12 @@ pytestmark = [pytest.mark.django_db, pytest.mark.area_membership]
 FAMILY = FAMILIES[2]
 STATES = {"pending", "invited", "declined"}  # a new live choice fails the test below, never vanishes
 HANDLED = "This invitation request has already been handled."
+
+
+def pseudonym(email):
+    """The audit trail never stores an address: `audit.record` replaces it with a keyed digest of the canonical form."""
+    digest = salted_hmac("apps.audit.metadata.v1", f"email:{canonical_email(email)}", algorithm="sha256").hexdigest()
+    return f"hmac-sha256:{digest}"
 
 
 def lead(w):
@@ -69,8 +77,8 @@ def test_invitation_request_from_every_live_state_and_command(state, command):
     if state != "pending":
         with pytest.raises(ValidationError) as failure:
             invoke()
-        assert messages(failure.value.detail) == {"detail": [HANDLED]}
-        assert failure.value.get_codes() == {"detail": ["invalid"]}
+        assert messages(failure.value.detail) == {"detail": HANDLED}
+        assert failure.value.get_codes() == {"detail": "invalid"}
         assert snapshot() == before
         return
     result = invoke()
@@ -95,7 +103,7 @@ def test_invitation_request_from_every_live_state_and_command(state, command):
         mine = [item for item in logs if item[0] in {"membership.invited", "invitation_request.invited"}]
         assert mine == [
             audit_row(w.actor, w.space, "membership.invited", invitation,
-                      {"role_id": w.member_role.pk, "invite_email": row.email}),
+                      {"role_id": w.member_role.pk, "invite_email": pseudonym(row.email)}),
             audit_row(w.actor, w.space, "invitation_request.invited", row, {
                 "invitation_request_id": row.pk, "membership_request_id": invitation.pk,
                 "role_id": w.member_role.pk})]
@@ -106,5 +114,5 @@ def test_invitation_request_from_every_live_state_and_command(state, command):
             actor, item, w.member_role)):
         with pytest.raises(ValidationError) as replay:
             again(w.actor, row)
-        assert messages(replay.value.detail) == {"detail": [HANDLED]}
+        assert messages(replay.value.detail) == {"detail": HANDLED}
         assert snapshot() == after

@@ -139,11 +139,25 @@ def organisation_default(operation, world):
     return {"organization_id": org.pk}
 
 
-BUILDERS = (badge_design, holder_values, card_job, photo_batch, organisation_default)
+def bundled_font(operation, world):
+    # 1290 sweep: address a shipped font file through the normal catalogue; backend/apps/card_designs/views_assets.py:135-144
+    if operation.bare_name != "admin-card-design-font-file":
+        return {}
+    from apps.card_designs import fonts
+    from apps.card_designs.models import CardDesign
+    from tests.census.adapters.d07_models import local_row
+
+    return {"pk": local_row(CardDesign, world).pk, "family_slug": fonts.slug("Outfit"), "weight": 400}
+
+
+BUILDERS = (badge_design, holder_values, card_job, photo_batch, organisation_default, bundled_font)
 
 
 def route_facts(operation, world):
     """Body facts the sampler cannot derive (the serializer still validates them)."""
+    # 1290 sweep: submit one CSV row through the JSON dry-run contract; backend/apps/card_designs/views_library.py:74-84
+    if operation.bare_name == "admin-card-design-csv-merge" and operation.method == "POST":
+        return {"csv": "name,role\nD07 Census,Participant\n", "dry_run": True}
     if operation.bare_name == "admin-card-design-badge-import":
         from apps.card_designs import badge_format, badge_import
         return {"file": badge_import.export(badge_format.default_settings("D07 event", world.space.name))}

@@ -15,7 +15,8 @@ SETTLED_ROUTES = frozenset({"payment-settlement-amend", "payment-reconciliation-
 ONLINE_ROUTES = frozenset({"payment-reconciliation-refund"})
 CASE_ROUTES = frozenset({"refund-case-approve", "refund-case-decline", "refund-case-detail",
                          "admin-bulk-refund-cases", "admin-refund-case-membership-suggestion"})
-PAY_LINK_ROUTES = frozenset({"payment-area-pay-link"})
+# 1290 sweep: share the account-less charge raised by separate staff across both pay-link views; backend/apps/payments/pay_links.py:47-73
+PAY_LINK_ROUTES = frozenset({"payment-area-pay-link", "payment-pay-link"})
 PENDING_ROUTES = frozenset({"payment-reconciliation-mark-offline", "payment-reconciliation-waive",
                             "payment-area-reminder", "payment-reconciliation-bulk-mark-offline",
                             "payment-reconciliation-bulk-waive"})

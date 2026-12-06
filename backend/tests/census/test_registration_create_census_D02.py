@@ -34,8 +34,9 @@ def _registration(world, kind, transport):
     command = request(world, reverse(name, kwargs=args), transport=transport, values=values)
     different = command.changed({"custom_answers": changed})
     first = command.send()
-    assert (first.status_code, first.data) == (201, {"status": "registered"}), first.data
     row = EventRegistration.objects.get(event=event, member=world.actor)
+    # Decision 1118 B5: the registration answer carries `registration_id`.
+    assert (first.status_code, first.data) == (201, {"status": "registered", "registration_id": row.pk}), first.data
     assert (row.status, row.registered_via_makerspace_id) == ("registered", world.space.pk)
     assert row.custom_answers == validate_answers(schema, values["custom_answers"])
     return command, different, first

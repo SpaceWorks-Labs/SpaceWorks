@@ -44,7 +44,7 @@ def test_booking_decision_from_every_model_choice(operation):
             if state not in allowed:
                 with pytest.raises(BookingInvalidTransition) as failure:
                     function(w.booking, **kwargs)
-                assert response_pair(workflow_exception_handler(failure.value, {})) == (409, "invalid_transition")
+                assert response_pair(workflow_exception_handler(failure.value, {})) == (409, "booking_status_conflict")
                 assert snapshot() == before, (operation, state)
                 assert AuditLog.objects.count() == audits
                 continue
@@ -60,7 +60,7 @@ def test_booking_decision_from_every_model_choice(operation):
             after = snapshot()
             with pytest.raises(BookingInvalidTransition) as failure:
                 function(saved, **kwargs)
-            assert response_pair(workflow_exception_handler(failure.value, {})) == (409, "invalid_transition")
+            assert response_pair(workflow_exception_handler(failure.value, {})) == (409, "booking_status_conflict")
             assert snapshot() == after
 
 

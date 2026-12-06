@@ -13,6 +13,8 @@ _E = "apps.events."
 
 ROWS = (
     (_E + "views_event_surface_settings", "EventReportSwitchesView", "GET", (("all", ("manage_events",)),)),
+    # 1290 sweep: draft creation needs event authority, and booking authority only decides the nested room result; backend/apps/events/views_event_with_room.py:71-90 and venue_step.py:124-147
+    (_E + "views_event_with_room", "EventWithRoomView", "POST", (("all", ("manage_events",)),)),
     (_E + "views_admin_registrations", "EventRegistrationMarkAttendedView", "POST", _G),
     (_E + "views_badges", "EventBadgePdfView", "POST", _G),
     (_E + "views_checkin", "EventCheckInResolveView", "POST", _G),

@@ -41,10 +41,20 @@ ROWS = (
     (_A + "inventory.views_consumables", "ConsumableListView", "GET", (("standing_only", ()),)),
     (_A + "hardware_requests.timeline_views", "RequestTimelineView", "GET", (("filter", ("view_audit",)),)),
     (_A + "hardware_requests.timeline_views", "InventoryChainOfCustodyView", "GET", (("filter", ("view_audit",)),)),
-    (_A + "events.staged_forms.views_admin", "StageResponseFinanceDetailView", "GET", _ALL("view_finance")),
+    # 1290 sweep: organizer answer detail independently checks audit access after event authority; backend/apps/events/staged_forms/projections.py:37-42
+    (_A + "events.staged_forms.views_admin", "StageResponseDetailView", "GET",
+     (("grant", ("manage_events",)), ("all", ("view_audit",)),
+      ("refusal_code", ("audit_required", "when:manage_events")))),
+    # 1290 sweep: assert the finance refusal for staff with standing; backend/apps/events/staged_forms/views_admin.py:142-147 and backend/apps/payments/event_payouts/authority.py:38-41
+    (_A + "events.staged_forms.views_admin", "StageResponseFinanceDetailView", "GET",
+     _ALL("view_finance") + (("refusal_code", ("finance_required",)),)),
     (_A + "events.views_machine_booking_links", "EventWorkshopMachinesView", "GET",
      _ALL("manage_events", "manage_bookings")),
     (_A + "events.views_machine_booking_links", "EventWorkshopMachinesView", "POST",
+     _ALL("manage_events", "manage_bookings") + (("machine", ("manage_machines",)),)),
+    # The replacement authorizes like link / unlink (`authorized_workshop_event`, then `reservation_chain` with
+    # `authorized_machine_booking` and `can_manage_machine_space` inside `replace_machine_link`).
+    (_A + "events.views_machine_booking_links", "EventWorkshopMachineReplacementView", "POST",
      _ALL("manage_events", "manage_bookings") + (("machine", ("manage_machines",)),)),
     (_A + "events.views_machine_booking_links", "EventWorkshopMachineLinkView", "DELETE",
      _ALL("manage_events", "manage_bookings") + (("machine", ("manage_machines",)),)),

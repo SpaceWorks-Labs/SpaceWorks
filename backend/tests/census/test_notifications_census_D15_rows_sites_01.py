@@ -120,7 +120,7 @@ SITES = (
     ('apps/managed_hosting/limit_notices.py::notify_threshold', ('7bd5395fb8c456b0c4428da56e473716c87f580f0d636ad54c4e21b00dbe481a', ('apps.notifications.models_inbox.NotificationInboxRow.objects.get_or_create',))),
     ('apps/managed_hosting/mismatch_notice.py::notify_superadmins', ('f5506fcfd1982900a5472c923289bbb911b36f49d1198637cd705cbc48b0ef7b', ('apps.notifications.models_inbox.NotificationInboxRow.objects.get_or_create',))),
     # 1290 sweep: switches to the normalized 404; its reviewed guard still holds at backend/apps/notifications/access.py:28 (requires membership, a personal inbox row, or staff actions)
-    ('apps/notifications/access.py::personal_space', ('9b68f9162adefe85115c2c857988764e3f6c352f797b79b20619f807ff0a376d', ('apps.notifications.models_inbox.NotificationInboxRow.objects.all',))),
+    ('apps/notifications/access.py::personal_space', ('de6a2622c7ffda4c58c19e5c7fa455f0cd768c0c7193b1770f6793c886b51990', ('apps.notifications.models_inbox.NotificationInboxRow.objects.all',))),
     ('apps/notifications/browser_alerts.py::deliver_browser_alert', ('1ebe571d160b2e3148e56666ea58a8e82ae092ddd4feb808a651394241910e91', ('apps.notifications.models_inbox.NotificationInboxRow.objects.select_related',))),
     ('apps/notifications/escalation.py::escalate', ('58345a285ae05dde40583e3db5686e95c6be4db49c48ca4a46291e874d83c870', ('apps.notifications.models_inbox.NotificationInboxRow.objects.filter',))),
     ('apps/notifications/escalation.py::unseen_keys', ('82911d45d6a0928cbb0c75142bf9a0615b852d2f5f04bc5aa59199bd642ae791', ('apps.notifications.models_inbox.NotificationInboxRow.objects.filter',))),

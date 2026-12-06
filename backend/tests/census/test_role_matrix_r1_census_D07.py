@@ -130,14 +130,14 @@ class DeclaredDelete(generics.DestroyAPIView):
 
 def test_implicit_drf_success_is_declared_by_mixin_and_pagination_never_observed_http():
     callback = ImplicitList.as_view()
-    get = SimpleNamespace(callback=callback, method="GET", path="/census/implicit", key="implicit-get")
-    post = SimpleNamespace(callback=callback, method="POST", path="/census/implicit", key="implicit-post")
+    get = SimpleNamespace(callback=callback, method="GET", path="/census/implicit", key="implicit-get", bare_name="implicit-get")
+    post = SimpleNamespace(callback=callback, method="POST", path="/census/implicit", key="implicit-post", bare_name="implicit-post")
     assert success_contract(get) == (200, None, ("__nonempty_page__",))
     assert success_contract(post) == (201, None, ("id",))
 
 
 def test_no_content_control_requires_both_exact_204_and_an_actually_empty_body():
-    op = SimpleNamespace(callback=DeclaredDelete.as_view(), method="DELETE", path="/census/delete", key="delete")
+    op = SimpleNamespace(callback=DeclaredDelete.as_view(), method="DELETE", path="/census/delete", key="delete", bare_name="delete")
     assert success_contract(op) == (204, None, ("__no_content__",))
     response = HttpResponse(status=204)
     assert require_success(op, response) is response
@@ -183,7 +183,7 @@ def test_every_fixed_d07_8_operation_has_an_independent_policy_and_no_xfail():
     for (callback, method), source in D07_8.items():
         module, _, cls = callback.rpartition(".")
         case = role_case(SimpleNamespace(cls=getattr(import_module(module), cls), method=method, path="/census/pin"))
-        assert case.marks == ()
+        assert not case.marks  # role_case passes a list of marks (empty here); `== ()` only held for a tuple
         assert source.startswith("apps/") and ":" in source
 
 

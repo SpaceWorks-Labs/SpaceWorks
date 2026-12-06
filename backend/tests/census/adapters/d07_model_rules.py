@@ -164,6 +164,9 @@ def semantic_values(model, world):
     if label == "machines.MachineType":
         # A custom (per-lab) type must carry its structural contract (apps/machines/metering.validate_type_config).
         return {"capability_config": {"metering_unit": "minutes", "requires_booking": False}}
+    if label == "machines.MachineMaterial":
+        # 1290 sweep: bind a material with a valid colour list; backend/apps/machines/models_materials.py:7-17
+        return {"colours": ["Natural"]}
     if label == "oauth2_provider.Application":
         # Authorization-code applications require a concrete redirect URI even
         # though the model stores its space-separated grammar as plain text.

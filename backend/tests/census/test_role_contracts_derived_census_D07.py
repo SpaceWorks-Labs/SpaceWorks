@@ -49,7 +49,12 @@ def test_the_deriver_agrees_with_every_hand_reviewed_action_it_also_classifies()
     from tests.census.adapters import d07_derive as derive
     from tests.census.adapters.d07_authority import REVIEWED_POLICY
     rows, _gaps = derive.derive()
-    both = [key for key in REVIEWED_POLICY if key in rows]
+    # The cut-out views dispatch on `self.kind` (`_StaffCutoutView.card`): the early-return branch hands the event card to
+    # `EventCardStaffPhotoView.card_for` (event authority, reviewed `grant manage_events`), and the source deriver can only
+    # follow the unconditional fall-through, which is the staff-card branch. Its row for the event card is therefore not a
+    # statement about that view, and the hand-reviewed row stays the authority (R9 lane A shard 02).
+    kind_dispatched = {"apps.card_designs.views_cutout.EventIdCardCutoutView"}
+    both = [key for key in REVIEWED_POLICY if key in rows and key[0] not in kind_dispatched]
     assert both, "the deriver classified none of the hand-reviewed rows"
     for key in both:
         hand = {action for _kind, actions in REVIEWED_POLICY[key] for action in actions}

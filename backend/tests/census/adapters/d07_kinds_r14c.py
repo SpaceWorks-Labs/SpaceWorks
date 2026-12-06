@@ -73,7 +73,12 @@ def refusal_override(clauses, decided, held):
     """The typed refusal `(status, code)` a standing role gets from a `refusal_code` row, else None (the default refusal)."""
     if decided != "refused" or not held:
         return None
+    # 1290 sweep: honor the lookup's 404 and apply finance_required only after screening admission; backend/apps/admin_api/views_email_logs.py:107-116 and backend/apps/event_reimbursements/http.py:59-76
     for kind, actions in clauses:
         if kind == REFUSAL_CODE:
-            return 403, next(iter(actions))
+            conditions = {name[5:] for name in actions if name.startswith("when:")}
+            if conditions <= held:
+                code, = (name for name in actions if not name.startswith("when:"))
+                status, separator, typed_code = code.partition(":")
+                return (int(status), typed_code) if separator else (403, code)
     return None

@@ -76,6 +76,15 @@ def test_generated_object_selector_has_real_foreign_and_missing_probes(
                             bindings={**prepared.bindings, selector: target})
         assert retained() == before
         responses.append(response)
+    from tests.census.guard_census_D07 import RECEIPT_FIRST_ROUTES
+    if op.bare_name in RECEIPT_FIRST_ROUTES:
+        # Decision 1503: the command receipt is written first and rolled back with the 404. Nothing is durable, and a
+        # foreign target answers byte for byte like a missing one.
+        from apps.events.models_commands import EventCommandReceipt
+        assert not EventCommandReceipt.objects.filter(operation_uuid=prepared.body["operation_id"]).exists()
+        assert responses[0].status_code == responses[1].status_code == 404
+        assert responses[0].data == responses[1].data
+        assert responses[0].content == responses[1].content
     # A foreign CHILD beneath the native grant's valid local parent reaches the
     # scoped get_object_or_404, rather than the outer native target-pin refusal.
     expected = foreign_answer(op, transport) if primary else (404, "not_found")

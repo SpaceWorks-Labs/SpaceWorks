@@ -174,7 +174,8 @@ WRITERS = (
     ('apps/card_designs/staff_card_services.py::revoke_locked', '9b457408a22c9c7d33bb00ce1fadd41ecdc11db710a07475ae9f5df54822ab8b'),
     ('apps/card_designs/templates.py::_audit', '47c909547539724d72677138a2aa2551c1e2b6833ebcb6891bd34a99c61f9e56'),
     ('apps/card_designs/templates.py::apply', '659218d83820d5b6aec75699b646bd88c1b8dad08f49bc13fdb7ef9091d29553'),
-    ('apps/card_designs/views_assets.py::CardFontPrepareView.post', '934f18d6d82b44c3ccee2c94835c5e3285ce9ed26709608768d39a5a89193cc8'),
+    # 1290 sweep: re-pinned after 855ae85d4 (decision 1450): a non-object JSON body answers 400 before this reviewed write; the write is unchanged; backend/apps/card_designs/views_assets.py:116
+    ('apps/card_designs/views_assets.py::CardFontPrepareView.post', '3a9d451b5d56956cbdb969a0f4c86c23ea80b134435ca533b6eebdce9c54b4d3'),
     ('apps/card_designs/views_badges.py::CardDesignBadgeConvertView.post', '0bd9d32d897365664908b4f5ef568a945b4a71c53a38fa29b45a64c032ba987c'),
     ('apps/card_designs/views_badges.py::CardDesignBadgeExportView.get', '685ee6fb3d7243e9e51cb20e688688405ad0713afc416a2ee4a7b285f8221aef'),
     ('apps/card_designs/views_badges.py::CardDesignBadgeImportView.post', '39e882768c442c6643ef7d18abddbf0579a5aaa5c08a79ae85e060977750f455'),

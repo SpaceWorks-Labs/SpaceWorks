@@ -23,6 +23,8 @@ _MC = "apps.machines."
 
 ROWS = (
     (_MC + "views_type_setup", "TypeSetupView", "GET PATCH", (("all", _M),)),
+    # 1290 sweep: applying defaults requires both type management and booking rule authority; backend/apps/machines/views_type_setup.py:95-103 and backend/apps/bookings/services_rules.py:76-81
+    (_MC + "views_type_setup", "TypeBookingDefaultsApplyView", "POST", (("all", _M + ("manage_bookings",)),)),
     (_MC + "views_type_setup", "TypeDocumentsView", "GET POST", (("all", _M),)),
     (_MC + "views_type_setup", "TypeDocumentPresignView", "POST", (("all", _M),)),
     (_MC + "views_type_setup", "TypeDocumentDetailView", "GET DELETE", (("all", _M),)),

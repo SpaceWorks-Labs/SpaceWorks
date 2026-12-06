@@ -88,6 +88,12 @@ FAMILIES = ("apps.events.staged_forms.", "apps.events.submissions.", "apps.event
 
 ACTIVE_FAMILIES = ("apps.events.mentoring.",)  # D02 activates the event for mentoring only: a duty shift's signup closes once its event runs
 
+# 1290 sweep: set the event window before building staff attendance state; backend/apps/events/contributions/attendance_workflow.py:41-44
+SHIFT_ATTENDANCE = frozenset({
+    "events-programme-admin-shift-signup-check-out", "events-programme-admin-shift-signup-verify-hours",
+    "events-programme-admin-shift-signup-adjust-hours",
+})
+
 
 def activate_event(world):
     """Mentoring and duty families act inside a RUNNING event (D02's `seeded_world(active_event=True)`: now-1h .. now+3h); the D07
@@ -97,7 +103,9 @@ def activate_event(world):
     from django.utils import timezone
     from apps.events.models import Event
     from tests.census.adapters.d07_models import local_row
-    event = local_row(Event, world)
+    # 1290 sweep: keep the running dates on this transport's copy of the event; backend/apps/events/contributions/attendance_workflow.py:41-44
+    event = Event.objects.get(pk=local_row(Event, world).pk)
+    world.objects.update({"event": event, Event._meta.label: event})
     if event.starts_at <= timezone.now():
         return
     event.starts_at, event.ends_at = timezone.now() - timedelta(hours=1), timezone.now() + timedelta(hours=3)
@@ -117,18 +125,24 @@ def prepare_family(operation, world):
     if not owner.startswith(FAMILIES):
         return
     from types import SimpleNamespace
-    from tests.census.adapters.d02_workflow_worlds import for_operation
+    from tests.census.adapters.d02_workflow_worlds import _SEEDED, for_operation
     from apps.tenant_migration.gate_runtime import boundary_tenant_write
-    if owner.startswith(ACTIVE_FAMILIES):
-        activate_event(world)
     shim = SimpleNamespace(view_key=owner, callback=operation.callback, method=operation.method,
                            path=operation.path, name=operation.name, key=operation.key, cls=cls,
                            bare_name=operation.bare_name)
     with boundary_tenant_write(world.space.pk):
+        if owner.startswith(ACTIVE_FAMILIES) or operation.bare_name in SHIFT_ATTENDANCE:
+            activate_event(world)
         # D02 keeps non-row working values (judge lists) in its map; D07's retained-row
         # write detector snapshots every world value as an ORM row, so seed a scratch map.
         from tests.census.adapters.serializer_factory_D06 import World
         scratch = World(space=world.space, actor=world.actor, objects=dict(programme_rows(world, participant=".views_application." not in owner)), clients=world.clients)  # family hooks POST through the real API
+        # 1290 sweep: rebuild transport-local rows after the previous case rolls back; backend/apps/events/contributions/attendance_workflow.py:25 and backend/apps/events/judging/views_sponsors.py:68-73
+        name = operation.bare_name
+        required = "signup" if name in SHIFT_ATTENDANCE else (
+            "d02h_sponsor" if name == "events-programme-admin-sponsors-prizes-propose" else None)
+        if required and required not in scratch.objects:
+            _SEEDED.discard((world.space.pk, world.actor.pk, scratch.objects["event"].pk, owner))
         for_operation(shim, scratch)
         world.objects.update({name: row for name, row in scratch.objects.items() if hasattr(row, "_meta")})
 

@@ -51,7 +51,10 @@ ROWS = (
     (_E + "judging.views_pairwise", "PairwiseSkip", "POST", JUDGE),
     (_E + "judging.views_pairwise", "PairwiseRecuse", "POST", JUDGE),
     (_E + "hackathons.views_stage_reviews", "MyStageAssignmentsView", "GET", PANEL),
-    (_E + "hackathons.views_stage_reviews", "MyStageReviewSubmitView", "POST", PANEL),
+    # 1290 sweep: keep panel-only submission and expect a typed refusal for standing staff; backend/apps/events/hackathons/admission_stage_review.py:35-45
+    (_E + "hackathons.views_stage_reviews", "MyStageReviewSubmitView", "POST", (("owned", ("staff_refusal",)),)),
     (_E + "hackathons.views_stage_reviews", "MyReviewStagesView", "GET", (("owned", ("empty_others",)),)),
+    # 1290 sweep: event authority admits the command, and an actor's sponsor track separately admits the project; backend/apps/events/judging/views_sponsors.py:67-74 and backend/apps/events/judging/sponsors.py:11-35
+    (_E + "judging.views_sponsors", "SponsorWinnerProposal", "POST", (("owned", ("manage_events",)),)),
     (_E + "submissions.views_downloads", "AssetDownloadView", "GET", GRANT_EVENTS),
 )

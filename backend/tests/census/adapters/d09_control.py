@@ -116,10 +116,30 @@ def prove_refusal(operation, spec, row, mount, who, actions):
     bad = operation.method == "POST" and spec.bad_args is not None
     url = url_for(operation, spec, row, bad=bad)
     before = state(model)
+    pii_post = operation.name == "admin:accounts_user_pii_reveal" and operation.method == "POST"
+    if pii_post:
+        # 1290 sweep: exact form outcome and no reveal grant on a short reason;
+        # backend/apps/accounts/admin_pii_access.py:26,63,74
+        from apps.accounts.admin_pii_access import PiiReasonForm
+        from apps.accounts.models_pii_access import PlatformPiiAccessGrant
+
+        form = PiiReasonForm(spec.valid)
+        assert form.is_valid() is True
+        assert form.cleaned_data == spec.valid
+        grants = state(PlatformPiiAccessGrant)
     body = spec.invalid if operation.method == "POST" else None
     response = send(client, operation.method, url, body)
     assert response.status_code < 500, (operation.key, url, response.status_code)
     assert state(model) == before, (operation.key, url, "the refused input wrote")
+    if pii_post:
+        assert response.status_code == 200
+        form = response.context_data["form"]
+        assert type(form) is PiiReasonForm
+        assert {field: [error.code for error in errors] for field, errors in form.errors.as_data().items()} == {
+            "reason": ["min_length"],
+        }
+        assert state(PlatformPiiAccessGrant) == grants
+        return {"status": 200, "field": "reason", "code": "min_length"}
     if bad:
         assert response.status_code in {403, 404}, (operation.key, url, response.status_code)
     return {"status": response.status_code}

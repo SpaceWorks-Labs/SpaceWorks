@@ -82,12 +82,12 @@ def authority(calls):
 
     actions, gates = set(), set()
     for site, target, local in calls:
-        if target in {require_action, rbac.can}:
+        if any(target is port for port in (require_action, rbac.can)):
             required(len(site.node.args) >= 2, f"{site.location}: positional RBAC action required")
             action = literal(site, site.node.args[1], local)
             required(action in rbac.ALL_ACTIONS, f"{site.location}: unregistered RBAC action {action}")
             actions.add(action)
-        if target in {require_module, require_module_locked, require_feature}:
+        if any(target is port for port in (require_module, require_module_locked, require_feature)):
             required(len(site.node.args) >= 2, f"{site.location}: positional module/capability required")
             gate = literal(site, site.node.args[1], local)
             registry = FEATURES if target is require_feature else BY_KEY

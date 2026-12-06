@@ -50,7 +50,9 @@ def test_work_order_lists_empty_and_three_hundred(native, route, count):
             assert {row["status"] for row in response.data} == ({"open"} if count else set())
             raise WorkOrderPaginationError("Expected the 24-row pagination envelope; got the full work-order array")
         data = response.data
-        assert set(data) == {"count", "next", "previous", "results"}
+        assert set(data) == {"count", "next", "previous", "results", "status_counts"}
+        # views_work_orders.get adds the queue's per-status tally to the page envelope; every order here is open.
+        assert data["status_counts"] == {**dict.fromkeys(WorkOrder.Status.values, 0), "open": count}
         assert data["count"] == count
         assert len(data["results"]) == min(24, max(0, count - (page - 1) * 24))
         assert data["next"] == (page_url("http://testserver" + url, page + 1) if page < pages else None)

@@ -78,4 +78,82 @@ def declared_witness(op):
     from apps.operations.views_reports import AnalyticsView
     if op.cls is AnalyticsView:
         return ("products", "assets") if op.bare_name == "analytics-summary" else ("rows", "typed_rows")
-    return ()
+    return SETTINGS_FIELDS.get(op.bare_name, ()) or PROJECTED_FIELDS.get((op.bare_name, op.method), ())
+
+
+SETTINGS_FIELDS = {
+    # 1273 lane 5: the booking-rules serializer projects all eight persisted rule fields on GET and PATCH; backend/apps/bookings/serializers_space_write.py:78-90
+    "admin-bookable-space-booking-rules": (
+        "min_booking_duration_minutes", "max_booking_duration_minutes", "booking_lead_time_minutes", "max_booking_advance_days",
+        "buffer_before_minutes", "buffer_after_minutes", "cancellation_cutoff_hours", "approval_mode",
+    ),
+    # 1290 sweep: require the persisted reservation timing fields; backend/apps/hardware_requests/loan_depth_views.py:66-69,190-212
+    "admin-loan-reservation-policy": ("pickup_window_hours", "reservation_max_days_ahead", "waitlist_offer_hours"),
+    # 1290 sweep: require the reminder projection, including nullable overrides; backend/apps/admin_api/views_machine_type_policy.py:20-27,47-65
+    "admin-machine-type-policy": ("cert_reminder_days", "reminder_lead_days", "grace_days"),
+    # 1290 sweep: require the stocktake policy projection; backend/apps/operations/views_stocktake_discipline.py:47-50,85-103
+    "stocktake-policy": ("blind_default", "variance_threshold"),
+    # 1290 sweep: require the minors, volunteer and join settings; backend/apps/admin_api/views_community_minors.py:74-94
+    "admin-community-policy": (
+        "minors_admitted", "minors_minimum_age", "adult_age", "guardian_must_be_present", "minors_may_borrow",
+        "minors_may_use_machines", "consent_valid_days", "volunteer_minutes_per_credit", "volunteer_credit_kind",
+        "volunteer_credit_amount", "volunteer_credit_days", "join_followup_enabled", "join_followup_delay_hours",
+    ),
+    # 1290 sweep: require the guest policy's entitlements and limits; backend/apps/makerspaces/guest_pass_policy.py:15-20
+    "admin-guest-pass-policy": (
+        "guest_borrowing_mode", "guest_machine_mode", "sponsored_liability", "walk_in_registration_creates",
+        "waiver_required_on_site", "waiver_gate_without_passes", "sponsor_min_tenure_days",
+        "max_concurrent_guests_per_sponsor", "sponsor_must_be_present", "visits_before_join_prompt", "hard_visit_cap",
+        "day_pass_daily_cap",
+    ),
+    # 1290 sweep: require the service intake and charge settings; backend/apps/admin_api/views_machine_job_board.py:25-41,135-161
+    "admin-machine-type-job-settings": (
+        "accepts_job_requests", "max_open_jobs", "max_job_minutes", "runs_unattended", "file_groups", "quote_mode",
+        "quote_above_amount", "payment_timing", "member_fault_charge",
+    ),
+    # 1290 sweep: require the normalized member card layout; backend/apps/makerspaces/member_card_templates.py:16-30,85-94
+    "admin-member-card-template": (
+        "version", "page", "orientation", "card_width_mm", "card_height_mm", "margin_mm", "gap_mm", "front_fields",
+        "back_text", "include_photo", "include_qr", "name_font_size_pt", "font_size_pt", "crop_marks",
+    ),
+    # 1290 sweep: require the normalized answer-free layout; backend/apps/bookings/views_passes.py:39-53
+    "admin-booking-pass-template": (
+        "version", "paper_size", "orientation", "page_width_mm", "page_height_mm", "card_width_mm", "card_height_mm",
+        "margin_mm", "gap_mm", "grid_mm", "elements",
+    ),
+}
+
+
+PROJECTED_FIELDS = {
+    # 1273 lane 5: without ?machine_type=3d_printer the report is MachineServiceReportSerializer; the polymorphic union's branches share no field; backend/apps/machines/service_reports_views.py:58-63
+    ("admin-makerspace-machine-service-report", "GET"): ("status_totals", "machines", "consumption", "failure_summary"),
+    # 1290 sweep: use the normalized template returned by both handlers; backend/apps/events/views_badges.py:35-50
+    ("admin-event-badge-template", "GET"): ("version", "paper_size", "fields", "elements"),
+    ("admin-event-badge-template", "PUT"): ("version", "paper_size", "fields", "elements"),
+    # 1290 sweep: require the event ID-card and ticket designs when both domains are enabled; backend/apps/events/id_cards_views.py:83-94
+    ("admin-event-card-designs", "GET"): ("event_card", "event_ticket"),
+    # 1290 sweep: settings readers project the switches even though each input field is optional; backend/apps/events/views_participation.py:22-36,50-59
+    ("events-programme-admin-participation-settings", "GET"): ("stage_advanced_email", "attendance_free_on_no", "crew_signup_open", "crew_approval_required", "crew_public_section"),
+    ("events-programme-admin-participation-settings", "PATCH"): ("stage_advanced_email", "attendance_free_on_no", "crew_signup_open", "crew_approval_required", "crew_public_section"),
+    # 1290 sweep: the sales settings serializer always projects the persisted settings; backend/apps/events/views_ticketing_staff.py:76-99
+    ("admin-event-sales-settings", "GET"): ("booking_fee_fixed", "booking_fee_bps", "max_tickets_per_order", "transfers_allowed", "type_changes_allowed", "transfer_cutoff_hours"),
+    ("admin-event-sales-settings", "PUT"): ("booking_fee_fixed", "booking_fee_bps", "max_tickets_per_order", "transfers_allowed", "type_changes_allowed", "transfer_cutoff_hours"),
+    # 1290 sweep: require the GSTN header and export sections in the documented object response; backend/apps/operations/reports_tax_gst_json.py:64-95
+    ("billing-tax-gstr1-json", "GET"): ("gstin", "fp", "version", "hash", "b2b", "b2cl", "b2cs", "cdnr", "exp", "hsn", "doc_issue", "nil"),
+}
+
+
+def selected_success(op, declared):
+    # 1290 sweep: no archive query selects the declared JSON bundle; backend/apps/analytics/grafana_api.py:97-115
+    if (op.bare_name, op.method) == ("admin-makerspace-grafana-bundle", "GET"):
+        json_key, zip_key = (200, "application/json"), (200, "application/zip")
+        if json_key in declared and zip_key in declared:
+            return {status: schema for status, schema in declared.items() if status != zip_key}
+    # 1290 sweep: CSV dry-run and stage-form preview commands select the declared JSON/200 branch; backend/apps/card_designs/views_library.py:71-84 and backend/apps/events/staged_forms/views_admin.py:77-82
+    key = {
+        ("admin-card-design-csv-merge", "POST"): (200, "application/pdf"),
+        ("admin-event-stage-form-activate", "POST"): 202,
+    }.get((op.bare_name, op.method))
+    if key is not None and 200 in declared and key in declared:
+        return {status: schema for status, schema in declared.items() if status != key}
+    return declared

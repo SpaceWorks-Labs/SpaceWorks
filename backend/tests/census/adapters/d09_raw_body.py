@@ -12,6 +12,7 @@ import hmac
 import json
 import re
 import time
+from urllib.parse import urlencode
 
 from cryptography.fernet import Fernet
 from django.db import transaction
@@ -80,3 +81,70 @@ def raw_body_outcomes(operation, world):
     one = {"path": path, "validated": True, "raw_body": True, "valid": accepted.status_code,
            "invalid": refused.status_code}
     return {"browser": one, "native": one}
+
+
+def messaging_outcomes(operation, world):
+    # 1290 sweep: use the mounted provider routes and the canonical sender verification;
+    # backend/apps/integrations/views_messaging_webhooks.py:57,66,79,118,127,135
+    from django.urls import resolve, reverse
+    from apps.integrations.messaging.senders import reserve_sender
+    from apps.tenant_migration.gate_runtime import boundary_tenant_write
+
+    name = operation.name.rsplit(":", 1)[-1]
+    platform = "-platform" in name
+    space = None if platform else world.space
+    scope = {"owner": "platform" if platform else "makerspace", "makerspace": space}
+    path = reverse(operation.name, kwargs={} if platform else {"makerspace_id": space.pk})
+    assert resolve(path).func is operation.callback
+    base = "https://callbacks.example.test"
+    client = APIClient()
+    with override_settings(API_CLIENT_ENC_KEY=Fernet.generate_key().decode(),
+                           MESSAGING_WEBHOOK_BASE_URL=base), transaction.atomic(), boundary_tenant_write(world.space.pk):
+        if view_name(operation) == "TwilioMessagingWebhookView":
+            sid = "AC" + "d" * 32
+            number, peer = "+14155551234", "+14155554321"
+            reserve_sender(sender_key=f"twilio:{sid}:{number}", channel="sms", webhook_secret=SECRET, **scope)
+            twilio_inputs(client, path, base, name.endswith("-inbound"), sid, number, peer)
+        else:
+            assert view_name(operation) == "MetaMessagingWebhookView"
+            reserve_sender(sender_key="meta:416:613", channel="whatsapp", webhook_secret=SECRET, **scope)
+            meta_inputs(client, path)
+        transaction.set_rollback(True)
+    outcome = {"path": path, "validated": True, "valid": 200, "invalid": 400, "unauthenticated": 403}
+    return {"browser": outcome, "native": outcome}
+
+
+def twilio_inputs(client, path, base, inbound, sid, number, peer):
+    from django.http import QueryDict
+    from apps.integrations.messaging.webhook_signatures import twilio_signature
+
+    def send(fields, secret=SECRET):
+        raw = urlencode(fields)
+        return client.post(path, raw, content_type="application/x-www-form-urlencoded",
+                           HTTP_X_TWILIO_SIGNATURE=twilio_signature(secret, base + path, QueryDict(raw)))
+
+    fields = {"AccountSid": sid, "From": peer if inbound else number, "To": number if inbound else peer}
+    body = {**fields, "MessageSid": "SMcensusD09", **({"Body": "Hello"} if inbound else {"MessageStatus": "delivered"})}
+    invalid = send(fields)
+    assert (invalid.status_code, invalid.json()) == (400, {"detail": "Invalid callback fields."})
+    unauthenticated = send(body, OTHER)
+    assert (unauthenticated.status_code, unauthenticated.json()) == (403, {"detail": "Invalid callback signature or sender."})
+    accepted = send(body)
+    if inbound:
+        assert (accepted.status_code, accepted.content) == (200, b'<?xml version="1.0" encoding="UTF-8"?><Response/>')
+    else:
+        assert (accepted.status_code, accepted.json()) == (200, {"accepted": True})
+
+
+def meta_inputs(client, path):
+    def send(raw, secret=SECRET):
+        signature = "sha256=" + hmac.new(secret.encode(), raw, hashlib.sha256).hexdigest()
+        return client.post(path, raw, content_type="application/json", HTTP_X_HUB_SIGNATURE_256=signature)
+
+    body = b'{"entry":[{"id":"416","changes":[{"field":"messages","value":{"metadata":{"phone_number_id":"613"},"messages":[]}}]}]}'
+    invalid = send(b'{"entry":')
+    assert (invalid.status_code, invalid.json()) == (400, {"detail": "Invalid JSON body."})
+    unauthenticated = send(body, OTHER)
+    assert (unauthenticated.status_code, unauthenticated.json()) == (403, {"detail": "Invalid callback signature."})
+    accepted = send(body)
+    assert (accepted.status_code, accepted.json()) == (200, {"accepted": True})

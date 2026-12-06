@@ -72,7 +72,9 @@ def test_round4_source_projection_is_separate_from_the_exact_behavioral_remainde
         "django_control_forms": {"before_missing": 1, "source_plans": 0, "proven": 0, "remaining": 1,
                                  "projected_remaining_if_all_source_plans_prove": 1}}
     assert properties["D11_round4_after_execution_family_counts"] == properties["D11_round3_after_execution_family_counts"]
-    assert properties["D11_round4_after_execution_named_gaps"] == properties["D11_round3_after_execution_named_gaps"]
+    # Same gaps; round 4 serialises with sorted keys, round 3 in insertion order, so compare the decoded documents.
+    assert json.loads(properties["D11_round4_after_execution_named_gaps"]) == json.loads(
+        properties["D11_round3_after_execution_named_gaps"])
 
 
 @pytest.mark.parametrize("mutation", ["orphan", "lost_client", "empty_reason", "multiline_reason"])

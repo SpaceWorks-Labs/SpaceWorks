@@ -4,6 +4,7 @@ These are isolated decoder assertions, not authenticated persistence proof.
 The real serializer context and every field/object validator remain intact.
 """
 import json
+from datetime import datetime
 
 import pytest
 from rest_framework import serializers as s
@@ -13,11 +14,11 @@ from tests.census.corpus_census_D09 import (
     NESTED, ROOT_CORPUS, TEXT_CORPUS, UNKNOWN, invalid_contract, opaque_json,
 )
 from tests.census.input_inventory_census_D09 import codes, input_fields, instantiate
-from tests.census.adapters.d09_text import text_contract
-from tests.census.adapters.d09_contracts import ERRORS, assert_error, rejection_contract
+from tests.census.adapters.d09_text import text_contract, utf8_boundaries
+from tests.census.adapters.d09_contracts import ERRORS, assert_error, inherits, rejection_contract
 from tests.census.adapters.d09_fields import (
-    PLAIN_TEXT, REJECTED_TEXT, SAFE_INTEGERS, custom_text, max_items_boundaries, max_items_limit,
-    max_items_oracle, numeric_text_code, owner,
+    PLAIN_TEXT, REJECTED_TEXT, SAFE_INTEGERS, WALL_CLOCK, custom_text, machine_document,
+    max_items_boundaries, max_items_limit, max_items_oracle, numeric_text_code, owner,
 )
 
 TEXT_FIELDS = {s.CharField, s.EmailField, s.URLField, s.SlugField, s.RegexField}
@@ -80,13 +81,36 @@ def text(operation, schemas):
             if semantic is not None:
                 for label, value in TEXT_CORPUS:
                     assert_rejection(lambda: field.run_validation(value), 400, semantic)
+                if owner(field) == WALL_CLOCK:
+                    # 1290 sweep: accept a naive datetime and reject an offset; backend/apps/notifications/serializers_notices.py:22
+                    assert field.run_validation("2026-12-03T09:30") == datetime(2026, 12, 3, 9, 30)
+                    assert_rejection(lambda: field.run_validation("2026-12-03T09:30+05:30"), 400, "invalid")
             elif type(field) in TEXT_FIELDS or owner(field) in PLAIN_TEXT:
-                for label, value in TEXT_CORPUS:
+                for label, value in (*TEXT_CORPUS, *utf8_boundaries(field)):
                     expected, errors = text_contract(field, label, value)
                     if errors:
                         assert_rejection(lambda: field.run_validation(value), 400, tuple(errors))
                     else:
                         assert field.run_validation(value) == expected, (operation.key, path, label)
+                if any(getattr(validator, "__module__", "") == "apps.notifications.serializers_notices"
+                       and getattr(validator, "__name__", "") == "_web_link" for validator in field.validators):
+                    # 1290 sweep: only web links, with blank accepted; backend/apps/notifications/serializers_notices.py:11,40
+                    assert field.run_validation("https://example.org/") == "https://example.org/"
+                    assert field.run_validation("") == ""
+                    assert_rejection(lambda: field.run_validation("ftp://example.org/"), 400, "invalid")
+            elif (document := machine_document(field)) is not None:
+                limit, accepted, refused = document
+                # 1290 sweep: check both codes when the length and shape validators reject;
+                # backend/apps/machines/views_materials.py:58, backend/apps/machines/serializers_machines.py:169,
+                # backend/apps/core/input_bounds.py:15
+                for value in [*(value for _, value in TEXT_CORPUS), NESTED, *refused]:
+                    codes_expected = ("max_length", "invalid") if limit is not None and len(value) > limit else "invalid"
+                    assert_rejection(lambda: field.run_validation(value), 400, codes_expected)
+                for value in accepted:
+                    assert field.run_validation(value) == value, (operation.key, path)
+                if limit is not None:
+                    oversized = [accepted[-1][0]] * (limit + 1)
+                    assert_rejection(lambda: field.run_validation(oversized), 400, ("max_length", "invalid"))
             elif max_items_limit(field) is not None:
                 for label, value in TEXT_CORPUS:
                     if max_items_oracle(field, value):
@@ -149,6 +173,13 @@ def unknown(operation, schemas):
                 decoded = serializer.to_internal_value(payload)
             except ERRORS as error:
                 assert_error(error, rejection_contract(serializer, unknown=True))
+                if inherits(serializer, "apps.machines.views_materials.MaterialSerializer"):
+                    # 1290 sweep: the caller's key is reported exactly; backend/apps/machines/views_materials.py:70
+                    assert error.get_codes() == {UNKNOWN: "invalid", "code": "invalid"}
+                    reserved = assert_rejection(lambda: serializer.to_internal_value({"code": "invented", "id": 1}),
+                                                400, ("invalid", "invalid", "invalid"))
+                    assert reserved.detail["code"] == "unexpected_field"
+                    assert reserved.get_codes() == {"non_field_errors": "invalid", "id": "invalid", "code": "invalid"}
                 if type(error).__name__ == "ProgrammeError" and error.detail["code"] == "unknown_fields":
                     assert error.detail["fields"] == {UNKNOWN: ["Unknown field."]}
             else:

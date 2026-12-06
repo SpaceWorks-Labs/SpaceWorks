@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from tests.census.coverage_census_D10 import (
-    FIELD_CASES, FIELD_EXEMPTIONS, READ_EXEMPTIONS, WRITER_CASES, WRITER_EXEMPTIONS,
+    CARD_JOB_FINISH, FIELD_CASES, FIELD_EXEMPTIONS, READ_EXEMPTIONS, WRITER_CASES, WRITER_EXEMPTIONS,
     WRITE_ROUTE_CASES, WRITE_ROUTE_EXEMPTIONS,
 )
 from tests.census.discovery_census_D10 import (
@@ -124,5 +124,12 @@ def test_every_proof_reference_names_an_asserting_test(proof):
     tree = ast.parse(path.read_text(encoding="utf-8-sig"))
     functions = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == symbol]
     assert len(functions) == 1, proof
-    assert symbol.startswith("test_")
+    # 1290 sweep: verify the cited D04 helper is registered as a database case; backend/apps/card_designs/job_runner.py:51
+    if proof == CARD_JOB_FINISH:
+        from tests.census.round11_ad2_04_census_D04 import CASES, DATABASE_CASES
+
+        key = "apps/card_designs/job_runner.py::_finish"
+        assert key in DATABASE_CASES and callable(CASES[key]), proof
+    else:
+        assert symbol.startswith("test_")
     assert any(isinstance(node, ast.Assert) for node in ast.walk(functions[0])), proof

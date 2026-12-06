@@ -37,6 +37,7 @@ ROWS = (
     (_C + "views_photo_batch", "PhotoBatchFilesView", "POST", _CARDS),
     (_C + "views_photo_batch", "PhotoBatchItemView", "PATCH", _CARDS),
     (_C + "views_photo_batch", "PhotoBatchApplyView", "POST", _CARDS),
+    # 1290 sweep: a writer without any widget grant fails the pre-body gate before L17 checks individual fields; backend/apps/makerspaces/public_stats_settings_views.py:49-56 and public_stats_capabilities.py:30-37
     ("apps.makerspaces.public_stats_settings_views", "PublicStatsSettingsView", "PUT PATCH",
-     (("settings_authority", ("public_site",)),)),
+     (("all", ("manage_makerspace",)), ("settings_authority", ("public_site",)))),
 )

@@ -67,7 +67,8 @@ def test_paginated_control_requires_the_declared_page_and_a_nonempty_local_resul
 
 def test_unclassified_role_policy_never_becomes_standing_only_admission():
     from tests.census.adapters.d07_authority import STANDING, policy_for, verdict
-    operation = SimpleNamespace(cls=Declared, method="POST", key="unreviewed")
+    from tests.census.inventory_census_D07 import Operation  # 1290 sweep: exercise resolver-shaped policy input; backend/apps/admin_api/urls_staff.py:64-72
+    operation = Operation("/census/control", "unreviewed", "POST", Declared.as_view())  # 1290 sweep: pass the mounted route name to the classifier; backend/apps/admin_api/urls_staff.py:64-72 and backend/tests/census/adapters/d07_authority.py:54-74
     with pytest.raises(UnsupportedAdapter, match="UNCLASSIFIED_ROLE_POLICY"):
         policy_for(operation)
     with pytest.raises(UnsupportedAdapter, match="UNCLASSIFIED_ROLE_POLICY"):

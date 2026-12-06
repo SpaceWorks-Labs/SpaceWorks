@@ -42,8 +42,10 @@ def ended(world):
 
 def owner_claim(world, member=True):
     """Ended event + the grant chain; the claim is a draft with no lines. ``member`` makes the actor its owner."""
-    ended(world)
+    # 1290 sweep: the award is decided while the event is still ahead (award_workflow.py:82 needs now < ends_at);
+    # only then is the event moved into the past, so a fresh isolated world builds the same chain as D07
     chain.chain(world, member)
+    ended(world)
     claim = world.objects["claim"]
     claim.refresh_from_db()
     return claim

@@ -14,7 +14,10 @@ def test_r3_contracts_use_real_actions_and_exact_kinds():
     for key, clauses in POLICY.items():
         assert clauses, key
         for kind, required in clauses:
-            assert kind in {"all", "filter"}, (key, kind)
+            assert kind in {"all", "filter", "any", "any_except", "refusal_code", "area_object"}, (key, kind)  # `any` (d07_authority.ANY) is a runner kind: the warranty report row; `refusal_code` (lane C) names a typed refusal code
+            if kind in {"refusal_code", "area_object"}:  # required holds typed refusal codes ("finance_required", "404:not_found", "when:<action>") or "base:/area:" action refs, not bare actions
+                assert required, (key, required)
+                continue
             assert required and set(required) <= actions, (key, required)
 
 

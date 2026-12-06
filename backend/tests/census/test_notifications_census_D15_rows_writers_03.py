@@ -175,9 +175,11 @@ WRITERS = (
     ('apps/events/id_cards.py::reconcile_event', 'c5146fab29a54c840f21a29c4ada99316a4727bdc3c59d6c8008acba9f20bc8f'),
     ('apps/events/id_cards_roles.py::_change', '046cc952013ac9ba073fd1257098729c2d2fbcff288333ede27ba42059747648'),
     ('apps/events/id_cards_roles.py::set_role', '566db185e51b4c25bc021f508e021d675b437f48fc6d48a78f60a7ba5c66f52d'),
-    ('apps/events/id_cards_views.py::EventCardScanView.post', '72cd1b4fcb6e60218e40c6ec8b25d831b5710818c42e5bf206fb16f5d6bfe712'),
+    # 1290 sweep: re-pinned after 855ae85d4 (decision 1450): a non-object JSON body answers 400 before this reviewed write; the write is unchanged; backend/apps/events/id_cards_views.py
+    ('apps/events/id_cards_views.py::EventCardScanView.post', '74a39d7125379cdcb6225fbd1ba97fb1583b69fa2dceab4637c105facca2c18a'),
     ('apps/events/id_cards_views_settings.py::EventCardExtrasView.get', '69c8901608787deb360b29a362f07a9f5ffc64d021626753dbc7d8dc47ae36dc'),
-    ('apps/events/id_cards_views_settings.py::EventCardSettingsView.put', 'e850c9f65ddb65f88c329cd77ccdc9bb8d87fe01a763862c48adfb4b4b5d490e'),
+    # 1290 sweep: re-pinned after 855ae85d4 (decision 1450): a non-object JSON body answers 400 before this reviewed write; the write is unchanged; backend/apps/events/id_cards_views_settings.py:53
+    ('apps/events/id_cards_views_settings.py::EventCardSettingsView.put', 'dff4c586b7c2c5a6855a9063bb18d761b77c9d7eef9659e1ea0a841942670fdf'),
     ('apps/events/judging/ballot_invalidation.py::invalidate_peers_locked', '23a1c06236f474ae9088cc3d6c70815fc51e08779abe88cc9ba089ceb25f3721'),
     ('apps/events/judging/boundary.py::audit', '04673a56c61e515299fdb3593c6b9b6d424d42d80dc09bb5f25d1aa731b9800f'),
     ('apps/events/judging/clone.py::copy_definitions_locked', 'ad10a2c6bfb1f35310927662e391ac2548bf3ef42f50964d6d0f4afb84cbabd5'),
@@ -221,7 +223,7 @@ WRITERS = (
     ('apps/events/judging/scoring_workflow.py::rank.run', '5d11b22bde8b9600d2d82e7fc6c93da105ea3f71c55fdda557e75b6735c1c584'),
     ('apps/events/judging/scoring_workflow.py::score', 'decc506cc4fea286077b047d7329ae59021c4c16a11fdc86ddd911062c932d64'),
     ('apps/events/judging/scoring_workflow.py::score.run', '377f2d37c59f141c2eb18925ccc1243ff53e359973c5e41d5fb41bf0caff3f95'),
-    ('apps/events/judging/scoring_workflow.py::withdraw_locked', 'a5225cafae6bb3f075a9a0de9208c8f317d6d44d65eb3b4d83a21a6a579f8efa'),
+    ('apps/events/judging/scoring_workflow.py::withdraw_locked', 'f55ae8254d226f21ab7b14dc1257c38c281cb271a61f678fccf424e8f58359fb'),
     ('apps/events/judging/sponsor_consent_workflow.py::_grant_locked', '04b480216732070e78cc4645a04dbb336b36176d95c18c3186d64f9b310cd48c'),
     ('apps/events/judging/sponsor_consent_workflow.py::_history', 'd477d202880df7a75cc426a6654dc709c3ffac0b1a96b7c55d1b68a5be352c03'),
     ('apps/events/judging/sponsor_consent_workflow.py::_revoke_locked', '3d667ccd5735b59445d2639efd979180a85b81f831609012f315e4dd4ae9c8a8'),

@@ -140,7 +140,9 @@ def review_panel(operation, world):
 
 
 JUDGE_ROUTES = frozenset({"events-programme-admin-judge-assignments-detail", "events-programme-admin-judge-assignments-score",
-                          "events-programme-admin-judge-assignments-rank"})
+                          "events-programme-admin-judge-assignments-rank",
+                          # decision 1471: recuse and skip are the OWNING judge's own action (a non-owner gets the missing 404)
+                          "events-programme-admin-judge-assignments-recuse", "events-programme-admin-judge-assignments-skip"})
 PAIRWISE_ROUTES = frozenset({"events-programme-admin-pairwise-next", "events-programme-admin-pairwise-compare",
                              "events-programme-admin-pairwise-skip", "events-programme-admin-pairwise-recuse"})
 
@@ -184,4 +186,128 @@ def ready_asset(operation, world):
     return {"pk": row.event_id, "asset_id": row.pk}
 
 
-BUILDERS = (judge_subject, ready_asset, review_panel, saved_view, saved_report_view, report_schedule, loan_context, machine_use_subject)
+EVENT_READS = frozenset({
+    "admin-event-eligible-members", "admin-event-guest-passes", "admin-event-loans",
+    "admin-event-stage-form-list", "admin-event-stage-form-detail",
+    "admin-event-stage-response-detail", "admin-event-stage-assignment-list",
+})
+
+
+def event_read_subject(operation, world):
+    # 1290 sweep: give event reads their local event and a visible result; backend/apps/events/views_admin_eligible_members.py:43-65
+    name = operation.bare_name
+    if operation.method != "GET" or name not in EVENT_READS:
+        return {}
+    from apps.events.models import Event
+    from tests.census.adapters.d07_models import local_row
+
+    event = world.objects.get("event") or local_row(Event, world)
+    if name == "admin-event-eligible-members":
+        from tests.events.checkin_helpers import make_member
+
+        _cached(world, "d07_eligible_member", lambda: make_member(world.space, "d07-eligible"))
+    elif name == "admin-event-guest-passes":
+        # 1290 sweep: issue a real event pass with the registration's operation ID; backend/apps/events/guest_pass_adapter.py:49-72
+        from apps.events.guest_pass_adapter import ensure_event_pass
+        from tests.events.checkin_helpers import register
+        from tests.organizations.test_org_authority import make_user
+
+        def issue():
+            guest = make_user("d07-event-guest")
+            registration = register(event, guest)
+            row = ensure_event_pass(registration.pk, issuer_id=world.actor.pk)
+            assert row is not None, "The guest registration did not produce an event pass"
+            return row
+
+        _cached(world, "d07_event_guest_pass", issue)
+    elif name == "admin-event-loans":
+        # 1290 sweep: link the request through the normal CAS writer; backend/apps/events/loan_context_services.py:108-155
+        from apps.events.loan_context_services import mutate
+        from apps.events.models_loan_context import EventLoanContext
+        from apps.hardware_requests.models import HardwareRequest
+
+        def link_loan():
+            row = local_row(HardwareRequest, world)
+            world.space.refresh_from_db(fields=["loan_context_generations"])
+            mutate(world.actor, row, {"event_id": event.pk, "participant_registration_id": None,
+                "expected_revision": 0, "expected_generation": world.space.loan_context_generations["events"]})
+            return EventLoanContext.objects.get(request=row, event=event, active=True)
+
+        _cached(world, "d07_event_loan_context", link_loan)
+    # 1290 sweep: reuse the matching stage form and response made by the programme writer; backend/apps/events/staged_forms/views_admin.py:37-41,130-136
+    if name == "admin-event-stage-form-detail":
+        return {"pk": event.pk, "stage_form_id": world.objects["stage_form"].pk}
+    if name == "admin-event-stage-response-detail":
+        # 1290 sweep: organizer detail only reads submitted revisions; backend/apps/events/staged_forms/projections.py:39-44
+        from apps.events.staged_forms import response_workflow
+        from apps.events.staged_forms.serializers import StageResponseCommand
+        from tests.census.adapters.d02_workflow_worlds import envelope
+
+        def submit():
+            response = world.objects["response"]
+            schema = response.form_revision.schema
+            command = StageResponseCommand(data=envelope(response.version,
+                expected_assignment_version=response.assignment.version,
+                form={key: schema[key] for key in ("schema_version", "form_id", "revision")},
+                answers={"answer": "D07 submitted response"}, event_date_revision=event.event_date_revision))
+            command.is_valid(raise_exception=True)
+            payload = command.validated_data
+            prepared = response_workflow.prepare(response=response, actor=world.actor, data=payload,
+                                                 operation_id=payload["operation_id"])
+            response_workflow.save(event_id=event.pk, actor=world.actor, response_id=response.pk,
+                                   data=payload, prepared=prepared)
+            response.refresh_from_db()
+            assert response.current_submitted_revision_id
+            return response
+
+        row = _cached(world, "d07_submitted_stage_response", submit)
+        return {"pk": event.pk, "response_id": row.pk}
+    return {"pk": event.pk}
+
+
+def programme_subject(operation, world):
+    # 1290 sweep: bind the exact signup or sponsor/prize built by the programme workflow; backend/apps/events/contributions/views_admin.py:173-180 and backend/apps/events/judging/views_sponsors.py:68-73
+    from tests.census.adapters.d07_workflow_rows import SHIFT_ATTENDANCE
+
+    if operation.bare_name in SHIFT_ATTENDANCE:
+        signup = world.objects["signup"]
+        return {"pk": signup.event_id, "signup_id": signup.pk}
+    if operation.bare_name == "events-programme-admin-sponsors-prizes-propose":
+        prize = world.objects["prize"]
+        return {"pk": prize.event_id, "prize_id": prize.pk, "sponsor_id": world.objects["d02h_sponsor"].pk}
+    return {}
+
+
+def workshop_machine_link(operation, world):
+    # 1290 sweep: unlink a real event/booking association addressed by all three source IDs; backend/apps/events/machine_booking_links.py:105-127
+    if (operation.bare_name, operation.method) != ("admin-event-workshop-machine-link", "DELETE"):
+        return {}
+    from apps.bookings.models import BookableSpace, Booking
+    from apps.events.machine_booking_links import link_machine_booking
+    from apps.events.models import Event
+    from apps.machines.access_grants_services import grant_access
+    from apps.machines.models import Machine
+    from tests.census.adapters.d07_models import local_row
+    from tests.events.checkin_helpers import make_member
+
+    def link():
+        event = local_row(Event, world)
+        machine = local_row(Machine, world)
+        member = make_member(world.space, "d07-workshop-booker")
+        # 1290 sweep: the linked booker's machine-time access must pass the ordinary grant check; backend/apps/events/machine_booking_links.py:83-89
+        grant_access(world.actor, world.space, member, machine=machine)
+        room = BookableSpace.objects.create(makerspace=world.space, name="D07 workshop machine",
+            kind=BookableSpace.Kind.MACHINE, machine=machine, machine_type=machine.machine_type)
+        booking = Booking.objects.create(space=room, member=member, name=member.display_name,
+            email=member.email, phone=member.phone, starts_at=event.starts_at, ends_at=event.ends_at,
+            status=Booking.Status.CONFIRMED)
+        row, replayed = link_machine_booking(world.actor, world.space, event.pk, booking_id=booking.pk)
+        assert not replayed
+        return row
+
+    row = _cached(world, "d07_workshop_machine_link", link)
+    return {"event_id": row.event_id, "link_id": row.pk}
+
+
+BUILDERS = (judge_subject, ready_asset, review_panel, saved_view, saved_report_view, report_schedule,
+            loan_context, machine_use_subject, event_read_subject, programme_subject, workshop_machine_link)

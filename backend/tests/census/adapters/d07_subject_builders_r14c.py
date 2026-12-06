@@ -173,4 +173,132 @@ def api_key_rows(operation, world):
     return {}
 
 
-BUILDERS = (route_paths, mfa_target, audit_rows, api_key_rows, channel_config)
+def resume_day(world):
+    from datetime import timedelta
+    from apps.makerspaces.local_time import local_now
+
+    return local_now(world.space).date() + timedelta(days=10)
+
+
+def membership_pause(operation, world):
+    # 1290 sweep: pause a community membership with a current term, and resume a real active pause; backend/apps/makerspaces/membership_freeze_services.py:48-76,91-107
+    if operation.bare_name != "admin-membership-pause":
+        return {}
+    from datetime import timedelta
+    from django.utils import timezone
+    from apps.makerspaces.membership_freeze_services import start_freeze
+    from apps.makerspaces.membership_plan_services import create_term
+    from apps.makerspaces.models import MakerspaceMembership, MembershipPlan
+    from apps.tenant_migration.gate_runtime import boundary_tenant_write
+    from tests.events.checkin_helpers import make_member
+
+    with boundary_tenant_write(world.space.pk):
+        member = make_member(world.space, "d07-membership-pause")
+        membership = MakerspaceMembership.objects.get(makerspace=world.space, user=member)
+        plan = MembershipPlan.objects.create(makerspace=world.space, name="D07 monthly pause",
+            interval="custom_days", custom_days=30, payment_mode="free", amount=0, currency="usd")
+        term = create_term(world.actor, membership, plan, starts_at=timezone.now() - timedelta(days=5))
+        world.objects.update(d07_pause_membership=membership, d07_pause_term=term)
+        if operation.method == "DELETE":
+            world.objects["d07_active_pause"] = start_freeze(
+                world.actor, world.space.pk, membership.pk, resume_on=resume_day(world))
+    return {"pk": membership.pk}
+
+
+MACHINE_DOCUMENT_ROUTES = frozenset({
+    "machine-type-documents", "machine-type-document-detail", "machine-type-document-presign",
+})
+MACHINE_SETUP_ROUTES = MACHINE_DOCUMENT_ROUTES | {
+    "machine-type-booking-defaults-apply", "machine-type-consumable-stock", "machine-type-intake", "machine-type-setup",
+}
+INTAKE = {"version": 1, "fields": [{"key": "brief", "label": "Project brief", "type": "text"}]}
+MACHINE_PDF = b"%PDF-1.4\nD07 machine document\n"
+
+
+def machine_type_subject(operation, world):
+    # 1290 sweep: use the local type already assigned to the machine manager; backend/apps/machines/consumable_profile_services.py:32-49
+    name = operation.bare_name
+    if name == "machine-type-template-apply":
+        from apps.machines.template_spec import builtin_templates
+
+        return {"key": next(iter(builtin_templates()))}
+    if name not in MACHINE_SETUP_ROUTES:
+        return {}
+    from apps.machines.models import MachineType
+    from apps.tenant_migration.gate_runtime import boundary_tenant_write
+    from tests.census.adapters.d07_models import local_row
+
+    machine_type = local_row(MachineType, world)
+    bound = {"type_id": machine_type.pk}
+    with boundary_tenant_write(world.space.pk):
+        if name == "machine-type-booking-defaults-apply":
+            # 1290 sweep: apply a configured default to an existing space of this type; backend/apps/machines/type_setup.py:57-71
+            from apps.bookings.models import BookableSpace
+            from apps.machines import type_setup
+
+            type_setup.update(world.actor, world.space, machine_type, {"booking_slot_minutes": 30})
+            row = BookableSpace.objects.create(makerspace=world.space, name="D07 type booking defaults",
+                                               machine_type=machine_type)
+            world.objects["d07_type_bookable_space"] = row
+        elif name == "machine-type-consumable-stock":
+            # 1290 sweep: list a stock pool that the type can use; backend/apps/machines/consumable_profile_services.py:130-134
+            from apps.machines.service_consumable_pools import create_pool
+
+            world.objects["d07_type_pool"] = create_pool(
+                world.space, world.actor, material="PLA", initial_grams=100, machine_type=machine_type)
+        elif name == "machine-type-intake" and operation.method == "GET":
+            # 1290 sweep: GET must witness a configured contract; backend/apps/machines/views_intake.py:16-19
+            from apps.machines.intake import validate_intake_schema
+
+            validate_intake_schema(INTAKE)
+            MachineType.objects.filter(pk=machine_type.pk).update(intake_schema=INTAKE)
+        elif name in MACHINE_DOCUMENT_ROUTES and name != "machine-type-document-presign" and operation.method != "POST":
+            pdf = machine_document_upload(world)
+            from apps.machines import type_documents
+
+            row = type_documents.attach(world.actor, world.space, machine_type, **pdf)
+            world.objects["d07_type_document"] = row
+            if name == "machine-type-document-detail":
+                bound["pk"] = row.pk
+    return bound
+
+
+def machine_document_upload(world):
+    # 1290 sweep: reserve one private PDF through the real presign service; backend/apps/machines/type_documents.py:24-43
+    from apps.machines import type_documents
+    from apps.tenant_migration.gate_runtime import boundary_tenant_write
+
+    with boundary_tenant_write(world.space.pk):
+        key, _upload = type_documents.presign(world.space, "application/pdf", "d07.pdf", size=len(MACHINE_PDF))
+    return {"object_key": key, "title": "D07 machine document", "original_filename": "d07.pdf"}
+
+
+def analytics_dashboard(operation, world):
+    # 1290 sweep: configure only dashboard IDs the real embed/render services can resolve; backend/apps/analytics/services.py:204-213 and backend/apps/analytics/grafana_live.py:80-110
+    name = operation.bare_name
+    if name not in {"admin-makerspace-analytics-embed", "admin-makerspace-grafana-embed",
+                    "admin-makerspace-grafana-render"}:
+        return {}
+    from apps.analytics import access, grafana_services, services
+    from apps.tenant_migration.gate_runtime import boundary_tenant_write
+
+    scope = access.manager_scope(world.actor, world.space.pk)
+    with boundary_tenant_write(world.space.pk):
+        if name == "admin-makerspace-analytics-embed":
+            dashboard_id = 271
+            services.update(scope, world.actor, {"provider": "metabase", "metabase_url": "https://metabase.example.com",
+                "embed_secret": "census-test-metabase-secret-00000000",
+                "dashboards": [{"id": dashboard_id, "title": "D07 dashboard"}]})
+            return {"dashboard_id": dashboard_id}
+        mode = "render" if name.endswith("-render") else "public"
+        uid = "d07-" + mode
+        grafana_services.update(scope, world.actor, {"provider": "grafana", "grafana_url": "https://grafana.example.com",
+            "dashboards": [{"uid": uid, "title": "D07 dashboard", "mode": mode,
+                            "public_token": "a" * 32 if mode == "public" else ""}]})
+        if mode == "render":
+            grafana_services.set_token(scope, world.actor, "census-test-grafana-token")
+    return {"uid": uid}
+
+
+BUILDERS = (route_paths, mfa_target, audit_rows, api_key_rows, channel_config, membership_pause,
+            machine_type_subject, analytics_dashboard)

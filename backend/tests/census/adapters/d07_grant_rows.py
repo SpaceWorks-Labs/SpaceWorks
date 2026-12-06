@@ -66,14 +66,17 @@ def grant_rows(world, rows, as_member=False, owner_name="d07-grant-owner", stage
             data=cmd(award.version, award_revision=award.revisions.get().revision), accept=True)
         award.refresh_from_db()
         grant.refresh_from_db()
-        claim = ReimbursementClaim.objects.create(award=award, event=event, member=owner,
-            effective_due_at=programme.claim_due_at)
+        # 1290 sweep: leave an accepted award without a claim for the deadline writer to open; backend/apps/event_reimbursements/deadlines.py:62-67
+        if stage != "accepted":
+            claim = ReimbursementClaim.objects.create(award=award, event=event, member=owner,
+                effective_due_at=programme.claim_due_at)
     pool.refresh_from_db()
     world.objects.update({
         "event_reimbursements.GrantRequest": grant, "grant_request": grant,
         "event_reimbursements.GrantAward": award, "award": award,
-        "event_reimbursements.ReimbursementClaim": claim, "claim": claim,
         "event_reimbursements.ReimbursementBudgetPool": pool, "pool": pool})
+    if stage != "accepted":  # 1290 sweep: only publish a claim binding when the seed created one; backend/apps/event_reimbursements/deadlines.py:62-67
+        world.objects.update({"event_reimbursements.ReimbursementClaim": claim, "claim": claim})
     return world.objects
 
 
@@ -82,3 +85,50 @@ def grant_rows_for(operation, world):
     from tests.census.adapters.d07_reimbursement_rows import reimbursement_rows
     rows = reimbursement_rows(world)
     return grant_rows(world, rows, as_member=str(getattr(operation, "name", "")).startswith("member-"))
+
+
+def screening_rows(world, route):
+    # 1290 sweep: build real submitted rows and retain hidden rows in the same queue; backend/apps/event_reimbursements/views_admin.py:39-76
+    from datetime import timedelta
+
+    from apps.event_reimbursements import claim_workflow, request_workflow
+    from apps.event_reimbursements.tasks import sweep_one
+    from tests.census.adapters.d02b_chain import at, attended, boundary, cmd, drafted, session
+    from tests.census.adapters.d07_reimbursement_rows import GRANT_CHAIN, reimbursement_rows
+    from tests.census.adapters.serializer_factory_D06 import World
+    from tests.events.checkin_helpers import make_event, make_member, register
+
+    tag = uuid4().hex[:8]
+    event = make_event(world.space, title="D07 reimbursement screening")
+    world.objects.update({"event": event, "events.Event": event})
+    rows = reimbursement_rows(world)
+    if route == "admin-event-reimbursement-request-list":
+        grant_rows(world, rows, owner_name=f"d07-request-{tag}", stage="requested")
+        owner = make_member(world.space, username=f"d07-request-draft-{tag}")
+        register(event, owner)
+        with boundary(world):
+            request_workflow.create_draft(event_id=event.pk, actor=owner, data=cmd(),
+                                          request=session(owner, surface="member"))
+        return {"pk": event.pk}, rows["grant_request"]
+
+    grant_rows(world, rows, owner_name=f"d07-claim-draft-{tag}")
+    draft = rows["claim"]
+    shared = {name: row for name, row in rows.items() if name not in GRANT_CHAIN | {"grant_request", "award", "claim"}}
+    open_world = World(space=world.space, actor=world.actor, objects=dict(shared))
+    grant_rows(open_world, open_world.objects, owner_name=f"d07-claim-open-{tag}", stage="accepted")
+    submitted_world = World(space=world.space, actor=world.actor, objects=dict(shared))
+    grant_rows(submitted_world, submitted_world.objects, owner_name=f"d07-claim-submitted-{tag}")
+    attended(submitted_world)
+    claim = drafted(submitted_world)
+    # 1290 sweep: open the second hidden claim with the scheduled deadline writer; backend/apps/event_reimbursements/deadlines.py:62-67
+    with boundary(world), at(event.ends_at + timedelta(days=1)):
+        assert sweep_one(event_id=event.pk, award_id=open_world.objects["award"].pk)
+        claim_workflow.submit(event_id=event.pk, actor=claim.member, data=cmd(claim.version, current_revision=None),
+                              request=session(claim.member, surface="member"))
+    claim.refresh_from_db()
+    assert event.reimbursement_claims.filter(award=open_world.objects["award"], state="open").exists()
+    # The resolved claim detail still addresses a draft while the separate screening probe addresses the submitted claim.
+    bindings = {"pk": event.pk}
+    if route == "admin-event-reimbursement-claim-detail":
+        bindings["claim_id"] = draft.pk
+    return bindings, claim

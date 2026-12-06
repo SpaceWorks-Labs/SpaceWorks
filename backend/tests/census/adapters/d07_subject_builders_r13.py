@@ -23,6 +23,9 @@ Ledger/Receipt, Payment mark-offline/waive/refund/settlement/deposit-release/bul
 RefundCase*, Pricing*/PriceOverride, procurement ToBuy*, warranty documents, SavedView*, SavedReportView*, ReportSchedule*,
 Issue/SubjectSchedule/WorkOrder POST/PATCH, card design badge/holder/jobs/photo-batch.
 """
+# 1290 sweep: bind a VIEW_AUDIT preview key that resolves to the generic callback; backend/apps/operations/urls.py:90-107 and report_definitions_coverage.py:22-26
+ANALYTICS_PREVIEW_KEY = "evidence-compliance"
+
 # url name -> path bindings that are constants of the route family.
 ROUTE_BINDINGS = {
     # AreaOverviewView serves five sections under one URL name; the census exercises `finance`, whose gate
@@ -32,7 +35,7 @@ ROUTE_BINDINGS = {
     # exportable, no identity) is the smallest one, so the row names that key's action.
     "report-export": {"report_key": "taken-items"},
     "admin-eligibility-area": {"area": "booking"},  # eligibility_schema.AREAS; the sampler's placeholder is "Unknown area."
-    "analytics-generic": {"report_key": "taken-items"},  # AnalyticsView with the key in the path, same key and action
+    "analytics-generic": {"report_key": ANALYTICS_PREVIEW_KEY},
 }
 
 

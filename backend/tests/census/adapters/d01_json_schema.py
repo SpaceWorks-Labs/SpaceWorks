@@ -46,6 +46,9 @@ def untranslate(doc):
             continue
         if key == "properties":
             out[key] = {name: untranslate(item) for name, item in value.items()}
+        elif key == "oneOf":
+            # 1290 sweep: preserve each translated kind and its bounds; backend/apps/devices/openapi_adapter.py:52-58
+            out[key] = [untranslate(branch) for branch in value]
         elif key in ("items", "additionalProperties") and isinstance(value, dict):
             out[key] = untranslate(value)
         else:
@@ -62,7 +65,13 @@ def kinds(schema):
 
 
 def finite_gaps(schema, path="$"):
-    """Where the schema fails to bound the input (the validator has no key-count keyword)."""
+    """Where the schema fails to recursively bound the input."""
+    if "oneOf" in schema:
+        # 1290 sweep: report the bounds of every alternative, including open object contents; backend/apps/devices/openapi_adapter.py:52-58
+        if not schema["oneOf"]:
+            return [f"{path}: empty oneOf"]
+        return [gap for index, branch in enumerate(schema["oneOf"])
+                for gap in finite_gaps(branch, f"{path}.oneOf[{index}]({branch.get('type', 'untyped')})")]
     if "enum" in schema:
         return []
     gaps, found = [], kinds(schema)
@@ -101,6 +110,9 @@ def sample(schema):
     """A minimal valid document: required keys only, smallest in-range scalars."""
     if "enum" in schema:
         return schema["enum"][0]
+    if "oneOf" in schema:
+        # 1290 sweep: make containing objects' boundary witnesses use a typed event value; backend/apps/devices/openapi_adapter.py:52-58
+        return sample(schema["oneOf"][0])
     kind = (kinds(schema) or ["null"])[0]
     if kind == "object":
         return {name: sample(schema["properties"][name]) for name in schema.get("required", ())}

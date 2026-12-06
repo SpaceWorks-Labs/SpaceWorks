@@ -31,6 +31,13 @@ from tests.census.support_census_D10 import snapshot
 
 AUDIT = AuditLog._meta.label
 
+# The reviewed service PATCH handlers opt into partial validation individually.
+PATCH_PARTIAL = {
+    "apps.admin_api.views_guest_pass_settings.DayPassProductDetailView": True,
+    "apps.makerspaces.member_card_views.MemberCardOwnView": False,
+    "apps.notifications.views_preferences.MemberPreferenceView": False,
+}
+
 
 def send(client, method, url, body):
     committed()
@@ -114,7 +121,8 @@ def prove_probe(plan, world, transport, probe, prepared, context, exact=False):
     codes = None
     if schema is not None and probe.errors is None and probe.wire_code is None and probe.refusal is None:
         try:
-            instantiate(schema, data=deepcopy(body), context=context, partial=prepared.method == "PATCH").is_valid(raise_exception=True)
+            serializer = instantiate(schema, data=deepcopy(body), context=context, partial=prepared.serializer.partial)
+            serializer.is_valid(raise_exception=True)
         except ValidationError as error:
             codes = error.get_codes()
             assert codes, f"{probe.label}: serializer refused without a typed code"
@@ -243,7 +251,8 @@ def prove_service(operation, plan, base, transport):
         view.swagger_fake_view = False
         getter = getattr(view, "get_serializer_context", None)
         context = getter() if callable(getter) else {"request": view.request, "view": view, "format": None}
-        options = {"instance": None, "context": context, "partial": operation.method == "PATCH"}  # PATCH mounts validate partially (d09_crud precedent)
+        partial = PATCH_PARTIAL[operation.view_key] if operation.method == "PATCH" else False
+        options = {"instance": None, "context": context, "partial": partial}
         body, checked = validated(plan.schema, world, options, {key: resolved(value, world) for key, value in plan.effect.values.items()}, operation)
         specs = tuple(corpus(checked, transport=transport, world=world))
     prepared = PreparedRequest(SimpleNamespace(client=world.clients[transport]), operation.method, path, body, checked)

@@ -233,13 +233,43 @@ def service_state_machine(operation, world):
     return {}
 
 
-BUILDERS = (issue_stage, service_state_machine, direct_loan_context, work_order, subject_schedule, incident, failed_replay, replay_list, booking_context_request)
+# 1290 sweep: share one current kit and its revision across the flag and version commands; backend/apps/inventory/equipment_kit_services.py:44-75
+KIT_MUTATIONS = frozenset({"equipment-kit-archive", "equipment-kit-publication", "equipment-kit-version"})
+
+
+def equipment_kit(operation, world):
+    if operation.bare_name not in KIT_MUTATIONS:
+        return {}
+    if "d07_equipment_kit" not in world.objects:
+        from apps.inventory.equipment_kit_services import create_template
+        from apps.tenant_migration.gate_runtime import boundary_tenant_write
+
+        lines = [{"product_id": _product(world).pk, "quantity_per_person": 1, "kind": "returnable"}]
+        with boundary_tenant_write(world.space.pk):
+            kit, version = create_template(actor=world.actor, makerspace_id=world.space.pk,
+                                           name="D07 workshop kit", lines=lines)
+        world.objects.update(d07_equipment_kit=kit, d07_equipment_kit_version=version)
+    return {"kit_id": world.objects["d07_equipment_kit"].pk}
+
+
+BUILDERS = (issue_stage, service_state_machine, direct_loan_context, work_order, subject_schedule, incident,
+            failed_replay, replay_list, booking_context_request, equipment_kit)
 
 
 def route_facts(operation, world):
     """Body facts the sampler cannot derive (real row ids, state-dependent values)."""
     name, facts = operation.bare_name, {}
-    if name == "admin-issues" and operation.method == "POST":
+    if name in KIT_MUTATIONS:
+        equipment_kit(operation, world)
+        kit = world.objects["d07_equipment_kit"]
+        facts = {"expected_revision": kit.revision}
+        if name == "equipment-kit-version":
+            version = world.objects["d07_equipment_kit_version"]
+            lines = [{**line, "quantity_per_person": 2} for line in version.lines]
+            facts.update(name=kit.name, lines=lines)
+        else:
+            facts["archived" if name == "equipment-kit-archive" else "published_for_contexts"] = True
+    elif name == "admin-issues" and operation.method == "POST":
         facts = {"subject_type": PRODUCT, "subject_id": _product(world).pk, "title": "D07 opened repair"}
     elif name == "admin-issue-unassign":
         row = issue_stage(operation, world) and world.objects["d07b_issue:assigned"]

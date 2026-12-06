@@ -8,6 +8,7 @@ from django.urls import reverse
 
 from apps.audit.models import AuditLog
 from apps.makerspaces.models import Makerspace
+from apps.shop.models import ShopOrder
 from tests.census.discovery_census_D10 import read_routes
 from tests.census.adapters.d10_reads import assert_audit_count, assert_list_admitted, seed_read_boundary
 from tests.census.lists_census_D10 import ADAPTERS, DEFECTS, identity, kwargs, seed, world
@@ -67,8 +68,13 @@ def test_list_empty_and_large_pagination(name, count, list_world, request):
             response = w.client.get(current)
         assert_list_admitted(response, w, name, request, before, audits)
         assert isinstance(response.data, dict), "List routes must return the pagination envelope"
-        assert set(response.data) == {"count", "next", "previous", "results"}
+        envelope = {"count", "next", "previous", "results"}
+        if name == "admin-shop-orders":
+            envelope.add("status_counts")  # the staff order queue also counts every status (shop/views_staff_orders.py:84)
+        assert set(response.data) == envelope
         data = response.data
+        if name == "admin-shop-orders":
+            assert data["status_counts"] == {value: count if value == "paid" else 0 for value in ShopOrder.Status.values}
         assert data["count"] == count
         assert len(data["results"]) == min(24, max(0, count - (page-1)*24))
         assert data["next"] == (page_url("http://testserver" + url, page+1) if page < pages else None)

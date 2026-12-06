@@ -69,6 +69,24 @@ def capability_audit(sql, params, many, route_name):
     return meta
 
 
+# Decision 1503: the hackathon `command()` context creates the EventCommandReceipt BEFORE the command resolves its target, so a
+# replay still finds its receipt after the first call deleted or renamed the target. The INSERT is inside the same atomic
+# write_boundary, so a foreign or missing target's 404 rolls it back. Exactly these routes, exactly that INSERT; the
+# generated-object test proves the rollback (no receipt for the probe operation) and a byte-identical answer in the same case.
+RECEIPT_FIRST_ROUTES = frozenset({"events-programme-admin-team-delete", "events-programme-admin-team-rename"})
+
+
+def receipt_first_insert(sql, route_name):
+    match = TARGET.match(sql)
+    if route_name not in RECEIPT_FIRST_ROUTES or match is None or match[2] != "events_eventcommandreceipt":
+        return False
+    if not match[1].upper().startswith("INSERT") or len([part for part in sqlparse.split(sql) if part.strip()]) != 1:
+        return False
+    commands = [value.upper() for ttype, value in lexer.tokenize(sql)
+                if ttype in T.Keyword.DML or ttype in T.Keyword.DDL]
+    return commands == ["INSERT"]
+
+
 def domain_audit_count():
     from apps.audit.models import AuditLog
     return AuditLog.objects.exclude(action="rls.capability_used").count()
@@ -81,7 +99,7 @@ def no_domain_writes(*, route_name):
     before = set(AuditLog.objects.filter(action="rls.capability_used").values_list("pk", flat=True))
 
     def guarded(execute, sql, params, many, context):
-        if auth_telemetry(sql):
+        if auth_telemetry(sql) or receipt_first_insert(sql, route_name):
             return execute(sql, params, many, context)
         meta = capability_audit(sql, params, many, route_name)
         if meta is not None:

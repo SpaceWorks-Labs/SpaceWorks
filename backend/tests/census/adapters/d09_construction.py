@@ -5,6 +5,7 @@ Only declaration-derived candidates are tried, with complete validation each tim
 Opaque JSON, domain state, signatures and unresolved polymorphism stay gaps.
 """
 from copy import deepcopy
+from dataclasses import replace
 import inspect
 
 from rest_framework import serializers as s
@@ -90,7 +91,9 @@ def field_candidates(field, world, path):
 
 def bodies(serializer, world, supplied=None, *, path="$", optional=False):
     if isinstance(serializer, s.ListSerializer):
-        if supplied is not None:
+        # 1290 sweep: an empty mapping is "no supplied body" (a mount's default), never a list body;
+        # backend/apps/machines/views_job_consumables.py:97-104
+        if supplied is not None and supplied != {}:
             return [supplied]
         if serializer.max_length == 0:
             return list_values(serializer, [], path)
@@ -122,7 +125,8 @@ def validated(schema, world, options, values, operation):
         bindings = options["context"]["view"].kwargs
         facts = creation_values(operation, root, world, bindings)
         if "expected_version" in getattr(root, "fields", {}):
-            facts.update(version_input(operation, world, bindings, root))
+            event_facts = judgement_facts(operation, root, world, bindings)
+            facts.update(event_facts if event_facts is not None else version_input(operation, world, bindings, root))
         values = {**facts, **dict(values or {})}
     # Preserve the successful shared path, including its reviewed semantic facts.
     # This fallback is construction only: it never picks a different mounted
@@ -146,6 +150,31 @@ def validated(schema, world, options, values, operation):
                 continue
             return body, validator
     raise UnsupportedAdapter(f"{operation.key}: document/finite-peer construction gap: {last}")
+
+
+def judgement_facts(operation, serializer, world, bindings):
+    from apps.events.hackathons.serializers_commands import ReviewInput
+    from apps.events.judging.serializers import AssignInput
+
+    if isinstance(serializer, ReviewInput):
+        # 1290 sweep: submit the assigned review's version and full rubric scores;
+        # backend/apps/events/hackathons/views_review.py:77, backend/apps/events/hackathons/review_workflow.py:35,125
+        from tests.census.adapters.d02_admission_world import values_for
+
+        return values_for(operation, serializer, world, bindings)
+    if isinstance(serializer, AssignInput):
+        # 1290 sweep: construct a versioned plan with the approved judges on this round's event;
+        # backend/apps/events/judging/round_workflow.py:87,96, backend/apps/events/judging/serializers.py:132
+        from apps.events.contributions.models_roles import EventRoleAssignment
+        from tests.census.adapters.d02_judging_inputs import values_for
+
+        round_ = world.objects["judging_round"]
+        judges = list(EventRoleAssignment.objects.filter(event_id=round_.event_id, role="judge",
+                                                         state="approved").order_by("pk"))
+        assert judges, (operation.key, "The round fixture has no approved judges")
+        source = replace(world, objects={**world.objects, "judges": judges})
+        return {**values_for(operation, serializer, source, bindings), "expected_version": round_.version}
+    return None
 
 
 def optional_peer(schema, world, options, body, codes):

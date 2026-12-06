@@ -39,8 +39,9 @@ ROWS = (
     ("apps.maintenance.repairs.views_maintenance", "RoomOutageListView", "GET",
      (("any", ("manage_bookings", "set_service_state")),)),
     ("apps.maintenance.repairs.views_outage_impact", "RoomOutageImpactView", "GET", (("all", ("manage_bookings",)),)),
+    # 1290 sweep: assert the typed loan repairs refusal for staff with standing; backend/apps/maintenance/repairs/loan_handoff.py:34-38 and backend/apps/maintenance/repairs/errors.py:22-23
     ("apps.maintenance.repairs.views_loan_handoff", "LoanRepairsView", "GET POST",
-     (("any", ("edit_inventory", "accept_request")),)),
+     (("any", ("edit_inventory", "accept_request")), ("refusal_code", ("out_of_scope",)))),
     ("apps.maintenance.repairs.views_issues", "IssueListView", "GET", (("standing_only", ()),)),
     ("apps.maintenance.repairs.views_maintenance", "SubjectScheduleListView", "GET", (("standing_only", ()),)),
     ("apps.maintenance.views_feed", "MaintenanceFeedView", "GET POST DELETE", (("filter", ("manage_machines",)),)),

@@ -72,7 +72,7 @@ _CASE = "tests/census/test_inv_lane_d_01_D07.py::test_machine_request_id_conceal
 _PROFILES = "apps.machines.serializers_consumable_profiles."
 
 # Obligation 3: the materials list reads `?machine_type_id=`; foreign and missing both answer the same canonical 404 (passing case).
-SOURCE_INPUT_HTTP_CASES = {("apps/machines/views_materials.py", 168, "machine_type_id"): _CASE + "machine-materials@@GET@@machine_type_id]"}
+SOURCE_INPUT_HTTP_CASES = {("apps/machines/views_materials.py", 174, "machine_type_id"): _CASE + "machine-materials@@GET@@machine_type_id]"}
 
 # Obligation 4: the machine request relations. Seven of the eight probes are strict xfails of a PRODUCT DEFECT (see the report).
 RUNTIME_RELATIONS = {

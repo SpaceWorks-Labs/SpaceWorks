@@ -9,6 +9,8 @@ QUERY = {
     # SavedViewListCreateView.get: `entity` is required; `members` is gated by manage_members (ENTITY_ACTIONS), a single
     # real action, so the contract is one `all` gate (the entity registry is the source of the action).
     "admin-saved-views": {"entity": "members"},
+    # 1290 sweep: request one explicit GST reporting period; backend/apps/payments/views_tax.py:148-158
+    "billing-tax-gstr1-json": {"month": "2026-01"},
 }
 
 
@@ -30,8 +32,71 @@ FACTS = {
     "report-schedule-detail": {"PATCH": {"report_key": "taken-items", **RECIPIENT}},
     "events-programme-admin-application-stage-review-submit": {"POST": {"scores": {"quality": 4}, "notes": "D07 review"}},
     "admin-machine-use-event": {"PUT": {"event_id": None}},  # null clears the link: no event eligibility to arrange
+    # 1290 sweep: submit an actual settings change through the optional-field serializers; backend/apps/events/views_participation.py:41-59 and views_ticketing_staff.py:83-99
+    "events-programme-admin-participation-settings": {"PATCH": {"crew_signup_open": True}},
+    "admin-event-sales-settings": {"PUT": {"max_tickets_per_order": 4}},
+    # 1290 sweep: use the feedback editor's question list with a supported question type; backend/apps/events/serializers_feedback.py:17-27 and feedback_validation.py:19-28
+    "admin-event-feedback-survey": {"PUT": {"title": "D07 workshop feedback", "questions": [
+        {"id": "experience", "type": "short_text", "label": "How was it?", "required": False, "options": []},
+    ]}},
+    # 1290 sweep: let the badge normalizer position a valid selected field; backend/apps/events/badge_templates.py:70-99
+    "admin-event-badge-template": {"PUT": {"version": 1, "fields": ["name"]}},
 }
 LOAN_CONTEXT = frozenset({"admin-request-event-context", "admin-direct-loan-event-context"})
+SHORTLIST_CONTROLS = frozenset({
+    "events-programme-admin-submission-stage-shortlist-apply",
+    "events-programme-admin-submission-stage-shortlist-preview",
+})
+
+
+def shortlist_facts(operation, world):
+    # 1290 sweep: select a real eligible submission and use the live preview fingerprint for apply; backend/apps/events/submissions/stage_shortlists.py:41-108
+    from uuid import uuid4
+    from apps.events.submissions import stage_shortlists
+    from apps.tenant_migration.gate_runtime import boundary_tenant_write
+    from tests.census.adapters.d02_family_c import shortlist_world
+
+    with boundary_tenant_write(world.space.pk):
+        shortlist_world(world, operation, world.actor)
+        values = {"selection": "manual", "submission_ids": [world.objects["submission"].pk]}
+        if operation.bare_name.endswith("-preview"):
+            return values
+        plan = stage_shortlists.preview(actor=world.actor, event_id=world.objects["event"].pk,
+                                        stage_id=world.objects["stage"].pk, values=values)
+        assert [entry["submission_id"] for entry in plan["entries"]] == values["submission_ids"]
+        return {**values, "operation_id": str(uuid4()), "fingerprint": plan["fingerprint"]}
+
+
+def bulk_certificate_facts(world):
+    # 1290 sweep: confirm one attended local registration at the current event version; backend/apps/events/certificates/batches.py:39-70 and subjects.py:33-46
+    from uuid import uuid4
+    from apps.events.models import Event
+    from apps.tenant_migration.gate_runtime import boundary_tenant_write
+    from tests.census.adapters.d07_models import local_row
+    from tests.events.checkin_helpers import make_member, register
+
+    event = local_row(Event, world)
+    with boundary_tenant_write(world.space.pk):
+        member = make_member(world.space, username="d07-certificate-attendee")
+        registration = register(event, member, status="attended")
+    event.refresh_from_db()
+    return {"operation_id": str(uuid4()), "expected_version": event.version, "confirmed_count": 1,
+            "publish_event_details": False,
+            "subjects": [{"subject_kind": "registration", "subject_id": registration.pk, "kind": "attendance"}]}
+
+
+def event_with_room_facts(world):
+    # 1290 sweep: create a draft alongside a house booking in a local room on an open date; backend/apps/events/views_event_with_room.py:78-90 and venue_step.py:57-69
+    from datetime import timedelta
+    from django.utils import timezone
+    from apps.bookings.models import BookableSpace
+    from tests.census.adapters.d07_models import local_row
+
+    room = local_row(BookableSpace, world)
+    start = (timezone.now() + timedelta(days=9)).replace(hour=12, minute=0, second=0, microsecond=0)
+    return {"event": {"title": "D07 workshop with room", "starts_at": start.isoformat(),
+                      "ends_at": (start + timedelta(hours=1)).isoformat(), "location": room.name},
+            "room": {"mode": "house", "space_id": room.pk}}
 
 
 def ensure_judging(operation, world):
@@ -48,13 +113,39 @@ def ensure_judging(operation, world):
 
 
 JUDGE_OWN = frozenset({"events-programme-admin-judge-assignments-detail", "events-programme-admin-judge-assignments-score",
-                       "events-programme-admin-judge-assignments-rank"})
+                       "events-programme-admin-judge-assignments-rank",
+                       "events-programme-admin-judge-assignments-recuse", "events-programme-admin-judge-assignments-skip"})
 
 
 def facts_for(operation, world):
     if operation.bare_name in JUDGE_OWN or operation.bare_name.startswith("events-programme-admin-pairwise-"):
         ensure_judging(operation, world)
     facts = dict(FACTS.get(operation.bare_name, {}).get(operation.method, {}))
+    # 1290 sweep: actually toggle a reviewed switch so the writer must check delegation; backend/apps/events/report_switches.py:17-18,47-51
+    if (operation.bare_name, operation.method) == ("admin-event-report-switches", "PATCH"):
+        key = "reports.event_pdf"
+        return {"switches": {key: key not in (world.space.enabled_features or ())}}
+    if operation.bare_name in SHORTLIST_CONTROLS:
+        return shortlist_facts(operation, world)
+    if operation.bare_name == "events-programme-admin-certificates-bulk":
+        return bulk_certificate_facts(world)
+    if operation.bare_name == "admin-event-create-with-room":
+        return event_with_room_facts(world)
+    # 1290 sweep: use the built signup or prize's current version and command facts; backend/apps/events/contributions/attendance_workflow.py:37-39,82-86 and backend/apps/events/judging/views_sponsors.py:69-75
+    from tests.census.adapters.d07_workflow_rows import SHIFT_ATTENDANCE
+    if operation.bare_name in SHIFT_ATTENDANCE:
+        facts["expected_version"] = world.objects["signup"].version
+        if operation.bare_name.endswith("adjust-hours"):
+            facts.update(minutes=5, reason="Confirmed against the duty roster")
+    if operation.bare_name == "events-programme-admin-sponsors-prizes-propose":
+        facts.update(expected_version=world.objects["prize"].version, snapshot_id=world.objects["snapshot"].pk)
+    if operation.bare_name in {"admin-event-website-assets", "admin-series-website-assets"} and operation.method == "POST":
+        # 1290 sweep: upload a decodable image through the same multipart and WebP validation as clients; backend/apps/events/views_website_admin.py:101-118
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from tests.census.adapters.d07_state_builders import png_bytes
+
+        facts.update(file=SimpleUploadedFile("d07-event.png", png_bytes(), content_type="image/png"),
+                     alt_text="D07 workshop image")
     if operation.bare_name in LOAN_CONTEXT and operation.method in {"PUT", "DELETE"}:
         # Compare-and-swap facts of the CURRENT context: the space's events generation and revision 0 (no row yet).
         world.space.refresh_from_db(fields=["loan_context_generations"])

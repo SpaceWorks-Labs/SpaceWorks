@@ -26,6 +26,27 @@ EXEMPTIONS = {
 }
 
 
+# The notification worker runs eagerly after commit, so a decision also audits what it queued and delivered:
+# one `notification.email_accepted` per delivered recipient email (and, for the two booking issue routes, two
+# `notification.intent_created` first), after the operation's own rows. Measured per route in ib1r-9; the exact
+# delta stays strict, so a changed fan-out fails here instead of being filtered out.
+ACCEPTED, INTENT = "notification.email_accepted", "notification.intent_created"
+NOTICES = {
+    **{"admin-booking-" + edge: (ACCEPTED,) for edge in ("approve", "reject", "cancel", "complete", "no-show", "restore", "time-edit")},
+    "admin-booking-arrival-reverse": (INTENT, INTENT, ACCEPTED),
+    "admin-booking-issue-resolve": (INTENT, INTENT, ACCEPTED),
+    "admin-space-organization-booking": (ACCEPTED,),
+    "admin-recurring-bookings": (ACCEPTED, ACCEPTED),
+    "admin-machine-job-quote": (ACCEPTED,),
+    "admin-machine-job-request-changes": (ACCEPTED,),
+    "admin-machine-job-uncollected": (ACCEPTED,),
+    "admin-machine-job-batch-start": (ACCEPTED, ACCEPTED),
+    "admin-machine-job-batch-complete": (ACCEPTED, ACCEPTED),
+    "admin-machine-service-request-accept": (ACCEPTED, ACCEPTED),
+    **{"admin-machine-service-request-" + edge: (ACCEPTED,) for edge in ("cancel", "collect", "complete", "fail", "reject", "start")},
+}
+
+
 def parameters():
     return [pytest.param(op, id=op.method + ":" + op.name,
                          marks=pytest.mark.django_db(transaction=True)
@@ -45,7 +66,7 @@ def expected_result(op, body, objects, response, reimbursement):
         from tests.modules.test_switch_matrix_objects_rest_folded_results import folded_result as result
     else:
         from tests.modules.test_switch_matrix_objects_rest_booking_results import booking_result as result
-    return list(result(op, body, objects, response))
+    return [*result(op, body, objects, response), *NOTICES.get(op.name, ())]
 
 
 @pytest.mark.parametrize("operation", parameters())

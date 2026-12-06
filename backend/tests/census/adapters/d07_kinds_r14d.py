@@ -10,6 +10,7 @@ markers (pseudo-actions, never real grants):
 * `owner_first`     - ownership is decided before any action gate: a stranger is 404 whatever it holds (a saved view or a
                       schedule the stranger cannot reach is simply absent, `get_object_or_404` on the owner's rows);
 * `empty_others`    - a stranger that passes the gate reads an EMPTY list (200), not a 404 (a list narrowed to own rows).
+* `staff_refusal`   - outside the caller's own panel, staff standing gets 403 before the body is read.
 * `reach=<action>`  - rule 1069 for an area-reach gate: a role that passes the gate but does NOT hold `<action>` is outside the
                       subject's reach (404); one that holds it is admitted, whoever it is (a machine-use event: base action
                       manage_machines OR manage_bookings, reach manage_machines).
@@ -25,7 +26,9 @@ the verdict below decides what each catalogue role must get, and the product has
 OWNED = "owned"
 R14D_KINDS = frozenset({OWNED})
 ANY_OF, REFUSE_HANDOUT, OWNER_FIRST, EMPTY_OTHERS = "any_of", "refuse_handout", "owner_first", "empty_others"
-MARKERS = frozenset({ANY_OF, REFUSE_HANDOUT, OWNER_FIRST, EMPTY_OTHERS})
+# 1290 sweep: distinguish a standing staff non-panel caller from a hidden subject; backend/apps/events/hackathons/admission_stage_review.py:35-45
+STAFF_REFUSAL = "staff_refusal"
+MARKERS = frozenset({ANY_OF, REFUSE_HANDOUT, OWNER_FIRST, EMPTY_OTHERS, STAFF_REFUSAL})
 OWNER_SLUG = "space_manager"  # the census control actor owns every subject a builder makes
 
 
@@ -65,5 +68,7 @@ def verdict(clauses, slug, held):
         if real and (not real & held if ANY_OF in markers else not real <= held):
             return "refused"
         if stranger:
+            if STAFF_REFUSAL in markers:
+                return "refused"
             return "filtered" if EMPTY_OTHERS in markers else "hidden"
     return "admitted"

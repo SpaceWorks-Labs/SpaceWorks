@@ -48,7 +48,7 @@ from tests.census.role_contracts_census_D07 import ADDITIONAL_POLICY
 assert not REVIEWED_POLICY.keys() & ADDITIONAL_POLICY.keys(), "Duplicate reviewed policy"
 REVIEWED_POLICY.update(ADDITIONAL_POLICY)
 from tests.census.adapters.d07_derived_policy import DERIVED_POLICY  # noqa: E402  (source-derived, round 5)
-assert not REVIEWED_POLICY.keys() & DERIVED_POLICY.keys(), "A derived contract shadows a hand-reviewed one"
+assert not REVIEWED_POLICY.keys() & DERIVED_POLICY.keys(), "A derived contract shadows a hand-reviewed one: " + repr(sorted(REVIEWED_POLICY.keys() & DERIVED_POLICY.keys()))
 
 
 def route_key(op):
@@ -160,11 +160,12 @@ class RecordingActions(set):
 
 
 @contextmanager
-def recorded_authority(actor, makerspace_id):
+def recorded_authority(actor, makerspace_id, *, standing_route=None):
     """Yield the clause log of `actor`'s authority checks during one request."""
     from unittest.mock import patch
     from rest_framework.views import APIView
     from apps.accounts import rbac
+    from apps.accounts.surface_policy import _staff_admits
 
     log, frames, state = [], {}, {"on": False}
     codes = {rbac.can.__code__: "can", rbac.makerspaces_for_action.__code__: "scope",
@@ -187,6 +188,14 @@ def recorded_authority(actor, makerspace_id):
 
     def profile(frame, event, arg):
         code = frame.f_code
+        # 1290 sweep: discovery pickers use the live staff-surface admission before handler permission checks; backend/apps/accounts/surface_policy.py:178-212,276-281
+        if standing_route is not None and code is _staff_admits.__code__ and event == "return" and arg is True:
+            local = frame.f_locals
+            match = getattr(local["request"], "resolver_match", None)
+            if (getattr(match, "url_name", None) == standing_route
+                    and getattr(local["user"], "pk", None) == actor.pk
+                    and (not local["targets"] or makerspace_id in local["targets"])):
+                log.append((STANDING, frozenset(), True))
         if event == "call":
             if code is start:
                 state["on"] = True

@@ -13,6 +13,9 @@ import pytest
 from django.db import transaction
 from django.urls import resolve
 
+# 1290 sweep: capture the real evidence validators at collection, before the autouse conftest stubs replace them;
+# d07_sweep_batch02_rows.return_evidence_io reads them lazily when a D09 run builds the return mounts.
+from tests.census.adapters import d06_runtime  # noqa: F401
 from tests.census.adapters.d09_schema import schema_view
 from tests.census.adapters.d10_factory import PreparedRequest, input_serializer
 from tests.census.adapters.serializer_factory_D06 import UnsupportedAdapter, World
@@ -130,6 +133,19 @@ def prepare_operation(operation, world, *, transport="browser", bindings=None, v
     # Adapt the resolver record only; do not copy that generator into D09.
     from tests.census.adapters.d07_factory import prepare
     from tests.census.adapters.d09_construction import validated
+    if operation.name in {"machine-material-detail", "machine-materials"}:
+        from apps.machines.models import MachineType
+        from apps.machines.models_materials import MachineMaterial
+        from tests.census.adapters.d07_models import local_row
+
+        # 1290 sweep: a material's default [] is not a valid fixture; backend/apps/machines/models_materials.py:7,18
+        key = MachineMaterial._meta.label
+        if key not in world.objects:
+            material = MachineMaterial(makerspace=world.space, machine_type=local_row(MachineType, world),
+                                       name="D09 retained material", colours=["Natural"])
+            material.full_clean()
+            material.save()
+            world.objects[key] = material
     adapted = FactoryOperation(path=operation.path, method=operation.method,
         cls=getattr(operation.callback, "cls", None), callback=operation.callback,
         name=operation.name, bare_name=operation.name.rsplit(":", 1)[-1], key=operation.key)
@@ -140,15 +156,35 @@ def prepare_operation(operation, world, *, transport="browser", bindings=None, v
     return PreparedRequest(context, operation.method, command.path, command.body, command.serializer)
 
 
-def missing_adapter_attempts(operations, world, *, probe=None, domains=None):
+def constructed(operation, world, transport, probe):
+    from rest_framework.serializers import ListSerializer
+    from tests.census.adapters.d09_mounts import mount_inputs
+
+    # 1290 sweep: prepare live aggregate selectors and cross-field facts before the shared decoder;
+    # backend/apps/events/services_write_boundary.py:127-134, backend/apps/payments/services.py:36-47
+    with mount_inputs(operation, world) as (bindings, values):
+        request = prepare_operation(operation, world, transport=transport, bindings=bindings, values=values)
+        if request.serializer is not None:
+            assert request.serializer.partial is False
+            assert request.serializer.is_valid() is True
+            assert request.serializer.errors == ([] if isinstance(request.serializer, ListSerializer) else {})
+        outcome = {"path": request.url, "validated": True}
+        if probe is not None:
+            probe(operation, request)
+            outcome["decoder_corpus_exercised"] = True
+    return outcome
+
+
+def missing_adapter_attempts(operations, world, *, probe=None, domains=None, isolated_programme=False):
     """Invoke the shared factory for EVERY missing key in BOTH clients.
 
     Construction is partial coverage only. Protocol/state/authority gaps and
-    unexpected exceptions remain distinct exact-key failures. Preparation rolls
-    back so sibling operations cannot inherit observations or invented rows.
+    unexpected exceptions remain distinct exact-key failures. The input census
+    uses a fresh tenant for event workflows that prepare credentials before locks.
     """
     from django.db import transaction
-    from tests.census.adapters.d09_worlds import DomainWorlds
+    from tests.census.adapters.d09_event_mounts import owns_event_mount
+    from tests.census.adapters.d09_worlds import DomainWorlds, new_programme_world, programme_operation
     from tests.census.generated_inventory_census_D09 import ordered
 
     missing, built = {}, {}
@@ -175,45 +211,51 @@ def missing_adapter_attempts(operations, world, *, probe=None, domains=None):
                                           for transport in ("browser", "native")}
             continue
         from tests.census.adapters import d09_bodies, d09_mfa_forms
-        builder = (d09_mfa_forms.mfa_form_outcomes if d09_mfa_forms.is_mfa_form(operation)
-                   else d09_bodies.binary_chunk_outcomes if d09_bodies.is_binary_chunk(operation)
-                   else d09_bodies.json_body_outcomes if d09_bodies.is_json_body(operation) else None)
-        if builder is not None:
-            # Round 3: session-bridge forms, the octet-stream chunk and documented JSON-schema bodies are
-            # decoded by their own contract, not a serializer; each adapter executes that real contract.
-            try:
-                built[operation.key] = builder(operation)
-            except (Exception, pytest.fail.Exception) as error:
-                missing[operation.key] = {transport: {"error": type(error).__name__, "reason": str(error)}
-                                          for transport in ("browser", "native")}
-            continue
         try:
-            selected = worlds.for_operation(operation)
-        except Exception as error:
+            explicit = d09_bodies.explicit_input_outcomes(operation, world) if probe is not None else None
+            if explicit is not None:
+                built[operation.key] = explicit
+                continue
+            builder = (d09_mfa_forms.mfa_form_outcomes if d09_mfa_forms.is_mfa_form(operation)
+                       else d09_bodies.binary_chunk_outcomes if d09_bodies.is_binary_chunk(operation)
+                       else d09_bodies.json_body_outcomes if d09_bodies.is_json_body(operation) else None)
+            if builder is not None:
+                # These protocols run their own decoder instead of a DRF serializer.
+                built[operation.key] = builder(operation)
+                continue
+        except (Exception, pytest.fail.Exception) as error:
             missing[operation.key] = {transport: {"error": type(error).__name__, "reason": str(error)}
                                       for transport in ("browser", "native")}
             continue
+        # 1290 sweep: these writer-backed mounts need autocommit even in the HTTP census fallback;
+        # backend/apps/events/services_write_boundary.py:127-134
+        separate_programme = owns_event_mount(operation) or (isolated_programme and programme_operation(operation))
+        selected = None
         for transport in ("browser", "native"):
-            saved_objects = dict(selected.objects)
+            saved_objects = None
             try:
-                with transaction.atomic():
-                    request = prepare_operation(operation, selected, transport=transport)
-                    if request.serializer is not None:
-                        assert request.serializer.partial is False
-                        assert request.serializer.is_valid() is True
-                    if probe is not None:
-                        probe(operation, request)
-                    outcomes[transport] = {"path": request.url, "validated": True}
-                    if probe is not None:
-                        outcomes[transport]["decoder_corpus_exercised"] = True
-                    transaction.set_rollback(True)
+                if separate_programme:
+                    # 1290 sweep: the real setup writers prepare credentials in autocommit;
+                    # backend/apps/events/services_write_boundary.py:129, backend/apps/events/credentials/preparation.py:27
+                    programme = new_programme_world(operation)
+                    from tests.census.adapters.d02_construction_keys import construction_keys
+                    with construction_keys(programme.space):
+                        outcomes[transport] = constructed(operation, programme, transport, probe)
+                else:
+                    if selected is None:
+                        selected = worlds.for_operation(operation)
+                    saved_objects = dict(selected.objects)
+                    with transaction.atomic():
+                        outcomes[transport] = constructed(operation, selected, transport, probe)
+                        transaction.set_rollback(True)
             except (Exception, pytest.fail.Exception) as error:
                 outcomes[transport] = {"error": type(error).__name__, "reason": str(error)}
             finally:
-                selected.objects.clear()
-                selected.objects.update(saved_objects)
-                for row in {id(row): row for row in saved_objects.values()}.values():
-                    row.refresh_from_db()
+                if saved_objects is not None:
+                    selected.objects.clear()
+                    selected.objects.update(saved_objects)
+                    for row in {id(row): row for row in saved_objects.values()}.values():
+                        row.refresh_from_db()
         assert set(outcomes) == {"browser", "native"}
         if any("error" in outcome for outcome in outcomes.values()):
             missing[operation.key] = outcomes

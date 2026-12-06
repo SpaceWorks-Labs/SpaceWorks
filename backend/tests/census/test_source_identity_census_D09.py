@@ -44,6 +44,56 @@ REVIEWED_AUTHORITY_DIFFS = (
 """),
 )
 
+REVIEWED_AUTHORITY_DIFFS += (
+    ("def authority(calls):", "def authority(calls, staff=True):"),
+    ("""    required(actions, "No source-proven RBAC action; identity/subject/setting authority needs its own constructor")
+    required(gates, "No explicit registered module/capability gate proven in the owning helper graph")
+""", """    # Non-staff routes carry their reviewed principal shape instead of an RBAC action; gates stay optional there
+    # because an ungated member route has none to prove (prove_gates then has nothing to toggle).
+    required(actions or not staff, "No source-proven RBAC action; identity/subject/setting authority needs its own constructor")
+    required(gates or not staff, "No explicit registered module/capability gate proven in the owning helper graph")
+"""),
+)
+# Reviewed divergences of the D09 compile_plan (service-effect mounts and derived principals); every other proof check
+# in the upstream D11 compile_plan is preserved byte for byte.
+REVIEWED_PLAN_DIFFS = (
+    ("    from apps.admin_api.permissions import IsActiveStaff\n", ""),
+    ("""    required(IsActiveStaff in cls.permission_classes, f"{operation.key}: nonstaff/identity proof constructor required")
+""", """    from tests.census.generated_principals_census_D09 import principal as derive_principal
+    from tests.census.generated_reviews_census_D09 import implementation as handler_of
+    handler = getattr(cls, operation.method.lower(), None)
+    required(callable(handler), f"{operation.key}: declared HTTP handler source required")
+    who = derive_principal(operation, cls, handler_of(handler))
+"""),
+    ("""    schema, model = model_schema(operation, view, inspector, calls)
+""", """    from tests.census.generated_service_census_D09 import (
+        GAP, declared_bodyless, declared_projection, is_service_gap, service_plan)
+    try:
+        if declared_bodyless(operation) or declared_projection(operation):
+            raise SourceGap(GAP)
+        schema, model = model_schema(operation, view, inspector, calls)
+    except SourceGap as gap:
+        if not is_service_gap(gap):
+            raise
+        # Service-backed write: only the reviewed service-effect declaration (re-derived below) can credit it.
+        try:
+            actions, gates = authority(calls, staff=who.kind == "staff")
+        except SourceGap:
+            from tests.census.generated_service_effects_census_D09 import EFFECTS
+            effect = EFFECTS.get(f"{operation.view_key}|{operation.method}")
+            if who.kind == "staff" and not (effect and effect.actions):
+                raise
+            actions, gates = (), None  # compound member gate shape: the reviewed declaration supplies it
+        return service_plan(operation, who, view, inspector, calls, actions, gates)
+"""),
+    ("    actions, gates = authority(calls)\n", "    actions, gates = authority(calls, staff=who.kind == \"staff\")\n"),
+    ("""    return Plan("model_" + mode, schema, model, status, action, actions, gates, mutation, target.id,
+                roots, partial, constructor, singleton)
+""", """    return D09Plan("model_" + mode, schema, model, status, action, actions, gates, mutation, target.id,
+                   roots, partial, constructor, singleton, who)
+"""),
+)
+
 
 class EqualityTrap:
     __hash__ = None
@@ -94,6 +144,11 @@ def test_scoped_bridge_preserves_every_shared_proof_check_except_identity_member
         # Reviewed divergence (round 2): the negative feature predicate may go through a reviewed `and` wrapper.
         for old, new in REVIEWED_AUTHORITY_DIFFS:
             assert old in expected, "upstream authority changed: re-review the D09 negative-feature divergence"
+            expected = expected.replace(old, new)
+    if name == "compile_plan":
+        # Reviewed divergence: service-effect mounts and the derived principal replace the IsActiveStaff-only check.
+        for old, new in REVIEWED_PLAN_DIFFS:
+            assert old in expected, "upstream compile_plan changed: re-review the D09 plan divergence"
             expected = expected.replace(old, new)
     assert ast.dump(ast.parse(inspect.getsource(local))) == ast.dump(ast.parse(expected))
 

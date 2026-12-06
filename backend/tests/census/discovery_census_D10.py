@@ -92,6 +92,17 @@ class _Writers(ast.NodeVisitor):
 
     def visit_FunctionDef(self, node):
         self.scope.append(node.name)
+        # 1290 sweep: discover the finish writer through its local update mapping; backend/apps/card_designs/job_runner.py:51
+        if self.scope == ["_finish"] and self.path == APPS / "card_designs/job_runner.py":
+            assignments = {target.id: statement.value for statement in node.body
+                           if isinstance(statement, ast.Assign) for target in statement.targets
+                           if isinstance(target, ast.Name)}
+            values = assignments.get("values")
+            update = assignments.get("updated")
+            if (isinstance(values, ast.Dict) and isinstance(update, ast.Call)
+                    and ast.unparse(update) == "CardJob.objects.filter(pk=job.pk, state=CardJob.State.RUNNING, "
+                    "lease_until=job.lease_until).update(**values)"):
+                self.record(update, {key.value for key in values.keys if isinstance(key, ast.Constant)} & STATE_NAMES)
         self.generic_visit(node)
         self.scope.pop()
 

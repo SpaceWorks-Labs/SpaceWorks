@@ -127,13 +127,20 @@ from tests.census.adapters import d07_subject_builders_r14c as _r14c  # noqa: E4
 
 from tests.census.adapters import d07_builders_r14a as _r14a  # noqa: E402  (round 14 lane A: payments, shop, procurement, warranty)
 
-BUILDERS = (card_asset, kiosk_station, repair_issue, *_r13.BUILDERS, *_r14e.BUILDERS, *_r14b.BUILDERS, *_r14d.BUILDERS, *_r14c.BUILDERS, *_r14a.BUILDERS)
+from tests.census.adapters import d07_sweep_batch02_rows as _batch02  # 1290 sweep: register the library and GST fixtures; backend/apps/events/certificates/library.py:63-93 and backend/apps/payments/views_tax.py:142-158
+
+BUILDERS = (card_asset, kiosk_station, repair_issue, *_r13.BUILDERS, *_r14e.BUILDERS, *_r14b.BUILDERS, *_r14d.BUILDERS,
+            *_r14c.BUILDERS, *_r14a.BUILDERS, *_batch02.BUILDERS)  # 1290 sweep: add library/GST row preparation; backend/apps/events/certificates/library.py:63-93 and backend/apps/payments/views_tax.py:142-158
 
 
 def prepare_state(operation, world):
     """Path bindings from every builder that applies to `operation`."""
     bindings = {}
     from tests.census.inv_lanes_D07 import builders as inventory_lane_builders  # D07 inventory lanes: shard-only registration
-    for builder in (*BUILDERS, *inventory_lane_builders()):
+    for builder in BUILDERS:
         bindings.update(builder(operation, world))
-    return bindings
+    # 1290 sweep: keep reviewed, live selectors ahead of inventory probe placeholders; backend/apps/events/judging/views_sponsors.py:68-73
+    inventory = {}
+    for builder in inventory_lane_builders():
+        inventory.update(builder(operation, world))
+    return {**inventory, **bindings}

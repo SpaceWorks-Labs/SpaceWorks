@@ -25,6 +25,13 @@ _AREA_QUEUE = ("view_finance", "manage_machines", "manage_bookings", "manage_eve
                "manage_members", "issue_request", "return_request", "manage_shop")  # area_queue.owned_subject_types
 _MEMBERSHIP_OWNER = (("area_object", tuple("base:" + a for a in _AREA_QUEUE) + ("area:view_finance", "area:manage_makerspace")),)  # area_queue.in_queue for a membership charge
 _CASH = (("any_except", ("record_payment", "issue_request")),)  # offline_refund_queryset / _require_record_authority, loan deposit
+# 1290 sweep: any cash action opens the gate, only loan-deposit authority reaches this fixture; backend/apps/payments/views_refunds_offline.py:20-29,54-62,100-108 and reconciliation_authority.py:14-65
+_LOAN_MONEY_OUT = (
+    ("filter", ("record_payment",)),  # 1290 sweep: record the finance scope as well as the subject decision; backend/apps/payments/services_refunds_offline.py:23-26
+    ("area_object", ("base:manage_machines", "base:manage_bookings", "base:manage_events", "base:manage_makerspace",
+                     "base:manage_members", "base:return_request", "base:manage_donations", "base:manage_shop",
+                     "area:record_payment", "area:issue_request")),
+)
 _REFUND_CASE = ("view_finance", "manage_machines", "manage_bookings", "manage_events", "manage_makerspace", "manage_members",
                 "issue_request", "return_request", "manage_donations", "manage_shop")  # refund_case_access.may_read_queue
 _CASE_BASE = tuple("base:" + a for a in _REFUND_CASE)
@@ -50,9 +57,9 @@ ROWS = (
     (_P + "views_reconciliation", "PaymentBulkWaiveView", "POST", (("any_except", ("manage_makerspace",)),)),
     (_P + "views_reconciliation", "PaymentSettlementAmendView", "POST", _CASH),
     (_P + "views_refunds", "PaymentRefundView", "POST", (("any_except", ("issue_request",)),)),  # subject authority of a loan deposit
-    (_P + "views_refunds_offline", "PaymentOfflineRefundView", "POST", _CASH),
-    (_P + "views_refunds_offline", "PaymentDepositReleaseView", "POST", _CASH),
-    (_P + "views_refunds_offline", "PaymentRefundAmendView", "POST", _CASH),
+    (_P + "views_refunds_offline", "PaymentOfflineRefundView", "POST", _LOAN_MONEY_OUT),  # 1290 sweep: conceal payments outside cash scope; backend/apps/payments/views_refunds_offline.py:54-62
+    (_P + "views_refunds_offline", "PaymentDepositReleaseView", "POST", _LOAN_MONEY_OUT),  # 1290 sweep: use the same scoped loan-deposit lookup; backend/apps/payments/views_refunds_offline.py:54-62,85-86
+    (_P + "views_refunds_offline", "PaymentRefundAmendView", "POST", _LOAN_MONEY_OUT),  # 1290 sweep: conceal the payment before receipt amendment; backend/apps/payments/views_refunds_offline.py:100-108
     (_P + "views_area_queue", "AreaClaimConfirmView", "POST", _MEMBERSHIP_OWNER),
     (_P + "views_area_queue", "AreaClaimRejectView", "POST", _MEMBERSHIP_OWNER),
     (_P + "views_area_queue", "AreaReminderView", "POST", _MEMBERSHIP_OWNER),

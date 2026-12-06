@@ -214,15 +214,18 @@ HIDDEN_SPACE_DEFECTS = {}
 # FIX-W6-A (decisions 733, 1169): the crew link now answers a missing event and a foreign one with the same typed 404, so the three
 # crew strict xfails are gone and every case runs as a plain test (evidence: handover/testlogs/lanes/fw6a-*.log).
 OTHER_DEFECTS = {}
-# Decisions 1188(b) and 1157(2): native crew-signup GET/POST and withdraw are web-only for 0.12.0 (the crew routes resolve the event by
-# id alone, so the native origin scope has no target for them, and a row lookup would re-create the 403/404 oracle decision 1112
-# removed). They are reviewed native-web-only pairs, not defects: a native session is refused the same way for a foreign and a missing id.
-NATIVE_WEB_ONLY = frozenset({"events-programme-member-crew-signup", "events-programme-member-crew-withdraw"})
+# Decisions 1188(b) and 1157(2): the crew routes address an event by id alone. Native sessions receive the same
+# refusal for local, foreign and missing ids, preserving the concealment required by decision 1112.
+NATIVE_WEB_ONLY = frozenset({
+    ("events-programme-member-crew-signup", "GET"),
+    ("events-programme-member-crew-signup", "POST"),
+    ("events-programme-member-crew-withdraw", "POST"),
+})
 
 
 def native_web_only(op):
     """Routes documented web-only for native sessions (docs/mobile/MOBILE-API-0.12.0.md, member surface): see NATIVE_WEB_ONLY."""
-    return _name(op) in NATIVE_WEB_ONLY
+    return (op.name, op.method) in NATIVE_WEB_ONLY
 
 
 KEYS = {"01": "lane_b_slots", "02": "lane_b_slots", "04": "lane_b_unknown", "05": "lane_b_signed", "06": "lane_b_device", "07": "lane_b_watch"}

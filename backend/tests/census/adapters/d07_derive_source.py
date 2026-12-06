@@ -24,7 +24,8 @@ def _name(node):
 
 
 def _is_403(body):
-    for stmt in body[:1]:
+    # A function-local import before the refusal (`from ... import deny_local; deny_local(...)`, decision 733) is not a statement.
+    for stmt in [s for s in body if not isinstance(s, (ast.Import, ast.ImportFrom))][:1]:
         if isinstance(stmt, ast.Expr) and isinstance(stmt.value, ast.Call) and _name(stmt.value.func) == "deny_local":
             return True  # apps.admin_api.permissions.deny_local: 403 with standing, 404 without (593(1))
         if isinstance(stmt, ast.Raise) and stmt.exc is not None:

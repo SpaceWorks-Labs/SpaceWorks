@@ -27,8 +27,7 @@ ROUTE_ROWS = tuple(
 # resolution (`_makerspace_for_report_view`: view_inventory scope UNION the report's own action scope, a handout-only role
 # refused), then `require_report_action` = can(ANY of the report's `definition_actions`). The action tuple of each key is read
 # from `REPORT_REGISTRY` and pinned by `test_kinds_r13_census_D07.test_analytics_rows_equal_the_registry_actions`.
-# `ReportExportView` / `analytics-generic` take the key from the path; the census binds `taken-items` (view_audit) in
-# `d07_subject_builders_r13`, and the row names that key's action.
+# 1290 sweep: the generic fixture selects evidence-compliance while the export still selects taken-items, both requiring VIEW_AUDIT; backend/apps/operations/urls.py:90-107 and report_definitions_coverage.py:22-26
 ANALYTICS_KEYS = {
     "active-loans": ("view_audit",), "booking-utilization": ("manage_bookings",), "damaged-lost": ("view_inventory",),
     "damaged-missing": ("view_audit",), "event-attendance": ("manage_events",), "fablab-health": ("manage_machines",),
@@ -37,7 +36,13 @@ ANALYTICS_KEYS = {
     "qr-scans": ("view_inventory",), "recently-added": ("view_audit",), "returns": ("view_audit",),
     "summary": ("view_inventory",), "taken-items": ("view_audit",), "top-borrowers": ("view_audit",),
 }
-REPORT = tuple(("analytics-" + key, "AnalyticsView", "GET", (("any", actions),)) for key, actions in ANALYTICS_KEYS.items())
+# 1290 sweep: record the desk-only refusal even when the role holds view_inventory; backend/apps/operations/views_report_helpers.py:63-73,133-136
+INVENTORY_ANALYTICS = frozenset({"damaged-lost", "most-lent", "qr-scans", "summary"})
+REPORT = tuple(
+    ("analytics-" + key, "AnalyticsView", "GET",
+     (("any_except", (*actions, "refuse_handout_only")),) if key in INVENTORY_ANALYTICS else (("any", actions),))
+    for key, actions in ANALYTICS_KEYS.items()
+)
 REPORT += (("analytics-generic", "AnalyticsView", "GET", (("any", ANALYTICS_KEYS["taken-items"]),)),
            ("report-export", "ReportExportView", "GET", (("any", ANALYTICS_KEYS["taken-items"]),)))
 ROUTE_ROWS += tuple(("apps.operations.views_reports", cls, methods, name, clauses) for name, cls, methods, clauses in REPORT)

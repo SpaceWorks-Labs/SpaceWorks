@@ -29,6 +29,10 @@ def rejection_contract(serializer, *, unknown=False):
         return 400, ("invalid", "invalid"), "invalid_input"
     if unknown and inherits(serializer, "apps.accounts.serializers_locale.PreferredLocaleUpdateSerializer"):
         return 400, ("unexpected_field",), None
+    # 1290 sweep: a refused material key carries its own error and a wire code;
+    # backend/apps/machines/views_materials.py:70
+    if unknown and inherits(serializer, "apps.machines.views_materials.MaterialSerializer"):
+        return 400, ("invalid", "invalid"), "unexpected_field"
     if unknown and inherits(serializer, "apps.hardware_requests.replay_serializers.ReplayEnvelopeSerializer"):
         # Version validation precedes unknown-field validation for this payload.
         return 400, None, "unsupported_operation_version"

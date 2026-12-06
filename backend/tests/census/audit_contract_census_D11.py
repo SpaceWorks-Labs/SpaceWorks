@@ -21,4 +21,5 @@ def assert_delta(before, expected):
     # No namespace, actor or tenant filter: unexpected cross-module writes count.
     after = audit_rows()
     assert [row for row in after if row["id"] in ids] == before
-    assert [row["action"] for row in after if row["id"] not in ids] == list(expected)
+    emitted = [row["action"] for row in after if row["id"] not in ids]
+    assert emitted == list(expected), {"emitted": emitted, "expected": list(expected)}

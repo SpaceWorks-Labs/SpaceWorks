@@ -11,6 +11,10 @@ Class names are unique repo-wide. ROW expectations come from fixed_roles STORED|
 verdict(), never from a response. A row the handler does not honour fails verify_policy loudly.
 """
 
+# 1290 sweep: finance or event-review admission, with a separate finance-only gate; backend/apps/event_reimbursements/http.py:59-76
+_SCREENING = (("any_except", ("manage_events", "view_finance")),)
+_PROGRAMME_FINANCE = (("all", ("view_finance",)), ("refusal_code", ("finance_required", "when:manage_events")))
+
 ROWS = (
     ("apps.warranty.views", "AssetWarrantyView", "GET PUT", (("all", ("edit_inventory",)),)),
     ("apps.inventory.views_consumable_sources", "ConsumableSourceListView", "GET", (("all", ("edit_inventory",)),)),
@@ -55,7 +59,9 @@ ROWS = (
     ("apps.payments.views_flags", "DisputeDetailView", "GET", (("all", ("view_finance",)),)),
     ("apps.evidence.views", "EvidenceUploadUrlView", "POST", (("all", ("upload_evidence",)),)),
     ("apps.admin_api.views_email_logs", "EmailLogListView", "GET", (("filter", ("manage_makerspace",)),)),
-    ("apps.admin_api.views_email_logs", "EmailLogRetryView", "POST", (("filter", ("manage_makerspace",)),)),
+    # 1290 sweep: an email log missing from the action-scoped lookup is concealed; backend/apps/admin_api/views_email_logs.py:93-116
+    ("apps.admin_api.views_email_logs", "EmailLogRetryView", "POST", (
+        ("filter", ("manage_makerspace",)), ("refusal_code", ("404:not_found",)))),
     ("apps.events.views_collaborators", "EventCollaborationInboxView", "GET", (("filter", ("manage_events",)),)),
     ("apps.events.views_series_collaboration", "EventSeriesCollaborationInboxView", "GET", (("filter", ("manage_events",)),)),
     ("apps.admin_api.views_payment_settings", "StripeConnectOnboardingView", "POST", (("filter", ("manage_makerspace",)),)),
@@ -78,13 +84,33 @@ ROWS = (
     ("apps.devices.views_labels", "LabelCommandListView", "GET", (("filter", ("manage_qr",)),)),
     ("apps.payments.views_offline", "StaffClaimListView", "GET", (("filter", ("record_payment",)),)),
     ("apps.payments.views_offline", "SettlementConfirmationListView", "GET", (("filter", ("record_payment",)),)),
-    ("apps.payments.event_payouts.views_finance", "FinancePayoutListView", "GET", (("filter", ("view_finance",)),)),
+    # 1290 sweep: distinguish the finance admission gate from the row filter; backend/apps/payments/event_payouts/views_finance.py:21-26 and authority.py:32-39
+    ("apps.payments.event_payouts.views_finance", "FinancePayoutListView", "GET", (
+        ("all", ("view_finance",)), ("filter", ("view_finance",)), ("refusal_code", ("finance_required",)))),
     ("apps.integrations.delivery_views", "DeliveryTestView", "POST", (("filter", ("manage_makerspace",)),)),
     ("apps.presence.views_staff_related", "PresenceRelatedView", "GET", (("filter", ("manage_members",)),)),
     ("apps.hardware_requests.loan_depth_views", "StaffRequestCancelView", "POST", (("filter", ("accept_request",)),)),
     ("apps.evidence.views", "EvidenceDetailView", "GET", (("filter", ("upload_evidence",)),)),
     ("apps.operations.views_transfers", "StockTransferDetailView", "GET", (("filter", ("view_inventory",)),)),
     ("apps.admin_api.views_member_memberships", "AdminMembershipRequestListView", "GET", (("filter", ("manage_members",)),)),
+    # 1290 sweep: admit event reviewers to the screening queues; backend/apps/event_reimbursements/views_admin.py:39-65
+    ("apps.event_reimbursements.views_admin", "ClaimListView", "GET", _SCREENING),
+    ("apps.event_reimbursements.views_admin", "RequestListView", "GET", _SCREENING),
+    # 1290 sweep: keep the finance success and type the screening-role refusal; backend/apps/event_reimbursements/views_admin.py:19-28
+    ("apps.event_reimbursements.views_admin", "ProgrammeView", "GET POST PATCH", _PROGRAMME_FINANCE),  # 1290 sweep: PATCH uses the same typed finance-only gate; backend/apps/event_reimbursements/views_admin.py:27-31 and http.py:59-76
+    # 1290 sweep: decision 1233 retains the typed finance refusal after screening admission; backend/apps/event_reimbursements/views_admin.py:91-147 and http.py:59-76
+    ("apps.event_reimbursements.views_admin", "AttendanceAttestView", "POST", _PROGRAMME_FINANCE),
+    ("apps.event_reimbursements.views_admin", "ClaimExtendView", "POST", _PROGRAMME_FINANCE),
+    ("apps.event_reimbursements.views_admin", "CorrectDecisionView", "POST", _PROGRAMME_FINANCE),
+    ("apps.event_reimbursements.views_admin", "CrewPoolView", "POST", _PROGRAMME_FINANCE),
+    ("apps.event_reimbursements.views_admin", "DirectBookingView", "POST", _PROGRAMME_FINANCE),
+    ("apps.event_reimbursements.views_admin", "DirectBookingCancelView", "POST", _PROGRAMME_FINANCE),
+    ("apps.event_reimbursements.views_admin", "ReceiptOverrideView", "POST", _PROGRAMME_FINANCE),
+    # 1290 sweep: decision 1233 admits event reviewers to file a claim without granting finance authority; backend/apps/event_reimbursements/views_admin.py:150-162 and staff_claims.py:37-45
+    ("apps.event_reimbursements.views_admin", "StaffClaimView", "POST", _SCREENING),
+    # 1290 sweep: the addressed draft claim is visible only to finance; backend/apps/event_reimbursements/views_admin.py:70-76
+    ("apps.event_reimbursements.views_admin", "ClaimDetailView", "GET", (
+        ("filter", ("view_finance",)), ("area_object", ("base:manage_events", "area:view_finance")))),
 )
 
 POLICY = {(module + "." + cls, method): clauses

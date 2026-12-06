@@ -83,8 +83,7 @@ def test_uncovered_operation_replay_and_changed_intent(operation, transport, att
     if operation.name == "member-saved-resume-create":
         assert set(request.body) == set(different.body) == {"filename", "bytes", "mime"}
         assert request.headers["HTTP_IDEMPOTENCY_KEY"] == different.headers["HTTP_IDEMPOTENCY_KEY"]
-    # Header-keyed writers (saved details, participant resumes) carry the
-    # documented Idempotency-Key header as their only operation identity.
+    # Header-keyed writers carry the documented Idempotency-Key as their operation identity.
     operation_id = request.body.get("operation_id") or request.headers.get("HTTP_IDEMPOTENCY_KEY")
     if operation_id is None:
         raise UnsupportedAdapter(f"{operation.key}: no top-level receipt operation identity")
@@ -97,10 +96,14 @@ def test_uncovered_operation_replay_and_changed_intent(operation, transport, att
     contract.assert_result(receipts.get(), first.data, status, factory_case_world)
     before = request.effects()
     if attempt == "same":
+        from tests.census.adapters.d02_event_results import SAME_REPLAY_REFUSALS
         replay = request.send()
-        from tests.census.adapters.d02_presign import assert_same_replay
-        assert replay.status_code == status
-        assert_same_replay(first.data, replay.data)
+        expected = SAME_REPLAY_REFUSALS.get(operation.view_key, (status, None))
+        data = getattr(replay, "data", None)
+        assert (replay.status_code, data.get("code") if isinstance(data, dict) else None) == expected, data
+        if expected == (status, None):
+            from tests.census.adapters.d02_presign import assert_same_replay
+            assert_same_replay(first.data, data)
     else:
         refused = different.send()
         from tests.census.adapters.d02_event_results import changed_refusal

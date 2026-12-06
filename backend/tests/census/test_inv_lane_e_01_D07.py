@@ -69,13 +69,21 @@ def test_scalar_id_read_gives_foreign_and_missing_the_same_answer(name, method, 
     local, foreign = scalar_values(kind, home, away)
     prepared = prepare(op, home, transport=transport)
     prepared.query = {**(prepared.query or {}), key: local}
-    if not platform_only(op) and not early(op):
-        admitted(op, client, prepared)
+    # An account-level member route has no makerspace target, so a native client does not send X-Makerspace-Id for it and the
+    # selection is refused when it does ('Makerspace target could not be resolved'); the same rule D02 prepares with.
+    credentials = dict(client._credentials)
+    if transport == "native" and op.path.startswith("/api/v1/member/") and "<int:makerspace_id>" not in op.path:
+        client.credentials(**{name: value for name, value in credentials.items() if name != "HTTP_X_MAKERSPACE_ID"})
     responses = []
-    for target in (foreign, MISSING):
-        with no_domain_writes(route_name=op.bare_name):
-            responses.append(send(client, op, body=prepared.body, bindings=prepared.bindings,
-                                  query={**prepared.query, key: target}))
+    try:
+        if not platform_only(op) and not early(op):
+            admitted(op, client, prepared)
+        for target in (foreign, MISSING):
+            with no_domain_writes(route_name=op.bare_name):
+                responses.append(send(client, op, body=prepared.body, bindings=prepared.bindings,
+                                      query={**prepared.query, key: target}))
+    finally:
+        client.credentials(**credentials)
     assert refusal_pair(responses), [(answer(row), row.data) for row in responses]
     for response in responses:
         if response.status_code == 200:

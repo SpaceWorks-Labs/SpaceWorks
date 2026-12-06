@@ -123,7 +123,7 @@ def graph(roots, cls):
     from apps.admin_api.permissions import require_action
     from apps.makerspaces.guards import require_feature, require_module, require_module_locked
 
-    leaves = {record, require_action, require_module, require_module_locked, require_feature}
+    leaves = (record, require_action, require_module, require_module_locked, require_feature)
     pending, visited, result = [(root, (), (), {}) for root in roots], 0, []
     while pending:
         function, lineage, inherited, bound = pending.pop()
@@ -140,7 +140,7 @@ def graph(roots, cls):
                 continue
             target = reference(site.node.func, local)
             result.append((site, target, local))
-            if target in leaves:
+            if any(target is port for port in leaves):  # identity: an unhashable validator instance is a valid target
                 continue
             module = getattr(target, "__module__", None) or ""
             if module.startswith(("apps.accounts.", "apps.makerspaces.guards", "apps.makerspaces.platform")):

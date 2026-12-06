@@ -247,7 +247,7 @@ CASES = {
                            ('feature:charges.discounts',), _discount_switches, ok_or('PricingDisabled'),
                            features=('charges.discounts',)),
     'photo_cutout': D((APPS + 'card_designs/views_image_adapter.py', '_space'), ('feature:cards.photo_cutout',),
-                      _photo_cutout, ok_or('Http404'), features=('cards.photo_cutout',)),
+                      _photo_cutout, ok_or('SurfaceOff'), features=('cards.photo_cutout',)),
     'title_cards': D((APPS + 'card_designs/views_title_cards.py', '_space'), ('feature:membership.card_numbering',),
                      _title_cards, ok_or('NotFound'), modules=('membership',),
                      features=('membership.card_numbering',)),

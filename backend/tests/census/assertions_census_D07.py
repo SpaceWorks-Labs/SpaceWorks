@@ -1,5 +1,6 @@
 """Narrow expected failures: fixture errors and attempted writes stay ordinary reds."""
 from contextlib import contextmanager
+from tests.census.adapters.d07_sweep_batch12_people import PII_PROJECTIONS
 from tests.census.inventory_census_D07 import answer
 
 
@@ -104,8 +105,9 @@ def success_contract(op):
         # schema metadata, never a status learned from the control response.
         status = 204 if op.method == "DELETE" else 201 if inspector._is_create_operation() else 200
         declared = {status: declared}
-    from tests.census.success_schema_census_D07 import media_successes
-    successes = media_successes(declared)
+    from tests.census.success_schema_census_D07 import declared_witness, media_successes, selected_success
+    # 1290 sweep: confirm the declaration for the reviewed control branch; backend/apps/card_designs/views_library.py:71-84 and backend/apps/events/staged_forms/views_admin.py:77-82
+    successes = media_successes(selected_success(op, declared))
     if (op.method == "POST" and len(successes) == 2 and {code for code, _s in successes} == {200, 201}
             and successes[0][1] is successes[1][1]):
         # Create-or-replay: ONE schema declared for 201 (created) and 200 (replayed). The first control call of a
@@ -145,12 +147,25 @@ def success_contract(op):
     if raw:  # a documented raw OpenAPI object: its own `required` list is the declared witness
         return status, None, raw
     if not isinstance(schema, serializers.Serializer):
+        from drf_spectacular.types import OpenApiTypes
+        if schema is OpenApiTypes.OBJECT and (fields := declared_witness(op)):
+            # 1290 sweep: use the renderer's concrete fields for the declared GSTR-1 object; backend/apps/payments/views_tax.py:135-158
+            return status, None, fields
         raise UnsupportedAdapter(f"D07_UNCLASSIFIED_SUCCESS: {op.key}: no result schema/witness")
     fields = tuple(key for key, field in schema.fields.items()
                    if (field.required or field.read_only) and not field.write_only)  # write-only never appears in a response
+    # 1290 sweep: the bearer is documented as creation-only by the shared serializers; backend/apps/events/serializers_ticketing.py:14,37 and views_invites.py:58-71 and views_ticketing.py:58-71
+    if op.method == "POST" and op.bare_name in {"admin-event-invite-revoke", "admin-event-promo-revoke"}:
+        assert schema.fields["code"].help_text == "Returned once on creation only."
+        fields = tuple(key for key in fields if key != "code")
+    if (op.bare_name, op.method) in PII_PROJECTIONS:
+        # 1290 sweep: repin the ordinary staff projection and require both lifecycle and privacy facts; backend/apps/accounts/pii_presentation.py:119-131, serializers_staff_invitations.py:18-35 and backend/apps/admin_api/serializers_staff_roles.py:59-78
+        assert schema.fields["pii_masked"].read_only and not schema.fields["pii_masked"].required
+        fields = tuple(key for key in fields if key != "pii_masked")
+        if "revoked_at" not in fields:
+            fields += ("revoked_at",)
     fields = fields or polymorphic_fields(schema)
     if not fields:
-        from tests.census.success_schema_census_D07 import declared_witness
         fields = declared_witness(op)  # round 13: a reviewed witness where the declared union has no common field
     if not fields:
         raise UnsupportedAdapter(f"D07_UNCLASSIFIED_SUCCESS: {op.key}: no required result witness")
@@ -178,6 +193,9 @@ def require_success(op, response, contract=None):
         valid = isinstance(data, dict) and bool(fields) and set(fields) <= data.keys()
         valid = valid and any(data[key] is not None and data[key] != "" and data[key] != [] and data[key] != {}
                               for key in fields)
+    # 1290 sweep: revocation must project its timestamp and must never return the creation bearer; backend/apps/events/views_invites.py:67-70 and views_ticketing.py:67-70
+    if valid and op.method == "POST" and op.bare_name in {"admin-event-invite-revoke", "admin-event-promo-revoke"}:
+        valid = bool(data["revoked_at"]) and "code" not in data
     if not valid:
         raise ControlRefused((op.key, "home control lacks the declared result witness", fields, data))
     return response

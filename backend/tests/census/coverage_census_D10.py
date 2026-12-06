@@ -15,6 +15,8 @@ PAYMENTS = "test_payments_census_D10.py::test_batch_reconciliation_from_every_re
 CANCEL_PAYMENT = "test_payments_census_D10.py::test_subject_cancellation_changes_only_a_pending_charge_once"
 STOCKTAKES = "test_stocktakes_census_D10.py::test_stocktake_operations_from_every_real_state"
 JOBS = "test_machine_jobs_census_D10.py::test_machine_job_command_from_every_choice"
+# 1290 sweep: reuse the D04 lease compare-and-set proof at round11_ad2_04_census_D04.py:54; backend/apps/card_designs/job_runner.py:51
+CARD_JOB_FINISH = "round11_ad2_04_census_D04.py::job_finish"
 ORDERS = "test_shop_census_D10.py::test_order_command_from_every_real_status"
 CASH = "test_shop_census_D10.py::test_cash_command_from_every_real_status"
 BATCHES = "test_qr_transfers_census_D10.py::test_batch_command_from_every_choice"
@@ -42,6 +44,7 @@ FIELD_EXEMPTIONS = {
 
 WRITER_CASES = {
     **COMPLETION_WRITERS,
+    "apps.card_designs.job_runner._finish": CARD_JOB_FINISH,
     "apps.hardware_requests.request_workflow.accept_request": LOANS,
     "apps.hardware_requests.request_workflow.reject_request": LOANS,
     "apps.hardware_requests.handover_workflow.issue_request": LOANS,

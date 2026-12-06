@@ -84,7 +84,9 @@ def test_private_evidence_read_checks_each_role_before_any_storage_call(native, 
     if slug not in {"space_manager", "inventory_manager", "handover"}:
         with no_domain_writes():
             response = client.get(f"/api/v1/admin/evidence/{photo.pk}")
-        assert response_pair(response) == ((403, "permission_denied") if native and slug == "member" else (404, "not_found"))
+        # 593: local staff with standing but without upload_evidence get 403; a member has no standing (web 404).
+        expected = (404, "not_found") if slug == "member" and not native else (403, "permission_denied")
+        assert response_pair(response) == expected
         head.assert_not_called()
         signer.assert_not_called()
         assert snapshot() == before

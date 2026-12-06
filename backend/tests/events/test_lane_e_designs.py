@@ -8,7 +8,7 @@ from django.core.exceptions import ValidationError as ModelError
 from django.db import DatabaseError, transaction
 from django.http import Http404
 from django.utils import timezone
-from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.audit.models import AuditLog
 from apps.events.certificate_templates import DEFAULT_CERTIFICATE_TEMPLATE
@@ -219,7 +219,8 @@ def test_stale_editor_account_and_unservable_space_are_rechecked_under_locks(des
     type(editor).objects.filter(pk=editor.pk).update(access_status="active")
     space.archived_at = timezone.now()
     space.save(update_fields=["archived_at"])
-    with pytest.raises(PermissionDenied):
+    # Decision 1204: an archived space is unservable, so the grantee holds no standing there either -> 404.
+    with pytest.raises(Http404):
         save_template(event, actor=editor, parameters={})
     assert not EventCertificateTemplateRevision.objects.exists()
 

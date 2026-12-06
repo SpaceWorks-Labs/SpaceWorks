@@ -225,5 +225,17 @@ def direct_mail_unless_routed(*, space, source_kind, row, revision, event, owner
             source_id=envelope.pk if envelope else row.pk if document_reference else None,
             source_metadata=metadata)
 
-    transaction.on_commit(send, robust=True)
+    if source_kind == "events.linked_booking_notice_guest":
+        def send_linked_notice():
+            from apps.events.linked_booking_notices import linked_event
+            from apps.events.notice_admission import run_admitted
+
+            # The event command clears its grant before this hook runs.
+            linked = linked_event(row.pk, space.pk)
+            if linked is not None and linked.makerspace_id == space.pk:
+                run_admitted(linked, send)
+
+        transaction.on_commit(send_linked_notice, robust=True)
+    else:
+        transaction.on_commit(send, robust=True)
     return key

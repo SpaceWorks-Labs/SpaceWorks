@@ -42,6 +42,12 @@ def test_two_disjoint_limited_sources_cover_no_invite():
     w = world("w221i-disjoint")
     inviter = limited(w, track_ids=[7])
     second_source(w, inviter, ["judge"], [8])
-    for tracks in ([7], [8], [7, 8]):
+    # Track 8 has a judge source but no manage_team, and no single source covers 7 and 8 together:
+    # two disjoint track limits never combine into a wider invite.
+    for tracks in ([8], [7, 8]):
         with pytest.raises(REFUSED):
             services.create_invite(w.event, actor=inviter, permissions=["judge"], track_ids=tracks)
+    # Track 7 alone is covered by one coherent source (the manual judge + manage_team limited to 7), exactly as
+    # in the test above; the extra disjoint judge source neither lifts nor blocks it (can_delegate_helpers, 774084262).
+    invite, _token = services.create_invite(w.event, actor=inviter, permissions=["judge"], track_ids=[7])
+    assert invite.track_ids == [7]

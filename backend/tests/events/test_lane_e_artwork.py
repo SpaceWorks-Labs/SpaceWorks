@@ -213,8 +213,10 @@ def test_quota_failure_prevents_presign_and_failed_attach_retains_reserved_budge
         grant.save()
         return original(row)
     monkeypatch.setattr(storage, "promote_bytes", revoke_during_io)
-    from rest_framework.exceptions import PermissionDenied
-    with pytest.raises(PermissionDenied):
+    # With its only grant revoked the editor has no standing on the event, so the locked recheck answers
+    # the 404 a missing event id gets, not a 403 (decision 1204; event_authority.refuse).
+    from django.http import Http404
+    with pytest.raises(Http404):
         finalize_artwork(event, row.pk, actor=editor)
     row.refresh_from_db()
     space.refresh_from_db()

@@ -95,7 +95,10 @@ def test_stage_callback_repeats_complete_current_admission_before_preparation_an
 
 def test_http_owner_predicate_precedes_optional_module_disclosure_at_actual_handlers():
     boundary = source("staged_forms/http.py", "member_event")
-    assert calls(boundary, "get_object_or_404")[0].lineno < calls(boundary, "owner_subject")[0].lineno < calls(boundary, "require_module")[0].lineno
+    # Since 9d59bd46f (decision 1235) the event lookup is a filtered .first() that raises the bare 404 itself, and the
+    # standing check answers that same 404 before the owner predicate, which still precedes module disclosure.
+    lookup = calls(boundary, "Event.objects.select_related('makerspace').filter")
+    assert lookup[0].lineno < calls(boundary, "require_event_standing")[0].lineno < calls(boundary, "owner_subject")[0].lineno < calls(boundary, "require_module")[0].lineno
     handlers = {
         "views_member.py": {"StageDraftView.post", "StageResponseView.get", "save_response"},
         "views_uploads.py": {"StageFileCreateView.post", "StageFileDetailView.get", "StageFileDetailView.delete", "StageFileCompleteView.post"},

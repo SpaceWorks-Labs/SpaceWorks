@@ -2,7 +2,7 @@ from uuid import uuid4
 from copy import deepcopy
 
 import pytest
-from rest_framework.exceptions import PermissionDenied
+from django.http import Http404
 
 from apps.events.certificates.batches import enqueue, run_chunk
 from apps.events.certificates.library import save, copy_to_event
@@ -37,7 +37,8 @@ def test_library_is_tenant_scoped_and_copied_revisions_do_not_follow_later_edits
     space.enabled_features = [*space.enabled_features, "events.certificate_designer"]
     space.save(update_fields=("enabled_features",))
     event, actor, member = make_event(space), make_staff(space), make_member(space)
-    with pytest.raises(PermissionDenied):
+    # A plain member holds no staff standing, so the tenant library answers the concealment 404 (593(1), 733, 1204).
+    with pytest.raises(Http404):
         save(space.pk, actor=member, operation_id=uuid4(), expected_version=0, name="No authority", parameters=document())
     first = save(space.pk, actor=actor, operation_id=uuid4(), expected_version=0, name="Workshop", parameters=document())
     args = dict(actor=actor, template_id=first["id"], revision_id=first["revision_id"], event_id=event.pk,

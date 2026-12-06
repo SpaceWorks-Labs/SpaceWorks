@@ -4,6 +4,7 @@ from tests.events.manual_grant_fixture import create_manual_grant
 from datetime import time
 
 import pytest
+from django.http import Http404
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied, ValidationError
@@ -37,7 +38,10 @@ def test_only_live_correct_edit_details_grant_can_configure_audience(permission)
         revoked_at=timezone.now() if permission == "revoked" else None,
     )
     if permission != "edit_details":
-        with pytest.raises(PermissionDenied):
+        # A live grant on this event without edit_details is standing (403). A revoked grant, or one on another
+        # event, is no standing here, so the caller gets the 404 a missing event id gets (decision 1204).
+        refused = Http404 if permission in ("revoked", "foreign") else PermissionDenied
+        with pytest.raises(refused):
             services.update_event(event, actor=grantee, registration_audience=AUDIENCE)
         return
     services.update_event(event, actor=grantee, registration_audience=AUDIENCE)

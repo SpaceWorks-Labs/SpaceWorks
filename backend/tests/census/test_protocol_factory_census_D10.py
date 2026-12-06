@@ -54,5 +54,4 @@ def test_shadow_classification_refuses_a_different_or_unregistered_target(error)
     # is collected first pytest appends its "assert 0 == 1" explanation after the message. The identifying tuple is the
     # message's first line either way (decision 1537).
     expected = (candidate.key, "first", "Not an earlier identical mount")
-    assert str(failure.value).split("
-")[0] == repr(expected)
+    assert str(failure.value).splitlines()[0] == repr(expected)

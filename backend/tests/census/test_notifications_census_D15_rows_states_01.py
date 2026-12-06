@@ -13,7 +13,7 @@ STATES = (
     ('apps/accounts/models_devices.py::DeviceGrant.Status', '84332376d0b123daf51177c05e7aaf019ef277877c4503e63fbec65174926362'),
     ('apps/accounts/models_devices.py::DevicePlatform', '5b501b57023c65de0dcda0533ac9f17d2750cb85b0e096863a82503aa54bec91'),
     ('apps/accounts/models_devices.py::NativeAppRegistration.Status', 'c866a76a0814f09d0627b63bbeef226b29dbf7fd0c4da556f1b1b5cb8c2e090a'),
-    ('apps/accounts/models_oidc.py::OidcProviderKind', '84283b89631f254dfba668aa9b59d344459964f2eb9695396249a09f3ec0e505'),
+    ('apps/accounts/models_oidc.py::OidcProviderKind', 'd11988636c9c230364259b2de2d36bbca97e8a47e406d2e847d58ef4543790a8'),
     ('apps/accounts/models_password_reset.py::PasswordResetEnvelopeStatus', '34ae07f3f3beb2e58e9f08c7872048abe99f2adc8ad9c246c6e6bbb4d260f377'),
     ('apps/accounts/models_phone.py::PhoneChallengePurpose', '084bde22ab5ba7fc2a5ccbcac2ca6117aeeceb00f37eea25339c8c3591cc676a'),
     ('apps/accounts/models_pii_access.py::PlatformPiiAccessGrant.CloseReason', '1149ec476142d827a54e2b0c21d2bb523ba58d028669924807de4969b65ac120'),
@@ -167,7 +167,7 @@ STATES = (
     ('apps/evidence/models.py::EvidencePhoto.EvidenceType', '0712bccf9a32448ba9d59d3ee4324b41a2a98147e89f5c793d526e92f1211132'),
     ('apps/evidence/models.py::EvidenceUploadFinalization.Status', 'b9da03530d3d46ffd6a72a7a1ef298cc8102c5c21e7ce0a46c2110f98dcbad42'),
     ('apps/evidence/retention_models.py::EvidenceObjectRetentionState.Status', 'a838bbc0d1f70fd368d3857ba66ade0c8c31b31fdfee08632f373afc20aab300'),
-    ('apps/forms_quiz/models.py::QuizAttempt.Status', '0b4e336a6f108f50bf5a9d4709c40d87f48b12d53e12a415f342a2fd9ba3ea8f'),
+    ('apps/forms_quiz/models.py::QuizAttempt.Status', 'c6648e60101c9c438e04693310165a2f0d07444e909dec3de6ffb2bfa59bded3'),
     ('apps/groupings/models.py::GroupingDimension.Kind', '2b302cd1a2bf1f8c86487420068bb9f6dc7e9e6c8e88b39d67c844fed3b08913'),
     ('apps/hardware_requests/asset_link_models.py::HardwareRequestItemAsset.Outcome', '9d30968bec986492be0ef26717e534e5e2ac02d9660cc269ba7699cd68674cf5'),
     # 1290 sweep: marks status labels for translation; its reviewed guard still holds at backend/apps/hardware_requests/models.py:11 (the stored TextChoices values remain identical)

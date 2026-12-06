@@ -158,8 +158,9 @@ def test_public_event_exposes_form_and_location_and_snapshots_valid_answers():
     assert listed.data[0]['location_kind'] == Event.LocationKind.INDOOR
     assert listed.data[0]['custom_form'] == FORM
     assert registered.status_code == 201
-    assert registered.data == {'status': EventRegistration.Status.REGISTERED}
     registration = event.registrations.get()
+    # 9bcdea0fb: a success also names the caller's own registration so a client can open its ticket.
+    assert registered.data == {'status': EventRegistration.Status.REGISTERED, 'registration_id': registration.pk}
     assert registration.custom_answers == {
         'version': 1,
         'answers': [

@@ -199,7 +199,9 @@ def test_a_plain_member_cannot_resolve():
         client_for(make_member(space, "nosy")), event, registration.checkin_token
     )
 
-    assert response.status_code == 403
+    # 9bcdea0fb (733/1204): a plain member holds no staff standing, so the refusal is the missing-event 404, not a
+    # 403 that would confirm the event and its check-in surface exist.
+    assert (response.status_code, response.json().get("code")) == (404, "not_found"), response.data
 
 
 def test_the_route_is_event_scoped_for_origin_resolution():

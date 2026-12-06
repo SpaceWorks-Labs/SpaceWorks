@@ -64,11 +64,13 @@ def test_device_source_gate_and_rbac_are_enforced():
     space.enabled_modules = [m for m in space.enabled_modules if m != "devices"]
     space.save(update_fields=["enabled_modules"])
     assert not build_device_health(space.pk).records
-    response = authenticated_client(actor).get(url)
-    assert response.status_code == 403
+    refused = authenticated_client(actor).get(url)
     response = authenticated_client(manager).get(url)
     assert response.status_code == 404
     assert "devices" in str(response.data["module"])
+    # 05fe8a131 (448/673/675): the switched-off source module answers its typed 404 before the standing 403, so the
+    # inventory manager now gets the same answer as the space manager while devices is off.
+    assert (refused.status_code, refused.json()) == (404, response.json())
     catalog = authenticated_client(manager).get(f"/api/v1/admin/makerspace/{space.pk}/reports/catalog").data
     # #183B: a report whose source module is off is hidden from the catalog, not listed disabled.
     assert all(r["key"] != "device-health" for r in catalog["results"])

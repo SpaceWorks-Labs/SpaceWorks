@@ -21,6 +21,10 @@ def test_accounts_audience_works_with_no_membership_or_payment_module():
 
 def test_members_default_still_requires_membership_and_anonymous_is_refused():
     space = event_space(membership=True)
+    # 9bcdea0fb: a members-audience event needs membership AND member_accounts (membership requires it), so a valid
+    # tenant carries both; the helper's bare `membership` alone is not a live membership surface.
+    space.enabled_modules = sorted(set(space.enabled_modules) | {"member_accounts"})
+    space.save(update_fields=["enabled_modules"])
     event = open_event(space, "members")
     assert signup(event, account()).status_code == 403
     assert APIClient().post(public_url(event), {}, format="json").status_code == 401

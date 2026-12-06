@@ -83,13 +83,14 @@ def test_calendar_switch_off_preserves_issued_feed_and_restores_seeded_events(ke
         if key == "events.calendar_feed":
             # Member membership resolution refuses missing/foreign equally (494).
             assert response_pair(other) == (403, "permission_denied")
-        elif enabled:
-            # Personal shift-link settings are an account utility. An unrelated
-            # person sees their own empty settings, never the issued bearer token.
-            assert response_pair(other) == (200, None)
-            assert other.data == {"enabled": False, "token_hint": None, "created_at": None, "rotated_at": None}
         else:
+            # 9bcdea0fb `_require_personal_surface` (733/1204): a person with no membership, inbox rows or staff
+            # actions here gets exactly the missing-space answer, whether the feed is on or off, and never the
+            # issued bearer token.
+            with no_domain_writes():
+                absent = foreign.get(reverse(name, kwargs={**kwargs, "makerspace_id": 2147483647}))
             assert response_pair(other) == (404, "feature_disabled")
+            assert other.json() == absent.json()
 
     module_code = "module_disabled" if key == "events.calendar_feed" else "feature_disabled"
     http_cycle(space, client, key, name, kwargs,

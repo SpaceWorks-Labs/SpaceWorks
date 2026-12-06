@@ -32,6 +32,10 @@ class DocumentChat:
 
 def test_payment_receipt_stays_default_on_with_events_tombstoned(lane, document, document_mail, monkeypatch, settings):
     settings.TOMBSTONED_APPS = frozenset({"events"})
+    # The shared issuance fixture consents to email only (tests/billing_docs/conftest.py `document`); route this
+    # member's payment documents to chat exactly as tests/billing_docs/test_r2_delivery.py does.
+    NotificationPreference.objects.filter(makerspace=lane.space, user=document.payment.member,
+        category="payments").update(channels=["telegram"], email_fallback=False)
     chat = DocumentChat()
     monkeypatch.setitem(PROVIDERS, ("telegram", "telegram"), lambda _: chat)
     envelope = NotificationEnvelope.objects.get(source_kind="payments.document", source_id=str(document.pk))

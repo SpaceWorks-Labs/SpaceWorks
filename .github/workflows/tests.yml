@@ -123,9 +123,15 @@ jobs:
 
   frontend:
     if: ${{ !inputs.areas }}
-    name: frontend tests
+    name: frontend tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
+    # The whole suite (~1900 files) reached 99% of its files in 60 min on one runner and was cancelled twice
+    # (decision 1516); three vitest shards keep each well inside the limit.
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     defaults:
       run:
         working-directory: frontend
@@ -141,14 +147,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Vitest (whole suite)
-        run: npx vitest run --maxWorkers=2
+      - name: Vitest (shard ${{ matrix.shard }} of 3)
+        run: npx vitest run --maxWorkers=2 --shard=${{ matrix.shard }}/3
 
       - uses: actions/setup-python@v5
+        if: ${{ matrix.shard == 1 }}
         with:
           python-version: "3.12"
 
       - name: node:test suites (website serving, documentation contracts)
+        if: ${{ matrix.shard == 1 }}
         working-directory: .
         run: node --test frontend/scripts/verify-website-serving.test.mjs backend/tests/docs/documentation.test.cjs
 

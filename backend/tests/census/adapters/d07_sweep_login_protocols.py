@@ -57,8 +57,8 @@ def assert_result(op, response, actor, *, staff, device=False, extra=(), declare
     fields = ("access", "user", *extra)
     if device:
         fields += ("refresh", "device_grant")
-    # 1273 lane 5: the web branch of PhoneLoginResult is documented as MFACompletedSerializer (access, surface; no `user` field), so `declared`
-    # names the documented required fields while `user` is still asserted on the body below
+    # 1273 lane 5: the web branch of PhoneLoginResult is documented as MFACompletedSerializer (required: access, surface, user), so `declared`
+    # names the documented required fields (MFACompletedSerializer: access, surface, user)
     require_declared_result(op, response, declared or fields)
     data = response.data
     assert data["user"]["id"] == actor.pk and AccessToken(data["access"])["surface"] == "member"
@@ -211,7 +211,7 @@ def phone_login(op, client, actor, *, staff, device=True):
             response = send(client, op, body=body)
     else:
         response = send(client, op, body=body)
-    assert_result(op, response, actor, staff=staff, device=device, declared=None if device else ("access", "surface"))
+    assert_result(op, response, actor, staff=staff, device=device, declared=None if device else ("access", "surface", "user"))
     assert PhoneVerificationChallenge.objects.get(user=actor, purpose="login").consumed_at is not None
 
 

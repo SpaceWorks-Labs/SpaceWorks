@@ -205,15 +205,17 @@ def sponsor_resume(world, objects):
         judging(world, finalized=False, published=False, round_state="draft")
         track = HackathonTrack.objects.get(pk=save_definition(
             event.pk, actor=world.actor, kind="tracks", data=envelope(name="D07 sponsor track"))["id"])
-        # 1273 lane 5: judging() now links the prize and track to the snapshot itself; sponsor_world creates both links again
-        # (snapshot_prize_unique / snapshot_track_unique), so clear the seeded pair and let it write the same rows.
-        from apps.events.submissions.models_projects import SnapshotPrize, SnapshotTrack
-        SnapshotPrize.objects.filter(snapshot=world.objects["snapshot"], prize=world.objects["prize"]).delete()
-        SnapshotTrack.objects.filter(snapshot=world.objects["snapshot"], track=track).delete()
+        # 1273 lane 5: judging() already links its prize and track to the snapshot, and sponsor_world links a prize again
+        # (snapshot_prize_unique). Submission snapshot links are trigger-immutable, so never delete them: give the sponsor a
+        # prize of its own instead.
+        from apps.events.judging.models_definitions import HackathonPrize
+        sponsor_prize = HackathonPrize.objects.get(pk=save_definition(
+            event.pk, actor=world.actor, kind="prizes", data=envelope(name="D07 sponsor prize", kind="cash",
+                                                                   amount_per_winner="5.00"))["id"])
         membership = MakerspaceMembership.objects.get(makerspace=world.space, user=world.actor)
         sponsor, asset, _consent, content = sponsor_world({
             "event": event, "space": world.space, "role": SimpleNamespace(member=world.actor),
-            "membership": membership, "track": track, "prize": world.objects["prize"],
+            "membership": membership, "track": track, "prize": sponsor_prize,
             "snapshot": world.objects["snapshot"],
         })
         objects[asset.object_key] = content

@@ -101,6 +101,9 @@ def needs_committed_matrix(op):
             or (op.bare_name, op.method) in batch11.series.ASSETS  # 1290 sweep: commit the series image upload before probing the asset; backend/apps/makerspaces/event_asset_transaction.py:58-60,75-107
             or (op.bare_name, op.method) in batch12.COMMITTED  # 1290 sweep: let the notice image pipeline reserve and finalize in durable transactions; backend/apps/makerspaces/public_page_assets.py:53-89
             or (op.bare_name, op.method) in batch20.rows.ASSETS  # 1290 sweep: reserve and finalize the page upload at its own durable boundary; backend/apps/makerspaces/public_page_assets.py:53-89
+            # 1273 lane 5: the stage-file seed opens boundary_tenant_write around a real upload chain; its source-gate advisory
+            # lock would otherwise stay held by the harness transaction at dispatch (conftest census_http_gate_lock_guard)
+            or (op.bare_name, op.method) == batch06_media.STAGE
             or (op.bare_name in batch06_media.COVER_PREFIXES and op.method == "PUT"))
 
 
@@ -896,6 +899,10 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
             wanted = ("Native member sessions cannot use delegated authority." if role.slug == "member"
                       else "Makerspace target could not be resolved.")
             assert got == (*REFUSAL, wanted), (op.key, role.slug, got)
+        return
+    from tests.census.adapters.d07_payout_native import assert_role_refused, native_session_refused
+    if native_session_refused(op, transport):  # decision 226g: payee/payout money refuses a native device grant before any role is read
+        assert_role_refused(op, world, clients, ROLE_CATALOG, refused_request, answer)
         return
     early = early_answer(op)
     if early is not None:

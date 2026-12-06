@@ -113,7 +113,7 @@ def attended(world, member=False):
     return registration
 
 
-def receipt(world, claim, amount=AMOUNT, *, payload=None):
+def receipt(world, claim, amount=AMOUNT, *, payload=None, final_version_id=""):
     from apps.payments.event_payouts.attachment_models import FinanceAttachment
     held = FinanceAttachment.objects.filter(binding_kind="claim", binding_uuid=claim.uuid).first()
     if held is not None:
@@ -130,7 +130,7 @@ def receipt(world, claim, amount=AMOUNT, *, payload=None):
             actual_bytes=length, declared_mime="application/pdf", canonical_mime="application/pdf", sha256=digest,
             original_filename="d02-receipt.pdf", staging_key="finance/staging/" + identity,
             object_key="finance/final/" + identity, scan_status="clean", scanner_policy="test",
-            retention_policy_revision=1, retention_days_snapshot=2555)
+            retention_policy_revision=1, retention_days_snapshot=2555, final_version_id=final_version_id)
         # attach_locked allows a ready upload only inside 24h of created_at; claim_workflow runs at event.ends_at + 1 day.
         FinanceAttachment.objects.filter(pk=row.pk).update(created_at=event.ends_at + timedelta(hours=12))
         row.refresh_from_db()

@@ -112,6 +112,10 @@ def run_probe(op, converter, selector, model, kind, transport, home, away, clien
     web_only = transport == "native" and (op.bare_name in shard.NATIVE_WEB_ONLY or op.bare_name in extra.NATIVE_MEMBER_SURFACE)
     from tests.census.inv_lane_c_05_D07 import NATIVE_ONLY
     native_only = transport == "browser" and op.bare_name in NATIVE_ONLY  # no device grant on a browser session
+    from tests.census.adapters.d07_payout_native import assert_slot_refused, native_session_refused
+    if native_session_refused(op, transport):  # payee money is session-only (decision 226g): the native home control is itself the refusal
+        assert_slot_refused(op, send, client, prepared, selector, foreign, missing, answer)
+        return
     if not platform_only(op) and not early(op) and not web_only and not native_only:
         if committed:
             from tests.census.assertions_census_D07 import require_success

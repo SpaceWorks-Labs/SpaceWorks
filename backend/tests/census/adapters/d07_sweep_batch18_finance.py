@@ -51,10 +51,9 @@ def attachment(world, objects):
 
     content = pdf_receipt()
     claim = chain.chain(world)["claim"]
-    row = chain.receipt(world, claim, payload=content)
+    # a verified row's version facts are immutable (finance_attachment_facts_guard), so the version is set at creation
+    row = chain.receipt(world, claim, payload=content, final_version_id="d07-retained")
     with chain.boundary(world):
-        row.final_version_id = "d07-retained"
-        row.save(update_fields=["final_version_id"])
         FinanceObjectCleanup.objects.create(source_makerspace_id=world.space.pk, asset_id=row.pk, bucket=BUCKET,
                                              staging_key=row.staging_key, object_key=row.object_key)
     objects[row.object_key] = content

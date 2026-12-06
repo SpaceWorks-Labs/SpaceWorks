@@ -41,6 +41,9 @@ def badge_print_job(operation, world):
     if operation.bare_name not in BADGE_PRINT_ROUTES:
         return {}
     from apps.events.certificates import badge_designs, print_workflow
+    from apps.encryption.events_admission import strict_scope
+    from apps.events import event_authority
+    from apps.events.event_permissions import CHECK_IN
     from apps.events.models import Event
     from django.test import override_settings
     from tests.census.adapters.d02_family_f import _fixture, credential_keys
@@ -59,7 +62,11 @@ def badge_print_job(operation, world):
         event.refresh_from_db()
         job = print_workflow.create(event.pk, actor=world.actor, operation_id=uuid4(), expected_version=event.version,
                                     registration_ids=[registration.pk], template_revision=revision.pk, stock=seed["stock"])
-        job = print_workflow.render(job, actor=world.actor)
+        # 1273 lane 5: render reads each registration's private name (fields_digest); the HTTP view does that inside its request
+        # read admission, which the staff authority check publishes (event_authority.require -> authority_read).
+        with strict_scope(fresh=True, request=True):
+            event_authority.get_event(world.actor, event.pk, CHECK_IN)
+            job = print_workflow.render(job, actor=world.actor)
     assert job.state == "ready"
     world.objects["d07_badge_print_job"] = job
     return {"pk": event.pk, "job_id": job.pk}

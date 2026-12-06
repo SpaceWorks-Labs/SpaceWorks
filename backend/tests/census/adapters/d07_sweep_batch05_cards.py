@@ -92,6 +92,7 @@ def storage():
             patch.object(private_uploads, "presign_upload", sign_upload), \
             patch.object(certificate_artwork_storage, "delete_all_versions", delete), \
             patch.object(certificate_storage, "delete_all_versions", delete), \
+            patch.object(evidence, "delete_all_versions", delete), \
             patch("apps.object_storage.delete_all_versions", delete):
         yield objects
 

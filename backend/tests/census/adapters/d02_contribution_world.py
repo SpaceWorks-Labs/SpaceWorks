@@ -28,7 +28,16 @@ def contributions(operation, world):
     name = operation.name.rsplit(":", 1)[-1]
     if name.endswith("role-application-decline"):
         action = "decline"
-    posting = management.save_posting(actor=actor, event_id=event.pk, payload=envelope(
+    # A member or borrower actor has no standing here (593/1204: its refusal is the 404 a missing event gets), so a
+    # posting for a member-facing route is opened by a staff person of the space, never by the route's own actor.
+    from apps.accounts.tenant_refusal import has_staff_standing
+    author = actor
+    if not has_staff_standing(actor, world.space.pk):
+        from tests.accounts.account_factories import make_staff
+        author = world.objects.get("posting_staff") or make_staff(
+            world.space, username="d02-posting-staff", role_slug="space_manager")
+        world.objects["posting_staff"] = author
+    posting = management.save_posting(actor=author, event_id=event.pk, payload=envelope(
         role="volunteer", title="D02 bench crew", state="open", opens_at=timezone.now() - timedelta(hours=1),
         closes_at=event.ends_at)).row
     world.objects["posting"] = posting

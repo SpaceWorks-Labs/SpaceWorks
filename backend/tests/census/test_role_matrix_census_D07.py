@@ -988,7 +988,15 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
                 batch05_cards.restore_storage(op, fixture_storage), batch07.restore_storage(op, fixture_storage), \
                 batch08.restore_storage(op, fixture_storage), batch09.restore_storage(op, fixture_storage):  # 1290 sweep: preserve staged bytes through HTTP rollback; backend/apps/maintenance/storage.py:138-158 and backend/apps/card_designs/photos.py:95-116
             control = admit_request(clients[control_slug], prepared)
-    require_success(op, control, contract)
+    try:
+        require_success(op, control, contract)
+    except Exception as refusal:  # ControlRefused only (re-raised untouched otherwise)
+        from tests.census.assertions_census_D07 import ControlRefused
+        if not isinstance(refusal, ControlRefused):
+            raise  # name the control actor's standing, so a 403 for a role that holds the action is visible
+        from apps.accounts import rbac
+        raise ControlRefused(*refusal.args, {"control_role": control_slug, "held": sorted(held(control_slug)),
+                                               "handout_only": rbac.is_handout_only(control_actor, world.home.pk)}) from refusal
     verify_policy(clauses, log)
     # 1290 sweep: confirm exactly which booking, image order, broadcast or private file was returned; backend/apps/bookings/views_arrival.py:50-57, views_gallery.py:116-127 and backend/apps/events/views_broadcasts.py:79-92
     batch03.assert_control(op, prepared, control, witness)

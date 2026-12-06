@@ -7364,16 +7364,16 @@ null
 null
 ],
 "own|events-programme-admin-judge-assignments-recuse|POST": [
-404,
-"not_found"
+400,
+null
 ],
 "own|events-programme-admin-judge-assignments-score|POST": [
 400,
 null
 ],
 "own|events-programme-admin-judge-assignments-skip|POST": [
-404,
-"not_found"
+400,
+null
 ],
 "own|events-programme-admin-judging-rounds-assign|POST": [
 400,

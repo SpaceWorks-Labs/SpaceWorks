@@ -5,7 +5,7 @@ One world per route (rolled back after): space A has a published event and a ser
              staff-side route; anonymous on every member-side route. Public/token routes are recorded, not asserted.
 * tenancy -- space B's Space Manager sends the SAME request with space A's ids and with missing ids: the two answers
              must be identical (status and code, no existence oracle, decision 733). `own` is the positive control:
-             space A's own manager, so a vacuous 404 is visible.
+             space A's own manager, or the assigned judge on owner-only recuse and skip routes, so a vacuous 404 is visible.
 Observations are pinned in sweep_events_expected.json (exact status AND code). CHECK MODE (the default, and the only mode
 CI runs) asserts BOTH the pin AND the invariant: a denied label must be a refusal (401/403/404) and a foreign id must answer
 exactly like a missing id. A reviewed exception lives in sweep_events_known.json with a reason; it is asserted to STILL be a
@@ -28,6 +28,10 @@ from tests.flows import route_enum
 pytestmark = pytest.mark.django_db
 MISSING = 999999991
 _SKIP = ("control-action", "command")
+_ASSIGNED_JUDGE_ROUTES = {
+    ("events-programme-admin-judge-assignments-recuse", "POST"),
+    ("events-programme-admin-judge-assignments-skip", "POST"),
+}
 
 
 def _keys():
@@ -79,6 +83,29 @@ def _world():
             "own": staff_user(a, "sweepev-own"), "foreign": staff_user(b, "sweepev-foreign"),
             "member": staff_user(a, "sweepev-member", staff_role="custom"),
             "machine": staff_user(a, "sweepev-machine", staff_role="machine_manager")}
+
+
+def _judge_assignment(world):
+    from apps.events.contributions.models import EventGrantEntitlement, EventRoleAssignment
+    from apps.events.hackathons.admission_models import HackathonConfig
+    from apps.events.judging.models_definitions import JudgingRound
+    from apps.events.models import EventStaffGrant
+    from tests.events.checkin_helpers import make_member
+    from tests.events.judging_world_cx11a_a2 import assignment, extra_snapshot, open_round
+
+    event, space, manager = world["event"], world["a"], world["own"]
+    HackathonConfig.objects.create(event=event, enabled=True, attendance_required=False)
+    judge = make_member(space, username="sweepev-judge")
+    role = EventRoleAssignment.objects.create(
+        event=event, makerspace=space, member=judge, role="judge", state="approved", approved_by=manager)
+    grant = EventStaffGrant.objects.create(
+        event=event, makerspace=space, user=judge, granted_by=manager, permissions=["judge"])
+    EventGrantEntitlement.objects.create(event=event, makerspace=space, grant=grant,
+        source_kind="role", role_assignment=role, permissions=["judge"], created_by=manager)
+    round_ = JudgingRound.objects.create(event=event, key="sweep-judging", mode="weighted_1_5")
+    rows = {"event": event, "space": space, "round": round_}
+    rows["snapshot"] = extra_snapshot(rows)
+    return assignment(rows, open_round(rows), role)
 
 
 def _ids(key, world):
@@ -159,13 +186,18 @@ def test_roles_sweep_member_or_public_route(key):
 def test_tenancy_sweep_foreign_id_equals_missing_id(key):
     w = _world()
     ids = _ids(key, w)
+    own = w["own"]
+    if key in _ASSIGNED_JUDGE_ROUTES:
+        assignment = _judge_assignment(w)
+        ids["assignment_id"] = assignment.pk
+        own = assignment.judge_role_assignment.member
     missing = {k: (MISSING if isinstance(v, int) else v) for k, v in ids.items()}
     missing["makerspace_slug"] = "no-such-space"
     foreign = _client(w["foreign"])
     real, absent = _call(foreign, key, ids), _call(foreign, key, missing)
     _check("foreign", key, real, refusal=False)
     _check("missing", key, absent, refusal=False)
-    _check("own", key, _call(_client(w["own"]), key, ids), refusal=False)
+    _check("own", key, _call(_client(own), key, ids), refusal=False)
     if not DISCOVER:
         name = f"tenancy|{key[0]}|{key[1]}"
         if name in KNOWN:

@@ -70,7 +70,9 @@ def test_reorder_readers_can_view_suggestions_but_cannot_create_drafts():
     client = authenticated_client(data.actor)
     base = f"/api/v1/admin/makerspace/{data.space.pk}/inventory"
     assert client.get(f"{base}/reorder-suggestions").data["results"][0]["id"] == data.product.pk
-    assert client.post(f"{base}/reorder-draft", {"product_id": data.product.pk}, format="json").status_code == 404
+    response = client.post(f"{base}/reorder-draft", {"product_id": data.product.pk}, format="json")
+    # Decision 593: local Handover staff lack edit_inventory.
+    assert (response.status_code, response.data["code"]) == (403, "permission_denied")
     assert not ToBuyItem.objects.exists()
 
 

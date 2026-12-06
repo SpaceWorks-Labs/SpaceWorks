@@ -25,7 +25,7 @@ import ast
 from tests.census.reader_keys_census_D13 import BACKEND
 
 CORE_ROWS = (
-    ('apps/procurement/views_move.py', 'ToBuyMoveToInventoryView.post', 62, 'require_module(item.makerspace, "staff_admin")'),
+    ('apps/procurement/views_move.py', 'ToBuyMoveToInventoryView.post', 64, 'require_module(item.makerspace, "staff_admin")'),
     ('apps/inventory/equipment_use_service.py', 'linked_use', 80, 'require_module(maker, "staff_admin")'),
     ('apps/inventory/equipment_use_service.py', '_linked_use', 119, 'require_module_locked(maker, "staff_admin")'),
     ('apps/warranty/services.py', '_locked_host', 38, 'require_module(makerspace_id, "staff_admin")'),

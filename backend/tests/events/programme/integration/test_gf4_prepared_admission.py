@@ -138,6 +138,10 @@ def test_requirement_completion_is_bound_to_authored_posting_revision(canonical_
     from apps.events.contributions.requirements_adapter import require_requirements
     from apps.events.contributions.errors import ProgrammeError
     w = canonical_world
+    # 9bcdea0fb: completing a volunteer requirement runs under the role's own capability (role_workflow._feature:
+    # volunteer -> events.volunteering), as every other volunteer command does; this world must switch it on.
+    w.space.enabled_features += ["events.volunteering"]
+    w.space.save(update_fields=["enabled_features"])
     monkeypatch.setattr(ports, "_adapter", ContributorPorts())
     posting = EventRolePosting.objects.create(event=w.event, makerspace=w.space, role="volunteer",
         title="Setup", opens_at=timezone.now() - timedelta(days=1), closes_at=w.event.ends_at,

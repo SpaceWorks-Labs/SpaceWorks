@@ -7,6 +7,7 @@ from .gate_policy_http import (
     HTTP_ANONYMOUS_EXEMPTIONS,
     HTTP_ANONYMOUS_PARTICIPANTS,
     ADMIN_ACTION_EXEMPTIONS,
+    SELF_LOCKING_HTTP_ROUTES,
 )
 from .gate_policy_tasks import (
     TASK_EXEMPTIONS,

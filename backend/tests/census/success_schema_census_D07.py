@@ -145,7 +145,9 @@ PROJECTED_FIELDS = {
 
 def selected_success(op, declared):
     # 1290 sweep: no archive query selects the declared JSON bundle; backend/apps/analytics/grafana_api.py:97-115
-    if (op.bare_name, op.method) == ("admin-makerspace-grafana-bundle", "GET"):
+    # The review-control fakes (test_review_control_census_D07) are bare namespaces without a route name.
+    name = getattr(op, "bare_name", None)
+    if (name, op.method) == ("admin-makerspace-grafana-bundle", "GET"):
         json_key, zip_key = (200, "application/json"), (200, "application/zip")
         if json_key in declared and zip_key in declared:
             return {status: schema for status, schema in declared.items() if status != zip_key}
@@ -153,7 +155,7 @@ def selected_success(op, declared):
     key = {
         ("admin-card-design-csv-merge", "POST"): (200, "application/pdf"),
         ("admin-event-stage-form-activate", "POST"): 202,
-    }.get((op.bare_name, op.method))
+    }.get((name, op.method))
     if key is not None and 200 in declared and key in declared:
         return {status: schema for status, schema in declared.items() if status != key}
     return declared

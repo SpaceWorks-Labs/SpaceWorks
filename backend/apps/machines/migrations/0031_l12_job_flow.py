@@ -13,7 +13,8 @@ def backfill(apps, schema_editor):
     # No row needs a queue anchor: an empty `queued_at` reads as the submission time, so
     # today's FIFO order is unchanged until staff move a job or a member answers late.
     Makerspace = apps.get_model("makerspaces", "Makerspace")
-    for space in Makerspace.objects.all().iterator():
+    # Read only what is touched: a rewind may run this after an unordered sibling (makerspaces 0120) dropped columns.
+    for space in Makerspace.objects.only("pk", "enabled_features").iterator():
         features = set(space.enabled_features or [])
         if not features.issuperset(FEATURE_KEYS):
             space.enabled_features = sorted(features | set(FEATURE_KEYS))
@@ -22,7 +23,8 @@ def backfill(apps, schema_editor):
 
 def unbackfill(apps, schema_editor):
     Makerspace = apps.get_model("makerspaces", "Makerspace")
-    for space in Makerspace.objects.all().iterator():
+    # Read only what is touched: a rewind may run this after an unordered sibling (makerspaces 0120) dropped columns.
+    for space in Makerspace.objects.only("pk", "enabled_features").iterator():
         features = set(space.enabled_features or [])
         if features & set(FEATURE_KEYS):
             space.enabled_features = sorted(features - set(FEATURE_KEYS))

@@ -78,7 +78,7 @@ for extra in ${WEB_ANALYTICS_EXTRA_CONNECT_ORIGINS:-}; do
   extra_origins="$extra_origins $validated"
 done
 # Opt-in deployments declare external API/object-storage origins here explicitly.
-printf '%s\n' "add_header Content-Security-Policy \"script-src $script_sources $script_origin$telemetry_origins$turnstile_origin $mixpanel_sdk_origin; connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com https://appleid.apple.com$firebase_connect $collect_origin$extra_origins$telemetry_origins$turnstile_origin $mixpanel_origin; $baseline\" always;" >> "$headers"
+printf '%s\n' "add_header Content-Security-Policy \"script-src $script_sources $script_origin$telemetry_origins$turnstile_origin${mixpanel_sdk_origin:+ $mixpanel_sdk_origin}; connect-src 'self' https://accounts.google.com https://oauth2.googleapis.com https://appleid.apple.com$firebase_connect $collect_origin$extra_origins$telemetry_origins$turnstile_origin${mixpanel_origin:+ $mixpanel_origin}; $baseline\" always;" >> "$headers"
 if [ -n "$script" ]; then
 cat >> "${TENANT_CONFIG_PATH:-/usr/share/nginx/html/config.js}" <<EOF
 window.__WEB_ANALYTICS__ = {scriptUrl: "$script", collectUrl: "$collect", domain: "$domain"};

@@ -175,7 +175,9 @@ class MachineScheduleRunView(APIView):
             grant = getattr(request, "device_grant", None)
             if getattr(grant, "authority", None) == "staff" and is_object_addressed(request):
                 raise uniform_object_refusal() from None
-            raise Http404("No MaintenanceSchedule matches the given query.") from None
+            raise Http404(
+                "No MaintenanceSchedule matches the given query."  # i18n-ignore: byte-identical to Django's untranslated get_object_or_404 detail (concealment)
+            ) from None
         body = MaintenanceRunSerializer(data=request.data)  # authorize before validating (593/733)
         body.is_valid(raise_exception=True)
         log = svc.run_machine_schedule(request.user, schedule, **body.validated_data)

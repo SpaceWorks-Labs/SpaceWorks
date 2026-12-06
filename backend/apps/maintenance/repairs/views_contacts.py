@@ -35,7 +35,9 @@ def _contact(actor, pk):
         try:
             deny_local(actor, row.makerspace_id)  # 403 for staff standing, the uniform 404 for a member (593/733)
         except Http404:  # the exact wording a missing id gets
-            raise Http404("No TechnicianContact matches the given query.") from None
+            raise Http404(
+                "No TechnicianContact matches the given query."  # i18n-ignore: byte-identical to Django's untranslated get_object_or_404 detail (concealment)
+            ) from None
     return row
 
 

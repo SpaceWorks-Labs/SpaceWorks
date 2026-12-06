@@ -88,9 +88,14 @@ def object_space(actor, space_id, action, model):
         from apps.accounts.tenant_refusal import has_staff_standing
         if has_staff_standing(actor, space_id):
             raise  # 673: the module gate answers first for staff of this space
-        raise Http404(f"No {model} matches the given query.") from None  # a member must not learn the object exists
+        # a member must not learn the object exists
+        raise Http404(
+            f"No {model} matches the given query."  # i18n-ignore: byte-identical to Django's untranslated get_object_or_404 detail (concealment)
+        ) from None
     except NotFound:
-        raise Http404(f"No {model} matches the given query.") from None
+        raise Http404(
+            f"No {model} matches the given query."  # i18n-ignore: byte-identical to Django's untranslated get_object_or_404 detail (concealment)
+        ) from None
 
 
 def write_allowed(space):

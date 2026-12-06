@@ -18,6 +18,7 @@ named "google" cannot collide with the built-in one.
 
 from django.core.validators import URLValidator
 from django.db import models, transaction
+from django.utils.translation import gettext_lazy as _
 
 from apps.apiclients.crypto import encrypt_secret
 from apps.makerspaces.secrets import PREFIX as SECRET_PREFIX
@@ -43,9 +44,9 @@ class OidcProviderKind(models.TextChoices):
     kinds (`hosted_idp_config`) derive issuer, JWKS URL and audience from ONE input, so an
     operator cannot mistype them, and sign in through `social/hosted/<slug>/exchange`."""
 
-    OIDC = "oidc", "OpenID Connect"
-    SUPABASE = "supabase", "Supabase Auth"
-    FIREBASE = "firebase", "Firebase Auth"
+    OIDC = "oidc", _("OpenID Connect")
+    SUPABASE = "supabase", _("Supabase Auth")
+    FIREBASE = "firebase", _("Firebase Auth")
     # A redirect-flow OIDC provider like ``oidc``: the Clerk frontend API is the issuer
     # (`clerk_config`), the OAuth application's client secret is stored encrypted.
     CLERK = "clerk", "Clerk"

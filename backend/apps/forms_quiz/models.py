@@ -12,6 +12,7 @@ Every table carries a denormalised `makerspace`; the person is the data subject 
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
+from django.utils.translation import gettext_lazy as _
 
 from apps.encryption.mappers import ScopedPiiModelMixin
 
@@ -54,7 +55,7 @@ class Quiz(models.Model):
 
 class QuizAttempt(ScopedPiiModelMixin, models.Model):
     class Status(models.TextChoices):
-        PENDING_REVIEW = "pending_review", "Awaiting staff grading"
+        PENDING_REVIEW = "pending_review", _("Awaiting staff grading")
         PASSED = "passed", "Passed"
         FAILED = "failed", "Failed"
 

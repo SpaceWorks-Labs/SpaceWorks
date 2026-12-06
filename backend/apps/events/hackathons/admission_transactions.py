@@ -108,7 +108,10 @@ def command(*, event_id, actor, data, action, permission=None, owner=False, acco
         from apps.makerspaces.models import MakerspaceMembership
         if not (MakerspaceMembership.objects.filter(user=actor, makerspace=event.makerspace, status="active").exists()
                 or event_authority.visible_events(actor, Event.objects.filter(pk=event.pk)).exists()):
-            raise Http404("No Event matches the given query.")  # exactly what a missing event raises above (625/648)
+            # exactly what a missing event raises above (625/648)
+            raise Http404(
+                "No Event matches the given query."  # i18n-ignore: byte-identical to Django's untranslated get_object_or_404 detail (concealment)
+            )
     # The module switch then answers before any owner metadata (context gate, registration access) can.
     require_module(event.makerspace, "events")
     if owner:

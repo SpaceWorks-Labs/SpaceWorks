@@ -6,6 +6,7 @@ period is open (staff learn more), never after it closes, and a row is never del
 """
 
 from django.utils.translation import gettext
+from django.utils.translation import gettext_lazy as _
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -17,7 +18,7 @@ class MachineDowntime(models.Model):
         MAINTENANCE = "maintenance", "Maintenance"
         OFFLINE = "offline", "Offline"
         # Lockout/tag-out (safety.tagout): a safety hold, released only by a signed-off audited call.
-        TAGOUT = "tagout", "Tagged out"
+        TAGOUT = "tagout", _("Tagged out")
 
     makerspace = models.ForeignKey("makerspaces.Makerspace", on_delete=models.CASCADE, related_name="machine_downtimes")
     machine = models.ForeignKey("machines.Machine", on_delete=models.CASCADE, related_name="downtimes")

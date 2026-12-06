@@ -84,7 +84,10 @@ def _require_local_manager(space, actor, membership, role):
     # An archived (or paused) space is absent for everyone, its own manager included: the same 404 an unknown id
     # answers, as `servable_queryset` does for the rest of the admin (MEMBER-FINISH-B, decisions 1220/1221).
     if not is_servable(space):
-        raise Http404("No Makerspace matches the given query.")  # byte-identical to `get_object_or_404` on an unknown id
+        # byte-identical to `get_object_or_404` on an unknown id
+        raise Http404(
+            "No Makerspace matches the given query."  # i18n-ignore: byte-identical to Django's untranslated get_object_or_404 detail (concealment)
+        )
     # The local Space Manager is a person holding this space's Space Manager staff row.
     if (not actor.is_active or actor.access_status != "active" or actor.must_change_password
             or not has_staff_role(actor, space.pk)

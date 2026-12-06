@@ -12,12 +12,13 @@ for themselves (unique per notice and member), so dismissing never changes what 
 from django.conf import settings
 from django.db import models
 from django.db.models import F, Q
+from django.utils.translation import gettext_lazy as _
 
 
 class SpaceNotice(models.Model):
     class Audience(models.TextChoices):
         MEMBERS = "members", "Members"
-        PUBLIC = "public", "Everyone (also on the public page)"
+        PUBLIC = "public", _("Everyone (also on the public page)")
 
     makerspace = models.ForeignKey("makerspaces.Makerspace", on_delete=models.CASCADE, related_name="+")
     title = models.CharField(max_length=120)

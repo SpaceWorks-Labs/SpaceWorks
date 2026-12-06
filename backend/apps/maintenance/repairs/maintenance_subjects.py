@@ -99,7 +99,9 @@ def require_run_authority(actor, schedule):
         try:
             deny_local(actor, schedule.makerspace_id)  # 403 for staff standing, the uniform 404 otherwise (593/733)
         except Http404:  # the exact wording a missing id gets
-            raise Http404("No SubjectMaintenanceSchedule matches the given query.") from None
+            raise Http404(
+                "No SubjectMaintenanceSchedule matches the given query."  # i18n-ignore: byte-identical to Django's untranslated get_object_or_404 detail (concealment)
+            ) from None
 
 
 @transaction.atomic

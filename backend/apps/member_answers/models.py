@@ -9,14 +9,15 @@ Both rows carry a denormalised `makerspace` so tenant scoping is one predicate; 
 `MakerspaceMembership`. Neither holds an `accounts.User` foreign key.
 """
 from django.db import models
+from django.utils.translation import gettext_lazy as _
 
 from apps.encryption.mappers import ScopedPiiModelMixin
 
 
 class MemberAnswer(ScopedPiiModelMixin, models.Model):
     class Source(models.TextChoices):
-        REQUEST = "request", "Join request"
-        RENEWAL = "renewal", "Renewal re-ask"
+        REQUEST = "request", _("Join request")
+        RENEWAL = "renewal", _("Renewal re-ask")
         MEMBER = "member", "Member"
         STAFF = "staff", "Staff"
 

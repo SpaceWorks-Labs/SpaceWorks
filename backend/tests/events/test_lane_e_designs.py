@@ -6,6 +6,7 @@ import pytest
 from apps.events.certificate_templates import issuance_layout
 from django.core.exceptions import ValidationError as ModelError
 from django.db import DatabaseError, transaction
+from django.http import Http404
 from django.utils import timezone
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 
@@ -112,7 +113,8 @@ def test_feature_grants_revocation_cross_event_and_tenant(design):
     assert client_for(editor).get(foreign_url).status_code == 404
     grant.revoked_at = timezone.now()
     grant.save(update_fields=["revoked_at"])
-    with pytest.raises(PermissionDenied):
+    # Decision 1204: a revoked grant leaves no standing, so the refusal is the missing-event 404.
+    with pytest.raises(Http404):
         save_template(event, actor=editor, parameters={})
     space.enabled_features.remove("events.certificate_designer")
     space.save(update_fields=["enabled_features"])
@@ -211,7 +213,8 @@ def test_designer_permission_vocabulary_does_not_confer_other_authority(permissi
 def test_stale_editor_account_and_unservable_space_are_rechecked_under_locks(design):
     space, manager, editor, event, grant = design
     type(editor).objects.filter(pk=editor.pk).update(access_status="suspended")
-    with pytest.raises(PermissionDenied):
+    # Decision 1204: a suspended grantee has no standing, so the refusal is the missing-event 404.
+    with pytest.raises(Http404):
         save_template(event, actor=editor, parameters={})
     type(editor).objects.filter(pk=editor.pk).update(access_status="active")
     space.archived_at = timezone.now()

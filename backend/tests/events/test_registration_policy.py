@@ -302,4 +302,5 @@ def test_public_cutoff_and_pending_status_are_typed():
     event.save(update_fields=["registration_cutoff_at"])
     pending = client.post(url, {}, format="json")
     assert pending.status_code == 201
-    assert pending.data == {"status": EventRegistration.Status.PENDING_APPROVAL}
+    registration = EventRegistration.objects.get(event=event)
+    assert pending.data == {"status": EventRegistration.Status.PENDING_APPROVAL, "registration_id": registration.pk}

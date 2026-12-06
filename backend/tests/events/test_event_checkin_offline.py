@@ -39,7 +39,8 @@ def test_feature_defaults_off_but_online_confirmation_still_works():
     registration = register(event, make_member(space))
     client = client_for(make_staff(space))
 
-    assert client.get(roster_url(event)).status_code == 400
+    off = client.get(roster_url(event))
+    assert (off.status_code, off.json().get("code")) == (404, "feature_disabled")
     confirmed = client.post(
         reverse(
             "admin-event-registration-mark-attended",
@@ -79,6 +80,7 @@ def test_enabled_roster_is_minimal_expiring_and_not_cacheable():
             "checkin_token": str(registration.checkin_token),
             "name": member.display_name,
             "host_waiver_state": "not_required",
+            "checkin_payload": None,
         }
     ]
     rendered = str(response.data)

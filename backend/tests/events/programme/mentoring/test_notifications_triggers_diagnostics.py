@@ -36,20 +36,24 @@ def test_provider_failure_retries_but_revoked_mentors_are_rechecked(settings):
 
 @pytest.mark.django_db(transaction=True)
 def test_round_trigger_deduplicates_and_practice_has_no_outbox(settings):
-    space, event, users, _, _, team, _ = setup_help(settings)
+    from tests.events.admitted_setup_r41_cx11a import admitted
+    space, event, users, mentors, _, team, _ = setup_help(settings)
+    # Since the 9bcdea0fb admission fence, fire_locked's private writes need the live admission its only caller,
+    # the mentor's round visit (round_workflow.visit), runs under; each block below is one such visit.
+    visit = lambda: admitted(event, mentors[0], command="mentoring.round_workflow.visit", permission="mentor_queue")
     rule = {"key": "pcb-followup", "question_id": "help", "op": "eq", "value": True, "type_key": "pcb"}
     locks = LockedContext(event_id=event.pk, tenant_ids=(space.pk,), account_ids=(users[0].pk,))
     round = MentorRound.objects.create(event=event, makerspace=space, index=1, key="progress", label="Progress",
         opens_at=event.starts_at, closes_at=event.ends_at, help_trigger_rules=[rule])
-    with transaction.atomic():
+    with visit(), transaction.atomic():
         for _ in range(2):
-            round_triggers.fire_locked(actor=users[0], event=event, round=round, team_id=team.pk, answers={"help": True}, locks=locks)
+            round_triggers.fire_locked(actor=mentors[0], event=event, round=round, team_id=team.pk, answers={"help": True}, locks=locks)
     assert EventHelpRequest.objects.filter(origin="round", practice_run_id__isnull=True).count() == 1
     assert MentorNotificationIntent.objects.count() == 1
     round.practice_run_id = uuid4()
     round.save(update_fields=["practice_run_id"])
-    with transaction.atomic():
-        round_triggers.fire_locked(actor=users[0], event=event, round=round, team_id=team.pk, answers={"help": True}, locks=locks)
+    with visit(), transaction.atomic():
+        round_triggers.fire_locked(actor=mentors[0], event=event, round=round, team_id=team.pk, answers={"help": True}, locks=locks)
     assert EventHelpRequest.objects.filter(practice_run_id=round.practice_run_id).count() == 1
     assert MentorNotificationIntent.objects.count() == 1
 

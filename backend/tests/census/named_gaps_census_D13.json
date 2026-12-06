@@ -2,6 +2,5 @@
 "expressions": [
 ],
 "readers": [
-{"id":"D13-READ-4408178c1cc6c009","site":["apps/admin_api/views_needs_fix.py","NeedsFixShelfListView.get_queryset",49,"public_inventory"],"missing_fact":"An admitted scoped request or valid serializer mutation and its exact retained subject/result are needed.","reader_signature":"(self)"},{"id":"D13-READ-706a93d9d67d474b","site":["apps/admin_api/views_needs_fix.py","_require_inventory",24,"public_inventory"],"missing_fact":"An admitted scoped request or valid serializer mutation and its exact retained subject/result are needed.","reader_signature":"(space_or_id)"},{"id":"D13-READ-dd1e1488072e662f","site":["apps/inventory/reorder_views.py","_makerspace.before_refusal",36,"feature:inventory.tobuy"],"missing_fact":"A genuine scoped inventory/public-discovery subject and exact count/visibility projection are needed.","reader_signature":"(space_id)"},{"id":"D13-READ-63e774966e323277","site":["apps/procurement/views_move.py","ToBuyRefillConsumableView.post.before_refusal",111,"machines"],"missing_fact":"A real kind-scoped draft/item/vendor and permitted manager with valid procurement state are needed.","reader_signature":"(_space_id)"}
 ]
 }

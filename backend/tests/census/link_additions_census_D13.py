@@ -119,3 +119,6 @@ LOCKED_GATE_READS = {
         LOCKED_PLEDGE_PROOF,
 }
 ADDITIONAL_GATE_IDS += [f"tenant_migration>{key}" for _, _, key in LOCKED_GATE_READS]
+# Lane 5 (593): `reorder_views._makerspace.before_refusal` reads public_inventory then the inventory.tobuy capability; proved by
+# `r25h_reorder_hook` in r25_cases_h_census_D13.py (switch answers before the standing-without-action 403).
+ADDITIONAL_GATE_IDS += ["inventory>feature:inventory.tobuy"]

@@ -50,13 +50,11 @@ def test_to_buy_route_effect_and_independent_parent_switch(native, kind, key, na
         else:
             assert response.data == []
 
-    # 481/494: browser staff errors conceal; the browser list returns an empty
-    # projection outside authority. Native grants still refuse a different tenant (545).
-    foreign_list = name == "to-buy-list" and method == "get"
+    # Browser callers without staff standing get 404 (593). Native fixed-tenant refusals stay 403 (545).
     collection_read = name in {"to-buy-list", "to-buy-export"} and method == "get"
     prove(w, key, call, check, status=201 if method == "post" else 204 if method == "delete" else 200,
           audits={"post": ("procurement.item_added",), "patch": ("procurement.item_updated",),
                   "delete": ("procurement.item_removed",)}.get(method, ()),
           off=(200, None) if collection_read else (404, "capability_disabled" if method == "post" else "not_found"),
-          off_check=hidden if collection_read else None, foreign=(403, "permission_denied") if native else (200, None) if foreign_list else (404, "not_found"),
-          foreign_check=(lambda r: hidden(r)) if foreign_list else None)
+          off_check=hidden if collection_read else None,
+          foreign=(403, "permission_denied") if native else (404, "not_found"))

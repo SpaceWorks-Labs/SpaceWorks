@@ -63,7 +63,8 @@ def test_each_evidence_method_has_exact_role_and_effect(native, role, case, monk
     before, audits = snapshot(), AuditLog.objects.count()
     response = operation(client, space, photo, case)
     if not permitted:
-        expected = ((404, "not_found") if kind == "read" and not (native and role.slug == "member")
+        # Decision 593 gives local staff 403. A browser member has no staff standing.
+        expected = ((404, "not_found") if kind == "read" and not native and role.slug == "member"
                     else (403, "permission_denied"))
         assert response_pair(response) == expected
         assert snapshot() == before

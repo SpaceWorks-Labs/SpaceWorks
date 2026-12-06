@@ -137,7 +137,9 @@ def test_guest_admin_has_no_procurement_access():
     guest = make_guest_admin("proc-guest-user", space)
     ToBuyItem.objects.create(makerspace=space, kind=ToBuyItem.Kind.HARDWARE, name="Tape")
     client = authenticated_client(guest)
-    assert client.get(list_url(space)).data == []
+    listed = client.get(list_url(space))
+    # Handover holds no base procurement action under decision 593.
+    assert (listed.status_code, listed.data["code"]) == (403, "permission_denied")
     assert client.post(list_url(space), {"name": "x", "quantity": 1}, format="json").status_code == 403
     assert client.get(export_url(space)).status_code == 403
 
@@ -148,7 +150,8 @@ def test_cross_tenant_items_are_not_visible():
     admin_a = make_space_manager("proc-x-a-mgr", space_a)
     item_b = ToBuyItem.objects.create(makerspace=space_b, kind=ToBuyItem.Kind.HARDWARE, name="B item")
     client = authenticated_client(admin_a)
-    assert client.get(list_url(space_b)).data == []
+    listed = client.get(list_url(space_b))
+    assert (listed.status_code, listed.data["code"]) == (404, "not_found")  # No staff standing under decision 593.
     assert client.get(detail_url(item_b)).status_code == 404
 
 

@@ -15,6 +15,7 @@ from apps.accounts.permissions import (
     StaffAPIView,
 )
 from apps.accounts.models import User
+from apps.admin_api.permissions import gate_local_action
 from apps.audit import services as audit
 from apps.evidence.models import EvidenceObjectRetentionState, EvidencePhoto
 from apps.evidence.serializers import (
@@ -98,18 +99,24 @@ class EvidenceDetailView(generics.RetrieveAPIView):
     serializer_class = EvidenceGetResponseSerializer
 
     def get_queryset(self):
-        qs = super().get_queryset()
-        return rbac.scope_by_action(
+        return rbac.scope_by_action(self.request.user, rbac.Action.UPLOAD_EVIDENCE, super().get_queryset())
+
+    def get_object(self):
+        photo = gate_local_action(
             self.request.user,
             rbac.Action.UPLOAD_EVIDENCE,
-            qs,
+            self.filter_queryset(super().get_queryset()),
+            pk=self.kwargs["pk"],
+            before=lambda space_id: require_module(space_id, "evidence_uploads"),
         )
+        self.check_object_permissions(self.request, photo)
+        return photo
 
     @extend_schema(
         responses={
             200: EvidenceGetResponseSerializer,
             **errors(401, 403),
-            404: OpenApiResponse(description="Evidence was not found."),
+            404: OpenApiResponse(ErrorSerializer, description="Evidence was not found or evidence uploads are disabled."),
             409: OpenApiResponse(
                 EvidenceCleaningResponseSerializer,
                 description=(

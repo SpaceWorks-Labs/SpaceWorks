@@ -8,7 +8,9 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.admin_api.permissions import IsActiveStaff
+from apps.accounts import rbac
+from apps.admin_api.permissions import IsActiveStaff, deny_local
+from apps.machines.access import can_manage_machine
 from apps.makerspaces.guards import require_module
 from apps.procurement import access, services
 from apps.procurement.models import ToBuyItem
@@ -94,6 +96,21 @@ class ToBuyRefillConsumableView(ToBuyMoveBaseView):
         responses={200: ToBuyItemSerializer, **PROCUREMENT_ERROR_RESPONSES},
     )
     def post(self, request, pk, *args, **kwargs):
+        actor = request.user
+        target = _item_or_bare_404(ToBuyItem.objects.only("makerspace_id", "kind", "source_consumable_id"), pk)
+        if not rbac.can(actor, rbac.Action.MANAGE_MACHINES, target.makerspace_id):
+            # A stream holder may have authority on the source machine itself.
+            can_manage_source = (
+                access.can_manage_kind(actor, target.makerspace_id, target.kind)
+                and target.source_consumable_id is not None
+                and can_manage_machine(actor, target.source_consumable.machine)
+            )
+            if not can_manage_source:
+                def before_refusal(_space_id):
+                    require_item_switch(target)
+                    require_module(target.makerspace, "machines")
+
+                deny_local(actor, target.makerspace_id, before=before_refusal)
         item = self.get_item(pk)
         require_module(item.makerspace, "machines")
         serializer = RefillConsumableRequestSerializer(data=request.data)

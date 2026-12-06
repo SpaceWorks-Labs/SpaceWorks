@@ -18,9 +18,9 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 
-from . import areas, service_state
+from . import areas, authority
 from .room_outages import affected_bookings, open_outage
 from .views_common import ERRORS, space_for
 from .views_staff import AffectedBookingSerializer
@@ -49,6 +49,11 @@ class OutageImpactSerializer(serializers.Serializer):
         help_text="Bookings holding the room for an event you may not see; nothing else about them is shown.")
 
 
+def _require_room_outages(space):
+    if not areas.on(space, areas.MAINTENANCE[areas.ROOMS]):
+        areas.require(space, areas.REPAIRS[areas.ROOMS])
+
+
 class RoomOutageImpactView(APIView):
     permission_classes = [IsActiveStaff]
 
@@ -58,12 +63,18 @@ class RoomOutageImpactView(APIView):
                                                 description="ISO 8601; open-ended when omitted.")],
                    responses={200: OutageImpactSerializer, **ERRORS})
     def get(self, request, makerspace_id):
-        space = space_for(request.user, makerspace_id)
+        actor = request.user
+        space = space_for(actor, makerspace_id)
+        if not (areas.manager_may(actor, space.pk, "bookable_space")
+                or rbac.can(actor, rbac.Action.SET_SERVICE_STATE, space.pk)):
+            deny_local(actor, space.pk, before=lambda _id: _require_room_outages(space))
         query = OutageImpactQuery(data=request.query_params)
         query.is_valid(raise_exception=True)
         room = get_object_or_404(areas.subject_model("bookable_space").objects.filter(makerspace=space),
                                  pk=query.validated_data["room_id"])
-        service_state._gate(request.user, space, "bookable_space", room)
+        _require_room_outages(space)
+        if not authority.may_act_on_subject(actor, space.pk, rbac.Action.SET_SERVICE_STATE, "bookable_space", room):
+            deny_local(actor, space.pk)
         from apps.maintenance.models import RoomOutage
         probe = RoomOutage(makerspace=space, room=room, started_at=timezone.now(),
                            expected_back_at=query.validated_data["expected_back_at"])

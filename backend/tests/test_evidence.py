@@ -428,7 +428,8 @@ def test_evidence_detail_requires_upload_evidence_action_in_makerspace(monkeypat
 
     response = authenticated_client(viewer).get(detail_url(photo))
 
-    assert response.status_code == 404
+    # The local staff viewer lacks upload_evidence under decision 593.
+    assert (response.status_code, response.data["code"]) == (403, "permission_denied")
     assert AuditLog.objects.count() == 0
 
 

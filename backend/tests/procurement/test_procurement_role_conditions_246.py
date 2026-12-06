@@ -51,8 +51,12 @@ def test_hardware_rows_are_visible_and_writable_only_with_a_hardware_action(slug
         assert patched.status_code == 200, patched.content
         assert created.status_code == 201 and created.json()["kind"] == "hardware"
     else:
-        assert listed.status_code == 200  # decision 1145: the list answers, scoped to the actor's streams
-        assert item.pk not in [row["id"] for row in listed.json()]
+        # Decision 593 preserves the empty list for staff who hold a different stream's action.
+        if _holds(slug, ANY_STREAM):
+            assert (listed.status_code, listed.json()) == (200, [])
+        else:
+            assert (listed.status_code, listed.data["code"]) == (
+                (404, "not_found") if slug == "member" else (403, "permission_denied"))
         assert (patched.status_code, patched.data.get("code")) == (
             (404, "not_found") if slug == "member" else (403, "permission_denied"))
         item.refresh_from_db()
@@ -136,7 +140,7 @@ def test_another_spaces_manager_and_anonymous_cannot_see_or_move_items():
     assert outsider.post(f"/api/v1/procurement/to-buy/{item.pk}/mark-bought", {"amount": "1", "method": "cash"},
                          format="json").status_code == 404
     listed = outsider.get(_list(mine))
-    assert listed.status_code == 200 and listed.json() == []  # decision 1145: the stream list is scoped to the actor's space
+    assert (listed.status_code, listed.data["code"]) == (404, "not_found")  # No staff standing under decision 593.
     assert APIClient().get(_list(mine)).status_code == 401
     assert not LedgerEntry.objects.filter(source_kind="procurement.to_buy").exists()
 

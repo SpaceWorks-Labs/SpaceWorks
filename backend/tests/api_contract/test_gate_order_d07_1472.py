@@ -226,8 +226,9 @@ def test_to_buy_detail_requires_its_stream_action_and_list_stays_filtered(method
     assert response_pair(hidden) == response_pair(missing) == (404, "not_found")
     assert hidden.content == missing.content
     assert hidden.json() == NOT_FOUND
-    assert response_pair(listed) == (200, None)
-    assert listed.json() == []
+    # Handover holds no base procurement action under decision 593.
+    assert response_pair(listed) == (403, "permission_denied")
+    assert listed.json() == DENIED
 
     disable(space, "inventory.tobuy")
     with no_domain_writes():

@@ -65,9 +65,7 @@ class ToBuyListCreateView(generics.ListCreateAPIView):
         makerspace_id = self.kwargs["makerspace_id"]
         scope = _procurement_scope(self.request.user)
         if scope is not rbac.ALL and makerspace_id not in scope:
-            # The list contract is an empty result outside procurement authority.
-            # No foreign makerspace or item is queried to produce that answer.
-            return ToBuyItem.objects.none()
+            deny_local(self.request.user, makerspace_id, before=require_tobuy)
         require_tobuy(_scoped_makerspace(self.request.user, makerspace_id))
         limit = list_limit(self.request)
         queryset = access.scope_items(_scoped_items(self.request.user), self.request.user, makerspace_id)

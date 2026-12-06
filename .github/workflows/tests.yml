@@ -62,23 +62,25 @@ jobs:
 
   backend-migrations:
     if: ${{ !inputs.areas }}
-    name: backend tests (migration rewinds ${{ matrix.slice }}/4)
+    name: backend tests (migration rewinds ${{ matrix.slice }}/12)
     runs-on: ubuntu-latest
     timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
-        slice: [1, 2, 3, 4]
+        slice: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@v4
 
+      # One file per job: a rewind replays the whole migration graph and its in-memory state grows per test,
+      # so three files in one process were OOM-killed (exit 137) on the hosted runner (decision 1486).
       - name: Pick this slice's migration-rewind test files
         shell: bash
         run: |
           set -euo pipefail
           cd backend
           grep -rl --include='test_*.py' MigrationExecutor tests | LC_ALL=C sort \
-            | awk -v slice=${{ matrix.slice }} -v total=4 '(NR - 1) % total == slice - 1' > .ci-deep-slice.txt
+            | awk -v slice=${{ matrix.slice }} -v total=12 '(NR - 1) % total == slice - 1' > .ci-deep-slice.txt
           echo "Slice ${{ matrix.slice }}: $(wc -l < .ci-deep-slice.txt) test files"
 
       - name: Run the slice in the isolated test runner

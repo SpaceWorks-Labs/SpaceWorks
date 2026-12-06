@@ -42,10 +42,6 @@ DEFERRED = {
         'run 3: the on phase answered the switch-off value; the stand-in subject does not reach the gated branch',
     ('r17_event_loans', 'request_workflow'):
         'run 3: the typed refusal of an earlier guard line answers first, so this switch line never executes in the off phase (needs a world where only this operand differs)',
-    ('r17_events_authorize', 'email'):
-        'run 3: off phase still reached the body; an earlier line or dependent-feature refusal answers first',
-    ('r17_events_authorize', 'notifications'):
-        'run 3: off phase still reached the body; an earlier line or dependent-feature refusal answers first',
     ('r17_functional_links', 'feature:loans.enabled'):
         'run 3: the typed refusal of an earlier guard line answers first, so this switch line never executes in the off phase (needs a world where only this operand differs)',
     ('r17_included_hours', 'bookings'):

@@ -80,14 +80,12 @@ def test_a_requester_or_signed_out_caller_cannot_drive_any_transition():
     requester = authenticated_client(request.requester)
     member = authenticated_client(make_member("m1-tm-member", space, membership_role="custom", role="requester"))
     from rest_framework.test import APIClient
-    # This route names a request pk, not makerspace_id: decision 494's path-space mask
-    # does not apply. Both authenticated callers lack the staff action and retain 403.
-    for client, expected, code in (
-        (requester, 403, "permission_denied"), (member, 403, "permission_denied"), (APIClient(), 401, "not_authenticated"),
-    ):
-        for action in ACTIONS:
+    anonymous = APIClient()
+    for action in ACTIONS:
+        # Decision 593 gives callers without staff standing the missing-request response on handover commands.
+        denied = (404, "not_found") if action in {"assign-box", "issue", "return"} else (403, "permission_denied")
+        for client, expected in ((requester, denied), (member, denied), (anonymous, (401, "not_authenticated"))):
             response = client.post(f"/api/v1/admin/requests/{request.pk}/{action}", {"reason": "x"}, format="json")
-            assert response.status_code == expected, (action, response.status_code)
-            assert response.data["code"] == code
+            assert (response.status_code, response.data["code"]) == expected, (action, response.data)
     request.refresh_from_db()
     assert request.status == S.PENDING_APPROVAL

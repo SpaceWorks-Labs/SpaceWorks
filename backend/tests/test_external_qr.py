@@ -144,8 +144,12 @@ def test_same_value_in_another_makerspace_is_a_separate_invisible_label():
     response = _link(manager_b, space_b, product_id=make_product(space_b, name="B tool").id)
     assert response.status_code == 201
     assert "A tool" not in str(response.data)
-    other_space = authenticated_client(manager_b).post("/api/v1/admin/qr/resolve", {"payload": "Legacy-UUID-7f3a", "makerspace_id": space_a.id}, format="json")
-    assert other_space.status_code in {403, 404}
+    client = authenticated_client(manager_b)
+    url = "/api/v1/admin/qr/resolve"
+    other_space = client.post(url, {"payload": "Legacy-UUID-7f3a", "makerspace_id": space_a.id}, format="json")
+    missing = client.post(url, {"payload": "unknown-label", "makerspace_id": space_a.id}, format="json")
+    assert (other_space.status_code, other_space.data["code"]) == (404, "not_found")  # decision 593
+    assert (missing.status_code, missing.content) == (other_space.status_code, other_space.content)
     assert _link(manager_b, space_a, product_id=1).status_code in {403, 404}
 
 

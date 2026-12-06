@@ -2,7 +2,6 @@ from django.db import transaction
 from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
-from django.http import Http404
 from rest_framework import serializers, status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
@@ -10,9 +9,10 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.accounts.models import User
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import services as audit
 from apps.boxes.access import (
+    inventory_qr_codes,
     locked_qr_for_action,
     makerspace_for_action,
     qr_for_action,
@@ -20,7 +20,7 @@ from apps.boxes.access import (
 )
 from apps.boxes.api_views_eligibility import _allowed_scanner_actions
 from apps.boxes.models import Box, QrCode, QrScanEvent
-from apps.boxes.qr_lookup import label_value
+from apps.boxes.qr_lookup import label_value, scanned_or_404
 from apps.boxes.qr_render import render_qr_label_svg
 from apps.boxes.serializers import (
     BoxSerializer,
@@ -192,19 +192,24 @@ class QrResolveView(QrPermissionMixin, APIView):
             "Resolving a QR atomically records an immutable scanner-lookup scan event and its audit entry."
         ),
         request=QrResolveSerializer,
-        responses={200: QrResolveResultSerializer, **errors(400, 401, 403, 404)},
+        responses={200: QrResolveResultSerializer, **errors(400, 401, 403, 404,
+                   e403="Staff in this makerspace without view_inventory, after the scanner gate.")},
         examples=[QR_RESOLVE_REQUEST_EXAMPLE, QR_RESOLVE_RESPONSE_EXAMPLE],
     )
     def post(self, request, *args, **kwargs):
         serializer = QrResolveSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        qr = scanned_qr_for_action(
-            request.user, rbac.Action.VIEW_INVENTORY, data["payload"], makerspace_id=data.get("makerspace_id"),
+        codes = inventory_qr_codes().filter(status=QrCode.Status.ACTIVE)
+        lookup = {"payload": data["payload"]}
+        if "makerspace_id" in data:
+            codes = codes.filter(makerspace_id=data["makerspace_id"])
+            match = scanned_or_404(codes, data["payload"])
+            lookup = {"pk": match.pk}
+        qr = gate_local_action(
+            request.user, rbac.Action.VIEW_INVENTORY, codes,
+            before=lambda space: require_module(space, "scanner"), **lookup,
         )
-        if qr.target_type == QrCode.TargetType.MEMBER_CARD:
-            # Identity never travels through the inventory scanner; see member_card_services.
-            raise Http404
         require_module(qr.makerspace, "scanner")
         target = qr_target_payload(qr)
         record_scan(request.user, qr, QrScanEvent.Context.SCANNER_LOOKUP)

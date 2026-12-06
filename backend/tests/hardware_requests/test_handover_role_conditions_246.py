@@ -59,7 +59,9 @@ def test_assign_box_follows_assign_box(slug):
         assert response.status_code == 200, response.content
         assert request.assigned_box_id == box.pk
     else:
-        assert response.status_code == 403  # decision 1145
+        # Decision 593 gives community members the missing-request response.
+        expected = (404, "not_found") if slug == "member" else (403, "permission_denied")
+        assert (response.status_code, response.data["code"]) == expected
         assert request.assigned_box_id is None
 
 
@@ -85,7 +87,8 @@ def test_return_follows_return_request_and_moves_stock_once(slug):
         product.refresh_from_db()
         assert (product.available_quantity, product.issued_quantity) == (5, 0)
     else:
-        assert first.status_code == 403  # decision 1145
+        expected = (404, "not_found") if slug == "member" else (403, "permission_denied")
+        assert (first.status_code, first.data["code"]) == expected
         assert request.status == HardwareRequest.Status.ISSUED
         assert (product.available_quantity, product.issued_quantity) == (3, 2)
         assert not AuditLog.objects.filter(makerspace=space, actor=actor).exists()

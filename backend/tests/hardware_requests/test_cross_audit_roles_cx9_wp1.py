@@ -68,7 +68,9 @@ def test_ten_roles_get_exact_desk_results_and_refusals_write_nothing(native, slu
     if slug not in HANDOVER_ROLES:
         with no_domain_writes():
             response = send(client, "POST", url, body)
-        assert response_pair(response) == (403, "permission_denied")
+        # Decision 593 conceals the request on the browser assign and return routes from members.
+        concealed = not native and slug == "member" and operation in {"assign", "return"}
+        assert response_pair(response) == ((404, "not_found") if concealed else (403, "permission_denied"))
         assert snapshot() == before
         return
     response = send(client, "POST", url, body)

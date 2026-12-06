@@ -85,9 +85,11 @@ def test_every_staff_command_enforces_exact_role_union_and_audit(native, roles, 
     response = send(client, "POST", reverse("hardware_requests:" + name, args=args),
                     payload(name, row, issue, returned, now))
     if not set(roles) & allowed:
-        # 593/733: staff with standing but without the action get 403 (the staff loan-renew route now gates through
-        # gate_local_action); only a browser member, who has no STAFF standing, still meets the 404 a missing id gets.
-        concealed = name == "staff-loan-renew" and roles == ("member",) and not native
+        # Decision 593 conceals these requests from browser members. Native member grants stop at authentication.
+        concealed = not native and roles == ("member",) and name in {
+            "request-assign-box", "request-issue", "request-return-due", "request-return",
+            "guest-admin-request-return", "staff-loan-renew",
+        }
         assert response_pair(response) == ((404, "not_found") if concealed else (403, "permission_denied"))
         assert snapshot() == before
         return

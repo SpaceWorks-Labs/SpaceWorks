@@ -176,7 +176,8 @@ def _check_native_notice_scope(request, actor, targets):
     if staff_grant_matches_targets(grant, targets):
         return
     if grant.authority == "member" and all(
-        MakerspaceMembership.objects.filter(user=actor, makerspace_id=target, status="active").exists()
+        MakerspaceMembership.track_manager(MakerspaceMembership.Track.COMMUNITY).filter(
+            user=actor, makerspace_id=target, status="active").exists()
         for target in targets
     ):
         return

@@ -301,8 +301,10 @@ colour contrast; `e2e/a11y.spec.ts` covers that in Chromium).
 Run tests locally before pushing (`.githooks/pre-push`; `./scripts/dev.sh hooks` enables it):
 `./scripts/dev.sh affected` for everyday changes, and `./scripts/dev.sh test`, `npm test` and
 `./scripts/dev.sh e2e` as the full regression before a release. GitHub Actions also runs the committed
-suites (decision 244): `.github/workflows/tests.yml` runs the backend suite in six shards through the same
-isolated `scripts/dev.sh test` runner, and the whole vitest suite, on PRs into `main`/`dev`, pushes to `dev`
+suites (decision 244): `.github/workflows/tests.yml` runs the backend suite in 24 shards (each must fit
+GitHub's 4-hour job limit; 8 did not), the migration-rewind tests one file per job (three per process were
+OOM-killed), and the tombstone profile, all through the same isolated `scripts/dev.sh test` runner, plus the
+whole vitest suite, on PRs into `main`/`dev`, pushes to `dev`
 and by hand (Playwright e2e stays local: it needs the dev stack). Otherwise GitHub Actions runs basic
 checks: it builds/publishes backend/frontend images, creates the GitHub Release, promotes rolling
 tags and optionally deploys through the self-hosted runner; `security-audit.yml` runs `pip-audit`

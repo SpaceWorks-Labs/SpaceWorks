@@ -25,7 +25,9 @@ on:
         type: string
 
 concurrency:
-  group: tests-${{ github.event.pull_request.number || github.ref }}
+  # The push to dev and the dev->main pull request test the same commit; one shared group keeps a single run
+  # (decision 1492), since both runs' checks land on the same head SHA.
+  group: tests-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 permissions:
@@ -34,13 +36,13 @@ permissions:
 jobs:
   backend:
     if: ${{ !inputs.areas }}
-    name: backend tests (${{ matrix.shard }}/8)
+    name: backend tests (${{ matrix.shard }}/24)
     runs-on: ubuntu-latest
     timeout-minutes: 240
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
     steps:
       - uses: actions/checkout@v4
 
@@ -54,7 +56,7 @@ jobs:
           grep -rl --include='test_*.py' MigrationExecutor tests | LC_ALL=C sort > .ci-deep-tests.txt
           find tests -name 'test_*.py' -not -path '*/__pycache__/*' -not -path 'tests/tombstone/*' | LC_ALL=C sort \
             | grep -v -x -F -f .ci-deep-tests.txt \
-            | awk -v shard=${{ matrix.shard }} -v total=8 '(NR - 1) % total == shard - 1' > .ci-shard-tests.txt
+            | awk -v shard=${{ matrix.shard }} -v total=24 '(NR - 1) % total == shard - 1' > .ci-shard-tests.txt
           echo "Shard ${{ matrix.shard }}: $(wc -l < .ci-shard-tests.txt) test files"
 
       - name: Run the shard in the isolated test runner

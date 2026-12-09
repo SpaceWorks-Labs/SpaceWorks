@@ -3179,17 +3179,6 @@
    ]
   ]
  },
- "apps.bookings.views_included_hours.MemberIncludedHoursView": {
-  "GET": [
-   [
-    "filter",
-    [
-     "manage_bookings",
-     "manage_members"
-    ]
-   ]
-  ]
- },
  "apps.bookings.views_organization_booking.OrganizationBookingChoicesView": {
   "GET": [
    [

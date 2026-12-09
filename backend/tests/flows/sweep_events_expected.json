@@ -6609,7 +6609,7 @@ null
 ],
 "own|admin-event-broadcasts|POST": [
 404,
-"feature_disabled"
+"module_disabled"
 ],
 "own|admin-event-bulk-invites|POST": [
 400,

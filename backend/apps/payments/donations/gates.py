@@ -130,10 +130,12 @@ def staff_space(actor, makerspace_id, key, *, record=False):
     space = servable_queryset(visible).first()
     if space is None:
         raise NotFound(gettext("Makerspace not found."))
+    # One feature read for both paths: the 403 path runs it before refusing staff (673), every other path after.
+    feature_gate = lambda _space_id=None: require_feature(space, key)  # noqa: E731
     if read_action(actor, makerspace_id) is None:
         from apps.admin_api.permissions import deny_local
-        deny_local(actor, space.pk, before=lambda _space_id: require_feature(space, key))
-    require_feature(space, key)
+        deny_local(actor, space.pk, before=feature_gate)
+    feature_gate()
     if record and not may_record(actor, makerspace_id):
         raise PermissionDenied({"detail": gettext("Recording money needs manage_donations or record_payment."),
                                 "code": "record_payment_required"})

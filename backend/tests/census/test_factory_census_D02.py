@@ -45,15 +45,24 @@ def _prepare_replay(operation, world, transport, monkeypatch):
     if operation.bare_name != CLAIM_REVIEW:
         return prepare(operation, world, transport)
 
+    from apps.event_reimbursements.claim_models import ReimbursementClaim
     from apps.event_reimbursements.serializers_finance import ClaimDecisionCommand, ClaimRecommendationCommand
     from tests.census.adapters import d02_variants
+    from tests.census.adapters.d02_family_hooks import values_override
 
     constructor = d02_variants.constructor
 
     def decision(schema, world, options, values, operation):
         # The role census selects recommend to exercise reviewer authority. D02 seeds a submitted claim for decide.
         assert schema is ClaimRecommendationCommand
-        return constructor(ClaimDecisionCommand, world, options, values, operation)
+        bindings = options["context"]["view"].kwargs
+        # The recommendation schema filtered out the decision-only facts during preparation.
+        decision_values = values_override(operation, ClaimDecisionCommand(**options), world, bindings)
+        # The decide workflow checks the pool held by this claim's award.
+        decision_values["expected_pool_version"] = ReimbursementClaim.objects.filter(
+            pk=bindings["claim_id"], event_id=bindings["pk"], event__makerspace=world.space,
+        ).values_list("award__pool__version", flat=True).get()
+        return constructor(ClaimDecisionCommand, world, options, {**values, **decision_values}, operation)
 
     with monkeypatch.context() as patch:
         patch.setattr(d02_variants, "constructor", decision)

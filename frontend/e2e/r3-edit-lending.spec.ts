@@ -41,11 +41,12 @@ async function submitRequest(request: Parameters<typeof memberApi>[0], label: st
   return { id: row!.id, token: submitted.public_token };
 }
 
-async function menuOf(page: Page, label: string) {
-  const row = page.locator("article").filter({ hasText: label }).first();
+async function menuOf(page: Page, id: number) {
+  const row = page.getByRole("article", { name: `Request #${id}`, exact: true });
   await expect(row).toBeVisible();
-  await row.getByRole("button", { name: /^More actions for request/ }).click();
-  return page.getByRole("menu");
+  const name = `More actions for request #${id}`;
+  await row.getByRole("button", { name, exact: true }).click();
+  return row.getByRole("menu", { name, exact: true });
 }
 
 for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 }]) {
@@ -60,13 +61,13 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 
 
       await staffLogin(page);
       await openRequestsTab(page);
-      const pendingMenu = await menuOf(page, label);
+      const pendingMenu = await menuOf(page, id);
       await expect(pendingMenu.getByRole("menuitem", { name: "Set due" })).toHaveCount(0);
       await page.keyboard.press("Escape");
 
       await staff.post(`/admin/requests/${id}/accept`, {});
       await openQueue(page, "accepted");
-      const acceptedMenu = await menuOf(page, label);
+      const acceptedMenu = await menuOf(page, id);
       await expect(acceptedMenu.getByRole("menuitem", { name: "Set due" })).toBeVisible();
       await acceptedMenu.getByRole("menuitem", { name: "Cancel request" }).click();
       const dialog = page.getByRole("dialog", { name: `Cancel request #${id}?` });
@@ -77,7 +78,7 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 
       await dialog.getByRole("button", { name: "Cancel request" }).click();
       await expect(dialog.getByText(/already moved on/)).toBeVisible();
       await expect(dialog.getByRole("button", { name: "Cancel request" })).toBeDisabled();
-      await dialog.getByRole("button", { name: "Close" }).click();
+      await dialog.getByRole("button", { name: "Close", exact: true }).click();
       await expect(page.locator("article").filter({ hasText: label })).toHaveCount(0);
       if (viewport.width === 375) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
@@ -100,8 +101,8 @@ test("a request cancelled while accept is open explains itself instead of a raw 
   const staff = await StaffApi.open(request);
   await staffLogin(page);
   await openRequestsTab(page);
-  const row = page.locator("article").filter({ hasText: label }).first();
-  await row.getByRole("button", { name: "Accept" }).click();
+  const row = page.getByRole("article", { name: `Request #${id}`, exact: true });
+  await row.getByRole("button", { name: "Accept", exact: true }).click();
   const dialog = page.getByRole("dialog");
   await staff.post(`/admin/makerspace/${staff.makerspaceId}/requests/${id}/cancel`, { reason: "Withdrawn" });
   await dialog.getByRole("button", { name: /^Accept/ }).click();

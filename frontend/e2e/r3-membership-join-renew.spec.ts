@@ -46,8 +46,13 @@ test("a published plan is offered to visitors and a member can stop their renewa
   await staff.post(`/admin/memberships/${membership.id}/terms`, { plan_id: plan.id });
 
   await test.step("the member stops their renewal and sees the confirmation", async () => {
-    await memberArea(page, "account-portal?section=membership", account);
-    await page.getByRole("button", { name: "Cancel renewal" }).first().click();
+    await memberArea(page, "", account);
+    const usernameGate = page.getByRole("dialog", { name: "Choose your username", exact: true });
+    await usernameGate.getByRole("textbox", { name: "Username", exact: true }).fill(username);
+    await usernameGate.getByRole("button", { name: `Use @${username}`, exact: true }).click();
+    await expect(usernameGate).toHaveCount(0);
+    await page.goto(`/m/${SEED.slug}/member/account?section=membership`);
+    await page.getByRole("button", { name: "Cancel renewal", exact: true }).click();
     await page.getByLabel("Reason").fill("E2E: stopping the renewal.");
     await page.getByRole("button", { name: "Confirm cancellation" }).click();
     await expect(page.getByText("Renewal is cancelled. Your current term remains available until it ends.")).toBeVisible({ timeout: 15_000 });

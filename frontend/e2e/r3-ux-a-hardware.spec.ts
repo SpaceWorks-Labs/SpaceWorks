@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { EVIDENCE_FIXTURE, SEED } from "./helpers";
 import { StaffApi, blockThirdParty, memberArea } from "./r2";
-import { VIEWPORTS, expectNoPublicLeak, expectNoSideScroll, failOnce, space } from "./r3-ux-a";
+import { VIEWPORTS, expectNoPublicLeak, expectNoSideScroll, space } from "./r3-ux-a";
 
 // UX-A journey: hardware. Browsing public inventory leaks nothing (hard rule F), self-checkout asks for
 // evidence before a scan, a signed-out visitor is sent to sign in and back, the camera is not the only way
@@ -67,11 +67,15 @@ test("a refused kit preview offers a new scan, and a typed code works", async ({
   await page.goto(space("checkout"));
   await page.getByLabel("Issue photo", { exact: true }).setInputFiles(EVIDENCE_FIXTURE);
   await expect(page.getByText("Photo uploaded")).toBeVisible({ timeout: 20_000 });
-  await failOnce(page, /\/tools\/checklist$/, 404, { detail: "That QR is not a tool you can borrow here." }, "POST");
+  const preview = page.waitForResponse(response => new URL(response.url()).pathname.endsWith("/tools/checklist")
+    && response.request().method() === "POST");
   await page.getByLabel("Or type the code on the label").fill("not-a-real-tool");
   await page.getByRole("button", { name: "Use code" }).click();
+  const refusal = await preview;
+  expect(refusal.status()).toBe(404);
+  expect(await refusal.json()).toMatchObject({ code: "not_found" });
   await expect(page.getByRole("button", { name: "Scan again" })).toBeEnabled({ timeout: 15_000 });
-  await expect(page.getByText("That QR is not a tool you can borrow here.")).toBeVisible();
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("This item doesn't exist or you can't access it.");
 });
 
 test("the borrow panel's scan tab asks a signed-out visitor to sign in first", async ({ page }) => {

@@ -22,16 +22,19 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 
 
       await staffConsole(page, "members?section=presence");
       const name = membership.user.display_name || membership.user.username;
-      const checkOut = page.getByRole("button", { name: `Check out ${name}` }).first();
+      const roster = page.getByRole("region", { name: "Present now", exact: true });
+      const checkOut = roster.getByRole("button", { name: `Check out ${name}`, exact: true });
       await checkOut.click();
-      const confirm = page.getByRole("dialog");
+      const confirm = page.getByRole("dialog", { name: `Check out ${name}?`, exact: true });
       await expect(confirm).toBeVisible();
       await confirm.getByRole("button", { name: "Cancel" }).click();
       await expect(checkOut).toBeVisible();
 
       await checkOut.click();
-      await page.getByRole("dialog").getByRole("button", { name: /^Check out/ }).click();
-      await expect(page.getByRole("button", { name: `Check out ${name}` })).toHaveCount(0);
+      await confirm.getByRole("button", { name: "Check out", exact: true }).click();
+      await expect(checkOut).toHaveCount(0);
+      const current = await staff.get<{ results: { account_id: number }[] }>(`${base}/current?page=1`);
+      expect(current.results.map(row => row.account_id)).not.toContain(membership.user.id);
       if (viewport.width === 375) {
         expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
       }

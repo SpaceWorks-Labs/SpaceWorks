@@ -49,8 +49,9 @@ test("a slot conflict is explained and the chosen times stay", async ({ page }) 
   const local = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}T${String(date.getHours()).padStart(2, "0")}:00`;
   await page.getByLabel("Starts").fill(local(start));
   await page.getByLabel("Ends").fill(local(end));
-  await failOnce(page, /\/bookings\/[^/]+\/book\/?$|\/bookings\/[^/]+\/?$/, 409, { code: "booking_conflict", detail: "Taken." }, "POST");
-  await page.getByRole("button", { name: /Request|Book/ }).last().click();
+  await failOnce(page, /\/spaces\/[^/]+\/book\/$/, 409, { code: "booking_conflict", detail: "Taken." }, "POST");
+  await page.getByRole("button", { name: /^(Submit booking request|Book this slot)$/ }).click();
   await expect(page.getByText("That time now overlaps a confirmed booking.", { exact: false })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByLabel("Starts")).toHaveValue(local(start));
+  await expect(page.getByLabel("Ends")).toHaveValue(local(end));
 });

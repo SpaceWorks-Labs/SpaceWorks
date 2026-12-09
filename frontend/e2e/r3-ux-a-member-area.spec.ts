@@ -22,7 +22,7 @@ for (const [label, viewport] of VIEWPORTS) {
 
     test("an active member sees their membership on Home", async ({ page }) => {
       await memberArea(page);
-      await expect(page.getByRole("heading", { name: "Membership" })).toBeVisible();
+      await expect(page.getByRole("main").getByRole("heading", { name: "Membership", exact: true, level: 2 })).toBeVisible();
       await expect(page.getByText("Active").first()).toBeVisible();
       await expectNoSideScroll(page);
     });
@@ -36,10 +36,10 @@ test("a failed membership read offers Retry and recovers", async ({ page }) => {
   const retry = page.getByRole("button", { name: "Retry" }).first();
   await expect(retry).toBeVisible({ timeout: 15_000 });
   await retry.click();
-  await expect(page.getByRole("heading", { name: "Membership" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("heading", { name: "Membership", exact: true, level: 2 })).toBeVisible();
 });
 
 test("the payments tab says when nothing is owed, or lists the charges", async ({ page }) => {
   await memberArea(page, "payments");
-  await expect(page.getByText("Nothing to pay. You are all settled.").or(page.getByRole("heading", { name: "Payments" })).first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Nothing to pay. You are all settled.").or(page.getByRole("main").getByRole("heading", { name: "Payments", exact: true, level: 1 })).first()).toBeVisible({ timeout: 15_000 });
 });

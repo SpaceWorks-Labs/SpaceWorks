@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { StaffApi, blockThirdParty, memberApi, memberArea, publishedEvent, registerByApi, unique } from "./r2";
+import { E2E_PHONE, StaffApi, blockThirdParty, memberApi, memberArea, publishedEvent, registerByApi, unique } from "./r2";
 import { VIEWPORTS, expectNoSideScroll, failOnce, space } from "./r3-ux-a";
 
 // UX-A journey: events. Discovery and the event page on phone and desktop; a signed-out visitor who
@@ -25,11 +25,23 @@ for (const [label, viewport] of VIEWPORTS) {
       await memberArea(page);
       await page.goto(space("events"));
       await page.getByRole("link", { name: new RegExp(event.title) }).first().click();
-      await expect(page.getByRole("heading", { name: event.title }).first()).toBeVisible();
-      await page.getByRole("button", { name: "Register" }).first().click();
-      const submit = page.getByRole("button", { name: "Register" }).last();
-      if (await submit.isVisible()) await submit.click();
-      await expect(page.getByText("Registration received")).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByRole("heading", { name: event.title, exact: true, level: 1 })).toBeVisible();
+      const registrationForm = page.locator("form").filter({ has: page.getByRole("heading", { name: "Register", exact: true, level: 3 }) });
+      if (!(await registrationForm.isVisible())) {
+        await page.getByRole("button", { name: "Register", exact: true }).click();
+      }
+      const submit = registrationForm.getByRole("button", { name: "Register", exact: true });
+      await submit.click();
+      const phone = registrationForm.getByRole("textbox", { name: /^Contact phone/ });
+      await expect(phone).toBeVisible();
+      await phone.fill(E2E_PHONE);
+      const registered = page.waitForResponse(response => new URL(response.url()).pathname.endsWith(`/events/${event.public_token}/register/`)
+        && response.request().method() === "POST" && response.status() !== 401);
+      await submit.click();
+      const response = await registered;
+      expect(response.status()).toBe(201);
+      expect(await response.json()).toMatchObject({ status: "registered" });
+      await expect(page.getByRole("heading", { name: "Registration received", exact: true })).toBeVisible({ timeout: 15_000 });
       await expectNoSideScroll(page);
     });
   });
@@ -61,14 +73,21 @@ test("cancelling a registration asks first and can be kept", async ({ page, requ
   const staff = await StaffApi.open(request);
   await staff.installModules("events", "membership");
   const event = await publishedEvent(staff, unique("UX-A cancel"));
-  await registerByApi(await memberApi(request), event);
+  const registration = await registerByApi(await memberApi(request), event) as { status: string; registration_id: number };
+  expect(registration).toMatchObject({ status: "registered", registration_id: expect.any(Number) });
   await memberArea(page, "events");
-  await page.getByRole("button", { name: "Cancel registration" }).first().click();
+  const card = page.getByRole("region", { name: "Event registrations", exact: true })
+    .locator("div.relative").filter({ has: page.locator(`a[href$="/${registration.registration_id}/ticket"]`) });
+  await expect(card.getByText(event.title, { exact: true })).toBeVisible();
+  const cancel = card.getByRole("button", { name: "Cancel registration", exact: true });
+  await cancel.click();
   const dialog = page.getByRole("dialog", { name: "Cancel this registration?" });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: "Keep my place" }).click();
   await expect(dialog).toHaveCount(0);
-  await page.getByRole("button", { name: "Cancel registration" }).first().click();
-  await page.getByRole("dialog").getByRole("button", { name: "Yes, cancel it" }).click();
-  await expect(page.getByRole("button", { name: "Registration cancelled" }).first()).toBeVisible({ timeout: 15_000 });
+  await expect(card.getByText("Registered", { exact: true })).toBeVisible();
+  await cancel.click();
+  await dialog.getByRole("button", { name: "Yes, cancel it", exact: true }).click();
+  await expect(card.getByText("Cancelled", { exact: true })).toBeVisible({ timeout: 15_000 });
+  await expect(cancel).toHaveCount(0);
 });

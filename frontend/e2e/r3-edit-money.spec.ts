@@ -50,6 +50,7 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 
     await expect(productName(page)).toHaveValue(renamed);
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Saved.")).toBeVisible();
+    await expect(page.getByRole("heading", { name: renamed, exact: true, level: 1 })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   });
 }

@@ -31,5 +31,9 @@ test("a failed directory read offers Retry instead of an empty list", async ({ p
   await memberArea(page);
   await failOnce(page, /\/member\/makerspaces\/\d+\/directory/, 503, {}, "GET");
   await memberArea(page, "account-portal?section=community");
-  await expect(page.getByRole("button", { name: "Retry" }).first()).toBeVisible({ timeout: 15_000 });
+  const directory = page.getByRole("region", { name: "Members", exact: true });
+  await expect(directory.getByRole("alert").getByText("UX-A injected 503", { exact: true })).toBeVisible();
+  await expect(directory.getByText("No members have shared a profile yet.")).toHaveCount(0);
+  await directory.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(directory.getByRole("searchbox", { name: "Search members" })).toBeVisible();
 });

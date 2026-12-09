@@ -41,7 +41,7 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 
       await expect(dialog.getByText("3 units will be created, each ready for its own QR label.")).toBeVisible();
       await expect(dialog.getByText(/This can't be undone/)).toBeVisible();
       await dialog.getByRole("button", { name: "Convert to individual units" }).click();
-      await expect(page.getByText(`${product.name} is now tracked as individual units.`)).toBeVisible();
+      await expect(page.getByRole("complementary", { name: "Notifications" }).getByText(`${product.name} is now tracked as individual units.`, { exact: true })).toBeVisible();
       const units = await staff.get<{ count: number }>(`/admin/inventory/${product.id}/assets`);
       expect(units.count).toBe(3);
       const after = await staff.get<Preview>(`/admin/inventory/${product.id}/convert-tracking`);
@@ -91,7 +91,7 @@ test("a failed conversion keeps the dialog open with the reason, and a second tr
   await dialog.getByRole("button", { name: "Convert to individual units" }).click();
   await expect(dialog.getByRole("alert")).toBeVisible();
   await dialog.getByRole("button", { name: "Convert to individual units" }).click();
-  await expect(page.getByText(`${product.name} is now tracked as individual units.`)).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Notifications" }).getByText(`${product.name} is now tracked as individual units.`, { exact: true })).toBeVisible();
 });
 
 test("a member who deep-links into the inventory console gets no editing controls", async ({ page, request }) => {

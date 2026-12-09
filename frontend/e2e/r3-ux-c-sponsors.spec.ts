@@ -31,7 +31,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 
     await expect(drawer.getByText(/^Done /)).toBeVisible();
 
     await drawer.getByLabel("Amount").fill("250");
-    await drawer.getByLabel("For").fill("Prize money");
+    await drawer.getByRole("region", { name: "Sponsorship money", exact: true }).getByRole("textbox", { name: "For", exact: true }).fill("Prize money");
     await drawer.getByRole("button", { name: "Record as owed" }).click();
     await expect(drawer.getByText("Owed")).toBeVisible();
     await drawer.getByRole("button", { name: "Record payment" }).click();

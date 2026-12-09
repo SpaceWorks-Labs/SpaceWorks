@@ -15,7 +15,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 
     const staff = await StaffApi.open(request);
     await staff.installModules("shop");
     await staff.setFeatures(["finance.ledger", "charges.enabled", "charges.pricing", "charges.loans", "charges.events"]);
-    for (const [tab, heading] of [["finance", /Finance/], ["settings/pricing", /Pricing/], ["shop", /Shop/]] as const) {
+    for (const [tab, heading] of [["finance", /Finance/], ["settings/pricing", /Pricing/], ["shop", /^Orders$/]] as const) {
       await staffConsole(page, tab);
       await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible({ timeout: 15_000 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), tab).toBeLessThanOrEqual(1);

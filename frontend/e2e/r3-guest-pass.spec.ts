@@ -33,8 +33,8 @@ test("staff issue a guest pass, the holder sees it, and staff withdraw it", asyn
   });
 
   await test.step("the pass is in the staff roster for the holder", async () => {
-    const roster = await staff.get<Page<Pass>>(`${base}/guest-passes?${new URLSearchParams({ q: MANAGER.email })}`);
-    expect(roster.results.some((row) => row.id === pass.id)).toBe(true);
+    const roster = await staff.get<Page<Pass>>(`${base}/guest-passes?${new URLSearchParams({ q: MANAGER.username })}`);
+    expect(roster.results).toContainEqual(expect.objectContaining({ id: pass.id, holder_email: MANAGER.email }));
   });
 
   await test.step("staff withdraw it and the holder sees it as Withdrawn", async () => {

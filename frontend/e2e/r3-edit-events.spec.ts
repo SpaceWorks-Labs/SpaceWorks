@@ -35,9 +35,14 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 
     await dialog.getByRole("button", { name: "Keep draft" }).click();
     expect((await staff.call("GET", `/admin/events/${event.id}/`, undefined, false)).status).toBe(200);
     await page.getByRole("button", { name: "Delete draft…" }).click();
+    const deletion = page.waitForResponse(response => new URL(response.url()).pathname.endsWith(`/admin/events/${event.id}/`)
+      && response.request().method() === "DELETE");
     await page.getByRole("dialog").getByRole("button", { name: "Delete draft" }).click();
+    expect((await deletion).status()).toBe(204);
+    // Event IDs conceal missing and foreign objects with the same response (decision 614).
     await expect.poll(async () => staff.call<{ code: string }>("GET", `/admin/events/${event.id}/`, undefined, false))
-      .toMatchObject({ status: 404, body: { code: "not_found" } });
+      .toMatchObject({ status: 403, body: { code: "permission_denied" } });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   });
 }

@@ -52,9 +52,12 @@ test("a member checks in, staff see them, and the check-in ends", async ({ page,
 
     await test.step("the member's Home shows the open check-in and ends it", async () => {
       await memberArea(page);
-      await expect(page.getByRole("heading", { name: "Presence" })).toBeVisible({ timeout: 15_000 });
-      await page.getByRole("button", { name: "End check-in" }).click();
-      await expect(page.getByText("You're not checked in.")).toBeVisible({ timeout: 15_000 });
+      const presence = page.getByRole("region", { name: "Presence", exact: true });
+      await expect(presence.getByRole("heading", { name: "Presence", exact: true })).toBeVisible({ timeout: 15_000 });
+      await presence.getByRole("button", { name: "End check-in", exact: true }).click();
+      await expect(presence.getByText("You're not checked in.", { exact: true })
+        .or(presence.getByText("Your last check-in has ended.", { exact: true }))).toBeVisible();
+      await expect.poll(async () => (await member.get<{ active: boolean }>(`/public/${SEED.slug}/presence-sessions/current`)).active).toBe(false);
     });
 
     await test.step("staff check them in at the desk and out again", async () => {

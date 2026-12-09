@@ -36,7 +36,9 @@ test("a repair job runs from open to closed, and another is rejected", async ({ 
   await test.step("assigned to the manager and started", async () => {
     expect((await staff.post<Issue>(`/admin/issues/${issue.id}/assign`, { myself: true })).state).toBe("assigned");
     expect((await staff.post<Issue>(`/admin/issues/${issue.id}/start`, {})).state).toBe("in_progress");
-    await staff.post(`/admin/issues/${issue.id}/work-log`, { kind: "visit", note: "E2E: replaced the chuck." });
+    await staff.post(`/admin/issues/${issue.id}/work-log`, {
+      kind: "visit", note: "E2E: replaced the chuck.", occurred_on: new Date().toISOString().slice(0, 10),
+    });
   });
 
   await test.step("fixing needs a resolution, then it closes", async () => {

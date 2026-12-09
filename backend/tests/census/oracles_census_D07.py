@@ -23,15 +23,15 @@ def early_answer(op):
     return None
 
 
-# Payee-money reads that call `payout_session.require_full_session(request)` FIRST (decisions 219d/224c/226g): a native device
-# grant, an API client or a personal credential never reads payout money, whatever its role. (route name, verb).
+# Payee-money operations require a full session (219d/224c/226g). Probe with valid local
+# bindings and input, since a lookup or serializer can run before the full-session check.
 SESSION_ONLY_READS = frozenset({
     ("events-programme-admin-prize-payouts", "GET"), ("events-programme-admin-prize-claims", "GET"),
     ("events-programme-admin-peoples-choice-payouts", "GET"),
     # 1290 sweep: full payee details and PAN require an interactive session even on a POST read; backend/apps/events/judging/views_prize.py:85-94 and backend/apps/payments/payout_session.py:17-27
     ("events-programme-admin-prize-claim-reveal", "POST"),
     # 1290 sweep: insist on the same session-only rule when the finance detail includes payee and payout data; backend/apps/payments/payout_session.py:17-27 and backend/apps/payments/event_payouts/views_finance.py:31-42
-    ("finance-event-payout-detail", "GET"),
+    ("finance-event-payout-list", "GET"), ("finance-event-payout-detail", "GET"),
     # 1290 sweep: require a live interactive session on finance, retained attachments and payout commands on both mounts; backend/apps/payments/views_finance.py:147-151 and event_payouts/authority.py:17-23
     ("finance-event", "GET"),
     ("finance-event-attachment-download", "GET"),
@@ -39,6 +39,10 @@ SESSION_ONLY_READS = frozenset({
     ("finance-event-payout-acknowledge-eligibility", "POST"),
     ("finance-event-payout-cancel", "POST"),
     ("finance-event-payout-hold", "POST"),
+    # round 7 lane 5: the remaining finance payout commands and payee reads share authority.authorize (line 23), so a native grant is refused too
+    ("finance-event-payout-record", "POST"), ("finance-event-payout-release-hold", "POST"), ("finance-event-payout-amend", "POST"),
+    ("finance-event-payout-export", "POST"), ("finance-event-payout-export-download", "GET"),
+    ("finance-event-payee-verify", "POST"), ("finance-event-payee-request-correction", "POST"), ("finance-event-payee-reveal", "POST"),
     # 1290 sweep: require a full session before the stage-response finance role check; backend/apps/events/staged_forms/views_admin.py:142-147 and backend/apps/payments/event_payouts/authority.py:23
     ("admin-event-stage-response-finance-detail", "GET"),
 })
@@ -52,7 +56,7 @@ NATIVE_WEB_ONLY = frozenset({
 
 
 def native_session_only(op, transport):
-    """The decided native answer of a session-only payout read (before any role is consulted), else None (round 13)."""
+    """The native refusal for a valid local session-only request, or None."""
     if transport == "native" and (op.bare_name, op.method) in NATIVE_WEB_ONLY:
         return (403, "permission_denied")
     return FULL_SESSION_REQUIRED if transport == "native" and (op.bare_name, op.method) in SESSION_ONLY_READS else None

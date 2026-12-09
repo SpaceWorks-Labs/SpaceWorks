@@ -239,7 +239,14 @@ def _lookup_makerspace_id(url_name, pk):
     model = apps.get_model(model_path)
     # Staff role targets are staff-track rows; the default manager is community-only.
     # This resolves ownership only; session binding, MFA and RBAC still authorize it.
-    manager = model.staff_tracks if url_name == "admin-membership-role-m2" else model.objects
+    if url_name == "admin-membership-revoke":
+        # The legacy endpoint resolves both tracks before directing community
+        # revocations to their own workflow.
+        manager = model.both_tracks()
+    elif url_name == "admin-membership-role-m2":
+        manager = model.staff_tracks
+    else:
+        manager = model.objects
     try:
         return manager.values_list(field, flat=True).get(pk=pk)
     except model.DoesNotExist:

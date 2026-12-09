@@ -70,6 +70,8 @@ from tests.fixed_roles.test_role_access_matrix import IMPLIED_FOR, STORED
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_auth, pytest.mark.area_tenancy]
 REFUSAL = (403, "permission_denied")
+OIDC_CALLBACK = "social-oidc-browser-callback"
+GITHUB_CALLBACK = "social-github-browser-callback"
 COMMITTED_PAYOUT_ROUTES = frozenset({  # 1290 sweep: limit autocommit key preparation to the affected payout routes; backend/apps/encryption/tenant_preparation.py:64-68
     "finance-event-payout-detail",  # 1290 sweep: prepare and retain the linked payout and payee under encryption; backend/apps/payments/event_payouts/views_finance.py:31-42
     "finance-event-payee-request-correction", "finance-event-payee-reveal", "finance-event-payee-verify",  # 1290 sweep: limit autocommit key preparation to the affected payout routes; backend/apps/encryption/tenant_preparation.py:64-68
@@ -79,6 +81,10 @@ COMMITTED_PAYOUT_ROUTES = frozenset({  # 1290 sweep: limit autocommit key prepar
 # 1290 sweep: run the same HTTP matrix outside the harness transaction for storage upload; backend/apps/makerspaces/event_asset_transaction.py:58-60,75-107
 EVENT_ASSET_UPLOADS = frozenset({"admin-event-website-assets", "admin-series-website-assets"})
 COMMITTED_MATRIX_ROUTES = COMMITTED_PAYOUT_ROUTES | EVENT_ASSET_UPLOADS | batch18.COMMITTED_ROUTES  # 1290 sweep: use the encryption-on role matrix for real payout subjects; backend/apps/payments/event_payouts/transactions.py:19-24,73-79
+MACHINE_PAYMENT_ROUTES = {"admin-machine-service-payment-mark-offline", "admin-machine-service-payment-waive"}
+JUDGE_WITHDRAWALS = {"events-programme-admin-judge-assignments-recuse", "events-programme-admin-judge-assignments-skip"}
+ROLE_DETAIL = ("events-programme-admin-roles", "GET")
+INCLUDED_HOURS = ("admin-member-included-hours", "GET")
 # 1290 sweep: scope the new world cases by method and route so sibling operations keep their fixtures; backend/apps/bookings/views_website_admin.py:68-113 and backend/apps/card_designs/views_designs.py:74-102
 BATCH04_CASES = batch04_bookings.CASES | batch04_cards.CASES | batch04_lists.CASES
 # 1290 sweep: isolate new route subjects while preserving the full matrix roster; backend/apps/events/services_series_templates.py:169-187 and backend/apps/event_reimbursements/transactions.py:79-115
@@ -94,7 +100,7 @@ def matrix_operations():
 def needs_committed_matrix(op):
     # 1290 sweep: keep booking website uploads inside the real durable boundary on both transports; backend/apps/bookings/services_website_assets.py:16-35 and backend/apps/makerspaces/resource_clone.py:127-143
     # 1290 sweep: normalized cover claims must survive a later attachment rollback; backend/apps/events/programme/cover_finalize.py:33-42
-    return (op.bare_name in COMMITTED_MATRIX_ROUTES
+    return (op.bare_name in COMMITTED_MATRIX_ROUTES | batch02.BADGE_PRINT_ROUTES
             or (op.bare_name, op.method) in batch04_bookings.WEBSITE_MEDIA
             # 1290 sweep: seed the uploaded event asset at the real outermost boundary; backend/apps/makerspaces/event_asset_transaction.py:58-60,75-107
             or (op.bare_name, op.method) in batch07.events.ASSETS
@@ -282,7 +288,8 @@ def classified(op):
     # 1290 sweep: the credential cases assert their own signed-in or sign-in protocol for every role; backend/apps/accounts/views_device.py:102-141 and views_social_identities.py:53-101
     # 1290 sweep: count the exact compatibility and credential verdicts as executed coverage; backend/apps/admin_api/views_users.py:45-81 and backend/apps/accounts/views_registration.py:61-117
     return (batch13_accounts.handles(op) or batch13_staff.handles(op)
-            or is_account_protocol(op) or is_login_protocol(op) or (key is not None and has_policy(key, op))
+            or is_account_protocol(op) or is_login_protocol(op) or op.bare_name == OIDC_CALLBACK
+            or (key is not None and has_policy(key, op))
             or superadmin_only(op) or early_answer(op) is not None)  # 1290 sweep: require the per-role sign-in protocol; backend/apps/accounts/views_login.py:52-76 and views_social_login.py:97-181
 
 
@@ -360,6 +367,8 @@ def seed_sweep_control(op, local, transport, *, fixture_storage=None, event_edit
     # 1290 sweep: build the exact live subject and request before either transport dispatches; backend/apps/bookings/views_staff_tools.py:62-90 and views_website_admin.py:68-109, backend/apps/card_designs/views_designs.py:52-70, backend/apps/payments/donations/views_staff_area.py:79-94
     case = name, op.method
     query = None
+    if name in MACHINE_PAYMENT_ROUTES or name in JUDGE_WITHDRAWALS or case in {ROLE_DETAIL, INCLUDED_HOURS}:
+        return seed_role_control(op, local, transport)
     if case in batch04_bookings.CASES and name in batch04_bookings.BOOKINGS:
         bindings, body, witness = batch04_bookings.booking_command(local, name)
     elif name in batch04_bookings.BROADCASTS and op.method == "POST":
@@ -425,6 +434,96 @@ def seed_sweep_control(op, local, transport, *, fixture_storage=None, event_edit
         return seed_existing_sweep_control(op, local, transport, fixture_storage=fixture_storage)
     prepared = prepare(op, local, transport=transport, bindings=bindings, values=body)
     return (replace(prepared, query=query) if query is not None else prepared), witness
+
+
+def seed_role_control(op, world, transport, *, judge=None):
+    from apps.tenant_migration.gate_runtime import boundary_tenant_write
+    from tests.census.adapters.d07_sweep_batch15 import prepare_command
+
+    name = op.bare_name
+    body = None
+    with boundary_tenant_write(world.space.pk):
+        if name in MACHINE_PAYMENT_ROUTES:
+            from datetime import timedelta
+            from decimal import Decimal
+            from django.utils import timezone
+            from apps.payments.models import Payment
+            from apps.payments.services import create_payment
+
+            machine = batch08.jobs.new_machine(world)
+            member = batch06_events.member(world, "service-payment")
+            job = batch08.jobs.make_job(world, machine, member)
+            witness = create_payment(
+                makerspace=world.space, subject_type=Payment.SubjectType.MACHINE_SERVICE_REQUEST,
+                subject_id=job.pk, member=member, amount=Decimal("10.00"), currency="usd",
+                created_by=world.actor,
+            )
+            bindings = {"pk": witness.pk}
+            if name.endswith("mark-offline"):
+                body = {"settlement": {"method": "cash", "reference": "D07 receipt",
+                                       "received_at": (timezone.now() - timedelta(minutes=1)).isoformat()}}
+        elif name in JUDGE_WITHDRAWALS:
+            from tests.census.adapters.d02_workflow_worlds import envelope
+
+            judging = batch16.judging
+            bindings, _, _, witness = judging.control(judging.LIST, world, judge or world.actor)
+            bindings["assignment_id"] = witness.pk
+            body = envelope(witness.version, reason="D07 judge withdrawal")
+        elif (name, op.method) == ROLE_DETAIL:
+            from tests.census.adapters.d07_sweep_batch17_contributions import role_control
+
+            bindings, _, _, witness = role_control(("roles-approve", "POST"), world)
+        else:
+            witness = batch10.memberships.new_member(world)
+            bindings = {"makerspace_id": world.space.pk, "user_id": witness.user_id}
+    return prepare_command(op, world, transport, bindings, body, None, route_defaults=False), witness
+
+
+def matrix_policy(op, default):
+    case = op.bare_name, op.method
+    if case == ("admin-donation-settings", "GET"):
+        return frozenset({("identity", frozenset()), ("any", frozenset({"manage_donations", "view_finance"}))})
+    if op.bare_name in {"ledger", "ledger-export"}:
+        return frozenset({("any_except", frozenset({"view_inventory", "refuse_handout_only"}))})
+    if case == ROLE_DETAIL or op.bare_name in JUDGE_WITHDRAWALS:
+        return frozenset({("grant", frozenset({"manage_events"}))})
+    if case == INCLUDED_HOURS:
+        return frozenset({("any", frozenset({"manage_members", "manage_bookings"}))})
+    if op.bare_name in MACHINE_PAYMENT_ROUTES:
+        return frozenset({("filter", frozenset({"manage_machines"}))})
+    if case in batch19.procurement.DETAIL:
+        # The fixture is hardware. Printing authority alone cannot read or change it.
+        kind = ("any", frozenset({"manage_makerspace", "edit_inventory"}))
+        if op.method == "GET":
+            return frozenset({kind})
+        return frozenset({kind, ("all", frozenset({"edit_inventory"}))})
+    return default
+
+
+def assert_matrix_witness(op, prepared, response, witness):
+    case = op.bare_name, op.method
+    if op.bare_name == batch03.SPONSOR_RESUME:
+        assert response["Content-Length"] == str(len(witness))
+        assert sorted(part.strip() for part in response["Cache-Control"].split(",")) == ["no-store", "private"]
+    elif op.bare_name in JUDGE_WITHDRAWALS:
+        expected = "recused" if op.bare_name.endswith("recuse") else "skipped"
+        assert response.data == {"id": witness.pk, "event_id": witness.event_id, "version": witness.version + 1,
+                                 "state": expected, "allowed_actions": []}
+    elif case == ROLE_DETAIL:
+        assert (response.data["id"], response.data["event_id"], response.data["state"]) == (
+            witness.pk, witness.event_id, witness.state)
+    elif case == INCLUDED_HOURS:
+        assert response.data == {"member_id": witness.user_id, "enabled": True, "pools": []}
+    elif op.bare_name in MACHINE_PAYMENT_ROUTES:
+        from apps.payments.maker_checker import requires_confirmation
+        from apps.payments.models import Payment
+
+        expected = Payment.Status.WAIVED
+        if op.bare_name.endswith("mark-offline"):
+            expected = Payment.Status.PENDING if requires_confirmation(witness.makerspace) else Payment.Status.PAID_OFFLINE
+        assert (response.data["id"], response.data["status"]) == (witness.pk, expected)
+    else:
+        batch03.assert_control(op, prepared, response, witness)
 
 
 def seed_existing_sweep_control(op, local, transport, *, fixture_storage=None):
@@ -798,12 +897,27 @@ def sweep_io(op):
 def assert_role_matrix(op, world, settings, transport, *, committed=False):
     # 1290 sweep: provide per-case doubles for external bytes at the storage boundary; backend/apps/makerspaces/event_asset_work.py:65-89 and backend/apps/machines/storage.py:194-215
     # 1290 sweep: the attachment fixture writes to the same bucket the handler uses for signing; backend/apps/makerspaces/application_files.py:139-161 and application_files_serve.py:22-33
-    with sweep_io(op) as fixture_storage:
+    from contextlib import ExitStack
+    from unittest.mock import patch
+
+    with ExitStack() as stack:
+        fixture_storage = stack.enter_context(sweep_io(op))
+        if committed and op.bare_name in batch02.BADGE_PRINT_ROUTES:
+            from tests.census.adapters.d02_construction_keys import construction_keys
+
+            stack.enter_context(construction_keys(world.home))
         # 1290 sweep: roll back the route-local room, credential and campaign seeds after the complete role roster; backend/apps/bookings/services_spaces.py:130-171 and backend/apps/events/services_broadcasts.py:82-113
         # 1290 sweep: isolate the seeds per operation and transport while leaving durable media outside atomic blocks; backend/apps/bookings/services_website.py:36-74 and backend/apps/card_designs/resolution.py:75-104
         # 1290 sweep: isolate the route-local credentials, station password and drafts; backend/apps/events/views_checkin_station_admin.py:98-107 and programme/broadcast_draft.py:25-28
         case = op.bare_name, op.method
+        if case in {batch09.hosting.ONBOARD, batch09.hosting.SUBDOMAIN_CREATE, batch19.admin.EDITOR}:
+            # Both managed-host middleware and page revisions validate the request Host.
+            settings.INFRA_HOSTS = {*settings.INFRA_HOSTS, "testserver"}
+            for pair in world.transports.values():
+                stack.enter_context(patch.dict(pair[transport].defaults, {"HTTP_HOST": "testserver"}))
         if not committed and (op.bare_name in batch03.FIXTURE_ROUTES
+                              or op.bare_name in MACHINE_PAYMENT_ROUTES | JUDGE_WITHDRAWALS
+                              or case in {ROLE_DETAIL, INCLUDED_HOURS}
                               or case in BATCH04_CASES | batch05_events.CASES | batch05_cards.CASES | BATCH06_CASES
                               or case in batch07.CASES | batch08.CASES | batch09.CASES | batch10.CASES
                               or case in batch13.CASES  # 1290 sweep: isolate form edits, channel state and tenant fixtures across transports; backend/apps/makerspaces/membership_admission_settings.py:102-150 and backend/apps/integrations/notification_configuration.py:20-82
@@ -853,6 +967,136 @@ def assert_retired_whatsapp_writer(world, clients, prepared, clauses):
             transaction.set_rollback(True)
 
 
+def assert_browser_callback(op, world, settings, transport):
+    from secrets import token_urlsafe
+    from unittest.mock import patch
+    from cryptography.fernet import Fernet
+    from django.core.cache import cache
+    from rest_framework.test import APIClient
+    from apps.accounts.models_social import PlatformSocialAuthSettings, SocialIdentity
+    from apps.accounts.models_oidc import OidcProvider
+    from apps.accounts.models_oidc_browser import OidcBrowserAttempt
+    from apps.accounts.oidc_browser_attempts import _digest
+    from tests.accounts.oidc_browser_helpers import ORIGIN, REDIRECT_URI, metadata
+    from tests.accounts.test_github_auth import REDIRECT, START
+    from tests.census.adapters.d07_sweep_login_protocols import github_login, identity_provider, MFA_FIELDS
+    from tests.census.assertions_census_D07 import require_success, rollback_block
+
+    settings.CORS_ALLOWED_ORIGINS = [*settings.CORS_ALLOWED_ORIGINS, ORIGIN]
+    github = op.bare_name == GITHUB_CALLBACK
+    with rollback_block():
+        if github:
+            settings.API_CLIENT_ENC_KEY = Fernet.generate_key().decode()
+            config = PlatformSocialAuthSettings.load()
+            config.github_client_id = "d07-browser-client"
+            config.set_github_client_secret("d07-provider-secret")
+            config.save()
+        else:
+            sign, jwks = identity_provider("social-oidc", settings, device=False)
+            provider = OidcProvider.objects.get(slug="d07-census")
+        for role in ROLE_CATALOG:
+            actor = world.actors[role.slug]
+            browser = APIClient(HTTP_ORIGIN=ORIGIN)
+            with rollback_block():
+                cache.clear()
+                if github:
+                    nonce = token_urlsafe(48)
+                    started = browser.post(START, {"redirect_uri": REDIRECT, "nonce": nonce}, format="json")
+                else:
+                    with patch("apps.accounts.oidc_browser_http._json_request", return_value=metadata(provider)):
+                        started = browser.post(f"/api/v1/auth/social/oidc/{provider.slug}/authorize",
+                                               {"redirect_uri": REDIRECT_URI}, format="json")
+                    nonce = started.data.get("nonce")
+                assert answer(started) == (200, None), (op.key, role.slug, started.data)
+                body = {"code": "d07-browser-code", "state": started.data["state"], "nonce": nonce}
+                attempt = OidcBrowserAttempt.objects.get(state_digest=_digest("state", body["state"]))
+                if transport == "native":
+                    command = SimpleNamespace(operation=op, body=body, bindings={})
+                    response = refused_request(world.transports[role.slug]["native"], command)
+                    assert (*answer(response), response.data["detail"]) == (
+                        *REFUSAL, "Makerspace target could not be resolved.")
+                    attempt.refresh_from_db()
+                    assert attempt.consumed_at is None and not response.cookies
+                if github:
+                    with patch("apps.accounts.github_http._json_request") as outbound:
+                        refused = send(APIClient(), op, body=body)
+                    assert answer(refused) == (401, "social_invalid") and not refused.cookies
+                    outbound.assert_not_called()
+                    github_login(op, actor, staff=role.slug != "member", device=False)
+                else:
+                    subject = f"d07-oidc-{actor.pk}"
+                    SocialIdentity.objects.create(user=actor, provider=provider.provider_key, provider_sub=subject)
+                    document = metadata(provider)
+
+                    def exchange(method, url, *, data=None, **_kwargs):
+                        if method == "get":
+                            assert url == f"{provider.issuer}/.well-known/openid-configuration"
+                            return document
+                        assert (method, url) == ("post", document["token_endpoint"])
+                        assert (data["code_verifier"], data["redirect_uri"], data["code"]) == (
+                            attempt.code_verifier, REDIRECT_URI, body["code"])
+                        return {"id_token": sign(subject, actor.email, nonce)}
+
+                    with jwks, patch("apps.accounts.oidc_browser_http._json_request", side_effect=exchange):
+                        response = send(browser, op, body=body)
+                    if role.slug == "member":
+                        from rest_framework_simplejwt.tokens import AccessToken
+
+                        require_success(op, response)
+                        assert response.data["user"]["id"] == actor.pk
+                        assert AccessToken(response.data["access"])["surface"] == "member"
+                        assert response.cookies["refresh_token"]["httponly"]
+                    else:
+                        from apps.accounts.mfa_challenges import digest
+                        from apps.accounts.models_mfa import MFAChallenge
+
+                        require_success(op, response, (200, None, MFA_FIELDS))
+                        assert response.data["mfa_required"] is True and not response.cookies
+                        assert MFAChallenge.objects.get(
+                            token_digest=digest(response.data["challenge"])).user_id == actor.pk
+                transaction.set_rollback(True)
+        transaction.set_rollback(True)
+
+
+def assert_native_social_identity(op, world, clients):
+    from rest_framework.test import APIClient
+    from apps.accounts.services_device_tokens import issue_device_token_pair
+    from tests.accounts.account_factories import device_grant
+    from tests.census.assertions_census_D07 import rollback_block
+
+    bindings = {"provider": "github"} if op.method == "DELETE" else {}
+    prepared = SimpleNamespace(operation=op, body=None, bindings=bindings)
+    for role in ROLE_CATALOG:
+        blocked = refused_request(clients[role.slug], prepared)
+        assert (*answer(blocked), blocked.data["detail"]) == (*REFUSAL, "Makerspace target could not be resolved.")
+        with rollback_block():
+            actor = world.actors[role.slug]
+            actor = type(actor).objects.get(pk=actor.pk)
+            access, _, _ = issue_device_token_pair(actor, device_grant(actor))
+            member = APIClient(HTTP_AUTHORIZATION=f"Bearer {access}")
+            batch20.social.identity_command(op, member, actor)
+            transaction.set_rollback(True)
+
+
+def assert_uncovered_schedule(prepared, response, client, world, transport):
+    from dataclasses import replace
+    from django.utils import timezone
+    from apps.maintenance.models import MaintenanceSchedule
+    from tests.census.inventory_census_D07 import MISSING
+
+    machine = world.base.rows[world.base.away.pk]["machines.Machine"]
+    schedule = MaintenanceSchedule.objects.create(
+        machine=machine, description="D07 foreign schedule", interval_days=7, next_due=timezone.localdate(),
+    )
+    missing, foreign = [
+        refused_request(client, replace(prepared, bindings={**prepared.bindings, "pk": pk}))
+        for pk in (MISSING, schedule.pk)
+    ]
+    expected = REFUSAL if transport == "native" else (404, "not_found")
+    assert answer(response) == answer(foreign) == answer(missing) == expected
+    assert response.content == foreign.content == missing.content
+
+
 def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixture_storage=None):  # 1290 sweep: share the role checks across fixtures with different transaction boundaries; backend/apps/payments/event_payouts/transactions.py:19-24,75
     from functools import partial  # 1290 sweep: share the role checks across fixtures with different transaction boundaries; backend/apps/payments/event_payouts/transactions.py:19-24,75
     from tests.census.adapters.d07_authority import ADMITTED, policy_for, recorded_authority, verdict, verify_policy
@@ -868,6 +1112,12 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
     refresh_reauth(world)
     clients = {slug: pair[transport] for slug, pair in world.transports.items()}
     case = op.bare_name, op.method
+    if op.bare_name == OIDC_CALLBACK or (op.bare_name == GITHUB_CALLBACK and transport == "native"):
+        assert_browser_callback(op, world, settings, transport)
+        return
+    if transport == "native" and case in {(batch20.social.LIST, "GET"), (batch20.social.DELETE, "DELETE")}:
+        assert_native_social_identity(op, world, clients)
+        return
     if case in batch20.social.CASES:
         batch20.social.assert_protocol(op, world, settings, transport, refused_request)  # 1290 sweep: prove protocol transport, signed session and account-owned identities per role; backend/apps/accounts/views_github_native.py:60-81 and views_social_link_browser.py:41-100
         return
@@ -899,10 +1149,6 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
             wanted = ("Native member sessions cannot use delegated authority." if role.slug == "member"
                       else "Makerspace target could not be resolved.")
             assert got == (*REFUSAL, wanted), (op.key, role.slug, got)
-        return
-    from tests.census.adapters.d07_payout_native import assert_role_refused, native_session_refused
-    if native_session_refused(op, transport):  # decision 226g: payee/payout money refuses a native device grant before any role is read
-        assert_role_refused(op, world, clients, ROLE_CATALOG, refused_request, answer)
         return
     early = early_answer(op)
     if early is not None:
@@ -958,8 +1204,8 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
     from tests.census.oracles_census_D07 import native_session_only
     session_only = native_session_only(op, transport)
     if session_only is not None:
-        # Payee money is session-only: `require_full_session` is the handler's first line, so every STAFF-class actor gets
-        # the decided refusal; the member is refused at the route by the surface policy, before the view.
+        # Valid local inputs reach the full-session check for staff. The member
+        # grant is refused by surface policy before the view.
         for role in ROLE_CATALOG:
             wanted = REFUSAL if role.slug == "member" else session_only
             got = answer(refused_request(clients[role.slug], prepared))
@@ -972,7 +1218,8 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
         return
     is_card_submit = case == batch04_cards.SUBMIT
     control_slug = "event_manager" if is_card_submit else "space_manager"
-    clauses = batch04_cards.SUBMIT_EDITOR_POLICY if is_card_submit else batch20.authority(case, policy_for(op))  # 1290 sweep: verify the action required by the seeded stocktake variance branch; backend/apps/operations/views_stocktake.py:131-161
+    clauses = (batch04_cards.SUBMIT_EDITOR_POLICY if is_card_submit
+               else matrix_policy(op, batch20.authority(case, policy_for(op))))
     if is_card_submit:
         assert verdict(clauses, control_slug, held(control_slug)) == ADMITTED
         assert "approve_card_designs" not in held(control_slug)
@@ -986,8 +1233,9 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
     else:  # 1290 sweep: retain the exact admitted response check and use the reviewed CSV witness; backend/apps/payments/event_payouts/views_finance.py:138-146
         contract = success_contract(op)  # 1290 sweep: retain the exact admitted response check and use the reviewed CSV witness; backend/apps/payments/event_payouts/views_finance.py:138-146
     # 1290 sweep: asset upload needs autocommit in setup, but the subsequent read/delete must leave the same row for every role; backend/apps/events/services_website_assets.py:20-26,81-96
-    admit_request = partial(admitted_request, committed=committed and case not in (
-        batch07.events.ASSETS | batch11.series.ASSETS | {batch20.rows.READ, batch20.rows.DELETE}))  # 1290 sweep: retain committed image subjects during read/delete probes; backend/apps/makerspaces/public_page_assets.py:93-108 and backend/apps/events/services_website_assets.py:81-96
+    admit_request = partial(admitted_request, committed=committed and op.bare_name not in batch02.BADGE_PRINT_ROUTES
+                            and case not in batch07.events.ASSETS | batch11.series.ASSETS | {
+                                batch20.rows.READ, batch20.rows.DELETE})
     control_actor = world.actors[control_slug]
     standing_route = op.bare_name if case in batch20.rows.PICKERS else None  # 1290 sweep: observe the real pre-handler standing gate for reviewed pickers; backend/apps/accounts/surface_policy.py:178-212,276-281
     with recorded_authority(control_actor, world.home.pk, standing_route=standing_route) as log:
@@ -1009,7 +1257,7 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
                                                "handout_only": rbac.is_handout_only(control_actor, world.home.pk)}) from refusal
     verify_policy(clauses, log)
     # 1290 sweep: confirm exactly which booking, image order, broadcast or private file was returned; backend/apps/bookings/views_arrival.py:50-57, views_gallery.py:116-127 and backend/apps/events/views_broadcasts.py:79-92
-    batch03.assert_control(op, prepared, control, witness)
+    assert_matrix_witness(op, prepared, control, witness)
     # 1290 sweep: bind each existing success witness to the row or private bytes created for the control; backend/apps/bookings/views_arrival.py:44-48,64-73 and backend/apps/card_designs/views_history.py:78-84
     batch04_bookings.assert_control(op, prepared, control, witness)
     batch04_cards.assert_control(op, prepared, control, witness)
@@ -1096,6 +1344,8 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
                 op.bare_name == "to-buy-counts" and not {"edit_inventory", "manage_makerspace"} & held(role.slug))):
             decided = "filtered"
         expected, rows = expectation(decided, contract)
+        if uncovered_technician and transport == "native":
+            expected = REFUSAL  # Native object admission uses the same typed refusal for all three IDs.
         if scoped_rows is not None:
             expected, rows = (200, None), scoped_rows  # 1290 sweep: assert the full filtered response and code; backend/apps/inventory/views_consumables.py:84-89 and backend/apps/operations/views_consumable_shortages.py:40-46
         if op.bare_name == "to-buy-counts" and decided == "filtered":  # 1290 sweep: the scoped count is a zero map, not a paginated list; backend/apps/procurement/views_counts.py:42-50
@@ -1113,6 +1363,16 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
         # 1290 sweep: issue fresh actor-owned leases, drafts and job witnesses only to admitted roles; backend/apps/events/services_checkin_sync.py:36-47, programme/broadcast_draft.py:25-28 and backend/apps/card_designs/jobs.py:152-158
         role_prepared, role_witness = prepared, witness
         if decided == ADMITTED:
+            if op.bare_name in JUDGE_WITHDRAWALS:
+                from dataclasses import replace
+                from tests.census.inventory_census_D07 import MISSING
+
+                peer = refused_request(clients[role.slug], prepared)
+                missing = refused_request(clients[role.slug], replace(
+                    prepared, bindings={**prepared.bindings, "assignment_id": MISSING}))
+                assert answer(peer) == answer(missing) == (404, "not_found"), (op.key, role.slug, peer.data)
+                assert peer.content == missing.content
+                role_prepared, role_witness = seed_role_control(op, local, transport, judge=world.actors[role.slug])
             batch05_events.assert_actor_binding(op, clients[role.slug], prepared, refused_request)
             role_prepared, role_witness = batch05_events.for_actor(op, prepared, witness, world.actors[role.slug])
             role_witness = batch05_cards.for_actor(op, role_witness, local, world.actors[role.slug])
@@ -1165,15 +1425,12 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
                 bindings={**prepared.bindings, selector: MISSING}))
             assert answer(missing) == (404, "not_found") and response.data == missing.data
         if uncovered_technician:
-            from dataclasses import replace
-            from tests.census.inventory_census_D07 import MISSING
-
-            missing = refused_request(clients[role.slug],
-                replace(prepared, bindings={**prepared.bindings, "pk": MISSING}))
-            assert answer(missing) == (404, "not_found")
-            assert response.data == missing.data
+            assert_uncovered_schedule(prepared, response, clients[role.slug], world, transport)
         if decided == ADMITTED:
             require_success(op, response, contract)
+            if (op.bare_name in JUDGE_WITHDRAWALS | MACHINE_PAYMENT_ROUTES
+                    or case in {ROLE_DETAIL, INCLUDED_HOURS}):
+                assert_matrix_witness(op, role_prepared, response, role_witness)
             batch05_events.assert_control(op, response, role_witness)
             batch05_cards.assert_control(op, response, role_witness)
             # 1290 sweep: prove each admitted actor performed the same addressed command; backend/apps/events/views_series.py:64-70 and views_ticketing_staff.py:136-171

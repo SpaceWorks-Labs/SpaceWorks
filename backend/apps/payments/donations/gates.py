@@ -131,7 +131,8 @@ def staff_space(actor, makerspace_id, key, *, record=False):
     if space is None:
         raise NotFound(gettext("Makerspace not found."))
     if read_action(actor, makerspace_id) is None:
-        from apps.admin_api.permissions import deny_local; deny_local(actor, space.pk)  # staff: 403; no staff standing: 404 (733)
+        from apps.admin_api.permissions import deny_local
+        deny_local(actor, space.pk, before=lambda _space_id: require_feature(space, key))
     require_feature(space, key)
     if record and not may_record(actor, makerspace_id):
         raise PermissionDenied({"detail": gettext("Recording money needs manage_donations or record_payment."),

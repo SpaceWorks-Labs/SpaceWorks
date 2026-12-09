@@ -7,7 +7,6 @@ so the panel can never disagree with a price. Nothing is written, so there is no
 member's balance is read only by staff who may manage members or bookings in that space.
 """
 
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import NotFound
@@ -15,7 +14,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_any_action
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.makerspaces.servability import servable_queryset
@@ -54,10 +53,10 @@ class MemberIncludedHoursView(APIView):
                    403: OpenApiResponse(ErrorSerializer), 404: OpenApiResponse(ErrorSerializer)},
     )
     def get(self, request, makerspace_id, user_id):
-        allowed = rbac.makerspaces_for_actions(request.user, rbac.Action.MANAGE_MEMBERS, rbac.Action.MANAGE_BOOKINGS)
-        if allowed is not rbac.ALL and makerspace_id not in allowed:
-            raise NotFound()
-        space = get_object_or_404(servable_queryset(Makerspace.objects.all()), pk=makerspace_id)
+        space = gate_local_any_action(
+            request.user, (rbac.Action.MANAGE_MEMBERS, rbac.Action.MANAGE_BOOKINGS),
+            servable_queryset(Makerspace.objects.all()), field="pk", pk=makerspace_id,
+        )
         membership = MakerspaceMembership.objects.filter(
             makerspace=space, user_id=user_id).select_related("user").first()
         if membership is None:

@@ -6,7 +6,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, require_action
+from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, gate_local_action
+from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.models import Makerspace
 from apps.operations import ledger
@@ -19,8 +20,8 @@ from apps.operations.report_exports_provenance import (
     export_filters,
 )
 from apps.operations.serializers import EmptySerializer, LedgerResponseSerializer
+from apps.operations.views_report_helpers import refuse_handout_only
 from apps.operations.views_reports import (
-    _makerspace_for_inventory_view,
     _page_params,
     _require_superadmin,
 )
@@ -76,6 +77,18 @@ AGGREGATE_LEDGER_EXPORT_PARAMETERS = [
 ]
 
 
+def _makerspace_for_ledger(actor, makerspace_id):
+    def require_inventory(space):
+        require_module(space, "public_inventory")
+
+    space = gate_local_action(
+        actor, rbac.Action.VIEW_INVENTORY, Makerspace.objects.all(), field="pk",
+        pk=makerspace_id, before=require_inventory,
+    )
+    require_inventory(space)
+    return refuse_handout_only(actor, space)
+
+
 class LedgerView(APIView):
     permission_classes = [IsActiveStaff]
     serializer_class = LedgerResponseSerializer
@@ -85,12 +98,10 @@ class LedgerView(APIView):
         summary="List outstanding inventory loans",
         request=None,
         parameters=LEDGER_PARAMETERS,
-        responses={200: LedgerResponseSerializer},
+        responses={200: LedgerResponseSerializer, 403: ErrorSerializer, 404: ErrorSerializer},
     )
     def get(self, request, makerspace_id, *args, **kwargs):
-        makerspace = _makerspace_for_inventory_view(request.user, makerspace_id)
-        require_action(request.user, rbac.Action.VIEW_INVENTORY, makerspace.id)
-        require_module(makerspace, "public_inventory")
+        makerspace = _makerspace_for_ledger(request.user, makerspace_id)
         return Response(_ledger_payload(makerspace.id, request))
 
 
@@ -122,12 +133,12 @@ class LedgerExportView(APIView):
         responses={
             (200, "text/csv"): OpenApiTypes.STR,
             (200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"): OpenApiTypes.BINARY,
+            403: ErrorSerializer,
+            404: ErrorSerializer,
         },
     )
     def get(self, request, makerspace_id, *args, **kwargs):
-        makerspace = _makerspace_for_inventory_view(request.user, makerspace_id)
-        require_action(request.user, rbac.Action.VIEW_INVENTORY, makerspace.id)
-        require_module(makerspace, "public_inventory")
+        makerspace = _makerspace_for_ledger(request.user, makerspace_id)
         return _ledger_export_response(makerspace.id, request, f"ledger-{makerspace.slug}")
 
 

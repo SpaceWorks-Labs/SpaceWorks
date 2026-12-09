@@ -1,5 +1,6 @@
 """Staff-only private attachment endpoints for machine service requests."""
 
+from django.db.models import Q
 from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
@@ -71,25 +72,26 @@ def _narrow_files_to_machine_scope(actor, queryset):
         # action-level tenant grant, so give scoped_related_q concrete ids for its
         # plural resolver.
         manage_scope = set(queryset.values_list("makerspace_id", flat=True).distinct())
-    return queryset.filter(
-        role_scope.scoped_related_q(
-            actor,
-            manage_scope,
-            # Two routes to a machine: the file may name one directly, or reach one
-            # through the request it is attached to.
-            machine_id_paths=(
-                "machine_id",
-                "service_request__assigned_machine_id",
-                "service_request__bucket__machine_id",
-            ),
-            type_id_paths=(
-                "machine__machine_type_id",
-                "service_request__assigned_machine__machine_type_id",
-                "service_request__bucket__machine__machine_type_id",
-                "service_request__queue__machine_type_id",
-            ),
-        )
-    ).distinct()
+    attached_or_machine = role_scope.scoped_related_q(
+        actor,
+        manage_scope,
+        # A file can name a machine or reach one through its attached request.
+        machine_id_paths=(
+            "machine_id",
+            "service_request__assigned_machine_id",
+            "service_request__bucket__machine_id",
+        ),
+        type_id_paths=(
+            "machine__machine_type_id",
+            "service_request__assigned_machine__machine_type_id",
+            "service_request__bucket__machine__machine_type_id",
+            "service_request__queue__machine_type_id",
+        ),
+    )
+    # A staged queue upload has neither a machine nor a service-request link.
+    staged_queue = Q(service_request__isnull=True, attached_at__isnull=True, machine__isnull=True)
+    staged_queue &= role_scope.scoped_related_q(actor, manage_scope, type_id_paths=("queue__machine_type_id",))
+    return queryset.filter(attached_or_machine | staged_queue).distinct()
 
 
 class MachineServiceFilePresignView(APIView):

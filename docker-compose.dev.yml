@@ -44,6 +44,8 @@ services:
       THROTTLE_MFA_VERIFY: ${THROTTLE_MFA_VERIFY:-200/min}
       # The per-account budget (20/hour in production) covers every suite sign-in of the one seeded manager.
       THROTTLE_MFA_USER: ${THROTTLE_MFA_USER:-2000/hour}
+      # The suite registers many seeded members for events from one IP (production: 10/hour).
+      THROTTLE_EVENT_REGISTER: ${THROTTLE_EVENT_REGISTER:-300/hour}
       # Vite proxies with changeOrigin, so Django can see `Host: backend`.
       ALLOWED_HOSTS: localhost,127.0.0.1,backend
       # Docker Desktop hands the container the bridge gateway, never loopback, so the

@@ -22,13 +22,15 @@ it("carries DetailLayout's drawer width class so its width and stacking rules st
   expect(host).toHaveClass("sw-detail-drawer", "sw-detail-drawer-720");
 });
 
-it("keeps a dialog opened from inside another dialog in that dialog's layer", () => {
+it("gives a dialog opened from inside another dialog its own layer outside the covered one", () => {
+  // The covered dialog's layer turns inert while the new one is on top; a child of it would be inert too
+  // (dialogStack.test.tsx pins the inert state once the stack settles).
   const confirm = vi.fn();
   render(<Modal open title="Edit tool" onClose={() => {}}>
     <ConfirmDialog open title="Discard changes?" message="Unsaved edits are lost." onConfirm={confirm} onCancel={() => {}} />
   </Modal>);
   const outer = screen.getByRole("dialog", { name: "Edit tool" });
-  expect(outer.contains(screen.getByRole("dialog", { name: "Discard changes?" }))).toBe(true);
+  expect(outer.contains(screen.getByRole("dialog", { name: "Discard changes?" }))).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
   expect(confirm).toHaveBeenCalledOnce();
 });

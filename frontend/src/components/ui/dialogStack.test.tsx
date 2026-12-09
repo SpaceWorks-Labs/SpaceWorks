@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { DetailDrawer } from "./DetailDrawer";
 import { Modal } from "./Modal";
 import QrScanner from "./QrScanner";
 
@@ -60,6 +61,34 @@ async function openScanner() {
 }
 
 describe("dialog stack", () => {
+  it("keeps a modal opened inside a detail drawer outside the covered inert layer", async () => {
+    function NestedDialog() {
+      const [open, setOpen] = useState(false);
+      return <DetailDrawer open title="Item details" onClose={() => undefined}>
+        <button onClick={() => setOpen(true)}>Change tracking</button>
+        <Modal open={open} title="Confirm tracking" onClose={() => setOpen(false)}>
+          <button>Confirm conversion</button>
+        </Modal>
+      </DetailDrawer>;
+    }
+
+    render(<NestedDialog />);
+    const opener = screen.getByRole("button", { name: "Change tracking" });
+    opener.focus();
+    fireEvent.click(opener);
+
+    const child = await screen.findByRole("dialog", { name: "Confirm tracking" });
+    expect(child).toHaveAttribute("aria-modal", "true");
+    expect(child.closest("[inert]")).toBeNull();
+    expect(opener.closest("[inert]")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Confirm conversion" })).toHaveFocus();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+
+    await waitFor(() => expect(opener).toHaveFocus());
+    expect(opener.closest("[inert]")).toBeNull();
+  });
+
   it("closes only the scanner on Escape and restores its exact opener", async () => {
     render(<DialogHarness />);
     const opener = await openScanner();

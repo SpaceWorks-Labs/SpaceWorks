@@ -13,16 +13,16 @@ const CARRIED_CLASSES = ["sw-kiosk", "sw-detail-drawer", "sw-detail-drawer-640",
  * Renders a fixed overlay (modal, drawer) at the end of <body>, so an ancestor that is a CSS
  * container (`@container`), transformed or filtered cannot become its containing block and shrink
  * it to that box. Tenant colours are inline custom properties on a page wrapper, so the nearest
- * value of each is copied across, as are the page classes above. An overlay opened from inside
- * another overlay stays inline: its parent already sits at the top of the document.
+ * value of each is copied across, as are the page classes above. A nested overlay that
+ * makes its parent inert needs its own host outside that parent.
  */
-export function OverlayPortal({ children }: { children: ReactNode }) {
-  const nested = useContext(OverlayPortalContext);
+export function OverlayPortal({ children, independent = false }: { children: ReactNode; independent?: boolean }) {
+  const inline = useContext(OverlayPortalContext) && !independent;
   const anchor = useRef<HTMLSpanElement>(null);
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const target = host.current;
-    if (nested || !target) return;
+    if (inline || !target) return;
     const seen = new Set<string>();
     for (let node = anchor.current?.parentElement; node && node !== document.documentElement; node = node.parentElement) {
       for (let index = 0; index < node.style.length; index++) {
@@ -34,7 +34,7 @@ export function OverlayPortal({ children }: { children: ReactNode }) {
       CARRIED_CLASSES.forEach(name => { if (node!.classList.contains(name)) target.classList.add(name); });
     }
   });
-  if (nested || typeof document === "undefined") return <>{children}</>;
+  if (inline || typeof document === "undefined") return <>{children}</>;
   return <>
     <span ref={anchor} hidden />
     {createPortal(<div data-replay-block ref={host} style={{ display: "contents" }}>

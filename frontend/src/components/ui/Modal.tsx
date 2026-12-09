@@ -114,7 +114,7 @@ export function Modal({
   if (!presence.present) return null;
 
   return (
-    <OverlayPortal>
+    <OverlayPortal independent>
     <div
       ref={layerRef}
       inert={!amTop || presence.closing}

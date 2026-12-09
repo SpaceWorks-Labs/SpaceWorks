@@ -42,12 +42,13 @@ def test_staff_without_the_route_action_gets_403_and_an_outsider_gets_the_missin
     assert foreign.content == missing.content
 
 
-def test_donation_settings_checks_the_feature_before_refusing_staff_without_finance_authority():
+def test_donation_settings_refuse_staff_without_finance_authority_before_the_feature_gate():
+    # CX14, ratified in decision 1239: donation standing is decided before the feature switch.
     space = live_space("d07-reg-donations", MODULE_KEYS, features=[])
     client = bearer_client(staff_account(space, "d07-donation-event-manager", "event_manager"))
     url = f"/api/v1/admin/makerspace/{space.pk}/donations/settings"
 
-    assert result(client.get(url)) == (404, "feature_disabled")
+    assert result(client.get(url)) == (403, "permission_denied")
     space.enabled_features = [DONATIONS]
     space.save(update_fields=["enabled_features"])
     assert result(client.get(url)) == (403, "permission_denied")

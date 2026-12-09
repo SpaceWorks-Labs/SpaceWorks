@@ -7,7 +7,6 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, gate_local_action
-from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.models import Makerspace
 from apps.operations import ledger
@@ -77,16 +76,11 @@ AGGREGATE_LEDGER_EXPORT_PARAMETERS = [
 ]
 
 
-def _makerspace_for_ledger(actor, makerspace_id):
-    def require_inventory(space):
-        require_module(space, "public_inventory")
-
-    space = gate_local_action(
-        actor, rbac.Action.VIEW_INVENTORY, Makerspace.objects.all(), field="pk",
-        pk=makerspace_id, before=require_inventory,
-    )
-    require_inventory(space)
-    return refuse_handout_only(actor, space)
+def _gate_ledger(actor, makerspace_id, module_gate):
+    """593/733: a missing or invisible space answers 404; local staff without view_inventory get 403, after
+    the public_inventory module gate (673), which each view passes so its own module read stays in its body."""
+    return gate_local_action(actor, rbac.Action.VIEW_INVENTORY, Makerspace.objects.all(), field="pk",
+                             pk=makerspace_id, before=module_gate)
 
 
 class LedgerView(APIView):
@@ -98,10 +92,13 @@ class LedgerView(APIView):
         summary="List outstanding inventory loans",
         request=None,
         parameters=LEDGER_PARAMETERS,
-        responses={200: LedgerResponseSerializer, 403: ErrorSerializer, 404: ErrorSerializer},
+        responses={200: LedgerResponseSerializer},
     )
     def get(self, request, makerspace_id, *args, **kwargs):
-        makerspace = _makerspace_for_ledger(request.user, makerspace_id)
+        makerspace = _gate_ledger(request.user, makerspace_id,
+                                  lambda sid: require_module(sid, "public_inventory"))
+        require_module(makerspace, "public_inventory")
+        refuse_handout_only(request.user, makerspace)
         return Response(_ledger_payload(makerspace.id, request))
 
 
@@ -133,12 +130,13 @@ class LedgerExportView(APIView):
         responses={
             (200, "text/csv"): OpenApiTypes.STR,
             (200, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"): OpenApiTypes.BINARY,
-            403: ErrorSerializer,
-            404: ErrorSerializer,
         },
     )
     def get(self, request, makerspace_id, *args, **kwargs):
-        makerspace = _makerspace_for_ledger(request.user, makerspace_id)
+        makerspace = _gate_ledger(request.user, makerspace_id,
+                                  lambda sid: require_module(sid, "public_inventory"))
+        require_module(makerspace, "public_inventory")
+        refuse_handout_only(request.user, makerspace)
         return _ledger_export_response(makerspace.id, request, f"ledger-{makerspace.slug}")
 
 

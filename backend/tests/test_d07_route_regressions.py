@@ -10,6 +10,7 @@ from apps.machines.models import MachineType, ServiceQueue, ServiceRequestFile
 from apps.makerspaces.models import MakerspaceMembership
 from apps.payments.donations.gates import DONATIONS
 from tests.accounts.account_factories import device_grant
+from tests.accounts.mfa_helpers import enrolled
 from tests.events.checkin_helpers import make_member
 from tests.fixed_roles.helpers import staff_account
 from tests.modules.switch_matrix_helpers import MODULE_KEYS, live_space
@@ -20,7 +21,7 @@ MISSING = 2**62
 
 
 def result(response):
-    return response.status_code, getattr(response, "data", {}).get("code")
+    return response.status_code, (getattr(response, "data", None) or {}).get("code")
 
 
 @pytest.mark.parametrize("suffix", ["ledger", "ledger/export", "included-hours"])
@@ -61,7 +62,10 @@ def test_legacy_revoke_resolves_the_staff_track_and_conceals_foreign_rows(native
     local_row = MakerspaceMembership.staff_tracks.get(makerspace=home, user=local)
     foreign_row = MakerspaceMembership.staff_tracks.get(makerspace=away, user=foreign)
     if native:
-        access, _, family = issue_device_token_pair(manager, device_grant(manager, staff_makerspace_id=home.pk))
+        grant = device_grant(manager, staff_makerspace_id=home.pk)
+        row, _secret = enrolled(manager)  # a native staff grant needs verified MFA
+        manager._mfa_verified_version, manager._mfa_method = str(row.version), "totp"
+        access, _, family = issue_device_token_pair(manager, grant)
         ReauthenticationSession.objects.create(
             session_id=f"device:{family.pk}", user=manager, surface="member",
             auth_time=timezone.now(), **versions(manager),

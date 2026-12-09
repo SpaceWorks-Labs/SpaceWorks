@@ -1374,7 +1374,8 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
                 assert peer.content == missing.content
                 role_prepared, role_witness = seed_role_control(op, local, transport, judge=world.actors[role.slug])
             batch05_events.assert_actor_binding(op, clients[role.slug], prepared, refused_request)
-            role_prepared, role_witness = batch05_events.for_actor(op, prepared, witness, world.actors[role.slug])
+            role_prepared, role_witness = batch05_events.for_actor(
+                op, role_prepared, role_witness, world.actors[role.slug])
             role_witness = batch05_cards.for_actor(op, role_witness, local, world.actors[role.slug])
             # 1290 sweep: supply fresh staged bytes for each admitted cover writer; backend/apps/events/programme/cover_finalize.py:71-79
             role_prepared = batch06_media.for_actor(op, role_prepared, role_witness, fixture_storage)

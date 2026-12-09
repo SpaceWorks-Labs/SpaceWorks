@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync, mkdtempSync, rmSync } from "node:fs";
+import { createServer, type RequestListener, type IncomingHttpHeaders } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -13,40 +14,72 @@ const source = ts.transpileModule(readFileSync(new URL("../src/lib/telemetry/ada
 }).outputText;
 const app = "https://app.example.test", sdk = "https://sdk.example.test";
 
-test("SDK request omits existing cookies, authorization and referrer, and ignores Set-Cookie", async ({ page, context }) => {
-  await context.addCookies([{ name: "sdk_session", value: "existing-identity", url: sdk, secure: true, httpOnly: true, sameSite: "Strict" }]);
-  await page.route(`${app}/**`, route => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>SDK privacy</title>" }));
-  let headers: Record<string, string> | undefined;
-  await page.route(`${sdk}/**`, async route => {
-    const control = route.request().url().endsWith("/control.js");
-    if (!control) headers = await route.request().allHeaders();
-    await route.fulfill({ contentType: "application/javascript", headers: {
-      "Access-Control-Allow-Origin": app, "Access-Control-Allow-Credentials": "true",
-      "Set-Cookie": `${control ? "control" : "tracking"}=response-identity; Path=/; Secure; SameSite=Strict`,
-    }, body: "window.mixpanel = { init: function () {} };" });
+async function loopbackServer(handler: RequestListener) {
+  const server = createServer(handler);
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
   });
-  await page.goto(`${app}/about`);
-  const loaded = await page.evaluate(async ({ source, sdk }) => {
-    const exports = {} as { loadMixpanel: (host: string, signal: AbortSignal) => Promise<unknown> };
-    new Function("exports", source)(exports);
-    return Boolean(await exports.loadMixpanel(sdk, new AbortController().signal));
-  }, { source, sdk });
-  expect(loaded).toBe(true); expect(headers).toBeDefined();
-  expect(headers!["cookie"]).toBeUndefined(); expect(headers!["authorization"]).toBeUndefined();
-  expect(headers!["referer"]).toBeUndefined(); expect(headers!["sec-fetch-mode"]).toBe("cors");
-  expect((await context.cookies(sdk)).map(cookie => cookie.name)).toEqual(["sdk_session"]);
+  const address = server.address();
+  if (!address || typeof address === "string") throw new Error("The loopback server did not get a TCP port");
+  return {
+    origin: `http://127.0.0.1:${address.port}`,
+    close: () => new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve())),
+  };
+}
 
-  // Positive control: the fixture/browser really can send and set cookies on this host.
-  const controlRequest = page.waitForRequest(`${sdk}/control.js`);
-  await page.evaluate(async sdk => {
-    const script = document.createElement("script"); script.crossOrigin = "use-credentials";
-    await new Promise<void>((resolve, reject) => {
-      script.onload = () => resolve(); script.onerror = () => reject(new Error("control_load_failed"));
-      script.src = `${sdk}/control.js`; document.head.append(script);
+test("SDK request omits existing cookies, authorization and referrer, and ignores Set-Cookie", async ({ page, context }) => {
+  // Observe browser-generated fetch metadata on the wire. Distinct loopback ports are
+  // cross-origin and same-site, so a credentialed request can still exercise Strict cookies.
+  let headers: IncomingHttpHeaders | undefined;
+  let controlHeaders: IncomingHttpHeaders | undefined;
+  const appServer = await loopbackServer((_request, response) => {
+    response.writeHead(200, { "Content-Type": "text/html", "Referrer-Policy": "origin" });
+    response.end("<!doctype html><title>SDK privacy</title>");
+  });
+  try {
+    const sdkServer = await loopbackServer((request, response) => {
+      const control = request.url === "/control.js";
+      if (control) controlHeaders = request.headers; else headers = request.headers;
+      response.writeHead(200, {
+        "Content-Type": "application/javascript",
+        "Access-Control-Allow-Origin": appServer.origin,
+        "Access-Control-Allow-Credentials": "true",
+        "Set-Cookie": `${control ? "control" : "tracking"}=response-identity; Path=/; SameSite=Strict`,
+      });
+      response.end("window.mixpanel = { init: function () {} };");
     });
-  }, sdk);
-  expect((await (await controlRequest).allHeaders())["cookie"]).toBe("sdk_session=existing-identity");
-  expect((await context.cookies(sdk)).map(cookie => cookie.name).sort()).toEqual(["control", "sdk_session"]);
+    try {
+      const sdk = sdkServer.origin;
+      await context.addCookies([{ name: "sdk_session", value: "existing-identity", url: sdk, httpOnly: true, sameSite: "Strict" }]);
+      await page.goto(`${appServer.origin}/about`);
+      const loaded = await page.evaluate(async ({ source, sdk }) => {
+        const exports = {} as { loadMixpanel: (host: string, signal: AbortSignal) => Promise<unknown> };
+        new Function("exports", source)(exports);
+        return Boolean(await exports.loadMixpanel(sdk, new AbortController().signal));
+      }, { source, sdk });
+      expect(loaded).toBe(true); expect(headers).toBeDefined();
+      expect(headers!["cookie"]).toBeUndefined(); expect(headers!["authorization"]).toBeUndefined();
+      expect(headers!["referer"]).toBeUndefined(); expect(headers!["sec-fetch-mode"]).toBe("cors");
+      expect((await context.cookies(sdk)).map(cookie => cookie.name)).toEqual(["sdk_session"]);
+
+      // Positive control: this browser can send cookies and a referrer and accept cookies here.
+      await page.evaluate(async sdk => {
+        const script = document.createElement("script"); script.crossOrigin = "use-credentials";
+        await new Promise<void>((resolve, reject) => {
+          script.onload = () => resolve(); script.onerror = () => reject(new Error("control_load_failed"));
+          script.src = `${sdk}/control.js`; document.head.append(script);
+        });
+      }, sdk);
+      expect(controlHeaders?.cookie).toBe("sdk_session=existing-identity");
+      expect(controlHeaders?.referer).toBe(`${appServer.origin}/`);
+      expect((await context.cookies(sdk)).map(cookie => cookie.name).sort()).toEqual(["control", "sdk_session"]);
+    } finally {
+      await sdkServer.close();
+    }
+  } finally {
+    await appServer.close();
+  }
 });
 
 test("same-origin loader refuses the SDK without making a request", async ({ page }) => {

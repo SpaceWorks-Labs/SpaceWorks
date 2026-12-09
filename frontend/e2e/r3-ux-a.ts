@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 
 import { API_URL, SEED } from "./helpers";
+import { BASE_URL } from "./r2";
 
 // Shared plumbing for lane UX-A's journey specs (UIUX-AUDIT-1.0.0, decision 1089). Every journey runs its
 // core path on a phone (375x812) and on a desktop, plus one refusal or gate-off and one failure recovery.
@@ -20,7 +21,8 @@ export async function expectNoSideScroll(page: Page) {
 export async function failOnce(page: Page, path: string | RegExp, status: number, body: Record<string, unknown> = {}, method?: string) {
   let spent = false;
   const matcher = typeof path === "string" ? (url: URL) => url.pathname.endsWith(path) : (url: URL) => path.test(url.pathname);
-  await page.route((url) => url.origin === new URL(API_URL).origin && matcher(url), async (route) => {
+  const apiOrigins = new Set([new URL(API_URL).origin, new URL(BASE_URL).origin, new URL(page.url()).origin]);
+  await page.route((url) => apiOrigins.has(url.origin) && url.pathname.startsWith("/api/v1/") && matcher(url), async (route) => {
     if (spent || (method && route.request().method() !== method)) return route.fallback();
     spent = true;
     await route.fulfill({ status, contentType: "application/json", body: JSON.stringify({ detail: `UX-A injected ${status}`, ...body }) });

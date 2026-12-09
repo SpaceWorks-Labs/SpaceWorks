@@ -15,7 +15,7 @@ for (const [label, viewport] of VIEWPORTS) {
 
     test("a member signs in and lands in the member area", async ({ page }) => {
       await memberArea(page);
-      await expect(page.getByRole("navigation", { name: "Member portal" })).toBeVisible();
+      await expect(page.getByRole("navigation", { name: label === "phone" ? "Member quick navigation" : "Member portal" })).toBeVisible();
       await expectNoSideScroll(page);
     });
   });
@@ -49,7 +49,7 @@ test("an outage on sign-in explains itself and the next attempt works", async ({
   await page.getByLabel("Email", { exact: true }).fill(MEMBER.email);
   await page.getByLabel("Password", { exact: true }).fill(MEMBER.password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByRole("alert").first()).toContainText("briefly unavailable");
+  await expect(page.getByRole("alert").filter({ hasText: "briefly unavailable" })).toBeVisible();
   await memberArea(page);
   await expect(page.getByRole("navigation", { name: "Member portal" })).toBeVisible();
 });

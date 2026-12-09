@@ -26,15 +26,14 @@ test("a repair job runs from open to closed, and another is rejected", async ({ 
     subject_type: "inventory_product", subject_id: drill!.id, title: name, description: "E2E: found at the bench.", priority: "normal",
   });
   const issue = await open(title);
-  expect(issue.state).toBe("reported");
+  expect(issue.state).toBe("triaged");
 
   await test.step("the console's Repairs queue lists the job", async () => {
     await staffConsole(page, "repairs");
     await expect(page.getByText(title).first()).toBeVisible({ timeout: 15_000 });
   });
 
-  await test.step("triaged, assigned to the manager and started", async () => {
-    expect((await staff.post<Issue>(`/admin/issues/${issue.id}/triage`, { priority: "high", note: "E2E: urgent." })).state).toBe("triaged");
+  await test.step("assigned to the manager and started", async () => {
     expect((await staff.post<Issue>(`/admin/issues/${issue.id}/assign`, { myself: true })).state).toBe("assigned");
     expect((await staff.post<Issue>(`/admin/issues/${issue.id}/start`, {})).state).toBe("in_progress");
     await staff.post(`/admin/issues/${issue.id}/work-log`, { kind: "visit", note: "E2E: replaced the chuck." });

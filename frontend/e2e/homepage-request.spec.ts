@@ -6,9 +6,15 @@ type PublicSpace = { slug: string; name: string };
 async function publicState(page: Page) {
   const config = await page.request.get(`${API_URL}/api/v1/config`);
   expect(config.ok()).toBeTruthy();
-  const spaces = await page.request.get(`${API_URL}/api/public/makerspaces/`);
-  expect(spaces.ok()).toBeTruthy();
-  return { enabled: (await config.json()).landing_enabled !== false, spaces: await spaces.json() as PublicSpace[] };
+  const spaces: PublicSpace[] = [];
+  for (let pageNumber = 1; ; pageNumber++) {
+    const response = await page.request.get(`${API_URL}/api/v1/public/makerspaces/?page=${pageNumber}`);
+    expect(response.status()).toBe(200);
+    const body = await response.json() as { results: PublicSpace[]; next: string | null };
+    spaces.push(...body.results);
+    if (!body.next) break;
+  }
+  return { enabled: (await config.json()).landing_enabled !== false, spaces };
 }
 async function hubLinks(page: Page) {
   for (const href of ["/docs", "/features", "/spaces", "https://github.com/SpaceWorks-Labs/SpaceWorks"]) {

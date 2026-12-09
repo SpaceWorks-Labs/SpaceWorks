@@ -1,7 +1,8 @@
-import { expect, test, type Page } from "@playwright/test";
+import { createHmac } from "node:crypto";
+import { expect, test, type Page, type APIRequestContext } from "@playwright/test";
 
-import { SEED } from "./helpers";
-import { StaffApi, blockThirdParty, staffConsole, unique, type Account } from "./r2";
+import { API_URL, SEED } from "./helpers";
+import { StaffApi, apiSignIn, blockThirdParty, staffConsole, unique, type Account } from "./r2";
 
 // UI-EDIT-B (decisions 1121, 1122): the staff editing journey. A Space Manager grants a role to a fresh member, changes
 // it (the removal consequence shows before save), revokes it with a reason, sees the last-Space-Manager refusal in
@@ -61,14 +62,71 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 
   });
 }
 
+function authenticatorCode(secret: string, step: number) {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  const bits = Array.from(secret.replace(/=+$/, ""), character => alphabet.indexOf(character).toString(2).padStart(5, "0")).join("");
+  const key = Buffer.from((bits.match(/.{8}/g) ?? []).map(byte => Number.parseInt(byte, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(step));
+  const digest = createHmac("sha1", key).update(counter).digest();
+  const offset = digest[digest.length - 1] & 15;
+  return String((digest.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).padStart(6, "0");
+}
+
+async function enrolledBrowser(request: APIRequestContext, account: Account) {
+  const passwordSession = new StaffApi(request, await apiSignIn(request, account), SEED.makerspaceId);
+  const { challenge } = await passwordSession.post<{ challenge: string }>("/auth/mfa", { password: account.password });
+  const enrollment = await request.post(`${API_URL}/api/v1/auth/mfa/enroll`, { data: { challenge } });
+  expect(enrollment.status()).toBe(200);
+  const { secret } = await enrollment.json() as { secret: string };
+
+  // Confirm with the previous accepted window so reauthentication can use a fresh code.
+  const step = Math.floor(Date.now() / 30_000);
+  const confirmed = await request.post(`${API_URL}/api/v1/auth/mfa/confirm`, {
+    data: { challenge, code: authenticatorCode(secret, step - 1), factor: "totp" },
+  });
+  expect(confirmed.status()).toBe(200);
+  const { access } = await confirmed.json() as { access: string };
+  const browser = new StaffApi(request, access, SEED.makerspaceId);
+  await browser.post("/auth/reauth", { password: account.password, code: authenticatorCode(secret, Math.floor(Date.now() / 30_000)) });
+  return browser;
+}
+
 test("a Space Manager sees their own row read-only, with the reason, and cannot escalate by deep link", async ({ page, request }) => {
+  test.setTimeout(120_000);
   const staff = await StaffApi.open(request);
-  const rows = await staff.get<{ results: StaffRow[] }>(`/admin/makerspaces/${staff.makerspaceId}/staff-roles/?page=1&include_revoked=0`);
-  test.skip(!rows.results.some(row => row.username === SEED.manager.username), "the seeded manager has no staff row here");
-  await staffConsole(page, "users");
-  const own = rowFor(page, SEED.manager.username);
-  await expect(own.getByText(/This is you|Only the platform administrator/)).toBeVisible();
-  await expect(own.getByRole("button", { name: "Change roles" })).toHaveCount(0);
+  const path = `/admin/makerspaces/${staff.makerspaceId}/staff-roles/`;
+  const refusal = await staff.call<{ code: string }>("GET", path, undefined, false);
+  expect(refusal.status).toBe(403);
+  expect(refusal.body.code).toBe("mfa_enrollment_required");
+
+  // Use a new manager so enrollment does not end the shared seed actor's MFA grace.
+  const username = process.env.E2E_SUPERADMIN_USERNAME;
+  const password = process.env.E2E_SUPERADMIN_PASSWORD;
+  if (!username || !password) throw new Error("Set E2E_SUPERADMIN_USERNAME and E2E_SUPERADMIN_PASSWORD for the dedicated MFA manager fixture.");
+  const platformAccount = { username, password, email: username };
+  const platform = await StaffApi.open(request, platformAccount);
+  await platform.reauth(platformAccount);
+  await staff.reauth();
+  const person = await memberWith(staff, "member", "uiea-own-manager");
+  expect(person, "create a fresh community person for the staff role").not.toBeNull();
+  const granted = await platform.post<{ staff_role: StaffRow }>(path, {
+    user_id: person!.userId, roles: ["space_manager"], machine_type_ids: [], machine_ids: [],
+  });
+  const ownPath = `${path}${granted.staff_role.id}/`;
+  try {
+    const browser = await enrolledBrowser(page.request, person!);
+    const refused = await browser.call<{ code: string }>("PATCH", ownPath, { roles: ["inventory_manager"] }, false);
+    expect(refused.status).toBe(403);
+    expect(refused.body.code).toBe("self_change");
+
+    await staffConsole(page, "users", person!);
+    const own = page.getByRole("main").getByText(person!.username, { exact: true }).locator("xpath=../../..");
+    await expect(own.getByText(/This is you|Only the platform administrator/)).toBeVisible();
+    await expect(own.getByRole("button", { name: "Change roles", exact: true })).toHaveCount(0);
+  } finally {
+    await platform.post(`${ownPath}revoke/`, { reason: "E2E fixture cleanup" });
+  }
 });
 
 test("a refused change keeps the dialog and its input, and explains the refusal in plain words", async ({ page, request }) => {

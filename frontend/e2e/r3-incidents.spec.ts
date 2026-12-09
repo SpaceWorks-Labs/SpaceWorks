@@ -20,10 +20,10 @@ test("a member reports a near miss and staff triage it through to resolved", asy
 
   await test.step("the member sends the report from Home", async () => {
     await memberArea(page);
-    const heading = page.getByRole("heading", { name: "Report an incident or near miss" });
-    await heading.scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: "Report an incident or near miss", exact: true }).click();
     await page.getByLabel("Short summary").fill(title);
-    await page.getByLabel("What happened").fill("E2E: the bandsaw guard was left open and nobody was hurt.");
+    await page.getByLabel("What happened", { exact: true }).selectOption("near_miss");
+    await page.getByLabel("Details (optional)", { exact: true }).fill("E2E: the bandsaw guard was left open and nobody was hurt.");
     await page.getByRole("button", { name: "Send report" }).click();
     await expect(page.getByText("Thank you. Your report reached the staff.")).toBeVisible({ timeout: 15_000 });
   });

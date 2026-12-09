@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { blockThirdParty, memberArea } from "./r2";
+import { MEMBER, blockThirdParty, memberArea } from "./r2";
 import { VIEWPORTS, expectNoSideScroll, failOnce } from "./r3-ux-a";
 
 // UX-A journey: account tools. API access asks a signed-out visitor to sign in and then loads every list;
@@ -31,18 +31,25 @@ test("a signed-out visitor is asked to sign in on API access", async ({ page }) 
 test("creating then failing to revoke a token keeps the dialog and says why", async ({ page }) => {
   await memberArea(page);
   await page.goto("/account/api-access");
-  await page.getByLabel("Name").fill(`UX-A token ${Date.now()}`);
+  const name = `UX-A token ${Date.now()}`;
+  await page.getByLabel("Name", { exact: true }).fill(name);
   const scope = page.getByRole("checkbox").first();
   test.skip(!(await scope.count()), "no personal scopes on this deployment");
   await scope.check();
   await page.getByRole("button", { name: "Create token" }).click();
-  const revoke = page.getByRole("button", { name: "Revoke" }).first();
+  const verification = page.getByRole("dialog", { name: "Confirm your identity" });
+  await verification.getByLabel("Current password").fill(MEMBER.password);
+  await verification.getByRole("button", { name: "Verify identity" }).click();
+  await expect(verification).toBeHidden();
+  const token = page.getByRole("region", { name: "My tokens" }).getByText(name, { exact: true }).locator("xpath=../../..");
+  const revoke = token.getByRole("button", { name: "Revoke", exact: true });
   await expect(revoke).toBeVisible({ timeout: 15_000 });
   await failOnce(page, /\/auth\/access-tokens\/\d+$/, 503, { detail: "Try again in a moment." }, "DELETE");
   await revoke.click();
   const dialog = page.getByRole("dialog", { name: "Revoke this token?" });
   await dialog.getByRole("button", { name: "Revoke" }).click();
   await expect(dialog.getByText("Try again in a moment.")).toBeVisible();
-  await dialog.getByRole("button", { name: "Revoke" }).click();
+  await dialog.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  await expect(token).toHaveCount(0);
 });

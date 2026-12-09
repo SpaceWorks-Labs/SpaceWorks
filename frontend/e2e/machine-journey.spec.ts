@@ -48,10 +48,13 @@ test("member requests a service, staff quote, member approves, completion record
   expect(queue, "the dedicated seeded queue must be active and accepting job requests").toBeDefined();
   expect(queue).toMatchObject({ machine_type_id: fixture.machine_type_id, is_printer: false });
   const typeId = fixture.machine_type_id;
-  const machineType = await staff.get<{ capability_config: { metering_unit?: string; requires_booking?: boolean } }>(
-    `/admin/makerspace/${staff.makerspaceId}/machine-types/${typeId}`);
-  expect(machineType.capability_config.metering_unit, "the seeded service type must meter minutes").toBe("minutes");
-  expect(machineType.capability_config.requires_booking, "service fixture must allow staff to run without a booking").toBe(false);
+  type MachineType = { id: number; capability_config: { metering_unit?: string; requires_booking?: boolean } };
+  const machineTypes = rowsOf(await staff.get<MachineType[] | { results: MachineType[] }>(
+    `/admin/makerspace/${staff.makerspaceId}/machine-types`));
+  const machineType = machineTypes.find(row => row.id === typeId);
+  expect(machineType, "the dedicated seeded type must be listed").toBeDefined();
+  expect(machineType!.capability_config.metering_unit, "the seeded service type must meter minutes").toBe("minutes");
+  expect(machineType!.capability_config.requires_booking, "service fixture must allow staff to run without a booking").toBe(false);
   await staff.put(`/admin/makerspaces/${staff.makerspaceId}/machine-types/${typeId}/job-settings`, {
     accepts_job_requests: true, file_groups: ["fab-3dprint"], quote_mode: "always", payment_timing: "completion",
   });

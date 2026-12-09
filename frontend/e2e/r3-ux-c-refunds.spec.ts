@@ -21,14 +21,14 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 
     const row = page.getByRole("row").filter({ has: page.getByLabel(`Select row ${charge.id}`) });
     await row.getByRole("button", { name: /Actions for/ }).click();
     await page.getByRole("menuitem", { name: "Refund" }).click();
-    const dialog = page.getByRole("dialog").filter({ hasText: /Refund/ }).last();
-    const amount = dialog.getByLabel(/Amount/).first();
+    const dialog = page.getByRole("dialog", { name: "Refund payment $20.00", exact: true });
+    const amount = dialog.getByRole("textbox", { name: "Refund amount", exact: true });
     await amount.fill("999");
-    await dialog.getByLabel(/Reason/).first().fill("Event moved");
-    await dialog.getByRole("button", { name: /Refund|Record/ }).last().click();
+    await dialog.getByRole("textbox", { name: "Reason (optional)", exact: true }).fill("Event moved");
+    await dialog.getByRole("button", { name: /^Refund \$/ }).click();
     await expect(dialog.getByText("Refund amount cannot exceed the remaining balance.")).toBeVisible();
     await amount.fill("20.00");
-    await dialog.getByRole("button", { name: /Refund|Record/ }).last().click();
+    await dialog.getByRole("button", { name: /^Refund \$/ }).click();
     await expect(dialog).toBeHidden({ timeout: 15_000 });
 
     await page.goto(page.url().replace(/payments.*$/, "refunds"));

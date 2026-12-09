@@ -62,7 +62,7 @@ test("L21a: a member applies, staff release an offer, the member accepts the pla
     const deskPage = await desk.newPage();
     await blockThirdParty(deskPage);
     await staffConsole(deskPage, `events?event=${event.id}&eventTab=applications`);
-    await expect(deskPage.getByRole("heading", { name: "Hackathon applications" })).toBeVisible();
+    await expect(deskPage.getByRole("heading", { name: "Applications", exact: true })).toBeVisible();
     await expect(deskPage.getByRole("region", { name: "Decision batch" })).toBeVisible();
     await desk.close();
   });

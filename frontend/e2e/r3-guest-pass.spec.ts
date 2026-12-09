@@ -1,12 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-import { MEMBER, StaffApi, blockThirdParty, memberArea } from "./r2";
+import { MANAGER, MEMBER, StaffApi, blockThirdParty, memberArea } from "./r2";
 
 // Guest pass (membership.guest_passes). Staff issue a dated pass to an existing account; the
 // holder sees it under My passes with what it allows; staff withdraw it with a reason and the
-// holder sees it as Withdrawn. The seeded member stands in for the guest because a pass needs an
-// account and the seed has no second one; the pass is never a membership, so the member card
-// and the roster are not touched.
+// holder sees it as Withdrawn. The seeded manager has only a staff-track role, so their person
+// account can hold a pass without a community membership.
 
 type Pass = { id: number; status: string; kind: string; holder_email: string; revoked_reason: string };
 type Page<T> = { results: T[] };
@@ -19,18 +18,22 @@ test("staff issue a guest pass, the holder sees it, and staff withdraw it", asyn
   await staff.setFeatures(["membership.guest_passes"]);
   const base = `/admin/makerspaces/${staff.makerspaceId}`;
 
-  const pass = await staff.post<Pass>(`${base}/guest-passes`, { holder_email: MEMBER.email, operation_id: crypto.randomUUID() });
+  const refused = await staff.call<{ code: string }>("POST", `${base}/guest-passes`,
+    { holder_email: MEMBER.email, operation_id: crypto.randomUUID() }, false);
+  expect(refused.status).toBe(400);
+  expect(refused.body.code).toBe("already_member");
+  const pass = await staff.post<Pass>(`${base}/guest-passes`, { holder_email: MANAGER.email, operation_id: crypto.randomUUID() });
   expect(pass.status === "issued" || pass.status === "active", `new pass is ${pass.status}`).toBeTruthy();
 
   await test.step("the holder sees the pass and what it allows", async () => {
-    await memberArea(page);
+    await memberArea(page, "", MANAGER);
     const heading = page.getByRole("heading", { name: "My passes" });
     await expect(heading).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/No borrowing|On site only|Full borrowing/).first()).toBeVisible();
   });
 
   await test.step("the pass is in the staff roster for the holder", async () => {
-    const roster = await staff.get<Page<Pass>>(`${base}/guest-passes?${new URLSearchParams({ q: MEMBER.email })}`);
+    const roster = await staff.get<Page<Pass>>(`${base}/guest-passes?${new URLSearchParams({ q: MANAGER.email })}`);
     expect(roster.results.some((row) => row.id === pass.id)).toBe(true);
   });
 

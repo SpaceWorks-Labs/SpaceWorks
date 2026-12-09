@@ -17,24 +17,36 @@ test.beforeEach(async ({ page }) => { await blockThirdParty(page); });
 test("a published plan is offered to visitors and a member can stop their renewal", async ({ page, request }) => {
   const staff = await StaffApi.open(request);
   await staff.installModules("membership");
-  await staff.setFeatures(["membership.self_service"]);
+  await staff.setFeatures(["membership.self_service", "membership.public_plans"]);
   const name = unique("E2E Free Plan");
   const plan = await staff.post<Plan>(`/admin/makerspaces/${staff.makerspaceId}/membership-plans`, {
-    name, interval: "monthly", amount: "0", currency: "usd", is_active: true,
+    name, interval: "monthly", amount: "0", currency: "usd", is_active: true, is_public: true,
   });
   expect(plan.is_active).toBe(true);
 
   await test.step("an anonymous visitor sees the plan in the public list and on the join page", async () => {
     const listed = await request.get(`${API_URL}/api/v1/public/${SEED.slug}/membership-plans`);
-    expect(listed.ok()).toBeTruthy();
+    expect(listed.status(), await listed.text()).toBe(200);
     const body = await listed.json() as PublicPlan[] | { results: PublicPlan[] };
     expect(rowsOf(body).map((row) => row.name)).toContain(name);
-    await page.goto(`/m/${SEED.slug}/join`);
+    await page.goto(`/m/${SEED.slug}/member`);
     await expect(page.getByText(name).first()).toBeVisible({ timeout: 15_000 });
   });
 
+  await staff.reauth();
+  const roles = rowsOf(await staff.get<{ id: number; slug: string }[] | { results: { id: number; slug: string }[] }>(
+    `/admin/makerspaces/${staff.makerspaceId}/roles`));
+  const role = roles.find(row => row.slug === "member");
+  expect(role).toBeDefined();
+  const username = unique("e2erenew").replace(/\s/g, "");
+  const account = { username, email: `${username}@e2e.local`, password: `E2E-renew-${crypto.randomUUID()}` };
+  const membership = await staff.post<{ id: number }>(`/admin/makerspaces/${staff.makerspaceId}/memberships`, {
+    ...account, role_ids: [role!.id],
+  });
+  await staff.post(`/admin/memberships/${membership.id}/terms`, { plan_id: plan.id });
+
   await test.step("the member stops their renewal and sees the confirmation", async () => {
-    await memberArea(page, "account?section=membership");
+    await memberArea(page, "account-portal?section=membership", account);
     await page.getByRole("button", { name: "Cancel renewal" }).first().click();
     await page.getByLabel("Reason").fill("E2E: stopping the renewal.");
     await page.getByRole("button", { name: "Confirm cancellation" }).click();

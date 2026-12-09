@@ -14,7 +14,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 
     await page.setViewportSize(viewport);
     const staff = await StaffApi.open(request);
     await staff.installModules("shop");
-    await staff.setFeatures(["finance.ledger", "charges.enabled", "charges.loans", "charges.events"]);
+    await staff.setFeatures(["finance.ledger", "charges.enabled", "charges.pricing", "charges.loans", "charges.events"]);
     for (const [tab, heading] of [["finance", /Finance/], ["settings/pricing", /Pricing/], ["shop", /Shop/]] as const) {
       await staffConsole(page, tab);
       await expect(page.getByRole("heading", { name: heading }).first()).toBeVisible({ timeout: 15_000 });
@@ -25,13 +25,15 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 
 
 test("loan charges off: Pricing says the area is free in one sentence (gate)", async ({ page, request }) => {
   const staff = await StaffApi.open(request);
-  await staff.setFeatures(["charges.enabled"], ["charges.loans"]);
+  await staff.setFeatures(["charges.enabled", "charges.pricing"], ["charges.loans"]);
   await staffConsole(page, "settings/pricing");
-  const loans = page.getByRole("tab", { name: /Loans|Lending/ }).first();
-  test.skip(!(await loans.count()), "no loans pricing area in this seed");
-  await loans.click();
-  await expect(page.getByText(/: charges are off in this space, so it is free\./)).toBeVisible();
-  await staff.setFeatures(["charges.loans"]);
+  const loans = page.getByRole("tab", { name: "Inventory", exact: true });
+  try {
+    await loans.click();
+    await expect(page.getByText("Inventory: charges are off in this space, so it is free.")).toBeVisible();
+  } finally {
+    await staff.setFeatures(["charges.loans"]);
+  }
 });
 
 test("a failed finance read offers Try again and recovers (failure recovery)", async ({ page, request }) => {

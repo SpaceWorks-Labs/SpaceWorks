@@ -24,7 +24,10 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 
     await staffConsole(page, "donations/sponsors");
     await page.getByText(name).click();
     const drawer = page.getByRole("dialog", { name });
-    await drawer.getByRole("checkbox", { name: /Logo on the banner/ }).check();
+    const perk = drawer.getByRole("checkbox", { name: "Logo on the banner", exact: true });
+    await expect(perk).not.toBeChecked();
+    await perk.click();
+    await expect(perk).toBeChecked();
     await expect(drawer.getByText(/^Done /)).toBeVisible();
 
     await drawer.getByLabel("Amount").fill("250");
@@ -44,8 +47,9 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 
 test("a foreign tier id answers the canonical 404 and the form explains it cleanly", async ({ page, request }) => {
   const staff = await StaffApi.open(request);
   await staff.setFeatures(["finance.sponsors"]);
-  const refused = await staff.call("POST", `/admin/makerspace/${staff.makerspaceId}/sponsors`, { name: unique("UXC Foreign"), tier: 2_147_000_000 }, false);
+  const refused = await staff.call<{ code: string }>("POST", `/admin/makerspace/${staff.makerspaceId}/sponsors`, { name: unique("UXC Foreign"), tier: 2_147_000_000 }, false);
   expect(refused.status).toBe(404);
+  expect(refused.body.code).toBe("not_found");
 
   // The UI path: a tier deleted after the form loaded. Intercept the create to answer exactly what the server does.
   await staffConsole(page, "donations/sponsors");
@@ -54,11 +58,11 @@ test("a foreign tier id answers the canonical 404 and the form explains it clean
     : route.fallback());
   await page.getByRole("button", { name: "Add a sponsor" }).click();
   const form = page.getByRole("dialog", { name: "Add a sponsor" });
-  await form.getByLabel("Name").fill(unique("UXC Gone"));
+  await form.getByRole("textbox", { name: "Name", exact: true }).fill(unique("UXC Gone"));
   await form.getByRole("button", { name: "Add sponsor" }).click();
   await expect(form.getByRole("alert")).toHaveText(/no longer available in this space\. Refresh the page/);
   await expect(form.getByText("Not found.", { exact: true })).toHaveCount(0);
-  await expect(form.getByLabel("Name")).not.toHaveValue("");
+  await expect(form.getByRole("textbox", { name: "Name", exact: true })).not.toHaveValue("");
 });
 
 test("with charges for donations off, no new sponsor money is offered and the reason is shown", async ({ page, request }) => {

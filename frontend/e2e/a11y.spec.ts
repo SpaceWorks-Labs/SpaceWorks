@@ -50,9 +50,18 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.locator("article").filter({ hasText: SEED.eventTitle }).getByRole("link", { name: "Register", exact: true }).click();
       await expect(page.getByRole("heading", { name: "Join this event" })).toBeVisible();
       await expectClean(page);
-      // Registering signed out is refused with a spoken, visible reason (an alert by design), not a silent failure.
+      // Register opens the accessible sign-in panel in place while retaining registration answers.
+      const eventUrl = page.url();
+      const refusal = page.waitForResponse(response =>
+        response.request().method() === "POST" && new URL(response.url()).pathname.endsWith("/register/"));
       await page.getByRole("button", { name: "Register", exact: true }).click();
-      await expect(page.getByRole("alert").filter({ hasText: "Sign in to register for this event." })).toBeVisible();
+      const response = await refusal;
+      expect(response.status()).toBe(401);
+      expect((await response.json()).code).toBe("not_authenticated");
+      const signIn = page.getByRole("region", { name: "Member sign in" });
+      await expect(signIn.getByText("Sign in to register for this event. Your answers stay on this page.")).toBeVisible();
+      await expect(signIn.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+      await expect(page).toHaveURL(eventUrl);
       const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
       expect(results.violations.map((v) => v.id)).toEqual([]);
     });

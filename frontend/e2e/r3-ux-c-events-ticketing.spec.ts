@@ -29,7 +29,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 
     const event = await draftEvent(staff, title);
 
     await staffConsole(page, `events?event=${event.id}`);
-    await page.getByRole("button", { name: "Publish", exact: true }).first().click();
+    await page.getByRole("button", { name: "Publish…", exact: true }).click();
     const confirm = page.getByRole("dialog", { name: "Publish event" });
     await expect(confirm.getByText(/Publishing opens registration/)).toBeVisible();
     await confirm.getByRole("button", { name: "Publish", exact: true }).click();
@@ -69,7 +69,7 @@ test("a members-only event cannot publish while membership is off; the reason is
   const modules = await staff.get<{ enabled_modules: string[] }>(`/admin/makerspaces/${staff.makerspaceId}`);
   test.skip(modules.enabled_modules.includes("membership"), "membership is on in this seed; the refusal needs it off");
   await staffConsole(page, `events?event=${event.id}`);
-  await page.getByRole("button", { name: "Publish", exact: true }).first().click();
+  await page.getByRole("button", { name: "Publish…", exact: true }).click();
   const confirm = page.getByRole("dialog", { name: "Publish event" });
   await expect(confirm.getByText(/Membership is off, so nobody can register for a members-only event/)).toBeVisible();
   expect((await staff.get<EventRow>(`/admin/events/${event.id}/`)).status).toBe("draft");

@@ -17,8 +17,8 @@ async function draft(staff: StaffApi) {
   });
 }
 
-async function openMore(page: Page, id: number) {
-  await staffConsole(page, `events?event=${id}&eventTab=more`);
+async function openSettings(page: Page, id: number) {
+  await staffConsole(page, `events?event=${id}&eventTab=settings`);
   const button = page.getByRole("button", { name: "Delete draft…" });
   await expect(button).toBeVisible({ timeout: 15_000 });
   return button;
@@ -29,14 +29,15 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 
     await page.setViewportSize(viewport);
     const staff = await StaffApi.open(request);
     const event = await draft(staff);
-    await (await openMore(page, event.id)).click();
+    await (await openSettings(page, event.id)).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("The draft, its settings and its cover are removed. This cannot be undone.")).toBeVisible();
     await dialog.getByRole("button", { name: "Keep draft" }).click();
     expect((await staff.call("GET", `/admin/events/${event.id}/`, undefined, false)).status).toBe(200);
     await page.getByRole("button", { name: "Delete draft…" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Delete draft" }).click();
-    await expect.poll(async () => (await staff.call("GET", `/admin/events/${event.id}/`, undefined, false)).status).toBe(404);
+    await expect.poll(async () => staff.call<{ code: string }>("GET", `/admin/events/${event.id}/`, undefined, false))
+      .toMatchObject({ status: 404, body: { code: "not_found" } });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
   });
 }
@@ -45,9 +46,9 @@ test("a draft that gained sign-ups is refused in plain words and stays", async (
   const staff = await StaffApi.open(request);
   const event = await draft(staff);
   await page.route(`**/api/v1/admin/events/${event.id}/`, route => route.request().method() === "DELETE"
-    ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ detail: "Only an empty draft can be deleted." }) })
+    ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ detail: "Only an empty draft can be deleted.", code: "invalid_transition" }) })
     : route.fallback());
-  await (await openMore(page, event.id)).click();
+  await (await openSettings(page, event.id)).click();
   await page.getByRole("dialog").getByRole("button", { name: "Delete draft" }).click();
   await expect(page.getByText(/can't be deleted\. Cancel it instead\./)).toBeVisible();
   expect((await staff.call("GET", `/admin/events/${event.id}/`, undefined, false)).status).toBe(200);

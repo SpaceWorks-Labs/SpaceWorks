@@ -17,12 +17,12 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 
     await staff.setFeatures(["events.applications"], ["events.orders", "events.seat_holds"]);
     const event = await publishedEvent(staff, unique("UXC Hack"));
     await staffConsole(page, `events?event=${event.id}&eventTab=applications`);
-    await expect(page.getByRole("heading", { name: "Hackathon applications" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: "Applications", exact: true })).toBeVisible({ timeout: 15_000 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 
     await staff.setFeatures([], ["events.applications"]);
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Hackathon applications" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Applications", exact: true })).toHaveCount(0);
     await staff.setFeatures(["events.applications"]);
   });
 

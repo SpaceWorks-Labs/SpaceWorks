@@ -16,11 +16,25 @@ test.beforeEach(async ({ page }) => { await blockThirdParty(page); });
 
 async function submitRequest(request: Parameters<typeof memberApi>[0], label: string): Promise<{ id: number; token: string }> {
   const member = await memberApi(request);
+  const staff = await StaffApi.open(request);
+  await staff.installModules("presence");
   const catalogue = await request.get(`${API_URL}/api/v1/public/${SEED.slug}/inventory/`);
   const product = rowsOf<PublicProduct>(await catalogue.json()).find(row => row.name === SEED.product);
   expect(product, "seeded product missing from the public catalogue").toBeTruthy();
-  const submitted = await member.post<Submitted>(`/public/${SEED.slug}/requests`, { requested_for: label, items: [{ product_id: product!.id, quantity: 1 }] });
-  const staff = await StaffApi.open(request);
+  const membership = await staff.membershipOf();
+  const presence = `/admin/makerspace/${staff.makerspaceId}/presence-sessions`;
+  const { active } = await member.get<{ active: boolean }>(`/public/${SEED.slug}/presence-sessions/current`);
+  if (!active) {
+    await staff.post(`${presence}/check-in`, { account_id: membership.user.id, status: "visiting", duration_minutes: 60 });
+  }
+  let submitted: Submitted;
+  try {
+    submitted = await member.post<Submitted>(`/public/${SEED.slug}/requests`, {
+      requested_for: label, items: [{ product_id: product!.id, quantity: 1 }],
+    });
+  } finally {
+    if (!active) await staff.post(`${presence}/check-out`, { account_id: membership.user.id });
+  }
   const pending = rowsOf(await staff.get<Pending[] | { results: Pending[] }>(`/admin/makerspace/${staff.makerspaceId}/pending-requests?search=${encodeURIComponent(label)}`));
   const row = pending.find(item => item.requested_for === label);
   expect(row, "submitted request is not in the pending queue").toBeTruthy();

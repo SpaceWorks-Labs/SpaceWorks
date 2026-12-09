@@ -22,11 +22,12 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 
 
     test("a network failure reads in plain words and Retry recovers", async ({ page }) => {
       await staffConsole(page, "dashboard");
-      await page.route("**/api/v1/admin/makerspaces/*/memberships**", route => route.abort("internetdisconnected"));
+      const roster = /\/api\/v1\/admin\/memberships\?makerspace_id=/;
+      await page.route(roster, route => route.abort("internetdisconnected"));
       await page.goto(`/m/${SEED.slug}/admin/members`);
       await expect(page.getByText(/couldn't reach the server|Couldn't load/i).first()).toBeVisible();
       await expect(page.getByText("Failed to fetch")).toHaveCount(0);
-      await page.unroute("**/api/v1/admin/makerspaces/*/memberships**");
+      await page.unroute(roster);
       await page.getByRole("button", { name: /Retry|Try again/ }).first().click();
       await expect(page.getByText(/couldn't reach the server/i)).toHaveCount(0);
       await noHorizontalScroll(page);

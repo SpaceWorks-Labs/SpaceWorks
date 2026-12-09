@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { StaffApi, blockThirdParty, memberArea, rowsOf, unique } from "./r2";
+import { StaffApi, blockThirdParty, memberApi, memberArea, rowsOf, unique } from "./r2";
 
 // Volunteer hours (membership.volunteer_credit). A member logs time from Home, it waits for
 // approval, a Space Manager approves it, and the member sees it approved. A second entry is
@@ -43,10 +43,11 @@ test("a member logs volunteer hours and staff approve one and reject another", a
   });
 
   await test.step("a second entry can be rejected", async () => {
-    const membership = await staff.membershipOf();
-    const second = await staff.post<Entry>(`/admin/makerspaces/${staff.makerspaceId}/volunteer-hours`, {
-      member_id: membership.user.id, minutes: 30, worked_on: today, description: `${label} (second)`,
+    const member = await memberApi(request);
+    const second = await member.post<Entry>(`/member/makerspaces/${member.makerspaceId}/volunteer-hours`, {
+      minutes: 30, worked_on: today, description: `${label} (second)`,
     });
+    expect(second.status).toBe("pending");
     const rejected = await staff.post<Entry>(`/admin/makerspaces/${staff.makerspaceId}/volunteer-hours/${second.id}/decide`, { approve: false, note: "E2E: not on the rota." });
     expect(rejected.status).toBe("rejected");
   });

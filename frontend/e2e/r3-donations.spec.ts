@@ -6,7 +6,7 @@ import { StaffApi, blockThirdParty, memberApi, memberArea, rowsOf, unique } from
 // Donations (finance.donations, charges.donations). A signed-in member gives a gift with no online
 // rail on, so it is recorded as money owed; a Space Manager marks it paid offline with a receipt;
 // the member sees it Received under My gifts. The donation page itself loads for a visitor and
-// offers the amount and frequency controls. No provider is involved.
+// offers amount and frequency controls. No provider is involved.
 
 type GiftStatus = { id: number; status: string; amount: string; status_token: string; offline: { instructions: string } | null };
 type StaffPayment = { id: number; status: string; amount: string };
@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => { await blockThirdParty(page); });
 test("a member gives a gift, staff settle it offline, and My gifts shows it received", async ({ page, request }) => {
   const staff = await StaffApi.open(request);
   await staff.installModules("membership");
-  await staff.setFeatures(["finance.donations", "charges.enabled", "charges.donations", "billing.documents"], ["payments.donations", "billing.maker_checker"]);
+  await staff.setFeatures(["finance.donations", "finance.recurring_donations", "charges.enabled", "charges.donations", "billing.documents"], ["payments.donations", "billing.maker_checker"]);
   const member = await memberApi(request);
   const amount = `${40 + Math.floor(Math.random() * 50)}.00`;
 
@@ -25,7 +25,8 @@ test("a member gives a gift, staff settle it offline, and My gifts shows it rece
     await expect(page.getByRole("heading", { name: "Support this space" }).or(page.getByRole("heading", { name: "Give to this space" })).first())
       .toBeVisible({ timeout: 15_000 });
     await expect(page.getByText("How much").first()).toBeVisible();
-    await expect(page.getByText("How often").first()).toBeVisible();
+    await expect(page.getByText("How often", { exact: true })).toBeVisible();
+    await expect(page.getByText("Online payment is off here: you'll see how to pay the space directly.")).toBeVisible();
   });
 
   const gift = await member.post<GiftStatus>(`/public/${SEED.slug}/donations/give`, { amount, note: unique("E2E gift") });

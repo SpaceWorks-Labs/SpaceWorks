@@ -16,8 +16,11 @@ test.beforeEach(async ({ page, request }) => {
 
 async function openResource(page: import("@playwright/test").Page) {
   await page.goto(space("bookings"));
-  await page.getByRole("link", { name: new RegExp(SEED.bookableSpace) }).first().click();
-  await expect(page.getByRole("heading", { name: SEED.bookableSpace }).first()).toBeVisible({ timeout: 15_000 });
+  const card = page.locator("article").filter({ has: page.getByText(SEED.bookableSpace, { exact: true }) });
+  await card.getByRole("link", { name: "Resource details", exact: true }).click();
+  await expect(page.getByRole("heading", { name: SEED.bookableSpace, exact: true, level: 1 })).toBeVisible({ timeout: 15_000 });
+  const choose = page.getByRole("button", { name: "Choose a time", exact: true });
+  if (await choose.isVisible()) await choose.click();
 }
 
 for (const [label, viewport] of VIEWPORTS) {

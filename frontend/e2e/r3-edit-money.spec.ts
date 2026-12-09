@@ -17,11 +17,15 @@ async function product(staff: StaffApi): Promise<Product> {
   });
 }
 
+function productName(page: import("@playwright/test").Page) {
+  return page.getByRole("textbox", { name: "Name", exact: true }).and(page.locator("input:not(fieldset input)"));
+}
+
 async function openProduct(page: import("@playwright/test").Page, name: string) {
   await staffConsole(page, "shop/catalogue");
   await page.getByRole("searchbox", { name: "Search products" }).or(page.getByLabel("Search products")).first().fill(name);
   await page.getByText(name, { exact: true }).first().click();
-  await expect(page.getByLabel("Name")).toHaveValue(name);
+  await expect(productName(page)).toHaveValue(name);
 }
 
 for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 }]) {
@@ -39,11 +43,11 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 
     });
     await openProduct(page, row.name);
     const renamed = `${row.name} v2`;
-    await page.getByLabel("Name").fill(renamed);
+    await productName(page).fill(renamed);
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("2 units are held by checkouts in progress. Wait for them to finish, or cancel them, before changing what this item draws on.")).toBeVisible();
     await expect(page.getByText("raw", { exact: true })).toHaveCount(0);
-    await expect(page.getByLabel("Name")).toHaveValue(renamed);
+    await expect(productName(page)).toHaveValue(renamed);
     await page.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByText("Saved.")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
@@ -57,8 +61,8 @@ test("a version conflict on save says the latest is loaded and keeps the typed n
     ? route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ code: "stale_version", detail: "This item changed." }) })
     : route.fallback());
   await openProduct(page, row.name);
-  await page.getByLabel("Name").fill(`${row.name} edited`);
+  await productName(page).fill(`${row.name} edited`);
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText(/Someone changed this while you were editing/)).toBeVisible();
-  await expect(page.getByLabel("Name")).toHaveValue(`${row.name} edited`);
+  await expect(productName(page)).toHaveValue(`${row.name} edited`);
 });

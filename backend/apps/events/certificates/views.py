@@ -111,6 +111,7 @@ class PrintDownloadView(PrintDetailView):
     def get(self, request, pk, job_id):
         from apps.accounts.models import User
         from apps.events.credentials.streaming import private_bytes
+        from apps.events.runtime_admission import standing_read
         from .print_policy import require_job
         job = self.job(request, pk, job_id)
         content = print_workflow.download(job, actor=request.user)
@@ -123,7 +124,8 @@ class PrintDownloadView(PrintDetailView):
             actor = User.objects.filter(pk=request.user.pk).first()
             if actor is None:
                 raise NotFound()
-            require_job(job, actor)
+            with standing_read(actor, job.event, CHECK_IN):
+                require_job(job, actor)
         return private_bytes(request, content, authorize=authorize, expires_at=job.expires_at,
                              mime="application/pdf", locator_key=job.object_key, filename=f"event-{pk}-badges.pdf")
 

@@ -10,6 +10,7 @@ from hashlib import sha256
 from uuid import uuid4
 
 import pytest
+from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.events.certificates import print_storage
@@ -24,7 +25,14 @@ def _create(status, settings, monkeypatch):
     settings.EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION = 1
     settings.EVENT_REGISTRATION_CREDENTIAL_KEYS = {"1": base64.b64encode(b"e" * 32).decode()}
     settings.EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY = base64.b64encode(b"d" * 32).decode()
-    monkeypatch.setattr(print_storage, "put", lambda key, content, mime: (len(content), sha256(content).hexdigest()))
+    stored = {}
+
+    def put(key, content, mime):
+        stored[key] = content
+        return len(content), sha256(content).hexdigest()
+
+    monkeypatch.setattr(print_storage, "put", put)
+    monkeypatch.setattr(print_storage, "read", lambda key, digest: stored[key])
     space = make_space(f"evtc2-print-{status}")
     event, actor, member = make_event(space), make_staff(space), make_member(space)
     registration = register(event, member, status="attended")
@@ -34,14 +42,15 @@ def _create(status, settings, monkeypatch):
     event.save(update_fields=["status"])
     client = APIClient()
     client.force_authenticate(actor)
-    return event, registration, client.post(f"/api/v1/admin/events/{event.pk}/badges/print-jobs/", {
+    response = client.post(f"/api/v1/admin/events/{event.pk}/badges/print-jobs/", {
         "operation_id": str(uuid4()), "expected_version": event.version, "registration_ids": [registration.pk],
         "template_revision": revision.pk, "stock": revision.stock, "include_photo": False}, format="json")
+    return client, event, registration, response
 
 
 @pytest.mark.parametrize("status", ["published", "completed"])
 def test_print_job_is_created_and_rendered_on_a_published_or_completed_event(status, settings, monkeypatch):
-    event, registration, response = _create(status, settings, monkeypatch)
+    _, event, registration, response = _create(status, settings, monkeypatch)
     assert response.status_code == 202, response.data
     assert (response.data["state"], response.data["row_failures"]) == ("ready", [])
     job = BadgePrintJob.objects.get(event=event)
@@ -49,6 +58,18 @@ def test_print_job_is_created_and_rendered_on_a_published_or_completed_event(sta
 
 
 def test_print_job_is_refused_print_ineligible_on_a_cancelled_event(settings, monkeypatch):
-    event, _registration, response = _create("cancelled", settings, monkeypatch)
+    _, event, _registration, response = _create("cancelled", settings, monkeypatch)
     assert (response.status_code, response.data["code"]) == (409, "print_ineligible"), response.data
     assert not BadgePrintJob.objects.filter(event=event).exists()
+
+
+def test_ready_badge_print_job_streams_pdf_for_staff(settings, monkeypatch):
+    client, event, registration, created = _create("published", settings, monkeypatch)
+    assert created.status_code == 202, created.data
+    job = BadgePrintJob.objects.get(event=event, pk=created.data["job_id"])
+    assert (job.state, job.registration_ids) == ("ready", [registration.pk])
+
+    response = client.get(reverse("events-programme-admin-badge-print-download",
+                                  kwargs={"pk": event.pk, "job_id": job.pk}))
+    assert (response.status_code, response["Content-Type"]) == (200, "application/pdf")
+    assert b"".join(response.streaming_content)

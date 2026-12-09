@@ -1,7 +1,8 @@
 """Every uncovered live replay command must attempt the shared factory on both JWTs.
 
-Unsupported worlds/protocols/oracles are ordinary named failures. No parameter is
-certified from a 4xx baseline, an unvalidated body, or an observed error code.
+Unsupported worlds/protocols/oracles are ordinary named failures. An admitted
+replay needs a successful baseline. Session-only commands also prove exact
+native refusals using fully validated bodies.
 """
 import pytest
 
@@ -13,6 +14,7 @@ from tests.census.fixtures_census_D02 import no_network, print_store, seed_conte
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_api_contract, pytest.mark.area_audit]
 OPERATIONS = uncovered_operations()
+CLAIM_REVIEW = "admin-event-reimbursement-claim-review"
 
 
 @pytest.fixture
@@ -39,13 +41,33 @@ def factory_case_world(request):
                            admission_owner=owner.startswith("apps.events.hackathons.views_application."))
 
 
+def _prepare_replay(operation, world, transport, monkeypatch):
+    if operation.bare_name != CLAIM_REVIEW:
+        return prepare(operation, world, transport)
+
+    from apps.event_reimbursements.serializers_finance import ClaimDecisionCommand, ClaimRecommendationCommand
+    from tests.census.adapters import d02_variants
+
+    constructor = d02_variants.constructor
+
+    def decision(schema, world, options, values, operation):
+        # The role census selects recommend to exercise reviewer authority. D02 seeds a submitted claim for decide.
+        assert schema is ClaimRecommendationCommand
+        return constructor(ClaimDecisionCommand, world, options, values, operation)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(d02_variants, "constructor", decision)
+        return prepare(operation, world, transport)
+
+
 @pytest.mark.parametrize("operation", OPERATIONS, ids=lambda op: op.key)
 @pytest.mark.parametrize("transport", ["browser", "native"])
 @pytest.mark.parametrize("attempt", ["same", "changed"])
-def test_uncovered_operation_replay_and_changed_intent(operation, transport, attempt, factory_case_world, record_property):
+def test_uncovered_operation_replay_and_changed_intent(
+        operation, transport, attempt, factory_case_world, record_property, monkeypatch):
     # Preparation MUST precede oracle lookup: every missing mount exercises the
     # one factory; gaps cannot hide behind an untouched parallel implementation.
-    request = prepare(operation, factory_case_world, transport)
+    request = _prepare_replay(operation, factory_case_world, transport, monkeypatch)
     record_property("D02_input_classification", request.input_kind)
     if request.input_kind == "bodyless":
         from tests.census.adapters.d02_bodyless import assert_replay, reason_for
@@ -89,11 +111,35 @@ def test_uncovered_operation_replay_and_changed_intent(operation, transport, att
         raise UnsupportedAdapter(f"{operation.key}: no top-level receipt operation identity")
     receipts = contract.receipts(operation_id)
     assert receipts.count() == 0
+    from tests.census.adapters.d07_payout_native import native_session_refused
+    if native_session_refused(operation, transport):
+        from tests.census.adapters.d07_payout_native import REFUSAL
+        from tests.census.guard_census_D07 import no_domain_writes
+        from tests.census.inventory_census_D07 import answer
+
+        record_property("D02_transport_admission", "full_session_required")
+        with no_domain_writes(route_name=operation.bare_name):
+            first = request.send()
+        assert answer(first) == REFUSAL, first.data
+        assert receipts.count() == 0
+        before = request.effects()
+        retry = request if attempt == "same" else different
+        with no_domain_writes(route_name=operation.bare_name):
+            refused = retry.send()
+        assert answer(refused) == REFUSAL, refused.data
+        assert receipts.count() == 0
+        unchanged(before)
+        return
     first = request.send()
     data = getattr(first, "data", None)
     assert (first.status_code, data.get("code") if isinstance(data, dict) else None) == (status, None), data
     assert receipts.count() == 1
     contract.assert_result(receipts.get(), first.data, status, factory_case_world)
+    if operation.bare_name == CLAIM_REVIEW:
+        from apps.audit.models import AuditLog
+
+        assert AuditLog.objects.filter(makerspace=factory_case_world.space, actor=factory_case_world.actor,
+            action="event.reimbursement.claim_decided", target_id=str(factory_case_world.objects["claim"].pk)).count() == 1
     before = request.effects()
     if attempt == "same":
         from tests.census.adapters.d02_event_results import SAME_REPLAY_REFUSALS

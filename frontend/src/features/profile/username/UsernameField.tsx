@@ -25,8 +25,8 @@ export function UsernameField({ id, value, onChange, onStatus, seed = {}, autoFo
   const status = useUsernameAvailability(value);
   useEffect(() => { onStatus?.(status); }, [status, onStatus]);
   useEffect(() => {
-    if (prefill && !touched.current && suggestion.data) onChange(suggestion.data);
-  }, [prefill, suggestion.data, onChange]);
+    if (prefill && !touched.current && suggestion.data && value !== suggestion.data) onChange(suggestion.data);
+  }, [prefill, suggestion.data, onChange, value]);
   const bad = status === "invalid" || status === "taken" || status === "reserved";
   return <div className="grid gap-1">
     <label className="text-sm font-semibold" htmlFor={id}>{t`Username`}</label>

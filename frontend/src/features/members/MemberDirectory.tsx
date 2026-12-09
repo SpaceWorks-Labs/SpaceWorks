@@ -1,11 +1,12 @@
 import { plural, t } from "@lingui/core/macro";
-import { EmptyState, ListRow } from "../../components/ui";
+import { EmptyState, ErrorText, ListRow } from "../../components/ui";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 import { memberRequest } from "../../lib/api";
 import { LogoLoader } from "../../components/LogoLoader";
 import { SearchField } from "../../components/ui/SearchField";
+import { isRetryable } from "../../lib/api/errors";
 
 type DirectoryEntry = {
   membership_id: number;
@@ -32,13 +33,16 @@ export function MemberDirectory({ makerspaceId }: { makerspaceId: number }) {
   if (directory.isLoading) {
     return <LogoLoader label={t`Loading members…`} size={48} className="min-h-16 py-3" />;
   }
-  if (directory.isError) return <section className="desk-panel p-5"><p role="alert" className="text-sm text-danger">{directory.error instanceof Error ? directory.error.message : t`Unable to load members.`}</p></section>;
+  if (directory.isError) return <section aria-label={t`Members`} className="desk-panel p-5">
+    <ErrorText message={directory.error instanceof Error ? directory.error.message : t`Unable to load members.`}
+      onRetry={isRetryable(directory.error) ? () => void directory.refetch() : undefined} />
+  </section>;
 
   const entries = (directory.data?.members ?? []).filter(entry => `${entry.display_name} ${entry.headline}`.toLowerCase().includes(search.toLowerCase()));
   const hidden = directory.data?.hidden_count ?? 0;
 
   return (
-    <section className="desk-panel p-5">
+    <section aria-label={t`Members`} className="desk-panel p-5">
       <h2 className="title-panel">{t`Members`}</h2>
       <label className="mt-3 grid gap-1 text-sm sm:max-w-sm">{t`Search members`}<SearchField className="desk-input" value={search} onChange={event => setSearch(event.target.value)} /></label>
       {entries.length === 0 ? (

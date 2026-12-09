@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { memberRequest } from "../../lib/api";
 import { MemberDirectory } from "./MemberDirectory";
+import { StructuredApiError } from "../../lib/api/errors";
 vi.mock("../../lib/api", () => ({ memberRequest: vi.fn() }));
 function show() { render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemberDirectory makerspaceId={3} /></QueryClientProvider>); }
 describe("MemberDirectory", () => {
@@ -21,6 +22,28 @@ describe("MemberDirectory", () => {
     expect(memberRequest).toHaveBeenCalledWith("/member/makerspaces/3/directory/2");
   });
   it("shows a list error", async () => { vi.mocked(memberRequest).mockRejectedValue(new Error("Directory unavailable")); show(); expect(await screen.findByRole("alert")).toHaveTextContent("Directory unavailable"); });
+  it("retries a transient failure and keeps permission refusals terminal", async () => {
+    vi.mocked(memberRequest)
+      .mockRejectedValueOnce(new StructuredApiError(503, { detail: "Directory unavailable" }))
+      .mockRejectedValueOnce(new StructuredApiError(403, { code: "permission_denied", detail: "Access denied." }));
+    show();
+    const region = await screen.findByRole("region", { name: "Members" });
+    expect(within(region).getByRole("alert")).toHaveTextContent("Directory unavailable");
+    expect(within(region).queryByText("No members have shared a profile yet.")).toBeNull();
+    fireEvent.click(within(region).getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Access denied.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(memberRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it("renders the directory after a successful retry", async () => {
+    vi.mocked(memberRequest).mockRejectedValueOnce(new StructuredApiError(503, { detail: "Directory unavailable" }))
+      .mockResolvedValueOnce({ members: [{ membership_id: 2, display_name: "Ada", headline: "Robots", avatar_url: null }], hidden_count: 0 });
+    show();
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Ada")).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
   // Superseded by decision 305: the directory shows name, headline and avatar only; there is no row detail drawer.
   it.skip("gives nested identity cards a neutral profile base instead of stacking tints", async () => {
     vi.mocked(memberRequest).mockImplementation(async (path) => path.endsWith("/2")

@@ -69,7 +69,7 @@ function ProductEditor({ makerspaceId, product, access, onDone, onSaved, currenc
       submit={{ label: product ? t`Save changes` : t`Create product`, pending: save.isPending, pendingLabel: t`Saving…`,
         onClick: () => { setTried(true); if (!problem && state.status === "ready") save.mutate(); } }}
       cancel={{ label: t`Cancel`, onClick: onDone }}
-      form={<div className="grid gap-8">
+      form={<div className="grid grid-cols-1 gap-8 [&>*]:min-w-0 [&_.desk-input]:min-w-0 [&_.desk-input]:max-w-full">
         {tried && problem ? <p role="alert" className="text-sm text-danger">{problem}</p> : null}
         {save.error ? <p role="alert" className="text-sm text-danger">{staffShopError(save.error)}</p> : null}
         {save.isSuccess && product ? <p role="status" className="text-sm text-muted">{t`Saved.`}</p> : null}

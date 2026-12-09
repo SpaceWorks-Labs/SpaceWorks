@@ -40,6 +40,10 @@ services:
       PROMETHEUS_MULTIPROC_DIR: !reset null
       # Playwright signs in many times from one IP; keep this higher limit dev-only.
       THROTTLE_LOGIN: ${THROTTLE_LOGIN:-200/min}
+      # Each suite sign-in from a new device completes the emailed code, so the verify step needs the same headroom.
+      THROTTLE_MFA_VERIFY: ${THROTTLE_MFA_VERIFY:-200/min}
+      # The per-account budget (20/hour in production) covers every suite sign-in of the one seeded manager.
+      THROTTLE_MFA_USER: ${THROTTLE_MFA_USER:-2000/hour}
       # Vite proxies with changeOrigin, so Django can see `Host: backend`.
       ALLOWED_HOSTS: localhost,127.0.0.1,backend
       # Docker Desktop hands the container the bridge gateway, never loopback, so the

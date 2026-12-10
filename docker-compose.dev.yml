@@ -23,6 +23,9 @@ services:
     # serves the /control/ + /docs/ assets straight from the staticfiles finders,
     # so the dev container never needs a collectstatic pass.
     command: ["--role", "backend", "python", "manage.py", "runserver", "0.0.0.0:8000"]
+    # runserver runs the full system checks before it binds; a cold start can outlast the base
+    # healthcheck's 60 s, which failed `dev.sh up` on a backend that came up healthy a minute later.
+    healthcheck: {start_period: 300s}
     # The image drops to its own unprivileged uid (10001), but ./backend is
     # bind-mounted below and owned by you — and `makemigrations` has to write new
     # migration files back into it. Run as the host user so anything the container

@@ -230,15 +230,21 @@ e2e() {
 # there), served by `vite preview` behind the same /api proxy so cookies and exact
 # Station Origin checks behave as in production. Dev CORS already admits :5173.
 e2e_preview() {
-  local port="${E2E_PREVIEW_PORT:-5173}" api="${E2E_API_URL:-http://localhost:8000}" preview_pid deadline
+  # PREVIEW_PID is global: the EXIT trap runs after this function returns, when a local is unset
+  # and `set -u` aborts the trap, orphaning a preview that later runs would silently test (decision 1574).
+  local port="${E2E_PREVIEW_PORT:-5173}" api="${E2E_API_URL:-http://localhost:8000}" deadline
+  if curl -s --max-time 2 -o /dev/null "http://localhost:$port/"; then
+    echo "Port $port is already serving; stop that preview first or it would be tested instead of this build." >&2
+    return 1
+  fi
   cd "$ROOT/frontend"
   # Playwright is a pinned devDependency; fetch the Chromium build that exact version expects (no-op once present).
   [[ -x ./node_modules/.bin/playwright || -x ./node_modules/.bin/playwright.cmd ]] || npm ci
   npx playwright install chromium
   VITE_API_URL="http://localhost:$port/api" npm run build
   VITE_DEV_PROXY_TARGET="$api" node ./node_modules/vite/bin/vite.js preview     --host localhost --port "$port" --strictPort &
-  preview_pid=$!
-  trap 'kill "$preview_pid" 2>/dev/null || true; wait "$preview_pid" 2>/dev/null || true' EXIT INT TERM
+  PREVIEW_PID=$!
+  trap 'kill "${PREVIEW_PID:-}" 2>/dev/null || true; wait "${PREVIEW_PID:-}" 2>/dev/null || true' EXIT INT TERM
   deadline=$((SECONDS + 60))
   until curl -sf --max-time 2 "http://localhost:$port/" >/dev/null; do
     if ((SECONDS >= deadline)); then echo "Production preview did not become ready." >&2; return 1; fi

@@ -219,6 +219,25 @@ print("SNAPSHOT" + json.dumps({"users": U().objects.count(), "admin": U().object
     || compose_in "$1" exec -T backend python manage.py shell -c "$code"; } | sed -n 's/^SNAPSHOT//p' | tail -n 1
 }
 
+manage_py() {  # dir code -> stdout of manage.py shell
+  { compose_in "$1" run --rm --no-deps -T backend --role management python manage.py shell -c "$2" 2>/dev/null     || compose_in "$1" exec -T backend python manage.py shell -c "$2"; }
+}
+
+seed_staff() {  # dir: a 0.9.x Space Manager grant, which 0032 stashes and 0069 restores (decision 1573)
+  manage_py "$1" 'from django.apps import apps; from django.contrib.auth import get_user_model as U
+g = apps.get_model; s = g("makerspaces", "Makerspace").objects.order_by("pk").first()
+u, _ = U().objects.get_or_create(username="rehearsal-staff", defaults={"email": "staff@example.org"})
+r = g("makerspaces", "MakerspaceRole").objects.filter(makerspace=s, slug="space_manager").first()
+g("makerspaces", "MakerspaceMembership").objects.update_or_create(makerspace=s, user=u,
+    defaults={"role": "space_manager", "assigned_role": r, "status": "active"}); print("SEEDED")' | grep -q '^SEEDED'
+}
+
+staff_kept() {  # dir: the seeded grant is an active staff-track Space Manager membership after the upgrade
+  manage_py "$1" 'from django.apps import apps
+print("KEPT" if apps.get_model("makerspaces", "MakerspaceMembership").objects.filter(user__username="rehearsal-staff",
+      track="staff", status="active", assigned_role__slug="space_manager").exists() else "LOST")' | grep -q '^KEPT'
+}
+
 same_data() {  # before after: users never drop, admin and makerspaces kept
   python3 -c 'import json, sys
 b, a = (json.loads(v) for v in sys.argv[1:])
@@ -244,6 +263,7 @@ upgrade_scenario() {
   rm -f -- "$dir/.spaceworks-answers"; printf '%s\n' "$OLD_VERSION" > "$dir/.spaceworks-version"
   check "upgrade: old API health" wait_http http://127.0.0.1/api/v1/health/
   before="$(snapshot "$dir")"; echo "      data before: ${before:-none}"
+  check "upgrade: seed a $OLD_VERSION staff grant" seed_staff "$dir"
   check "upgrade: dry run plans the update" pipe_install dry-upgrade "$dir" --dry-run --non-interactive
   check "upgrade: dry run kept $OLD_VERSION" version_is "$dir" "$OLD_VERSION"
   check "upgrade: curl install.sh | sh upgrades" pipe_install upgrade "$dir" --non-interactive
@@ -251,6 +271,7 @@ upgrade_scenario() {
   check "upgrade: new API health" wait_http http://127.0.0.1/api/v1/health/
   after="$(snapshot "$dir")"; echo "      data after:  ${after:-none}"
   check "upgrade: data survived" same_data "${before:-null}" "${after:-null}"
+  check "upgrade: staff authority survived" staff_kept "$dir"
   EXPECT='forward-only' check "downgrade: installer --version refused" refused \
     pipe_install downgrade-install "$dir" --non-interactive --version "$OLD_VERSION"
   EXPECT='Refusing release downgrade' check "downgrade: update.sh --version refused" refused \

@@ -109,13 +109,19 @@ for file in ${COMPOSE_FILES[@]+"${COMPOSE_FILES[@]}"}; do
   VALIDATE+=(--compose-file "$file")
   COMPOSE_ARGS+=(-f "$file")
 done
-if command -v python3 >/dev/null 2>&1 \
+if [[ -f "$WRAPPER_SCRIPT_DIR/../backend/manage.py" ]] && command -v python3 >/dev/null 2>&1 \
   && python3 -c 'import sys; raise SystemExit(sys.version_info < (3, 10))' >/dev/null 2>&1; then
   ${VALIDATE[@]+"${VALIDATE[@]}"}
 else
-  # Minimal Linux hosts need no host Python. Validate as the host UID so the
-  # same static-env owner check applies; retain supplementary read groups.
-  image="${HOST_CONFIG_IMAGE:-${MAKERSPACE_BACKEND_IMAGE:-ghcr.io/spaceworks-labs/spaceworks-backend}:${MAKERSPACE_IMAGE_TAG:-latest}}"
+  # Release bundles get the validator's backend code from the image. Validate
+  # as the host UID and retain supplementary read groups for private records.
+  # A file bind mount would hide a symlink from the validator's lstat check.
+  if [[ ! -f "$STATIC_ENV" || -L "$STATIC_ENV" ]]; then
+    echo 'Compose static environment must be a regular file.' >&2
+    exit 64
+  fi
+  image_tag="${MAKERSPACE_IMAGE_TAG:-$(deployment_value MAKERSPACE_IMAGE_TAG)}"
+  image="${HOST_CONFIG_IMAGE:-$MAKERSPACE_BACKEND_IMAGE:${image_tag:-latest}}"
   groups=()
   for gid in $(id -G); do groups+=(--group-add "$gid"); done
   container_args=(--topology "$TOPOLOGY" --static-env /static.env

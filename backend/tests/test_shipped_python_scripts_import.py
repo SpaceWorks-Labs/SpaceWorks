@@ -107,3 +107,54 @@ def test_shipped_python_script_module_scope_executes(script, tmp_path):
         f"{script.name} raised while executing module scope:\n"
         f"{completed.stdout}{completed.stderr}"
     )
+
+
+# Model Docker's /app bind-free image filesystem without putting it on PYTHONPATH.
+_IMAGE_MOUNT = """
+import sys
+
+class ImagePath(list):
+    def insert(self, index, path):
+        super().insert(index, sys.argv[3] if path == "/app" else path)
+
+sys.path = ImagePath(sys.path)
+"""
+
+
+@pytest.mark.parametrize(("mount", "name"), [
+    ("repo", "configure-compose-wrapper.py"),
+    ("repo", "host-capability.py"),
+    ("validation-code", "validate-compose-wrapper.py"),
+])
+def test_bundled_script_imports_backend_from_image(tmp_path, mount, name):
+    script = tmp_path / mount / "scripts" / name
+    script.parent.mkdir(parents=True)
+    script.write_bytes((ROOT / "scripts" / name).read_bytes())
+    completed = subprocess.run(
+        [sys.executable, "-P", "-B", "-c", _IMAGE_MOUNT + _EXEC_MODULE_SCOPE,
+         str(script), "", str(ROOT / "backend")],
+        env={key: value for key, value in os.environ.items() if key != "PYTHONPATH"},
+        cwd=ROOT / "backend",
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert completed.returncode == 0, completed.stderr
+
+
+
+def test_cloud_host_initialization_requires_source_checkout(tmp_path, monkeypatch, capsys):
+    import json
+    import runpy
+
+    script = tmp_path / "scripts/init-cloud-environment.py"
+    script.parent.mkdir()
+    script.write_bytes((ROOT / "scripts" / script.name).read_bytes())
+    monkeypatch.setattr(os, "geteuid", lambda: 0, raising=False)
+    run = runpy.run_path(str(script))["main"]
+    ops_dir = tmp_path / "ops"
+    assert run(["init-from-current-environment", "--run-id", "test", "--artifact-sha256", "a" * 64,
+                "--ops-dir", str(ops_dir)]) == 78
+    report = json.loads(capsys.readouterr().err)
+    assert (report["status"], report["code"]) == ("failed", "host_source_checkout_required")
+    assert not ops_dir.exists()

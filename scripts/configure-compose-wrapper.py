@@ -8,7 +8,8 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "backend"))
+BACKEND = ROOT / "backend"
+sys.path.insert(0, str(BACKEND if (BACKEND / "manage.py").is_file() else Path("/app")))
 
 from apps.backup.host_pointer import PointerRecord, write_pointer_atomic  # noqa: E402
 from apps.backup.host_topology_record import (  # noqa: E402

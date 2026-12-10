@@ -12,7 +12,7 @@ from .validation import probe, validate
 from .private_files import write_json
 
 _ROOT = Path(__file__).resolve().parents[2]
-BACKEND = _ROOT / "backend" if (_ROOT / "backend/manage.py").is_file() else _ROOT
+BACKEND = _ROOT / "backend" if (_ROOT / "backend/manage.py").is_file() else Path("/app")
 
 
 def release(values):

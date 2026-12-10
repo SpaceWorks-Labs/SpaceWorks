@@ -1,4 +1,4 @@
-"""Run the trusted wrapper's no-host-Python path with Docker as a local seam."""
+"""Exercise trusted wrapper validation using local Python and Docker seams."""
 
 import os
 import shutil
@@ -42,7 +42,7 @@ def wrapper(tmp_path):
         shutil.copy(ROOT / "scripts" / name, snapshot / "scripts" / name)
     write_script(bins / "python3", '''
 printf 'host-python\\n' >> "$TEST_ORDER"
-exit 1
+exit "${TEST_PYTHON_STATUS:-1}"
 ''')
     write_script(bins / "id", f'''
 case "$1" in
@@ -90,8 +90,10 @@ def run_wrapper(wrapper, **changes):
 
 @pytest.mark.parametrize("available", ["0", "1"])
 def test_missing_or_old_host_python_uses_container_validation_before_compose(wrapper, available):
-    result = run_wrapper(wrapper, TEST_PYTHON_AVAILABLE=available)
     root, environment = wrapper
+    (root / "snapshot/backend").mkdir()
+    (root / "snapshot/backend/manage.py").touch()
+    result = run_wrapper(wrapper, TEST_PYTHON_AVAILABLE=available)
     assert result.returncode == 0, result.stderr
     order = (root / "order").read_text().splitlines()
     assert order == (["host-python"] if available == "1" else []) + ["run", "compose"]
@@ -115,6 +117,43 @@ def test_missing_or_old_host_python_uses_container_validation_before_compose(wra
         "-f", f"{environment['SPACEWORKS_UPDATE_INSTALL_DIR']}/docker-compose.prod.yml", "up", "-d",
     ]
     assert (root / "pointer-env").read_text().strip() == "unset unset"
+
+
+@pytest.mark.parametrize("saved_in", ["version", "env"])
+def test_bundle_with_modern_host_python_still_validates_in_pinned_image(wrapper, saved_in):
+    root, _ = wrapper
+    release = "1.0.0-main.129.9cce1ef04219"
+    if saved_in == "version":
+        (root / "installed/.spaceworks-version").write_text(release + "\n")
+    else:
+        (root / "installed/.env").write_text(f"MAKERSPACE_IMAGE_TAG='{release}'\n")
+    result = run_wrapper(wrapper, TEST_PYTHON_STATUS="0", HOST_CONFIG_IMAGE="",
+                         MAKERSPACE_BACKEND_IMAGE="fixture/spaceworks-backend")
+    assert result.returncode == 0, result.stderr
+    assert (root / "order").read_text().splitlines() == ["run", "compose"]
+    arguments = (root / "run-args").read_text().splitlines()
+    assert f"fixture/spaceworks-backend:{release}" in arguments
+    assert "/validation-code/scripts/validate-compose-wrapper.py" in arguments
+
+
+def test_checkout_with_modern_host_python_validates_on_host(wrapper):
+    root, _ = wrapper
+    (root / "snapshot/backend").mkdir()
+    (root / "snapshot/backend/manage.py").touch()
+    result = run_wrapper(wrapper, TEST_PYTHON_STATUS="0")
+    assert result.returncode == 0, result.stderr
+    assert (root / "order").read_text().splitlines() == ["host-python", "host-python", "compose"]
+
+
+def test_container_validation_refuses_symlinked_static_environment(wrapper):
+    root, _ = wrapper
+    static_env = root / "installed/.env"
+    saved = static_env.rename(root / "static.env")
+    static_env.symlink_to(saved)
+    result = run_wrapper(wrapper)
+    assert result.returncode == 64
+    assert result.stderr == "Compose static environment must be a regular file.\n"
+    assert not (root / "order").exists()
 
 
 def test_failed_container_validation_never_runs_compose(wrapper):

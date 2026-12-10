@@ -10,6 +10,7 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
+SOURCE_BACKEND = ROOT / "backend"
 
 
 def render_compose_config(compose_path, static_env, pointer_path):
@@ -44,7 +45,12 @@ def host_main(argv):
     args = parser.parse_args(argv)
     if not hasattr(os, "geteuid") or os.geteuid() != 0:
         raise RuntimeError("Cloud environment initialization must run as root.")
-    sys.path.insert(0, str(ROOT / "backend"))
+    if not (SOURCE_BACKEND / "manage.py").is_file():
+        print(json.dumps({"status": "failed", "code": "host_source_checkout_required",
+                          "action": "Run host Cloud Compose initialization from a SpaceWorks source checkout."}),
+              file=sys.stderr)
+        return 78
+    sys.path.insert(0, str(SOURCE_BACKEND))
     from apps.backup.host_supervisor import supervise_run
     from cloud_setup.host_commit import commit_host_environment
 
@@ -80,7 +86,7 @@ def main(argv=None):
         parser.parse_args(argv or ["--help"])
         return 0
     from cloud_setup.cli import main as managed_main
-    sys.path.insert(0, str(ROOT / "backend" if (ROOT / "backend").is_dir() else ROOT))
+    sys.path.insert(0, str(SOURCE_BACKEND if (SOURCE_BACKEND / "manage.py").is_file() else Path("/app")))
     return managed_main(argv)
 
 

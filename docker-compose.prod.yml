@@ -395,9 +395,15 @@ services:
       timeout: 5s
       retries: 6
       start_period: 15s
+    # restart: nginx resolves backend/live once at start, so a recreated upstream (new IP) would 502
+    # every /api call until the frontend restarted; Compose now restarts it with them (decision 1582).
     depends_on:
       backend:
         condition: service_healthy
+        restart: true
+      live:
+        condition: service_started
+        restart: true
 
 volumes:
   makerspace_manager_pgdata:

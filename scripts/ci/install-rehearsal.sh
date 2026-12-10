@@ -12,7 +12,7 @@
 #      with the release ASSETS (install.sh, bundle tarball, SHA256SUMS) of scripts/release-assets.sh;
 #      no cosign on the rehearsal host, so only the checksum is verified (signatures need a real release);
 #   2. Full: `curl .../releases/latest/download/install.sh | sh` non-interactively (dry run first),
-#      health, idempotent re-run, refused --frontend change, uninstall;
+#      health, idempotent re-run, API after a backend recreate, refused --frontend change, uninstall;
 #   3. API-only (own-proxy HTTPS): every local diagnostic passes and only the two that need the
 #      owner's public proxy (edge, storage) fail; API health; no website container;
 #   4. installs the old release (0.9.3) exactly as its own installer finished, records data and a staff
@@ -206,10 +206,10 @@ fresh_scenario() {  # full|api
   check "full: website answers" wait_http http://127.0.0.1/
   check "full: re-run is an idempotent update" pipe_install "rerun-full" "$dir" --non-interactive
   check "full: version unchanged after re-run" version_is "$dir" "$NEW_VERSION"
+  check "full: API through the website after a backend recreate" eval "compose_in '$dir' up -d --pull never --force-recreate --wait backend >/dev/null 2>&1 && wait_http ${health[*]}"
   EXPECT='frontend mode' check "full: --frontend change refused" refused pipe_install "switch-full" "$dir" --non-interactive --frontend api-only
   remove_install "$dir"
 }
-
 snapshot() {  # dir -> one JSON line of durable facts
   local code='import json; from django.apps import apps; from django.contrib.auth import get_user_model as U
 M = apps.get_model("makerspaces", "Makerspace")
@@ -262,7 +262,7 @@ upgrade_scenario() {
     SPACEWORKS_HOST_STATE_DIR=/var/lib/sw-sw-upgrade/host SPACEWORKS_INSTALL_REPOSITORY_PINNED=1 \
     SPACEWORKS_REPOSITORY="$REPO" MAKERSPACE_IMAGE_TAG="$OLD_VERSION" bash -c "cd '$dir' && bash setup.sh" < /dev/null
   rm -f -- "$dir/.spaceworks-answers"; printf '%s\n' "$OLD_VERSION" > "$dir/.spaceworks-version"
-  check "upgrade: old API health" wait_http http://127.0.0.1/api/v1/health/
+  check "upgrade: old API health (0.9.3's nginx kept a recreated backend's old IP: restart it)" eval "old_dirs compose_in '$dir' restart frontend >/dev/null 2>&1; wait_http http://127.0.0.1/api/v1/health/"
   before="$(old_dirs snapshot "$dir")"; echo "      data before: ${before:-none}"
   check "upgrade: seed a $OLD_VERSION staff grant" old_dirs seed_staff "$dir"
   check "upgrade: dry run plans the update" pipe_install dry-upgrade "$dir" --dry-run --non-interactive

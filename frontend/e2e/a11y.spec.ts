@@ -12,6 +12,8 @@ async function expectClean(page: Page) {
   await expect(page.locator('[role="alert"]:not(:empty)')).toHaveCount(0);
   await expect(page.locator('[aria-label^="Loading"]')).toHaveCount(0, { timeout: 45_000 });
   await expect(page.locator("p").filter({ hasText: /^Loading / })).toHaveCount(0);
+  // StaggerGroup fades cards in for 600 ms; axe would measure the half-faded colours, not the real ones.
+  await expect(page.locator(".sw-stagger")).toHaveCount(0);
   const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   const summary = results.violations.map((v) => `${v.id}: ${v.help} (${v.nodes.length} nodes)`).join("\n");
   expect(results.violations, summary).toEqual([]);

@@ -9,6 +9,10 @@ to return an empty list without its base action (593). No path-prefix inference.
 # (module, class, methods, clauses). Explicit verbs: inherited/new verbs never
 # acquire coverage silently. The matrix asserts that every exact key is live.
 ROWS = (
+    # Decision 1552 (453cb0a50): gate_local_any_action admits either action and answers 403 to standing staff holding neither;
+    # the source deriver no longer sees it. backend/apps/bookings/views_included_hours.py:55-59, admin_api/permissions.py:104-112
+    ("apps.bookings.views_included_hours", "MemberIncludedHoursView", "GET",
+     (("any", ("manage_bookings", "manage_members")),)),
     # 1290 sweep: an award decision admits either finance or event review authority; backend/apps/event_reimbursements/http.py:59-76 and award_workflow.py:48-54
     ("apps.event_reimbursements.views_admin", "AwardDecisionView", "POST",
      (("any", ("manage_events", "view_finance")),)),

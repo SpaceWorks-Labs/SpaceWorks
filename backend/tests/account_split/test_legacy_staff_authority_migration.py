@@ -42,8 +42,11 @@ def legacy_database():
 
 
 def migrate(targets):
-    executor = MigrationExecutor(connection)
-    return executor.migrate(targets).apps
+    MigrationExecutor(connection).migrate(targets)
+    # The state migrate() returns re-renders models lazily, so its reverse relations can still point at an
+    # older class ("Cannot query MachineType: must be MachineType") once the ORM cascades or follows a
+    # relation. Render the applied state afresh so every model in the registry agrees.
+    return MigrationExecutor(connection)._create_project_state(with_applied_migrations=True).apps
 
 
 def seed_legacy_grants(apps):
@@ -117,8 +120,7 @@ def test_upgrade_retains_reviewed_staff_grants_on_the_same_accounts(capsys):
         )
         split = migrate(SPLIT)
         split.get_model("machines", "MachineType").objects.filter(pk=type_ids[2]).delete()
-        executor = MigrationExecutor(connection)
-        final = executor.migrate(executor.loader.graph.leaf_nodes()).apps
+        final = migrate(MigrationExecutor(connection).loader.graph.leaf_nodes())
         Membership = final.get_model("makerspaces", "MakerspaceMembership")
         User = final.get_model("accounts", "User")
         assert set(User.objects.values_list("pk", "account_kind", "role", "is_superuser", "is_staff")) == {

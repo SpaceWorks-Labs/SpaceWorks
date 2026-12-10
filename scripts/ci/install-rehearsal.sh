@@ -78,7 +78,7 @@ logged() {
 wait_http() {  # url [curl args...]
   local url="$1" _; shift
   for _ in $(seq 1 40); do curl -fsS -o /dev/null "$@" "$url" 2>/dev/null && return 0; sleep 3; done
-  return 1
+  echo "      $url -> $(curl -sS -o /dev/null -w '%{http_code}' "$@" "$url" 2>&1)"; docker ps -a --format '      {{.Names}} {{.Status}}'; return 1
 }
 
 prepare_host() {
@@ -232,10 +232,10 @@ g("makerspaces", "MakerspaceMembership").objects.update_or_create(makerspace=s, 
     defaults={"role": "space_manager", "assigned_role": r, "status": "active"}); print("SEEDED")' | grep -q '^SEEDED'
 }
 
-staff_kept() {  # dir: the seeded grant is an active staff-track Space Manager membership after the upgrade
-  manage_py "$1" 'from django.apps import apps
-print("KEPT" if apps.get_model("makerspaces", "MakerspaceMembership").objects.filter(user__username="rehearsal-staff",
-      track="staff", status="active", assigned_role__slug="space_manager").exists() else "LOST")' | grep -q '^KEPT'
+staff_kept() {  # dir: the seeded grant is an active staff-track Space Manager membership (objects = community track only)
+  manage_py "$1" 'from django.apps import apps; q = apps.get_model("makerspaces", "MakerspaceMembership")._base_manager
+q = q.filter(user__username="rehearsal-staff"); k = q.filter(track="staff", status="active", assigned_role__slug="space_manager")
+print("KEPT" if k.exists() else "LOST %s" % list(q.values_list("track", "status", "assigned_role__slug")))' | grep -E "^(KEPT|LOST)" | tee /dev/stderr | grep -q '^KEPT'
 }
 
 same_data() {  # before after: users never drop, admin and makerspaces kept

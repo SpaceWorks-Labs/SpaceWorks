@@ -173,11 +173,12 @@ remove_install() {  # dir
   local dir="$1"
   check "$(basename "$dir"): uninstall --purge-local-data" logged "uninstall-$(basename "$dir")" \
     bash "$dir/scripts/uninstall.sh" --purge-local-data --confirm "DELETE-LOCAL-DATA:$(basename "$dir")"
+  clear_stacks; rm -rf -- "$dir" "/var/lib/sw-$(basename "$dir")"
+}
+clear_stacks() {  # the inner Docker state persists across runs: start and end every scenario without stacks
   docker ps -aq --filter label=com.docker.compose.project | xargs -r docker rm -f >/dev/null
   docker volume ls -q | { grep -vx rehearsal-registry || true; } | xargs -r docker volume rm -f >/dev/null
-  docker network prune -f >/dev/null
-  rm -rf -- "$dir" "/var/lib/sw-$(basename "$dir")"
-}
+  docker network prune -f >/dev/null; }
 
 version_is() { [[ "$(tr -d '[:space:]' < "$1/.spaceworks-version")" == "$2" ]]; }
 no_website_container() { ! docker ps --format '{{.Image}}' | grep -q spaceworks-frontend; }
@@ -196,8 +197,7 @@ fresh_scenario() {  # full|api
   check "$mode: dry run wrote nothing" test ! -e "$dir"
   if [[ "$mode" == api ]]; then  # the install, rerun and refusal paths are the full scenario's
     check "api: install stops only at the owner's public HTTPS proxy" proxy_only_stop "$dir" "$file"
-    check "api: API health" wait_http "${health[@]}"; check "api: no website container" no_website_container
-    docker ps -aq --filter label=com.docker.compose.project | xargs -r docker rm -f >/dev/null; return 0
+    check "api: API health" wait_http "${health[@]}"; check "api: no website container" no_website_container; return 0
   fi
   check "full: legacy raw-main stub runs the release installer" pipe_legacy_stub "stub-full" "$dir"     --dry-run --non-interactive --answers-file "$file" --frontend "$frontend"
   check "full: curl install.sh | sh (non-interactive)" pipe_install "install-full" "$dir" --non-interactive --answers-file "$file" --frontend "$frontend"
@@ -287,7 +287,7 @@ inside_main() {
   start_release_fixture
   local scenario
   for scenario in ${REHEARSAL_SCENARIOS:-full api upgrade}; do
-    case "$scenario" in full|api) fresh_scenario "$scenario" ;; upgrade) upgrade_scenario ;; esac
+    clear_stacks; case "$scenario" in full|api) fresh_scenario "$scenario" ;; upgrade) upgrade_scenario ;; esac
   done
   ((FAILURES == 0)) && echo 'Rehearsal passed.' || echo "Rehearsal FAILED: $FAILURES check(s); logs in $LOGS."
   ((FAILURES == 0))

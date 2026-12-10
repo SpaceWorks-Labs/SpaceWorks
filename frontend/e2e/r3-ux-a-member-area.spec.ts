@@ -22,8 +22,10 @@ for (const [label, viewport] of VIEWPORTS) {
 
     test("an active member sees their membership on Home", async ({ page }) => {
       await memberArea(page);
-      await expect(page.getByRole("main").getByRole("heading", { name: "Membership", exact: true, level: 2 })).toBeVisible();
-      await expect(page.getByText("Active").first()).toBeVisible();
+      const membership = page.getByRole("main").getByRole("region", { name: "Your membership", exact: true });
+      const heading = membership.getByRole("heading", { name: "Membership", exact: true, level: 2 });
+      await expect(heading).toBeVisible();
+      await expect(heading.locator("..").getByText("Active", { exact: true })).toBeVisible();
       await expectNoSideScroll(page);
     });
   });

@@ -44,6 +44,10 @@ test("a published plan is offered to visitors and a member can stop their renewa
     ...account, role_ids: [role!.id],
   });
   await staff.post(`/admin/memberships/${membership.id}/terms`, { plan_id: plan.id });
+  const membershipSettings = page.getByRole("region", { name: "Membership", exact: true });
+  const cancelled = membershipSettings.getByText(
+    "Renewal is cancelled. Your current term remains available until it ends.", { exact: true },
+  );
 
   await test.step("the member stops their renewal and sees the confirmation", async () => {
     await memberArea(page, "", account);
@@ -52,15 +56,16 @@ test("a published plan is offered to visitors and a member can stop their renewa
     await usernameGate.getByRole("button", { name: `Use @${username}`, exact: true }).click();
     await expect(usernameGate).toHaveCount(0);
     await page.goto(`/m/${SEED.slug}/member/account?section=membership`);
-    await page.getByRole("button", { name: "Cancel renewal", exact: true }).click();
-    await page.getByLabel("Reason").fill("E2E: stopping the renewal.");
-    await page.getByRole("button", { name: "Confirm cancellation" }).click();
-    await expect(page.getByText("Renewal is cancelled. Your current term remains available until it ends.")).toBeVisible({ timeout: 15_000 });
+    await membershipSettings.getByRole("region", { name: "Cancel renewal", exact: true })
+      .getByRole("button", { name: "Cancel renewal…", exact: true }).click();
+    await membershipSettings.getByRole("textbox", { name: "Reason", exact: true }).fill("E2E: stopping the renewal.");
+    await membershipSettings.getByRole("button", { name: "Confirm cancellation", exact: true }).click();
+    await expect(cancelled).toBeVisible({ timeout: 15_000 });
   });
 
   await test.step("the cancellation is stored, not only shown: it survives a reload", async () => {
     await page.reload();
-    await expect(page.getByText("Renewal is cancelled. Your current term remains available until it ends.")).toBeVisible({ timeout: 15_000 });
+    await expect(cancelled).toBeVisible({ timeout: 15_000 });
   });
 
   await staff.post(`/admin/membership-plans/${plan.id}/archive`, {});

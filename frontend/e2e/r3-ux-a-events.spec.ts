@@ -76,16 +76,18 @@ test("cancelling a registration asks first and can be kept", async ({ page, requ
   const registration = await registerByApi(await memberApi(request), event) as { status: string; registration_id: number };
   expect(registration).toMatchObject({ status: "registered", registration_id: expect.any(Number) });
   await memberArea(page, "events");
+  const ticket = page.getByRole("link", { name: "Open ticket", exact: true })
+    .and(page.locator(`a[href$="/${registration.registration_id}/ticket"]`));
   const card = page.getByRole("region", { name: "Event registrations", exact: true })
-    .locator("div.relative").filter({ has: page.locator(`a[href$="/${registration.registration_id}/ticket"]`) });
+    .locator("div.relative").filter({ has: ticket }).filter({ has: page.getByText(event.title, { exact: true }) });
   await expect(card.getByText(event.title, { exact: true })).toBeVisible();
   const cancel = card.getByRole("button", { name: "Cancel registration", exact: true });
   await cancel.click();
-  const dialog = page.getByRole("dialog", { name: "Cancel this registration?" });
+  const dialog = page.getByRole("dialog", { name: "Cancel this registration?", exact: true });
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("button", { name: "Keep my place" }).click();
+  await dialog.getByRole("button", { name: "Keep my place", exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(card.getByText("Registered", { exact: true })).toBeVisible();
+  await expect(card.getByText("Confirmed", { exact: true })).toBeVisible();
   await cancel.click();
   await dialog.getByRole("button", { name: "Yes, cancel it", exact: true }).click();
   await expect(card.getByText("Cancelled", { exact: true })).toBeVisible({ timeout: 15_000 });

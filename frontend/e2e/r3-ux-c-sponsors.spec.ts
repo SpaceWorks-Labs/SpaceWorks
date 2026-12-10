@@ -16,7 +16,10 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 
   test(`a sponsor's perk and money, settled with a receipt (${viewport.width}px)`, async ({ page, request }) => {
     await page.setViewportSize(viewport);
     const staff = await StaffApi.open(request);
-    await staff.setFeatures(["finance.sponsors", "charges.enabled", "charges.donations"], ["billing.maker_checker", "payments.donations"]);
+    await staff.setFeatures(
+      ["finance.donations", "finance.sponsors", "charges.enabled", "charges.donations"],
+      ["billing.maker_checker", "payments.donations"],
+    );
     const name = unique("UXC Sponsor");
     const sponsor = await staff.post<Sponsor>(`/admin/makerspace/${staff.makerspaceId}/sponsors`, { name, show_on_wall: false });
     await staff.post(`/admin/makerspace/${staff.makerspaceId}/sponsors/perks`, { sponsor: sponsor.id, description: "Logo on the banner", due_on: null });
@@ -46,7 +49,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 
 
 test("a foreign tier id answers the canonical 404 and the form explains it cleanly", async ({ page, request }) => {
   const staff = await StaffApi.open(request);
-  await staff.setFeatures(["finance.sponsors"]);
+  await staff.setFeatures(["finance.donations", "finance.sponsors"]);
   const refused = await staff.call<{ code: string }>("POST", `/admin/makerspace/${staff.makerspaceId}/sponsors`, { name: unique("UXC Foreign"), tier: 2_147_000_000 }, false);
   expect(refused.status).toBe(404);
   expect(refused.body.code).toBe("not_found");
@@ -67,7 +70,7 @@ test("a foreign tier id answers the canonical 404 and the form explains it clean
 
 test("with charges for donations off, no new sponsor money is offered and the reason is shown", async ({ page, request }) => {
   const staff = await StaffApi.open(request);
-  await staff.setFeatures(["finance.sponsors"], ["charges.donations"]);
+  await staff.setFeatures(["finance.donations", "finance.sponsors"], ["charges.donations"]);
   const name = unique("UXC Free Sponsor");
   await staff.post<Sponsor>(`/admin/makerspace/${staff.makerspaceId}/sponsors`, { name, show_on_wall: false });
   await staffConsole(page, "donations/sponsors");

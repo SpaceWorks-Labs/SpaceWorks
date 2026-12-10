@@ -1,12 +1,37 @@
-import { expect, test } from "@playwright/test";
+import { expect, test as base } from "@playwright/test";
 
 import { EVIDENCE_FIXTURE, SEED } from "./helpers";
-import { StaffApi, blockThirdParty, memberArea } from "./r2";
+import { StaffApi, blockThirdParty, memberApi, memberArea } from "./r2";
 import { VIEWPORTS, expectNoPublicLeak, expectNoSideScroll, space } from "./r3-ux-a";
 
 // UX-A journey: hardware. Browsing public inventory leaks nothing (hard rule F), self-checkout asks for
 // evidence before a scan, a signed-out visitor is sent to sign in and back, the camera is not the only way
 // to give a tool code, and a refused kit preview offers a new scan instead of a dead button.
+
+const test = base.extend<{ checkedInMember: void }>({
+  checkedInMember: async ({ request }, use) => {
+    const staff = await StaffApi.open(request);
+    await staff.installModules("presence");
+    const member = await memberApi(request);
+    const { active } = await member.get<{ active: boolean }>(`/public/${SEED.slug}/presence-sessions/current`);
+    if (active) {
+      await use();
+      return;
+    }
+    const { user } = await staff.membershipOf();
+    const presence = `/admin/makerspace/${staff.makerspaceId}/presence-sessions`;
+    const checkIn = await staff.call("POST", `${presence}/check-in`, {
+      account_id: user.id, status: "visiting", duration_minutes: 60,
+    });
+    expect(checkIn.status).toBe(201);
+    try {
+      await use();
+    } finally {
+      const checkOut = await staff.call("POST", `${presence}/check-out`, { account_id: user.id });
+      expect(checkOut.status).toBe(200);
+    }
+  },
+});
 
 test.beforeEach(async ({ page, request }) => {
   await blockThirdParty(page);
@@ -28,7 +53,7 @@ for (const [label, viewport] of VIEWPORTS) {
       await expectNoPublicLeak(page);
     });
 
-    test("self-checkout asks for the tool photo before any scan", async ({ page }) => {
+    test("self-checkout asks for the tool photo before any scan", async ({ page, checkedInMember }) => {
       await memberArea(page);
       await page.goto(space("checkout"));
       await expect(page.getByRole("heading", { name: "Borrow or return a tool" })).toBeVisible({ timeout: 15_000 });
@@ -50,7 +75,7 @@ test("a signed-out visitor is sent to sign in and back to checkout", async ({ pa
   expect(await link.getAttribute("href")).toContain(`next=${encodeURIComponent(space("checkout"))}`);
 });
 
-test("return needs a photo and condition notes before the scan", async ({ page }) => {
+test("return needs a photo and condition notes before the scan", async ({ page, checkedInMember }) => {
   await memberArea(page);
   await page.goto(space("checkout"));
   await page.getByRole("radio", { name: "Return" }).click();
@@ -62,19 +87,19 @@ test("return needs a photo and condition notes before the scan", async ({ page }
   await expect(page.getByRole("button", { name: "Scan QR" })).toBeEnabled();
 });
 
-test("a refused kit preview offers a new scan, and a typed code works", async ({ page }) => {
+test("a refused kit preview offers a new scan, and a typed code works", async ({ page, checkedInMember }) => {
   await memberArea(page);
   await page.goto(space("checkout"));
   await page.getByLabel("Issue photo", { exact: true }).setInputFiles(EVIDENCE_FIXTURE);
-  await expect(page.getByText("Photo uploaded")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("main").getByText("Photo uploaded", { exact: true })).toBeVisible({ timeout: 20_000 });
   const preview = page.waitForResponse(response => new URL(response.url()).pathname.endsWith("/tools/checklist")
     && response.request().method() === "POST");
-  await page.getByLabel("Or type the code on the label").fill("not-a-real-tool");
-  await page.getByRole("button", { name: "Use code" }).click();
+  await page.getByRole("textbox", { name: "Or type the code on the label", exact: true }).fill("not-a-real-tool");
+  await page.getByRole("button", { name: "Use code", exact: true }).click();
   const refusal = await preview;
   expect(refusal.status()).toBe(404);
   expect(await refusal.json()).toMatchObject({ code: "not_found" });
-  await expect(page.getByRole("button", { name: "Scan again" })).toBeEnabled({ timeout: 15_000 });
+  await expect(page.getByRole("button", { name: "Scan again", exact: true })).toBeEnabled({ timeout: 15_000 });
   await expect(page.getByRole("main").getByRole("alert")).toHaveText("This item doesn't exist or you can't access it.");
 });
 

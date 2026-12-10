@@ -49,13 +49,18 @@ def storage():
     from django.conf import settings
     from apps.evidence import storage as evidence
     from apps.object_storage import delete_all_versions
+    from apps.storage_capabilities.presigning import presign_upload
     key = "installer-probes/" + uuid.uuid4().hex
     staging = evidence.staging_key(key)
     client = evidence._client()
     private, public = settings.AWS_STORAGE_BUCKET_NAME, settings.PUBLIC_IMAGE_BUCKET
     # Exact unique keys only, including all versions on versioned stores.
     try:
-        upload(evidence.presigned_upload(key, "image/png"))
+        # Sign through the storage transport itself: this checks the store, not a tenant's
+        # quota admission, which admits only makerspace-owned keys and would refuse this one.
+        upload(presign_upload(evidence._public_client(), backend_client=client, bucket=private, key=staging,
+                              content_type="image/png", max_bytes=settings.EVIDENCE_MAX_BYTES,
+                              ttl=60, requested=settings.STORAGE_PRESIGN_METHOD))
         body = client.get_object(Bucket=private, Key=staging)["Body"]
         try:
             if body.read(len(PAYLOAD) + 1) != PAYLOAD:

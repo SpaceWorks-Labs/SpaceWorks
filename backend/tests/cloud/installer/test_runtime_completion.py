@@ -170,12 +170,17 @@ class RuntimeCompletion(unittest.TestCase):
                 pass
         client = NS(get_object=lambda **kwargs: {"Body": Body()},
                     put_object=lambda **kwargs: uploaded.append(kwargs))
-        evidence = NS(staging_key=lambda key: "staging/" + key, _client=lambda: client,
-                      presigned_upload=lambda *args: {"url": "https://signed.invalid/upload", "method": "PUT", "headers": {}},
-                      _public_client=lambda: NS(generate_presigned_url=lambda *args, **kw: "https://private.invalid/key?X-Amz-Secret=test"))
+        signer, signed = NS(generate_presigned_url=lambda *args, **kw: "https://private.invalid/key?X-Amz-Secret=test"), []
+        evidence = NS(staging_key=lambda key: "staging/" + key, _client=lambda: client, _public_client=lambda: signer,
+                      presigned_upload=lambda *args: self.fail("tenant quota admission refuses installer-probe keys"))
+        def presign_upload(signing_client, **kwargs):
+            signed.append((signing_client, kwargs))
+            return {"url": "https://signed.invalid/upload", "method": "PUT", "headers": {}}
         modules = {"django.conf": NS(settings=NS(AWS_STORAGE_BUCKET_NAME="private", PUBLIC_IMAGE_BUCKET="public",
-                                                PUBLIC_IMAGE_BASE_URL="https://images.invalid")),
+                                                PUBLIC_IMAGE_BASE_URL="https://images.invalid",
+                                                EVIDENCE_MAX_BYTES=1024, STORAGE_PRESIGN_METHOD="auto")),
                    "apps.evidence": NS(storage=evidence),
+                   "apps.storage_capabilities.presigning": NS(presign_upload=presign_upload),
                    "apps.object_storage": NS(delete_all_versions=lambda *args, **kwargs: deleted.append(kwargs))}
         def request(url, **kwargs):
             requests.append(url)
@@ -187,6 +192,13 @@ class RuntimeCompletion(unittest.TestCase):
         with patch.dict(sys.modules, modules), patch.object(storage, "request", side_effect=request):
             self.assertEqual(storage.storage(), "private_public_presign_bytes_verified")
         self.assertEqual(len(uploaded), 1)
+        # The store is signed directly (no tenant quota admission) on the exact staging key.
+        self.assertEqual(len(signed), 1)
+        self.assertIs(signed[0][0], signer)
+        self.assertEqual({k: signed[0][1][k] for k in ("bucket", "content_type", "max_bytes", "requested")},
+                         {"bucket": "private", "content_type": "image/png", "max_bytes": 1024, "requested": "auto"})
+        self.assertIs(signed[0][1]["backend_client"], client)
+        self.assertRegex(signed[0][1]["key"], r"^staging/installer-probes/[0-9a-f]{32}$")
         self.assertEqual({row["bucket"] for row in deleted}, {"private", "public"})
         self.assertTrue(all(row["key"].startswith(("installer-probes/", "staging/installer-probes/")) for row in deleted))
         self.assertIn("https://private.invalid/key", requests)
@@ -232,10 +244,12 @@ class RuntimeCompletion(unittest.TestCase):
     def test_storage_failure_still_attempts_both_exact_cleanups(self):
         storage = load("probe-storage.py")
         deleted = []
-        evidence = NS(staging_key=lambda key: "staging/" + key, _client=lambda: object(),
-                      presigned_upload=lambda *args: {"url": "https://fixture.invalid", "method": "PUT", "headers": {}})
-        modules = {"django.conf": NS(settings=NS(AWS_STORAGE_BUCKET_NAME="private", PUBLIC_IMAGE_BUCKET="public")),
+        evidence = NS(staging_key=lambda key: "staging/" + key, _client=lambda: object(), _public_client=lambda: object())
+        modules = {"django.conf": NS(settings=NS(AWS_STORAGE_BUCKET_NAME="private", PUBLIC_IMAGE_BUCKET="public",
+                                                EVIDENCE_MAX_BYTES=1024, STORAGE_PRESIGN_METHOD="auto")),
                    "apps.evidence": NS(storage=evidence),
+                   "apps.storage_capabilities.presigning": NS(
+                       presign_upload=lambda *args, **kwargs: {"url": "https://fixture.invalid", "method": "PUT", "headers": {}}),
                    "apps.object_storage": NS(delete_all_versions=lambda *args, **kwargs: deleted.append(kwargs))}
         with patch.dict(sys.modules, modules), patch.object(storage, "request", side_effect=OSError("down")):
             with self.assertRaises(OSError):

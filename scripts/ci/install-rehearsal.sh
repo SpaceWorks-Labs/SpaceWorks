@@ -4,31 +4,28 @@
 #
 #   bash scripts/ci/install-rehearsal.sh            # Linux, macOS, or Windows Git Bash
 #
-# It packs THIS working tree (tracked + untracked, not ignored) and the old release ref,
-# starts a privileged ubuntu:24.04 container that runs its own dockerd (Docker-in-Docker;
-# the Alpine docker:dind image is not a supported installer distribution) and inside it:
-#   1. builds the backend/frontend images of this tree into a local registry and serves
-#      both trees as published GitHub releases from an offline HTTPS fixture
-#      (scripts/ci/install_rehearsal_fixture.py) - no release is fetched from the network; the
-#      fixture serves the release ASSETS (install.sh, bundle tarball, SHA256SUMS) built by
-#      scripts/release-assets.sh; cosign is not installed on the rehearsal host, so only the
-#      checksum is verified (the signature path needs a real release);
-#   2. Full: `curl .../releases/latest/download/install.sh | sh` non-interactively (dry run first), health, idempotent
-#      re-run, refused --frontend change, uninstall;
-#   3. API-only (own-proxy HTTPS): the same, and no website container;
-#   4. installs the old release (0.9.3) exactly as its own installer finished, records
-#      data, upgrades to this tree with the release installer, checks the data survived, then checks
-#      install.sh --version <old> and update.sh --version <old> both refuse the downgrade.
-# Base images, apt packages and (by default) the published old images still come from the
-# network. Memory: REHEARSAL_MEMORY caps the container (default 8g, which needs a Docker Desktop VM
-# of >= 10 GiB; the frontend build and one running stack peak near 5 GiB). On an 8 GiB VM use
-# REHEARSAL_MEMORY=6g and run ONE scenario per invocation (the build cache persists, so reruns are fast):
+# It packs THIS working tree (tracked + untracked, not ignored) and the old release ref, starts a
+# privileged ubuntu:24.04 container running its own dockerd (Docker-in-Docker; Alpine docker:dind is
+# not a supported installer distribution) and inside it:
+#   1. builds this tree's backend/frontend images into a local registry and serves both trees as
+#      published GitHub releases from an offline HTTPS fixture (scripts/ci/install_rehearsal_fixture.py)
+#      with the release ASSETS (install.sh, bundle tarball, SHA256SUMS) of scripts/release-assets.sh;
+#      no cosign on the rehearsal host, so only the checksum is verified (signatures need a real release);
+#   2. Full: `curl .../releases/latest/download/install.sh | sh` non-interactively (dry run first),
+#      health, idempotent re-run, refused --frontend change, uninstall;
+#   3. API-only (own-proxy HTTPS): every local diagnostic passes and only the two that need the
+#      owner's public proxy (edge, storage) fail; API health; no website container;
+#   4. installs the old release (0.9.3) exactly as its own installer finished, records data and a staff
+#      grant, upgrades with the release installer, checks both survived and that install.sh/update.sh
+#      --version <old> refuse the downgrade.
+# Base images, apt packages and (by default) the old images come from the network. REHEARSAL_MEMORY
+# caps the container (default 8g: needs a >= 10 GiB Docker Desktop VM; build + one stack peak near
+# 5 GiB). On an 8 GiB VM use REHEARSAL_MEMORY=6g and ONE scenario per invocation (cache persists):
 #   REHEARSAL_MEMORY=6g REHEARSAL_SCENARIOS=full bash scripts/ci/install-rehearsal.sh   # then api, then upgrade
-# Disk: about 40 GiB free; build caches persist in the volume spaceworks-rehearsal-docker
-# (REHEARSAL_CLEAN=1 removes it afterwards). Expect 30-60 minutes on a first run.
-# Settings: REHEARSAL_OLD_REF (origin/codex/release-0.9.3), REHEARSAL_OLD_VERSION
-# (0.9.3-main.29.c1f9518a5eed), REHEARSAL_OLD_IMAGES (pull|build), REHEARSAL_SCENARIOS
-# ("full api upgrade"). Exit status 0 only when every check passed.
+# Disk: ~40 GiB; build caches persist in the volume spaceworks-rehearsal-docker (REHEARSAL_CLEAN=1
+# removes it). 30-60 minutes on a first run. Settings: REHEARSAL_OLD_REF (origin/codex/release-0.9.3),
+# REHEARSAL_OLD_VERSION (0.9.3-main.29.c1f9518a5eed), REHEARSAL_OLD_IMAGES (pull|build),
+# REHEARSAL_SCENARIOS ("full api upgrade"). Exit status 0 only when every check passed.
 set -euo pipefail
 OLD_REF="${REHEARSAL_OLD_REF:-origin/codex/release-0.9.3}"
 OLD_VERSION="${REHEARSAL_OLD_VERSION:-0.9.3-main.29.c1f9518a5eed}"
@@ -185,28 +182,31 @@ remove_install() {  # dir
 version_is() { [[ "$(tr -d '[:space:]' < "$1/.spaceworks-version")" == "$2" ]]; }
 no_website_container() { ! docker ps --format '{{.Image}}' | grep -q spaceworks-frontend; }
 refused() { ! "$@" && grep -qi "$EXPECT" "$LOGS/$2.log"; }
-
+proxy_only_stop() {  # dir answers: offline there is no owner proxy (mode 3), so only edge and storage may fail
+  ! pipe_install install-api "$1" --non-interactive --answers-file "$2" --frontend api-only && [[
+    "$(grep -cE '^\{"[a-z]+": "' "$LOGS/install-api.log")" == 9 && "$(grep -E '^\{"[a-z]+": "failed' \
+    "$LOGS/install-api.log" | tr -d '\n')" == '{"storage": "failed"}{"edge": "failed"}' ]]; }
 fresh_scenario() {  # full|api
   local mode="$1" dir="/opt/sw-$1" file="/root/answers-$1.json" frontend=full health=(http://127.0.0.1/api/v1/health/)
   local body='"ORG_NAME":"Rehearsal Org","MSNAME":"Rehearsal Space","ADMINEMAIL":"owner@example.org","ADMINPASS":"Rehearsal-Pass-1234"'
-  if [[ "$mode" == api ]]; then
-    frontend=api-only
-    body+=',"HTTPS_MODE":"3","PUBLIC_DOMAIN":"api.rehearsal.test"'
-    health=(http://127.0.0.1:8080/api/v1/health/ -H 'Host: api.rehearsal.test' -H 'X-Forwarded-Proto: https')
-  fi
+  [[ "$mode" != api ]] || { frontend=api-only; body+=',"HTTPS_MODE":"3","PUBLIC_DOMAIN":"api.rehearsal.test"'
+    health=(http://127.0.0.1:8080/api/v1/health/ -H 'Host: api.rehearsal.test' -H 'X-Forwarded-Proto: https'); }
   answers "$file" "$body"
   check "$mode: dry run succeeds" pipe_install "dry-$mode" "$dir" --dry-run --non-interactive --answers-file "$file" --frontend "$frontend"
   check "$mode: dry run wrote nothing" test ! -e "$dir"
-  [[ "$mode" != full ]] || check "full: legacy raw-main stub runs the release installer" pipe_legacy_stub "stub-full" "$dir"     --dry-run --non-interactive --answers-file "$file" --frontend "$frontend"
-  check "$mode: curl install.sh | sh (non-interactive)" pipe_install "install-$mode" "$dir" --non-interactive --answers-file "$file" --frontend "$frontend"
-  check "$mode: installed $NEW_VERSION" version_is "$dir" "$NEW_VERSION"
-  check "$mode: API health" wait_http "${health[@]}"
-  if [[ "$mode" == full ]]; then check "full: website answers" wait_http http://127.0.0.1/
-  else check "api: no website container" no_website_container; fi
-  check "$mode: re-run is an idempotent update" pipe_install "rerun-$mode" "$dir" --non-interactive
-  check "$mode: version unchanged after re-run" version_is "$dir" "$NEW_VERSION"
-  local other=api-only; [[ "$frontend" == full ]] || other=full
-  EXPECT='frontend mode' check "$mode: --frontend change refused" refused pipe_install "switch-$mode" "$dir" --non-interactive --frontend "$other"
+  if [[ "$mode" == api ]]; then  # the install, rerun and refusal paths are the full scenario's
+    check "api: install stops only at the owner's public HTTPS proxy" proxy_only_stop "$dir" "$file"
+    check "api: API health" wait_http "${health[@]}"; check "api: no website container" no_website_container
+    docker ps -aq --filter label=com.docker.compose.project | xargs -r docker rm -f >/dev/null; return 0
+  fi
+  check "full: legacy raw-main stub runs the release installer" pipe_legacy_stub "stub-full" "$dir"     --dry-run --non-interactive --answers-file "$file" --frontend "$frontend"
+  check "full: curl install.sh | sh (non-interactive)" pipe_install "install-full" "$dir" --non-interactive --answers-file "$file" --frontend "$frontend"
+  check "full: installed $NEW_VERSION" version_is "$dir" "$NEW_VERSION"
+  check "full: API health" wait_http "${health[@]}"
+  check "full: website answers" wait_http http://127.0.0.1/
+  check "full: re-run is an idempotent update" pipe_install "rerun-full" "$dir" --non-interactive
+  check "full: version unchanged after re-run" version_is "$dir" "$NEW_VERSION"
+  EXPECT='frontend mode' check "full: --frontend change refused" refused pipe_install "switch-full" "$dir" --non-interactive --frontend api-only
   remove_install "$dir"
 }
 
@@ -243,7 +243,8 @@ same_data() {  # before after: users never drop, admin and makerspaces kept
 b, a = (json.loads(v) for v in sys.argv[1:])
 sys.exit(not (a["users"] >= b["users"] and a["admin"] and a["spaces"] == b["spaces"] and b["spaces"]))' "$1" "$2"
 }
-
+old_dirs() {  # the 0.9.x compose wrapper reads its host dirs from the environment only, never from .env
+  SPACEWORKS_OPS_HOST_DIR=/var/lib/sw-sw-upgrade/ops SPACEWORKS_HOST_STATE_DIR=/var/lib/sw-sw-upgrade/host "$@"; }
 upgrade_scenario() {
   local dir=/opt/sw-upgrade before after key
   mkdir -m 700 "$dir"
@@ -262,8 +263,8 @@ upgrade_scenario() {
     SPACEWORKS_REPOSITORY="$REPO" MAKERSPACE_IMAGE_TAG="$OLD_VERSION" bash -c "cd '$dir' && bash setup.sh" < /dev/null
   rm -f -- "$dir/.spaceworks-answers"; printf '%s\n' "$OLD_VERSION" > "$dir/.spaceworks-version"
   check "upgrade: old API health" wait_http http://127.0.0.1/api/v1/health/
-  before="$(snapshot "$dir")"; echo "      data before: ${before:-none}"
-  check "upgrade: seed a $OLD_VERSION staff grant" seed_staff "$dir"
+  before="$(old_dirs snapshot "$dir")"; echo "      data before: ${before:-none}"
+  check "upgrade: seed a $OLD_VERSION staff grant" old_dirs seed_staff "$dir"
   check "upgrade: dry run plans the update" pipe_install dry-upgrade "$dir" --dry-run --non-interactive
   check "upgrade: dry run kept $OLD_VERSION" version_is "$dir" "$OLD_VERSION"
   check "upgrade: curl install.sh | sh upgrades" pipe_install upgrade "$dir" --non-interactive

@@ -39,10 +39,10 @@ def promote_next(*, actor, event_id, stage_id, values):
             from .stage_shortlists import _stage, projection
             return projection(ctx.event, _stage(ctx.event, stage_id))
         stage = SubmissionStage.objects.select_for_update().filter(event=ctx.event, pk=stage_id, shortlist_after=True).first()
-        if stage is None and not SubmissionStage.objects.filter(event=ctx.event, pk=stage_id).exists():
-            raise SubmissionError("not_found", 404)
         current = published_shortlist(stage) if stage else None
         if current is None:
+            if stage is None and SubmissionStage.objects.filter(event=ctx.event, pk=stage_id).only("pk").first() is None:
+                raise SubmissionError("not_found", 404)
             raise SubmissionError("invalid_transition", 409)
         following = next((s for s in stages_for(ctx.event.pk) if s.position > stage.position), None)
         if following is not None and following.opens_at and timezone.now() >= following.opens_at:

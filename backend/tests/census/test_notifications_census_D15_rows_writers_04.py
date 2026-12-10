@@ -144,7 +144,7 @@ WRITERS = (
     ('apps/events/submissions/retention.py::expire_locked', '799118032922c6d4fd7328e959f6967b0f5b69ff4cb4a2191ba2c27208065836'),
     ('apps/events/submissions/retention_jobs.py::cleanup_asset', 'e43b7532ec58f882a0d8435c4506eca8094512aaf482611e713b03889d99b0b5'),
     ('apps/events/submissions/stage_config.py::sync_after_save', '8ebd57765f1653babdc756fc4e411d263a3d4f4b8f728b3e3e4450ad7f7afc2b'),
-    ('apps/events/submissions/stage_promotion.py::promote_next', '818e57435c1511f839f197097929fad0ec8350d141c3ce22dfd75e8322cf83d2'),
+    ('apps/events/submissions/stage_promotion.py::promote_next', 'a3d40722ebdf1180e32133a0a3dc17028027d43d069df7865947feb004dcc685'),
     ('apps/events/submissions/stage_service.py::replace', '41152b1d3f4c96801e5340ac667afebb9f7f1d77cbbe1c5a4c3e2ca9771efd10'),
     ('apps/events/submissions/stage_shortlists.py::apply', 'c4dd89bda1e145544c0a5b013933869119d2ed5a521a3350b033e2abd4a4a17a'),
     ('apps/events/submissions/stage_shortlists.py::publish', 'c595da2ebb3b79b9f627a1826174f498cb51b5cf940a878a7b49128297b14ac9'),

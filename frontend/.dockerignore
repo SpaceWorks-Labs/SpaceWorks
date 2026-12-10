@@ -13,6 +13,9 @@ e2e
 # Vitest support code (census helpers read backend fixtures outside this context); only the
 # vitest config refers to it, never the app.
 src/test
+src/**/test
+src/**/__conditions__
+src/**/vitest.*.config.ts
 src/**/*.test.ts
 src/**/*.test.tsx
 *.vitest.config.mjs

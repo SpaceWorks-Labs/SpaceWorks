@@ -485,7 +485,10 @@ def matrix_policy(op, default):
         return frozenset({("identity", frozenset()), ("any", frozenset({"manage_donations", "view_finance"}))})
     if op.bare_name in {"ledger", "ledger-export"}:
         return frozenset({("any_except", frozenset({"view_inventory", "refuse_handout_only"}))})
-    if case == ROLE_DETAIL or op.bare_name in JUDGE_WITHDRAWALS:
+    if case == ROLE_DETAIL:
+        # The organizer answer projection also requires VIEW_AUDIT, even with no answers.
+        return default | {("all", frozenset({"view_audit"}))}
+    if op.bare_name in JUDGE_WITHDRAWALS:
         return frozenset({("grant", frozenset({"manage_events"}))})
     if case == INCLUDED_HOURS:
         return frozenset({("any", frozenset({"manage_members", "manage_bookings"}))})
@@ -1063,6 +1066,7 @@ def assert_native_social_identity(op, world, clients):
     from apps.accounts.services_device_tokens import issue_device_token_pair
     from tests.accounts.account_factories import device_grant
     from tests.census.assertions_census_D07 import rollback_block
+    from tests.stage4.helpers import verified_staff
 
     bindings = {"provider": "github"} if op.method == "DELETE" else {}
     prepared = SimpleNamespace(operation=op, body=None, bindings=bindings)
@@ -1072,6 +1076,7 @@ def assert_native_social_identity(op, world, clients):
         with rollback_block():
             actor = world.actors[role.slug]
             actor = type(actor).objects.get(pk=actor.pk)
+            verified_staff(actor)
             access, _, _ = issue_device_token_pair(actor, device_grant(actor))
             member = APIClient(HTTP_AUTHORIZATION=f"Bearer {access}")
             batch20.social.identity_command(op, member, actor)

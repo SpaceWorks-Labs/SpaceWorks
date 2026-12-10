@@ -41,6 +41,11 @@ def test_staff_without_the_route_action_gets_403_and_an_outsider_gets_the_missin
     assert result(foreign) == result(missing) == (404, "not_found")
     assert foreign.content == missing.content
 
+    if suffix in {"ledger", "ledger/export"}:
+        home.enabled_modules.remove("public_inventory")
+        home.save(update_fields=["enabled_modules"])
+        assert result(client.get(endpoint(home.pk, local_member.pk))) == (404, "module_disabled")
+
 
 def test_donation_settings_refuse_staff_without_finance_authority_before_the_feature_gate():
     # CX14, ratified in decision 1239: donation standing is decided before the feature switch.

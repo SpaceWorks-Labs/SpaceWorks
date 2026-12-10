@@ -77,10 +77,10 @@ AGGREGATE_LEDGER_EXPORT_PARAMETERS = [
 
 
 def _gate_ledger(actor, makerspace_id, module_gate):
-    """593/733: a missing or invisible space answers 404; local staff without view_inventory get 403, after
-    the public_inventory module gate (673), which each view passes so its own module read stays in its body."""
-    return gate_local_action(actor, rbac.Action.VIEW_INVENTORY, Makerspace.objects.all(), field="pk",
-                             pk=makerspace_id, before=module_gate)
+    """Check the module after concealment and before a local permission refusal (593/673/733)."""
+    makerspace = gate_local_action(actor, rbac.Action.VIEW_INVENTORY, Makerspace.objects.all(), field="pk",
+                                   pk=makerspace_id, before=module_gate)
+    return module_gate(makerspace)
 
 
 class LedgerView(APIView):
@@ -96,8 +96,7 @@ class LedgerView(APIView):
     )
     def get(self, request, makerspace_id, *args, **kwargs):
         makerspace = _gate_ledger(request.user, makerspace_id,
-                                  lambda sid: require_module(sid, "public_inventory"))
-        require_module(makerspace, "public_inventory")
+                                 lambda space: require_module(space, "public_inventory"))
         refuse_handout_only(request.user, makerspace)
         return Response(_ledger_payload(makerspace.id, request))
 
@@ -134,8 +133,7 @@ class LedgerExportView(APIView):
     )
     def get(self, request, makerspace_id, *args, **kwargs):
         makerspace = _gate_ledger(request.user, makerspace_id,
-                                  lambda sid: require_module(sid, "public_inventory"))
-        require_module(makerspace, "public_inventory")
+                                 lambda space: require_module(space, "public_inventory"))
         refuse_handout_only(request.user, makerspace)
         return _ledger_export_response(makerspace.id, request, f"ledger-{makerspace.slug}")
 

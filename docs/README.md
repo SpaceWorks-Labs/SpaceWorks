@@ -138,6 +138,7 @@ and hosting other makerspaces are covered in [Install and update](install-and-up
   [notifications](SOURCE-MAP-NOTIFICATIONS.md), [platform](SOURCE-MAP-PLATFORM.md),
   [recovery](SOURCE-MAP-RECOVERY.md), [booking passes](SOURCE-MAP-BOOKING-PASSES.md),
   [booking reads](SOURCE-MAP-BOOKING-READS.md) and [booking websites](SOURCE-MAP-BOOKING-WEBSITES.md).
+- [Frontend page guides](frontend-pages/README.md) — routes, access, API calls and what changed in 1.0.0.
 - [API guide](api-guide.md) — start here: clients, scopes, signing in Python/JS/curl, tokens, OAuth apps, pagination, errors, limits, versioning.
 - [API client protocol](api-client-protocol.md) — scoped, signed clients for the protected API.
 - [Signed webhook v2](webhooks-v2.md) — payload format 2 and its [JSON schema](webhooks-v2.schema.json).

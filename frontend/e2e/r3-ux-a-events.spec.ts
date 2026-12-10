@@ -62,9 +62,11 @@ test("a registration refused as closed is explained without a raw code", async (
   await memberArea(page);
   await page.goto(space(`events/${event.public_token}`));
   await failOnce(page, /\/register\/$/, 409, { code: "registration_closed", detail: "closed" }, "POST");
+  // The inline form's Register button submits directly; press it once so the only POST is the refused one
+  // (a second press would post again for real and replace the notice with the phone fallback).
+  const posted = page.waitForRequest(r => r.method() === "POST" && /\/register\/$/.test(r.url()));
   await page.getByRole("button", { name: "Register" }).first().click();
-  const submit = page.getByRole("button", { name: "Register" }).last();
-  if (await submit.isVisible()) await submit.click();
+  await posted;
   await expect(page.getByText("Registration for this event is closed.")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("registration_closed")).toHaveCount(0);
 });

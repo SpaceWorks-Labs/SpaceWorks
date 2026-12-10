@@ -34,12 +34,13 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 
     const staff = await StaffApi.open(request);
     const path = `/admin/makerspaces/${staff.makerspaceId}/waiver`;
     const version = unique("v").slice(0, 60);
-    expect((await staff.get<Waiver>(path)).has_waiver, "the seed has no active waiver to supersede").toBe(false);
+    // seed_e2e publishes "e2e-machine-v1" for the machine journey; publishing a new label supersedes whatever is in force.
     try {
       const panel = await waiverTab(page);
       await panel.getByRole("textbox", { name: "Waiver version", exact: true }).fill(version);
       await panel.getByRole("textbox", { name: "Waiver text", exact: true }).fill("Wear eye protection near the laser.");
       await panel.getByRole("button", { name: "Publish waiver", exact: true }).click();
+      await expect.poll(() => staff.get<Waiver>(path)).toMatchObject({ has_waiver: true, version });
       const deactivate = panel.getByRole("button", { name: "Deactivate waiver", exact: true });
       await expect(deactivate).toBeEnabled();
 
@@ -63,7 +64,7 @@ test("a failed publish keeps the typed waiver and a retry publishes it", async (
   const staff = await StaffApi.open(request);
   const path = `/admin/makerspaces/${staff.makerspaceId}/waiver`;
   const version = unique("r").slice(0, 60);
-  expect((await staff.get<Waiver>(path)).has_waiver, "the seed has no active waiver to supersede").toBe(false);
+  // As above: any waiver already in force (the seed's) is superseded by the new label.
   try {
     let failed = false;
     await page.route(`**/api/v1${path}`, route => {

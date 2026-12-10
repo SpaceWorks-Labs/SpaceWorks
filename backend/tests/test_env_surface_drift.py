@@ -91,6 +91,9 @@ INFRASTRUCTURE_KEYS = frozenset({
     # (`docker-compose.cloud.yml`); the recipes render it for every provider from one
     # shared environment. No Python reads it.
     "CRON_INTERVAL_SECONDS",
+    # Only the installer's edge diagnostic (scripts/installer/probe-integrations.py, run in the
+    # backend image) reads these, to probe an API-only install at its public origin. No app code does.
+    "SPACEWORKS_RUN_FRONTEND", "SPACEWORKS_INSTALLER_API_HOST",
 })
 
 # Names the frozen deployment contract reserves for packages that land after this one

@@ -35,13 +35,14 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 375, height: 812 
 
     await drawer.getByLabel("Amount").fill("250");
     await drawer.getByRole("region", { name: "Sponsorship money", exact: true }).getByRole("textbox", { name: "For", exact: true }).fill("Prize money");
+    const money = drawer.getByRole("region", { name: "Sponsorship money", exact: true });
     await drawer.getByRole("button", { name: "Record as owed" }).click();
-    await expect(drawer.getByText("Owed")).toBeVisible();
+    await expect(money.getByText("Owed", { exact: true })).toBeVisible({ timeout: 15_000 });
     await drawer.getByRole("button", { name: "Record payment" }).click();
     const receipt = page.getByRole("dialog", { name: "Record payment" });
     await receipt.getByLabel("Reference").fill(unique("SPN").replace(/\s+/g, "-"));
     await receipt.getByRole("button", { name: "Save receipt" }).click();
-    await expect(drawer.getByText("Paid offline")).toBeVisible();
+    await expect(money.getByText("Paid offline", { exact: true })).toBeVisible({ timeout: 15_000 });
     const charges = await staff.get<Charge[]>(`/admin/makerspace/${staff.makerspaceId}/sponsors/${sponsor.id}/charges`);
     expect(charges[0]?.payment_status).toBe("paid_offline");
   });

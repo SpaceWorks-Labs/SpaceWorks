@@ -67,7 +67,12 @@ def test_presence_api_and_roster_minimize_pii():
                                email="manager@example.test", password="password")
     staff = APIClient(); staff.force_authenticate(manager)
     roster = staff.get(f"/api/v1/admin/makerspace/{space.id}/presence-sessions/current")
-    assert roster.status_code == 200 and user.email not in str(roster.data)
+    assert roster.status_code == 200
+    assert user.display_name == ""
+    assert [(row["account_id"], row["display_name"]) for row in roster.data["results"]] == [
+        (user.pk, user.username),
+    ]
+    assert user.email not in str(roster.data)
 
 
 @pytest.mark.django_db

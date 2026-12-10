@@ -5,6 +5,8 @@ from rest_framework import serializers
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 
+from apps.makerspaces.account_profile import display_name_for_user
+
 from .models import PresenceSession
 from .privacy import settings_for
 
@@ -104,6 +106,12 @@ class PresenceRosterSerializer(PresenceSessionSerializer):
 
     class Meta(PresenceSessionSerializer.Meta):
         fields = [*PresenceSessionSerializer.Meta.fields, "account_id", "display_name", "role_label"]
+
+    def to_representation(self, obj):
+        # A username-only account still gets a name staff can act on (the guest lookup uses the same rule).
+        data = super().to_representation(obj)
+        data["display_name"] = display_name_for_user(obj.account)
+        return data
 
     @extend_schema_field(serializers.CharField)
     def get_role_label(self, obj):

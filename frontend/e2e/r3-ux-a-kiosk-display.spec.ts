@@ -32,8 +32,18 @@ test("the space display asks to be paired", async ({ page }) => {
 
 test("the space display says when it cannot reach the server", async ({ page, context }) => {
   await page.goto("/display");
-  await expect(page.getByRole("main", { name: "Space display" })).toBeVisible();
-  await context.setOffline(true);
-  await expect(page.getByText(/Can't reach the server|Reconnecting/).first()).toBeVisible({ timeout: 60_000 });
-  await context.setOffline(false);
+  const display = page.getByRole("main", { name: "Space display", exact: true });
+  const pairing = display.getByRole("heading", { name: "Pair this screen", exact: true });
+  const reconnecting = display.getByRole("status").filter({ hasText: /^Reconnecting…$/ });
+  await expect(display).toBeVisible();
+  await expect(pairing).toBeVisible();
+  try {
+    await context.setOffline(true);
+    await expect(reconnecting).toBeVisible();
+    await expect(pairing).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+  }
+  await expect(reconnecting).toBeHidden();
+  await expect(pairing).toBeVisible();
 });

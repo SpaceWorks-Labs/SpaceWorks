@@ -68,6 +68,8 @@ export function useDisplayScreen(): ScreenView {
     queryKey: displayStateKey(token ?? ""),
     enabled: Boolean(token),
     queryFn: ({ signal }) => displayScreenApi.state(token as string, signal),
+    // Let a failed fetch drive the display's reconnecting state even when the browser reports offline.
+    networkMode: "always",
     retry: false,
     refetchOnWindowFocus: false,
     refetchIntervalInBackground: true,

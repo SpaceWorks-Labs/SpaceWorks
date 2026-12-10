@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 import { StaffApi, blockThirdParty, staffConsole, unique } from "./r2";
 
@@ -8,51 +8,82 @@ import { StaffApi, blockThirdParty, staffConsole, unique } from "./r2";
 
 test.beforeEach(async ({ page }) => { await blockThirdParty(page); });
 
-async function waiverTab(page: import("@playwright/test").Page) {
-  await staffConsole(page, "members#waivers");
-  const tab = page.getByRole("tab", { name: "Waivers" });
-  if (await tab.count()) await tab.click();
-  await expect(page.getByLabel("Waiver text")).toBeVisible({ timeout: 15_000 });
+type Waiver = { has_waiver: boolean; version?: string };
+
+async function waiverTab(page: Page) {
+  await staffConsole(page, "members");
+  const tab = page.getByRole("tablist", { name: "Page sections", exact: true })
+    .getByRole("tab", { name: "Waivers", exact: true });
+  await tab.click();
+  const panel = page.getByRole("tabpanel", { name: "Waivers", exact: true });
+  await expect(panel.getByRole("textbox", { name: "Waiver text", exact: true })).toBeVisible({ timeout: 15_000 });
+  return panel;
+}
+
+async function clearTestWaiver(staff: StaffApi, path: string, version: string) {
+  const current = await staff.get<Waiver>(path);
+  if (current.has_waiver && current.version === version) {
+    const cleared = await staff.put<Waiver>(path, { clear: true });
+    expect(cleared.has_waiver).toBe(false);
+  }
 }
 
 for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 }]) {
   test(`publish a waiver, then deactivate it only after a confirm (${viewport.width}px)`, async ({ page, request }) => {
     await page.setViewportSize(viewport);
     const staff = await StaffApi.open(request);
+    const path = `/admin/makerspaces/${staff.makerspaceId}/waiver`;
     const version = unique("v").slice(0, 60);
-    await waiverTab(page);
-    await page.getByLabel("Waiver version").fill(version);
-    await page.getByLabel("Waiver text").fill("Wear eye protection near the laser.");
-    await page.getByRole("button", { name: "Publish waiver" }).click();
-    await expect(page.getByRole("button", { name: "Deactivate waiver" })).toBeEnabled();
+    expect((await staff.get<Waiver>(path)).has_waiver, "the seed has no active waiver to supersede").toBe(false);
+    try {
+      const panel = await waiverTab(page);
+      await panel.getByRole("textbox", { name: "Waiver version", exact: true }).fill(version);
+      await panel.getByRole("textbox", { name: "Waiver text", exact: true }).fill("Wear eye protection near the laser.");
+      await panel.getByRole("button", { name: "Publish waiver", exact: true }).click();
+      const deactivate = panel.getByRole("button", { name: "Deactivate waiver", exact: true });
+      await expect(deactivate).toBeEnabled();
 
-    await page.getByRole("button", { name: "Deactivate waiver" }).click();
-    const dialog = page.getByRole("dialog", { name: "Deactivate the waiver?" });
-    await expect(dialog.getByText(/New members join without accepting a waiver/)).toBeVisible();
-    await dialog.getByRole("button", { name: "Cancel" }).click();
-    expect((await staff.get<{ has_waiver: boolean }>(`/admin/makerspaces/${staff.makerspaceId}/waiver`)).has_waiver).toBe(true);
+      await deactivate.click();
+      const dialog = page.getByRole("dialog", { name: "Deactivate the waiver?", exact: true });
+      await expect(dialog.getByText(/New members join without accepting a waiver/)).toBeVisible();
+      await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+      expect(await staff.get<Waiver>(path)).toMatchObject({ has_waiver: true, version });
 
-    await page.getByRole("button", { name: "Deactivate waiver" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Deactivate waiver" }).click();
-    await expect.poll(async () => (await staff.get<{ has_waiver: boolean }>(`/admin/makerspaces/${staff.makerspaceId}/waiver`)).has_waiver).toBe(false);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+      await deactivate.click();
+      await dialog.getByRole("button", { name: "Deactivate waiver", exact: true }).click();
+      await expect.poll(async () => (await staff.get<Waiver>(path)).has_waiver).toBe(false);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+    } finally {
+      await clearTestWaiver(staff, path, version);
+    }
   });
 }
 
 test("a failed publish keeps the typed waiver and a retry publishes it", async ({ page, request }) => {
   const staff = await StaffApi.open(request);
-  let failed = false;
-  await page.route("**/api/v1/admin/makerspaces/*/waiver", route => {
-    if (!failed && route.request().method() === "PUT") { failed = true; return route.fulfill({ status: 503, contentType: "application/json", body: "{}" }); }
-    return route.fallback();
-  });
-  await waiverTab(page);
+  const path = `/admin/makerspaces/${staff.makerspaceId}/waiver`;
   const version = unique("r").slice(0, 60);
-  await page.getByLabel("Waiver version").fill(version);
-  await page.getByLabel("Waiver text").fill("Tie back long hair.");
-  await page.getByRole("button", { name: "Publish waiver" }).click();
-  await expect(page.getByRole("alert")).toBeVisible();
-  await expect(page.getByLabel("Waiver text")).toHaveValue("Tie back long hair.");
-  await page.getByRole("button", { name: "Publish waiver" }).click();
-  await expect.poll(async () => (await staff.get<{ version: string }>(`/admin/makerspaces/${staff.makerspaceId}/waiver`)).version).toBe(version);
+  expect((await staff.get<Waiver>(path)).has_waiver, "the seed has no active waiver to supersede").toBe(false);
+  try {
+    let failed = false;
+    await page.route(`**/api/v1${path}`, route => {
+      if (!failed && route.request().method() === "PUT") {
+        failed = true;
+        return route.fulfill({ status: 503, contentType: "application/json", body: "{}" });
+      }
+      return route.fallback();
+    });
+    const panel = await waiverTab(page);
+    const body = panel.getByRole("textbox", { name: "Waiver text", exact: true });
+    const publish = panel.getByRole("button", { name: "Publish waiver", exact: true });
+    await panel.getByRole("textbox", { name: "Waiver version", exact: true }).fill(version);
+    await body.fill("Tie back long hair.");
+    await publish.click();
+    await expect(panel.getByRole("alert")).toBeVisible();
+    await expect(body).toHaveValue("Tie back long hair.");
+    await publish.click();
+    await expect.poll(() => staff.get<Waiver>(path)).toMatchObject({ has_waiver: true, version });
+  } finally {
+    await clearTestWaiver(staff, path, version);
+  }
 });

@@ -60,15 +60,31 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 1280, height: 900 
 
 test("a module that is off has no navigation entry, and its deep link explains instead of breaking", async ({ page, request }) => {
   const staff = await StaffApi.open(request);
-  const before = await staff.features();
-  test.skip(!before.includes("shop.enabled") && !before.some(key => key.startsWith("shop.")), "the shop is not part of this seed");
+  const before = await staff.get<{ enabled_modules: string[]; enabled_features: string[] }>(`/admin/makerspaces/${staff.makerspaceId}`);
+  const wasInstalled = before.enabled_modules.includes("shop");
+  const shopLink = page.getByRole("navigation", { name: "Staff sections", exact: true })
+    .getByRole("link", { name: "Shop", exact: true });
+  const uninstall = () => staff.post(`/admin/makerspace/${staff.makerspaceId}/modules/uninstall`, { key: "shop" });
   try {
-    await staff.setFeatures([], before.filter(key => key.startsWith("shop.")));
+    await staff.installModules("shop");
     await staffConsole(page, "dashboard");
-    await expect(page.getByRole("navigation").getByRole("link", { name: "Shop", exact: true })).toHaveCount(0);
+    await expect(shopLink).toBeVisible();
+
+    await uninstall();
+    const refused = await staff.call<{ code: string; module: string }>("GET", `/admin/makerspaces/${staff.makerspaceId}/shop/products/`, undefined, false);
+    expect(refused.status).toBe(404);
+    expect(refused.body).toMatchObject({ code: "module_disabled", module: "shop" });
+    await page.reload();
+    await expect(page.getByRole("navigation", { name: "Staff sections", exact: true })).toBeVisible();
+    await expect(shopLink).toHaveCount(0);
     await page.goto(`/m/${SEED.slug}/admin/shop`);
-    await expect(page.getByText(/isn't open to you|switched off|not available|turned off/i).first()).toBeVisible();
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { name: "Page unavailable", exact: true })).toBeVisible();
+    await expect(main.getByText("You don't have permission to view this page, or it isn't enabled for this makerspace.", { exact: true })).toBeVisible();
   } finally {
-    await staff.setFeatures(before.filter(key => key.startsWith("shop.")));
+    if (wasInstalled) await staff.installModules("shop");
+    else await uninstall();
+    const current = await staff.features();
+    await staff.setFeatures(before.enabled_features, current.filter(key => !before.enabled_features.includes(key)));
   }
 });

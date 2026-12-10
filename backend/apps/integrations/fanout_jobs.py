@@ -40,7 +40,7 @@ _job_id = ContextVar("fanout_job_id", default=None)
 _calls = ContextVar("fanout_job_calls", default=0)
 
 
-from .fanout_codec import SubjectGone, Unserializable, _decode, _encode  # noqa: E402
+from .fanout_codec import SubjectGone, _decode, _encode  # noqa: E402
 
 
 def _in_worker():
@@ -105,7 +105,9 @@ def maybe_defer(function, args, kwargs, *, feature="", event="", dedupe=None, su
     try:
         owner_space = (space(*args, **kwargs) if space else None) or _makerspace_of(args, kwargs)
         if owner_space is None:
-            raise Unserializable("no makerspace")
+            # Platform-level calls (no tenant to queue under) run inline by design: not a fault, no traceback.
+            logger.info("fanout_inline_platform", extra={"fn": name})
+            return False
         key = dedupe(*args, **kwargs) if dedupe else uuid4().hex
         enqueue_job(owner_space, name, args, kwargs, feature=feature or function.__module__.split(".")[1],
                     event=event or function.__name__[:64], key=key, subject_index=subject_index)

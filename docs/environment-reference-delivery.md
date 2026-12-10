@@ -122,6 +122,7 @@ Every `THROTTLE_*` value is a DRF rate string (`<n>/<second|minute|hour|day>`). 
 | `THROTTLE_KIOSK_STATION_PIN_TOKEN` | `'10/hour'` | Kiosk station PIN attempts per station. Kiosk PIN reveals are fixed at 5/hour and have no setting. |
 | `THROTTLE_KIOSK_STATION_SESSION` | `'120/hour'` | Kiosk station session requests. |
 | `THROTTLE_LOGIN` | `'10/min'` | Password sign-ins; the django-axes lockout applies on top. |
+| `THROTTLE_BROWSER_STATE` | `'1200/hour'` | Browser cookie-presence checks per client IP. |
 | `THROTTLE_MEMBERSHIP_REQUEST` | `'10/hour'` | Membership applications. |
 | `THROTTLE_MEMBER_CLAIM_ISSUE` | `'10/hour'` | Claim codes issued by staff. |
 | `THROTTLE_MEMBER_CLAIM_REDEEM` | `'10/min'` | Claim code redemptions. |

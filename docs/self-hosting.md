@@ -167,9 +167,12 @@ profiles manually on a deployment that selected those services off.
 ## Custom domain with your own nginx
 
 Choose HTTPS **option 3** if you already run a reverse proxy. Setup writes
-`spaceworks-proxy.nginx.conf` in the install directory and prints the steps below; you install the
-configuration and manage certificates yourself. nginx must already be running with the Certbot nginx
-plugin installed.
+`spaceworks-proxy.nginx.conf` in the install directory before it tests the public API and storage
+endpoints. Install the configuration and manage certificates yourself. nginx must already be
+running with the Certbot nginx plugin installed. If a probe fails while the proxy is being set up,
+enable the proxy and rerun the same source setup command. If you used the release installer,
+rerun it with `--resume` and set `SPACEWORKS_VERSION` in its environment to the tag printed by
+setup. Setup reuses your saved answers.
 
 The generated configuration redirects HTTP to HTTPS and forwards `<domain>` to `127.0.0.1:8080`.
 It keeps `/api/v1/live/` SSE streams unbuffered and keeps calendar subscription `.ics` URLs out of

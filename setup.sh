@@ -172,6 +172,7 @@ mkdir -p "$ROOT/backups"
 chmod 700 "$ROOT/backups"
 source "$ROOT/scripts/installer/setup-state.sh"
 checkpoint_install environment
+prepare_setup_proxy || die 'Could not write the nginx example; see docs/self-hosting.md.'
 # Outside services (database, Redis, storage, email) are tested before the database pointer is
 # written or anything starts, so a typo never leaves a half-initialised install.
 source "$ROOT/scripts/installer/outside-checks.sh"
@@ -227,6 +228,7 @@ for _ in $(seq 1 60); do
   sleep 3
 done
 [ "$ready" = 1 ] || die "The app did not become ready in time. Check logs with: ${COMPOSE[*]} logs backend"
+qualify_setup_storage || die 'External storage qualification failed; fix the storage configuration and rerun setup.'
 source "$ROOT/scripts/installer/completion.sh"
 verify_full_host_completion "$ROOT/scripts" || die 'Required full-host runtime checks failed.'
 echo 'Platform Email: configure the provider in /control/ and verify a requested test delivery before invitations/recovery. External integration acceptance is separate from core readiness.'
@@ -284,10 +286,6 @@ if [ "$FIRST_RUN" = 1 ]; then
   else
     echo "Next: open $(deployment_value PUBLIC_APP_BASE_URL)/admin, sign in as $ADMINUSER and set up two-step sign-in."
     echo "      The guided setup on your dashboard then walks you through name, logo, hours, areas and staff."
-  fi
-  if [[ "$HTTPS_MODE" == 3 ]]; then
-    write_proxy_nginx_config || warn "Could not write the nginx example; see docs/self-hosting.md."
-    print_proxy_nginx_steps
   fi
 else
   say "App started with the existing settings; first-run admin and makerspace creation was skipped."

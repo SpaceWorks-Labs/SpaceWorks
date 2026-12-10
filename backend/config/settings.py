@@ -114,6 +114,12 @@ if SPACEWORKS_DEPLOYMENT_MODE == "host":
     # Preserve PersistentScheduler's file/calendar behavior, while exposing real
     # dispatcher contact to the existing installer completion probe (C17).
     CELERY_BEAT_SCHEDULER = "apps.operations.cloud_jobs.host_beat.ObservedPersistentScheduler"
+    if STORAGE_CAPABILITIES_FILE:
+        from apps.operations.cloud_jobs.catalog import STORAGE_QUALIFICATION
+
+        _name, _path, _minutes = STORAGE_QUALIFICATION
+        CELERY_BEAT_SCHEDULE[_name] = {"task": _path, "schedule": _minutes * 60.0}
+        CELERY_IMPORTS = tuple(dict.fromkeys((*globals().get("CELERY_IMPORTS", ()), _path.rpartition(".")[0])))
 
 # --- lane L5 (release 2): payer-facing throttles for offline claims and pay links.
 REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"].update({

@@ -97,6 +97,7 @@ case "$*" in
   *"Read-only deployment size measurement"*) echo '{"database_bytes": 1024, "object_bytes": 0}' ;;
   *"pg_database_size"*) echo 1024 ;;
   *"pg_dump"*) [[ "${TEST_FAILURE:-}" != backup ]] || exit 1 ;;
+  *"manage.py recompute_storage"*) [[ "${TEST_FAILURE:-}" != storage ]] || exit 1 ;;
   *"ps -a -q"*) echo job-container ;;
   *"ps -q "*) echo service-container ;;
   *"exec -T"*"python -c"*)
@@ -167,9 +168,35 @@ def test_success_finishes_and_releases_both_locks(host):
     assert 'pg_dump -U "$POSTGRES_USER" "$SPACEWORKS_BACKUP_DATABASE" > "$raw"' in log
     assert "rm -f -s orchestration-init migrate orchestration-ready createbuckets" in log
     assert "update_control" not in log
+    image_calls = [line for line in (root / "images.log").read_text().splitlines() if ": bundled " in line]
+    first_pull = next(index for index, line in enumerate(image_calls) if ": bundled pull " in line)
+    assert any(line.startswith("current: bundled exec ") and "pg_dump" in line for line in image_calls[:first_pull])
+    assert all(line.startswith(f"{NEW}: bundled ") for line in image_calls[first_pull:])
     assert not (root / ".spaceworks-update.lock").exists()
     curl = (root / "curl.log").read_text(encoding="utf-8")
     assert "--max-time 30" in curl and "--retry 2" in curl
+
+
+def test_storage_recompute_retries_same_release_until_it_can_write_marker(host):
+    root, _ = host
+    marker = root / ".spaceworks-storage-recomputed-0.12.0"
+    result, log = run(host, TEST_FAILURE="storage")
+    assert result.returncode == 0, result.stderr
+    assert "Storage recompute did not finish. Rerun the updater to retry." in result.stderr
+    assert not marker.exists()
+    assert (root / ".spaceworks-version").read_text(encoding="utf-8").strip() == NEW
+    assert log.count("manage.py recompute_storage") == 1
+
+    result, log = run(host)
+    assert result.returncode == 0, result.stderr
+    assert f"{NEW} is already installed." in result.stdout
+    assert marker.is_file()
+    assert log.count("manage.py recompute_storage") == 2
+    assert log.count("up -d --remove-orphans") == 1
+
+    result, log = run(host)
+    assert result.returncode == 0, result.stderr
+    assert log.count("manage.py recompute_storage") == 2
 
 
 @pytest.mark.parametrize("failure", ["readiness"])

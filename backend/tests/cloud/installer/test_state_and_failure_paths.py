@@ -258,3 +258,147 @@ transition_pre_h1
     assert result.returncode == 1 and "Unsupported" in result.stderr
     assert "unexpected-" not in result.stdout
     assert (tmp_path / ".env").read_text() == "SECRET_KEY=old\n"
+
+
+@pytest.fixture
+def legacy_transition(tmp_path):
+    old = "0.9.2-main.1.aaaaaaaaaaaa"
+    staged = tmp_path / "staged/scripts"
+    (staged / "installer").mkdir(parents=True)
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / "ops").mkdir()
+    (tmp_path / ".spaceworks-version").write_text(old)
+    (tmp_path / "docker-compose.prod.yml").write_text("verified legacy compose\n", newline="\n")
+    (tmp_path / ".env").write_text(
+        "POSTGRES_APP_PASSWORD=fixture\nSPACEWORKS_SCHEDULER_MODE=image\nEVENT_STATION_PIN_PEPPER=fixture\n"
+        f"SPACEWORKS_REPOSITORY={REPOSITORY}\nSPACEWORKS_OPS_HOST_DIR=/ops\nSPACEWORKS_HOST_STATE_DIR=/state\n",
+        newline="\n",
+    )
+    for name in ("setup-question-input.sh", "setup-write-environment.sh", "retire-update-tombstone.sh",
+                 "installer/environment-continuity.sh", "installer/legacy-identity.py", "installer/capacity.sh"):
+        (staged / name).touch()
+    (staged / "setup-host-orchestration.sh").write_text(r'''
+prepare_compose_wrapper() {
+  printf 'prepare|%s|%s\n' "$HOST_CONFIG_IMAGE" "$*" >> "$ROOT/trace"
+  touch "$OPS_DIR/database-pointer.env"
+}
+install_producer_capability() { :; }
+''', newline="\n")
+    wrapper = staged / "spaceworks-compose.sh"
+    wrapper.write_text(r'''#!/usr/bin/env bash
+printf 'compose|%s|%s|%s|%s\n' "$MAKERSPACE_IMAGE_TAG" "$*" \
+  "${SPACEWORKS_INITIALIZE_DATABASE_NAME:-}" "${SPACEWORKS_INITIALIZE_DATABASE_OID:-}" >> "$ROOT/trace"
+[[ "$*" != *"up -d"* || "$FAIL_STAGE" != start ]]
+''', newline="\n")
+    wrapper.chmod(0o755)
+    return {
+        "ROOT": tmp_path.as_posix(), "UPDATE_SCRIPT_DIR": staged.as_posix(),
+        "OPS_DIR": (tmp_path / "ops").as_posix(), "OLD": old, "TARGET": VERSION,
+        "SPACEWORKS_REPOSITORY": REPOSITORY, "REPO": ROOT.as_posix(), "TEST_PYTHON": Path(sys.executable).as_posix(),
+    }
+
+
+def start_transition(tmp_path, environment, *, failure, retry=False):
+    command = r'''set -euo pipefail
+die() { echo "$*" >&2; exit 1; }
+COMPOSE=(unused)
+REQUESTED_VERSION=''
+SPACEWORKS_OPERATION_LOCK_HELD=1
+MAKERSPACE_BACKEND_IMAGE=fixture/backend
+MAKERSPACE_FRONTEND_IMAGE=fixture/frontend
+export MAKERSPACE_IMAGE_TAG=ambient-old-tag
+source "$REPO/scripts/compose-deployment.sh"
+deployment_services
+source "$REPO/scripts/update-release-bundle.sh"
+docker() {
+  case "$1" in
+    compose)
+      printf 'compose|%s|%s\n' "$MAKERSPACE_IMAGE_TAG" "$*" >> "$ROOT/trace"
+      case "$*" in
+        *'ps -q backend') echo legacy-backend ;;
+        *'pg_dump'*) echo private-backup ;;
+        *'exec -T backend'*) echo 'makerspace_manager|12345' ;;
+        *'stop backend live worker beat') ;;
+        *) return 98 ;;
+      esac ;;
+    inspect) echo "fixture/backend:$OLD" ;;
+    pull)
+      printf 'pull|%s\n' "$2" >> "$ROOT/trace"
+      [[ "$FAIL_STAGE" != pull ]] ;;
+    *) return 97 ;;
+  esac
+}
+python3() {
+  if [[ "$*" == *'/installer/release-fetch.py'* ]]; then
+    local selected='' directory=''
+    while (($#)); do
+      case "$1" in
+        --version) selected="$2"; shift ;;
+        --destination) directory="$2"; shift ;;
+      esac
+      shift
+    done
+    selected="${selected:-$TARGET}"
+    printf 'verified|%s\n' "$selected" >> "$ROOT/trace"
+    mkdir -p "$directory/runtime"
+    cp "$ROOT/docker-compose.prod.yml" "$directory/runtime/docker-compose.prod.yml"
+    printf '%s\n' "$selected"
+  else
+    "$TEST_PYTHON" "$@"
+  fi
+}
+validate_host_bundle() { test -f "$1/docker-compose.prod.yml"; }
+plan_key_backfill() { :; }
+apply_key_backfill() { :; }
+backfill_absent_continuity_keys() { :; }
+backfill_platform_staff_origin() { :; }
+forward_installer_environment() { :; }
+retire_update_tombstone() { :; }
+require_upgrade_capacity() { :; }
+require_operation_capacity() { :; }
+install_staged_host_bundle() {
+  validate_host_bundle "$1"
+  cp "$UPDATE_SCRIPT_DIR/"{spaceworks-compose,setup-host-orchestration}.sh "$ROOT/scripts/"
+}
+wait_for_backend() { "${COMPOSE[@]}" exec -T backend readiness; }
+source "$REPO/scripts/installer/pre-h1.sh"
+transition_pre_h1
+'''
+    env = {**os.environ, **environment, "FAIL_STAGE": failure}
+    if retry:
+        env["UPDATE_SCRIPT_DIR"] = (tmp_path / "scripts").as_posix()
+    return subprocess.run([BASH, "-c", command], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=30)
+
+
+@pytest.mark.skipif(not BASH, reason="requires Bash")
+def test_pre_h1_pins_every_compose_command_and_retries_failed_start(tmp_path, legacy_transition):
+    first = start_transition(tmp_path, legacy_transition, failure="start")
+    assert first.returncode == 1, first.stderr
+    assert "Pre-H1 startup failed. Retry with:" in first.stderr and f"--version {VERSION}" in first.stderr
+    record = json.loads((tmp_path / ".spaceworks-transition.json").read_text())
+    assert record["phase"] == "prepared" and record["target"] == VERSION
+    assert record["identity"] == "makerspace_manager|12345"
+    assert (tmp_path / ".spaceworks-version").read_text() == legacy_transition["OLD"]
+
+    retry = start_transition(tmp_path, legacy_transition, failure="", retry=True)
+    assert retry.returncode == 0, retry.stderr
+    trace = (tmp_path / "trace").read_text().splitlines()
+    compose = [line for line in trace if line.startswith("compose|")]
+    assert {line.split("|")[1] for line in compose} == {VERSION}
+    stop, = [line for line in compose if line.endswith("stop backend live worker beat")]
+    assert trace.index(f"verified|{VERSION}") < trace.index(f"pull|fixture/backend:{VERSION}") < trace.index(stop)
+    assert trace.index(f"pull|fixture/frontend:{VERSION}") < trace.index(stop)
+    assert f"prepare|fixture/backend:{VERSION}|--image-pulled" in trace
+    assert compose.count(f"compose|{VERSION}|bundled up -d --remove-orphans|makerspace_manager|12345") == 2
+    assert compose[-3] == f"compose|{VERSION}|bundled stop backend worker beat live||"
+    assert compose[-1] == f"compose|{VERSION}|bundled exec -T backend readiness||"
+    assert len(list((tmp_path / "backups").glob("*.dump"))) == 1
+
+
+@pytest.mark.skipif(not BASH, reason="requires Bash")
+def test_pre_h1_pull_failure_never_stops_writers_or_creates_transition_journal(tmp_path, legacy_transition):
+    result = start_transition(tmp_path, legacy_transition, failure="pull")
+    assert result.returncode == 1
+    assert "Cannot pull the pre-H1 target backend image." in result.stderr
+    assert "stop backend" not in (tmp_path / "trace").read_text()
+    assert not (tmp_path / ".spaceworks-transition.json").exists()

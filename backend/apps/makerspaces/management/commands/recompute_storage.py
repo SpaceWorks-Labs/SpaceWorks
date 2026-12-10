@@ -46,8 +46,8 @@ class Command(BaseCommand):
             makerspaces = makerspaces.filter(lookup)
             if not makerspaces.exists():
                 raise CommandError(f"Makerspace {selector!r} was not found.")
-        for makerspace in makerspaces.order_by("pk"):
-            self._recompute(makerspace)
+        if sum(not self._recompute(makerspace) for makerspace in makerspaces.order_by("pk")):
+            raise CommandError("Storage recompute incomplete: one or more makerspaces were skipped.")
 
     @transaction.atomic
     def _recompute(self, makerspace):
@@ -62,7 +62,7 @@ class Command(BaseCommand):
             self.stdout.write(self.style.WARNING(
                 f"{makerspace.slug}: usage left unchanged while abandoned-upload cleanup is in progress."
             ))
-            return
+            return False
         try:
             values = {
                 "event_asset_obligations": accounted_bytes(makerspace),
@@ -147,7 +147,7 @@ class Command(BaseCommand):
             }
         except StorageReadError as exc:
             self.stdout.write(self.style.WARNING(f"{makerspace.slug}: usage left unchanged due to storage read error for {exc}."))
-            return
+            return False
         # Upgrade legacy READY provenance only when this same transaction can
         # commit the authoritative counter. Retained orphan debt also counts.
         from apps.makerspaces.module_purge_collectors_devices import reconcile_artifact_charges
@@ -155,6 +155,7 @@ class Command(BaseCommand):
         total = sum(values.values())
         Makerspace.objects.filter(pk=makerspace.pk).update(storage_bytes_used=total)
         self.stdout.write(self.style.SUCCESS(f"{makerspace.slug}: total={total} bytes"))
+        return True
 
     @staticmethod
     def _pending_page_assets(makerspace):

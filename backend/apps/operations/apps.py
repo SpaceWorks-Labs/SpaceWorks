@@ -13,6 +13,14 @@ class OperationsConfig(AppConfig):
             if settings.SPACEWORKS_DEPLOYMENT_PROFILE == "free":
                 from .free_runtime import install as install_free
                 install_free()
+        elif getattr(settings, "STORAGE_CAPABILITIES_FILE", ""):
+            from .cloud_jobs.catalog import STORAGE_QUALIFICATION
+            from .cloud_jobs.contracts import install_admission, install_chunk
+            from .cloud_runtime import check
+            from .storage_qualification import refresh_chunk
+
+            install_admission(check)
+            install_chunk(STORAGE_QUALIFICATION[0], refresh_chunk)
         from apps.operations import report_coverage  # noqa: F401
         from .notifications_p2_alerts import register
         register()

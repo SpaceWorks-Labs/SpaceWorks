@@ -23,7 +23,6 @@ class BrowserStateSerializer(serializers.Serializer):
 
 class BrowserStateThrottle(AnonRateThrottle):
     scope = "browser-state"
-    rate = "120/hour"
 
 
 def _origin_context(request):

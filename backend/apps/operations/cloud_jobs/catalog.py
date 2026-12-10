@@ -184,8 +184,9 @@ PROGRAMME_ENTRIES = (
     ("reimbursement", "stage-file-retention", "apps.events.tasks_cloud.sweep_stage_file_retention_task", 1440, True),
 )
 
+STORAGE_QUALIFICATION = ("cloud-storage-qualification", "apps.operations.cloud_jobs.maintenance.refresh_storage", 5)
 OPERATIONAL_ENTRIES = (
-    ("cloud-storage-qualification", "apps.operations.cloud_jobs.maintenance.refresh_storage", 5),
+    STORAGE_QUALIFICATION,
     ("cloud-storage-usage", "apps.operations.cloud_jobs.maintenance.sample_storage", 15),
     ("cloud-private-staging-cleanup", "apps.operations.cloud_jobs.maintenance.cleanup_staging", 60),
 )
@@ -231,6 +232,8 @@ def periodic_catalog(*, programmes=None, tombstones=None):
     legacy = {row[0] for row in LEGACY_ENTRIES}
     if getattr(settings, "SPACEWORKS_DEPLOYMENT_MODE", "host") == "managed":
         extra.update(row[0] for row in OPERATIONAL_ENTRIES)
+    elif getattr(settings, "STORAGE_CAPABILITIES_FILE", ""):
+        extra.add(STORAGE_QUALIFICATION[0])
     if getattr(settings, "SPACEWORKS_DEPLOYMENT_PROFILE", "full") == "free":
         from .work import WORK
         extra.update("persisted-" + work.key for work in WORK)

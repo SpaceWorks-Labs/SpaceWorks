@@ -25,6 +25,7 @@ def main():
     client = boto3.client("s3", endpoint_url=settings.AWS_S3_ENDPOINT_URL,
                           aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
                           aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
+                          aws_session_token=getattr(settings, "AWS_SESSION_TOKEN", None) or None,
                           region_name=settings.AWS_S3_REGION_NAME, config=config)
     objects, count = 0, 0
     deadline = time.monotonic() + 60
@@ -39,12 +40,8 @@ def main():
     if len(sys.argv) > 1 and sys.argv[1]:
         from apps.backup.models import RestoreOperation
         restore = RestoreOperation.objects.select_related("archive").get(pk=uuid.UUID(sys.argv[1]))
-        public = boto3.client("s3", endpoint_url=settings.AWS_S3_PUBLIC_ENDPOINT_URL,
-                              aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-                              aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-                              region_name=settings.AWS_S3_REGION_NAME, config=config)
-        archive_bytes = public.head_object(Bucket=settings.AWS_STORAGE_BUCKET_NAME,
-                                          Key=restore.archive.object_key)["ContentLength"]
+        archive_bytes = client.head_object(
+            Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=restore.archive.object_key)["ContentLength"]
     print(json.dumps({"database_bytes": size, "object_bytes": objects, "archive_bytes": archive_bytes}))
 
 

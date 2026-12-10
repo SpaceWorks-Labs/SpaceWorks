@@ -27,6 +27,7 @@ REST_FRAMEWORK = {
         "deployment_anon": env("THROTTLE_DEPLOYMENT_ANON", default="600/min"),
         "deployment_user": env("THROTTLE_DEPLOYMENT_USER", default="1200/min"),
         "deployment_device": env("THROTTLE_DEPLOYMENT_DEVICE", default="600/min"),
+        "browser-state": env("THROTTLE_BROWSER_STATE", default="1200/hour"),
         # Decision 336b/c: profile lookups by account id or handle (signed-in readers, per
         # account) and the username availability check (per account, else per IP).
         "profile_lookup": env("THROTTLE_PROFILE_LOOKUP", default="30/min"),

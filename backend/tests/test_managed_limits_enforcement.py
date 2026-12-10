@@ -2,7 +2,7 @@ from io import StringIO
 
 import pytest
 from django.contrib import admin as djadmin
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.test import override_settings
 from django.urls import reverse
 from rest_framework.serializers import ValidationError
@@ -302,7 +302,10 @@ def test_recompute_storage_leaves_usage_unchanged_while_cleanup_is_in_progress()
     Makerspace.objects.filter(pk=makerspace.pk).update(storage_bytes_used=999)
 
     out = StringIO()
-    call_command("recompute_storage", makerspace.slug, stdout=out)
+    with pytest.raises(CommandError) as exc:
+        call_command("recompute_storage", makerspace.slug, stdout=out)
+    assert str(exc.value) == "Storage recompute incomplete: one or more makerspaces were skipped."
+    assert exc.value.returncode == 1
     makerspace.refresh_from_db()
     assert makerspace.storage_bytes_used == 999
     assert "cleanup is in progress" in out.getvalue()
@@ -311,6 +314,40 @@ def test_recompute_storage_leaves_usage_unchanged_while_cleanup_is_in_progress()
     call_command("recompute_storage", makerspace.slug, stdout=StringIO())
     makerspace.refresh_from_db()
     assert makerspace.storage_bytes_used == 40
+
+
+def test_recompute_storage_finishes_other_spaces_after_a_storage_read_error(monkeypatch):
+    from apps.evidence import storage
+
+    skipped = make_space("limits-storage-read-error")
+    healthy = make_space("limits-storage-read-healthy")
+    uploader = make_user("limits-storage-read-uploader")
+    key = f"evidence/{skipped.pk}/photo.jpg"
+    EvidencePhoto.objects.create(makerspace=skipped, evidence_type=EvidencePhoto.EvidenceType.ISSUE,
+                                 object_key=key, size_bytes=40, uploaded_by=uploader)
+    Makerspace.objects.filter(pk__in=(skipped.pk, healthy.pk)).update(storage_bytes_used=999)
+
+    def object_size(object_key):
+        if object_key == key:
+            raise OSError("temporary storage error")
+        return None
+
+    monkeypatch.setattr(storage, "object_size", object_size)
+    out = StringIO()
+    with pytest.raises(CommandError) as exc:
+        call_command("recompute_storage", stdout=out)
+    assert str(exc.value) == "Storage recompute incomplete: one or more makerspaces were skipped."
+    assert exc.value.returncode == 1
+    assert f"{skipped.slug}: usage left unchanged due to storage read error for {key}." in out.getvalue()
+    assert f"{healthy.slug}: total=0 bytes" in out.getvalue()
+    skipped.refresh_from_db()
+    healthy.refresh_from_db()
+    assert (skipped.storage_bytes_used, healthy.storage_bytes_used) == (999, 0)
+
+    monkeypatch.setattr(storage, "object_size", lambda key: None)
+    call_command("recompute_storage", stdout=StringIO())
+    skipped.refresh_from_db()
+    assert skipped.storage_bytes_used == 40
 
 
 @override_settings(PLATFORM_DOMAIN_SUFFIX=".space-works.tech", INFRA_HOSTS={"testserver"})

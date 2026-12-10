@@ -143,6 +143,23 @@ class RuntimeCompletion(unittest.TestCase):
         with patch.dict(sys.modules, modules), patch.dict(os.environ, {"SPACEWORKS_INSTALLER_TEST_EMAIL": ""}):
             self.assertEqual(INTEGRATIONS.email(), "not_selected_configure_and_test_in_control")
 
+    def test_api_only_edge_checks_the_api_host_when_links_use_another_website(self):
+        environment = {"SPACEWORKS_RUN_FRONTEND": "no", "SPACEWORKS_INSTALLER_API_HOST": "api.example.org"}
+        settings = NS(PUBLIC_APP_BASE_URL="https://tools.example.org")
+        with patch.dict(os.environ, environment), patch.dict(sys.modules, {"django.conf": NS(settings=settings)}), \
+             patch.object(INTEGRATIONS, "json_get", return_value={"status": "ready"}) as get:
+            self.assertEqual(INTEGRATIONS.edge(), "trusted_certificate_and_edge_readiness_verified")
+        get.assert_called_once_with("https://api.example.org/api/v1/health/readiness/")
+
+    def test_api_only_edge_without_an_api_host_refuses_the_website_fallback(self):
+        environment = {"SPACEWORKS_RUN_FRONTEND": "no", "SPACEWORKS_INSTALLER_API_HOST": ""}
+        settings = NS(PUBLIC_APP_BASE_URL="https://tools.example.org")
+        with patch.dict(os.environ, environment), patch.dict(sys.modules, {"django.conf": NS(settings=settings)}), \
+             patch.object(INTEGRATIONS, "json_get") as get, self.assertRaises(COMMON.ProbeError) as raised:
+            INTEGRATIONS.edge()
+        self.assertEqual(raised.exception.code, "edge_invalid_origin")
+        get.assert_not_called()
+
     def test_console_email_cannot_count_as_delivery_and_transport_failure_propagates(self):
         for backend, error in (("django.core.mail.backends.console", COMMON.ProbeError),
                                ("django.core.mail.backends.smtp", OSError)):
@@ -160,6 +177,27 @@ class RuntimeCompletion(unittest.TestCase):
                 with self.assertRaises(error):
                     INTEGRATIONS.email()
 
+    def test_platform_guarded_smtp_counts_after_accepting_the_message(self):
+        from apps.integrations.mail_providers.smtp_guarded import EmailBackend
+        from apps.integrations.models import PlatformEmailSettings
+        from django.test import override_settings
+
+        config = NS(smtp_host="smtp.example.org", smtp_port=587, smtp_use_ssl=False, smtp_use_tls=True,
+                    smtp_username="", get_smtp_password=lambda: "", from_email="sender@example.org")
+        recipient = "owner@example.org"
+        with override_settings(EMAIL_BACKEND="django.core.mail.backends.smtp.EmailBackend"), \
+             patch.dict(os.environ, {"SPACEWORKS_INSTALLER_TEST_EMAIL": recipient}), \
+             patch.object(PlatformEmailSettings, "load", return_value=config), \
+             patch("apps.integrations.email.validate_smtp_endpoint") as validate_endpoint, \
+             patch.object(EmailBackend, "open"), patch.object(EmailBackend, "close"), \
+             patch.object(EmailBackend, "send_messages", return_value=1) as send:
+            self.assertEqual(INTEGRATIONS.email(), "provider_accepted_check_recipient_inbox")
+        validate_endpoint.assert_called_once_with("smtp.example.org", 587)
+        send.assert_called_once()
+        message, = send.call_args.args[0]
+        self.assertEqual(message.to, [recipient])
+        self.assertIs(type(message.connection), EmailBackend)
+
     def test_storage_uses_real_presign_checks_public_and_private_bytes_and_cleans_exact_keys(self):
         storage = load("probe-storage.py")
         deleted, uploaded, requests = [], [], []
@@ -174,6 +212,7 @@ class RuntimeCompletion(unittest.TestCase):
         evidence = NS(staging_key=lambda key: "staging/" + key, _client=lambda: client, _public_client=lambda: signer,
                       presigned_upload=lambda *args: self.fail("tenant quota admission refuses installer-probe keys"))
         def presign_upload(signing_client, **kwargs):
+            self.assertEqual(kwargs["exact_bytes"], len(storage.PAYLOAD))
             signed.append((signing_client, kwargs))
             return {"url": "https://signed.invalid/upload", "method": "PUT", "headers": {}}
         modules = {"django.conf": NS(settings=NS(AWS_STORAGE_BUCKET_NAME="private", PUBLIC_IMAGE_BUCKET="public",

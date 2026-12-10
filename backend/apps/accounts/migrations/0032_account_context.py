@@ -5,6 +5,47 @@ import django.db.models.deletion
 import apps.accounts.managers
 
 
+def stash_legacy_authority(schema_editor):
+    # The fixed-role cutover has already projected custom grants and machine scopes.
+    # Keep that reviewed projection across the intermediate split-account schemas.
+    schema_editor.execute("""
+        CREATE TABLE IF NOT EXISTS accounts_legacy_authority_stash (
+            membership_id bigint PRIMARY KEY, user_id bigint NOT NULL, makerspace_id bigint NOT NULL,
+            legacy_role text NOT NULL, assigned_role_id bigint, assigned_slug text,
+            additional_role_ids bigint[] NOT NULL, additional_slugs text[] NOT NULL,
+            machine_type_ids bigint[] NOT NULL, status text NOT NULL, receives_notifications boolean NOT NULL
+        )
+    """)
+    schema_editor.execute("""
+        INSERT INTO accounts_legacy_authority_stash (
+            membership_id, user_id, makerspace_id, legacy_role, assigned_role_id, assigned_slug,
+            additional_role_ids, additional_slugs, machine_type_ids, status, receives_notifications
+        )
+        SELECT m.id, m.user_id, m.makerspace_id, m.role, m.assigned_role_id, primary_role.slug,
+               COALESCE(extra.role_ids, ARRAY[]::bigint[]), COALESCE(extra.slugs, ARRAY[]::text[]),
+               ARRAY(SELECT scope.machine_type_id FROM machines_membershipmachinetypescope scope
+                     WHERE scope.membership_id = m.id ORDER BY scope.machine_type_id),
+               m.status, m.receives_notifications
+        FROM makerspaces_makerspacemembership m
+        JOIN accounts_user u ON u.id = m.user_id
+        LEFT JOIN makerspaces_makerspacerole primary_role
+            ON primary_role.id = m.assigned_role_id AND primary_role.makerspace_id = m.makerspace_id
+        LEFT JOIN LATERAL (
+            SELECT array_agg(link.role_id ORDER BY link.role_id) AS role_ids,
+                   array_agg(role.slug::text ORDER BY link.role_id) AS slugs
+            FROM makerspaces_membershipadditionalrole link
+            LEFT JOIN makerspaces_makerspacerole role
+                ON role.id = link.role_id AND role.makerspace_id = m.makerspace_id
+            WHERE link.membership_id = m.id
+        ) extra ON TRUE
+        WHERE NOT u.is_superuser
+          AND (primary_role.slug <> 'member'
+               OR (primary_role.id IS NULL AND (m.assigned_role_id IS NOT NULL OR m.role <> 'custom'))
+               OR extra.role_ids IS NOT NULL)
+        ON CONFLICT (membership_id) DO NOTHING
+    """)
+
+
 def split_existing_accounts(apps, schema_editor):
     User = apps.get_model("accounts", "User")
     Membership = apps.get_model("makerspaces", "MakerspaceMembership")
@@ -12,9 +53,10 @@ def split_existing_accounts(apps, schema_editor):
     Scope = apps.get_model("machines", "MembershipMachineTypeScope")
     Role = apps.get_model("makerspaces", "MakerspaceRole")
     db = schema_editor.connection.alias
+    stash_legacy_authority(schema_editor)
     User.objects.using(db).filter(is_superuser=True).update(account_kind="platform", role="superadmin")
     User.objects.using(db).filter(is_superuser=False).update(account_kind="member", role="requester")
-    # D12: dev authority is rebuilt from seeds, never split an existing person's records.
+    # Preserve the D12 reset until the unified schema accepts staff roles on people.
     Additional.objects.using(db).all().delete()
     Scope.objects.using(db).all().delete()
     Membership.objects.using(db).filter(user__account_kind="platform").delete()

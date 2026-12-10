@@ -231,3 +231,15 @@ print_key_backup_notice() {
   echo '  ACCOUNT_PII_MASTER_KEY, EVENT_REGISTRATION_CREDENTIAL_* and PUSH_TOKEN_HMAC_KEY cannot'
   echo '  be regenerated: losing or changing one makes the data it protects unreadable.'
 }
+
+prepare_setup_proxy() {
+  [[ "$FIRST_RUN" == 1 && "${HTTPS_MODE:-}" == 3 ]] || return 0
+  write_proxy_nginx_config || return
+  print_proxy_nginx_steps
+  echo 'Enable the proxy before the public HTTPS checks can pass.'
+  if [[ -f "$ROOT/.spaceworks-install.json" ]]; then
+    printf 'If a check fails, enable the proxy and rerun the installer with --resume and SPACEWORKS_VERSION=%s in its environment.\n' "$MAKERSPACE_IMAGE_TAG"
+  else
+    echo 'If a check fails, rerun the same setup command after enabling the proxy.'
+  fi
+}

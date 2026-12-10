@@ -3,6 +3,7 @@
 from pathlib import Path
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -32,6 +33,41 @@ PRODUCER_SERVICES = {
 
 def _compose(name):
     return yaml.safe_load((ROOT / name).read_text(encoding="utf-8"))
+
+
+def test_every_compose_migration_command_receives_the_optional_unification_ack():
+    class ComposeLoader(yaml.SafeLoader):
+        pass
+
+    def construct_override(loader, node):
+        if isinstance(node, yaml.MappingNode):
+            return loader.construct_mapping(node)
+        return loader.construct_sequence(node)
+
+    ComposeLoader.add_constructor("!reset", lambda loader, node: None)
+    ComposeLoader.add_constructor("!override", construct_override)
+    migration_jobs = set()
+    for path in sorted(ROOT.glob("docker-compose*.yml")) + sorted((ROOT / "docker").glob("compose*.yml")):
+        services = yaml.load(path.read_text(encoding="utf-8"), Loader=ComposeLoader)["services"]
+        for name, service in services.items():
+            command = service.get("command") or []
+            argv = shlex.split(command) if isinstance(command, str) else command
+            if "migrate" in argv or argv[-2:] == ["scripts.run_cloud_role", "release"]:
+                assert service["environment"]["ACCOUNT_UNIFICATION_ACK"] == "${ACCOUNT_UNIFICATION_ACK:-}", (path, name)
+                migration_jobs.add((path.name, name))
+    assert migration_jobs >= {
+        ("docker-compose.yml", "migrate"),
+        ("docker-compose.prod.yml", "migrate"),
+        ("docker-compose.cloud.yml", "migrate"),
+        ("docker-compose.managed.yml", "release"),
+        ("docker-compose.managed-brokerless.yml", "release"),
+    }
+
+
+def test_production_compose_passes_the_api_only_probe_the_configured_hostname():
+    environment = _compose("docker-compose.prod.yml")["services"]["backend"]["environment"]
+    assert environment["SPACEWORKS_RUN_FRONTEND"] == "${SPACEWORKS_RUN_FRONTEND:-yes}"
+    assert environment["SPACEWORKS_INSTALLER_API_HOST"] == "${PUBLIC_DOMAIN:-${PLATFORM_FIRST_HOST:-}}"
 
 
 def test_dockerfile_installs_the_single_common_entrypoint():

@@ -1,16 +1,85 @@
 #!/usr/bin/env bash
 # Narrow, versioned transition for a verified published, bundled pre-H1 release.
 # Caller holds portable update and operation locks. Unknown layouts fail closed.
+resolve_pre_h1_target() {
+  BUNDLE_STAGE="$(mktemp -d "$ROOT/.spaceworks-update.XXXXXX")"
+  version="$(python3 -I "$UPDATE_SCRIPT_DIR/installer/release-fetch.py" --repository "$SPACEWORKS_REPOSITORY" \
+    --version "$1" --destination "$BUNDLE_STAGE")" || die 'Cannot verify the target release for the pre-H1 transition.'
+  [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-main\.[0-9]+\.[0-9a-f]{12}$ ]] \
+    && [[ -z "$1" || "$version" == "$1" ]] || die 'Invalid verified pre-H1 target release.'
+  validate_host_bundle "$BUNDLE_STAGE/runtime"
+  export MAKERSPACE_IMAGE_TAG="$version"
+}
+
+pull_pre_h1_target() {
+  docker pull "$MAKERSPACE_BACKEND_IMAGE:$version" || die 'Cannot pull the pre-H1 target backend image.'
+  if [[ "$(deployment_value SPACEWORKS_RUN_FRONTEND)" != no ]]; then
+    docker pull "$MAKERSPACE_FRONTEND_IMAGE:$version" || die 'Cannot pull the pre-H1 target website image.'
+  fi
+}
+
+start_pre_h1_target() {
+  local identity="$1" retry
+  UPDATE_SCRIPT_DIR="$ROOT/scripts"
+  COMPOSE=("$UPDATE_SCRIPT_DIR/spaceworks-compose.sh" bundled)
+  export HOST_CONFIG_IMAGE="$MAKERSPACE_BACKEND_IMAGE:$version"
+  printf -v retry 'SPACEWORKS_REPOSITORY=%q bash %q --version %q --no-module-changes' \
+    "$SPACEWORKS_REPOSITORY" "$UPDATE_SCRIPT_DIR/update.sh" "$version"
+  if [[ "${2:-}" == resume ]]; then
+    "${COMPOSE[@]}" stop "$APP_SERVICE" "${WORKER_SERVICES[@]}" || die "Could not fence writers. Retry with: $retry"
+  fi
+  # The new entrypoints prove the original database identity before granting access.
+  SPACEWORKS_INITIALIZE_DATABASE_NAME="${identity%%|*}" SPACEWORKS_INITIALIZE_DATABASE_OID="${identity#*|}" \
+    "${COMPOSE[@]}" up -d --remove-orphans || die "Pre-H1 startup failed. Retry with: $retry"
+  wait_for_backend || die "Pre-H1 readiness failed. Retry with: $retry"
+  source "$UPDATE_SCRIPT_DIR/setup-host-orchestration.sh"
+  install_producer_capability || die "Could not install the producer proof. Retry with: $retry"
+}
+
+resume_pre_h1() {
+  local journal="$1" facts target identity
+  local refusal='An interrupted pre-H1 transition must be recovered from its private backup before any update or module change.'
+  # Refuse before any other check reads a variable that an interrupted, unfinished layout never set (set -u).
+  [[ -f "$journal" && ! -L "$journal" && -n "${OPS_DIR:-}" && -f "${OPS_DIR:-}/database-pointer.env" \
+     && -f "$ROOT/scripts/spaceworks-compose.sh" && "${SPACEWORKS_OPERATION_LOCK_HELD:-0}" == 1 \
+     && "${MODULE_ONLY:-0}" == 0 ]] || die "$refusal"
+  facts="$(python3 -I - "$journal" "$ROOT/.spaceworks-version" "$SPACEWORKS_REPOSITORY" 2>/dev/null <<'PY'
+import json, re, sys
+from pathlib import Path
+record = json.loads(Path(sys.argv[1]).read_text())
+if (record["schema_version"] != 1 or record["phase"] != "prepared" or record["repository"] != sys.argv[3]
+        or Path(sys.argv[2]).read_text().strip() not in {record["release"], record["target"]}
+        or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+-main\.[0-9]+\.[0-9a-f]{12}", record["target"])
+        or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_$]{0,62}\|[1-9][0-9]*", record["identity"])
+        or not re.fullmatch(r"pre-h1-[0-9]{8}T[0-9]{6}Z-[0-9]+\.dump", record["backup"])):
+    sys.exit(1)
+print(record["target"], record["identity"], record["backup"])
+PY
+  )" || die "$refusal"
+  read -r target identity backup_name <<< "$facts"
+  [[ -z "$REQUESTED_VERSION" || "$REQUESTED_VERSION" == "$target" ]] \
+    || die "The prepared pre-H1 transition must finish with --version $target."
+  PRE_H1_BACKUP="$ROOT/backups/$backup_name"
+  [[ ! -L "$ROOT/backups" && ! -L "$PRE_H1_BACKUP" && -s "$PRE_H1_BACKUP" \
+     && ! -L "$PRE_H1_BACKUP.env" && -s "$PRE_H1_BACKUP.env" ]] || die "$refusal"
+  resolve_pre_h1_target "$target"
+  pull_pre_h1_target
+  start_pre_h1_target "$identity" resume
+}
+
 transition_pre_h1() {
-  [[ ! -e "$ROOT/.spaceworks-transition.json" && ! -L "$ROOT/.spaceworks-transition.json" ]] || \
-    die 'An interrupted pre-H1 transition must be recovered from its private backup before any update or module change.'
+  local journal="$ROOT/.spaceworks-transition.json"
+  if [[ -e "$journal" || -L "$journal" ]]; then
+    resume_pre_h1 "$journal"
+    return
+  fi
   [[ ! -f "$OPS_DIR/database-pointer.env" || ! -f "$ROOT/scripts/spaceworks-compose.sh" ]] || return 0
-  local current layer stage="" old_identity active_name container image
+  local current layer stage old_identity active_name container image selector
   current="$(tr -d '[:space:]' < "$ROOT/.spaceworks-version")"
   layer="$(cat "$ROOT/.spaceworks-layer" 2>/dev/null || printf none)"
   [[ "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+-main\.[0-9]+\.[0-9a-f]{12}$ \
      && "$layer" == none && "$UPDATE_SCRIPT_DIR" != "$ROOT/scripts" \
-     && ! -e "$ROOT/.spaceworks-transition.json" ]] || die \
+     && "${MODULE_ONLY:-0}" == 0 && ! -e "$journal" ]] || die \
     'Unsupported or interrupted pre-H1 layout. Keep the old release and private data; restore its coordinated backup on a supervised full host before updating.'
   if grep -q '^x-spaceworks-host-orchestration:' "$ROOT/docker-compose.prod.yml"; then
     die 'H1 configuration with a missing wrapper/pointer is a recovery case, not a pre-H1 install. Recover its exact host records; never initialize a guessed pointer.'
@@ -22,6 +91,8 @@ transition_pre_h1() {
   cmp -s "$ROOT/docker-compose.prod.yml" "$stage/runtime/docker-compose.prod.yml" \
     || die 'Legacy Compose differs from the published release; recover with its matching host configuration.'
   [[ ! -e "$OPS_DIR/database-pointer.env" ]] || die 'Partial H1 state exists; use host recovery instead of legacy transition.'
+  resolve_pre_h1_target "$REQUESTED_VERSION"
+  refuse_release_downgrade
   local legacy=(docker compose --env-file "$ROOT/.env" -f "$ROOT/docker-compose.prod.yml")
   container="$("${legacy[@]}" ps -q backend)" || return
   image="$(docker inspect --format '{{.Config.Image}}' "$container")" || return
@@ -39,7 +110,8 @@ transition_pre_h1() {
   COMPOSE=("${previous_compose[@]}")
   [[ ! -L "$ROOT/backups" ]] || die 'The legacy backup directory cannot be a symlink.'
   mkdir -p "$ROOT/backups"; chmod 700 "$ROOT/backups"
-  local backup="$ROOT/backups/pre-h1-$(date -u +%Y%m%dT%H%M%SZ)-$$.dump"
+  backup_name="pre-h1-$(date -u +%Y%m%dT%H%M%SZ)-$$.dump"
+  local backup="$ROOT/backups/$backup_name"
   COMPOSE=("${legacy[@]}")
   source "$UPDATE_SCRIPT_DIR/installer/capacity.sh"
   require_upgrade_capacity "$active_name" || die 'Insufficient pre-H1 database backup capacity.'
@@ -51,14 +123,15 @@ transition_pre_h1() {
     -U "$db_user" "$active_name" > "$backup") || die 'Legacy backup failed; no transition was started.'
   [[ -s "$backup" ]] || die 'Empty legacy backup; no transition was started.'
   cp -p "$ROOT/.env" "$backup.env"; chmod 600 "$backup.env"
+  pull_pre_h1_target
   # Durable intent precedes all layout changes. It is deliberately never guessed away.
-  python3 - "$ROOT/.spaceworks-transition.json" "$current" "$old_identity" <<'PY'
+  (umask 077; python3 -I - "$journal" "$current" "$old_identity" <<'PY'
 import json, os, sys
 with open(sys.argv[1], 'x', encoding='utf-8') as handle:
-    os.chmod(sys.argv[1], 0o600)
     json.dump({'schema_version': 1, 'release': sys.argv[2], 'identity': sys.argv[3], 'phase': 'backed-up'}, handle)
     handle.flush(); os.fsync(handle.fileno())
 PY
+  )
   if [[ "${SPACEWORKS_OPERATION_LOCK_HELD:-0}" != 1 ]]; then
     local old_image_id host_gid
     old_image_id="$(docker inspect --format '{{.Image}}' "$container")" || return
@@ -74,28 +147,39 @@ PY
   "${legacy[@]}" stop backend live worker beat
   source "$UPDATE_SCRIPT_DIR/setup-question-input.sh"
   source "$UPDATE_SCRIPT_DIR/setup-write-environment.sh"
+  source "$UPDATE_SCRIPT_DIR/installer/environment-continuity.sh"
+  forward_installer_environment || die 'Could not preserve explicit deployment settings.'
+  grep -q '^SPACEWORKS_REPOSITORY=' "$ROOT/.env" || env_setting SPACEWORKS_REPOSITORY "$SPACEWORKS_REPOSITORY"
+  for selector in SPACEWORKS_OPS_HOST_DIR SPACEWORKS_HOST_STATE_DIR; do
+    grep -q "^$selector=" "$ROOT/.env" || env_setting "$selector" "${!selector}"
+  done
+  source "$UPDATE_SCRIPT_DIR/retire-update-tombstone.sh"
+  retire_update_tombstone
   apply_key_backfill
   backfill_absent_continuity_keys || die 'Could not add the missing encryption keys.'
+  backfill_platform_staff_origin || die 'Could not add the platform sign-in origin.'
   grep -q '^POSTGRES_APP_PASSWORD=' "$ROOT/.env" || printf '\nPOSTGRES_APP_PASSWORD=%s\n' "$(rand_key 32)" >> "$ROOT/.env"
   grep -q '^SPACEWORKS_SCHEDULER_MODE=' "$ROOT/.env" || printf '\nSPACEWORKS_SCHEDULER_MODE=image\n' >> "$ROOT/.env"
   grep -q '^EVENT_STATION_PIN_PEPPER=' "$ROOT/.env" || printf '\nEVENT_STATION_PIN_PEPPER=%s\n' "$(rand_key 50)" >> "$ROOT/.env"
-  install_staged_host_bundle "$(cd "$UPDATE_SCRIPT_DIR/.." && pwd)"
-  HOST_CONFIG_IMAGE="$MAKERSPACE_BACKEND_IMAGE:$REQUESTED_VERSION"
+  install_staged_host_bundle "$BUNDLE_STAGE/runtime"
+  HOST_CONFIG_IMAGE="$MAKERSPACE_BACKEND_IMAGE:$version"
   SPACEWORKS_HOST_CONFIG_BUILD=0
   source "$UPDATE_SCRIPT_DIR/setup-host-orchestration.sh"
-  prepare_compose_wrapper
-  COMPOSE=("$ROOT/scripts/spaceworks-compose.sh" bundled)
-  # No old writers are readmitted. New entrypoints provision grants and identity.
-  export SPACEWORKS_INITIALIZE_DATABASE_NAME="${old_identity%%|*}"
-  export SPACEWORKS_INITIALIZE_DATABASE_OID="${old_identity#*|}"
-  "${COMPOSE[@]}" up -d --remove-orphans
-  unset SPACEWORKS_INITIALIZE_DATABASE_NAME SPACEWORKS_INITIALIZE_DATABASE_OID
-  wait_for_backend || die 'Legacy transition is incomplete; writers remain fenced by the installed H1 boundary.'
-  install_producer_capability
-  rm -f "$ROOT/.spaceworks-transition.json"
-  source "$UPDATE_SCRIPT_DIR/installer/retention.sh"
-  seal_recovery_batch "$UPDATE_SCRIPT_DIR" "$ROOT" transitioned "$backup" "$backup.env" \
-    || die 'Transition completed, but private backup receipt failed; keep the backup for supervised recovery.'
+  prepare_compose_wrapper --image-pulled
+  (umask 077; python3 -I - "$journal" "$version" "$SPACEWORKS_REPOSITORY" "$backup_name" <<'PY'
+import json, os, sys
+from pathlib import Path
+path = Path(sys.argv[1])
+record = json.loads(path.read_text())
+record.update(phase="prepared", target=sys.argv[2], repository=sys.argv[3], backup=sys.argv[4])
+temporary = path.with_suffix(".tmp")
+with temporary.open("x", encoding="utf-8") as handle:
+    json.dump(record, handle)
+    handle.flush(); os.fsync(handle.fileno())
+temporary.replace(path)
+PY
+  )
   rm -rf -- "$stage"
-  say 'Pre-H1 transition v1 complete; the private backup and original environment are retained.'
+  PRE_H1_BACKUP="$backup"
+  start_pre_h1_target "$old_identity"
 }

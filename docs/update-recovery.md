@@ -20,11 +20,21 @@ Operators must also fence external clients, schedulers and other writers; the up
 processes outside its Compose installation. If migration fails, image rollback keeps the forward
 schema; irreversible conversions still require the reviewed backup/recovery procedure below.
 
+For a supported pre-H1 transition, the updater verifies and pulls the target release before
+stopping writers. If startup fails after the new topology is prepared, run the exact retry command
+printed by the updater. It reuses the recorded target release, database identity and private
+backup. Interruptions before topology preparation still require supervised recovery from the
+retained backup.
+
 ## Fixed-role upgrade (2026-10-16)
 
 The fixed-role data migration (`makerspaces/0092_fixed_roles_data`) is **irreversible**. It replaces
 editable roles with seven built-ins and moves Machine Manager type assignments to each person.
 Plan this as a stopped-writer upgrade, before invoking any updater that automatically runs migrations.
+
+On a 0.9.2 or 0.9.3 upgrade to 1.0.0, the account split carries those reviewed staff roles and
+machine-type assignments onto staff memberships on the same accounts. Migration output reports
+missing, out-of-scope or incompatible grants by ID. The fixed-role preview remains required.
 
 1. Suspend automatic deployments. Take and verify a database backup, retain the old image/version,
    encryption keys and deployment configuration, and preserve uploaded objects through the normal backup

@@ -66,3 +66,26 @@ def test_explicit_host_task_profiles_ignore_every_free_cap():
         assert snapshot(selected) == snapshot({**selected, "FREE_TICK_SECRET": "irrelevant",
             "FREE_EMAIL_ACCOUNTS": "malformed", "FREE_EMAIL_DAILY_CAP": "malformed",
             "FREE_MAX_PROMOTION_BYTES": "malformed", "FREE_OBJECT_CAP_BYTES": "malformed"})
+
+
+def test_host_with_storage_descriptor_wires_beat_and_worker():
+    script = """
+import django
+django.setup()
+from django.conf import settings
+from apps.operations.cloud_jobs.contracts import chunk_for
+from apps.operations.storage_qualification import refresh_chunk
+
+assert settings.CELERY_BEAT_SCHEDULE['cloud-storage-qualification'] == {
+    'task': 'apps.operations.cloud_jobs.maintenance.refresh_storage', 'schedule': 300.0,
+}
+assert 'apps.operations.cloud_jobs.maintenance' in settings.CELERY_IMPORTS
+assert chunk_for('cloud-storage-qualification') is refresh_chunk
+"""
+    environment = {**os.environ, "DJANGO_SETTINGS_MODULE": "config.settings",
+                   "SPACEWORKS_DEPLOYMENT_MODE": "host", "SPACEWORKS_DEPLOYMENT_PROFILE": "full",
+                   "CLOUD_TASK_PROFILE": "", "CLOUD_SCHEDULER": "",
+                   "STORAGE_CAPABILITIES_FILE": "/protected/storage-capabilities.json"}
+    result = subprocess.run([sys.executable, "-c", script], cwd=BACKEND, env=environment,
+                            capture_output=True, timeout=300, check=False)
+    assert result.returncode == 0, "host storage qualification was not wired on startup"

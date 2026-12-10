@@ -50,8 +50,11 @@ def scanner():
 def edge():
     from django.conf import settings
     origin = settings.PUBLIC_APP_BASE_URL.rstrip("/")
+    if os.environ.get("SPACEWORKS_RUN_FRONTEND") == "no":
+        origin = "https://" + os.environ.get("SPACEWORKS_INSTALLER_API_HOST", "")
     parsed = urlsplit(origin)
-    if parsed.username or parsed.password or parsed.query or parsed.fragment or parsed.path not in {"", "/"}:
+    if (not parsed.hostname or parsed.username or parsed.password or parsed.query or parsed.fragment
+            or parsed.path not in {"", "/"}):
         raise ProbeError("edge_invalid_origin")
     if parsed.scheme == "http" and parsed.hostname in {"localhost", "127.0.0.1"}:
         return "explicit_loopback_http"
@@ -75,7 +78,7 @@ def email():
     backend = type(connection).__module__
     if not (backend == "django.core.mail.backends.smtp" or backend.startswith("anymail.backends.")
             or backend in {"apps.integrations.mail_providers.resend", "apps.integrations.mail_providers.ses",
-                           "apps.integrations.mail_providers.sendgrid"}):
+                           "apps.integrations.mail_providers.sendgrid", "apps.integrations.mail_providers.smtp_guarded"}):
         raise ProbeError("email_nondelivering_backend")
     with connection:
         sent = connection.send_messages([EmailMessage(

@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # Sourced by setup.sh; prepares root-owned host orchestration state.
+source "$(dirname "${BASH_SOURCE[0]}")/compose-deployment.sh"
 
 record_compose_config() {
+  local action=record-config stdin=()
+  if [[ "$1" == initialize-pointer ]]; then
+    action="$1"; shift
+    stdin=(-i)
+  fi
   local record="$1"; shift
   local layer="${record#compose-topology}" file
   layer="${layer%.json}"; layer="${layer#-}"; layer="${layer:-none}"
@@ -10,23 +16,30 @@ record_compose_config() {
   append_deployment_layers "$layer" /repo || return
   for file in "${COMPOSE_FILES[@]}"; do set -- "$@" --compose-file "$file"; done
   record="${record%.json}${DEPLOYMENT_SUFFIX}.json"
-  docker run --rm --user 0:0 --entrypoint python \
+  # The bootstrap record also marks the presence of records for host rollback.
+  [[ "$action" != initialize-pointer ]] || record=compose-topology.json
+  docker run --rm "${stdin[@]}" --user 0:0 --entrypoint python \
     -v "$ROOT:/repo:ro" -v "$OPS_HOST_DIR:/ops" "$HOST_CONFIG_IMAGE" \
-    /repo/scripts/configure-compose-wrapper.py record-config \
+    /repo/scripts/configure-compose-wrapper.py "$action" \
     --topology bundled --static-env /repo/.env \
     --pointer /ops/database-pointer.env --record "/ops/$record" \
     --compose-file /repo/docker-compose.prod.yml --reader-gid "$(id -g)" "$@"
 }
 
 refresh_compose_config() {
-  record_compose_config compose-topology.json || return
-  record_compose_config compose-topology-build.json \
-    --compose-file /repo/docker/compose.build.yml || return
+  local tunnel
+  tunnel="$(deployment_value SPACEWORKS_TUNNEL)"
+  if [[ "$tunnel" != cloudflare ]]; then
+    record_compose_config compose-topology.json || return
+    record_compose_config compose-topology-build.json \
+      --compose-file /repo/docker/compose.build.yml || return
+  fi
   record_compose_config compose-topology-tls.json \
     --compose-file /repo/docker/compose.tls.yml || return
   record_compose_config compose-topology-build-tls.json \
     --compose-file /repo/docker/compose.build.yml \
     --compose-file /repo/docker/compose.tls.yml || return
+  [[ "$tunnel" != cloudflare ]] || return 0
   record_compose_config compose-topology-saas.json \
     --compose-file /repo/docker/compose.saas.yml || return
   record_compose_config compose-topology-build-saas.json \
@@ -43,7 +56,7 @@ prepare_compose_wrapper() {
   export HOST_CONFIG_IMAGE
   if [[ "${SPACEWORKS_HOST_CONFIG_BUILD:-1}" == "1" ]]; then
     docker build -q -t "$HOST_CONFIG_IMAGE" "$ROOT/backend" >/dev/null
-  else
+  elif [[ "${1:-}" != --image-pulled ]]; then
     docker pull "$HOST_CONFIG_IMAGE" >/dev/null
   fi
   docker run --rm --user 0:0 --entrypoint sh \
@@ -53,15 +66,14 @@ prepare_compose_wrapper() {
   lock_setup_operation || return
   if ! docker run --rm --user 0:0 --entrypoint test \
     -v "$OPS_HOST_DIR:/ops" "$HOST_CONFIG_IMAGE" -f /ops/database-pointer.env; then
+    local topology=(compose-topology.json)
+    if [[ "$(deployment_value SPACEWORKS_TUNNEL)" == cloudflare ]]; then
+      topology=(compose-topology-tls.json --compose-file /repo/docker/compose.tls.yml)
+    fi
     docker run --rm --user 0:0 --entrypoint python \
       -v "$ROOT:/repo:ro" "$HOST_CONFIG_IMAGE" \
       /repo/scripts/bundled-database-url.py /repo/.env | \
-      docker run --rm -i --user 0:0 --entrypoint python \
-      -v "$ROOT:/repo:ro" -v "$OPS_HOST_DIR:/ops" "$HOST_CONFIG_IMAGE" \
-      /repo/scripts/configure-compose-wrapper.py initialize-pointer \
-      --topology bundled --static-env /repo/.env \
-      --pointer /ops/database-pointer.env --record /ops/compose-topology.json \
-      --compose-file /repo/docker-compose.prod.yml --reader-gid "$(id -g)"
+      record_compose_config initialize-pointer "${topology[@]}"
   fi
   refresh_compose_config
   HOST_STATE_DIR="${SPACEWORKS_HOST_STATE_DIR:-/var/lib/spaceworks/host}"

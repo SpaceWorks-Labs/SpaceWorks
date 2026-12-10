@@ -7,7 +7,7 @@ import pytest
 from django.db import transaction
 
 from apps.operations.cloud_jobs import bounded, contracts, diagnostics
-from apps.operations.cloud_jobs.catalog import LEGACY_ENTRIES, periodic_catalog
+from apps.operations.cloud_jobs.catalog import LEGACY_ENTRIES, beat_entries, periodic_catalog
 from apps.operations.cloud_jobs.contracts import ChunkContext, GuardLost
 
 
@@ -76,9 +76,20 @@ def test_full_catalog_and_domain_bounds_ignore_free_values(settings):
     settings.FREE_TICK_BUDGET_SECONDS = -999
     settings.CLOUD_PROGRAMMES = ()
     settings.TOMBSTONED_APPS = ()
+    settings.STORAGE_CAPABILITIES_FILE = ""
     assert {(task.key, task.path, task.minutes) for task in periodic_catalog()} == set(LEGACY_ENTRIES)
     assert bounded.limit(500) == 500
     assert list(bounded.page(range(100), "unchunked")) == list(range(100))
+
+
+def test_host_requalifies_configured_storage_on_managed_cadence(settings):
+    settings.SPACEWORKS_DEPLOYMENT_MODE = "host"
+    settings.SPACEWORKS_DEPLOYMENT_PROFILE = "full"
+    settings.STORAGE_CAPABILITIES_FILE = "/protected/storage-capabilities.json"
+    maintenance = {key: entry for key, entry in beat_entries().items() if key.startswith("cloud-")}
+    assert maintenance == {"cloud-storage-qualification": {
+        "task": "apps.operations.cloud_jobs.maintenance.refresh_storage", "schedule": 300.0,
+    }}
 
 
 def test_worker_nonce_is_exact_and_has_no_business_effect(monkeypatch):

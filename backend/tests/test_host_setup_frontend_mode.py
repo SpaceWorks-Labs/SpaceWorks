@@ -44,6 +44,7 @@ def test_api_only_with_a_website_elsewhere_uses_its_origin(tmp_path):
     result = questionnaire(tmp_path, answers, write=True)
     assert result.returncode == 0, result.stderr
     assert "PUBLIC_APP_BASE_URL='https://tools.example.org'" in env_of(tmp_path)
+    assert "PUBLIC_DOMAIN='api.example.org'" in env_of(tmp_path)
     assert "website elsewhere" in result.stdout
     assert "set PUBLIC_APP_BASE_URL" not in result.stdout
 

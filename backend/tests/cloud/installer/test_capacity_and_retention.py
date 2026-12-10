@@ -4,11 +4,12 @@ import io
 import json
 import os
 from pathlib import Path
+import sys
 import tarfile
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, Mock, patch
 
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -54,6 +55,40 @@ class CapacityRetention(unittest.TestCase):
             member.size = 17
             output.addfile(member, io.BytesIO(b"x" * 17))
         self.assertEqual(load("capacity.py").archive_size(archive), 4113)
+
+    def test_restore_archive_size_uses_backend_endpoint_with_loopback_public_endpoint(self):
+        metrics = load("capacity-metrics.py")
+        operation = "ace06293-25f8-44b6-b068-416cb4ba6240"
+        settings = SimpleNamespace(
+            AWS_S3_ENDPOINT_URL="http://minio:9000", AWS_S3_PUBLIC_ENDPOINT_URL="http://localhost:9000",
+            AWS_ACCESS_KEY_ID="test", AWS_SECRET_ACCESS_KEY="test", AWS_S3_REGION_NAME="us-east-1",
+            AWS_STORAGE_BUCKET_NAME="private", PUBLIC_IMAGE_BUCKET="public",
+        )
+        database = MagicMock()
+        database.cursor.return_value.__enter__.return_value.fetchone.return_value = (200,)
+        client = Mock()
+        client.get_paginator.return_value.paginate.return_value = [{"Contents": [{"Size": 10}]}]
+        client.head_object.return_value = {"ContentLength": 101}
+        create_client = Mock(return_value=client)
+        restore = SimpleNamespace(archive=SimpleNamespace(object_key="backups/encrypted"))
+        modules = {
+            "django": SimpleNamespace(setup=Mock()),
+            "django.conf": SimpleNamespace(settings=settings),
+            "django.db": SimpleNamespace(connection=database),
+            "apps.evidence.storage": SimpleNamespace(_client=Mock(return_value=Mock())),
+            "apps.backup.models": SimpleNamespace(RestoreOperation=SimpleNamespace(objects=Mock())),
+            "boto3": SimpleNamespace(client=create_client),
+            "botocore.config": SimpleNamespace(Config=Mock()),
+        }
+        modules["apps.backup.models"].RestoreOperation.objects.select_related.return_value.get.return_value = restore
+        with patch.dict(sys.modules, modules), patch.dict(os.environ), \
+             patch.object(sys, "argv", ["capacity-metrics.py", operation]), patch("sys.stdout", io.StringIO()) as output, \
+             patch.object(metrics.logging, "disable"):
+            metrics.main()
+        create_client.assert_called_once()
+        self.assertEqual(create_client.call_args.kwargs["endpoint_url"], "http://minio:9000")
+        client.head_object.assert_called_once_with(Bucket="private", Key="backups/encrypted")
+        self.assertEqual(json.loads(output.getvalue()), {"database_bytes": 200, "object_bytes": 20, "archive_bytes": 101})
 
     def test_archive_rejects_links_and_parent_traversal_before_extraction(self):
         for name, kind in (("../outside", tarfile.REGTYPE), ("link", tarfile.SYMTYPE)):

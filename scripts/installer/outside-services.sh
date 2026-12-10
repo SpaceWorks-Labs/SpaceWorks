@@ -265,6 +265,12 @@ write_outside_environment() {
   write_signin_environment
 }
 
+qualify_setup_storage() {
+  [[ "$FIRST_RUN" == 1 && "$(deployment_value SPACEWORKS_STORAGE)" == external ]] || return 0
+  say 'Qualifying storage capabilities with the configured runtime credentials...'
+  "${COMPOSE[@]}" run --rm --no-deps -T backend --role management python manage.py verify_storage
+}
+
 # The strict version-1 file apps/storage_capabilities reads; it holds no credentials. It is mounted
 # read-only from ./storage-config by docker/compose.external-storage.yml.
 write_storage_capabilities_file() {

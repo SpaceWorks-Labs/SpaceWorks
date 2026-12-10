@@ -14,6 +14,7 @@ x-runtime: &runtime
   DATABASE_URL: ${DATABASE_URL:?set narrow runtime database URL}
   DATABASE_CONNECTION_MODE: ${DATABASE_CONNECTION_MODE:-direct}
   STORAGE_CAPABILITIES_FILE: ${STORAGE_CAPABILITIES_FILE:-}
+  THROTTLE_BROWSER_STATE: ${THROTTLE_BROWSER_STATE:-1200/hour}
   STORAGE_CAPABILITY_TTL_SECONDS: ${STORAGE_CAPABILITY_TTL_SECONDS:-900}
   SPACEWORKS_SECRET_FILE_MODE: ${SPACEWORKS_SECRET_FILE_MODE:-native}
   SPACEWORKS_STORAGE_CAPABILITIES_B64: ${SPACEWORKS_STORAGE_CAPABILITIES_B64:-}
@@ -148,6 +149,7 @@ services:
     command: ["--role", "migrate", "python", "-m", "scripts.run_cloud_role", "release"]
     environment:
       <<: *runtime
+      ACCOUNT_UNIFICATION_ACK: ${ACCOUNT_UNIFICATION_ACK:-}
       DATABASE_MAINTENANCE_URL: ${DATABASE_MAINTENANCE_URL:-}
       DATABASE_MAINTENANCE_CONNECTION_MODE: ${DATABASE_MAINTENANCE_CONNECTION_MODE:-direct}
       # Decision 949: seeds a hosted sign-in provider (disabled) at release; public identifiers only.

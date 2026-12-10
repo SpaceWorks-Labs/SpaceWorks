@@ -1,4 +1,4 @@
-"""D12 cutover drops old authority; bounded historical tables avoid graph rewinds."""
+"""D12 account classification and the 1.0.0 upgrade's saved authority."""
 from contextlib import contextmanager
 from importlib import import_module
 from uuid import uuid4
@@ -56,12 +56,12 @@ def historical_tables(targets, labels):
             cursor.execute(f'DROP SCHEMA {quote(schema)} CASCADE')
 
 
-def test_dev_data_classification_and_staff_role_stripping():
+def test_dev_data_classification_stashes_staff_authority_before_reset():
     target = [('accounts', '0031_platformloginmethods_provider_switches'),
               ('makerspaces', '0096_enable_existing_presence'),
               ('machines', '0028_drop_role_machine_scope')]
     labels = ['accounts.User', 'makerspaces.Makerspace', 'makerspaces.MakerspaceRole',
-              'makerspaces.MakerspaceMembership', 'makerspaces.MembershipAdditionalRole',
+              'makerspaces.MakerspaceMembership', 'makerspaces.MembershipAdditionalRole', 'machines.MachineType',
               'machines.MembershipMachineTypeScope']
     with historical_tables(target, labels) as state:
         User = state.get_model('accounts', 'User')
@@ -69,6 +69,8 @@ def test_dev_data_classification_and_staff_role_stripping():
         Role = state.get_model('makerspaces', 'MakerspaceRole')
         Membership = state.get_model('makerspaces', 'MakerspaceMembership')
         Additional = state.get_model('makerspaces', 'MembershipAdditionalRole')
+        MachineType = state.get_model('machines', 'MachineType')
+        Scope = state.get_model('machines', 'MembershipMachineTypeScope')
         root = User.objects.create(username='migration-root', is_superuser=True, role='superadmin')
         mixed = User.objects.create(username='migration-mixed', role='space_manager')
         space = Space.objects.create(name='Migration', slug='migration')
@@ -76,6 +78,8 @@ def test_dev_data_classification_and_staff_role_stripping():
             is_default=True, is_protected=True, granted_actions=[]) for slug in ('member', 'handover', 'inventory_manager')]
         membership = Membership.objects.create(user=mixed, makerspace=space, assigned_role=handover, role='handover')
         Additional.objects.create(membership=membership, role=inventory)
+        machine_type = MachineType.objects.create(makerspace_id=space.pk, name='Lathe', slug='lathe')
+        Scope.objects.create(membership=membership, machine_type=machine_type)
         Membership.objects.create(user=root, makerspace=space, assigned_role=member, role='custom')
         migration = import_module('apps.accounts.migrations.0032_account_context')
         step = migration.Migration('0032_account_context', 'accounts')
@@ -83,10 +87,15 @@ def test_dev_data_classification_and_staff_role_stripping():
             state = step.apply(ProjectState.from_apps(state), editor).apps
         User = state.get_model('accounts', 'User')
         Membership = state.get_model('makerspaces', 'MakerspaceMembership')
-        Additional = state.get_model('makerspaces', 'MembershipAdditionalRole')
-        assert User.objects.get(pk=root.pk).account_kind == 'platform'
-        assert User.objects.get(pk=mixed.pk).account_kind == 'member'
+        assert User.objects.values_list('account_kind', 'role').get(pk=root.pk) == ('platform', 'superadmin')
+        assert User.objects.values_list('account_kind', 'role').get(pk=mixed.pk) == ('member', 'requester')
         assert not Membership.objects.filter(user_id=root.pk).exists()
         after = Membership.objects.get(pk=membership.pk)
         assert after.user_id == mixed.pk and after.assigned_role_id == member.pk and after.role == 'custom'
-        assert not Additional.objects.exists()
+        # Release 1.0.0 fix 1 preserves these grants across the D12 reset.
+        with connection.cursor() as cursor:
+            cursor.execute('''SELECT membership_id, user_id, makerspace_id, legacy_role, assigned_slug,
+                                     additional_slugs, machine_type_ids FROM accounts_legacy_authority_stash''')
+            assert cursor.fetchall() == [
+                (membership.pk, mixed.pk, space.pk, 'handover', 'handover', ['inventory_manager'], [machine_type.pk]),
+            ]

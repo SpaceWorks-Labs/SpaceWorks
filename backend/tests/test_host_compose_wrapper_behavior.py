@@ -164,9 +164,16 @@ def test_failed_container_validation_never_runs_compose(wrapper):
     assert not (root / "compose-args").exists()
 
 
-def test_setup_initializes_database_pointer_using_pulled_image_without_host_python(tmp_path):
-    (tmp_path / "scripts").mkdir()
-    shutil.copy(ROOT / "scripts/compose-deployment.sh", tmp_path / "scripts/compose-deployment.sh")
+@pytest.mark.parametrize("tunnel", [False, True])
+def test_setup_initializes_database_pointer_using_pulled_image_without_host_python(tmp_path, tunnel):
+    for name in ("compose-deployment.sh", "installer/host-paths.sh", "installer/setup-lock.sh"):
+        path = tmp_path / "scripts" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / "scripts" / name, path)
+    (tmp_path / ".env").write_text(
+        "SPACEWORKS_TUNNEL=cloudflare\nCLOUDFLARE_TUNNEL_TOKEN=fixture-valid-cloudflare-token\n"
+        "SPACEWORKS_STORAGE=external\n" if tunnel else "", newline="\n",
+    )
     bins = tmp_path / "bin"
     bins.mkdir()
     write_script(bins / "python3", 'echo "host Python called" >&2; exit 98\n')
@@ -197,7 +204,7 @@ prepare_compose_wrapper
         [BASH, "setup-probe.sh"], cwd=tmp_path,
         env={**os.environ, "PATH": os.pathsep.join((str(bins), str(Path(BASH).parent), os.environ["PATH"])),
              "TEST_DOCKER_LOG": (tmp_path / "docker.log").as_posix(),
-             "TEST_REPO_ROOT": ROOT.as_posix(),
+             "TEST_REPO_ROOT": tmp_path.as_posix(),
              "TEST_SETUP_HELPER": (ROOT / "scripts/setup-host-orchestration.sh").as_posix()},
         capture_output=True, text=True, timeout=30,
     )
@@ -208,6 +215,14 @@ prepare_compose_wrapper
     assert "--entrypoint python" in helper and "backend:main-test" in helper
     assert any("initialize-pointer" in command for command in commands)
     assert "host Python called" not in result.stderr
+    if tunnel:
+        records = [command for command in commands if "configure-compose-wrapper.py" in command]
+        assert len(records) == 3
+        assert "initialize-pointer" in records[0]
+        assert "compose-topology-tls-external-storage-cloudflared.json" in records[1]
+        assert "compose-topology-build-tls-external-storage-cloudflared.json" in records[2]
+        assert all("--compose-file /repo/docker/compose.tls.yml" in command for command in records)
+        assert all("--compose-file /repo/docker/compose.cloudflared.yml" in command for command in records)
 
 
 @pytest.mark.parametrize("command", ["up", "pull"])

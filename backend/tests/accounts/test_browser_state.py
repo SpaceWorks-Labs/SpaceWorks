@@ -1,9 +1,10 @@
 """Candidate tests; no session is validated, rotated or persisted."""
 import pytest
 from django.conf import settings
+from django.core.cache.backends.locmem import LocMemCache
 from rest_framework.test import APIRequestFactory
 
-from apps.accounts.views_browser_state import BrowserStateView
+from apps.accounts.views_browser_state import BrowserStateThrottle, BrowserStateView
 
 
 def get(*, cookies=None, origin="http://testserver", authorization=None, fetch_site="same-origin"):
@@ -22,6 +23,23 @@ def test_no_credentials_is_anonymous_and_not_cacheable():
     assert response["Cache-Control"] == "no-store"
     assert {"cookie", "authorization", "origin"} <= {s.strip().lower() for s in response["Vary"].split(",")}
     assert "Set-Cookie" not in response
+
+
+def test_browser_state_throttle_uses_the_configured_scope(settings, monkeypatch):
+    scope = "browser-state"
+    assert BrowserStateThrottle().rate == settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"][scope]
+    # DRF binds the rates dictionary on the throttle class at import time.
+    rates = {**settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"], scope: "1/hour"}
+    monkeypatch.setattr(BrowserStateThrottle, "THROTTLE_RATES", rates)
+    monkeypatch.setattr(BrowserStateThrottle, "cache", LocMemCache("browser-state-rate-test", {}))
+    monkeypatch.setattr(BrowserStateThrottle, "timer", staticmethod(lambda: 1.0))
+
+    first = get(cookies={settings.AUTH_REFRESH_COOKIE: ""})
+    assert (first.status_code, first.data) == (200, {"state": "auth_present"})
+    limited = get()
+    assert (limited.status_code, limited.data["code"]) == (429, "throttled")
+    assert limited["Retry-After"] == "3600"
+    assert limited["Cache-Control"] == "no-store"
 
 
 @pytest.mark.parametrize("name", [settings.AUTH_REFRESH_COOKIE, "refresh_token_platform", "refresh_token_staff_old", settings.SESSION_COOKIE_NAME])

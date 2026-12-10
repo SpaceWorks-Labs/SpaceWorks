@@ -60,7 +60,7 @@ def storage():
         # quota admission, which admits only makerspace-owned keys and would refuse this one.
         upload(presign_upload(evidence._public_client(), backend_client=client, bucket=private, key=staging,
                               content_type="image/png", max_bytes=settings.EVIDENCE_MAX_BYTES,
-                              ttl=60, requested=settings.STORAGE_PRESIGN_METHOD))
+                              ttl=60, requested=settings.STORAGE_PRESIGN_METHOD, exact_bytes=len(PAYLOAD)))
         body = client.get_object(Bucket=private, Key=staging)["Body"]
         try:
             if body.read(len(PAYLOAD) + 1) != PAYLOAD:

@@ -58,6 +58,7 @@ jobs:
           grep -rl --include='test_*.py' MigrationExecutor tests | LC_ALL=C sort > .ci-deep-tests.txt
           find tests -name 'test_*.py' -not -path '*/__pycache__/*' -not -path 'tests/tombstone/*' | LC_ALL=C sort \
             | grep -v -x -F -f .ci-deep-tests.txt \
+            | grep -v -x -F -e tests/census/test_role_matrix_census_D07.py -e tests/census/test_factory_census_D02.py \
             | awk -v shard=${{ matrix.shard }} -v total=24 '(NR - 1) % total == shard - 1' > .ci-shard-tests.txt
           echo "Shard ${{ matrix.shard }}: $(wc -l < .ci-shard-tests.txt) test files"
 
@@ -65,6 +66,28 @@ jobs:
       # cancelled shows which file to rebalance (decision 1508).
       - name: Run the shard in the isolated test runner
         run: bash scripts/dev.sh test -v --durations=40 @.ci-shard-tests.txt
+
+  backend-heavy:
+    if: ${{ !inputs.areas }}
+    name: backend tests (heavy ${{ matrix.slice }}/2)
+    runs-on: ubuntu-latest
+    # The two slowest files run alone (decision 1589): round-robin put the role-matrix census (~3-4 h by itself)
+    # in one shard, which crossed the 350-minute cap on a slow runner. Keep this list in step with the
+    # `grep -v -e` in the shard step above, or a file runs twice or not at all.
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - slice: 1
+            file: tests/census/test_role_matrix_census_D07.py
+          - slice: 2
+            file: tests/census/test_factory_census_D02.py
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run the file in the isolated test runner
+        run: bash scripts/dev.sh test -v --durations=40 ${{ matrix.file }}
 
   backend-migrations:
     if: ${{ !inputs.areas }}

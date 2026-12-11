@@ -69,7 +69,7 @@ def test_cold_start_availability_readers_keep_tenant_configuration():
             'tombstones': sorted(tombstones), 'modules': space.enabled_modules, 'features': space.enabled_features}
         result = subprocess.run([sys.executable, '-m', 'tests.census.deployment_readers_census_D13'],
             input=json.dumps(configuration), text=True, capture_output=True, check=False,
-            cwd=Path(__file__).resolve().parents[2], env=environment, timeout=120)
+            cwd=Path(__file__).resolve().parents[2], env=environment, timeout=600)  # a cold start on a loaded CI runner outran 120 s (1589)
         assert result.returncode == 0, (phase, result.stdout, result.stderr)
         payload = json.loads(result.stdout.strip().splitlines()[-1])
         assert payload['available'] == sorted(key for key, row in BY_KEY.items() if row.app_label not in tombstones)

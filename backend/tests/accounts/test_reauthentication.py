@@ -84,13 +84,14 @@ def test_all_proof_bindings_fail_closed(user, change, monkeypatch):
 def test_password_and_totp_both_required_and_replay_shared(user):
     row, secret = enrolled(user)
     req = request(user)
-    code = totp(secret, int(timezone.now().timestamp() // 30))
+    step = int(timezone.now().timestamp() // 30)  # the step the code was minted for, not the step at assert time
+    code = totp(secret, step)
     for password, value in [("wrong", code), (PASSWORD, "00000x"), (PASSWORD, "")]:
         with pytest.raises(AuthenticationFailed): service.verify(req, password=password, code=value)
     assert service.verify(req, password=PASSWORD, code=code)["verified"]
     with pytest.raises(AuthenticationFailed): service.verify(request(user), password=PASSWORD, code=code)
     row.refresh_from_db()
-    assert row.last_step == int(timezone.now().timestamp() // 30)
+    assert row.last_step == step
 
 
 def test_passwordless_totp_and_no_recovery_code(user):

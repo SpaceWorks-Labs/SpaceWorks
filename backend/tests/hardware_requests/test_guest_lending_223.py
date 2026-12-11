@@ -202,7 +202,7 @@ def test_sponsored_damage_is_recorded_even_while_the_incident_register_is_off():
 def test_on_site_cap_rolls_back_to_the_last_close_inside_the_pass_window(monkeypatch):
     makerspace = _space("lend-cap-closed")
     guest, row = _guest_with_pass(makerspace)
-    close = row.valid_until - timedelta(hours=2)
+    close = row.valid_from + (row.valid_until - row.valid_from) / 2  # inside the window at any time of day
     monkeypatch.setattr(guest_lending, "previous_close", lambda _space, _at: close)
     far = row.valid_until + timedelta(days=5)
     assert guest_lending.cap_due(makerspace, guest, far) == close

@@ -41,6 +41,11 @@ def race(*operations):
     return values, errors
 
 
+def _lost_the_race(exc):
+    """The loser of a send-vs-edit race sees the batch already frozen: 409 `invalid_transition` (decision 1588)."""
+    return getattr(exc, "status_code", None) == 409 and getattr(exc, "default_code", None) == "invalid_transition"
+
+
 def test_concurrent_duplicate_staff_request_creates_one_command():
     case = label_case("label-race-create")
     request_id = uuid4()
@@ -64,7 +69,7 @@ def test_first_send_serializes_against_relabel():
             device_id=case["device"].pk, request_id=uuid4()),
         lambda: add_qr_to_batch(case["batch"], item.qr_code, label_text="New label"),
     )
-    assert all(getattr(exc, "status_code", None) == 400 for exc in errors)
+    assert all(_lost_the_race(exc) for exc in errors), errors
     assert LabelPrintCommand.objects.count() == 1
     item.refresh_from_db()
     from apps.devices.services_commands import acknowledge, lease_command
@@ -112,7 +117,7 @@ def test_send_and_asset_generation_keep_tenant_before_batch_lock_order(monkeypat
         lambda: generate_assets_with_qr(case["actor"], product,
             {"count": 1, "print_batch_id": case["batch"].pk}),
     )
-    assert all(getattr(exc, "status_code", None) == 400 for exc in errors)
+    assert all(_lost_the_race(exc) for exc in errors), errors
     label = LabelPrintCommand.objects.get()
     assert label.item_count_snapshot in (2, 3)
     assert case["batch"].items.count() == label.item_count_snapshot

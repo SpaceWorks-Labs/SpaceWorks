@@ -202,6 +202,45 @@ def evidence_objects_exist_by_default(monkeypatch):
 
 
 
+def _patch_test_makerspace_defaults(monkeypatch):
+    """Point both Makerspace field defaults at every module and drop Django's cached copy.
+
+    `Field._get_default` is a cached_property that keeps whichever default callable
+    the field held on first use. Without the pop, the first makerspace a process
+    built outside a test (a module-scoped world) froze the production opt-in
+    default for every later test in that process, so module-gated routes answered
+    `module_disabled` depending only on file order (decision 1593).
+    """
+    from apps.makerspaces.capabilities import default_enabled_features
+    from apps.makerspaces.models import Makerspace
+    from apps.makerspaces.module_profiles import EVERYTHING, profile_features, profile_modules
+
+    modules = Makerspace._meta.get_field("enabled_modules")
+    features = Makerspace._meta.get_field("enabled_features")
+    monkeypatch.setattr(modules, "default", lambda: profile_modules(EVERYTHING))
+    # L17 (#97): every module used to include maintenance and procurement, and warranty
+    # was never switchable. The folded capabilities keep that baseline for test spaces.
+    monkeypatch.setattr(features, "default", lambda: sorted(
+        set(default_enabled_features()) | set(profile_features(EVERYTHING))))
+    _forget_cached_makerspace_defaults()
+
+
+def _forget_cached_makerspace_defaults():
+    from apps.makerspaces.models import Makerspace
+
+    for name in ("enabled_modules", "enabled_features"):
+        Makerspace._meta.get_field(name).__dict__.pop("_get_default", None)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def all_modules_enabled_for_module_scoped_worlds():
+    """The same defaults for makerspaces built by module- or session-scoped fixtures."""
+    with pytest.MonkeyPatch.context() as monkeypatch:
+        _patch_test_makerspace_defaults(monkeypatch)
+        yield
+    _forget_cached_makerspace_defaults()
+
+
 @pytest.fixture(autouse=True)
 def all_modules_enabled_for_test_makerspaces(monkeypatch):
     """Give makerspaces created in tests every module.
@@ -216,19 +255,13 @@ def all_modules_enabled_for_test_makerspaces(monkeypatch):
     `default_enabled_module_keys()` / `DEFAULT_ENABLED_MODULES` directly still sees
     the real opt-in value, which is how tests/makerspaces/test_module_registry.py and
     test_module_install.py keep asserting the production default.
-    """
-    from apps.makerspaces.models import Makerspace
-    from apps.makerspaces.module_profiles import EVERYTHING, profile_modules
 
-    field = Makerspace._meta.get_field("enabled_modules")
-    monkeypatch.setattr(field, "default", lambda: profile_modules(EVERYTHING))
-    # L17 (#97): every module used to include maintenance and procurement, and warranty
-    # was never switchable. The folded capabilities keep that baseline for test spaces.
-    from apps.makerspaces.capabilities import default_enabled_features
-    from apps.makerspaces.module_profiles import profile_features
-    features = Makerspace._meta.get_field("enabled_features")
-    monkeypatch.setattr(features, "default", lambda: sorted(
-        set(default_enabled_features()) | set(profile_features(EVERYTHING))))
+    Re-applied per test (on top of the session patch) so a test that swaps a field
+    default itself never leaks its cached copy into the next test.
+    """
+    _patch_test_makerspace_defaults(monkeypatch)
+    yield
+    _forget_cached_makerspace_defaults()
 
 
 class _EveryDatabase(frozenset):

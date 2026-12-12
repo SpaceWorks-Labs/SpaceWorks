@@ -1,0 +1,244 @@
+name: Tests
+
+# The committed test suites (decision 244: "CI runs the committed backend and frontend suites").
+# Checks (checks.yml) stays the fast required gate; this workflow runs the full suites.
+#
+# Backend: the same isolated runner as local work (`scripts/dev.sh test`): it builds the backend image
+# (version-matched pg 16/17 clients, fonts, render deps) and starts a throwaway Postgres 16, Redis and
+# object store per shard on a private Docker network. The suite is split into shards by test file.
+# Frontend: the whole vitest suite.
+
+on:
+  pull_request:
+    branches:
+      - main
+      - dev
+  push:
+    branches:
+      - dev
+  workflow_dispatch:
+    inputs:
+      areas:
+        description: "Optional comma/space-separated areas (e.g. events bookings); empty runs the full suite. See docs/TESTING-BY-AREA.md."
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  # The push to dev and the dev->main pull request test the same commit; one shared group keeps a single run
+  # (decision 1492), since both runs' checks land on the same head SHA.
+  group: tests-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    if: ${{ !inputs.areas }}
+    name: backend tests (${{ matrix.shard }}/24)
+    runs-on: ubuntu-latest
+    # Shard 7 reached only 45% in 240 min on f76629bd3 (one file ran ~10 min per percent; decision 1508). 350 stays
+    # under the hosted runner's 6 h cap while that file is found and moved.
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick this shard's test files
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd backend
+          # Tests that drive MigrationExecutor rewind the schema across dozens of migrations (Django rebuilds
+          # the project state per step: minutes and gigabytes each), so they run in their own job below.
+          grep -rl --include='test_*.py' MigrationExecutor tests | LC_ALL=C sort > .ci-deep-tests.txt
+          find tests -name 'test_*.py' -not -path '*/__pycache__/*' -not -path 'tests/tombstone/*' | LC_ALL=C sort \
+            | grep -v -x -F -f .ci-deep-tests.txt \
+            | grep -v -x -F -e tests/census/test_role_matrix_census_D07.py -e tests/census/test_factory_census_D02.py \
+            | awk -v shard=${{ matrix.shard }} -v total=24 '(NR - 1) % total == shard - 1' > .ci-shard-tests.txt
+          echo "Shard ${{ matrix.shard }}: $(wc -l < .ci-shard-tests.txt) test files"
+
+      # -v names every test with its file and --durations lists the slowest, so a shard that runs long or is
+      # cancelled shows which file to rebalance (decision 1508).
+      - name: Run the shard in the isolated test runner
+        run: bash scripts/dev.sh test -v --durations=40 @.ci-shard-tests.txt
+
+  backend-heavy:
+    if: ${{ !inputs.areas }}
+    name: backend tests (heavy ${{ matrix.slice }}/2)
+    runs-on: ubuntu-latest
+    # The two slowest files run alone (decision 1589): round-robin put the role-matrix census (~3-4 h by itself)
+    # in one shard, which crossed the 350-minute cap on a slow runner. Keep this list in step with the
+    # `grep -v -e` in the shard step above, or a file runs twice or not at all.
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - slice: 1
+            file: tests/census/test_role_matrix_census_D07.py
+          - slice: 2
+            file: tests/census/test_factory_census_D02.py
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run the file in the isolated test runner
+        run: bash scripts/dev.sh test -v --durations=40 ${{ matrix.file }}
+
+  backend-migrations:
+    if: ${{ !inputs.areas }}
+    name: backend tests (migration rewinds ${{ matrix.slice }}/12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        slice: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@v4
+
+      # One file per job: a rewind replays the whole migration graph and its in-memory state grows per test,
+      # so three files in one process were OOM-killed (exit 137) on the hosted runner (decision 1486).
+      - name: Pick this slice's migration-rewind test files
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd backend
+          grep -rl --include='test_*.py' MigrationExecutor tests | LC_ALL=C sort \
+            | awk -v slice=${{ matrix.slice }} -v total=12 '(NR - 1) % total == slice - 1' > .ci-deep-slice.txt
+          echo "Slice ${{ matrix.slice }}: $(wc -l < .ci-deep-slice.txt) test files"
+
+      # Unapplying a migration copies the whole project state once per migration still to unapply and keeps every
+      # copy (django MigrationExecutor._migrate_all_backwards), so even one rewind file outgrew the hosted runner's
+      # RAM and was OOM-killed (exit 137, decision 1497). Swap on the runner's scratch disk lets it finish slowly.
+      - name: Add swap for the rewind's in-memory migration states
+        run: |
+          sudo swapoff -a || true
+          sudo fallocate -l 24G /mnt/rewind.swap
+          sudo chmod 600 /mnt/rewind.swap
+          sudo mkswap /mnt/rewind.swap
+          sudo swapon /mnt/rewind.swap
+          free -h; df -h /mnt
+
+      # One rewind (DB build + full-graph replay) can pass the 50-min faulthandler_timeout in pytest.ini, and the
+      # stack dump itself segfaulted the process (exit 139, decision 1495); the job's own timeout bounds it instead.
+      # Fewer rewind files than slices leaves some slices empty, and pytest given an empty @file collects the
+      # WHOLE suite, which ran for the full job timeout and was cancelled (decision 1528). An empty slice is done.
+      - name: Run the slice in the isolated test runner
+        run: |
+          if [ ! -s backend/.ci-deep-slice.txt ]; then
+            echo "Slice ${{ matrix.slice }} has no rewind files; nothing to run."
+            exit 0
+          fi
+          bash scripts/dev.sh test -q -o faulthandler_timeout=0 @.ci-deep-slice.txt
+
+  backend-tombstone:
+    if: ${{ !inputs.areas }}
+    name: backend tests (tombstone profile)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      # tests/tombstone is a separate pytest process with apps actually removed (see its conftest.py), so it
+      # cannot share a shard with the all-active suite. The variable must be set before Django imports settings.
+      - name: Run the tombstone profile in the isolated test runner
+        env:
+          TOMBSTONED_APPS: bookings,devices,event_reimbursements,events,id_programmes,maintenance,notifications,payments_rail,presence,procurement,shop,tenant_migration,warranty
+        run: bash scripts/dev.sh test -q tests/tombstone
+
+  frontend:
+    if: ${{ !inputs.areas }}
+    name: frontend tests (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    # The whole suite (~1900 files) reached 99% of its files in 60 min on one runner and was cancelled twice
+    # (decision 1516); three vitest shards keep each well inside the limit.
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Vitest (shard ${{ matrix.shard }} of 3)
+        run: npx vitest run --maxWorkers=2 --shard=${{ matrix.shard }}/3
+
+      - uses: actions/setup-python@v5
+        if: ${{ matrix.shard == 1 }}
+        with:
+          python-version: "3.12"
+
+      - name: node:test suites (website serving, documentation contracts)
+        if: ${{ matrix.shard == 1 }}
+        working-directory: .
+        run: node --test frontend/scripts/verify-website-serving.test.mjs backend/tests/docs/documentation.test.cjs
+
+  areas:
+    name: selected area tests
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.areas != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    env:
+      SELECTED_AREAS: ${{ inputs.areas }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Run selected backend areas (including migration tests)
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t areas < <(python -c 'import os; print("\n".join(os.environ["SELECTED_AREAS"].replace(",", " ").split()))')
+          ((${#areas[@]})) || { echo "Supply at least one area" >&2; exit 2; }
+          args=()
+          for area in "${areas[@]}"; do args+=(--area "$area"); done
+          bash scripts/dev.sh test -q "${args[@]}"
+      - name: Run selected tombstone-profile areas
+        shell: bash
+        env:
+          TOMBSTONED_APPS: bookings,devices,event_reimbursements,events,id_programmes,maintenance,notifications,payments_rail,presence,procurement,shop,tenant_migration,warranty
+        run: |
+          set -euo pipefail
+          mapfile -t areas < <(python -c 'import os; print("\n".join(os.environ["SELECTED_AREAS"].replace(",", " ").split()))')
+          args=()
+          for area in "${areas[@]}"; do args+=(--area "$area"); done
+          # Pytest exit 5 means this separate deployment profile has no matching cases.
+          status=0
+          bash scripts/dev.sh test -q tests/tombstone "${args[@]}" || status=$?
+          [[ "$status" == 0 || "$status" == 5 ]] || exit "$status"
+      - name: Run selected frontend areas
+        working-directory: frontend
+        run: npm run test:area -- "$SELECTED_AREAS" --maxWorkers=2
+      - name: Shared website and documentation contracts for shell/platform areas
+        shell: bash
+        run: |
+          case " ${SELECTED_AREAS//,/ } " in
+            *" frontend_shell "*|*" platform "*|*" api_contract "*)
+              node --test frontend/scripts/verify-website-serving.test.mjs backend/tests/docs/documentation.test.cjs ;;
+          esac

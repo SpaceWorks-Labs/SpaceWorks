@@ -9,7 +9,8 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "backend"))
+BACKEND = ROOT / "backend"
+sys.path.insert(0, str(BACKEND if (BACKEND / "manage.py").is_file() else Path("/app")))
 
 from apps.backup.host_capability_journal import CapabilityJournal  # noqa: E402
 from apps.backup.host_capability_socket import CapabilitySocketServer  # noqa: E402

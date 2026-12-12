@@ -2,7 +2,7 @@
 
 Two rules here are security, not tidiness:
 
-* **link URLs must be http or https.** These render as `href` on a page other members
+* **link URLs must be https.** These render as `href` on a page other members
   read, so a stored `javascript:` URL is stored XSS with a click as the trigger. The
   scheme allowlist is the whole defence; escaping the text does nothing for an href.
 * **every list is capped.** They are member-writable JSON columns on a row the member
@@ -10,9 +10,12 @@ Two rules here are security, not tidiness:
   render on everyone else's screen.
 """
 
+from django.utils.translation import gettext
 from urllib.parse import urlparse
 
 from rest_framework import serializers
+from .public_profile_validation import PublicationWriteSerializer
+from .showcase_serializers import ProjectGalleryImageSerializer, ProjectPersonSerializer
 
 MAX_INTERESTS = 20
 MAX_LANGUAGES = 10
@@ -20,7 +23,7 @@ MAX_EDUCATION = 10
 MAX_LINKS = 10
 MAX_PROJECTS = 20
 MAX_BIO = 2000
-ALLOWED_LINK_SCHEMES = ("http", "https")
+ALLOWED_LINK_SCHEMES = ("https",)
 
 
 class TagListField(serializers.ListField):
@@ -46,7 +49,7 @@ class ProjectLinkSerializer(serializers.Serializer):
 
     def validate_url(self, value):
         if urlparse(value).scheme.lower() not in ALLOWED_LINK_SCHEMES:
-            raise serializers.ValidationError("Links must start with http:// or https://.")
+            raise serializers.ValidationError(gettext("Links must start with https://."))
         return value
 
 
@@ -54,16 +57,18 @@ class ProjectWriteSerializer(serializers.Serializer):
     # Present for a project being kept or edited, absent for a new one. Anything the
     # caller does not send back is deleted -- see `profile_services.save_projects` for
     # why replace rather than merge.
-    id = serializers.IntegerField(required=False)
+    id = serializers.IntegerField(required=False, min_value=1, max_value=9223372036854775807)
     title = serializers.CharField(max_length=200)
+    subtitle = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    tags = TagListField(max_items=20)
+    public_visible = serializers.BooleanField(required=False)
     description = serializers.CharField(max_length=4000, required=False, allow_blank=True, default="")
     links = serializers.ListField(
         child=ProjectLinkSerializer(), required=False, allow_empty=True, max_length=MAX_LINKS
     )
 
 
-class ProfileWriteSerializer(serializers.Serializer):
-    is_visible = serializers.BooleanField(required=False)
+class ProfileWriteSerializer(PublicationWriteSerializer):
     show_attended_events = serializers.BooleanField(required=False)
     show_certifications = serializers.BooleanField(required=False)
     headline = serializers.CharField(max_length=200, required=False, allow_blank=True)
@@ -85,11 +90,24 @@ class ProfileWriteSerializer(serializers.Serializer):
 
 
 class ProjectReadSerializer(serializers.Serializer):
-    id = serializers.IntegerField()
+    id = serializers.IntegerField(required=False)
     title = serializers.CharField()
+    subtitle = serializers.CharField()
+    tags = serializers.JSONField()
+    public_visible = serializers.BooleanField()
     description = serializers.CharField()
     links = serializers.JSONField()
     image_url = serializers.CharField(allow_null=True)
+    imported = serializers.BooleanField(required=False, default=False)
+    # Decisions 978-982: progress, dates, gallery and teammates of a project (all optional for old callers).
+    status = serializers.CharField(required=False)
+    started_on = serializers.DateField(required=False, allow_null=True)
+    finished_on = serializers.DateField(required=False, allow_null=True)
+    gallery = ProjectGalleryImageSerializer(many=True, required=False)
+    owner = ProjectPersonSerializer(required=False, allow_null=True)
+    teammates = ProjectPersonSerializer(many=True, required=False)
+    updated_at = serializers.DateTimeField(required=False)
+    is_owner = serializers.BooleanField(required=False)
 
 
 class AttendedEventSerializer(serializers.Serializer):
@@ -112,10 +130,11 @@ class ProfileActivitySerializer(serializers.Serializer):
         }
 
 
-class ProfileReadSerializer(serializers.Serializer):
+class ProfileReadSerializer(PublicationWriteSerializer):
+    verified = serializers.BooleanField()
+    handle = serializers.CharField(allow_null=True)
     membership_id = serializers.IntegerField()
     display_name = serializers.CharField()
-    is_visible = serializers.BooleanField()
     show_attended_events = serializers.BooleanField()
     show_certifications = serializers.BooleanField()
     certifications = serializers.ListField(child=serializers.CharField())
@@ -128,6 +147,7 @@ class ProfileReadSerializer(serializers.Serializer):
     education = serializers.JSONField()
     github_username = serializers.CharField()
     github_contributions = serializers.IntegerField(allow_null=True)
+    github_verified = serializers.BooleanField()
     projects = ProjectReadSerializer(many=True)
     activity = ProfileActivitySerializer()
 

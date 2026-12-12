@@ -1,0 +1,204 @@
+"""Actual-reader proof obligations. Home-module probes never discharge these.
+
+Each entry names the reader and a test which traces EVERY discovered call line in
+that reader, on/off/restored, and asserts an independently supplied exact result.
+Uncovered sites remain ordinary census failures (not product-defect xfails).
+"""
+import sys
+
+from tests.census.link_additions_census_D13 import LOCKED_GATE_READS
+from tests.census.links_census_D13 import BACKEND, gate_sites
+
+UNITS = "tests/census/test_connections_census_D13_units.py::"
+KIOSK = "tests/census/test_connections_census_D13_kiosk.py::"
+MEMBERSHIP = "tests/census/test_connections_census_D13_membership_readers.py::"
+READ_PROOFS = {
+    ("apps/card_designs/unit_chain.py", "chain", upstream): UNITS + "test_card_unit_chain_reads_the_live_membership_switch"
+    for upstream in ("membership", "feature:membership.units")
+}
+READ_PROOFS.update({
+    ("apps/payments/unit_instructions.py", "resolve_unit_instructions", "feature:membership.units"):
+        UNITS + "test_payment_instructions_read_the_live_units_feature",
+})
+READ_PROOFS.update({
+    ("apps/admin_api/bulk_import_members_units.py", "resolve_import_unit", upstream):
+        UNITS + "test_import_unit_resolution_reads_the_live_membership_switch"
+    for upstream in ("membership", "feature:membership.units")
+})
+READ_PROOFS.update({
+    ("apps/hardware_requests/kiosk_command_policy.py", "capabilities_live", upstream):
+        KIOSK + "test_kiosk_registry_switch_is_read_by_the_real_operation_policy"
+    for upstream in ("scanner", "evidence_uploads", "feature:inventory.kiosk", "feature:inventory.self_checkout")
+})
+READ_PROOFS.update({
+    ("apps/card_designs/staff_card_access.py", "space_for", upstream):
+        MEMBERSHIP + "test_staff_card_access_runs_its_membership_wrapper"
+    for upstream in ("membership", "feature:membership.staff_cards")
+})
+READ_PROOFS.update({
+    ("apps/admin_api/bulk_import_members_apply.py", "apply_members", upstream):
+        MEMBERSHIP + "test_member_import_apply_runs_its_locked_membership_wrapper"
+    for upstream in ("membership", "feature:membership.import")
+})
+READ_PROOFS.update({
+    # 1290 sweep: scope_member_renewal read added by 05fe8a131; proof at test_connections_census_D13_membership_readers.py::test_account_only_renewal_scopes_to_the_exact_borrower; guard at backend/apps/hardware_requests/renewal_workflow.py:46
+    ("apps/hardware_requests/renewal_workflow.py", "scope_member_renewal", "membership"):
+        MEMBERSHIP + "test_account_only_renewal_scopes_to_the_exact_borrower",
+})
+
+from tests.census.reader_families_census_D13 import generated_proofs
+
+READ_PROOFS.update(generated_proofs())
+READ_PROOFS.update(LOCKED_GATE_READS)
+
+# Reviewed N/A reasons (checked premises) are not generated behaviour proofs; they are cited as `NA:` and validated by `_check`.
+from tests.census.r21_na_census_D13 import lane_na_proofs, na_proofs  # noqa: E402
+from tests.census.r21_retired_census_D13 import retired_proofs  # noqa: E402
+
+READ_PROOFS.update({**na_proofs(), **retired_proofs(), **lane_na_proofs()})
+
+
+class ReadTrace(set):
+    """Line reach alone cannot prove the second operand of a short-circuit read."""
+    def __init__(self):
+        super().__init__()
+        self.switches = set()
+
+
+def observed(call):
+    lines = ReadTrace()
+    previous = sys.gettrace()
+
+    def trace(frame, event, argument):
+        filename = frame.f_code.co_filename.replace("\\", "/")
+        prefix = BACKEND.as_posix() + "/apps/"
+        if not filename.lower().startswith(prefix.lower()):
+            return None
+        if event == "line":
+            path = "apps/" + filename[len(prefix):]
+            lines.add((path, frame.f_lineno))
+        # `require_module_for_servable` reads the tenant's `enabled_modules` directly, then `module_available` only when that
+        # passed, so an off tenant never reaches the second read: the call itself is the read of the tenant switch.
+        if event == "call" and frame.f_code.co_name in {
+                "module_enabled", "feature_enabled", "configuration_feature_enabled", "module_available",
+                "require_module_for_servable"}:
+            key = next((frame.f_locals[name] for name in ("module_key", "feature_key", "key")
+                        if isinstance(frame.f_locals.get(name), str)), None)
+            if key is not None:
+                upstream = key if frame.f_code.co_name in {"module_enabled", "module_available", "require_module_for_servable"} else "feature:" + key
+                caller = frame.f_back
+                while caller is not None:
+                    caller_file = caller.f_code.co_filename.replace("\\", "/")
+                    if not caller_file.lower().startswith(prefix.lower()):
+                        break
+                    lines.switches.add(("apps/" + caller_file[len(prefix):], caller.f_lineno, upstream))
+                    caller = caller.f_back
+        return trace
+
+    sys.settrace(trace)
+    try:
+        return call(), lines
+    finally:
+        sys.settrace(previous)
+
+
+def reader_cycle(space, upstream, call, *, expected_on, expected_off, readers, retained=(), lines=None):
+    """Run the downstream reader, not a replacement gate or the app's unrelated home route.
+
+    `lines` narrows the required sites for a reader whose other lines for this key are proven structurally
+    unreadable by their own census test (a short-circuit operand that is never independently evaluated)."""
+    from tests.census.creator_observations_census_D01 import snapshot
+    from tests.census.switches_census_D13 import flip_module, set_feature
+    before = snapshot(retained)
+    original_features = set(space.enabled_features)
+    original_modules = set(space.enabled_modules)
+    required = {(path, line) for (_, key), sites in gate_sites().items() if key == upstream
+                for path, function, line in sites if (path, function) in readers
+                and (lines is None or line in lines)}
+    assert required, (upstream, readers, "reader has no discovered read site")
+    from tests.census.switches_census_D13 import upstream_switch
+    if upstream_switch(upstream)[0] == "none":
+        import pytest
+        from apps.audit.models import AuditLog
+        from apps.makerspaces.module_install import ModuleInstallError, uninstall_module
+        assert expected_off == expected_on, "A core module has no tenant-off outcome"
+        audits_before = set(AuditLog.objects.values_list('pk', flat=True))
+        for attempt in range(2):
+            result, executed = observed(call)
+            assert result == expected_on and required <= executed
+            assert {(path, line, upstream) for path, line in required} <= executed.switches
+            if attempt == 0:
+                with pytest.raises(ModuleInstallError) as refusal:
+                    uninstall_module(space, upstream)
+                assert str(refusal.value) == f"{upstream} is a core module and cannot be uninstalled."
+        assert set(AuditLog.objects.values_list('pk', flat=True)) == audits_before
+        assert snapshot(retained) == before
+        return
+    for phase, expected in (("on", expected_on), ("off", expected_off), ("restored", expected_on)):
+        if phase != "on":
+            kind, key = upstream_switch(upstream)
+            if kind in {"feature", "master"}:
+                set_feature(space, key, on=phase == "restored")
+            else:
+                if phase == "off":
+                    _uninstall_dependents(space, upstream)
+                flip_module(space, upstream, on=phase == "restored")
+                if phase == "restored":
+                    _reinstall_modules(space, original_modules)
+                    for key in sorted(original_features - set(space.enabled_features)):
+                        set_feature(space, key, on=True)
+        result, executed = observed(call)
+        assert result == expected, (upstream, phase, result, expected)
+        assert required <= executed, (upstream, phase, "unexecuted reads", sorted(required - executed))
+        assert {(path, line, upstream) for path, line in required} <= executed.switches, (
+            upstream, phase, "reader line ran but the switch operand did not", executed.switches)
+        assert snapshot(retained) == before, (upstream, phase, "retained data changed")
+
+
+def _uninstall_dependents(space, key):
+    """Switch off every installed module that requires `key`, so uninstalling `key` itself is permitted."""
+    from apps.accounts.models import User
+    from apps.makerspaces.module_install import ModuleInstallError, uninstall_module
+    from tests.modules.switch_matrix_helpers import dependents_closure
+    actor = User.objects.get(username="d13-settings-root")
+    pending = set(dependents_closure(key))
+    while True:
+        space.refresh_from_db()
+        installed = sorted(pending & set(space.enabled_modules))
+        if not installed:
+            _drop_unsupported_features(space)
+            return
+        progressed = False
+        for dependent in installed:
+            try:
+                uninstall_module(space, dependent, actor=actor)
+                progressed = True
+            except ModuleInstallError:
+                continue
+        assert progressed, (key, "dependents could not be uninstalled", installed)
+
+
+def _drop_unsupported_features(space):
+    """Drop every feature whose parent/required module is no longer installed, through the real settings writer."""
+    from django.urls import reverse
+    from apps.makerspaces.capability_validation import prune_features
+    space.refresh_from_db()
+    kept, dropped = prune_features(sorted(space.enabled_features or []), sorted(space.enabled_modules))
+    if not dropped:
+        return
+    response = space._d13_settings_client.patch(
+        reverse("admin-makerspace", args=[space.pk]), {"enabled_features": sorted(kept)}, format="json")
+    assert response.status_code == 200, (response.status_code, getattr(response, "data", None))
+    space.refresh_from_db()
+
+
+def _reinstall_modules(space, modules):
+    """Restore the modules the cycle uninstalled (dependents of the upstream), before their features return."""
+    from apps.accounts.models import User
+    from apps.makerspaces.module_install import install_module
+    actor = User.objects.get(username="d13-settings-root")
+    space.refresh_from_db()
+    for key in sorted(set(modules) - set(space.enabled_modules)):
+        install_module(space, key, actor=actor)
+        space.refresh_from_db()
+    assert set(modules) <= set(space.enabled_modules), (sorted(set(modules) - set(space.enabled_modules)),)

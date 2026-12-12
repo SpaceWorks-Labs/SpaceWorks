@@ -1,6 +1,8 @@
+from django.utils.translation import gettext
 from rest_framework import serializers
 
 from apps.machines.models import MachineType
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class MachineTypeSerializer(serializers.ModelSerializer):
@@ -24,7 +26,7 @@ class _CustomMachineTypeConfigSerializer(serializers.ModelSerializer):
         attrs = super().validate(attrs)
         config = attrs.get("capability_config", getattr(self.instance, "capability_config", None))
         if config is None:
-            raise serializers.ValidationError({"capability_config": "Custom machine types require structural configuration."})
+            raise serializers.ValidationError({"capability_config": gettext("Custom machine types require structural configuration.")})
         return attrs
 
     def validate_capability_config(self, value):
@@ -40,12 +42,14 @@ class MachineTypeCreateSerializer(_CustomMachineTypeConfigSerializer):
     class Meta:
         model = MachineType
         fields = ['slug', 'name', 'icon', 'capability_config']
+        extra_kwargs = {"capability_config": {"validators": [MaxItemsValidator(100)]}}
 
 
 class MachineTypeUpdateSerializer(_CustomMachineTypeConfigSerializer):
     class Meta:
         model = MachineType
         fields = ['name', 'icon', 'capability_config']
+        extra_kwargs = {"capability_config": {"validators": [MaxItemsValidator(100)]}}
 
     def validate_name(self, value):
         duplicate = (
@@ -58,6 +62,6 @@ class MachineTypeUpdateSerializer(_CustomMachineTypeConfigSerializer):
         )
         if duplicate:
             raise serializers.ValidationError(
-                'A machine type with this name already exists in this makerspace.'
+                gettext('A machine type with this name already exists in this makerspace.')
             )
         return value

@@ -1,7 +1,8 @@
+from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
 from apps.inventory import availability
-from apps.inventory.models import InventoryAsset, InventoryProduct
+from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
 from apps.operations.models import (
     InventoryAdjustment,
     StocktakeLedgerEntry,
@@ -11,7 +12,9 @@ from apps.operations.models import (
 
 def _product_expected(product, condition):
     if condition == StocktakeLine.Condition.AVAILABLE:
-        return product.available_quantity
+        # Decision 1138: units held by an accepted request are still on the shelf, so a faithful shelf count
+        # expects available + reserved. The variance is applied to the available bucket only (never double counts).
+        return product.available_quantity + product.reserved_quantity
     if condition == StocktakeLine.Condition.DAMAGED:
         return product.damaged_quantity
     if condition == StocktakeLine.Condition.LOST:
@@ -37,17 +40,30 @@ def _asset_new_status(line):
     return InventoryAsset.Status.AVAILABLE
 
 
+def _refuse_product_count_on_individual(product):
+    """Decision 1091(a): an individual item's counts are its units, so a product-level count line would
+    apply a bucket delta with no unit behind it. Refuse before any adjustment; count the units instead."""
+    if product is not None and product.tracking_mode == TrackingMode.INDIVIDUAL:
+        from apps.inventory.tracking_conversion_blockers import TrackingConversionRefused
+        raise TrackingConversionRefused(
+            "count_individual_by_unit",
+            gettext("This item is individually tracked: count its units (scan or select each unit) instead of the item total."),
+        )
+
+
 def _validate_line_scope(stocktake, line):
+    if line.product_id and not line.asset_id:
+        _refuse_product_count_on_individual(line.product)
     if line.product_id and line.product.makerspace_id != stocktake.makerspace_id:
-        raise ValidationError("Stocktake line product belongs to another makerspace.")
+        raise ValidationError(gettext("Stocktake line product belongs to another makerspace."))
     if line.asset_id:
         if line.asset.makerspace_id != stocktake.makerspace_id:
-            raise ValidationError("Stocktake line asset belongs to another makerspace.")
+            raise ValidationError(gettext("Stocktake line asset belongs to another makerspace."))
         if line.asset.product_id != line.product_id and line.product_id is not None:
-            raise ValidationError("Stocktake line asset and product do not match.")
+            raise ValidationError(gettext("Stocktake line asset and product do not match."))
         _validate_asset_count(line.asset, line.counted_quantity)
     if line.container_id and line.container.makerspace_id != stocktake.makerspace_id:
-        raise ValidationError("Stocktake line container belongs to another makerspace.")
+        raise ValidationError(gettext("Stocktake line container belongs to another makerspace."))
     _validate_line_container(stocktake, line.container)
     _validate_item_container(stocktake, line.container, product=line.product, asset=line.asset)
 
@@ -58,7 +74,7 @@ def _validate_line_container(stocktake, container):
     # Container-scoped stocktakes are exact: child boxes are out of scope unless
     # they are counted by their own stocktake scoped to that child box.
     if container is None or container.pk != stocktake.container_id:
-        raise ValidationError({"container_id": "Count line must match the stocktake container."})
+        raise ValidationError({"container_id": gettext("Count line must match the stocktake container.")})
 
 
 def _validate_item_container(stocktake, container, *, product=None, asset=None):
@@ -66,21 +82,21 @@ def _validate_item_container(stocktake, container, *, product=None, asset=None):
     if scope is None:
         return
     if product is not None and product.box_id != scope.id:
-        raise ValidationError({"product_id": "Product is outside the stocktake container."})
+        raise ValidationError({"product_id": gettext("Product is outside the stocktake container.")})
     if asset is not None and asset.box_id != scope.id:
-        raise ValidationError({"asset_id": "Asset is outside the stocktake container."})
+        raise ValidationError({"asset_id": gettext("Asset is outside the stocktake container.")})
 
 
 def _reject_duplicate_line(stocktake, product, asset, condition, container):
     lines = StocktakeLine.objects.filter(stocktake=stocktake)
     if asset is not None:
         if lines.filter(asset=asset).exists():
-            raise ValidationError("Asset has already been counted in this stocktake.")
+            raise ValidationError(gettext("Asset has already been counted in this stocktake."))
         return
     duplicates = lines.filter(product=product, condition=condition)
     duplicates = duplicates.filter(container=container) if container else duplicates.filter(container__isnull=True)
     if duplicates.exists():
-        raise ValidationError("Product bucket has already been counted in this stocktake.")
+        raise ValidationError(gettext("Product bucket has already been counted in this stocktake."))
 
 
 def _validate_line_fresh(line):
@@ -90,27 +106,27 @@ def _validate_line_fresh(line):
         asset = InventoryAsset.objects.select_for_update().get(pk=line.asset_id)
         current_bucket = _asset_bucket(asset.status)
         if current_bucket is None:
-            raise ValidationError("Stocktake line asset is no longer stocktakeable; recount before applying.")
+            raise ValidationError(gettext("Stocktake line asset is no longer stocktakeable; recount before applying."))
         current = 1 if current_bucket == line.condition else 0
     else:
         product = InventoryProduct.objects.select_for_update().get(pk=line.product_id)
         current = _product_expected(product, line.condition)
     if current != line.expected_quantity:
-        raise ValidationError("Stocktake line is stale; recount before applying.")
+        raise ValidationError(gettext("Stocktake line is stale; recount before applying."))
 
 
 def _validate_asset_count(asset, counted_quantity):
     if counted_quantity not in (0, 1):
-        raise ValidationError({"counted_quantity": "Asset stocktake counts must be 0 or 1."})
+        raise ValidationError({"counted_quantity": gettext("Asset stocktake counts must be 0 or 1.")})
     if _asset_bucket(asset.status) is None:
         raise ValidationError(
-            {"asset_id": "Only available, damaged, or lost assets can be stocktaken."}
+            {"asset_id": gettext("Only available, damaged, or lost assets can be stocktaken.")}
         )
 
 
 def _ledger_entries_for_line(actor, stocktake, line):
     if line.condition == StocktakeLine.Condition.UNKNOWN:
-        raise ValidationError("Unknown stocktake condition cannot be applied.")
+        raise ValidationError(gettext("Unknown stocktake condition cannot be applied."))
     if line.asset_id:
         return _asset_ledger_entries(actor, stocktake, line)
     if line.variance_quantity == 0:
@@ -134,7 +150,7 @@ def _asset_ledger_entries(actor, stocktake, line):
     old_bucket = _asset_bucket(old_status)
     new_bucket = _asset_bucket(new_status)
     if old_bucket is None or new_bucket is None:
-        raise ValidationError("Stocktake line asset is no longer stocktakeable; recount before applying.")
+        raise ValidationError(gettext("Stocktake line asset is no longer stocktakeable; recount before applying."))
     if old_bucket == new_bucket:
         asset.status = new_status
         asset.save(update_fields=["status", "updated_at"])
@@ -177,7 +193,7 @@ def _apply_ledger_entries(entries):
         try:
             availability.apply_stocktake_delta(product, **kwargs)
         except availability.InsufficientStock:
-            raise ValidationError("Stocktake adjustment would make inventory negative.")
+            raise ValidationError(gettext("Stocktake adjustment would make inventory negative."))
 
 
 def _record_adjustment(actor, stocktake, line, entries):

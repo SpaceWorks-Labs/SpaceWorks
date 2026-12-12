@@ -5,6 +5,7 @@ the kiosk cannot accept a field the staff route would refuse. Unknown kinds and
 versions fail closed.
 """
 
+from django.utils.translation import gettext
 from rest_framework import serializers
 
 from apps.boxes.serializers import QrResolveSerializer
@@ -20,6 +21,7 @@ from apps.hardware_requests.serializers import (
     IssueRequestSerializer,
     ReturnRequestSerializer,
 )
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class _RequestRef(serializers.Serializer):
@@ -60,7 +62,7 @@ assert set(PAYLOAD_SERIALIZERS) == set(OPERATIONS)
 class KioskOnlineCommandSerializer(serializers.Serializer):
     version = serializers.ChoiceField(choices=[1])
     kind = serializers.ChoiceField(choices=sorted(OPERATIONS))
-    payload = serializers.DictField()
+    payload = serializers.DictField(child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(100)])
 
     def validate(self, attrs):
         inner = PAYLOAD_SERIALIZERS[attrs["kind"]](data=attrs["payload"])
@@ -82,7 +84,7 @@ class KioskWorkPackageRequestSerializer(serializers.Serializer):
 
 
 class KioskWorkLineSerializer(serializers.Serializer):
-    item_id = serializers.IntegerField()
+    item_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     label = serializers.CharField()
     quantity = serializers.IntegerField()
     returned = serializers.IntegerField()
@@ -104,13 +106,15 @@ class KioskWorkPackageSerializer(serializers.Serializer):
 
 
 class KioskEvidencePrepareSerializer(serializers.Serializer):
+    """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
+    size = serializers.IntegerField(required=False, min_value=1)
     evidence_type = serializers.ChoiceField(choices=EvidencePhoto.EvidenceType.choices)
-    content_type = serializers.CharField()
+    content_type = serializers.CharField(max_length=127)
     size_bytes = serializers.IntegerField(required=False, allow_null=True, min_value=0)
 
     def validate_content_type(self, value):
         from django.conf import settings
 
         if value not in settings.EVIDENCE_ALLOWED_MIME:
-            raise serializers.ValidationError("Unsupported evidence content type.")
+            raise serializers.ValidationError(gettext("Unsupported evidence content type."))
         return value

@@ -1,8 +1,9 @@
 """Managed-platform fair-use limits; deliberately dormant on self-hosts."""
 
+from django.utils.translation import gettext
 import logging
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from django.conf import settings
 from django.db import transaction
@@ -10,14 +11,19 @@ from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers
 
+from apps.accounts.staff_identity import person_q
 from apps.makerspaces.limits_core import RESOURCE_LABELS
 
 
 def custom_domain_allowed(makerspace) -> bool:
     from apps.makerspaces import limits
 
-    if limits.is_self_host():
+    if limits.is_self_host():  # the shared seam: self-host AND hosting off
         return True
+    from apps.managed_hosting.hosting_type import is_hosted
+
+    if not is_hosted(makerspace):
+        return True  # decision 236: an own space is never limited
     return bool((makerspace.resource_limit_overrides or {}).get("custom_domain"))
 
 
@@ -55,13 +61,12 @@ def _events(makerspace) -> int:
 
 
 def _staff(makerspace) -> int:
-    from apps.accounts.models import User
     from apps.makerspaces.models import MakerspaceMembership
 
-    return MakerspaceMembership.objects.filter(
+    # 527: every retained staff-TRACK row counts, including revoked/disabled people.
+    return MakerspaceMembership.staff_tracks.filter(
+        person_q("user__"),
         makerspace=makerspace,
-        user__is_active=True,
-        user__access_status=User.AccessStatus.ACTIVE,
     ).count()
 
 
@@ -70,7 +75,7 @@ def _members(makerspace) -> int:
     from apps.makerspaces.models import MakerspaceMembership
 
     return MakerspaceMembership.objects.filter(
-        makerspace=makerspace, status="active", user__is_active=True,
+        person_q("user__"), makerspace=makerspace, status="active", user__is_active=True,
         user__access_status=User.AccessStatus.ACTIVE,
     ).count()
 
@@ -89,12 +94,6 @@ def _api_clients(makerspace) -> int:
     from apps.apiclients.models import ApiClient
 
     return ApiClient.objects.filter(makerspace=makerspace, is_active=True).count()
-
-
-def _custom_roles(makerspace) -> int:
-    from apps.makerspaces.models import MakerspaceRole
-
-    return MakerspaceRole.objects.filter(makerspace=makerspace, is_default=False).count()
 
 
 def _data_exports(makerspace) -> int:
@@ -123,11 +122,26 @@ def _print_requests(makerspace) -> int:
         return 0
 
     return MachineServiceRequest.objects.filter(
+        Q(queue__machine_type=printer_type) | Q(bucket__machine__machine_type=printer_type),
         makerspace=makerspace,
-        queue__machine_type=printer_type,
         created_at__gte=month_start,
         created_at__lt=next_month,
     ).count()
+
+
+def _local_day_bounds_for(makerspace):
+    """UTC [start, end) of the space's current local day (decision 627; DST days may be 23/25 hours)."""
+    from apps.makerspaces.local_time import local_day_bounds, to_local
+
+    return local_day_bounds(makerspace, to_local(makerspace, timezone.now()).date())
+
+
+def _guest_passes(makerspace) -> int:
+    """Passes issued today in the space's local day (decision 627), revoked ones included so revoke-and-reissue cannot dodge the cap."""
+    from apps.makerspaces.models import GuestPass
+
+    start, end = _local_day_bounds_for(makerspace)
+    return GuestPass.objects.filter(makerspace=makerspace, created_at__gte=start, created_at__lt=end).count()
 
 
 def _machine_service_open(makerspace) -> int:
@@ -146,17 +160,20 @@ def _machine_service_open(makerspace) -> int:
 def _machine_service_submit(makerspace) -> int:
     from apps.machines.models import MachineServiceRequest
 
-    now = datetime.now(UTC)
-    day_start = datetime(now.year, now.month, now.day, tzinfo=UTC)
+    start, end = _local_day_bounds_for(makerspace)  # decision 627: the space's local day
     return MachineServiceRequest.objects.filter(
-        makerspace=makerspace,
-        created_at__gte=day_start,
-        created_at__lt=day_start + timedelta(days=1),
+        makerspace=makerspace, created_at__gte=start, created_at__lt=end,
     ).count()
 
 
 def _storage(makerspace) -> int:
-    return makerspace.storage_bytes_used
+    from .website_asset_journal import pending_bytes
+    from .storage_events_programme import accounted_bytes
+    # Dedicated event pools count toward provider usage but not the ordinary tenant
+    # entitlement; pending page-asset deletions still hold their bytes until cleaned.
+    from .storage_reservations import reserved_bytes
+    return (max(0, makerspace.storage_bytes_used - accounted_bytes(makerspace))
+            + pending_bytes(makerspace.pk) + reserved_bytes(makerspace))
 
 
 def add_storage(makerspace, size_bytes) -> None:
@@ -164,28 +181,27 @@ def add_storage(makerspace, size_bytes) -> None:
 
     Opens its own ``transaction.atomic()`` so the ``select_for_update`` row lock
     works at every finalize call site regardless of whether the caller already
-    holds a transaction (it degrades to a savepoint when nested). On self-host or
-    unlimited it is a no-op.
+    holds a transaction (it degrades to a savepoint when nested). Owner rule 261: bytes are
+    counted for EVERY space (own, self-host, hosted) so a storage limit the superadmin sets later
+    can be enforced; an unlimited space is counted but never refused.
     """
     from apps.makerspaces import limits
 
-    if limits.is_self_host() or not size_bytes:
+    if not size_bytes:
         return
     limit = limits.resource_limit(makerspace, "storage")
-    if limit is None:
-        return
-    from django.db import transaction
     from django.db.models import F
 
     from apps.makerspaces.models import Makerspace
 
+    # #261: bytes are counted for every space (own and unlimited ones too), so a later switch to
+    # "hosted" or a new storage limit starts from the real figure (see limits_storage_backfill).
     with transaction.atomic():
         locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
-        if locked.storage_bytes_used + size_bytes > limit:
+        if limit is not None and _storage(locked) + size_bytes > limit:
+            message = gettext("You've reached the free storage limit for this space — ask the operator to raise it or self-host.")
             raise serializers.ValidationError(
-                {
-                    "limit": "You've reached the free storage limit for this space — ask the operator to raise it or self-host."
-                },
+                {"limit": message, "detail": message, "code": "limit_reached"},
                 code="limit_reached",
             )
         Makerspace.objects.filter(pk=makerspace.pk).update(
@@ -194,10 +210,8 @@ def add_storage(makerspace, size_bytes) -> None:
 
 
 def free_storage(makerspace, size_bytes) -> None:
-    """Release managed object storage (never below zero)."""
-    from apps.makerspaces import limits
-
-    if limits.is_self_host() or not size_bytes:
+    """Release managed object storage (never below zero); counted for every space (#261)."""
+    if not size_bytes:
         return
     from apps.makerspaces.models import Makerspace
     from django.db.models import F, Value
@@ -211,7 +225,9 @@ def free_storage(makerspace, size_bytes) -> None:
 def _emails(makerspace) -> int:
     from apps.integrations.models import DailyEmailCounter
 
-    today = datetime.now(UTC).date()
+    from apps.makerspaces.local_time import to_local
+
+    today = to_local(makerspace, timezone.now()).date()
     return (
         DailyEmailCounter.objects.filter(makerspace=makerspace, day=today)
         .values_list("count", flat=True)
@@ -229,42 +245,14 @@ _COUNTERS: dict[str, Callable[[object], int]] = {
     "staff": _staff,
     "members": _members,
     "api_clients": _api_clients,
-    "custom_roles": _custom_roles,
     "print": _print_requests,
     "machine_service_open": _machine_service_open,
     "machine_service_submit": _machine_service_submit,
     "data_exports": _data_exports,
+    "guest_passes": _guest_passes,
     "storage": _storage,
     "email": _emails,
 }
 
 
-def check_quota(makerspace, key, *, adding=1) -> None:
-    """Raise when a managed limit would be exceeded.
-
-    The caller must wrap this check and its create operation in
-    ``transaction.atomic()`` so the makerspace row lock serializes creators.
-    """
-    from apps.makerspaces import limits
-
-    limit = limits.resource_limit(makerspace, key)
-    if limit is None:
-        return
-
-    counter = _COUNTERS.get(key)
-    if counter is None:
-        raise NotImplementedError(f"No quota counter is registered for {key!r}.")
-
-    from apps.makerspaces.models import Makerspace
-
-    locked = Makerspace.objects.select_for_update().get(pk=makerspace.pk)
-    current = counter(locked)
-    if current + adding > limit:
-        resource = RESOURCE_LABELS.get(key, key.replace("_", " "))
-        message = (
-            f"You've reached the free {resource} limit for this space — "
-            "ask the operator to raise it or self-host."
-        )
-        raise serializers.ValidationError(
-            {"limit": message}, code="limit_reached"
-        )
+from apps.makerspaces.limits_check import check_quota  # noqa: E402,F401  (split out at the 300-line ceiling)

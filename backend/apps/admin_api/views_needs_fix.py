@@ -1,21 +1,35 @@
 from django.db import transaction
-from drf_spectacular.utils import extend_schema
+from django.http import Http404
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 from rest_framework import generics, serializers
-from rest_framework.exceptions import ValidationError
-from rest_framework.generics import get_object_or_404
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff, require_action
+from apps.accounts.staff_identity import has_staff_role
+from apps.admin_api.permissions import IsActiveStaff, deny_local, gate_local_action
 from apps.admin_api.serializers_inventory import InventoryProductAdminSerializer
 from apps.admin_api.views_inventory import InventoryPagination
 from apps.audit import services as audit
 from apps.inventory import availability
 from apps.inventory.models import InventoryProduct
+from apps.inventory.tracking_conversion_blockers import TrackingConversionRefused
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.models import Makerspace
+from apps.openapi_errors import errors
 
 
+def _require_inventory(space_or_id):
+    return require_module(space_or_id, "public_inventory")
+
+
+@extend_schema_view(get=extend_schema(
+    tags=["Admin inventory"],
+    summary="List products awaiting repair",
+    parameters=[OpenApiParameter("makerspace", int)],
+    responses={200: InventoryProductAdminSerializer(many=True), **errors(400, 401, 403, 404)},
+))
 class NeedsFixShelfListView(generics.ListAPIView):
     """The to-be-fixed shelf: products that currently have units awaiting repair."""
 
@@ -24,17 +38,22 @@ class NeedsFixShelfListView(generics.ListAPIView):
     pagination_class = InventoryPagination
 
     def get_queryset(self):
-        qs = rbac.scope_by_action(
-            self.request.user,
-            rbac.Action.VIEW_INVENTORY,
-            InventoryProduct.objects.select_related("makerspace", "box"),
-        ).filter(needs_fix_quantity__gt=0)
-        makerspace_id = self.request.query_params.get("makerspace")
-        if makerspace_id:
-            qs = qs.filter(makerspace_id=makerspace_id)
-        else:
-            qs = rbac.hide_from_superadmin(self.request.user, qs, "makerspace_id")
-        return qs.order_by("name")
+        actor = self.request.user
+        action = rbac.Action.VIEW_INVENTORY
+        qs = InventoryProduct.objects.select_related("makerspace", "box").filter(needs_fix_quantity__gt=0)
+        if makerspace_id := self.request.query_params.get("makerspace"):
+            makerspace_id = serializers.IntegerField(min_value=1).run_validation(makerspace_id)
+            space = gate_local_action(
+                actor, action, Makerspace.objects.all(), field="id", pk=makerspace_id, before=_require_inventory,
+            )
+            require_module(space, "public_inventory")
+            qs = qs.filter(makerspace=space)
+        elif not rbac.makerspaces_for_action(actor, action):
+            # The unfiltered list has no target tenant. Check standing across spaces.
+            if has_staff_role(actor) or rbac.has_any_org_authority(actor):
+                raise PermissionDenied()
+            raise Http404
+        return rbac.scope_by_action(actor, action, qs).order_by("name")
 
 
 class NeedsFixActionSerializer(serializers.Serializer):
@@ -51,19 +70,16 @@ class NeedsFixActionView(APIView):
         tags=["Admin inventory"],
         summary="Move inventory units to, from, or out of the to-be-fixed shelf",
         request=NeedsFixActionSerializer,
-        responses={200: InventoryProductAdminSerializer},
+        responses={200: InventoryProductAdminSerializer, **errors(400, 401, 403, 404, 409)},
     )
     def post(self, request, pk, *args, **kwargs):
-        product = get_object_or_404(
-            rbac.scope_by_action(
-                request.user,
-                rbac.Action.VIEW_INVENTORY,
-                InventoryProduct.objects.select_related("makerspace"),
-            ),
-            pk=pk,
+        product = gate_local_action(
+            request.user, rbac.Action.VIEW_INVENTORY, InventoryProduct.objects.select_related("makerspace"),
+            pk=pk, before=_require_inventory,
         )
-        require_module(product.makerspace_id, "staff_admin")
-        require_action(request.user, rbac.Action.EDIT_INVENTORY, product.makerspace_id)
+        require_module(product.makerspace, "public_inventory")
+        if not rbac.can(request.user, rbac.Action.EDIT_INVENTORY, product.makerspace_id):
+            deny_local(request.user, product.makerspace_id)
         serializer = NeedsFixActionSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
@@ -82,6 +98,9 @@ class NeedsFixActionView(APIView):
                     target=locked,
                     meta={"quantity": data["quantity"]},
                 )
+        except availability.UnitOwnedStock as exc:
+            # Decision 1091: an individual item's counts are its units; point at the per-unit fix-shelf action.
+            raise TrackingConversionRefused("individual_stock_is_unit_owned", str(exc)) from exc
         except availability.InsufficientStock as exc:
             raise ValidationError(str(exc)) from exc
         return Response(InventoryProductAdminSerializer(locked).data)

@@ -18,7 +18,7 @@ export type ContainerResponse = ContainerOption[] | { results: ContainerOption[]
 // surface also consumes: a member the desk can hand a tool to is the same member the
 // desk can issue a claim code for, so one type keeps the two panels honest.
 export type DirectLoanMember = ClaimableMember;
-export type DirectLoanMemberResponse = DirectLoanMember[] | { results: DirectLoanMember[] };
+export type DirectLoanMemberResponse = DirectLoanMember[] | { count?: number; results: DirectLoanMember[] };
 export type LineDraft = { key: number; productId: string; quantity: string };
 export type ScannedPayload = { payload: string; label: string };
 export type ReturnLoanPayload = { loanId: number; evidenceId: number; notes: string; qrPayload: string; resolutions: DirectLoanResolution[]; kitChecklist?: KitCount[] };

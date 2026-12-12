@@ -1,12 +1,9 @@
-from django.core.exceptions import ValidationError as DjangoValidationError
-from django.db import transaction
 from drf_spectacular.utils import OpenApiResponse, extend_schema
-from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff, require_action
+from apps.admin_api.permissions import IsActiveStaff, deny_local, require_action
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.warranty.serializers import WarrantySerializer, WarrantyUpsertSerializer
 from apps.warranty.views_report import MakerspaceWarrantyReportView
@@ -14,12 +11,14 @@ from apps.warranty.access import (
     resolve_asset_host,
     resolve_machine_host,
 )
-from apps.audit import services as audit
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.folded_capabilities import INVENTORY_WARRANTY, MACHINES_WARRANTY, require_capability
 from apps.machines import access as machine_access
 from apps.warranty.models import Warranty
+from apps.warranty.services import upsert_warranty
 
 
+# 404 also when the host's warranty switch (inventory.warranty / machines.warranty) is off.
 ERRORS = {401: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer}
 
 
@@ -30,6 +29,7 @@ class AssetWarrantyView(APIView):
         asset = resolve_asset_host(request.user, pk)
         require_action(request.user, rbac.Action.EDIT_INVENTORY, asset.makerspace_id)
         require_module(asset.makerspace_id, "staff_admin")
+        require_capability(asset.makerspace_id, INVENTORY_WARRANTY)
         return asset
 
     @extend_schema(
@@ -58,15 +58,8 @@ class AssetWarrantyView(APIView):
         asset = self._asset(request, pk)
         serializer = WarrantyUpsertSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        warranty, created = _upsert_warranty(
-            asset=asset,
-            data=serializer.validated_data,
-        )
-        audit.record(
-            request.user,
-            "warranty.created" if created else "warranty.updated",
-            makerspace=asset.makerspace,
-            target=warranty,
+        warranty, _ = upsert_warranty(
+            request.user, asset=asset, data=serializer.validated_data,
         )
         return Response(WarrantySerializer(_reload_warranty(warranty)).data)
 
@@ -77,13 +70,16 @@ class MachineWarrantyView(APIView):
     def _machine(self, request, pk):
         machine = resolve_machine_host(request.user, pk)
         if not machine_access.can_manage_machine(request.user, machine):
-            raise PermissionDenied()
-        require_module(machine.makerspace_id, "machines")
+            # 593/733: staff standing without machine authority is 403 (after the capability switch); no standing is 404.
+            deny_local(request.user, machine.makerspace_id,
+                       before=lambda space_id: require_capability(space_id, MACHINES_WARRANTY))
+        require_capability(machine.makerspace_id, MACHINES_WARRANTY)
         return machine
 
     @extend_schema(
         tags=["Admin warranty"],
         summary="Retrieve warranty details for a machine",
+        description="A missing or foreign machine returns 404 not_found; staff of the space who cannot manage this machine (outside their scope) get 403 permission_denied.",
         responses={200: WarrantySerializer, **ERRORS},
     )
     def get(self, request, pk, *args, **kwargs):
@@ -96,6 +92,7 @@ class MachineWarrantyView(APIView):
     @extend_schema(
         tags=["Admin warranty"],
         summary="Create or update warranty details for a machine",
+        description="A missing or foreign machine returns 404 not_found; staff of the space who cannot manage this machine (outside their scope) get 403 permission_denied.",
         request=WarrantyUpsertSerializer,
         responses={
             200: WarrantySerializer,
@@ -107,15 +104,8 @@ class MachineWarrantyView(APIView):
         machine = self._machine(request, pk)
         serializer = WarrantyUpsertSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        warranty, created = _upsert_warranty(
-            machine=machine,
-            data=serializer.validated_data,
-        )
-        audit.record(
-            request.user,
-            "warranty.created" if created else "warranty.updated",
-            makerspace=machine.makerspace,
-            target=warranty,
+        warranty, _ = upsert_warranty(
+            request.user, machine=machine, data=serializer.validated_data,
         )
         return Response(WarrantySerializer(_reload_warranty(warranty)).data)
 
@@ -145,31 +135,6 @@ def _reload_warranty(warranty):
         .get(pk=warranty.pk)
     )
 
-
-@transaction.atomic
-def _upsert_warranty(*, data, asset=None, machine=None):
-    hosts = {
-        kind: host
-        for kind, host in (("asset", asset), ("machine", machine))
-        if host is not None
-    }
-    if len(hosts) != 1:
-        raise ValueError("Exactly one warranty host is required.")
-    host_kind, host = next(iter(hosts.items()))
-    warranty, created = Warranty.objects.get_or_create(
-        **{host_kind: host},
-        defaults={"makerspace_id": host.makerspace_id},
-    )
-    warranty.makerspace_id = host.makerspace_id
-    for field in ("purchased_on", "warranty_expires_on", "vendor_name", "vendor_contact"):
-        if field in data:
-            setattr(warranty, field, data[field])
-    try:
-        warranty.full_clean()
-    except DjangoValidationError as exc:
-        raise ValidationError(getattr(exc, "message_dict", exc.messages)) from exc
-    warranty.save()
-    return warranty, created
 
 __all__ = [
     "AssetWarrantyView",

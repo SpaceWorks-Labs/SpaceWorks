@@ -1,0 +1,510 @@
+{
+"admin-api-client-rotate-secret|POST": [
+404,
+"not_found"
+],
+"admin-api-client|DELETE": [
+404,
+"not_found"
+],
+"admin-api-settings|PATCH": [
+403,
+"permission_denied"
+],
+"admin-chat-templates|POST": [
+403,
+"permission_denied"
+],
+"admin-chat-template|DELETE": [
+403,
+"permission_denied"
+],
+"admin-chat-template|PATCH": [
+403,
+"permission_denied"
+],
+"admin-community-policy|PATCH": [
+403,
+"permission_denied"
+],
+"admin-day-pass-product-archive|POST": [
+403,
+"permission_denied"
+],
+"admin-day-pass-products|POST": [
+403,
+"permission_denied"
+],
+"admin-day-pass-product|PATCH": [
+403,
+"permission_denied"
+],
+"admin-email-log-retry|POST": [
+404,
+"not_found"
+],
+"admin-email-template-detail|PATCH": [
+404,
+"not_found"
+],
+"admin-email-template-preview|POST": [
+404,
+"not_found"
+],
+"admin-email-template-reset|POST": [
+404,
+"not_found"
+],
+"admin-guardian-consent-revoke|POST": [
+403,
+"permission_denied"
+],
+"admin-guardian-terms|POST": [
+403,
+"permission_denied"
+],
+"admin-invitation-request-decline|POST": [
+404,
+"not_found"
+],
+"admin-invitation-request-invite|POST": [
+404,
+"not_found"
+],
+"admin-kiosk-station-detail|DELETE": [
+404,
+"not_found"
+],
+"admin-kiosk-station-reveal|POST": [
+404,
+"not_found"
+],
+"admin-kiosk-station-rotate|POST": [
+404,
+"not_found"
+],
+"admin-lost-found-claim-decline|POST": [
+403,
+"permission_denied"
+],
+"admin-lost-found-claim|POST": [
+403,
+"permission_denied"
+],
+"admin-lost-found-dispose|POST": [
+403,
+"permission_denied"
+],
+"admin-lost-found-item|PATCH": [
+403,
+"permission_denied"
+],
+"admin-lost-found|POST": [
+403,
+"permission_denied"
+],
+"admin-makerspace-cover|DELETE": [
+404,
+"not_found"
+],
+"admin-makerspace-cover|POST": [
+404,
+"not_found"
+],
+"admin-makerspace-cover|PUT": [
+404,
+"not_found"
+],
+"admin-makerspace-email-test|POST": [
+403,
+"permission_denied"
+],
+"admin-makerspace-logo|DELETE": [
+404,
+"not_found"
+],
+"admin-makerspace-logo|POST": [
+404,
+"not_found"
+],
+"admin-makerspace-logo|PUT": [
+404,
+"not_found"
+],
+"admin-makerspace-pii-access|DELETE": [
+403,
+"permission_denied"
+],
+"admin-makerspace-pii-access|POST": [
+403,
+"permission_denied"
+],
+"admin-makerspace-profile|PATCH": [
+404,
+"not_found"
+],
+"admin-makerspace-public-closed-notice|PUT": [
+404,
+"not_found"
+],
+"admin-makerspace-public-stats-settings|PATCH": [
+403,
+"permission_denied"
+],
+"admin-makerspace-public-stats-settings|PUT": [
+403,
+"permission_denied"
+],
+"admin-makerspace-waiver|PUT": [
+403,
+"permission_denied"
+],
+"admin-membership-admission|PATCH": [
+403,
+"permission_denied"
+],
+"admin-membership-invitations|POST": [
+403,
+"permission_denied"
+],
+"admin-membership-invite-link-revoke|POST": [
+404,
+"not_found"
+],
+"admin-membership-invite-links|POST": [
+403,
+"permission_denied"
+],
+"admin-membership-renewal-reminders|POST": [
+403,
+"permission_denied"
+],
+"admin-membership-request-changes|POST": [
+403,
+"permission_denied"
+],
+"admin-membership-request-hold|POST": [
+403,
+"permission_denied"
+],
+"admin-membership-request-revoke|POST": [
+404,
+"not_found"
+],
+"admin-membership-request-unhold|POST": [
+403,
+"permission_denied"
+],
+"admin-membership-summary|PUT": [
+403,
+"permission_denied"
+],
+"admin-membership-term-approve-renewal|POST": [
+404,
+"not_found"
+],
+"admin-membership-waiver-witness|POST": [
+404,
+"not_found"
+],
+"admin-minor-clear|POST": [
+403,
+"permission_denied"
+],
+"admin-minor-consent-record|POST": [
+403,
+"permission_denied"
+],
+"admin-minors|POST": [
+403,
+"permission_denied"
+],
+"admin-module-install|POST": [
+404,
+"not_found"
+],
+"admin-module-uninstall|POST": [
+404,
+"not_found"
+],
+"admin-notification-destination-rotate-secret|POST": [
+403,
+"permission_denied"
+],
+"admin-notification-recipient-rules|PUT": [
+403,
+"permission_denied"
+],
+"admin-notification-recipients|PATCH": [
+403,
+"permission_denied"
+],
+"admin-notification-rules|PATCH": [
+404,
+"not_found"
+],
+"admin-organization-detail|DELETE": [
+404,
+"not_found"
+],
+"admin-organization-detail|PATCH": [
+404,
+"not_found"
+],
+"admin-organization-email-sender|PUT": [
+404,
+"not_found"
+],
+"admin-organization-invitation-revoke|DELETE": [
+404,
+"not_found"
+],
+"admin-organization-invitations|POST": [
+404,
+"not_found"
+],
+"admin-organization-links|POST": [
+403,
+"permission_denied"
+],
+"admin-organization-list|POST": [
+403,
+"permission_denied"
+],
+"admin-organization-resubmit|POST": [
+404,
+"not_found"
+],
+"admin-organization-review|POST": [
+403,
+"permission_denied"
+],
+"admin-platform-attestation-settings|PATCH": [
+403,
+"permission_denied"
+],
+"admin-platform-chat-templates|POST": [
+403,
+"permission_denied"
+],
+"admin-platform-chat-template|DELETE": [
+403,
+"permission_denied"
+],
+"admin-platform-chat-template|PATCH": [
+403,
+"permission_denied"
+],
+"admin-platform-firebase-web-settings|PATCH": [
+403,
+"permission_denied"
+],
+"admin-platform-ip-block-unblock|POST": [
+403,
+"permission_denied"
+],
+"admin-platform-ip-rules|POST": [
+403,
+"permission_denied"
+],
+"admin-platform-ip-rule|DELETE": [
+403,
+"permission_denied"
+],
+"admin-platform-ip-rule|PATCH": [
+403,
+"permission_denied"
+],
+"admin-platform-login-methods|PATCH": [
+403,
+"permission_denied"
+],
+"admin-platform-native-apps|POST": [
+403,
+"permission_denied"
+],
+"admin-platform-native-app|PATCH": [
+403,
+"permission_denied"
+],
+"admin-platform-oidc-providers|POST": [
+403,
+"permission_denied"
+],
+"admin-platform-oidc-provider|PATCH": [
+403,
+"permission_denied"
+],
+"admin-platform-push-settings-test|POST": [
+403,
+"permission_denied"
+],
+"admin-platform-push-settings|PATCH": [
+403,
+"permission_denied"
+],
+"admin-platform-sms-settings-test|POST": [
+403,
+"permission_denied"
+],
+"admin-platform-sms-settings|PATCH": [
+403,
+"permission_denied"
+],
+"admin-platform-space-capability-purge|POST": [
+403,
+"permission_denied"
+],
+"admin-platform-whatsapp-settings-test|POST": [
+403,
+"permission_denied"
+],
+"admin-platform-whatsapp-settings|PATCH": [
+403,
+"permission_denied"
+],
+"admin-settings-authority-grants|PUT": [
+403,
+"permission_denied"
+],
+"admin-settings-authority-locks|PUT": [
+403,
+"permission_denied"
+],
+"admin-showcase-hides|POST": [
+403,
+"permission_denied"
+],
+"admin-showcase-hide|DELETE": [
+403,
+"permission_denied"
+],
+"admin-space-notice-image|DELETE": [
+404,
+"not_found"
+],
+"admin-space-notice-image|POST": [
+404,
+"not_found"
+],
+"admin-space-notices|POST": [
+404,
+"not_found"
+],
+"admin-volunteer-credit-void|POST": [
+403,
+"permission_denied"
+],
+"admin-volunteer-hours-decide|POST": [
+403,
+"permission_denied"
+],
+"admin-volunteer-hours-import|POST": [
+403,
+"permission_denied"
+],
+"admin-volunteer-hours|POST": [
+403,
+"permission_denied"
+],
+"admin-walk-in-file-complete|POST": [
+404,
+"not_found"
+],
+"admin-walk-in-file-presign|POST": [
+404,
+"not_found"
+],
+"delivery-log-retry|POST": [
+404,
+"not_found"
+],
+"delivery-test|POST": [
+404,
+"not_found"
+],
+"email-suppression-delete|DELETE": [
+404,
+"not_found"
+],
+"email-suppression-list|POST": [
+404,
+"not_found"
+],
+"makerspace-public-page-assets|POST": [
+403,
+"permission_denied"
+],
+"makerspace-public-page-asset|DELETE": [
+403,
+"permission_denied"
+],
+"makerspace-public-page-editor|PUT": [
+403,
+"permission_denied"
+],
+"makerspace-public-page-handle|DELETE": [
+403,
+"permission_denied"
+],
+"makerspace-public-page-handle|PUT": [
+403,
+"permission_denied"
+],
+"makerspace-public-page-preview|POST": [
+403,
+"permission_denied"
+],
+"makerspace-public-page-publish|POST": [
+403,
+"permission_denied"
+],
+"makerspace-public-page-unpublish|POST": [
+403,
+"permission_denied"
+],
+"notifications-read-all|POST": [
+403,
+"permission_denied"
+],
+"notifications-read|POST": [
+403,
+"permission_denied"
+],
+"organization-public-page-assets|POST": [
+404,
+"not_found"
+],
+"organization-public-page-asset|DELETE": [
+404,
+"not_found"
+],
+"organization-public-page-editor|PUT": [
+404,
+"not_found"
+],
+"organization-public-page-handle|DELETE": [
+404,
+"not_found"
+],
+"organization-public-page-handle|PUT": [
+404,
+"not_found"
+],
+"organization-public-page-preview|POST": [
+404,
+"not_found"
+],
+"organization-public-page-publish|POST": [
+404,
+"not_found"
+],
+"organization-public-page-unpublish|POST": [
+404,
+"not_found"
+],
+"website-origins|PUT": [
+403,
+"permission_denied"
+]
+}

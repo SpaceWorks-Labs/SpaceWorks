@@ -5,10 +5,11 @@ from rest_framework.views import APIView
 from django.shortcuts import get_object_or_404
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.boxes.models import QrCode, QrScanEvent
 from apps.inventory.models import InventoryAsset, InventoryProduct
 from apps.makerspaces.guards import require_module
+from apps.openapi_errors import errors
 
 
 class QrHistoryItemSerializer(serializers.Serializer):
@@ -35,18 +36,19 @@ class ProductQrHistoryView(APIView):
     @extend_schema(
         tags=["Admin inventory"],
         summary="List QR scan history for an inventory product",
-        responses={200: ProductQrHistorySerializer},
+        responses={200: ProductQrHistorySerializer, **errors(401, 403, 404)},
     )
     def get(self, request, pk, *args, **kwargs):
         product = get_object_or_404(
-            rbac.scope_by_action(
+            rbac.scope_by_action_or_local_staff(
                 request.user,
                 rbac.Action.VIEW_INVENTORY,
                 InventoryProduct.objects.select_related("makerspace"),
             ),
             pk=pk,
         )
-        require_module(product.makerspace_id, "staff_admin")
+        require_module(product.makerspace_id, "public_inventory")
+        require_action(request.user, rbac.Action.VIEW_INVENTORY, product.makerspace_id)
         return Response(
             {
                 "product": product.id,
@@ -65,18 +67,20 @@ class AssetQrHistoryView(APIView):
     @extend_schema(
         tags=["Admin inventory"],
         summary="List QR scan history for an inventory asset",
-        responses={200: AssetQrHistorySerializer},
+        responses={200: AssetQrHistorySerializer, **errors(401, 403, 404)},
     )
     def get(self, request, pk, *args, **kwargs):
         asset = get_object_or_404(
-            rbac.scope_by_action(
+            rbac.scope_by_action_or_local_staff(
                 request.user,
                 rbac.Action.VIEW_INVENTORY,
                 InventoryAsset.objects.select_related("makerspace", "product"),
             ),
             pk=pk,
         )
-        require_module(asset.makerspace_id, "staff_admin")
+        require_module(asset.makerspace_id, "public_inventory")
+        require_module(asset.makerspace_id, "asset_units")
+        require_action(request.user, rbac.Action.VIEW_INVENTORY, asset.makerspace_id)
         return Response(
             {
                 "asset": asset.id,

@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from contextlib import contextmanager
 
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -9,12 +10,12 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.serializers_makerspace_profile import (
     MakerspaceProfileSerializer, ProfileErrorSerializer, ProfileGateErrorSerializer,
     profile_payload,
 )
-from apps.audit import services as audit
+from apps.makerspaces.profile_settings import write_profile
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
 from apps.payments.models import MakerspacePaymentSettings
@@ -34,9 +35,13 @@ class MakerspaceProfileView(APIView):
         return rbac.scope_by_action(request.user, rbac.Action.MANAGE_MAKERSPACE,
                                     servable_queryset(), field="id")
 
+    def _gate(self, request, makerspace_id):
+        # 593: local staff without MANAGE_MAKERSPACE get 403; no-standing actors keep 404.
+        gate_local_action(request.user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(), field="id", pk=makerspace_id)
+
     def handle_exception(self, exc):
         if isinstance(exc, ParseError):
-            return Response({"code": "invalid_profile", "detail": "Check the profile fields.",
+            return Response({"code": "invalid_profile", "detail": gettext("Check the profile fields."),
                              "fields": {"non_field_errors": [str(exc.detail)]}}, status=400)
         return super().handle_exception(exc)
 
@@ -82,6 +87,7 @@ class MakerspaceProfileView(APIView):
         responses={200: MakerspaceProfileSerializer, **errors(401, 403, 404)},
     )
     def get(self, request, makerspace_id):
+        self._gate(request, makerspace_id)
         makerspace = get_object_or_404(self._queryset(request), pk=makerspace_id)
         payments = rbac.scope_by_action(request.user, rbac.Action.MANAGE_MAKERSPACE,
                                        MakerspacePaymentSettings.objects.filter(makerspace=makerspace))
@@ -100,31 +106,20 @@ class MakerspaceProfileView(APIView):
     )
     def patch(self, request, makerspace_id):
         # Check scope before validation, then validate before creating any rows.
+        self._gate(request, makerspace_id)
         get_object_or_404(self._queryset(request), pk=makerspace_id)
         serializer = MakerspaceProfileSerializer(data=request.data, partial=True)
         if not serializer.is_valid():
-            return Response({"code": "invalid_profile", "detail": "Check the profile fields.",
+            return Response({"code": "invalid_profile", "detail": gettext("Check the profile fields."),
                              "fields": serializer.errors}, status=400)
         values = serializer.validated_data
         default = MakerspacePaymentSettings._meta.get_field("default_currency").get_default()
         create_payment = "default_currency" in values and values["default_currency"] != default
         with self._locked_rows(request, makerspace_id, create_payment=create_payment) as (makerspace, payment):
-            changed = []
-            for field in ("timezone", "country", "opening_hours"):
-                if field in values and getattr(makerspace, field) != values[field]:
-                    setattr(makerspace, field, values[field])
-                    changed.append(field)
-            if "default_currency" in values and payment.default_currency != values["default_currency"]:
-                payment.default_currency = values["default_currency"]
-                try:
-                    payment.save(update_fields=["default_currency"] if payment.pk else None)
-                except DjangoValidationError as exc:
-                    transaction.set_rollback(True)
-                    return Response({"code": "invalid_profile", "detail": "Check the profile fields.",
-                                     "fields": exc.message_dict}, status=400)
-                changed.append("default_currency")
-            if changed:
-                makerspace.save(update_fields=[field for field in changed if field != "default_currency"] + ["updated_at"])
-                audit.record(request.user, "makerspace.updated", makerspace=makerspace,
-                             target=makerspace, meta={"fields": sorted(changed)})
+            try:
+                write_profile(request.user, makerspace, values, payment)
+            except DjangoValidationError as exc:
+                transaction.set_rollback(True)
+                return Response({"code": "invalid_profile", "detail": gettext("Check the profile fields."),
+                                 "fields": exc.message_dict}, status=400)
             return Response(profile_payload(makerspace, payment))

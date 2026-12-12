@@ -1,16 +1,13 @@
-from django.shortcuts import get_object_or_404
+from django.http import Http404
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
+from apps.admin_api.permissions import IsActiveStaff, deny_local
 from apps.hardware_requests import workflow
-from apps.hardware_requests.permissions import (
-    CanAssignBox,
-    CanIssueRequest,
-    CanReviewRequest,
-    CanReturnRequest,
-)
+from apps.hardware_requests.models import HardwareRequest
+from apps.hardware_requests.workflow_errors import InvalidTransition
 from apps.hardware_requests.serializers import (
     AdminRequestSerializer,
     AssignBoxSerializer,
@@ -28,7 +25,7 @@ from apps.makerspaces.guards import require_module
 
 
 class AssignBoxView(APIView):
-    permission_classes = [CanAssignBox]
+    permission_classes = [IsActiveStaff]
 
     @extend_schema(
         tags=["Admin requests"],
@@ -53,7 +50,7 @@ class AssignBoxView(APIView):
 
 
 class IssueRequestView(APIView):
-    permission_classes = [CanIssueRequest]
+    permission_classes = [IsActiveStaff]
 
     @extend_schema(
         tags=["Admin requests"],
@@ -82,7 +79,7 @@ class IssueRequestView(APIView):
 
 
 class ReturnRequestView(APIView):
-    permission_classes = [CanReturnRequest]
+    permission_classes = [IsActiveStaff]
 
     @extend_schema(
         tags=["Admin requests"],
@@ -96,6 +93,7 @@ class ReturnRequestView(APIView):
             pk,
             rbac.Action.RETURN_REQUEST,
         )
+        _require_status(hardware_request, _ON_LOAN, "return")
         serializer = ReturnRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         updated = workflow.return_items(
@@ -111,11 +109,12 @@ class ReturnRequestView(APIView):
 
 
 class SetReturnDueView(APIView):
-    permission_classes = [CanReviewRequest]
+    permission_classes = [IsActiveStaff]
 
     @extend_schema(
         tags=["Admin requests"],
         summary="Set request return due time",
+        description="A changed effective deadline updates the linked direct loan, resets reminder eligibility and sends one optional borrower notice with old/new local times. An unchanged effective deadline is a no-op.",
         request=ReturnDueSerializer,
         responses={200: AdminRequestSerializer, **ACTION_ERROR_RESPONSES},
     )
@@ -135,6 +134,16 @@ class SetReturnDueView(APIView):
         return Response(AdminRequestSerializer(updated).data)
 
 
+_ON_LOAN = {HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED}
+
+
+def _require_status(hardware_request, allowed, verb):
+    """State first (decision 1139): a request that cannot take this command is a 409 invalid_transition before its
+    payload is validated, so staff never see a misleading field error (e.g. about quantities) for the wrong state."""
+    if hardware_request.status not in allowed:
+        raise InvalidTransition(f"Cannot {verb} hardware request with status {hardware_request.status}.")
+
+
 def _scoped_action_request(request, pk, action):
     """Scope by RBAC action, then gate on the module that owns THIS URL surface.
 
@@ -143,7 +152,14 @@ def _scoped_action_request(request, pk, action):
     `issue` and `return` for every actor including a full Space Manager, so a core-only
     install could accept a request and then never fulfil it.
     """
+    module = handover_surface_module(request)
     scoped = rbac.scope_by_action(request.user, action, request_queryset())
-    hardware_request = get_object_or_404(scoped, pk=pk)
-    require_module(hardware_request.makerspace, handover_surface_module(request))
+    hardware_request = scoped.filter(pk=pk).first()
+    if hardware_request is None:
+        # The fallback can only select a refusal (593). Keep the action-scoped lookup for admission.
+        space_id = HardwareRequest.objects.filter(pk=pk).values_list("makerspace_id", flat=True).first()
+        if space_id is not None and not rbac.can(request.user, action, space_id):
+            deny_local(request.user, space_id, before=lambda space: require_module(space, module))
+        raise Http404
+    require_module(hardware_request.makerspace, module)
     return hardware_request

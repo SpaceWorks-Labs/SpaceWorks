@@ -1,0 +1,126 @@
+import { MemoryRouter } from "react-router-dom";
+import { LegalPagesEditor } from "../LegalPagesEditor";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, expect, it, vi } from "vitest";
+import type { ReactElement } from "react";
+import { apiError } from "../../../lib/api/errors";
+
+const { staffRequest, memberRequest, publicV1Request } = vi.hoisted(() => ({
+  staffRequest: vi.fn(), memberRequest: vi.fn(), publicV1Request: vi.fn(),
+}));
+vi.mock("../../../lib/api", async original => ({ ...await original<object>(), staffRequest, memberRequest, publicV1Request }));
+beforeEach(() => { staffRequest.mockReset(); memberRequest.mockReset(); publicV1Request.mockReset(); });
+
+function mount(node: ReactElement) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const invalidate = vi.spyOn(client, "invalidateQueries");
+  const view = render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
+  return { client, invalidate, ...view };
+}
+
+
+const platform = "/admin/platform/legal-pages/privacy";
+const page = (markdown: string, source: string) => ({ slug: "privacy", title: "Privacy policy", markdown, source, updated_at: null });
+const writes = () => staffRequest.mock.calls.filter(([, init]) => init?.method);
+const show = () => mount(<MemoryRouter><LegalPagesEditor scope={{ kind: "platform" }} /></MemoryRouter>);
+
+it("saves legal text once and refreshes both the editor and public privacy query", async () => {
+  let finish!: () => void;
+  let current = page("Original terms", "platform");
+  staffRequest.mockImplementation(async (_path, init) => {
+    if (init?.method === "PUT") return new Promise(resolve => {
+      finish = () => { current = page("New privacy text", "platform"); resolve(current); };
+    });
+    return current;
+  });
+  const { invalidate } = show();
+  const editor = await screen.findByRole("textbox");
+  await waitFor(() => expect(editor).toHaveValue("Original terms"));
+  fireEvent.change(editor, { target: { value: "New privacy text" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save page" }));
+  const saving = await screen.findByRole("button", { name: "Saving…" });
+  expect(saving).toBeDisabled();
+  fireEvent.click(saving);
+  expect(writes()).toEqual([[platform, { method: "PUT", body: '{"markdown":"New privacy text"}' }]]);
+  finish();
+  expect(await screen.findByText("Saved. Visitors see the new text now.")).toBeVisible();
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["legal-page-editor", "platform", 0, "privacy"] });
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["legal-page", "privacy"] });
+});
+
+it("discloses and cancels legal reset before any DELETE", async () => {
+  let current = page("Operator privacy", "platform");
+  staffRequest.mockImplementation(async (_path, init) => {
+    if (init?.method === "DELETE") { current = page("Default privacy", "default"); return; }
+    return current;
+  });
+  const { invalidate } = show();
+  const open = await screen.findByRole("button", { name: "Return to the shipped default" });
+  fireEvent.click(open);
+  const dialog = () => within(screen.getByRole("dialog", { name: "Return to the shipped default?" }));
+  expect(dialog().getByText("Your text for this page is removed. Spaces without their own text show the default again.")).toBeVisible();
+  fireEvent.click(dialog().getByRole("button", { name: "Cancel" }));
+  expect(writes()).toEqual([]);
+  fireEvent.click(open);
+  fireEvent.click(dialog().getByRole("button", { name: "Use the default" }));
+  await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue("Default privacy"));
+  expect(writes()).toEqual([[platform, { method: "DELETE" }]]);
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["legal-page", "privacy"] });
+});
+
+it("associates a server markdown validation message with the editor", async () => {
+  staffRequest.mockImplementation(async (_path, init) => {
+    if (init?.method === "PUT") throw apiError(400, { markdown: ["Write the page, or delete it to use the default."] });
+    return page("Old policy", "platform");
+  });
+  const { client } = show();
+  const box = await screen.findByRole("textbox");
+  await waitFor(() => expect(box).toHaveValue("Old policy"));
+  fireEvent.change(box, { target: { value: "New draft" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save page" }));
+  await waitFor(() => expect(box).toHaveAccessibleDescription("Write the page, or delete it to use the default."));
+  expect(client.getMutationCache().getAll()[0]?.state.error).toMatchObject({ status: 400, code: undefined });
+  expect(box).toHaveValue("New draft");
+  expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+});
+
+it.each([
+  [403, "permission_denied", "You do not have permission to perform this action.", "You do not have permission to perform this action.", false],
+  [404, "not_found", "Not found.", "This item doesn't exist or you can't access it.", false],
+  [404, undefined, "Own privacy and terms pages are switched off for this space.", "Own privacy and terms pages are switched off for this space.", false],
+  [503, "unavailable", "Legal pages are unavailable.", "Legal pages are unavailable.", true],
+] as const)("shows a legal page load state %s %s and enables Retry only for the outage", async (status, code, detail, copy, retry) => {
+  staffRequest.mockRejectedValue(apiError(status, { code, detail }));
+  const { client } = mount(<MemoryRouter><LegalPagesEditor scope={{ kind: "space", makerspaceId: 4 }} /></MemoryRouter>);
+  expect(await screen.findByText(copy)).toBeVisible();
+  expect(client.getQueryState(["legal-page-editor", "space", 4, "privacy"])?.error).toMatchObject({ status, code });
+  expect(screen.getByRole("textbox")).toBeDisabled();
+  if (retry) expect(screen.getByRole("button", { name: "Retry" })).toBeEnabled();
+  else expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  expect(writes()).toEqual([]);
+});
+
+it("confirms before clearing a space override and keeps the public page on the platform text", async () => {
+  const path = "/admin/makerspace/4/legal-pages/privacy";
+  let current = page("Space privacy", "space");
+  staffRequest.mockImplementation(async (_path, init) => {
+    if (init?.method === "PUT") current = page("Platform privacy", "platform");
+    return current;
+  });
+  const { invalidate } = mount(<MemoryRouter><LegalPagesEditor scope={{ kind: "space", makerspaceId: 4 }} /></MemoryRouter>);
+  const textbox = await screen.findByRole("textbox");
+  await waitFor(() => expect(textbox).toHaveValue("Space privacy"));
+  fireEvent.change(textbox, { target: { value: "" } });
+  const save = () => screen.getByRole("button", { name: "Save page" });
+  fireEvent.click(save());
+  const dialog = () => within(screen.getByRole("dialog", { name: "Use the platform's text?" }));
+  expect(dialog().getByText("This removes the space's saved text. Visitors will see the platform's text.")).toBeVisible();
+  fireEvent.click(dialog().getByRole("button", { name: "Cancel" }));
+  expect(writes()).toEqual([]);
+  fireEvent.click(save());
+  fireEvent.click(dialog().getByRole("button", { name: "Use platform text" }));
+  await waitFor(() => expect(textbox).toHaveAttribute("placeholder", "Platform privacy"));
+  expect(writes()).toEqual([[path, { method: "PUT", body: '{"markdown":""}' }]]);
+  expect(invalidate).toHaveBeenCalledWith({ queryKey: ["legal-page", "privacy"] });
+});

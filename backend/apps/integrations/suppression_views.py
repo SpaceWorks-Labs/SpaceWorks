@@ -51,7 +51,7 @@ class SuppressionListView(APIView):
 class SuppressionDeleteView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Notification delivery"], responses={
+    @extend_schema(request=None, tags=["Notification delivery"], responses={
         204: OpenApiResponse(description="Suppression removed after operator review."), **errors(401, 403, 404, 423, 503),
     })
     def delete(self, request, makerspace_id, pk):

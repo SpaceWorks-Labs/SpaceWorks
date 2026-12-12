@@ -1,44 +1,30 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { t } from "@lingui/core/macro";
+import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 
-import { SpaceWorksBadge } from "../../components/SpaceWorksLogo";
-import { EmptyState, Skeleton } from "../../components/ui";
+import { CenteredCardLayout } from "../../components/layouts";
 import {
   fetchMe,
   refreshAccessToken,
-  setAccessToken,
   staffRequest,
-  type PasswordLoginResponse,
   type StaffAuthUser,
 } from "../../lib/api";
+import { isRetryable } from "../../lib/api/errors";
+import { eligibilityMessage } from "../../lib/eligibilityCopy";
+import { MemberAuthPanel } from "../members/MemberAuthPanel";
 
-type RedeemResponse = {
-  membership: { id: number; organization_id?: number };
-  user: StaffAuthUser;
-};
+type RedeemResponse = import("../../generated/api").OrganizationInvitationRedeemed;
 
 export function OrganizationInvitationRedeemPage() {
   const { token = "" } = useParams();
   const [user, setUser] = useState<StaffAuthUser | null>(null);
   const [restoring, setRestoring] = useState(true);
-  const [credentials, setCredentials] = useState({ username: "", password: "" });
   const redeem = useMutation({
     mutationFn: () => staffRequest<RedeemResponse>("/auth/organization-invitations/redeem/", {
       method: "POST",
       body: JSON.stringify({ token }),
     }),
-  });
-  const login = useMutation({
-    mutationFn: () => staffRequest<PasswordLoginResponse<StaffAuthUser>>("/auth/login", {
-      method: "POST",
-      credentials: "include",
-      body: JSON.stringify({ ...credentials, surface: "member" }),
-    }),
-    onSuccess: (response) => {
-      setAccessToken(response.access);
-      setUser(response.user);
-    },
   });
 
   useEffect(() => {
@@ -56,37 +42,18 @@ export function OrganizationInvitationRedeemPage() {
     }
   }, [user, token, redeem]);
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    login.mutate();
-  }
+  // UIUX-AUDIT-1.0.0 (UX-A): the shared sign-in panel, so an account with two-step sign-in, a
+  // CAPTCHA, a passkey, a social or a phone login can redeem too (a bare password form could not).
+  if (!restoring && !user) return <MemberAuthPanel eyebrow={t`Organization invitation`}
+    context={<p className="text-sm text-muted">{t`You've been invited to join. Sign in to bind this single-use invitation to your account. This link works once.`}</p>}
+    onAuthenticated={async () => { setUser(await fetchMe()); }} />;
 
-  return (
-    <main className="desk-shell grid min-h-screen place-items-center px-5 py-10">
-      <section className="desk-panel w-full max-w-lg p-6" aria-labelledby="invitation-heading">
-        <SpaceWorksBadge className="mb-5" />
-        <p className="eyebrow text-secondary-ink">Organization invitation</p>
-        <h1 className="title-page mt-2" id="invitation-heading">Join an organization</h1>
-        {restoring ? <Skeleton className="mt-5 h-32 w-full" /> : null}
-        {!restoring && !user ? (
-          <form className="mt-5 grid gap-3" onSubmit={submit}>
-            <p className="text-sm text-muted">Sign in to bind this single-use invitation to your account.</p>
-            <label className="grid gap-1 text-sm font-semibold">Username or email<input className="desk-input" autoComplete="username" required value={credentials.username} onChange={(event) => setCredentials({ ...credentials, username: event.target.value })} /></label>
-            <label className="grid gap-1 text-sm font-semibold">Password<input className="desk-input" type="password" autoComplete="current-password" required value={credentials.password} onChange={(event) => setCredentials({ ...credentials, password: event.target.value })} /></label>
-            <button className="desk-button-primary" type="submit" disabled={login.isPending}>{login.isPending ? "Signing in..." : "Sign in and continue"}</button>
-            {login.error ? <p className="text-sm text-danger" role="alert">{login.error.message}</p> : null}
-          </form>
-        ) : null}
-        {user && redeem.isPending ? <p className="mt-5 text-sm text-muted">Redeeming invitation...</p> : null}
-        {redeem.isSuccess ? (
-          <div className="mt-5 rounded-xl border border-success bg-success/15 p-4 text-success-ink" role="status">
-            <h2 className="title-section">Invitation redeemed</h2>
-            <p className="mt-2 text-sm">Your organization access is active. Makerspace actions remain scoped to the organization's linked makerspaces.</p>
-            <Link className="desk-button-primary mt-4" to="/admin/organizations">Open organizations</Link>
-          </div>
-        ) : null}
-        {redeem.isError ? <EmptyState title="Invitation unavailable" description={redeem.error.message} action={<Link className="desk-button" to="/">Return to directory</Link>} /> : null}
-      </section>
-    </main>
-  );
+  return <CenteredCardLayout width={480} state={{ status: restoring || redeem.isPending ? "loading" : "ready" }}
+    media={{ banner: redeem.isSuccess ? "success" : "accent" }} eyebrow={t`Organization invitation`}
+    title={redeem.isSuccess ? t`You're in` : t`Join an organization`}
+    body={redeem.isSuccess ? t`Your organization access is active. Makerspace actions remain scoped to the organization's linked makerspaces.`
+      : redeem.isError ? eligibilityMessage(redeem.error) ?? redeem.error.message : t`You've been invited to join. Sign in to bind this single-use invitation to your account. This link works once.`}
+    primary={redeem.isSuccess ? { label: t`Open organizations`, href: "/admin/organizations" }
+      : redeem.isError ? isRetryable(redeem.error) ? { label: t`Retry`, onClick: () => redeem.mutate() }
+        : { label: t`Return to directory`, href: "/" } : { label: t`Joining…`, pending: true, pendingLabel: t`Joining…`, onClick: () => undefined }} />;
 }

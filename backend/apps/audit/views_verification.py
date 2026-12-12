@@ -2,8 +2,7 @@
 
 POST always answers 202 (new or deduplicated run) or a bounded refusal; the work runs in
 Celery. Every route resolves the makerspace through ``scope_by_action(VIEW_AUDIT)`` with
-archived and superadmin-hidden spaces excluded, so an out-of-scope space is a 404, never
-a hint that it exists.
+archived spaces excluded, so an out-of-scope space is a 404, never a hint that it exists.
 """
 
 from django.http import Http404
@@ -17,7 +16,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.audit import verification_runs as runs
 from apps.audit.models import AuditVerificationRun
 from apps.audit.serializers_verification import (
@@ -54,10 +53,11 @@ class VerificationPagination(PageNumberPagination):
 
 
 def _scoped_makerspace(user, makerspace_id):
+    # 593: local staff without VIEW_AUDIT get 403; no-standing actors keep 404.
+    gate_local_action(user, rbac.Action.VIEW_AUDIT, Makerspace.objects.all(), field="id", pk=makerspace_id)
     spaces = rbac.scope_by_action(
         user, rbac.Action.VIEW_AUDIT, Makerspace.objects.all(), field="id"
     )
-    spaces = rbac.hide_from_superadmin(user, spaces, field="id")
     archived = rbac.archived_makerspace_ids()
     if archived:
         spaces = spaces.exclude(id__in=archived)

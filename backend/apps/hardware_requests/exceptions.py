@@ -1,7 +1,12 @@
+import logging
+
 from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import exception_handler
 from drf_spectacular.utils import extend_schema_serializer
+
+from apps.accounts.tenant_refusal import outsider_refusal
+from apps.hardware_requests.exception_codes import add_error_code, bare_lookup_miss
 
 from apps.bookings.exceptions import BookingConflict, BookingInvalidTransition
 from apps.accounts.services_claim import ClaimCodeError, ClaimCodeIneligible
@@ -17,13 +22,12 @@ from apps.events.exceptions import (
     RegistrationRejected,
 )
 from apps.hardware_requests.workflow import (
-    AnonymousRequestIdempotencyConflict,
-    AnonymousRequestOutstandingLimit,
     BoxUnavailable,
     BoxValidationError,
     DepositRequired,
     EvidenceNotUploaded,
     InvalidTransition,
+    KitCountError,
     RequesterBlocked,
     RequestValidationError,
     ReturnValidationError,
@@ -40,7 +44,7 @@ from apps.maintenance.exceptions import (
     MaintenanceStatusConflict,
     RetiredMachineMaintenance,
 )
-from apps.makerspaces.role_services import RoleConflict
+from apps.machines.member_scope_errors import MemberMachineScopeConflict
 from apps.encryption.crypto import PiiUnavailable
 from apps.encryption.write_fence import PiiWriteFenced
 from apps.presence.guard import (
@@ -57,16 +61,9 @@ class ErrorSerializer(serializers.Serializer):
 
 
 _EXCEPTION_MAP = {
-    AnonymousRequestIdempotencyConflict: (
-        status.HTTP_409_CONFLICT,
-        "anonymous_request_idempotency_conflict",
-        "This idempotency key was already used for a different request.",
-    ),
-    AnonymousRequestOutstandingLimit: (
-        status.HTTP_429_TOO_MANY_REQUESTS,
-        "anonymous_request_outstanding_limit",
-        "This makerspace is not accepting more anonymous requests until pending "
-        "requests are reviewed.",
+    MemberMachineScopeConflict: (
+        status.HTTP_409_CONFLICT, "member_machine_scope_conflict",
+        "Machine scope requires a non-exempt Machine Manager membership.",
     ),
     ClaimCodeError: (
         status.HTTP_400_BAD_REQUEST,
@@ -238,25 +235,35 @@ _EXCEPTION_MAP = {
         "evidence_storage_unavailable",
         "Evidence storage is unavailable.",
     ),
-    RoleConflict: (
-        status.HTTP_409_CONFLICT,
-        "role_conflict",
-        "This role cannot be deleted.",
-    ),
 }
+
+
+#: The domain errors the handler below maps to a typed response (they are not APIExceptions); a batch
+#: that runs several rows needs them to name the failing id instead of surfacing the first one bare.
+WORKFLOW_ERRORS = tuple(_EXCEPTION_MAP)
 
 
 def workflow_exception_handler(exc, context):
     response = exception_handler(exc, context)
+    if getattr(exc, "makerspace_id", None) and getattr(exc, "code", "").endswith("_quota_reached"):
+        # Decision 284: the refusing transaction has rolled back by now, so the managers' notice sticks.
+        from apps.managed_hosting.space_quotas import tell_managers
+        tell_managers(exc)
     if response is not None:
-        return response
+        return add_error_code(exc, outsider_refusal(bare_lookup_miss(response), context))
 
     for exc_type, (status_code, code, default_detail) in _EXCEPTION_MAP.items():
         if isinstance(exc, exc_type):
+            if isinstance(exc, StorageUnavailable):
+                logging.getLogger(__name__).warning("evidence_storage_unavailable", extra={"error_code": code})
             detail = str(exc) or default_detail
-            return Response(
+            if isinstance(exc, BookingInvalidTransition):
+                code = exc.code
+            if isinstance(exc, KitCountError):
+                code = exc.code
+            return outsider_refusal(Response(
                 {"detail": detail, "code": code},
                 status=status_code,
-            )
+            ), context)
 
     return None

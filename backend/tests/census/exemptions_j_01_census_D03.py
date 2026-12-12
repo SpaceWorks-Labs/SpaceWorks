@@ -1,0 +1,5 @@
+"""D03 per-site reviewed exemptions for membership reactivation and ticket editing."""
+EXEMPTIONS = {
+    'apps/events/ticketing_edit.py::_update_ticket::save#1': ('8624a67a4bbd059326e0d5fbb072ab444bcf3c5f71cbd4462d099ab6ee500785', '@event_write boundary; _locked_ticket takes the Event row FOR UPDATE (_locked_event), require_module_locked, then EventTicketType.objects.select_for_update().get(pk=ticket.pk) before the frozen-field, capacity and sales-window checks run, and update_fields is exactly the changed ticket columns, so concurrent ticket edits serialise on the ticket row.'),
+    'apps/makerspaces/membership_activation.py::_activate_membership::save#2': ('9ffc462ba3b3aadd5000da493bad317e3a3cd88de220f470f710e5f28e5c4008', 'The reactivation branch uses the MakerspaceMembership fetched FOR UPDATE (membership_activation.py:68-70) after locking the makerspace, any driving request and the obligation owner. After locking the role and checking its space, the full save writes the reactivation on the locked membership, including clearing referral and verifier authority.'),
+}

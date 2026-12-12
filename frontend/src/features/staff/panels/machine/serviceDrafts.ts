@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { useCallback, useState } from "react";
 
 export type ServiceActionName =
@@ -7,7 +8,14 @@ export type ServiceActionName =
   | "complete"
   | "fail"
   | "collect"
-  | "reprint";
+  | "reprint"
+  | "cancel";
+
+/** Translated name of a job step, for the step's dialog title and heading (DEEP-UX-4: was the raw key). */
+export function serviceActionLabel(action: ServiceActionName): string {
+  return ({ accept: t`Accept job`, reject: t`Reject job`, start: t`Start job`, complete: t`Complete job`, fail: t`Mark job failed`,
+    collect: t`Hand over job`, reprint: t`Reprint job`, cancel: t`Cancel job` })[action];
+}
 
 export type ServiceDraft = {
   action: { id: number; name: ServiceActionName } | null;
@@ -20,8 +28,13 @@ export type ServiceDraft = {
     actual_quantity: string;
     percent_complete: string;
     reason: string;
+    /** Cancel of a RUNNING job: confirmed material used so far, and the held amount it may not exceed. */
+    consumed_quantity: string;
+    cancel_hold: string;
   };
   manual: {
+    member?: string;
+    started_at?: string;
     machine_id: string;
     consumable_pool_id: string;
     duration_minutes: string;
@@ -45,6 +58,8 @@ export function blankServiceDraft(): ServiceDraft {
       actual_quantity: "",
       percent_complete: "0",
       reason: "",
+      consumed_quantity: "",
+      cancel_hold: "",
     },
     manual: {
       machine_id: "",

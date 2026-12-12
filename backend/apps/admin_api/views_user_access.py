@@ -20,6 +20,7 @@ from apps.admin_api.serializers_users import (
 from apps.admin_api.services_user_access import reset_user_password
 from apps.audit import services as audit
 from apps.makerspaces import limits
+from apps.makerspaces.models import MakerspaceMembership
 from apps.openapi import RESTRICT_USER_EXAMPLE
 
 
@@ -29,10 +30,12 @@ class RestrictUserView(APIView):
     @extend_schema(
         tags=["Admin users"],
         summary="Restrict or suspend a user",
+        description="A changed access status queues a mandatory private security confirmation after commit.",
         request=RestrictUserSerializer,
         responses={200: UserSerializer},
         examples=[RESTRICT_USER_EXAMPLE],
     )
+    @transaction.atomic
     def post(self, request, pk, *args, **kwargs):
         user = get_object_or_404(User, pk=pk)
         require_user_access_mutation(request.user, user)
@@ -48,7 +51,9 @@ class RestrictUserView(APIView):
             target=user,
             meta={"status": user.access_status, "reason": user.restriction_reason},
         )
-        return Response(UserSerializer(user).data)
+        from apps.card_designs.staff_card_hooks import after_user_access_changed  # O-B4: staff cards end with access
+        after_user_access_changed(request.user, user)
+        return Response(UserSerializer(user, context={"request": request}).data)
 
 
 class ResetUserPasswordView(APIView):
@@ -86,15 +91,16 @@ class RestoreUserAccessView(APIView):
             require_user_access_mutation(request.user, user)
             refuse_anonymous_requester_access_mutation(user)
             if user.access_status != User.AccessStatus.ACTIVE and user.is_active:
-                memberships = user.makerspace_memberships.select_related(
+                memberships = MakerspaceMembership.staff_tracks.filter(user=user).select_related(
                     "makerspace"
                 ).order_by("makerspace_id")
                 for membership in memberships:
+                    # 527: a retained staff row (even revoked) already owns its seat.
                     limits.check_quota(
-                        membership.makerspace, "staff", adding=1
+                        membership.makerspace, "staff", adding=0
                     )
             user.access_status = User.AccessStatus.ACTIVE
             user.restriction_reason = ""
             user.save(update_fields=["access_status", "restriction_reason"])
             audit.record(request.user, "user.access_restored", target=user)
-        return Response(UserSerializer(user).data)
+        return Response(UserSerializer(user, context={"request": request}).data)

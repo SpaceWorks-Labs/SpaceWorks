@@ -33,7 +33,7 @@ class KioskStationSecretSerializer(KioskStationSerializer):
 
 
 class KioskStationRevealSerializer(serializers.Serializer):
-    current_password = serializers.CharField(trim_whitespace=False, write_only=True)
+    current_password = serializers.CharField(trim_whitespace=False, write_only=True, max_length=4096)
 
 
 class KioskStationRevealResponseSerializer(serializers.Serializer):

@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from django.db.models import Count, Q
 from django.contrib.postgres.search import SearchVector
 from django.http import Http404
@@ -30,10 +31,10 @@ class PublicInventoryErrorSerializer(serializers.Serializer):
 
 
 PUBLIC_INVENTORY_ERRORS = {
-    400: OpenApiResponse(PublicInventoryErrorSerializer, description="Public inventory module or loans feature is disabled."),
+    400: OpenApiResponse(PublicInventoryErrorSerializer, description="Invalid request."),
     401: OpenApiResponse(PublicInventoryErrorSerializer, description="Invalid authentication credentials."),
     403: OpenApiResponse(PublicInventoryErrorSerializer, description="Public API client is not authorized."),
-    404: OpenApiResponse(PublicInventoryErrorSerializer, description="Item or public makerspace not found, or hidden by edition."),
+    404: OpenApiResponse(PublicInventoryErrorSerializer, description="Item or public makerspace not found, hidden by edition, or the public inventory module or loans feature is turned off."),
     429: OpenApiResponse(PublicInventoryErrorSerializer, description="Public read rate limit exceeded."),
 }
 
@@ -41,7 +42,7 @@ PUBLIC_INVENTORY_ERRORS = {
 @extend_schema(
     tags=["Public inventory"],
     summary="List public makerspaces",
-    description="List makerspaces that have a public site enabled.",
+    description="List makerspaces that have a public site enabled, in pages of 24.",
     parameters=PUBLIC_API_AUTH_PARAMETERS,
     responses={200: PublicMakerspaceSerializer(many=True), **PUBLIC_INVENTORY_ERRORS},
 )
@@ -50,12 +51,20 @@ class PublicMakerspaceListView(ListAPIView):
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = "public_read"
     serializer_class = PublicMakerspaceSerializer
-    pagination_class = None
 
     def get_queryset(self):
         return servable_queryset(Makerspace.objects.filter(
             public_site_enabled=True,
-        )).exclude(hidden_from_central_directory=True).order_by("name")
+        )).exclude(hidden_from_central_directory=True).order_by("name", "pk")
+
+    def list(self, request, *args, **kwargs):
+        # Offers and next_event are computed once for the page (one query
+        # per area), never per row.
+        from apps.inventory.public_offers import build_public_offers
+
+        spaces = list(self.paginate_queryset(self.filter_queryset(self.get_queryset())))
+        context = {**self.get_serializer_context(), "public_offers": build_public_offers(spaces)}
+        return self.get_paginated_response(PublicMakerspaceSerializer(spaces, many=True, context=context).data)
 
 
 @extend_schema(
@@ -101,12 +110,16 @@ class PublicInventoryListView(ListAPIView):
     def get_queryset(self):
         makerspace = get_public_makerspace(self.kwargs["makerspace_slug"])
         require_public_catalogue(makerspace)
+        from apps.groupings import eligibility  # decision 977: Who can see the public catalogue
+        eligibility.require(self.request.user, makerspace, "public_inventory")
+        hidden = eligibility.denied_item_ids(self.request.user, makerspace, "public_inventory")
 
         queryset = servable_queryset(
             makerspace.products.select_related("category").filter(
                 is_public=True,
                 is_archived=False,
-            ),
+                is_consumable=False,
+            ).exclude(pk__in=hidden),
             relation="makerspace",
         )
         query = self.request.query_params.get("q", "").strip()
@@ -148,6 +161,7 @@ class PublicInventoryListView(ListAPIView):
 @extend_schema(
     tags=["Public inventory"],
     summary="List public inventory categories",
+    description="List categories containing public products, in pages of 24.",
     parameters=PUBLIC_API_AUTH_PARAMETERS,
     responses={200: PublicCategorySerializer(many=True), **PUBLIC_INVENTORY_ERRORS},
 )
@@ -155,7 +169,6 @@ class PublicCategoryListView(ListAPIView):
     permission_classes = [AllowAny]
     throttle_classes = [ClientTierRateThrottle]
     throttle_scope = "public_read"
-    pagination_class = None
     serializer_class = PublicCategorySerializer
 
     def get_queryset(self):
@@ -169,7 +182,7 @@ class PublicCategoryListView(ListAPIView):
                 )
             )
             .filter(product_count__gt=0)
-            .order_by("display_order", "name")
+            .order_by("display_order", "name", "pk")
         )
 
 
@@ -194,7 +207,7 @@ class PublicInventoryDetailView(RetrieveAPIView):
         try:
             return super().get_object()
         except Http404 as exc:
-            raise NotFound("Item not found.") from exc
+            raise NotFound(gettext("Item not found.")) from exc
 
     def get_queryset(self):
         makerspace = get_public_makerspace(self.kwargs["makerspace_slug"])
@@ -203,10 +216,14 @@ class PublicInventoryDetailView(RetrieveAPIView):
         if not makerspace.public_site_enabled or not makerspace.public_inventory_enabled:
             raise Http404
         require_public_catalogue(makerspace)
+        from apps.groupings import eligibility  # decision 977
+        eligibility.require(self.request.user, makerspace, "public_inventory")
+        hidden = eligibility.denied_item_ids(self.request.user, makerspace, "public_inventory")
         return servable_queryset(
             makerspace.products.select_related("category").filter(
                 is_public=True,
                 is_archived=False,
-            ),
+                is_consumable=False,
+            ).exclude(pk__in=hidden),
             relation="makerspace",
         ).order_by("name")

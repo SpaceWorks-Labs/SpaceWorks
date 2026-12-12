@@ -1,0 +1,865 @@
+{
+ "observed": {
+  "admin-community-policy|PATCH": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-makerspace-cover|DELETE": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-makerspace-cover|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-makerspace-cover|PUT": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-makerspace-email-test|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-makerspace-logo|DELETE": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-makerspace-logo|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-makerspace-logo|PUT": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-makerspace-profile|PATCH": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-makerspace-public-closed-notice|PUT": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-makerspace-public-stats-settings|PATCH": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-makerspace-public-stats-settings|PUT": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-makerspace-waiver|PUT": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-member-card-presence|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-member-card-settings|PUT": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-membership-admission|PATCH": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-membership-invitations|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-membership-summary|PUT": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-module-install|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-module-uninstall|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-platform-space-capability-purge|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-return-policy|PATCH": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-settings-authority-grants|PUT": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-settings-authority-locks|PUT": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-showcase-hides|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-showcase-hide|DELETE": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-space-notice-image|DELETE": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-space-notice-image|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-walk-in-file-complete|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "admin-walk-in-file-presign|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    404,
+    "not_found"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "makerspace-public-page-assets|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "makerspace-public-page-asset|DELETE": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "makerspace-public-page-editor|PUT": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "makerspace-public-page-handle|DELETE": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "makerspace-public-page-handle|PUT": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "makerspace-public-page-preview|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "makerspace-public-page-publish|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  },
+  "makerspace-public-page-unpublish|POST": {
+   "anon": [
+    401,
+    "not_authenticated"
+   ],
+   "archived": [
+    404,
+    "not_found"
+   ],
+   "foreign": [
+    404,
+    "not_found"
+   ],
+   "member": [
+    403,
+    "permission_denied"
+   ],
+   "unknown": [
+    404,
+    "not_found"
+   ]
+  }
+ },
+ "skipped": [
+  "admin-invitation-request-decline|POST",
+  "admin-invitation-request-invite|POST",
+  "admin-kiosk-station-detail|DELETE",
+  "admin-kiosk-station-reveal|POST",
+  "admin-kiosk-station-rotate|POST",
+  "admin-member-card-email|POST",
+  "admin-member-card-photo-request|POST",
+  "admin-member-card-photo-review|POST",
+  "admin-membership-term-approve-renewal|POST",
+  "admin-membership-waiver-witness|POST",
+  "admin-organization-invitation-revoke|DELETE",
+  "admin-organization-invitations|POST",
+  "admin-organization-links|POST",
+  "admin-organization-list|POST",
+  "admin-organization-resubmit|POST",
+  "organization-public-page-asset|DELETE",
+  "organization-public-page-assets|POST",
+  "organization-public-page-editor|PUT",
+  "organization-public-page-handle|DELETE",
+  "organization-public-page-handle|PUT",
+  "organization-public-page-preview|POST",
+  "organization-public-page-publish|POST",
+  "organization-public-page-unpublish|POST"
+ ]
+}

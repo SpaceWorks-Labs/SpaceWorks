@@ -1,6 +1,7 @@
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
+from django.utils.translation import gettext
 
 
 class Warranty(models.Model):
@@ -28,10 +29,16 @@ class Warranty(models.Model):
     warranty_expires_on = models.DateField(null=True, blank=True)
     vendor_name = models.CharField(max_length=200, blank=True)
     vendor_contact = models.CharField(max_length=200, blank=True)
+    # The saved supplier (L12 vendor records); the two text fields stay as typed.
+    vendor = models.ForeignKey("procurement.Vendor", null=True, blank=True, on_delete=models.SET_NULL,
+                               related_name="warranties")
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        # #188: plain-language admin name (the default plural was broken English).
+        verbose_name = "warranty"
+        verbose_name_plural = "warranties"
         constraints = [
             models.CheckConstraint(
                 condition=(
@@ -45,20 +52,23 @@ class Warranty(models.Model):
     def clean(self):
         errors = {}
         if self.asset_id and self.asset.makerspace_id != self.makerspace_id:
-            errors["asset"] = "Asset must belong to the same makerspace."
+            errors["asset"] = gettext("Asset must belong to the same makerspace.")
 
         if self.machine_id and self.machine.makerspace_id != self.makerspace_id:
-            errors["machine"] = "Machine must belong to the same makerspace."
+            errors["machine"] = gettext("Machine must belong to the same makerspace.")
+        if self.purchased_on and self.warranty_expires_on and self.warranty_expires_on < self.purchased_on:
+            # Flow audit (MACH): cover that ends before the purchase is a typo, not a warranty.
+            errors["warranty_expires_on"] = gettext("Warranty cannot expire before the purchase date.")
         if errors:
             raise ValidationError(errors)
 
     def __str__(self):
         if self.machine_id:
-            return f"Warranty for machine {self.machine}"
+            return gettext("Warranty for machine {machine}").format(machine=self.machine)
         if self.asset_id:
-            return f"Warranty for asset {self.asset}"
+            return gettext("Warranty for asset {asset}").format(asset=self.asset)
 
-        return f"Warranty {self.pk}"
+        return gettext("Warranty {id}").format(id=self.pk)
 
 
 class WarrantyDocument(models.Model):

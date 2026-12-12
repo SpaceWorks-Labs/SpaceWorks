@@ -1,4 +1,3 @@
-from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
@@ -8,6 +7,7 @@ from apps.events.checkin_tokens import build_lease
 from apps.events.models import Event
 from apps.events.services_station import credential_for_event
 from apps.makerspaces.guards import require_feature_locked
+from .services_write_boundary import event_write
 
 
 class RosterWindowClosed(APIException):
@@ -16,7 +16,26 @@ class RosterWindowClosed(APIException):
     default_code = "outside_window"
 
 
-@transaction.atomic
+def roster_admission(event, *, actor, kind, session_id=None, station_version=None, source_revalidate=None):
+    from rest_framework.exceptions import PermissionDenied
+    from apps.transaction_guards import in_domain_transaction
+    from . import event_authority
+    from .services_preflight import fresh_actor
+    from .feature_gates import require_feature
+    if source_revalidate is not None:
+        source_revalidate(event)
+    if kind == "staff" and actor is not None:
+        event_authority.require(fresh_actor(actor), event, "check_in")
+    elif kind == "station" and actor is None and session_id is not None:
+        credential = credential_for_event(event, lock=in_domain_transaction(), enabled=True)
+        if credential is None or credential.version != station_version:
+            raise PermissionDenied()
+    else:
+        raise PermissionDenied()
+    require_feature(event, "events.offline_checkin")
+
+
+@event_write
 def issue_roster(
     event,
     *,
@@ -24,10 +43,13 @@ def issue_roster(
     kind,
     session_id=None,
     station_version=None,
+    source_revalidate=None,
 ):
     from apps.events import services
 
     locked = services._locked_event(event.pk)
+    roster_admission(locked, actor=actor, kind=kind, session_id=session_id,
+                     station_version=station_version, source_revalidate=source_revalidate)
     locked.makerspace = require_feature_locked(
         locked.makerspace_id, "events.offline_checkin"
     )
@@ -60,7 +82,7 @@ def issue_roster(
             "expires_at": lease["expires_at"],
         },
     )
-    return {
+    payload = {
         "lease_token": lease_token,
         "lease_id": lease["lease_id"],
         "server_time": timezone.now(),
@@ -77,3 +99,8 @@ def issue_roster(
         },
         "registrations": rows,
     }
+    from .badge_prints import desk_print_on
+    if desk_print_on(locked.makerspace):
+        from .badge_desk import design_bundle
+        payload["badges"] = design_bundle(locked)
+    return payload

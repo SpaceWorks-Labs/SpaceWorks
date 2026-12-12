@@ -1,4 +1,3 @@
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics
 from rest_framework.filters import BaseFilterBackend
@@ -8,6 +7,8 @@ from django.conf import settings
 
 from apps.accounts import rbac
 from apps.hardware_requests.models import HardwareRequest
+from apps.hardware_requests.queue_filters import RequestQueueFilter
+from apps.admin_api.permissions import gate_local_action
 from apps.hardware_requests.permissions import CanReviewRequest, CanViewHandoverQueue
 from apps.hardware_requests.serializers import AdminRequestSerializer
 from apps.hardware_requests.view_helpers import (
@@ -63,9 +64,10 @@ class ScopedPiiSearchFilter(BaseFilterBackend):
 class PendingRequestsView(generics.ListAPIView):
     permission_classes = [CanReviewRequest]
     serializer_class = AdminRequestSerializer
-    filter_backends = [ListIdentityFilter, ScopedPiiSearchFilter, StableOrderingFilter]
+    filter_backends = [ListIdentityFilter, ScopedPiiSearchFilter, RequestQueueFilter, StableOrderingFilter]
     ordering_fields = ["created_at", "return_due_at", "status"]
     search_fields = REQUEST_SEARCH_FIELDS
+    queue_statuses = ("pending_approval",)
 
     def get_queryset(self):
         makerspace_id = self.kwargs["makerspace_id"]
@@ -92,13 +94,15 @@ class PendingRequestsView(generics.ListAPIView):
 class AcceptedRequestsView(generics.ListAPIView):
     permission_classes = [CanViewHandoverQueue]
     serializer_class = AdminRequestSerializer
-    filter_backends = [ListIdentityFilter, ScopedPiiSearchFilter, StableOrderingFilter]
+    filter_backends = [ListIdentityFilter, ScopedPiiSearchFilter, RequestQueueFilter, StableOrderingFilter]
     ordering_fields = ["created_at", "return_due_at", "status"]
     search_fields = REQUEST_SEARCH_FIELDS
+    queue_statuses = ("accepted",)
 
     def get_queryset(self):
         makerspace_id = self.kwargs["makerspace_id"]
-        makerspace = _require_action(self.request.user, rbac.Action.ISSUE_REQUEST, makerspace_id)
+        makerspace = _require_action(
+            self.request.user, rbac.Action.ISSUE_REQUEST, makerspace_id, handover_surface_module(self.request))
         require_module(makerspace, handover_surface_module(self.request))
         return (
             rbac.scope_by_action(self.request.user, rbac.Action.ISSUE_REQUEST, request_queryset())
@@ -121,13 +125,15 @@ class AcceptedRequestsView(generics.ListAPIView):
 class ActiveLoansView(generics.ListAPIView):
     permission_classes = [CanViewHandoverQueue]
     serializer_class = AdminRequestSerializer
-    filter_backends = [ListIdentityFilter, ScopedPiiSearchFilter, StableOrderingFilter]
+    filter_backends = [ListIdentityFilter, ScopedPiiSearchFilter, RequestQueueFilter, StableOrderingFilter]
     ordering_fields = ["created_at", "return_due_at", "status"]
     search_fields = REQUEST_SEARCH_FIELDS
+    queue_statuses = ("issued", "partially_returned")
 
     def get_queryset(self):
         makerspace_id = self.kwargs["makerspace_id"]
-        makerspace = _require_action(self.request.user, rbac.Action.ISSUE_REQUEST, makerspace_id)
+        makerspace = _require_action(
+            self.request.user, rbac.Action.ISSUE_REQUEST, makerspace_id, handover_surface_module(self.request))
         require_module(makerspace, handover_surface_module(self.request))
         return (
             rbac.scope_by_action(self.request.user, rbac.Action.ISSUE_REQUEST, request_queryset())
@@ -157,13 +163,15 @@ class RequestHistoryView(generics.ListAPIView):
     # ISSUE_REQUEST (the handover-queue viewers) to match the accepted/active loan views.
     permission_classes = [CanViewHandoverQueue]
     serializer_class = AdminRequestSerializer
-    filter_backends = [ListIdentityFilter, ScopedPiiSearchFilter, StableOrderingFilter]
-    ordering_fields = ["created_at", "return_due_at", "status"]
+    filter_backends = [ListIdentityFilter, ScopedPiiSearchFilter, RequestQueueFilter, StableOrderingFilter]
+    ordering_fields = ["created_at", "return_due_at", "status", "updated_at"]
     search_fields = REQUEST_SEARCH_FIELDS
+    queue_statuses = ("returned", "rejected", "closed_with_issue", "cancelled", "expired")
 
     def get_queryset(self):
         makerspace_id = self.kwargs["makerspace_id"]
-        makerspace = _require_action(self.request.user, rbac.Action.ISSUE_REQUEST, makerspace_id)
+        makerspace = _require_action(
+            self.request.user, rbac.Action.ISSUE_REQUEST, makerspace_id, handover_surface_module(self.request))
         require_module(makerspace, handover_surface_module(self.request))
         return (
             rbac.scope_by_action(self.request.user, rbac.Action.ISSUE_REQUEST, request_queryset())
@@ -173,6 +181,8 @@ class RequestHistoryView(generics.ListAPIView):
                     HardwareRequest.Status.RETURNED,
                     HardwareRequest.Status.REJECTED,
                     HardwareRequest.Status.CLOSED_WITH_ISSUE,
+                    HardwareRequest.Status.CANCELLED,
+                    HardwareRequest.Status.EXPIRED,
                 ],
             )
             .order_by("-updated_at", "-created_at")
@@ -180,14 +190,17 @@ class RequestHistoryView(generics.ListAPIView):
 
     @extend_schema(
         tags=["Admin requests"],
-        summary="List terminal request history (returned / rejected / closed with issue)",
+        summary="List terminal request history (returned / rejected / closed with issue / cancelled / expired)",
         responses={200: AdminRequestSerializer(many=True), 400: ERROR_400, 401: ERROR_401, **ADMIN_LIST_ERROR_RESPONSES},
     )
     def get(self, request, *args, **kwargs):
         return super().get(request, *args, **kwargs)
 
 
-def _require_action(user, action, makerspace_id):
-    # Reuse the authorized tenant for the module check instead of fetching it twice.
-    scoped = rbac.scope_by_action(user, action, Makerspace.objects.all(), field="id")
-    return get_object_or_404(scoped, pk=makerspace_id)
+def _require_action(user, action, makerspace_id, module="request_workflow"):
+    # Reuse the authorized tenant for the module check instead of fetching it twice. 593: staff standing without
+    # the action (e.g. a reject-only custom role on the accept queue) is 403, after the surface's module gate
+    # (448); no standing stays 404.
+    return gate_local_action(
+        user, action, Makerspace.objects.all(), field="id", pk=makerspace_id,
+        before=lambda space_id: require_module(Makerspace.objects.get(pk=space_id), module))

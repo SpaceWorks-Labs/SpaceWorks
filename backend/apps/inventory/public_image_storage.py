@@ -1,11 +1,14 @@
+from apps.storage_clients import s3_client
 from dataclasses import dataclass
 import logging
+import sys
 import time
 import uuid
 
 import boto3
 from botocore.client import Config
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 from django.db import transaction
 
@@ -29,7 +32,7 @@ class FinalizeResult:
 
 
 def _s3_client(endpoint_url):
-    return boto3.client(
+    return s3_client(
         "s3",
         endpoint_url=endpoint_url,
         aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
@@ -51,7 +54,11 @@ def _public_client():
 
 
 def build_object_key(kind, makerspace_id, ext):
-    if kind not in {"event", "items", "machine", "makerspace", "member", "printers"}:
+    if kind not in {
+        "event", "event-series", "items", "machine", "makerspace", "member", "printers", "shop",
+        "sponsor",  # release 2 L18: sponsor logos on the sponsor wall
+        "account",  # account-level profile images of a membership-less account; id is the USER id
+    }:
         raise ValueError("Invalid public image kind.")
     return f"{kind}/{makerspace_id}/{uuid.uuid4().hex}{ext}"
 
@@ -73,8 +80,8 @@ def delete_object(object_key):
         delete_all_versions(
             _client(), bucket=settings.PUBLIC_IMAGE_BUCKET, key=object_key
         )
-    except (BotoCoreError, ClientError):
-        logger.exception("Failed to delete public image object %s.", object_key)
+    except (BotoCoreError, ClientError, ResponseParserError):
+        logger.warning("public_image_delete_failed", extra={"error_code": "storage_unavailable"})
         return False
     return True
 
@@ -153,7 +160,7 @@ def copy_object(source_key, dest_key):
             },
             Key=dest_key,
         )
-    except (BotoCoreError, ClientError) as exc:
+    except (BotoCoreError, ClientError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
 
 
@@ -229,6 +236,8 @@ def _finalize_result(object_key, size):
 
 
 def finalize_error_message(result):
+    if result.status == "invalid_image":
+        return "Uploaded file is not a valid image or its content type does not match."
     if result.status == "missing":
         return "Uploaded image was not found in storage."
     if result.status == "empty":
@@ -239,58 +248,23 @@ def finalize_error_message(result):
     return ""
 
 
-def presigned_upload(object_key, content_type):
+from apps.makerspaces.storage_reservations import reserved_presign
+
+
+@reserved_presign("PUBLIC_IMAGE_MAX_BYTES", public=True)
+def presigned_upload(object_key, content_type, *, exact_bytes=None):
+    from apps.inventory.public_image_cloud import presign
+    import sys
     try:
-        if settings.STORAGE_PRESIGN_METHOD == "put":
-            # Presigned PUT cannot enforce content-length at upload time; finalize HEADs staging.
-            url = _public_client().generate_presigned_url(
-                "put_object",
-                Params={
-                    "Bucket": settings.PUBLIC_IMAGE_BUCKET,
-                    "Key": staging_key(object_key),
-                    "ContentType": content_type,
-                },
-                ExpiresIn=settings.PUBLIC_IMAGE_URL_TTL_SECONDS,
-            )
-            return {
-                "url": url,
-                "method": "PUT",
-                "headers": {"Content-Type": content_type},
-            }
-        return _public_client().generate_presigned_post(
-            Bucket=settings.PUBLIC_IMAGE_BUCKET,
-            Key=object_key,
-            Fields={"Content-Type": content_type},
-            Conditions=[
-                {"Content-Type": content_type},
-                ["content-length-range", 1, settings.PUBLIC_IMAGE_MAX_BYTES],
-            ],
-            ExpiresIn=settings.PUBLIC_IMAGE_URL_TTL_SECONDS,
-        )
+        return presign(sys.modules[__name__], object_key, content_type, exact_bytes=exact_bytes)
     except (BotoCoreError, ClientError) as exc:
         raise StorageUnavailable from exc
 
 
 def finalize_upload(object_key):
-    max_bytes = settings.PUBLIC_IMAGE_MAX_BYTES
-    if settings.STORAGE_PRESIGN_METHOD != "put":
-        return _finalize_result(object_key, object_size_after_upload(object_key))
+    if getattr(settings, "STORAGE_CAPABILITIES_FILE", ""):
+        from .public_image_cloud import finalize
+        return finalize(sys.modules[__name__], object_key)
+    from .public_image_promotion import finalize
 
-    final_size = object_size(object_key)
-    if final_size is not None:
-        delete_object(staging_key(object_key))
-        return _finalize_result(object_key, final_size)
-
-    upload_staging_key = staging_key(object_key)
-    size = object_size(upload_staging_key)
-    if size is None:
-        return _finalize_result(object_key, None)
-    if not (1 <= size <= max_bytes):
-        return _finalize_result(object_key, size)
-
-    copy_object(upload_staging_key, object_key)
-    delete_object(upload_staging_key)
-    final_size = object_size(object_key)
-    if final_size is None or not (1 <= final_size <= max_bytes):
-        delete_object(object_key)
-    return _finalize_result(object_key, final_size)
+    return finalize(sys.modules[__name__], object_key)

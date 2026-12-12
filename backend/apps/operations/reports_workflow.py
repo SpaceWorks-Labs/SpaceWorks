@@ -3,6 +3,7 @@ from collections import defaultdict
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.self_checkout_models import PublicToolLoan
 from apps.makerspaces.anonymous_requesters import anonymous_requester_ids
+from apps.makerspaces.local_time import to_local
 from apps.makerspaces.platform import module_enabled
 from apps.operations.report_scope import scoped_ids
 from apps.operations.report_types import ReportResult
@@ -21,6 +22,7 @@ def build_loan_throughput(makerspace_id, *, limit=None, date_range=None, grain="
     aggregate = makerspace_id is None
     spaces = list(report_spaces(makerspace_id))
     space_ids = [space.id for space in spaces]
+    by_id = {space.id: space for space in spaces}
     direct_enabled = {space.id for space in spaces if module_enabled(space, "guest_handover")}
     sources = dict(PublicToolLoan.objects.filter(
         makerspace_id__in=direct_enabled
@@ -32,7 +34,8 @@ def build_loan_throughput(makerspace_id, *, limit=None, date_range=None, grain="
     sentinels = anonymous_requester_ids(space_ids)
     groups = defaultdict(_empty_group)
     for request in requests.iterator(chunk_size=200):
-        period = request.created_at.date().replace(day=1) if grain == "month" else request.created_at.date()
+        day = to_local(by_id[request.makerspace_id], request.created_at).date()  # the owning space's own day
+        period = day.replace(day=1) if grain == "month" else day
         source = sources.get(request.id, "request_workflow")
         key = (request.makerspace_id if aggregate else None, period, source, request.status)
         row = groups[key]

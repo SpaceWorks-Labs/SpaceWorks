@@ -1,8 +1,8 @@
 """Review failed attempts without rewriting their domain/evidence history."""
 
+from django.utils.translation import gettext
 from django.db import transaction
 from django.http import Http404
-from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import APIException
 
@@ -11,7 +11,7 @@ from apps.audit import services as audit
 from apps.hardware_requests.models_replay import ReplayCommand
 from apps.hardware_requests.replay_records import audit_meta, lease_snapshot
 from apps.hardware_requests.replay_recovery_policy import OPERATION_ACTIONS, subject_context, visible_replays
-from apps.admin_api.permissions import require_action
+from apps.admin_api.permissions import deny_local, require_action
 from apps.tenant_migration.gate_runtime import assert_write_allowed, boundary_tenant_write
 
 
@@ -22,9 +22,15 @@ class ResolutionConflict(APIException):
 
 
 def failed_replay(user, pk):
-    return get_object_or_404(visible_replays(user).select_related(
-        "station", "actor", "resolved_by", "predecessor",
-    ), pk=pk, state=ReplayCommand.State.FAILED)
+    rows = visible_replays(user).select_related("station", "actor", "resolved_by", "predecessor")
+    row = rows.filter(pk=pk, state=ReplayCommand.State.FAILED).first()
+    if row is not None:
+        return row
+    hidden = ReplayCommand.objects.filter(pk=pk, state=ReplayCommand.State.FAILED).first()
+    if hidden is not None:
+        # 593: staff standing in the space without that operation's action is 403, no standing is 404.
+        deny_local(user, hidden.makerspace_id)
+    raise Http404
 
 
 def validate_replacement(user, source, replacement):
@@ -37,9 +43,9 @@ def validate_replacement(user, source, replacement):
             or replacement.aggregate_id == source.aggregate_id
             or replacement.created_at < source.completed_at
             or replacement.completed_at < source.completed_at):
-        raise ResolutionConflict("Use a fresh succeeded command for the same operation and handover subject.")
+        raise ResolutionConflict(gettext("Use a fresh succeeded command for the same operation and handover subject."))
     if visible_replays(user).filter(replacement_command=replacement).exclude(pk=source.pk).exists():
-        raise ResolutionConflict("That successful command already resolves another failure.")
+        raise ResolutionConflict(gettext("That successful command already resolves another failure."))
 
 
 def resolve_replay(user, pk, *, resolution_code, replacement_command_id=None):
@@ -61,11 +67,11 @@ def resolve_replay(user, pk, *, resolution_code, replacement_command_id=None):
             if (source.resolution_code == resolution_code
                     and source.replacement_command_id == replacement_command_id):
                 return source
-            raise ResolutionConflict("This failure has already been reviewed with a different resolution.")
+            raise ResolutionConflict(gettext("This failure has already been reviewed with a different resolution."))
         if resolution_code == ReplayCommand.Resolution.REPLACED_ONLINE:
             replacement = commands.get(replacement_command_id)
             if replacement is None:
-                raise ResolutionConflict("The replacement is unavailable in your current action scope.")
+                raise ResolutionConflict(gettext("The replacement is unavailable in your current action scope."))
             validate_replacement(user, source, replacement)
         source.resolution_code = resolution_code
         source.resolved_by = user

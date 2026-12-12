@@ -11,12 +11,12 @@ export function useDiscoveryState(timeZone = "UTC") {
   const view = params.get("view") === "calendar" ? "calendar" : "agenda";
   const rawMonth = params.get("month") ?? "";
   const month = validMonth(rawMonth) ? rawMonth : view === "calendar" ? currentMonth(timeZone) : "";
-  function update(values: Record<string, string>) {
+  function update(values: Record<string, string>, options?: { replace?: boolean }) {
     setParams((previous) => {
       const next = new URLSearchParams(previous);
       Object.entries(values).forEach(([key, value]) => value ? next.set(key, value) : next.delete(key));
       return next;
-    });
+    }, options);
   }
   return { query: params.get("q") ?? "", view, month, facet: params.get("filter") ?? "", timeZone, update };
 }

@@ -1,14 +1,14 @@
 from django.db.models import F
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework import generics, serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff, require_action
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.inventory.models import InventoryProduct
+from apps.makerspaces.folded_capabilities import INVENTORY_TOBUY, require_capability
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.models import Makerspace
 from apps.procurement.serializers import ToBuyItemSerializer
@@ -30,11 +30,15 @@ class ReorderDraftSerializer(serializers.Serializer):
 
 
 def _makerspace(actor, pk, action=rbac.Action.EDIT_INVENTORY):
-    space = get_object_or_404(rbac.scope_by_action(
-        actor, action, Makerspace.objects.all(), field="id",
-    ), pk=pk)
-    require_module(space, "staff_admin")
-    require_action(actor, action, pk)
+    def before_refusal(space_id):
+        space = require_module(space_id, "public_inventory")
+        if action == rbac.Action.EDIT_INVENTORY:
+            require_capability(space, INVENTORY_TOBUY)
+
+    space = gate_local_action(
+        actor, action, Makerspace.objects.all(), field="id", pk=pk, before=before_refusal,
+    )
+    require_module(space, "public_inventory")
     return space
 
 

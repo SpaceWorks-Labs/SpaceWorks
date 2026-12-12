@@ -1,17 +1,21 @@
 from django.urls import path
 
 from apps.procurement.views import (
+    ToBuyCountsView,
     ToBuyDetailView,
     ToBuyExportView,
     ToBuyListCreateView,
     ToBuyMachineTypeOptionsView,
     ToBuyMoveToInventoryView,
     ToBuyMoveToPrintingView,
+    ToBuyRefillConsumableView,
     ToBuyReceiptDeleteView,
     ToBuyReceiptListCreateView,
     ToBuyReceiptPresignView,
     ToBuyReceiptUrlView,
 )
+
+from apps.procurement.views_vendors import ToBuyMarkBoughtView, VendorDetailView, VendorListCreateView
 
 app_name = "procurement"
 
@@ -20,6 +24,11 @@ urlpatterns = [
         "makerspace/<int:makerspace_id>/to-buy",
         ToBuyListCreateView.as_view(),
         name="to-buy-list",
+    ),
+    path(
+        "makerspace/<int:makerspace_id>/to-buy/counts",
+        ToBuyCountsView.as_view(),
+        name="to-buy-counts",
     ),
     path(
         "makerspace/<int:makerspace_id>/to-buy/export",
@@ -61,5 +70,14 @@ urlpatterns = [
         ToBuyMoveToPrintingView.as_view(),
         name="to-buy-move-to-printing",
     ),
+    path(
+        "to-buy/<int:pk>/refill-consumable",
+        ToBuyRefillConsumableView.as_view(),
+        name="to-buy-refill-consumable",
+    ),
+    path("to-buy/<int:pk>/mark-bought", ToBuyMarkBoughtView.as_view(), name="to-buy-mark-bought"),
+    path("makerspace/<int:makerspace_id>/vendors", VendorListCreateView.as_view(), name="procurement-vendors"),
+    path("makerspace/<int:makerspace_id>/vendors/<int:pk>", VendorDetailView.as_view(),
+         name="procurement-vendor-detail"),
     path("to-buy/<int:pk>", ToBuyDetailView.as_view(), name="to-buy-detail"),
 ]

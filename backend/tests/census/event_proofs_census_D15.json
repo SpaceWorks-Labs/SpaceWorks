@@ -1,0 +1,1645 @@
+{
+ "generated_by": "D15 writer census proof search: test functions that quote the event key, assert, and exercise a notification seam; at most two per key, once/absence-oracle ones first",
+ "proofs": {
+  "accepted": [
+   {
+    "citation": "tests/tombstone/test_messaging_m1h_b.py::test_canonical_sms_leg_survives_tombstoned_notifications",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/tombstone/test_messaging_ties_m1h.py::test_account_only_ties_consent_and_delivery_without_notifications",
+    "once_or_absence": true
+   }
+  ],
+  "accepted_awaiting_form": [
+   {
+    "citation": "tests/makerspaces/test_join_notice_proofs_d15.py::test_accepting_a_request_first_application_tells_the_applicant_once_to_complete_the_form",
+    "once_or_absence": true
+   }
+  ],
+  "access_restored": [
+   {
+    "citation": "tests/hardware_requests/test_accountability_notification_outcomes.py::test_restriction_and_restoration_use_mandatory_receipts_not_general_standing",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "access_restricted": [
+   {
+    "citation": "tests/accounts/test_security_purpose_fanout.py::test_platform_admin_creation_is_optional_and_old_grant_cannot_replay",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/hardware_requests/test_accountability_notification_outcomes.py::test_restriction_and_restoration_use_mandatory_receipts_not_general_standing",
+    "once_or_absence": false
+   }
+  ],
+  "adapter_access_denied": [
+   {
+    "citation": "tests/devices/test_device_notifications.py::test_devices_catalog_keeps_external_channels_off_and_personal_inbox_on",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/parity_0120/adapter_api/test_push_profile_extras.py::test_the_new_device_events_are_in_the_catalogue_and_have_templates",
+    "once_or_absence": false
+   }
+  ],
+  "adapter_session_ending": [
+   {
+    "citation": "tests/devices/test_device_notifications.py::test_devices_catalog_keeps_external_channels_off_and_personal_inbox_on",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "amend": [
+   {
+    "citation": "tests/events/programme/submissions/test_notice_proofs_d15_submissions.py::test_an_amendment_tells_the_team_once_when_the_receipt_switch_is_on_and_a_reasonless_one_none",
+    "once_or_absence": true
+   }
+  ],
+  "answer_date_review": [
+   {
+    "citation": "tests/events/programme/answer_derivations/test_notice_proofs_d15_date_review.py::test_a_date_change_asks_the_owner_once_a_replay_adds_none_and_a_closed_subject_none",
+    "once_or_absence": true
+   }
+  ],
+  "api_key_request_resolved": [
+   {
+    "citation": "tests/apiclients/test_notice_proofs_d15_key_request.py::test_api_key_request_resolved_reaches_the_requester_and_the_space_managers_once_per_decision",
+    "once_or_absence": true
+   }
+  ],
+  "application_confirmed": [
+   {
+    "citation": "tests/events/test_notice_proofs_d15_admission.py::test_confirming_an_rsvp_notifies_the_applicant_once_and_a_refused_or_replayed_rsvp_none",
+    "once_or_absence": true
+   }
+  ],
+  "application_stage_advanced": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "application_submitted": [
+   {
+    "citation": "tests/events/test_notice_proofs_d15_admission.py::test_submitting_an_application_notifies_the_applicant_once_and_a_refused_or_replayed_submit_none",
+    "once_or_absence": true
+   }
+  ],
+  "approved": [
+   {
+    "citation": "tests/test_notification_family_edges_f3.py::test_membership_decisions_extend_existing_events_and_preserve_welcome",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/p2_n_other/test_membership.py::test_approval_and_welcome_reserve_one_owner_intent",
+    "once_or_absence": true
+   }
+  ],
+  "arrival_reversed": [
+   {
+    "citation": "tests/bookings/test_arrival_departure_notifications.py::test_reversal_and_resolution_emit_once_but_scans_are_audit_only",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/test_email_templates_registry.py::test_registry_declares_all_send_path_keys",
+    "once_or_absence": false
+   }
+  ],
+  "attendance_confirmation": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "attendance_reminder": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "attendance_replied": [
+   {
+    "citation": "tests/events/test_notice_proofs_d15_registration.py::test_a_no_reply_tells_the_organisers_once_and_a_yes_or_a_final_reply_none",
+    "once_or_absence": true
+   }
+  ],
+  "authority_changed": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "authority_granted": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "awaiting_payment": [
+   {
+    "citation": "tests/modules/test_family_membership_only.py::test_membership_only_join_paid_admission_offline_settlement_and_card",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/makerspaces/test_membership_admission_matrix.py::test_mode_price_and_payment_timing_condition_matrix",
+    "once_or_absence": true
+   }
+  ],
+  "back_available": [
+   {
+    "citation": "tests/hardware_requests/test_reconciliation_envelopes.py::test_rollback_removes_source_intent_and_its_enqueue",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/hardware_requests/test_reconciliation_envelopes.py::test_repeated_source_revision_creates_one_personal_intent_without_inbox",
+    "once_or_absence": true
+   }
+  ],
+  "backup_failed": [
+   {
+    "citation": "tests/backup/test_failure_notifications.py::test_backup_finalizer_emits_one_redacted_operator_intent",
+    "once_or_absence": true
+   }
+  ],
+  "broadcast": [
+   {
+    "citation": "tests/notifications/test_connected_routes_cx11b_g6.py::test_member_announcement_feed_has_personal_inbox_dependency",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/notifications/test_broadcasts.py::test_scoped_broadcast_respects_email_and_inbox_opt_out_and_feed_is_personal",
+    "once_or_absence": true
+   }
+  ],
+  "cancelled": [
+   {
+    "citation": "tests/hardware_requests/test_request_lifecycle_mutation_pins_0120.py::test_cancel_notifies_the_requester_that_it_was_cancelled",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/events/test_lane_b_ticket_notifications.py::test_rolled_back_restore_never_dispatches_or_leaves_a_restored_audit",
+    "once_or_absence": true
+   }
+  ],
+  "capture_flagged": [
+   {
+    "citation": "tests/payments/test_notice_proofs_d15_ledger.py::test_capture_flagged_reaches_exact_staff_once_and_replay_or_a_matching_capture_none",
+    "once_or_absence": true
+   }
+  ],
+  "card_design_pending": [
+   {
+    "citation": "tests/card_designs/test_notice_proofs_d15_cards_b.py::test_card_design_pending_reaches_only_the_member_managers_once_and_a_refused_submit_adds_none",
+    "once_or_absence": true
+   }
+  ],
+  "card_issued": [
+   {
+    "citation": "tests/card_designs/test_notice_proofs_d15_cards.py::test_card_issued_reaches_only_the_holder_once_and_a_replay_or_disabled_space_adds_none",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/card_designs/test_notice_623_cards.py::test_a_staff_issued_card_sends_card_issued_to_the_holder_only_once_and_a_refused_issue_adds_none",
+    "once_or_absence": true
+   }
+  ],
+  "card_job_finished": [
+   {
+    "citation": "tests/card_designs/test_notice_proofs_d15_cards_b.py::test_card_job_finished_tells_only_the_requester_once_and_a_user_cancel_or_replayed_run_adds_none",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/card_designs/test_notice_623_cards.py::test_a_card_job_the_requester_cancelled_sends_no_card_job_finished",
+    "once_or_absence": true
+   }
+  ],
+  "card_photo_requested": [
+   {
+    "citation": "tests/card_designs/test_notice_proofs_d15_cards_b.py::test_card_photo_requested_tells_the_holder_once_per_request_and_a_resolved_request_sends_no_reminder",
+    "once_or_absence": true
+   }
+  ],
+  "certificate_ready": [
+   {
+    "citation": "tests/events/programme/attachments/test_default_pdfs.py::test_fresh_certificate_ready_attaches_immutable_owner_pdf",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/events/test_reconciliation_envelopes.py::test_certificate_notice_is_bound_to_event_owner_route_and_revision",
+    "once_or_absence": false
+   }
+  ],
+  "certificate_revoked": [
+   {
+    "citation": "tests/events/programme/attachments/test_dispatch.py::test_revoked_certificate_notice_stays_navigation_only",
+    "once_or_absence": false
+   }
+  ],
+  "changes_requested": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/makerspaces/test_membership_switch_gaps_cx11a.py::test_membership_capability_off_refuses_before_dml_and_restores_seeded_surface",
+    "once_or_absence": false
+   }
+  ],
+  "charge_raised": [
+   {
+    "citation": "tests/p3_review3/test_notification_routes.py::test_shared_research_owner_inbox_link",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/notifications/test_retention_boundaries_cx4.py::test_unread_inbox_and_cutoff_read_are_retained_and_limit_is_respected",
+    "once_or_absence": true
+   }
+  ],
+  "closed_with_issue": [
+   {
+    "citation": "tests/hardware_requests/test_issue_return_notification_surface_parity.py::test_direct_issue_closes_with_exact_problem_outcome_once",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/billing_docs/test_email_recovery_non_documents.py::test_accountless_repair_same_key_disabled_skip_stays_terminal_after_reenable",
+    "once_or_absence": true
+   }
+  ],
+  "collected": [
+   {
+    "citation": "tests/test_machine_service_workflow.py::test_allowed_edges_are_audited_and_notified_after_commit",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/test_b7a_kernel_public_stats.py::test_flipped_public_printer_stats_project_kernel_metrics_without_pii",
+    "once_or_absence": false
+   }
+  ],
+  "completed": [
+   {
+    "citation": "tests/p3_wire/test_notifications.py::test_stocktake_legacy_mirror_and_envelope_share_one_inbox_identity",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/bookings/test_bk_d_reminder_review.py::test_legacy_claim_does_not_fence_a_moved_start",
+    "once_or_absence": true
+   }
+  ],
+  "confirmed": [
+   {
+    "citation": "tests/p2_bookings/test_notifications.py::test_toggle_off_suppresses_owner_envelopes_and_live_check",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/test_notification_review_f2.py::test_service_retry_cannot_follow_a_spoofed_cross_tenant_instance",
+    "once_or_absence": true
+   }
+  ],
+  "consumable_low": [
+   {
+    "citation": "tests/comp1/test_notice_wiring_comp1.py::test_consumable_low_tells_stock_staff_once_even_with_to_buy_off_and_a_refill_drops_it",
+    "once_or_absence": true
+   }
+  ],
+  "created": [
+   {
+    "citation": "tests/p2_bookings/test_notifications.py::test_toggle_off_suppresses_owner_envelopes_and_live_check",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/p2_bookings/test_notifications.py::test_created_and_confirmed_reach_owner_staff_and_grant_holders",
+    "once_or_absence": true
+   }
+  ],
+  "crew_decided": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "crew_invited": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "day_pass_sold": [
+   {
+    "citation": "tests/comp1/test_notice_wiring_comp1.py::test_day_pass_sold_tells_staff_without_naming_the_holder_and_a_revoked_pass_is_dropped",
+    "once_or_absence": true
+   }
+  ],
+  "declined": [
+   {
+    "citation": "tests/test_notification_family_edges_f3.py::test_membership_decisions_extend_existing_events_and_preserve_welcome",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/test_notification_family_edges_f3.py::test_each_family_module_off_suppresses_delivery",
+    "once_or_absence": false
+   }
+  ],
+  "delivery_attention_required": [
+   {
+    "citation": "tests/notifications/test_terminal_failure_escalation.py::test_failed_platform_security_mail_alerts_only_current_operators",
+    "once_or_absence": false
+   }
+  ],
+  "deposit_raised": [
+   {
+    "citation": "tests/p3_review5/test_room_templates.py::test_hardware_charge_has_staff_request_context",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/hardware_requests/test_reconciliation_envelopes.py::test_charge_summary_requires_the_same_tenant_loan_subject",
+    "once_or_absence": false
+   }
+  ],
+  "details_needed": [
+   {
+    "citation": "tests/member_answers/test_reminders.py::test_the_envelope_is_only_deliverable_while_the_round_is_current_and_the_details_incomplete",
+    "once_or_absence": true
+   }
+  ],
+  "dispute_opened": [
+   {
+    "citation": "tests/payments/test_notice_proofs_d15_ledger.py::test_dispute_opened_reaches_exact_staff_once_and_replay_or_a_status_update_none",
+    "once_or_absence": true
+   }
+  ],
+  "document_issued": [
+   {
+    "citation": "tests/p2_n_other/test_payments.py::test_payment_document_keeps_direct_payer_mail",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/billing_docs/test_r2_email.py::test_payer_optout_blocks_initial_document_mail",
+    "once_or_absence": true
+   }
+  ],
+  "donation_received": [
+   {
+    "citation": "tests/modules/test_notification_source_map.py::test_feature_available_narrows_by_event",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "due_soon": [
+   {
+    "citation": "tests/completeness/test_followups_248.py::test_inbox_display_families_carve_shop_and_safety_out_of_their_storage_family",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/maintenance/test_review_regressions.py::test_overdue_notices_take_priority_in_small_discovery_batches",
+    "once_or_absence": false
+   }
+  ],
+  "email.failed": [
+   {
+    "citation": "tests/p2_n_other/test_operations.py::test_first_email_failure_is_deduplicated_and_does_not_recurse",
+    "once_or_absence": true
+   }
+  ],
+  "erasure_approved": [
+   {
+    "citation": "tests/makerspaces/test_notice_proofs_d15_erasure.py::test_erasure_approved_tells_only_the_requesting_member_once_and_a_replayed_decision_adds_none",
+    "once_or_absence": true
+   }
+  ],
+  "erasure_rejected": [
+   {
+    "citation": "tests/makerspaces/test_notice_proofs_d15_erasure.py::test_erasure_rejected_tells_only_the_requesting_member_once_and_a_refused_or_withdrawn_request_adds_none",
+    "once_or_absence": true
+   }
+  ],
+  "event_booking_linked": [
+   {
+    "citation": "tests/scope_hardening/test_batch4_0120.py::test_link_webhook_queues_ids_only_and_stays_off_when_the_cell_is_off",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "event_cancelled": [
+   {
+    "citation": "tests/events/test_waiver_consent_repair_cutoff.py::test_consent_repair_does_not_reopen_signup_or_terminal_state",
+    "once_or_absence": true
+   }
+  ],
+  "event_card_issued": [
+   {
+    "citation": "tests/card_designs/test_notice_proofs_d15_cards.py::test_event_card_issued_reaches_exactly_the_confirmed_registrants_once_and_a_replay_adds_none",
+    "once_or_absence": true
+   }
+  ],
+  "evidence_cleanup_failed": [
+   {
+    "citation": "tests/notifications/test_notice_proofs_d15_operations.py::test_evidence_cleanup_failed_alerts_exactly_the_evidence_authorities_once_and_a_cooldown_replay_adds_none",
+    "once_or_absence": true
+   }
+  ],
+  "expired": [
+   {
+    "citation": "tests/hardware_requests/test_request_lifecycle_mutation_pins_0120.py::test_expire_request_notifies_the_requester_that_it_expired",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/hardware_requests/test_kiosk_replay_cleanup.py::test_cleanup_does_not_touch_a_fresh_claim",
+    "once_or_absence": true
+   }
+  ],
+  "expiring": [
+   {
+    "citation": "tests/machines/test_certification_review.py::test_member_expiry_payload_has_only_owner_email_and_disables_staff_channels",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/p3_review5/test_room_templates.py::test_producer_passes_staff_context_to_shared_room_renderer",
+    "once_or_absence": true
+   }
+  ],
+  "failed": [
+   {
+    "citation": "tests/test_admin_parity_actions.py::test_email_retry_action_routes_through_service_and_rejects_non_failed",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/parity_0120/consumable_profiles/test_job_notice_routing.py::test_the_rules_endpoint_offers_staff_events_and_refuses_member_kinds",
+    "once_or_absence": false
+   }
+  ],
+  "fees_waived": [
+   {
+    "citation": "tests/hardware_requests/test_notice_proofs_d15_loans.py::test_fees_waived_reaches_exactly_the_loan_staff_once_and_a_refused_or_repeated_waiver_adds_none",
+    "once_or_absence": true
+   }
+  ],
+  "finalists_announced": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "form_completed": [
+   {
+    "citation": "tests/makerspaces/test_join_notice_proofs_d15.py::test_handing_the_form_back_tells_staff_and_never_the_applicant",
+    "once_or_absence": false
+   }
+  ],
+  "form_reminder": [
+   {
+    "citation": "tests/makerspaces/test_join_notice_proofs_d15.py::test_the_form_reminder_goes_to_the_applicant_once",
+    "once_or_absence": true
+   }
+  ],
+  "granted": [
+   {
+    "citation": "tests/test_notification_family_edges_f3.py::test_type_only_notification_scope_excludes_other_machine_types",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/test_notification_family_edges_f3.py::test_each_family_module_off_suppresses_delivery",
+    "once_or_absence": false
+   }
+  ],
+  "guest_pass_expiring": [
+   {
+    "citation": "tests/makerspaces/test_notice_proofs_d15_guest_passes.py::test_guest_pass_expiring_reaches_only_the_holder_ending_within_the_hour_once_per_window",
+    "once_or_absence": true
+   }
+  ],
+  "guest_pass_issued": [
+   {
+    "citation": "tests/makerspaces/test_notice_proofs_d15_guest_passes.py::test_guest_pass_issued_reaches_only_the_holder_once_and_a_replayed_or_refused_issue_adds_none",
+    "once_or_absence": true
+   }
+  ],
+  "guest_pass_sponsor_notice": [
+   {
+    "citation": "tests/makerspaces/test_notice_proofs_d15_guest_passes.py::test_guest_pass_sponsor_notice_reaches_only_the_sponsor_once_and_a_replayed_sweep_or_day_pass_adds_none",
+    "once_or_absence": true
+   }
+  ],
+  "held": [
+   {
+    "citation": "tests/makerspaces/test_join_notice_proofs_d15.py::test_a_hold_tells_the_applicant_and_a_refused_hold_tells_nobody",
+    "once_or_absence": true
+   }
+  ],
+  "hosting_request_accepted": [
+   {
+    "citation": "tests/hosting_requests/test_notifications.py::test_each_event_goes_to_the_right_recipient_as_platform_mail",
+    "once_or_absence": false
+   }
+  ],
+  "hosting_request_created": [
+   {
+    "citation": "tests/hosting_requests/test_notice_proofs_d15_created.py::test_hosting_request_created_mails_only_the_applicant_once_and_a_refused_or_repeated_approval_adds_none",
+    "once_or_absence": true
+   }
+  ],
+  "hosting_request_new": [
+   {
+    "citation": "tests/hosting_requests/test_notifications.py::test_each_event_goes_to_the_right_recipient_as_platform_mail",
+    "once_or_absence": false
+   }
+  ],
+  "hosting_request_rejected": [
+   {
+    "citation": "tests/hosting_requests/test_notifications.py::test_each_event_goes_to_the_right_recipient_as_platform_mail",
+    "once_or_absence": false
+   }
+  ],
+  "invitation": [
+   {
+    "citation": "tests/makerspaces/test_membership_notifications_j3.py::test_legacy_manager_invitation_email_still_uses_the_membership_stream",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/p2_n_other/test_membership.py::test_known_invitee_gets_no_room_bearer",
+    "once_or_absence": true
+   }
+  ],
+  "issue_reported": [
+   {
+    "citation": "tests/maintenance/test_loan_handoff_221c.py::test_handoff_raises_the_issue_reported_staff_notice_once",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/maintenance/test_issue_notice_conditions_246.py::test_replaying_the_notice_reserves_the_same_intent",
+    "once_or_absence": false
+   }
+  ],
+  "issue_resolved": [
+   {
+    "citation": "tests/bookings/test_arrival_departure_notifications.py::test_reversal_and_resolution_emit_once_but_scans_are_audit_only",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/test_email_templates_registry.py::test_registry_declares_all_send_path_keys",
+    "once_or_absence": false
+   }
+  ],
+  "issued": [
+   {
+    "citation": "tests/notifications/test_bearer_and_policy_routes_cx11b_g6.py::test_snooze_visibility_policy_keeps_hidden_columns_and_restores_projection",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/hardware_requests/test_issue_return_notification_surface_parity.py::test_real_confirmed_contact_gets_same_loan_mail_and_no_principal_envelope",
+    "once_or_absence": true
+   }
+  ],
+  "joined": [
+   {
+    "citation": "tests/makerspaces/test_membership_notifications_j3.py::test_activation_is_idempotent_and_does_not_duplicate_member_delivery",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/makerspaces/test_membership_notifications_j3.py::test_open_join_sends_member_welcome_email_without_staff_channel_fanout",
+    "once_or_absence": true
+   }
+  ],
+  "late_fee_raised": [
+   {
+    "citation": "tests/hardware_requests/test_reconciliation_envelopes.py::test_charge_summary_requires_the_same_tenant_loan_subject",
+    "once_or_absence": false
+   }
+  ],
+  "lock": [
+   {
+    "citation": "tests/events/programme/submissions/test_notice_proofs_d15_submissions.py::test_locking_after_the_deadline_tells_the_team_once_and_an_early_lock_none",
+    "once_or_absence": true
+   }
+  ],
+  "logged": [
+   {
+    "citation": "tests/maintenance/test_notifications.py::test_maintenance_notifications_are_silent_until_email_cell_enabled",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/maintenance/test_notifications.py::test_maintenance_alerts_render_the_actual_machine_type_override",
+    "once_or_absence": true
+   }
+  ],
+  "low_stock": [
+   {
+    "citation": "tests/test_notification_family_edges_f3.py::test_low_stock_emits_once_per_existing_restock_edge",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/test_inventory_reorder.py::test_crossing_callback_is_discarded_on_transaction_rollback",
+    "once_or_absence": true
+   }
+  ],
+  "machine_downtime": [
+   {
+    "citation": "tests/comp1/test_notice_wiring_comp1.py::test_machine_downtime_tells_machine_staff_when_a_period_opens_not_when_it_closes",
+    "once_or_absence": true
+   }
+  ],
+  "manual_reminder": [
+   {
+    "citation": "tests/payments/test_notice_proofs_d15_manual_reminder.py::test_manual_reminder_reaches_only_the_payer_once_per_day_and_a_settled_charge_none",
+    "once_or_absence": true
+   }
+  ],
+  "member_joined": [
+   {
+    "citation": "tests/test_notification_family_edges_f3.py::test_membership_decisions_extend_existing_events_and_preserve_welcome",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/makerspaces/test_membership_notifications_j3.py::test_member_staff_alerts_follow_the_matrix_and_makerspace_scope",
+    "once_or_absence": true
+   }
+  ],
+  "mentor_help_alert": [
+   {
+    "citation": "tests/events/test_notice_proofs_d15_mentor_alert.py::test_a_new_help_request_posts_once_to_the_chosen_room_and_refusals_post_none",
+    "once_or_absence": true
+   }
+  ],
+  "next": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/machines/test_service_queue_notices.py::test_owner_content_is_rendered_at_delivery_without_private_bearers",
+    "once_or_absence": false
+   }
+  ],
+  "no_show": [
+   {
+    "citation": "tests/analytics/test_de_bookings_m1f2.py::test_outcomes_bucket_starts_and_clip_cross_period_hours",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/bookings/test_notifications.py::test_all_booking_services_emit_the_exact_lifecycle_event_once",
+    "once_or_absence": false
+   }
+  ],
+  "no_show_flagged": [
+   {
+    "citation": "tests/machines/test_notice_proofs_d15_jobs_b.py::test_no_show_flagged_notifies_staff_only_on_the_third_uncollected_job_and_not_the_first_two_or_the_fourth",
+    "once_or_absence": true
+   }
+  ],
+  "offline": [
+   {
+    "citation": "tests/devices/test_device_notifications.py::test_provider_exception_does_not_fail_offline_scan_or_recovery",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/devices/test_label_concurrency.py::test_concurrent_same_result_writes_one_receipt_and_one_effect",
+    "once_or_absence": true
+   }
+  ],
+  "order_abandoned": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "order_confirmed": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "organization_review_submitted": [
+   {
+    "citation": "tests/organizations/test_notice_proofs_d15_review.py::test_organization_review_submitted_mails_exactly_the_platform_superadmins_once_and_a_replay_or_refusal_adds_none",
+    "once_or_absence": true
+   }
+  ],
+  "overdue": [
+   {
+    "citation": "tests/maintenance/test_gap_subject_reminders.py::test_rooms_use_their_own_source",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/p3_review4/test_outbound_content.py::test_maintenance_meter_reason_is_escaped_in_html",
+    "once_or_absence": true
+   }
+  ],
+  "paid_claim_confirmed": [
+   {
+    "citation": "tests/payments/test_notice_proofs_d15_ledger.py::test_paid_claim_confirmed_tells_only_the_payer_once_and_a_second_decision_none",
+    "once_or_absence": true
+   }
+  ],
+  "paid_claim_received": [
+   {
+    "citation": "tests/payments/test_notice_proofs_d15_ledger.py::test_paid_claim_received_reaches_exact_staff_once_and_a_refused_claim_none",
+    "once_or_absence": true
+   }
+  ],
+  "paid_claim_rejected": [
+   {
+    "citation": "tests/payments/test_notice_proofs_d15_ledger.py::test_paid_claim_rejected_tells_only_the_payer_once_and_a_second_decision_none",
+    "once_or_absence": true
+   }
+  ],
+  "partially_returned": [
+   {
+    "citation": "tests/hardware_requests/test_lending_notices_221f.py::test_return_confirmation_wording_follows_the_outcome",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/hardware_requests/test_state_census_cx9_wp1r3b.py::test_every_row_command_enforces_state_and_exact_stock_evidence_audit",
+    "once_or_absence": false
+   }
+  ],
+  "pass_occurrence_cancelled": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "pay_window_expired": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "pay_window_opened": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "payment_due": [
+   {
+    "citation": "tests/operations/test_membership_payment_reminders.py::test_payment_reminder_dispatches_applicant_family_once_and_advances_bounded_batch",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/p2_n_other/test_membership.py::test_admission_rows_have_separate_owner_and_staff_bodies",
+    "once_or_absence": false
+   }
+  ],
+  "payment_failed": [
+   {
+    "citation": "tests/payments/test_payment_failed_notification.py::test_failure_notifies_payer_after_commit_once_and_does_not_cancel_debt",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/p2_n_other/test_payments.py::test_pending_payment_rows_reach_account_only_owner_without_email_or_rail",
+    "once_or_absence": true
+   }
+  ],
+  "payment_received": [
+   {
+    "citation": "tests/test_notification_family_edges_f3.py::test_charge_creation_and_offline_settlement_emit_only_after_commit",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/test_notification_families_f3.py::test_member_variant_uses_own_address_and_amount_never_reaches_chat",
+    "once_or_absence": true
+   }
+  ],
+  "pickup_reminder": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/parity_0120/consumable_profiles/test_job_notice_routing.py::test_the_rules_endpoint_offers_staff_events_and_refuses_member_kinds",
+    "once_or_absence": false
+   }
+  ],
+  "pledge_due": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/payments/test_fundraising_admission_cx14.py::test_queued_pledge_notice_follows_recurring_switch_and_restores",
+    "once_or_absence": false
+   }
+  ],
+  "problem_report.filed": [
+   {
+    "citation": "tests/p3_wire/test_notifications.py::test_followup_events_are_available_in_catalog",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/p3_review5/test_room_templates.py::test_problem_report_has_declared_staff_template_variables",
+    "once_or_absence": false
+   }
+  ],
+  "problem_report_triaged": [
+   {
+    "citation": "tests/hardware_requests/test_accountability_notification_outcomes.py::test_each_triage_outcome_keeps_evidence_and_exact_private_audiences",
+    "once_or_absence": true
+   }
+  ],
+  "procurement_received": [
+   {
+    "citation": "tests/test_notification_family_edges_f3.py::test_low_stock_emits_once_per_existing_restock_edge",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/p3_review5/test_room_templates.py::test_producer_passes_staff_context_to_shared_room_renderer",
+    "once_or_absence": true
+   }
+  ],
+  "programme_card_decided": [
+   {
+    "citation": "tests/card_designs/test_notice_proofs_d15_cards.py::test_programme_card_decided_tells_the_account_holder_once_and_a_replayed_or_account_less_decision_adds_none",
+    "once_or_absence": true
+   }
+  ],
+  "published": [
+   {
+    "citation": "tests/notifications/test_terminal_failure_escalation.py::test_recovery_invalidates_old_notice_and_terminal_history_does_not_reopen",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/events/programme/operations/test_readiness_forms.py::test_provider_counts_are_not_duplicated_by_ops",
+    "once_or_absence": true
+   }
+  ],
+  "quota_warning": [
+   {
+    "citation": "tests/notifications/test_fix2_delivery_regressions.py::test_quota_mail_ignores_optional_choices_but_keeps_suppression_and_authority",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/managed_hosting/test_limit_notice_routing.py::test_summary_narrowing_never_silences_independent_quota_mail",
+    "once_or_absence": true
+   }
+  ],
+  "quote_approved": [
+   {
+    "citation": "tests/machines/test_notice_proofs_d15_jobs_a.py::test_quote_approved_notifies_owner_and_staff_once_and_a_wrong_digest_or_replay_notifies_nobody",
+    "once_or_absence": true
+   }
+  ],
+  "quote_declined": [
+   {
+    "citation": "tests/machines/test_notice_proofs_d15_jobs_a.py::test_quote_declined_notifies_the_staff_only_and_a_stranger_or_replayed_decline_notifies_nobody",
+    "once_or_absence": true
+   }
+  ],
+  "quote_expired": [
+   {
+    "citation": "tests/machines/test_notice_proofs_d15_jobs_a.py::test_quote_expired_notifies_owner_and_staff_once_per_expired_quote_and_the_sweep_replay_adds_none",
+    "once_or_absence": true
+   }
+  ],
+  "quote_reminder": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "quoted": [
+   {
+    "citation": "tests/machines/test_notice_proofs_d15_jobs_a.py::test_quoted_notifies_the_owner_and_the_staff_once_and_a_refused_quote_notifies_nobody",
+    "once_or_absence": true
+   }
+  ],
+  "refund_approval_failed": [
+   {
+    "citation": "tests/payments/test_notice_proofs_d15_refunds.py::test_refund_approval_failed_reaches_exact_staff_once_and_the_successful_retry_none",
+    "once_or_absence": true
+   }
+  ],
+  "refund_due_opened": [
+   {
+    "citation": "tests/payments/test_notice_proofs_d15_refunds.py::test_refund_due_opened_reaches_exact_staff_once_and_a_repeated_assessment_none",
+    "once_or_absence": true
+   }
+  ],
+  "refund_issued": [
+   {
+    "citation": "tests/test_notification_family_edges_f3.py::test_offline_refund_emits_after_receipt_transaction",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/test_notification_family_edges_f3.py::test_successful_refund_emits_once_and_pending_or_failed_do_not",
+    "once_or_absence": false
+   }
+  ],
+  "refund_request_approved": [
+   {
+    "citation": "tests/payments/test_notice_proofs_d15_refunds.py::test_refund_request_approved_tells_only_the_payer_once_and_a_second_decision_none",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/payments/test_notice_623_refund_approved.py::test_a_provider_refusal_sends_no_approved_notice_and_the_accepted_retry_sends_exactly_one",
+    "once_or_absence": true
+   }
+  ],
+  "refund_request_declined": [
+   {
+    "citation": "tests/payments/test_notice_proofs_d15_refunds.py::test_refund_request_declined_tells_only_the_payer_once_and_a_second_decision_none",
+    "once_or_absence": true
+   }
+  ],
+  "refund_request_received": [
+   {
+    "citation": "tests/payments/test_notice_proofs_d15_refunds.py::test_refund_request_received_reaches_exact_staff_once_and_a_refused_request_none",
+    "once_or_absence": true
+   }
+  ],
+  "registration_approved": [
+   {
+    "citation": "tests/test_notification_review_f2.py::test_event_adapter_respects_requester_selection_for_an_actual_registration",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/test_notification_review_f2.py::test_matrix_requester_selection_and_blanket_opt_out_apply_to_personal_inbox",
+    "once_or_absence": true
+   }
+  ],
+  "registration_attended": [
+   {
+    "citation": "tests/events/test_notifications.py::test_each_event_service_lifecycle_reaches_fanout_once",
+    "once_or_absence": false
+   }
+  ],
+  "registration_cancelled": [
+   {
+    "citation": "tests/events/test_registration_invites.py::test_confirmation_attachments_and_links",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/events/test_notifications.py::test_each_event_service_lifecycle_reaches_fanout_once",
+    "once_or_absence": false
+   }
+  ],
+  "registration_created": [
+   {
+    "citation": "tests/events/test_event_organizers.py::test_a_deactivated_organization_stops_receiving_registration_notifications",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/events/test_reconciliation_envelopes.py::test_existing_random_key_intent_is_reused_on_upgrade",
+    "once_or_absence": true
+   }
+  ],
+  "registration_pending_approval": [
+   {
+    "citation": "tests/events/test_notifications.py::test_approval_lifecycle_uses_catalogued_notification_events",
+    "once_or_absence": false
+   }
+  ],
+  "registration_promoted": [
+   {
+    "citation": "tests/events/test_notifications.py::test_each_event_service_lifecycle_reaches_fanout_once",
+    "once_or_absence": false
+   }
+  ],
+  "registration_restored": [
+   {
+    "citation": "tests/events/test_lane_b_restore_approval.py::test_approved_free_registration_restores_confirmation_without_reapproval",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/events/test_lane_b_ticket_notifications.py::test_restored_notification_is_registered_for_both_audiences_with_nonsecret_context",
+    "once_or_absence": false
+   }
+  ],
+  "registration_waitlisted": [
+   {
+    "citation": "tests/events/test_notice_proofs_d15_registration.py::test_a_full_event_waitlists_the_registrant_and_tells_only_them_once",
+    "once_or_absence": true
+   }
+  ],
+  "rejected": [
+   {
+    "citation": "tests/test_b7a_kernel_emails.py::test_kernel_printer_lifecycle_uses_printing_templates_and_honours_mutes",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/bookings/test_notifications.py::test_all_booking_services_emit_the_exact_lifecycle_event_once",
+    "once_or_absence": false
+   }
+  ],
+  "reminder": [
+   {
+    "citation": "tests/bookings/test_bk_d_reminder_review.py::test_legacy_claim_fences_unchanged_booking_at_existing_revision",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/p3_review3/test_event_eligibility.py::test_current_requester_selection_applies_at_send_retry_and_release",
+    "once_or_absence": true
+   }
+  ],
+  "renewal_due": [
+   {
+    "citation": "tests/p2_n_other/test_terms.py::test_term_rows_are_personal_only_and_revoke_with_membership",
+    "once_or_absence": true
+   }
+  ],
+  "renewal_failed": [
+   {
+    "citation": "tests/p2_n_other/test_terms.py::test_term_rows_are_personal_only_and_revoke_with_membership",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/makerspaces/test_membership_renewal_mail.py::test_lifecycle_mail_only_reaches_the_terms_owner",
+    "once_or_absence": false
+   }
+  ],
+  "renewed": [
+   {
+    "citation": "tests/hardware_requests/test_due_date_change_notifications.py::test_effective_extension_shortening_and_clear_notify_once",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/hardware_requests/test_loan_renewal_concurrency.py::test_concurrent_renewals_cannot_exceed_policy_or_emit_two_audits",
+    "once_or_absence": true
+   }
+  ],
+  "rental_raised": [
+   {
+    "citation": "tests/hardware_requests/test_notice_proofs_d15_loans.py::test_rental_raised_reaches_exactly_the_loan_staff_once_and_a_free_or_replayed_rental_adds_none",
+    "once_or_absence": true
+   }
+  ],
+  "repair_dispatched": [
+   {
+    "citation": "tests/maintenance/test_notice_proofs_d15_repairs.py::test_repair_dispatched_emails_each_chosen_technician_once_and_a_refused_send_emails_nobody",
+    "once_or_absence": true
+   }
+  ],
+  "repair_quote_pending": [
+   {
+    "citation": "tests/maintenance/test_notice_proofs_d15_repairs.py::test_repair_quote_pending_reaches_the_space_manager_once_and_a_refused_quote_reaches_nobody",
+    "once_or_absence": true
+   }
+  ],
+  "reprinted": [
+   {
+    "citation": "tests/machines/test_notice_proofs_d15_jobs_b.py::test_reprinted_notifies_owner_and_staff_once_and_a_non_terminal_job_cannot_be_reprinted",
+    "once_or_absence": true
+   }
+  ],
+  "request_pending": [
+   {
+    "citation": "tests/p2_n_other/test_membership.py::test_lifecycle_rows_reach_only_live_explicit_recipients",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/makerspaces/test_membership_notifications_j3.py::test_request_policy_emits_the_pending_staff_lifecycle_event",
+    "once_or_absence": false
+   }
+  ],
+  "requeued": [
+   {
+    "citation": "tests/machines/test_notice_proofs_d15_jobs_b.py::test_requeued_notifies_owner_and_staff_once_for_a_space_fault_and_never_for_a_member_fault",
+    "once_or_absence": true
+   }
+  ],
+  "restored": [
+   {
+    "citation": "tests/bookings/test_restored_notifications.py::test_owner_becoming_ineligible_before_callback_suppresses_requester_only",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/bookings/test_staff_tools_notification_selection.py::test_staff_only_selection_suppresses_requester_until_explicitly_selected",
+    "once_or_absence": false
+   }
+  ],
+  "resubmitted": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "return_due_changed": [
+   {
+    "citation": "tests/hardware_requests/test_due_date_change_notifications.py::test_terminal_deadline_change_is_exact_conflict_and_silent",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/hardware_requests/test_due_date_change_notifications.py::test_guest_cap_is_aligned_before_noop_detection_and_rollback_is_silent",
+    "once_or_absence": true
+   }
+  ],
+  "return_reminder": [
+   {
+    "citation": "tests/test_email_preferences_f2.py::test_personal_email_opt_out_is_rechecked_before_delivery_and_safety_cannot_be_muted",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/hardware_requests/test_loan_reminder_ladder.py::test_custom_date_template_keeps_datetime_type_and_makerspace_zone",
+    "once_or_absence": true
+   }
+  ],
+  "returned": [
+   {
+    "citation": "tests/hardware_requests/test_due_date_change_notifications.py::test_terminal_deadline_change_is_exact_conflict_and_silent",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/hardware_requests/test_issue_return_notification_surface_parity.py::test_direct_issue_closes_with_exact_problem_outcome_once",
+    "once_or_absence": true
+   }
+  ],
+  "revoked": [
+   {
+    "citation": "tests/test_notification_family_edges_f3.py::test_certification_http_edges_emit_granted_and_revoked",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/p2_n_hw/test_certifications_maintenance.py::test_certification_coverage",
+    "once_or_absence": false
+   }
+  ],
+  "role.approve": [
+   {
+    "citation": "tests/events/test_programme_notification_census.py::test_role_decision_uses_private_template_and_retry_deduplicates",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/notifications/test_notification_census_drift.py::test_personal_quiet_end_handles_gap_fold_midnight_and_equal_boundaries",
+    "once_or_absence": false
+   }
+  ],
+  "role.event_cancelled": [
+   {
+    "citation": "tests/events/programme/integration/test_notice_proofs_d15_role_cancel.py::test_event_cancellation_notifies_each_active_contributor_once_and_a_second_cancel_none",
+    "once_or_absence": true
+   }
+  ],
+  "role.submit": [
+   {
+    "citation": "tests/events/test_notice_proofs_d15_roles.py::test_submitting_a_contribution_notifies_the_contributor_once_and_a_replay_or_outsider_none",
+    "once_or_absence": true
+   }
+  ],
+  "room_outage": [
+   {
+    "citation": "tests/maintenance/test_notice_proofs_d15_repairs.py::test_room_outage_tells_each_booker_and_the_manager_once_and_a_replay_or_restore_adds_nothing",
+    "once_or_absence": true
+   }
+  ],
+  "rsvp_extended": [
+   {
+    "citation": "tests/events/test_notice_proofs_d15_admission.py::test_extending_an_rsvp_deadline_notifies_the_applicant_once_and_a_refused_extension_none",
+    "once_or_absence": true
+   }
+  ],
+  "schedule_completed": [
+   {
+    "citation": "tests/test_notification_payload_adapters_w0.py::test_maintenance_adapter_identifies_machine_schedule_and_completion_log",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/maintenance/test_notifications.py::test_each_maintenance_service_lifecycle_reaches_fanout_once",
+    "once_or_absence": false
+   }
+  ],
+  "schedule_created": [
+   {
+    "citation": "tests/maintenance/test_notifications.py::test_each_maintenance_service_lifecycle_reaches_fanout_once",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/test_notification_families_f3.py::test_catalog_extends_stable_families_with_external_channels_off_and_personal_inbox_on",
+    "once_or_absence": false
+   }
+  ],
+  "schedule_deactivated": [
+   {
+    "citation": "tests/maintenance/test_notifications.py::test_each_maintenance_service_lifecycle_reaches_fanout_once",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/test_notification_families_f3.py::test_catalog_extends_stable_families_with_external_channels_off_and_personal_inbox_on",
+    "once_or_absence": false
+   }
+  ],
+  "schedule_updated": [
+   {
+    "citation": "tests/maintenance/test_notifications.py::test_each_maintenance_service_lifecycle_reaches_fanout_once",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/test_notification_families_f3.py::test_catalog_extends_stable_families_with_external_channels_off_and_personal_inbox_on",
+    "once_or_absence": false
+   }
+  ],
+  "scheduled": [
+   {
+    "citation": "tests/p3_wire/test_notifications.py::test_stocktake_legacy_mirror_and_envelope_share_one_inbox_identity",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/p2_n_other/test_operations.py::test_stocktake_rows_only_reach_inventory_authority",
+    "once_or_absence": true
+   }
+  ],
+  "scheduled_report": [
+   {
+    "citation": "tests/p3_wire/test_notifications.py::test_followup_events_are_available_in_catalog",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/test_api_key_resolution_notifications_w0.py::test_api_access_catalog_preserves_defaults_and_can_be_muted_via_scoped_api",
+    "once_or_absence": false
+   }
+  ],
+  "series_cancelled": [
+   {
+    "citation": "tests/events/test_notice_proofs_d15_series.py::test_series_cancelled_reaches_registered_waitlisted_and_pending_owners_only",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/events/test_notice_proofs_d15_series.py::test_publish_cancel_and_complete_notify_once_and_a_refused_transition_none",
+    "once_or_absence": true
+   }
+  ],
+  "series_completed": [
+   {
+    "citation": "tests/events/test_notice_proofs_d15_series.py::test_series_completed_reaches_registered_and_attended_owners_only",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/events/test_notice_proofs_d15_series.py::test_publish_cancel_and_complete_notify_once_and_a_refused_transition_none",
+    "once_or_absence": true
+   }
+  ],
+  "series_generation_failed": [
+   {
+    "citation": "tests/events/test_notice_proofs_d15_series.py::test_a_failed_extension_notifies_staff_of_that_series_only_and_a_healthy_one_none",
+    "once_or_absence": true
+   }
+  ],
+  "series_published": [
+   {
+    "citation": "tests/events/test_notice_proofs_d15_series.py::test_series_published_reaches_registered_waitlisted_and_pending_owners_only",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/events/test_notice_proofs_d15_series.py::test_publish_cancel_and_complete_notify_once_and_a_refused_transition_none",
+    "once_or_absence": true
+   }
+  ],
+  "settlement_awaiting_confirmation": [
+   {
+    "citation": "tests/payments/test_notice_proofs_d15_ledger.py::test_settlement_awaiting_confirmation_reaches_only_the_confirmers_once_and_a_second_proposal_none",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/payments/test_notice_623_settlement.py::test_the_proposer_is_skipped_whoever_proposes_and_a_refused_or_replayed_proposal_adds_none",
+    "once_or_absence": true
+   }
+  ],
+  "shop_low_stock": [
+   {
+    "citation": "tests/shop/test_notice_proofs_d15_shop.py::test_shop_low_stock_reaches_exactly_the_shop_authority_once_and_not_above_the_reorder_point",
+    "once_or_absence": true
+   }
+  ],
+  "shop_order_cancelled": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "shop_order_collected": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/open_items_0120/test_misc_batch1.py::test_a43_four_member_events_have_reviewed_addressed_projections",
+    "once_or_absence": false
+   }
+  ],
+  "shop_order_lapsed": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "shop_order_new": [
+   {
+    "citation": "tests/open_items_0120/test_misc_batch1.py::test_c29_shop_notices_stay_under_payments_but_display_as_shop",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/completeness/test_followups_248.py::test_inbox_display_families_carve_shop_and_safety_out_of_their_storage_family",
+    "once_or_absence": false
+   }
+  ],
+  "shop_order_paid": [
+   {
+    "citation": "tests/modules/test_notification_source_map.py::test_event_live_is_false_only_while_its_capability_is_off",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "shop_order_pickup_moved": [
+   {
+    "citation": "tests/shop/test_notice_proofs_d15_shop.py::test_shop_order_pickup_moved_queues_one_webhook_and_a_refused_or_replayed_move_queues_none",
+    "once_or_absence": true
+   }
+  ],
+  "shop_order_pickup_moved_to_space": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "shop_order_placed": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "shop_order_ready": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "shop_order_ready_for_pickup": [
+   {
+    "citation": "tests/shop/test_receipt_delivery_branches_cx4.py::test_shop_webhook_insert_failure_is_safe_and_shop_off_does_not_dispatch",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/shop/test_pickup_interrupted_webhooks_221h.py::test_order_webhook_queues_ids_only_and_stays_off_when_the_webhook_cell_is_off",
+    "once_or_absence": false
+   }
+  ],
+  "shop_order_receipt": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "shop_order_unfulfilled": [
+   {
+    "citation": "tests/shop/test_notice_proofs_d15_shop.py::test_shop_order_unfulfilled_tells_shop_staff_once_and_a_filled_or_replayed_order_adds_none",
+    "once_or_absence": true
+   }
+  ],
+  "space_suspended": [
+   {
+    "citation": "tests/space_controls/test_notice_proofs_d15_space.py::test_space_suspended_mails_exactly_the_space_managers_once_and_a_refused_or_repeated_suspend_adds_none",
+    "once_or_absence": true
+   }
+  ],
+  "staff_role_changed": [
+   {
+    "citation": "tests/notifications/test_security_money_preferences.py::test_optional_event_roundtrip_and_locked_platform_reasons",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "staff_role_granted": [
+   {
+    "citation": "tests/notifications/test_security_money_preferences.py::test_optional_event_roundtrip_and_locked_platform_reasons",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/notifications/test_fix4_security_chat.py::test_real_optional_staff_gain_retains_chat_and_event_optouts",
+    "once_or_absence": false
+   }
+  ],
+  "staff_role_revoked": [
+   {
+    "citation": "tests/accounts/test_authority_change_notifications.py::test_grant_change_revoke_confirmations_without_membership_module",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "stage_form.incomplete_warning": [
+   {
+    "citation": "tests/events/staged_forms/test_notice_proofs_d15_warning.py::test_a_warn_form_tells_the_participant_once_and_a_block_or_ignored_form_none",
+    "once_or_absence": true
+   }
+  ],
+  "stage_not_shortlisted": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "stage_shortlisted": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "started": [
+   {
+    "citation": "tests/test_b7a_kernel_emails.py::test_kernel_printer_lifecycle_uses_printing_templates_and_honours_mutes",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/test_email_notification_mutes.py::test_staff_role_mute_excludes_printing_role_only_when_event_is_supplied",
+    "once_or_absence": false
+   }
+  ],
+  "stock_transfer": [
+   {
+    "citation": "tests/comp1/test_notice_wiring_comp1.py::test_stock_transfer_tells_the_receiving_spaces_staff_only",
+    "once_or_absence": true
+   }
+  ],
+  "subdomain_request_resolved": [
+   {
+    "citation": "tests/p3_wire/test_notifications.py::test_followup_events_are_available_in_catalog",
+    "once_or_absence": false
+   },
+   {
+    "citation": "tests/test_api_key_resolution_notifications_w0.py::test_api_access_catalog_preserves_defaults_and_can_be_muted_via_scoped_api",
+    "once_or_absence": false
+   }
+  ],
+  "submit": [
+   {
+    "citation": "tests/events/test_runtime_r26_http_cx11a.py::test_encrypted_cold_application_reloads_edits_and_submits",
+    "once_or_absence": true
+   }
+  ],
+  "submitted": [
+   {
+    "citation": "tests/test_notification_fanout.py::test_async_registers_one_callback_and_sync_returns_counts",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/notifications/test_timing_switches_cx11b_p2.py::test_escalation_worker_skips_off_then_escalates_retained_notice_exactly_once",
+    "once_or_absence": true
+   }
+  ],
+  "supervised_session": [
+   {
+    "citation": "tests/comp1/test_notice_wiring_comp1.py::test_supervised_session_tells_only_the_added_supervisee_and_not_after_removal",
+    "once_or_absence": true
+   }
+  ],
+  "team_disbanded": [
+   {
+    "citation": "tests/events/test_team_replay_r41_cx11a.py::test_team_receipt_replays_after_live_version_changes_but_never_authorizes_new_intent",
+    "once_or_absence": true
+   }
+  ],
+  "team_eligibility_changed": [
+   {
+    "citation": "tests/events/test_notice_proofs_d15_teams.py::test_an_ended_offer_tells_the_remaining_roster_about_eligibility_once_and_a_refusal_none",
+    "once_or_absence": true
+   }
+  ],
+  "team_invited": [
+   {
+    "citation": "tests/events/test_notice_proofs_d15_teams.py::test_an_identified_invitation_notifies_the_verified_account_once_and_other_shapes_none",
+    "once_or_absence": true
+   }
+  ],
+  "team_join_declined": [
+   {
+    "citation": "tests/events/test_notice_proofs_d15_teams.py::test_declining_a_request_notifies_only_the_requester_and_a_second_decline_none",
+    "once_or_absence": true
+   }
+  ],
+  "team_join_requested": [
+   {
+    "citation": "tests/events/test_notice_proofs_d15_teams.py::test_join_request_notifies_only_the_leader_once_and_a_duplicate_request_none",
+    "once_or_absence": true
+   }
+  ],
+  "team_leadership_transferred": [
+   {
+    "citation": "tests/events/test_notice_proofs_d15_teams.py::test_the_leader_leaving_tells_the_successor_about_leadership_once",
+    "once_or_absence": true
+   }
+  ],
+  "team_member_removed": [
+   {
+    "citation": "tests/events/test_notice_proofs_d15_teams.py::test_removing_a_member_tells_only_that_member_and_removing_the_leader_none",
+    "once_or_absence": true
+   }
+  ],
+  "team_membership_updated": [
+   {
+    "citation": "tests/events/test_notice_proofs_d15_teams.py::test_a_member_leaving_tells_the_roster_once_and_a_replay_or_second_leave_none",
+    "once_or_absence": true
+   }
+  ],
+  "team_reopened": [
+   {
+    "citation": "tests/events/test_notice_proofs_d15_teams.py::test_reopening_a_team_tells_every_active_member_once_and_a_bad_reason_none",
+    "once_or_absence": true
+   }
+  ],
+  "tenant_import_failed": [
+   {
+    "citation": "tests/tenant_migration/test_import_failure_notifications.py::test_fenced_import_failure_is_operator_only_once_and_stale_attempt_is_silent",
+    "once_or_absence": true
+   }
+  ],
+  "ticket_claim_invite": [
+   {
+    "citation": "tests/events/test_settlement_invitation_delivery_r25_cx11a.py::test_settled_named_seat_has_one_recoverable_redacted_invitation",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/events/test_active_invitation_quota_r27_cx11a.py::test_active_invitation_requires_one_canonical_reservation_before_retry_claim_drain_or_delivery",
+    "once_or_absence": true
+   }
+  ],
+  "ticket_pay_link": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "ticket_transfer_received": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "ticket_type_changed": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "to_buy_created": [
+   {
+    "citation": "tests/procurement/test_notice_proofs_d15_to_buy.py::test_to_buy_created_tells_exactly_the_stock_staff_once_and_a_replay_or_refused_draft_adds_none",
+    "once_or_absence": true
+   }
+  ],
+  "uncollected": [
+   {
+    "citation": "tests/machines/test_notice_proofs_d15_jobs_b.py::test_uncollected_notifies_owner_and_staff_once_after_fourteen_days_and_never_early_or_twice",
+    "once_or_absence": true
+   }
+  ],
+  "verified": [
+   {
+    "citation": "tests/makerspaces/test_membership_notifications_j3.py::test_verification_sends_a_member_only_email_once",
+    "once_or_absence": true
+   },
+   {
+    "citation": "tests/p2_n_other/test_membership.py::test_repeat_verification_does_not_suppress_the_original_notice",
+    "once_or_absence": true
+   }
+  ],
+  "vouched": [
+   {
+    "citation": "tests/p3_wire/test_notifications.py::test_followup_events_are_available_in_catalog",
+    "once_or_absence": false
+   }
+  ],
+  "waitlist_offer": [
+   {
+    "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
+    "once_or_absence": false
+   }
+  ],
+  "warranty_expiring": [
+   {
+    "citation": "tests/comp1/test_notice_wiring_comp1.py::test_warranty_expiring_is_announced_once_per_expiry_date_and_only_for_the_hosts_capability",
+    "once_or_absence": true
+   }
+  ],
+  "withdraw": [
+   {
+    "citation": "tests/events/programme/submissions/test_notice_proofs_d15_submissions.py::test_withdrawing_tells_the_team_once_and_a_replay_or_second_withdraw_none",
+    "once_or_absence": true
+   }
+  ],
+  "work_order_assigned": [
+   {
+    "citation": "tests/comp1/test_notice_wiring_comp1.py::test_work_order_assignment_tells_only_the_assignee_and_opening_one_for_yourself_tells_nobody",
+    "once_or_absence": true
+   }
+  ]
+ }
+}

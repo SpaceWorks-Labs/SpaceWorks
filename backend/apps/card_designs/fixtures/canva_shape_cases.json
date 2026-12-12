@@ -1,0 +1,1016 @@
+{
+ "cases": [
+  {
+   "expected": {
+    "heads": [],
+    "line": [
+     0.0,
+     0.3,
+     40,
+     0.3
+    ]
+   },
+   "id": "line/40x0.6/0.3/None",
+   "input": {
+    "arrow": null,
+    "height_mm": 0.6,
+    "stroke_mm": 0.3,
+    "width_mm": 40
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [
+     [
+      [
+       0.0,
+       0.3
+      ],
+      [
+       2.0,
+       -0.5
+      ],
+      [
+       2.0,
+       1.1
+      ]
+     ]
+    ],
+    "line": [
+     1.6,
+     0.3,
+     40,
+     0.3
+    ]
+   },
+   "id": "line/40x0.6/0.3/start",
+   "input": {
+    "arrow": "start",
+    "height_mm": 0.6,
+    "stroke_mm": 0.3,
+    "width_mm": 40
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [
+     [
+      [
+       40,
+       0.3
+      ],
+      [
+       38.0,
+       -0.5
+      ],
+      [
+       38.0,
+       1.1
+      ]
+     ]
+    ],
+    "line": [
+     0.0,
+     0.3,
+     38.4,
+     0.3
+    ]
+   },
+   "id": "line/40x0.6/0.3/end",
+   "input": {
+    "arrow": "end",
+    "height_mm": 0.6,
+    "stroke_mm": 0.3,
+    "width_mm": 40
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [
+     [
+      [
+       0.0,
+       0.3
+      ],
+      [
+       2.0,
+       -0.5
+      ],
+      [
+       2.0,
+       1.1
+      ]
+     ],
+     [
+      [
+       40,
+       0.3
+      ],
+      [
+       38.0,
+       -0.5
+      ],
+      [
+       38.0,
+       1.1
+      ]
+     ]
+    ],
+    "line": [
+     1.6,
+     0.3,
+     38.4,
+     0.3
+    ]
+   },
+   "id": "line/40x0.6/0.3/both",
+   "input": {
+    "arrow": "both",
+    "height_mm": 0.6,
+    "stroke_mm": 0.3,
+    "width_mm": 40
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [],
+    "line": [
+     0.0,
+     0.3,
+     40,
+     0.3
+    ]
+   },
+   "id": "line/40x0.6/1.0/None",
+   "input": {
+    "arrow": null,
+    "height_mm": 0.6,
+    "stroke_mm": 1.0,
+    "width_mm": 40
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [
+     [
+      [
+       0.0,
+       0.3
+      ],
+      [
+       4.0,
+       -1.3
+      ],
+      [
+       4.0,
+       1.9
+      ]
+     ]
+    ],
+    "line": [
+     3.2,
+     0.3,
+     40,
+     0.3
+    ]
+   },
+   "id": "line/40x0.6/1.0/start",
+   "input": {
+    "arrow": "start",
+    "height_mm": 0.6,
+    "stroke_mm": 1.0,
+    "width_mm": 40
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [
+     [
+      [
+       40,
+       0.3
+      ],
+      [
+       36.0,
+       -1.3
+      ],
+      [
+       36.0,
+       1.9
+      ]
+     ]
+    ],
+    "line": [
+     0.0,
+     0.3,
+     36.8,
+     0.3
+    ]
+   },
+   "id": "line/40x0.6/1.0/end",
+   "input": {
+    "arrow": "end",
+    "height_mm": 0.6,
+    "stroke_mm": 1.0,
+    "width_mm": 40
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [
+     [
+      [
+       0.0,
+       0.3
+      ],
+      [
+       4.0,
+       -1.3
+      ],
+      [
+       4.0,
+       1.9
+      ]
+     ],
+     [
+      [
+       40,
+       0.3
+      ],
+      [
+       36.0,
+       -1.3
+      ],
+      [
+       36.0,
+       1.9
+      ]
+     ]
+    ],
+    "line": [
+     3.2,
+     0.3,
+     36.8,
+     0.3
+    ]
+   },
+   "id": "line/40x0.6/1.0/both",
+   "input": {
+    "arrow": "both",
+    "height_mm": 0.6,
+    "stroke_mm": 1.0,
+    "width_mm": 40
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [],
+    "line": [
+     0.0,
+     0.3,
+     40,
+     0.3
+    ]
+   },
+   "id": "line/40x0.6/2.5/None",
+   "input": {
+    "arrow": null,
+    "height_mm": 0.6,
+    "stroke_mm": 2.5,
+    "width_mm": 40
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [
+     [
+      [
+       0.0,
+       0.3
+      ],
+      [
+       10.0,
+       -3.7
+      ],
+      [
+       10.0,
+       4.3
+      ]
+     ]
+    ],
+    "line": [
+     8.0,
+     0.3,
+     40,
+     0.3
+    ]
+   },
+   "id": "line/40x0.6/2.5/start",
+   "input": {
+    "arrow": "start",
+    "height_mm": 0.6,
+    "stroke_mm": 2.5,
+    "width_mm": 40
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [
+     [
+      [
+       40,
+       0.3
+      ],
+      [
+       30.0,
+       -3.7
+      ],
+      [
+       30.0,
+       4.3
+      ]
+     ]
+    ],
+    "line": [
+     0.0,
+     0.3,
+     32.0,
+     0.3
+    ]
+   },
+   "id": "line/40x0.6/2.5/end",
+   "input": {
+    "arrow": "end",
+    "height_mm": 0.6,
+    "stroke_mm": 2.5,
+    "width_mm": 40
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [
+     [
+      [
+       0.0,
+       0.3
+      ],
+      [
+       10.0,
+       -3.7
+      ],
+      [
+       10.0,
+       4.3
+      ]
+     ],
+     [
+      [
+       40,
+       0.3
+      ],
+      [
+       30.0,
+       -3.7
+      ],
+      [
+       30.0,
+       4.3
+      ]
+     ]
+    ],
+    "line": [
+     8.0,
+     0.3,
+     32.0,
+     0.3
+    ]
+   },
+   "id": "line/40x0.6/2.5/both",
+   "input": {
+    "arrow": "both",
+    "height_mm": 0.6,
+    "stroke_mm": 2.5,
+    "width_mm": 40
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [],
+    "line": [
+     0.0,
+     1.5,
+     25,
+     1.5
+    ]
+   },
+   "id": "line/25x3/0.3/None",
+   "input": {
+    "arrow": null,
+    "height_mm": 3,
+    "stroke_mm": 0.3,
+    "width_mm": 25
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [
+     [
+      [
+       0.0,
+       1.5
+      ],
+      [
+       2.0,
+       0.7
+      ],
+      [
+       2.0,
+       2.3
+      ]
+     ]
+    ],
+    "line": [
+     1.6,
+     1.5,
+     25,
+     1.5
+    ]
+   },
+   "id": "line/25x3/0.3/start",
+   "input": {
+    "arrow": "start",
+    "height_mm": 3,
+    "stroke_mm": 0.3,
+    "width_mm": 25
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [
+     [
+      [
+       25,
+       1.5
+      ],
+      [
+       23.0,
+       0.7
+      ],
+      [
+       23.0,
+       2.3
+      ]
+     ]
+    ],
+    "line": [
+     0.0,
+     1.5,
+     23.4,
+     1.5
+    ]
+   },
+   "id": "line/25x3/0.3/end",
+   "input": {
+    "arrow": "end",
+    "height_mm": 3,
+    "stroke_mm": 0.3,
+    "width_mm": 25
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [
+     [
+      [
+       0.0,
+       1.5
+      ],
+      [
+       2.0,
+       0.7
+      ],
+      [
+       2.0,
+       2.3
+      ]
+     ],
+     [
+      [
+       25,
+       1.5
+      ],
+      [
+       23.0,
+       0.7
+      ],
+      [
+       23.0,
+       2.3
+      ]
+     ]
+    ],
+    "line": [
+     1.6,
+     1.5,
+     23.4,
+     1.5
+    ]
+   },
+   "id": "line/25x3/0.3/both",
+   "input": {
+    "arrow": "both",
+    "height_mm": 3,
+    "stroke_mm": 0.3,
+    "width_mm": 25
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [],
+    "line": [
+     0.0,
+     1.5,
+     25,
+     1.5
+    ]
+   },
+   "id": "line/25x3/1.0/None",
+   "input": {
+    "arrow": null,
+    "height_mm": 3,
+    "stroke_mm": 1.0,
+    "width_mm": 25
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [
+     [
+      [
+       0.0,
+       1.5
+      ],
+      [
+       4.0,
+       -0.1
+      ],
+      [
+       4.0,
+       3.1
+      ]
+     ]
+    ],
+    "line": [
+     3.2,
+     1.5,
+     25,
+     1.5
+    ]
+   },
+   "id": "line/25x3/1.0/start",
+   "input": {
+    "arrow": "start",
+    "height_mm": 3,
+    "stroke_mm": 1.0,
+    "width_mm": 25
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [
+     [
+      [
+       25,
+       1.5
+      ],
+      [
+       21.0,
+       -0.1
+      ],
+      [
+       21.0,
+       3.1
+      ]
+     ]
+    ],
+    "line": [
+     0.0,
+     1.5,
+     21.8,
+     1.5
+    ]
+   },
+   "id": "line/25x3/1.0/end",
+   "input": {
+    "arrow": "end",
+    "height_mm": 3,
+    "stroke_mm": 1.0,
+    "width_mm": 25
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [
+     [
+      [
+       0.0,
+       1.5
+      ],
+      [
+       4.0,
+       -0.1
+      ],
+      [
+       4.0,
+       3.1
+      ]
+     ],
+     [
+      [
+       25,
+       1.5
+      ],
+      [
+       21.0,
+       -0.1
+      ],
+      [
+       21.0,
+       3.1
+      ]
+     ]
+    ],
+    "line": [
+     3.2,
+     1.5,
+     21.8,
+     1.5
+    ]
+   },
+   "id": "line/25x3/1.0/both",
+   "input": {
+    "arrow": "both",
+    "height_mm": 3,
+    "stroke_mm": 1.0,
+    "width_mm": 25
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [],
+    "line": [
+     0.0,
+     1.5,
+     25,
+     1.5
+    ]
+   },
+   "id": "line/25x3/2.5/None",
+   "input": {
+    "arrow": null,
+    "height_mm": 3,
+    "stroke_mm": 2.5,
+    "width_mm": 25
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [
+     [
+      [
+       0.0,
+       1.5
+      ],
+      [
+       10.0,
+       -2.5
+      ],
+      [
+       10.0,
+       5.5
+      ]
+     ]
+    ],
+    "line": [
+     8.0,
+     1.5,
+     25,
+     1.5
+    ]
+   },
+   "id": "line/25x3/2.5/start",
+   "input": {
+    "arrow": "start",
+    "height_mm": 3,
+    "stroke_mm": 2.5,
+    "width_mm": 25
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [
+     [
+      [
+       25,
+       1.5
+      ],
+      [
+       15.0,
+       -2.5
+      ],
+      [
+       15.0,
+       5.5
+      ]
+     ]
+    ],
+    "line": [
+     0.0,
+     1.5,
+     17.0,
+     1.5
+    ]
+   },
+   "id": "line/25x3/2.5/end",
+   "input": {
+    "arrow": "end",
+    "height_mm": 3,
+    "stroke_mm": 2.5,
+    "width_mm": 25
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "heads": [
+     [
+      [
+       0.0,
+       1.5
+      ],
+      [
+       10.0,
+       -2.5
+      ],
+      [
+       10.0,
+       5.5
+      ]
+     ],
+     [
+      [
+       25,
+       1.5
+      ],
+      [
+       15.0,
+       -2.5
+      ],
+      [
+       15.0,
+       5.5
+      ]
+     ]
+    ],
+    "line": [
+     8.0,
+     1.5,
+     17.0,
+     1.5
+    ]
+   },
+   "id": "line/25x3/2.5/both",
+   "input": {
+    "arrow": "both",
+    "height_mm": 3,
+    "stroke_mm": 2.5,
+    "width_mm": 25
+   },
+   "kind": "line"
+  },
+  {
+   "expected": {
+    "array": [
+     0.9,
+     0.6
+    ],
+    "cap": "butt"
+   },
+   "id": "dash/dashed/0.3",
+   "input": {
+    "dash": "dashed",
+    "stroke_mm": 0.3
+   },
+   "kind": "dash"
+  },
+  {
+   "expected": {
+    "array": [
+     3.6,
+     2.4
+    ],
+    "cap": "butt"
+   },
+   "id": "dash/dashed/1.2",
+   "input": {
+    "dash": "dashed",
+    "stroke_mm": 1.2
+   },
+   "kind": "dash"
+  },
+  {
+   "expected": {
+    "array": [
+     0.001,
+     0.6
+    ],
+    "cap": "round"
+   },
+   "id": "dash/dotted/0.3",
+   "input": {
+    "dash": "dotted",
+    "stroke_mm": 0.3
+   },
+   "kind": "dash"
+  },
+  {
+   "expected": {
+    "array": [
+     0.001,
+     2.4
+    ],
+    "cap": "round"
+   },
+   "id": "dash/dotted/1.2",
+   "input": {
+    "dash": "dotted",
+    "stroke_mm": 1.2
+   },
+   "kind": "dash"
+  },
+  {
+   "expected": {
+    "array": [],
+    "cap": "butt"
+   },
+   "id": "dash/None/0.3",
+   "input": {
+    "dash": null,
+    "stroke_mm": 0.3
+   },
+   "kind": "dash"
+  },
+  {
+   "expected": {
+    "array": [],
+    "cap": "butt"
+   },
+   "id": "dash/None/1.2",
+   "input": {
+    "dash": null,
+    "stroke_mm": 1.2
+   },
+   "kind": "dash"
+  },
+  {
+   "expected": {
+    "points": [
+     [
+      0.4,
+      12
+     ],
+     [
+      0.4,
+      0.4
+     ],
+     [
+      12,
+      0.4
+     ]
+    ]
+   },
+   "id": "bracket/12x12/0.8",
+   "input": {
+    "height_mm": 12,
+    "stroke_mm": 0.8,
+    "width_mm": 12
+   },
+   "kind": "bracket"
+  },
+  {
+   "expected": {
+    "cx": 6.0,
+    "cy": 6.0,
+    "r": 5.6
+   },
+   "id": "ring/12x12/0.8",
+   "input": {
+    "height_mm": 12,
+    "stroke_mm": 0.8,
+    "width_mm": 12
+   },
+   "kind": "ring"
+  },
+  {
+   "expected": {
+    "points": [
+     [
+      0.15,
+      8
+     ],
+     [
+      0.15,
+      0.15
+     ],
+     [
+      20,
+      0.15
+     ]
+    ]
+   },
+   "id": "bracket/20x8/0.3",
+   "input": {
+    "height_mm": 8,
+    "stroke_mm": 0.3,
+    "width_mm": 20
+   },
+   "kind": "bracket"
+  },
+  {
+   "expected": {
+    "cx": 10.0,
+    "cy": 4.0,
+    "r": 3.85
+   },
+   "id": "ring/20x8/0.3",
+   "input": {
+    "height_mm": 8,
+    "stroke_mm": 0.3,
+    "width_mm": 20
+   },
+   "kind": "ring"
+  },
+  {
+   "expected": {
+    "points": [
+     [
+      0.75,
+      14
+     ],
+     [
+      0.75,
+      0.75
+     ],
+     [
+      6,
+      0.75
+     ]
+    ]
+   },
+   "id": "bracket/6x14/1.5",
+   "input": {
+    "height_mm": 14,
+    "stroke_mm": 1.5,
+    "width_mm": 6
+   },
+   "kind": "bracket"
+  },
+  {
+   "expected": {
+    "cx": 3.0,
+    "cy": 7.0,
+    "r": 2.25
+   },
+   "id": "ring/6x14/1.5",
+   "input": {
+    "height_mm": 14,
+    "stroke_mm": 1.5,
+    "width_mm": 6
+   },
+   "kind": "ring"
+  }
+ ],
+ "description": "Arrowhead, dash, bracket and ring geometry of apps.card_designs.studio_geometry."
+}

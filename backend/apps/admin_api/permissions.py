@@ -1,6 +1,9 @@
+from django.http import Http404
+from django.utils.translation import gettext
 from rest_framework.permissions import BasePermission
 from rest_framework.exceptions import PermissionDenied
 
+from apps.accounts.staff_identity import has_staff_role, is_person
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.makerspaces.origin_scope import (
@@ -49,40 +52,70 @@ def require_action(user, action, makerspace_id):
         raise PermissionDenied()
 
 
+def _row_space(row, field):
+    space = row
+    for part in field.split("__"):
+        space = getattr(space, part)
+    return space
+
+
+def gate_local_action(user, action, queryset, *, field="makerspace_id", before=None, **lookup):
+    """Resolve a row for staff of its space, then refuse exactly 403 without the action (593, 733).
+
+    Staff (``has_staff_standing``) in the row's space but without ``action`` get 403 permission_denied;
+    members, borrowers, non-staff grants, actors with no standing and rows that do not exist, keep the 404 (481/494). Call it BEFORE a
+    narrower lookup (role scope, module gate, validation) so that lookup never decides the code.
+
+    ``before(space_id)`` runs only on the 403 path, after standing is proven and before the refusal: pass the
+    surface's module/feature guard so the 448 SurfaceOff 404 still answers ahead of the 403 (593, 622).
+    """
+    def deny(space):
+        if before is not None:
+            before(getattr(space, "pk", space))
+        raise PermissionDenied()
+
+    from apps.accounts.tenant_refusal import has_staff_standing
+    row = rbac.scope_by_action_or_local_staff(user, action, queryset, field=field).filter(**lookup).first()
+    if row is None:
+        hidden = queryset.filter(**lookup).first()
+        if hidden is not None and has_staff_standing(user, _row_space(hidden, field)):
+            deny(_row_space(hidden, field))
+        raise Http404
+    if not rbac.can(user, action, _row_space(row, field)):
+        deny(_row_space(row, field))
+    return row
+
+
+def deny_local(user, makerspace_id, *, before=None):
+    """Refuse an actor who holds none of a surface's ANY-of actions: 403 with STAFF standing, else 404 (593(1), 733).
+
+    The ANY-of twin of the refusal half of ``gate_local_action`` for guards that ask "holds at least one of these
+    actions" (or "holds both"), where no single action can be handed to ``gate_local_action``. ``before`` runs on the
+    403 path only, so the surface's module/feature 404 still answers first (673); no standing keeps the plain 404.
+    """
+    from apps.accounts.tenant_refusal import has_staff_standing
+    if has_staff_standing(user, makerspace_id):
+        if before is not None:
+            before(makerspace_id)
+        raise PermissionDenied()
+    raise Http404
+
+
+def gate_local_any_action(user, actions, queryset, *, field="makerspace_id", before=None, **lookup):
+    """``gate_local_action`` for a surface admitted by ANY of ``actions``: missing row 404, standing without all 403."""
+    row = queryset.filter(**lookup).first()
+    if row is None:
+        raise Http404
+    space = _row_space(row, field)
+    if not any(rbac.can(user, action, space) for action in actions):
+        deny_local(user, getattr(space, "pk", space), before=before)
+    return row
+
+
 def require_user_access_mutation(actor, target):
-    hidden_memberships = target.makerspace_memberships.filter(
-        makerspace__superadmin_access_enabled=False,
-    ).values_list("makerspace_id", flat=True)
-    for makerspace_id in hidden_memberships:
-        if not rbac.can(actor, rbac.Action.MANAGE_MAKERSPACE, makerspace_id):
-            raise PermissionDenied(
-                "This user belongs to a makerspace that turned off superadmin access."
-            )
-
-
-def require_makerspace_superadmin_access(actor, makerspace):
-    if (
-        not makerspace.superadmin_access_enabled
-        and not rbac.can(actor, rbac.Action.MANAGE_MAKERSPACE, makerspace.pk)
-    ):
-        raise PermissionDenied("This makerspace turned off superadmin access.")
-
-
-def hidden_space_manager_reset_break_glass(target):
-    memberships = list(target.makerspace_memberships.select_related("makerspace"))
-    hidden = [
-        membership
-        for membership in memberships
-        if not membership.makerspace.superadmin_access_enabled
-    ]
-    if not hidden:
-        return False
-    allowed = len(hidden) == len(memberships) and all(
-        rbac.can(target, rbac.Action.MANAGE_MAKERSPACE, membership.makerspace_id)
-        for membership in memberships
-    )
-    if not allowed:
+    # A person holding staff roles is managed through the staff-role lifecycle, so the
+    # community restrict/restore switch never silently removes someone's staff access.
+    if not is_person(target) or has_staff_role(target):
         raise PermissionDenied(
-            "Cannot reset a user who belongs to a makerspace that turned off superadmin access."
+            gettext("Staff and platform accounts cannot use community access changes.")
         )
-    return True

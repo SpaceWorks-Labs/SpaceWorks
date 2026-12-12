@@ -32,6 +32,7 @@ class MachineSetStatusView(APIView):
         summary='Set a machine status',
         request=SetStatusSerializer,
         responses={
+            403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."),
             200: MachineSerializer,
             400: OpenApiResponse(description='Invalid machine status.'),
         },
@@ -46,6 +47,8 @@ class MachineSetStatusView(APIView):
             machine,
             request.user,
             serializer.validated_data['status'],
+            reason=serializer.validated_data['reason'],
+            expected_back_at=serializer.validated_data['expected_back_at'],
         )
         return Response(MachineSerializer(machine, context={'request': request}).data)
 
@@ -57,7 +60,7 @@ class MachineRetireView(APIView):
         tags=['Admin machines'],
         summary='Retire a machine',
         request=None,
-        responses={200: MachineSerializer},
+        responses={409: OpenApiResponse(description="machine_has_live_work: upcoming bookings or accepted jobs depend on this machine; booking_ids and service_request_ids name them (decision 1124)."), 403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."), 200: MachineSerializer},
     )
     def post(self, request, pk, *args, **kwargs):
         machine = _resolved_machine(request.user, pk)
@@ -73,7 +76,7 @@ class MachineUnretireView(APIView):
         tags=['Admin machines'],
         summary='Reactivate a retired machine',
         request=None,
-        responses={200: MachineSerializer},
+        responses={403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."), 200: MachineSerializer},
     )
     def post(self, request, pk, *args, **kwargs):
         machine = _resolved_machine(request.user, pk)
@@ -89,7 +92,7 @@ class MachineUsageView(APIView):
         tags=['Admin machines'],
         summary='List machine usage entries',
         request=None,
-        responses={200: MachineUsageEntrySerializer(many=True)},
+        responses={403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."), 200: MachineUsageEntrySerializer(many=True)},
     )
     def get(self, request, pk, *args, **kwargs):
         machine = _resolved_machine(request.user, pk)
@@ -101,6 +104,7 @@ class MachineUsageView(APIView):
         summary='Log machine usage',
         request=LogUsageSerializer,
         responses={
+            403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."),
             201: MachineUsageEntrySerializer,
             400: OpenApiResponse(description='Invalid usage entry.'),
         },
@@ -117,6 +121,7 @@ class MachineUsageView(APIView):
             request.user,
             data['hours'],
             data.get('note', ''),
+            member=data.get('member'), started_at=data.get('started_at'),
         )
         return Response(
             MachineUsageEntrySerializer(entry).data,
@@ -131,7 +136,7 @@ class MachineErrorLogView(APIView):
         tags=['Admin machines'],
         summary='List machine error logs',
         request=None,
-        responses={200: MachineErrorLogSerializer(many=True)},
+        responses={403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."), 200: MachineErrorLogSerializer(many=True)},
     )
     def get(self, request, pk, *args, **kwargs):
         machine = _resolved_machine(request.user, pk)
@@ -143,6 +148,7 @@ class MachineErrorLogView(APIView):
         summary='Log a machine error',
         request=LogErrorSerializer,
         responses={
+            403: OpenApiResponse(description="Staff in this makerspace without manage_machines (593(1), 744). An unknown machine, one outside your scope, a foreign makerspace or a non-staff caller answers 404."),
             201: MachineErrorLogSerializer,
             400: OpenApiResponse(description='Invalid error log.'),
         },

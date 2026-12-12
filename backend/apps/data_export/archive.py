@@ -8,6 +8,8 @@ from decimal import Decimal
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
 
+from apps.operations.report_exports import _export_cell
+
 from .errors import ExportIntegrityError
 from .fields import EXTERNAL_REFERENCES
 from .pii_raw import mapped_field_names
@@ -75,12 +77,12 @@ def project_row(
             value = external_writer.project_closure(row, source, value)
         if reference_writer is not None:
             value = reference_writer.project(row, source, value)
-        projected[column.name] = csv_value(
-            transform_value(
-                dataset.model, source, column.disposition, value,
-                row=row, external_writer=external_writer,
-            )
+        value = transform_value(
+            dataset.model, source, column.disposition, value, row=row, external_writer=external_writer,
         )
+        if dataset.fidelity is Fidelity.REDACTED:
+            value = _export_cell(value)
+        projected[column.name] = csv_value(value)
     return projected
 
 

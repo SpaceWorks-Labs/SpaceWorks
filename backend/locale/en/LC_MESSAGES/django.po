@@ -537,6 +537,15 @@ msgid ""
 "off never removes a passkey, and nobody is ever required to have one."
 msgstr ""
 
+msgid "OpenID Connect"
+msgstr ""
+
+msgid "Supabase Auth"
+msgstr ""
+
+msgid "Firebase Auth"
+msgstr ""
+
 msgid "Delivery unknown"
 msgstr ""
 
@@ -15155,6 +15164,9 @@ msgstr ""
 msgid "Evidence has not been uploaded."
 msgstr ""
 
+msgid "Awaiting staff grading"
+msgstr ""
+
 msgid ""
 "This test was edited while you were taking it. Reload it and answer again; "
 "no attempt was used."
@@ -19243,6 +19255,9 @@ msgid "Converted from a certification"
 msgstr ""
 
 msgid "Machine type must be global or belong to this makerspace."
+msgstr ""
+
+msgid "Tagged out"
 msgstr ""
 
 msgid "A closed downtime period is final."
@@ -23768,6 +23783,16 @@ msgid ""
 "switch."
 msgstr ""
 
+#, fuzzy
+#| msgid "Reimbursement requested"
+msgid "Join request"
+msgstr "Reimbursement requested"
+
+#, fuzzy
+#| msgid "Payout approved"
+msgid "Renewal re-ask"
+msgstr "Payout approved"
+
 #, python-format
 msgid "%(space)s needs a few more details from you"
 msgstr ""
@@ -23823,6 +23848,9 @@ msgstr ""
 msgid ""
 "Still waiting for staff: a %(label)s notice has not been opened for 30 "
 "minutes. Open the staff console to act on it."
+msgstr ""
+
+msgid "Everyone (also on the public page)"
 msgstr ""
 
 msgid "The notice must end after it starts."

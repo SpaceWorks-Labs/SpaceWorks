@@ -17,7 +17,6 @@ from django.db.models import Q
 from apps.inventory import public_image_storage
 from apps.makerspaces.account_profile_read import account_is_listable, build_payload
 from apps.makerspaces.models import AccountProfile, MakerspaceMembership
-from apps.makerspaces.profile_services import display_name_for, profile_activity
 
 
 def _listable(user, profile):
@@ -27,6 +26,9 @@ def _listable(user, profile):
 
 def directory(makerspace, query=""):
     """Visible members, plus a count of everyone who is not shown."""
+    # Imported here: profile_services re-exports this module, so a top-level import is a cycle.
+    from apps.makerspaces.profile_services import display_name_for
+
     memberships = MakerspaceMembership.objects.filter(
         makerspace=makerspace, status="active", user__is_active=True
     ).select_related("user", "user__account_profile")
@@ -96,5 +98,7 @@ def visible_profile(makerspace, membership_id, *, viewer=None, local_activity_on
         return None
     # Reads never create a row: a member with no profile yet has only the open, empty defaults.
     payload = build_payload(profile, "member", viewer) if profile is not None else _empty(membership.user)
+    from apps.makerspaces.profile_services import profile_activity
+
     activity = profile_activity(membership, local_only=local_activity_only) if payload["shown"]["events"] else {}
     return _legacy_shape(membership, payload, activity)

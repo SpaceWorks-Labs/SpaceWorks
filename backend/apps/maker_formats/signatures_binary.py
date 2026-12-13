@@ -38,17 +38,20 @@ def check_binary(reader, spec):
         from .signatures_zip import check_zip
         return check_zip(reader, spec)
     if ext == "stl":
-        binary = size >= 84 and size == 84 + 50 * struct.unpack_from("<I", p, 80)[0]
+        # Some exporters append a newline or padding after the last triangle; slicers ignore it.
+        facets = struct.unpack_from("<I", p, 80)[0] if size >= 84 else 0
+        binary = size >= 84 and 0 <= size - 84 - 50 * facets < 50
         if sub == "binary":
-            valid = binary and size > 84
+            valid = binary and facets >= 1
         elif not binary:
             from .signatures_text import text_prefix
-            text = text_prefix(reader, spec)
-            tail = reader.read(max(0, size - 512), min(size, 512))
+            text = text_prefix(reader, spec).lower()  # 3ds Max and older CAD write SOLID/FACET.
+            tail = reader.read(max(0, size - 512), min(size, 512)).lower()
             valid = text.lstrip().startswith("solid") and "facet normal" in text and b"endsolid" in tail
     elif ext == "dxf":
+        # Group 999 comments may precede the first SECTION (LightWave, VISION3D and others).
         valid = (p.startswith(b"AutoCAD Binary DXF\r\n\x1a\x00") if sub == "binary"
-                 else bool(re.match(br"\s*0\s*\r?\nSECTION\s*\r?\n", p)))
+                 else bool(re.match(br"(?:\s*999\s*\r?\n[^\r\n]*\r?\n)*\s*0\s*\r?\nSECTION\s*\r?\n", p)))
     elif sub == "pdf":
         valid = p.startswith(b"%PDF-") and b"%%EOF" in reader.read(max(0, size - 1024), min(1024, size))
         if valid:
@@ -63,7 +66,9 @@ def check_binary(reader, spec):
         valid = len(p) >= 12 and p[:4] == b"RIFF" and p[8:11].lower() == b"cdr"
     elif ext == "ply":
         encoding = {"ascii": b"ascii", "little": b"binary_little_endian", "big": b"binary_big_endian"}[sub]
-        valid = p.startswith(b"ply\nformat " + encoding + b" 1.0\n") and b"end_header\n" in p
+        # comment/obj_info lines may precede "format"; real writers pad lines and use CRLF.
+        valid = bool(re.match(br"ply[ \t]*\r?\n(?:(?:comment|obj_info)[^\n]*\n)*format[ \t]+" + encoding +
+                              br"[ \t]+1\.0[ \t]*\r?\n", p)) and bool(re.search(br"\nend_header[ \t]*\r?\n", p))
     elif ext == "bgcode":
         valid = len(p) >= 10 and p[:4] == b"GCDE" and struct.unpack_from("<I", p, 4)[0] == 1
     elif ext == "stpz":
@@ -85,7 +90,8 @@ def check_binary(reader, spec):
         else:
             valid = bool(re.match(br"BLENDER[_-][vV]\d{3}", p))
     elif ext == "dwg":
-        valid = size >= 32 and p[:6] in {b"AC1015", b"AC1018", b"AC1021", b"AC1024", b"AC1027", b"AC1032"}
+        valid = size >= 32 and p[:6] in {b"AC1012", b"AC1014", b"AC1015", b"AC1018",
+                                           b"AC1021", b"AC1024", b"AC1027", b"AC1032"}
     elif ext == "3dm":
         valid = p.startswith(b"3D Geometry File Format ") and size >= 32
     elif ext == "uf2":
@@ -105,7 +111,9 @@ def check_binary(reader, spec):
     elif ext == "pes":
         valid = bool(re.match(br"#PES\d{4}", p)) and size >= 12
     elif ext == "dst":
-        valid = p.startswith(b"LA:") and size >= 515 and (size - 512) % 3 == 0
+        # Real exporters may append a DOS end-of-file byte (0x1A) after the 3-byte end record.
+        body = size - 512 - (size > 515 and reader.read(size - 1, 1) == b"\x1a")
+        valid = p.startswith(b"LA:") and body >= 3 and body % 3 == 0
     elif ext == "jef":
         valid = size >= 124 and 116 <= struct.unpack_from("<I", p)[0] < size
     elif ext == "exp":

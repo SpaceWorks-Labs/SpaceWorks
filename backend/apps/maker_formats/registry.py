@@ -1,5 +1,5 @@
 """Closed extension/subtype registry for hackathon-maker-v1 (MiB caps)."""
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import unicodedata
 import re
 
@@ -127,17 +127,51 @@ _add("odp", "odp", "deck", 50, "application/vnd.oasis.opendocument.presentation"
 for ext, mime in (("jpg", "jpeg"), ("jpeg", "jpeg"), ("png", "png"), ("webp", "webp")):
     _add(ext, ext, "images", 5, f"image/{mime}", "image", "image")
 
+# MIME types real browsers and operating systems declare for these extensions (Windows registry,
+# shared-mime-info, Apache mime.types). All are inert; bytes are still validated structurally.
+SYSTEM_ALIASES = {
+    "zip": ("application/x-zip-compressed", "application/x-zip"),
+    "csv": ("application/vnd.ms-excel", "application/csv", "text/plain"),
+    "obj": ("application/x-tgif",),
+    "stl": ("model/x.stl-binary", "model/x.stl-ascii"),
+    "dwg": ("application/acad", "application/x-acad", "application/autocad_dwg", "application/dwg",
+            "application/x-dwg", "image/x-dwg", "drawing/dwg"),
+    "dxf": ("image/x-dxf", "drawing/x-dxf", "text/plain"),
+    "skp": ("application/vnd.koan",),
+    "step": ("application/x-step",), "stp": ("application/x-step",),
+    "gcode": ("text/x-gcode",), "gco": ("text/x-gcode",), "g": ("text/x-gcode",),
+    "eps": ("application/eps", "application/x-eps", "image/eps", "image/x-eps"),
+    "ai": ("application/illustrator",),
+    "cdr": ("application/cdr", "application/coreldraw", "application/x-cdr", "application/x-coreldraw",
+            "image/cdr", "image/x-cdr"),
+    "tar.gz": ("application/x-gzip", "application/x-compressed-tar"),
+    "tgz": ("application/x-gzip", "application/x-compressed-tar", "application/x-compressed"),
+    "stpz": ("application/x-gzip",),
+    "elf": ("application/x-executable", "application/x-sharedlib"),
+    "jpg": ("image/pjpeg",), "jpeg": ("image/pjpeg",), "png": ("image/x-png",),
+    "c": ("text/x-csrc",), "h": ("text/x-csrc",), "cpp": ("text/x-c++",), "cc": ("text/x-c++",),
+}
+for _key, _spec in list(REGISTRY.items()):
+    _extra = tuple(m for m in SYSTEM_ALIASES.get(_spec.extension, ()) if m not in _spec.mime_aliases)
+    if _extra:
+        REGISTRY[_key] = replace(_spec, mime_aliases=_spec.mime_aliases + _extra)
+
 
 def extension_from_name(filename):
     """Strict display names: no paths, controls or normalization tricks."""
     if not isinstance(filename, str) or not 1 <= len(filename) <= 240:
         raise FormatError("invalid_filename")
-    if unicodedata.normalize("NFKC", filename) != filename or filename != filename.strip():
+    if filename != filename.strip():
         raise FormatError("invalid_filename")
-    if any(unicodedata.category(c).startswith("C") for c in filename):
-        raise FormatError("invalid_filename")
-    if re.search(r"[/\\:]", filename) or filename.startswith(".") or filename.endswith("."):
-        raise FormatError("invalid_filename")
+    # macOS sends decomposed accents and makers use ½ or ² in names, so NFKC-changed names are fine;
+    # what must not appear, in the raw name OR its compatibility form, is a separator or control.
+    for form in (filename, unicodedata.normalize("NFKC", filename)):
+        if any(unicodedata.category(c).startswith("C") for c in form):
+            raise FormatError("invalid_filename")
+        if re.search(r"[/\\:]", form) or form.startswith(".") or form.endswith("."):
+            raise FormatError("invalid_filename")
+    if unicodedata.normalize("NFKC", filename).count(".") != filename.count("."):
+        raise FormatError("invalid_filename")  # a fullwidth or small full stop would fake an extension.
     value = filename.lower()
     for suffix in ("gcode.3mf", "tar.gz"):
         if value.endswith("." + suffix):

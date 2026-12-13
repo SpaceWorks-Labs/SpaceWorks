@@ -8,8 +8,26 @@ import re
 from .errors import FormatError
 
 
+# Model and machine text written by older Windows tools (3ds Max OBJ, CAD STEP/IGES, slicer G-code)
+# is often Windows-1252, not UTF-8. Those subtypes fall back to it; binary-looking bytes still fail.
+LEGACY_8BIT = {"obj", "mtl", "ascii", "gcode", "step", "iges", "gerber", "excellon"}
+CONTROL = re.compile(r"[\x01-\x08\x0e-\x19\x1b-\x1f\x7f]")
+
+
 def text_prefix(reader, spec):
-    decoder = codecs.getincrementaldecoder("utf-16" if spec.subtype == "utf16le" else "utf-8-sig")()
+    try:
+        return _decoded_prefix(reader, spec, "utf-16" if spec.subtype == "utf16le" else "utf-8-sig")
+    except FormatError:
+        if spec.subtype not in LEGACY_8BIT:
+            raise
+    prefix = _decoded_prefix(reader, spec, "cp1252")
+    if CONTROL.search(prefix):
+        raise FormatError("invalid_text")
+    return prefix
+
+
+def _decoded_prefix(reader, spec, encoding):
+    decoder = codecs.getincrementaldecoder(encoding)()
     prefix, remaining = [], 1024 * 1024
     try:
         for chunk in reader.chunks(65536):

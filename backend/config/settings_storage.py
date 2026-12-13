@@ -92,6 +92,9 @@ MACHINE_DOC_ALLOWED_MIME = env.list(
         "model/amf", "application/x-ply", "model/ply", "text/x.gcode",
         "application/x-gcode", "application/iges", "model/iges",
         "image/vnd.dxf", "application/dxf", "application/x-dxf", "text/plain",
+        # What Windows/Linux/macOS really declare for these files (EP-14 follow-up).
+        "model/x.stl-binary", "model/x.stl-ascii", "application/x-tgif", "text/x-gcode",
+        "image/x-dxf", "drawing/x-dxf", "application/x-step",
     ],
 )
 PROCUREMENT_RECEIPT_MAX_BYTES = env.int("PROCUREMENT_RECEIPT_MAX_BYTES", default=10485760)
@@ -128,6 +131,9 @@ PRINT_ALLOWED_MODEL_MIME = env.list(
         "model/amf", "application/x-ply", "model/ply", "text/x.gcode",
         "application/x-gcode", "application/iges", "model/iges",
         "image/vnd.dxf", "application/dxf", "application/x-dxf", "text/plain",
+        # What Windows/Linux/macOS really declare for these files (EP-14 follow-up).
+        "model/x.stl-binary", "model/x.stl-ascii", "application/x-tgif", "text/x-gcode",
+        "image/x-dxf", "drawing/x-dxf", "application/x-step",
     ],
 )
 PRINT_ALLOWED_SCREENSHOT_EXT = ["png", "jpg", "jpeg", "webp", "pdf"]

@@ -34,7 +34,7 @@ def _name(raw, flags):
     return normalized
 
 
-def list_zip(reader):
+def list_zip(reader, methods=(0, 8)):
     if reader.size < 22 or reader.read(0, 4) != b"PK\x03\x04":
         raise FormatError("invalid_zip")
     tail = reader.read(reader.size - 22, 22)
@@ -70,7 +70,7 @@ def list_zip(reader):
          extra_len, comment_len, start_disk, _, attrs, offset) = fields
         if magic != b"PK\x01\x02" or start_disk or needed >= 45:
             raise FormatError("unsupported_container")
-        if flags & (1 | 0x40 | 0x2000) or method not in (0, 8):
+        if flags & (1 | 0x40 | 0x2000) or method not in methods:
             raise FormatError("unsupported_container")
         end = cursor + 46 + name_len + extra_len + comment_len
         if end > len(directory) or 0xffffffff in (packed, size, offset):

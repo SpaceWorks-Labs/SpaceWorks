@@ -40,6 +40,14 @@ ALLOWED_EXTENSIONS_BY_MIME = {
     "image/vnd.dxf": {"dxf"},
     "application/dxf": {"dxf"},
     "application/x-dxf": {"dxf"},
+    # Real operating-system declarations (shared-mime-info, Apache mime.types, Windows registry).
+    "model/x.stl-binary": {"stl"},
+    "model/x.stl-ascii": {"stl"},
+    "application/x-tgif": {"obj"},
+    "text/x-gcode": {"gcode", "gco"},
+    "image/x-dxf": {"dxf"},
+    "drawing/x-dxf": {"dxf"},
+    "application/x-step": {"step", "stp"},
 }
 
 STRICT_MIME_BY_EXTENSION = {

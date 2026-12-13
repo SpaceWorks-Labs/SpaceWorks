@@ -6,6 +6,13 @@ from xml.etree.ElementTree import XMLPullParser, ParseError
 from .errors import FormatError
 
 EAGLE_DTD = re.compile(br'<!DOCTYPE\s+eagle\s+SYSTEM\s+[\'"]eagle\.dtd[\'"]\s*>', re.I)
+# The W3C SVG public DOCTYPE that PrusaSlicer, CorelDRAW and older Inkscape/Illustrator exports carry.
+# Only these exact public identifiers pass: no internal subset, no entities, and expat never fetches DTDs.
+SVG_DTD = re.compile(
+    br'<!DOCTYPE\s+svg\s+PUBLIC\s+"-//W3C//DTD SVG 1\.[01](?: (?:Basic|Tiny))?//EN"\s+'
+    br'"http://www\.w3\.org/(?:Graphics/SVG/1\.1/DTD/svg11(?:-basic|-tiny)?\.dtd|'
+    br'TR/2001/REC-SVG-20010904/DTD/svg10\.dtd)"\s*>')
+ALLOWED_DTD = {"eagle": EAGLE_DTD, "svg": SVG_DTD}
 
 
 def check_xml(reader, spec):
@@ -23,7 +30,8 @@ def check_xml(reader, spec):
             lowered = combined.lower()
             if b"<!entity" in lowered:
                 raise FormatError("unsafe_xml")
-            scrubbed = EAGLE_DTD.sub(b"", combined) if spec.subtype == "eagle" else combined
+            allowed = ALLOWED_DTD.get(spec.subtype)
+            scrubbed = allowed.sub(b"", combined) if allowed else combined
             if re.search(br"<!doctype", scrubbed, re.I):
                 # Retain incomplete declaration until its closing > has arrived.
                 at = re.search(br"<!doctype", scrubbed, re.I).start()
@@ -53,7 +61,8 @@ def check_xml(reader, spec):
                                 "url(" in normalized or "\\" in normalized or
                                 (attr in {"href", "src"} and not value.startswith("#"))):
                             raise FormatError("unsafe_svg")
-        if re.search(br"<!doctype", EAGLE_DTD.sub(b"", previous), re.I):
+        allowed = ALLOWED_DTD.get(spec.subtype)
+        if re.search(br"<!doctype", allowed.sub(b"", previous) if allowed else previous, re.I):
             raise FormatError("unsafe_xml")
         parser.feed(decoder.decode(b"", final=True))
         parser.close()

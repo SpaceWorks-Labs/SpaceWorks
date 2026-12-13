@@ -20,7 +20,7 @@ from .samples import SAMPLES, binary_stl, uf2, elf, archive
     ("fcstd", "freecad", archive({"README.txt": b"no document"})),
     ("fzz", "fritzing", archive({"README.txt": b"no module"})),
     ("json", "easyeda", b"{\"not_editor\":1}"), ("kicad_pro", "kicad_project", b"{}"),
-    ("obj", "obj", b"v 1 2 3\n\x00"), ("obj", "obj", b"v 1 2 3\n\xff"),
+    ("obj", "obj", b"v 1 2 3\n\x00"), ("obj", "obj", b"v 1 2 3\n\xff\x01"),
     ("tar.gz", "gzip", b"\x1f\x8b\x08"), ("7z", "7z", b"7z\xbc\xaf\x27\x1c"),
     ("png", "png", b"%PDF-1.5\n%%EOF"), ("pdf", "pdf", b"\x89PNG\r\n\x1a\n"),
 ])

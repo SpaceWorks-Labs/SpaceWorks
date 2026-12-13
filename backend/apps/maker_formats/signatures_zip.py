@@ -4,7 +4,9 @@ from .zip_listing import list_zip
 
 
 def check_zip(reader, spec):
-    entries = list_zip(reader)
+    # Fusion 360 stores .f3d entries with Zstandard (method 93). Listing never decompresses, so
+    # accepting the method costs nothing; every other container keeps stored/deflate only.
+    entries = list_zip(reader, methods=(0, 8, 93) if spec.extension == "f3d" else (0, 8))
     names = {entry.name.lower() for entry in entries}
     subtype, extension = spec.subtype, spec.extension
     valid = False
